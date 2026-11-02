@@ -1,0 +1,426 @@
+using System.Collections.Generic;
+using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Data;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.NPC
+{
+    /// <summary>
+    /// 对话系统（框架）。数据驱动自 DialogueData：
+    /// 线性推进（E/Enter/Space），带选项的行等数字键 1-4 选择，选项可带信任度增减。
+    /// 信任度与「已看完的对话」随存档落盘（ADR-0004，跨程序集走 Collect/ApplySaveEvent）。
+    /// 跑腿选项（F-0011）只转交给 ErrandManager 裁决：本类不判时段、不碰背包，
+    /// 条件不成立时该选项直接不显示（详见 IsChoiceAvailable）。
+    ///
+    /// Godot 迁移注记（P1d 第 10 批）：MonoBehaviour→Node；Instance 单例先例同
+    /// DutySystem；Update→_Process（键盘沿检测同 PlayerController 先例）。
+    /// ErrandManager 候任务批次接入：源仓对「场景缺少 ErrandManager」本就有
+    /// 警告 + 优雅拒绝路径（跑腿选项不可见/不可选），Godot 侧照此路径注记候批，
+    /// 接入批次只补 ErrandBoard 裁决真源，不改本类结构。
+    /// headless 自检直驱口：DebugAdvance / DebugSelectChoice（与 _Process 共用同一真源）。
+    /// </summary>
+    public partial class DialogueSystem : Node
+    {
+        public static DialogueSystem? Instance { get; private set; }
+
+        /// <summary>面板只预建 4 行选项，超出部分截断。
+        /// 从 3 提到 4：跑腿选项要与原有闲聊选项并存，不能被挤掉一条。</summary>
+        private const int MaxDisplayedChoices = 4;
+
+        [Export] private int _defaultTrust = 20;
+
+        private readonly Dictionary<string, int> _trust = new();
+
+        /// <summary>已完整看完的对话脚本（NpcId → DialogueId 列表），供落盘。</summary>
+        private readonly Dictionary<string, List<string>> _seenDialogues = new();
+
+        /// <summary>当前这句实际可见的选项（过滤掉条件不成立的跑腿选项）。</summary>
+        private readonly List<DialogueChoiceData> _visibleChoices = new();
+
+        private NPCData? _npc;
+        private DialogueData? _script;
+        private DialogueLineData? _currentLine;
+        private bool _awaitingChoice;
+
+        public bool IsActive => _script != null;
+        public string CurrentNpcId => _npc != null ? _npc.NpcId : string.Empty;
+
+        // 键盘沿检测（自检直驱口旁路）
+        private bool _advanceKeyWasPressed;
+        private readonly bool[] _choiceKeyWasPressed = new bool[MaxDisplayedChoices];
+
+        public override void _Ready()
+        {
+            if (Instance != null && Instance != this)
+            {
+                QueueFree();
+                return;
+            }
+
+            Instance = this;
+        }
+
+        public override void _EnterTree()
+        {
+            EventBus.Subscribe<CollectSaveEvent>(OnCollectSave);
+            EventBus.Subscribe<ApplySaveEvent>(OnApplySave);
+            EventBus.Subscribe<ErrandCompletedEvent>(OnErrandCompleted);
+            EventBus.Subscribe<DirtyClothesPenaltyEvent>(OnDirtyClothesPenalty);
+            EventBus.Subscribe<DutyInspectionEvent>(OnDutyInspection);
+            EventBus.Subscribe<ExamRankedEvent>(OnExamRanked);
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<CollectSaveEvent>(OnCollectSave);
+            EventBus.Unsubscribe<ApplySaveEvent>(OnApplySave);
+            EventBus.Unsubscribe<ErrandCompletedEvent>(OnErrandCompleted);
+            EventBus.Unsubscribe<DirtyClothesPenaltyEvent>(OnDirtyClothesPenalty);
+            EventBus.Unsubscribe<DutyInspectionEvent>(OnDutyInspection);
+            EventBus.Unsubscribe<ExamRankedEvent>(OnExamRanked);
+
+            if (Instance == this)
+                Instance = null;
+        }
+
+        /// <summary>
+        /// 脏衣社交罚（F-0013-B2）→ 扣信任度。判定在 DirtSystem（Core），
+        /// 账本在本类——与 ErrandCompletedEvent 同一结构，Core 不反向引用 NPC。
+        /// </summary>
+        private void OnDirtyClothesPenalty(DirtyClothesPenaltyEvent e)
+        {
+            AddTrust(e.NpcId, e.TrustDelta);
+        }
+
+        /// <summary>
+        /// 卫生检查评分（B3）→ 信任增减。评分与增减由 DutySystem 用 DutyRules 纯函数算好后广播，
+        /// 账本仍在本类——与 OnDirtyClothesPenalty 同结构。
+        /// </summary>
+        private void OnDutyInspection(DutyInspectionEvent e)
+        {
+            AddTrust(e.NpcId, e.TrustDelta);
+        }
+
+        /// <summary>
+        /// 跑腿交付成功 → 加信任度。奖励由 ErrandManager 结算并广播，
+        /// 因为信任度账本在本类手里（Core 不能反向引用 NPC 程序集）。
+        /// </summary>
+        private void OnErrandCompleted(ErrandCompletedEvent e)
+        {
+            AddTrust(e.NpcId, e.TrustReward);
+        }
+
+        /// <summary>
+        /// 排名公布（A2）→ 信任增减（被夸奖/被嘲笑）。档位增量由 AcademicSystem 用 RankRules
+        /// 纯函数算好后广播，账本仍在本类。
+        /// 反应对象先选室友周远（同 B3 口径）；"全班反应"等 D 块社交玩法再扩。
+        /// </summary>
+        private void OnExamRanked(ExamRankedEvent e)
+        {
+            AddTrust("roommate_a", e.TrustDelta);
+        }
+
+        // ──────────────────────────────────────────────
+        // 存档（ADR-0004）：信任度以 NpcId 为键，无需解析资产引用
+        // ──────────────────────────────────────────────
+
+        private void OnCollectSave(CollectSaveEvent e)
+        {
+            if (e.Data == null)
+                return;
+
+            e.Data.NPCRelations.Clear();
+
+            foreach (var pair in _trust)
+            {
+                e.Data.NPCRelations.Add(new NPCRelationSaveData
+                {
+                    NpcId = pair.Key,
+                    Trust = pair.Value,
+                    Suspicion = 0,
+                    CompletedDialogues = SnapshotSeenDialogues(pair.Key)
+                });
+            }
+        }
+
+        /// <summary>把某 NPC 已看完的对话脚本 id 抄一份进存档（不暴露内部列表）。</summary>
+        private List<string> SnapshotSeenDialogues(string npcId)
+        {
+            var copy = new List<string>();
+
+            if (!string.IsNullOrEmpty(npcId) &&
+                _seenDialogues.TryGetValue(npcId, out List<string>? seen))
+                copy.AddRange(seen);
+
+            return copy;
+        }
+
+        private void OnApplySave(ApplySaveEvent e)
+        {
+            _trust.Clear();
+            _seenDialogues.Clear();
+
+            if (e.Data == null || e.Data.NPCRelations == null)
+                return;
+
+            for (int i = 0; i < e.Data.NPCRelations.Count; i++)
+            {
+                NPCRelationSaveData relation = e.Data.NPCRelations[i];
+                if (string.IsNullOrEmpty(relation.NpcId))
+                    continue;
+
+                _trust[relation.NpcId] = Mathf.Clamp(relation.Trust, 0, 100);
+
+                if (relation.CompletedDialogues == null)
+                    continue;
+
+                for (int j = 0; j < relation.CompletedDialogues.Count; j++)
+                    RecordSeenDialogue(relation.NpcId, relation.CompletedDialogues[j]);
+            }
+        }
+
+        /// <summary>记录「这段对话已经整段看完过」。空 id 与重复项直接忽略。</summary>
+        private void RecordSeenDialogue(string npcId, string dialogueId)
+        {
+            if (string.IsNullOrEmpty(npcId) || string.IsNullOrEmpty(dialogueId))
+                return;
+
+            if (!_seenDialogues.TryGetValue(npcId, out List<string>? seen))
+            {
+                seen = new List<string>();
+                _seenDialogues[npcId] = seen;
+            }
+
+            if (!seen.Contains(dialogueId))
+                seen.Add(dialogueId);
+        }
+
+        public int GetTrust(string npcId)
+        {
+            if (string.IsNullOrEmpty(npcId))
+                return 0;
+
+            if (!_trust.TryGetValue(npcId, out int value))
+            {
+                value = _defaultTrust;
+                _trust[npcId] = value;
+            }
+
+            return value;
+        }
+
+        public void AddTrust(string npcId, int delta)
+        {
+            if (string.IsNullOrEmpty(npcId) || delta == 0)
+                return;
+
+            _trust[npcId] = Mathf.Clamp(GetTrust(npcId) + delta, 0, 100);
+        }
+
+        /// <summary>
+        /// 开始对话。非 Playing 状态或对话进行中调用无效。
+        /// </summary>
+        public void StartDialogue(NPCData npc)
+        {
+            var gm = GameManager.Instance;
+
+            if (gm == null || gm.CurrentState != GameState.Playing || IsActive)
+                return;
+
+            if (npc.DefaultDialogue == null ||
+                npc.DefaultDialogue.Lines == null || npc.DefaultDialogue.Lines.Count == 0)
+                return;
+
+            _npc = npc;
+            _script = npc.DefaultDialogue;
+            GetTrust(npc.NpcId); // 建立默认信任度条目
+
+            gm.ChangeState(GameState.Dialogue);
+            EventBus.Publish(new DialogueStartedEvent(npc.DisplayName));
+
+            RenderLine(_script.Lines[0]);
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!IsActive)
+                return;
+
+            if (_awaitingChoice)
+            {
+                int count = Mathf.Min(_visibleChoices.Count, MaxDisplayedChoices);
+                for (int i = 0; i < count; i++)
+                {
+                    bool pressed = Input.IsPhysicalKeyPressed(Key.Key1 + i);
+                    if (pressed && !_choiceKeyWasPressed[i])
+                        SelectChoice(i);
+                    _choiceKeyWasPressed[i] = pressed;
+                }
+                return;
+            }
+
+            bool advancePressed =
+                Input.IsPhysicalKeyPressed(Key.E) ||
+                Input.IsPhysicalKeyPressed(Key.Enter) ||
+                Input.IsPhysicalKeyPressed(Key.Space);
+            if (advancePressed && !_advanceKeyWasPressed)
+                AdvanceLine();
+            _advanceKeyWasPressed = advancePressed;
+        }
+
+        /// <summary>自检直驱：线性推进一句（与 _Process 的 E 键共用真源）。</summary>
+        public void DebugAdvance() => AdvanceLine();
+
+        /// <summary>自检直驱：选择第 index 个可见选项（沿语义一次生效）。</summary>
+        public void DebugSelectChoice(int index)
+        {
+            if (!_awaitingChoice)
+                return;
+            if (index < 0 || index >= Mathf.Min(_visibleChoices.Count, MaxDisplayedChoices))
+                return;
+            SelectChoice(index);
+        }
+
+        private void SelectChoice(int index)
+        {
+            DialogueChoiceData choice = _visibleChoices[index];
+
+            // 跑腿动作先裁决再记账：裁决失败时留在本句重画选项，
+            // 此时若已加过信任度，玩家白得一次好感（重试还能再拿一次）
+            if (!RunChoiceAction(choice))
+            {
+                RenderLine(_currentLine!);
+                return;
+            }
+
+            if (_npc != null)
+                AddTrust(_npc.NpcId, choice.TrustDelta);
+
+            JumpTo(choice.NextLineId);
+        }
+
+        /// <summary>
+        /// 把跑腿动作转交给 ErrandManager。返回 false = 条件不成立，
+        /// 对话保持原句。普通选项恒返回 true。
+        /// Godot 注记：ErrandManager 候任务批次接入——非 None 动作按源仓
+        /// 「场景缺少 ErrandManager」路径处理（警告 + 拒绝），接入批次补真源。
+        /// </summary>
+        private bool RunChoiceAction(DialogueChoiceData choice)
+        {
+            if (choice.Action == ErrandChoiceAction.None)
+                return true;
+
+            GD.PushWarning("[Dialogue] ErrandManager 候任务批次接入，跑腿选项暂不可用。");
+            return false;
+        }
+
+        /// <summary>
+        /// 选项可见性。跑腿选项只在条件成立时出现：
+        /// 没到接单窗口就看不见「答应他」，没接任务就看不见「把东西给他」——
+        /// 让玩家从选项本身读出「这件事现在办不了」，而不是点下去吃一个拒绝。
+        /// Godot 注记：ErrandManager 候批，非 None 动作暂不可见（接入即恢复裁决）。
+        /// </summary>
+        private bool IsChoiceAvailable(DialogueChoiceData choice)
+        {
+            if (choice.Action == ErrandChoiceAction.None)
+                return true;
+
+            return false;
+        }
+
+        private void AdvanceLine()
+        {
+            JumpTo(_currentLine!.NextLineId);
+        }
+
+        private void JumpTo(string lineId)
+        {
+            if (string.IsNullOrEmpty(lineId))
+            {
+                EndDialogue();
+                return;
+            }
+
+            DialogueLineData? next = FindLine(lineId);
+
+            if (next == null)
+            {
+                GD.PushWarning($"[Dialogue] {_script!.DialogueId} 找不到 LineId={lineId}，提前结束");
+                EndDialogue();
+                return;
+            }
+
+            RenderLine(next);
+        }
+
+        private void RenderLine(DialogueLineData line)
+        {
+            _currentLine = line;
+
+            string speaker = string.IsNullOrEmpty(line.Speaker) && _npc != null
+                ? _npc.DisplayName
+                : line.Speaker;
+
+            _visibleChoices.Clear();
+
+            for (int i = 0; i < line.Choices.Count; i++)
+            {
+                DialogueChoiceData choice = line.Choices[i];
+                if (choice != null && IsChoiceAvailable(choice))
+                    _visibleChoices.Add(choice);
+            }
+
+            // 全部跑腿选项都被过滤掉时，这一句按线性句处理（E 走 NextLineId），玩家不会被卡住
+            bool hasChoices = _visibleChoices.Count > 0;
+            _awaitingChoice = false;
+
+            EventBus.Publish(new DialogueLineEvent(speaker, line.Text, hasChoices));
+
+            if (hasChoices)
+            {
+                if (_visibleChoices.Count > MaxDisplayedChoices)
+                    GD.PushWarning($"[Dialogue] {_script!.DialogueId} 的 {line.LineId} 可见选项 " +
+                                   $"{_visibleChoices.Count} 个，超出面板预建 {MaxDisplayedChoices} 行，多余被忽略");
+
+                int count = Mathf.Min(_visibleChoices.Count, MaxDisplayedChoices);
+                var labels = new string[count];
+
+                for (int i = 0; i < count; i++)
+                    labels[i] = _visibleChoices[i].Label;
+
+                EventBus.Publish(new DialogueChoiceOfferEvent(labels));
+                _awaitingChoice = true;
+            }
+        }
+
+        private DialogueLineData? FindLine(string lineId)
+        {
+            foreach (DialogueLineData line in _script!.Lines)
+            {
+                if (line.LineId == lineId)
+                    return line;
+            }
+
+            return null;
+        }
+
+        private void EndDialogue()
+        {
+            string npcId = CurrentNpcId;
+            string dialogueId = _script != null ? _script.DialogueId : string.Empty;
+
+            // 走到这里 = 这段对话整段看完过（AC5：已完成对话随存档落盘）
+            RecordSeenDialogue(npcId, dialogueId);
+
+            _currentLine = null;
+            _script = null;
+            _npc = null;
+            _visibleChoices.Clear();
+            _awaitingChoice = false;
+
+            EventBus.Publish(new DialogueEndedEvent(npcId));
+            GameManager.Instance?.ChangeState(GameState.Playing);
+        }
+    }
+}

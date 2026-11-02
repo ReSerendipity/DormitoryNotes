@@ -7,6 +7,8 @@ using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
 using DormitoryNotes.Player;
 using DormitoryNotes.World;
+using DormitoryNotes.NPC;
+using DormitoryNotes.Pressure;
 
 namespace DormitoryNotes.Spike;
 
@@ -46,6 +48,7 @@ public partial class P1aSelfTest : Node
         TestP1bAnchors();
         await TestP1bPlayer();
         await TestP1cWorld();
+        await TestP1dNpc();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -1554,5 +1557,258 @@ public partial class P1aSelfTest : Node
         _p1cAreas.Clear(); _p1cDormZone.Clear(); _p1cNotices.Clear();
         _p1cMoney.Clear(); _p1cDirtyPenalty.Clear(); _p1cLakeDrain.Clear();
         AtmosphereState.Reset();
+    }
+
+    // ── P1d NPC 层（第 10 批）：学生/巡查/对话触发/黑影态
+    //    引擎内端到端；PatrolRules/StrayMeter 纯逻辑双轨在 tests/PatrolRulesTests.cs。
+
+    private readonly List<DialogueStartedEvent> _p1dDlgStarted = new();
+    private readonly List<DialogueLineEvent> _p1dDlgLine = new();
+    private readonly List<DialogueChoiceOfferEvent> _p1dDlgChoices = new();
+    private readonly List<DialogueEndedEvent> _p1dDlgEnded = new();
+    private readonly List<MonsterSpottedEvent> _p1dMonsterSpotted = new();
+    private readonly List<MonsterContactedEvent> _p1dMonsterContacted = new();
+    private readonly List<NoticeEvent> _p1dNotices = new();
+
+    private void HandleP1dDlgStarted(DialogueStartedEvent e) => _p1dDlgStarted.Add(e);
+    private void HandleP1dDlgLine(DialogueLineEvent e) => _p1dDlgLine.Add(e);
+    private void HandleP1dDlgChoices(DialogueChoiceOfferEvent e) => _p1dDlgChoices.Add(e);
+    private void HandleP1dDlgEnded(DialogueEndedEvent e) => _p1dDlgEnded.Add(e);
+    private void HandleP1dMonsterSpotted(MonsterSpottedEvent e) => _p1dMonsterSpotted.Add(e);
+    private void HandleP1dMonsterContacted(MonsterContactedEvent e) => _p1dMonsterContacted.Add(e);
+    private void HandleP1dNotices(NoticeEvent e) => _p1dNotices.Add(e);
+
+    private async Task TestP1dNpc()
+    {
+        EventBus.ClearAll();
+        _p1dDlgStarted.Clear(); _p1dDlgLine.Clear(); _p1dDlgChoices.Clear();
+        _p1dDlgEnded.Clear(); _p1dMonsterSpotted.Clear(); _p1dMonsterContacted.Clear();
+        _p1dNotices.Clear();
+        EventBus.Subscribe<DialogueStartedEvent>(HandleP1dDlgStarted);
+        EventBus.Subscribe<DialogueLineEvent>(HandleP1dDlgLine);
+        EventBus.Subscribe<DialogueChoiceOfferEvent>(HandleP1dDlgChoices);
+        EventBus.Subscribe<DialogueEndedEvent>(HandleP1dDlgEnded);
+        EventBus.Subscribe<MonsterSpottedEvent>(HandleP1dMonsterSpotted);
+        EventBus.Subscribe<MonsterContactedEvent>(HandleP1dMonsterContacted);
+        EventBus.Subscribe<NoticeEvent>(HandleP1dNotices);
+
+        // —— 系统与玩家（P1c 段末已自清）——
+        var game = new GameManager { Name = "P1dGameManager" };
+        var clock = new TimeManager { Name = "P1dClock" };
+        var pressure = new PressureManager { Name = "P1dPressure" };
+        var sanity = new SanityManager { Name = "P1dSanity" };
+        var violation = new ViolationManager { Name = "P1dViolation" };
+        var punishment = new PunishmentSystem { Name = "P1dPunishment" };
+        var dialogue = new DialogueSystem { Name = "P1dDialogue" };
+        AddChild(game); AddChild(clock); AddChild(pressure); AddChild(sanity);
+        AddChild(violation); AddChild(punishment); AddChild(dialogue);
+        game.StartNewGame();
+
+        var player = new CharacterBody3D { Name = "P1dPlayer" };
+        player.AddChild(new Camera3D { Name = "Camera3D" });
+        player.Position = new Vector3(3f, 1.5f, 6f);
+        AddChild(player);
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, player);
+
+        // —— 学生巡逻与行为（Walk 沿路径 / Absent 隐藏 / 面壁朝向）——
+        var studentMesh = new MeshInstance3D { Name = "Body" };
+        var student = new StudentNPC { Name = "P1dStudent" };
+        student.AddChild(studentMesh);
+        student.Setup(new Godot.Vector3[]
+        {
+            new(3f, 1.5f, 0f), new(3f, 1.5f, -4f), new(3f, 1.5f, 0f),
+        }, 1.6f, 4.5f, 1.5f, 90f, null, null);
+        AddChild(student);
+        Check(student.Behavior == StudentBehavior.Walk && student.HasPath,
+            "P1d 学生初始 Walk 且带路径");
+        Vector3 studentStart = student.GlobalPosition;
+        await WaitP1b(1.0f); // 走向第一个路点
+        Check(student.GlobalPosition.DistanceTo(studentStart) > 0.2f,
+            "P1d 学生沿路径移动（Walk 行为帧驱动）");
+        student.ApplyBehavior(StudentBehavior.Absent);
+        Check(!studentMesh.Visible,
+            "P1d Absent 整体隐藏（GeometryInstance3D.Visible 切换）");
+        student.ApplyBehavior(StudentBehavior.StandFacingWall);
+        Check(Mathf.Abs(Mathf.Wrap(student.RotationDegrees.Y - 90f, -180f, 180f)) < 0.05f
+              && studentMesh.Visible,
+            "P1d 面壁朝向 wallYaw=90 且可见");
+
+        // —— 对话触发（NpcDialogueInteractable：异常学生不可交谈）——
+        var npcData = new Core.Data.NPCData { NpcId = "roommate_a", DisplayName = "周远" };
+        npcData.DefaultDialogue = new Core.Data.DialogueData { DialogueId = "dlg_test" };
+        npcData.DefaultDialogue.Lines.Add(new Core.Data.DialogueLineData
+        {
+            LineId = "l1", Text = "吃了没？", NextLineId = "l2",
+        });
+        npcData.DefaultDialogue.Lines.Add(new Core.Data.DialogueLineData
+        {
+            LineId = "l2", Text = "有事吗？",
+            Choices =
+            {
+                new Core.Data.DialogueChoiceData
+                {
+                    Label = "没什么", NextLineId = "l3", TrustDelta = 5,
+                },
+                new Core.Data.DialogueChoiceData
+                {
+                    Label = "借我点钱", NextLineId = "l3", TrustDelta = -3,
+                },
+            },
+        });
+        npcData.DefaultDialogue.Lines.Add(new Core.Data.DialogueLineData
+        {
+            LineId = "l3", Text = "那先这样。", NextLineId = "",
+        });
+
+        var interactable = new NpcDialogueInteractable { Name = "P1dNpcInteractable" };
+        interactable.Configure(npcData, student);
+        AddChild(interactable);
+        student.ApplyBehavior(StudentBehavior.Walk);
+        await WaitP1b(0.1f);
+        Check(interactable.IsEnabled, "P1d Walk 学生可交谈（_Process 门控开）");
+        Check(ErrandAnchors.TryGet(ErrandAnchors.NpcKey("roommate_a"), out _),
+            "P1d 对话入口登记跑腿交付锚点（ErrandAnchors.NpcKey）");
+        student.ApplyBehavior(StudentBehavior.Absent);
+        await WaitP1b(0.1f);
+        Check(!interactable.IsEnabled, "P1d 异常学生不可交谈（SetEnabled 关）");
+        student.ApplyBehavior(StudentBehavior.Walk);
+        await WaitP1b(0.1f);
+
+        // —— 对话流（StartDialogue → 台词 → 选项 → 信任 → 结束）——
+        interactable.Interact(player);
+        Check(game.CurrentState == GameState.Dialogue && dialogue.IsActive,
+            "P1d 开始对话：状态切 Dialogue 且系统激活");
+        Check(_p1dDlgStarted.Count == 1 && _p1dDlgStarted[^1].NpcName == "周远",
+            "P1d DialogueStartedEvent 载荷（NPC 名）");
+        Check(dialogue.GetTrust("roommate_a") == 20,
+            "P1d 默认信任度 20 建立条目");
+        dialogue.DebugAdvance();
+        Check(_p1dDlgLine.Count == 2 && _p1dDlgLine[^1].HasChoices
+              && _p1dDlgChoices.Count == 1 && _p1dDlgChoices[^1].Labels.Length == 2,
+            "P1d 第二句带选项：LineEvent.HasChoices 与 ChoiceOffer 两项");
+        dialogue.DebugSelectChoice(0);
+        Check(dialogue.GetTrust("roommate_a") == 25,
+            "P1d 选「没什么」：信任 +5");
+        dialogue.DebugAdvance();
+        Check(game.CurrentState == GameState.Playing && !dialogue.IsActive
+              && _p1dDlgEnded.Count == 1 && _p1dDlgEnded[^1].NpcId == "roommate_a",
+            "P1d 对话结束：回 Playing 且 DialogueEndedEvent");
+        var saveData = new SaveData();
+        EventBus.Publish(new CollectSaveEvent(saveData));
+        Check(saveData.NPCRelations.Count == 1
+              && saveData.NPCRelations[0].NpcId == "roommate_a"
+              && saveData.NPCRelations[0].Trust == 25
+              && saveData.NPCRelations[0].CompletedDialogues.Contains("dlg_test"),
+            "P1d 信任度与已看对话随存档自报告（ADR-0004）");
+
+        // —— 巡查：档位下发 + 夜巡抓捕链 ——
+        clock.AdvanceMinutes(1410 - clock.CurrentTime); // 23:30 LightsOut
+        Check(clock.CurrentPeriod == TimePeriod.LightsOut, "P1d 时钟推进到熄灯夜巡");
+        var returnPoint = new Vector3(16f, 1.5f, -78f);
+        var guard = new SecurityGuardNPC { Name = "P1dGuard0" };
+        guard.Setup(new Godot.Vector3[]
+        {
+            new(3f, 0.85f, 2f), new(3f, 0.85f, -8f),
+        }, 0.85f);
+        guard.AddChild(new MeshInstance3D { Name = "Body" });
+        AddChild(guard);
+        var patrol = new PatrolDirector { Name = "P1dPatrol" };
+        patrol.Configure(new SecurityGuardNPC[] { guard }, returnPoint, 180f);
+        AddChild(patrol); // _Ready 按当前时段下发夜巡档位并 Attach
+        await WaitP1b(0.1f);
+        Check(guard.CurrentState == SecurityGuardNPC.GuardState.Patrol,
+            "P1d 夜巡档位：守卫 0 在岗（夜巡 4 人配额）");
+        Check(patrol.CurrentProfile.ActiveGuards == GameConstants.GuardActiveNight
+              && Mathf.IsEqualApprox(patrol.CurrentProfile.SpeedMultiplier,
+                  GameConstants.GuardNightSpeedMultiplier, 0.001f),
+            "P1d 夜巡档位参数（4 人/1.25 倍速）");
+        // 守卫置于玩家正前方（视锥内 5m），玩家楼外+夜巡 → 应抓捕
+        guard.GlobalPosition = player.GlobalPosition + new Vector3(0f, 0f, 5f);
+        guard.LookAt(player.GlobalPosition, Vector3.Up); // 直面玩家（视锥中心）
+        int violationBefore = violation.ViolationScore;
+        int dayBefore = game.CurrentDay;
+        Vector3 playerPosBeforeCapture = player.GlobalPosition;
+        await WaitP1b(1.2f); // 感知节流 + 视线复核
+        Check(violation.ViolationScore == violationBefore + GameConstants.CaptureViolationAmount,
+            "P1d 夜巡抓捕：违规 +3（后果链）");
+        Check(player.GlobalPosition.DistanceTo(returnPoint) < 0.05f,
+            "P1d 抓捕传送回宿舍门前（PlayerMover 真源）");
+        Check(clock.CurrentPeriod == TimePeriod.Dawn && game.CurrentDay == dayBefore + 1,
+            "P1d 抓捕推时间到次日黎明（AdvanceToNextPeriod 正常事件链）");
+        Check(_p1dNotices.Count > 0 && _p1dNotices[^1].Message.Contains("送回了宿舍"),
+            "P1d 抓捕通知文案");
+        Check(!patrol.ShouldPunishPlayer(),
+            "P1d 本时段只处置一次（_punishedThisPeriod 闸门）");
+        player.GlobalPosition = playerPosBeforeCapture; // 复位
+        guard.QueueFree(); patrol.QueueFree();
+        await WaitP1b(0.1f);
+
+        // —— 禁足滞留（分钟节拍 → 阈值违规）——
+        // 当前是次日 Dawn（330），推进到当日 FreeTime（1050）
+        clock.AdvanceMinutes(1050 - clock.CurrentTime);
+        Check(clock.CurrentPeriod == TimePeriod.FreeTime, "P1d 推进到自由时段（禁足窗口）");
+        var stray = new ConfinementStrayTracker { Name = "P1dStray" };
+        AddChild(stray);
+        EventBus.Publish(new ConfinementStateChangedEvent(true, "禁足"));
+        EventBus.Publish(new DormitoryZoneChangedEvent(false)); // 玩家楼外
+        int violationBeforeStray = violation.ViolationScore;
+        for (int i = 0; i < GameConstants.ConfinementStrayLimitMinutes - 1; i++)
+            EventBus.Publish(new TimeChangedEvent(clock.CurrentTime));
+        Check(violation.ViolationScore == violationBeforeStray && stray.StrayMinutes > 0,
+            "P1d 滞留未达阈值不记违规（分钟节拍累计）");
+        EventBus.Publish(new TimeChangedEvent(clock.CurrentTime));
+        Check(violation.ViolationScore == violationBeforeStray + 1
+              && stray.StrayMinutes == 0,
+            "P1d 连续离区达 120 分钟记违规 +1 且计数归零");
+        EventBus.Publish(new DormitoryZoneChangedEvent(true)); // 回宿舍：清零
+        for (int i = 0; i < GameConstants.ConfinementStrayLimitMinutes + 10; i++)
+            EventBus.Publish(new TimeChangedEvent(clock.CurrentTime));
+        Check(violation.ViolationScore == violationBeforeStray + 1,
+            "P1d 在宿舍区内不计数（回区即清零，不刷违规）");
+        stray.QueueFree();
+
+        // —— 黑影态（压抑驱动五态机：Dormant→Watch→Chase→接触→Return）——
+        var monsterMesh = new MeshInstance3D { Name = "Body" };
+        var monster = new MonsterAI { Name = "P1dMonster" };
+        monster.AddChild(monsterMesh);
+        AddChild(monster);
+        monster.GlobalPosition = player.GlobalPosition + new Vector3(3f, 1.3f, 0f); // 3m < chase 12m
+        pressure.AddPressure(25f, "P1d 夹具"); // Unease：Watch 出现
+        await WaitP1b(0.3f);
+        Check(monster.CurrentState == MonsterAI.MonsterState.Watch && monsterMesh.Visible,
+            "P1d 压抑 >20：黑影 Watch 出现可见");
+        pressure.AddPressure(20f, "P1d 夹具"); // 45 ≥ 41：可追击（Distortion cap=85）
+        sanity.Drain(50f, "P1d 夹具");   // 85-50=35：<40 触发追击且 >25 给接触扣量留余量
+        await WaitP1b(0.3f);
+        Check(monster.CurrentState == MonsterAI.MonsterState.Chase,
+            "P1d 压抑 Distortion + 理智低：黑影 Chase（理智联动）");
+        float sanityBeforeContact = sanity.Sanity; // 压抑压制理智上限，用差值式断言免疫 cap 换算
+        await WaitP1b(2.2f); // 追到玩家（3m / 2.4 m/s ≈ 1.25s，留余量）
+        Check(_p1dMonsterContacted.Count >= 1
+              && Mathf.Abs(sanity.Sanity - (sanityBeforeContact - GameConstants.SanityMonsterContact)) < 0.5f,
+            "P1d 黑影接触：理智恰扣 SanityMonsterContact 且 MonsterContactedEvent（差值式）");
+        Check(monster.CurrentState == MonsterAI.MonsterState.Return
+              || monster.GlobalPosition.DistanceTo(player.GlobalPosition) > 1.5f,
+            "P1d 接触后黑影退回驻点（Return）");
+        pressure.ReducePressure(60f, "P1d 夹具"); // 压抑回 Normal
+        await WaitP1b(0.3f);
+        Check(monster.CurrentState == MonsterAI.MonsterState.Dormant && !monsterMesh.Visible,
+            "P1d 压抑回落 <21：黑影 Dormant 隐藏");
+        monster.QueueFree();
+
+        // —— 清理 ——
+        SpawnAnchors.Clear();
+        ErrandAnchors.Clear();
+        student.QueueFree(); interactable.QueueFree(); player.QueueFree();
+        dialogue.QueueFree(); punishment.QueueFree(); violation.QueueFree();
+        sanity.QueueFree(); pressure.QueueFree(); clock.QueueFree(); game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P1d 清理后 GameManager.Instance 置空");
+        Check(DialogueSystem.Instance == null, "P1d 清理后 DialogueSystem.Instance 置空");
+
+        EventBus.ClearAll();
+        _p1dDlgStarted.Clear(); _p1dDlgLine.Clear(); _p1dDlgChoices.Clear();
+        _p1dDlgEnded.Clear(); _p1dMonsterSpotted.Clear(); _p1dMonsterContacted.Clear();
+        _p1dNotices.Clear();
     }
 }
