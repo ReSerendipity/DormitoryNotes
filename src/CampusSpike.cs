@@ -31,6 +31,7 @@ public partial class CampusSpike : Node3D
         if (DisplayServer.GetName() == "headless")
         {
             AddChild(new SpikeSelfTest());
+            AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
         }
 
         GD.Print($"SPIKE_BUILT nodes={BuiltCount}");

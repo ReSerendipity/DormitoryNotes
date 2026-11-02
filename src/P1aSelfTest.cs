@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using DormitoryNotes.Core;
+
+namespace DormitoryNotes.Spike;
+
+/// <summary>
+/// P1a 第一批自检：EventBus 订阅/发布/退订语义 + 时间纯逻辑边界表等价断言。
+/// 口径同 SpikeSelfTest：仅 headless 挂载；全过打印 P1A_PASS（不退出，让走点自检
+/// 继续完成 SPIKE_PASS）；任一失败打印 P1A_FAIL 并 Quit(1)（fail-fast）。
+/// 用例语义对应 Unity 仓 Assets/Tests/EditMode/Core/EventBusTests.cs（9 用例）
+/// 与 TimeManagerTests.cs（28 边界 + 全覆盖 + DayStart + FormatTime 7），
+/// 另补周日半休（F-0005）与 MinutesUntilNextPeriod 的最小抽查。
+/// </summary>
+public partial class P1aSelfTest : Node
+{
+    private int _failures;
+    private int _checks;
+
+    public override void _Ready()
+    {
+        TestEventBus();
+        TestTimeRules();
+        EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
+
+        if (_failures > 0)
+        {
+            GD.Print($"P1A_FAIL checks={_checks} failures={_failures}");
+            GetTree().Quit(1);
+            return;
+        }
+        GD.Print($"P1A_PASS checks={_checks}");
+    }
+
+    private void Check(bool cond, string label)
+    {
+        _checks++;
+        if (!cond)
+        {
+            _failures++;
+            GD.PrintErr($"P1A_ASSERT_FAILED {label}");
+        }
+    }
+
+    // ── EventBus（对应 EventBusTests.cs 九个用例）──
+
+    private readonly struct TestPingEvent
+    {
+        public readonly int Value;
+        public TestPingEvent(int value) => Value = value;
+    }
+
+    private readonly struct TestPongEvent
+    {
+        public readonly string Text;
+        public TestPongEvent(string text) => Text = text;
+    }
+
+    private int _pingCount;
+    private int _lastPingValue;
+    private int _otherCount;
+    private string? _lastPongText;
+
+    private void HandlePing(TestPingEvent e)
+    {
+        _pingCount++;
+        _lastPingValue = e.Value;
+    }
+
+    private void HandleOtherPing(TestPingEvent e) => _otherCount++;
+
+    private void HandlePong(TestPongEvent e) => _lastPongText = e.Text;
+
+    private void ResetEventBusState()
+    {
+        EventBus.ClearAll();
+        _pingCount = 0;
+        _otherCount = 0;
+        _lastPingValue = 0;
+        _lastPongText = null;
+    }
+
+    private void TestEventBus()
+    {
+        // 用例1：订阅后发布，处理器收到载荷
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Publish(new TestPingEvent(42));
+        Check(_pingCount == 1, "EventBus Publish_AfterSubscribe_InvokesHandlerWithPayload count");
+        Check(_lastPingValue == 42, "EventBus Publish_AfterSubscribe_InvokesHandlerWithPayload payload");
+
+        // 用例2：两个订阅者都被调用
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Subscribe<TestPingEvent>(HandleOtherPing);
+        EventBus.Publish(new TestPingEvent(1));
+        Check(_pingCount == 1 && _otherCount == 1, "EventBus Publish_WithTwoSubscribers_InvokesBoth");
+
+        // 用例3：多次发布持续触发，最后一次载荷生效
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Publish(new TestPingEvent(1));
+        EventBus.Publish(new TestPingEvent(2));
+        EventBus.Publish(new TestPingEvent(3));
+        Check(_pingCount == 3 && _lastPingValue == 3, "EventBus Publish_MultipleTimes_KeepsInvoking");
+
+        // 用例4：退订后不再收到
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Publish(new TestPingEvent(1));
+        EventBus.Unsubscribe<TestPingEvent>(HandlePing);
+        EventBus.Publish(new TestPingEvent(2));
+        Check(_pingCount == 1 && _lastPingValue == 1, "EventBus Unsubscribe_AfterRemoval_HandlerStopsReceiving");
+
+        // 用例5：退订一个订阅者，剩下的继续收
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Subscribe<TestPingEvent>(HandleOtherPing);
+        EventBus.Unsubscribe<TestPingEvent>(HandlePing);
+        EventBus.Publish(new TestPingEvent(7));
+        Check(_pingCount == 0 && _otherCount == 1, "EventBus Unsubscribe_WithOtherSubscriberPresent_KeepsRemaining");
+
+        // 用例6：退订从未订阅的处理器不抛异常
+        ResetEventBusState();
+        bool unsubNoThrow = true;
+        try { EventBus.Unsubscribe<TestPingEvent>(HandlePing); }
+        catch (Exception) { unsubNoThrow = false; }
+        EventBus.Publish(new TestPingEvent(1));
+        Check(unsubNoThrow && _pingCount == 0, "EventBus Unsubscribe_HandlerNeverSubscribed_DoesNotThrow");
+
+        // 用例7：无订阅者发布不抛异常
+        ResetEventBusState();
+        bool pubNoThrow = true;
+        try { EventBus.Publish(new TestPingEvent(1)); }
+        catch (Exception) { pubNoThrow = false; }
+        Check(pubNoThrow && _pingCount == 0, "EventBus Publish_WithoutAnySubscriber_DoesNotThrow");
+
+        // 用例8：事件按类型隔离
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Subscribe<TestPongEvent>(HandlePong);
+        EventBus.Publish(new TestPongEvent("你好"));
+        Check(_pingCount == 0 && _lastPongText == "你好", "EventBus Publish_OtherEventType_DoesNotReachUnrelatedHandler");
+
+        // 用例9：ClearAll 清除所有订阅
+        ResetEventBusState();
+        EventBus.Subscribe<TestPingEvent>(HandlePing);
+        EventBus.Subscribe<TestPongEvent>(HandlePong);
+        EventBus.ClearAll();
+        EventBus.Publish(new TestPingEvent(1));
+        EventBus.Publish(new TestPongEvent("x"));
+        Check(_pingCount == 0 && _lastPongText == null, "EventBus ClearAll_RemovesEverySubscription");
+
+        ResetEventBusState();
+    }
+
+    // ── TimeRules（对应 TimeManagerTests.cs + 周日/跨午夜抽查）──
+
+    private void TestTimeRules()
+    {
+        // 28 个时段边界用例（TimeManagerTests GetPeriod_AtPeriodBoundaries）
+        (int minute, TimePeriod expected)[] boundaries =
+        {
+            (0, TimePeriod.LightsOut),            // 午夜仍属熄灯
+            (329, TimePeriod.LightsOut),          // 05:29 熄灯最后一分钟
+            (330, TimePeriod.Dawn),               // 05:30 起床洗漱
+            (359, TimePeriod.Dawn),
+            (360, TimePeriod.MorningExercise),    // 06:00 早操
+            (389, TimePeriod.MorningExercise),
+            (390, TimePeriod.MorningStudy),       // 06:30
+            (419, TimePeriod.MorningStudy),
+            (420, TimePeriod.Breakfast),          // 07:00
+            (449, TimePeriod.Breakfast),
+            (450, TimePeriod.MorningClass),       // 07:30
+            (719, TimePeriod.MorningClass),       // 11:59
+            (720, TimePeriod.Lunch),              // 12:00
+            (749, TimePeriod.Lunch),
+            (750, TimePeriod.NoonBreak),          // 12:30 自动存档点
+            (839, TimePeriod.NoonBreak),
+            (840, TimePeriod.AfternoonClass),     // 14:00
+            (1049, TimePeriod.AfternoonClass),    // 17:29
+            (1050, TimePeriod.FreeTime),          // 17:30 核心探索窗口
+            (1109, TimePeriod.FreeTime),
+            (1110, TimePeriod.EveningStudy),      // 18:30
+            (1289, TimePeriod.EveningStudy),      // 21:29
+            (1290, TimePeriod.DormitoryDuty),     // 21:30 宿舍内务
+            (1349, TimePeriod.DormitoryDuty),     // 22:29
+            (1350, TimePeriod.DormStudy),         // 22:30 宿舍自习
+            (1409, TimePeriod.DormStudy),         // 23:29
+            (1410, TimePeriod.LightsOut),         // 23:30 熄灯
+            (1439, TimePeriod.LightsOut),         // 23:59 跨天前最后一分钟
+        };
+        foreach (var (minute, expected) in boundaries)
+            Check(TimeRules.GetPeriod(minute) == expected, $"GetPeriod({minute})=={expected}");
+
+        // 全天覆盖：每个声明时段在全天中都可取到（边界表配错即失败）
+        var reached = new HashSet<TimePeriod>();
+        for (int minute = 0; minute < GameConstants.MinutesPerDay; minute++)
+            reached.Add(TimeRules.GetPeriod(minute));
+        Check(reached.Count == Enum.GetValues<TimePeriod>().Length,
+            "GetPeriod_AcrossWholeDay_CoversEveryDeclaredPeriod");
+
+        // 开局分钟映射到 Dawn（GDD §2.1 起床洗漱）
+        Check(TimeRules.GetPeriod(GameConstants.DayStartTime) == TimePeriod.Dawn,
+            "GetPeriod_DayStartMinute_MapsToDawn");
+
+        // FormatTime 7 用例
+        Check(TimeRules.FormatTime(0) == "00:00", "FormatTime(0)");
+        Check(TimeRules.FormatTime(360) == "06:00", "FormatTime(360)");
+        Check(TimeRules.FormatTime(450) == "07:30", "FormatTime(450)");
+        Check(TimeRules.FormatTime(720) == "12:00", "FormatTime(720)");
+        Check(TimeRules.FormatTime(1050) == "17:30", "FormatTime(1050)");
+        Check(TimeRules.FormatTime(1320) == "22:00", "FormatTime(1320)");
+        Check(TimeRules.FormatTime(1439) == "23:59", "FormatTime(1439)");
+
+        // 周日半休（F-0005）：周日下午上课段变自由活动，工作日不变
+        Check(TimeRules.GetPeriod(900, Weekday.Sunday) == TimePeriod.FreeTime,
+            "GetPeriod(900,Sunday)==FreeTime 周日半休");
+        Check(TimeRules.GetPeriod(900, Weekday.Monday) == TimePeriod.AfternoonClass,
+            "GetPeriod(900,Monday)==AfternoonClass 工作日照常");
+        Check(TimeRules.GetPeriod(839, Weekday.Sunday) == TimePeriod.NoonBreak,
+            "GetPeriod(839,Sunday)==NoonBreak 半休只改下午");
+        Check(TimeRules.GetPeriod(1050, Weekday.Sunday) == TimePeriod.FreeTime,
+            "GetPeriod(1050,Sunday)==FreeTime 边界起点");
+
+        // MinutesUntilNextPeriod 抽查（逐步试探语义，含跨午夜）
+        Check(TimeRules.MinutesUntilNextPeriod(329, Weekday.Monday) == 1,
+            "MinutesUntilNextPeriod(329)==1 时段前最后一分钟");
+        Check(TimeRules.MinutesUntilNextPeriod(350, Weekday.Monday) == 10,
+            "MinutesUntilNextPeriod(350)==10 Dawn 中段");
+        Check(TimeRules.MinutesUntilNextPeriod(720, Weekday.Monday) == 30,
+            "MinutesUntilNextPeriod(720)==30 Lunch 时长");
+        Check(TimeRules.MinutesUntilNextPeriod(1410, Weekday.Monday) == 360,
+            "MinutesUntilNextPeriod(1410)==360 跨午夜到 Dawn");
+        Check(TimeRules.MinutesUntilNextPeriod(1439, Weekday.Monday) == 331,
+            "MinutesUntilNextPeriod(1439)==331 熄灯最后一分钟跨天");
+        Check(TimeRules.MinutesUntilNextPeriod(1000, Weekday.Sunday) == 110,
+            "MinutesUntilNextPeriod(1000,Sunday)==110 周日 FreeTime 与常规 FreeTime 相接延续到 1110");
+    }
+}
