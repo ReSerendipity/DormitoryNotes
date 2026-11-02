@@ -26,9 +26,12 @@ namespace DormitoryNotes.Core
     ///    为此逐版本补空表；Godot 版无需复刻该防线，语义已注记于 Migrate）。
     /// ② Application.persistentDataPath → user:// 的全局化路径（GlobalizePath），
     ///    根目录可在 _Ready 后经 DebugSetRootDir 覆盖（测试夹具先例同 DebugSetGrade）。
-    /// ③ 宿舍门/玩家（P1b）/AreaRegistry（P1c）未落地：距离恒 -1、区域判定走兜底
-    ///    距离路径，CanManualSave 在接线前恒 false——半径数学真源 IsWithinSaveRadius
-    ///    已就位，接线批次不改判定逻辑。
+    /// ③ P1c 第 9 批接线（原「距离恒 -1 占位」收口）：主口径恢复源仓结构
+    ///    AreaRegistry.IsInDormitorySaveZone（楼内任意层可存），兜底距离半径——
+    ///    宿舍门位置经 SpawnAnchors.DoorKey 锚点登记（Unity 侧由 CampusBuilder 建
+    ///    门口 Transform、SceneSetupTool 写入 _dormitoryDoor；Godot 侧场景搭建批次
+    ///    登记锚点，未登记时等价源仓「门没摆」= -1），玩家位置 SpawnAnchors.Resolve
+    ///    PlayerTransform（P1b 先例）。判定逻辑本体未改（IsWithinSaveRadius 真源）。
     /// ④ 首版 SaveVersion=10（决策 D-2026-11-02-01，与 Unity v9 断代）：
     ///    读到 <10 的档一律视为 Unity 档拒载；Migrate 不复刻源仓 v1-v9 换算链。
     /// </summary>
@@ -178,16 +181,40 @@ namespace DormitoryNotes.Core
         /// 玩家到宿舍门的距离（米）；门或玩家取不到时返回 -1。
         /// 单独暴露是为了让调试面板能显示"离门多远/半径多少"——
         /// 只有"能不能存"的二值提示时，玩家与开发者都无从判断该往哪儿走。
-        /// Godot 注记：宿舍门与玩家（P1b）未接线，接线前恒 -1（结构保留）。
+        /// Godot 注记（P1c 接线）：门=SpawnAnchors.DoorKey 登记的锚点（场景搭建批
+        /// 摆门口物体时登记；未登记等价源仓「门没摆」），玩家=SpawnAnchors 注册表
+        /// 解析（PlayerController._EnterTree 登记，P1b 先例）。
         /// </summary>
-        public float DistanceToDormitoryDoor => -1f;
+        public float DistanceToDormitoryDoor
+        {
+            get
+            {
+                if (!SpawnAnchors.TryGet(SpawnAnchors.DoorKey, out Node3D? door) || door == null)
+                    return -1f;
+
+                Node3D? player = SpawnAnchors.ResolvePlayerTransform();
+                if (player == null)
+                    return -1f;
+
+                return player.GlobalPosition.DistanceTo(door.GlobalPosition);
+            }
+        }
 
         /// <summary>
         /// 玩家当前是否处于可手动存档的宿舍范围内。
-        /// A 期主口径为 AreaRegistry 判定（候 P1c 接入）；兜底为距离半径。
+        /// A 期（docs/BuildingInteriors.md §4）：主口径为 AreaRegistry 判定
+        /// （楼内任意层门厅/走廊/寝室/楼梯都算，AreaVolume 触发）。
+        /// 兜底：若 AreaRegistry 不存在或未落地则回退到距离半径，保证旧场景不损坏。
         /// </summary>
         public bool CanManualSave()
         {
+            AreaRegistry? registry = AreaRegistry.Instance;
+            if (registry != null)
+            {
+                if (registry.IsInDormitorySaveZone())
+                    return true;
+            }
+
             float distance = DistanceToDormitoryDoor;
             return IsWithinSaveRadius(distance, _manualSaveRadius);
         }

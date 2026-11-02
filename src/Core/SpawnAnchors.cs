@@ -25,6 +25,14 @@ namespace DormitoryNotes.Core
         /// <summary>玩家实时 Node3D 登记表 key（PlayerController._EnterTree 登记；TD-0003 收敛标签查找）。</summary>
         public const string PlayerKey = "player";
 
+        /// <summary>
+        /// 宿舍门锚点 key（P1c 第 9 批）。Unity 侧由 CampusBuilder 建门口 Transform、
+        /// SceneSetupTool 写入 SaveSystem._dormitoryDoor 与 QuestManager；Godot 侧
+        /// 场景搭建批在摆门口物体时 Register——SaveSystem.DistanceToDormitoryDoor
+        /// 从这里读（未登记等价源仓「门没摆」= -1）。
+        /// </summary>
+        public const string DoorKey = "dormitoryDoor";
+
         private static readonly Dictionary<string, Node3D> _anchors = new();
 
         public static void Register(string key, Node3D? target)

@@ -1,0 +1,449 @@
+using System.Collections.Generic;
+using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.World
+{
+    /// <summary>
+    /// 昼夜光照循环。太阳角度/颜色/强度与雾气随游戏内时间变化，
+    /// 夜间（LightsOut 前后）自动点亮路灯。压抑值通过 EnvironmentManager 另行叠加。
+    ///
+    /// Godot 迁移注记（P1c 第 9 批）：
+    /// ① Unity Light（太阳）→ DirectionalLight3D：intensity→LightEnergy、
+    ///    color→LightColor、transform.rotation→RotationDegrees（度制同源仓 Euler）；
+    ///    查找 Unity GameObject.Find("DirectionalLight") → 场景树递归找第一个
+    ///    DirectionalLight3D（spike 场景名为 SunLight，按类型找兼容两种名）。
+    /// ② 雾与天空盒呈现：Unity RenderSettings/Material.SetFloat(_Exposure 等)
+    ///    的渲染写回属 P1f 范围（迁移计划 P1f 明确含 DayNightLighting 重挂与
+    ///    PPv2→WorldEnvironment 三档）——本批把昼夜基线雾密度/雾色/环境光色
+    ///    写进 AtmosphereState 真源（美术 B 期口径本就是它合成），
+    ///    环境呈现接线候 P1f，跨批不改数值曲线。
+    /// ③ 路灯/走廊灯：Unity Light 收集（名含 Lamp/教学楼 + 子物体 Light）→
+    ///    收集名含 Lamp/教学楼的节点子树中的 Light3D（OmniLight3D/SpotLight3D）；
+    ///    距离分层（M5·B3 A案-1）保留：SmoothStep→Godot Mathf.SmoothStep 同名语义。
+    /// ④ 夜景窗光：Unity Renderer.enabled → MeshInstance3D.Visible；
+    ///    分组名 WGlowD/WGlowT/WGlowG 按名包含收集（同一套口径）。
+    /// ⑤ FindObjectsOfType 收集 → 场景树递归遍历（自根向下，IncludeUnpublished 无对应，
+    ///    inactive 节点 Godot 树中天然可见）；收集发生在 _Ready（对应 Unity Start）。
+    /// ⑥ ResolveTierTarget 的 FindGameObjectWithTag("Player")/Camera.main 回退 →
+    ///    SpawnAnchors.ResolvePlayerTransform（P1b 先例，组回退内置）；
+    ///    相机回退不再需要（headless 无主相机玩家锚仍可用注册表）。
+    /// ⑦ Time.deltaTime→_Process delta 参数；Mathf.InverseLerp/Lerp/SmoothStep 均同名等价。
+    /// </summary>
+    public partial class DayNightLighting : Node
+    {
+        [ExportGroup("太阳")]
+        [Export] private float _maxSunIntensity = 0.8f;
+
+        [ExportGroup("关键时间点（分钟）")]
+        [Export] private int _dawnTime = 300;    // 05:00 破晓开始
+        [Export] private int _dawnEnd = 420;     // 07:00 晨雾散尽（早自习前转晴）
+        [Export] private int _noonTime = 720;   // 12:00 正午
+        [Export] private int _duskTime = 1080;  // 18:00 黄昏
+        [Export] private int _nightTime = 1260;  // 21:00 夜幕
+
+        [ExportGroup("雾气")]
+        [Export] private float _dayFogDensity = 0.005f;
+        [Export] private float _nightFogDensity = 0.013f;
+
+        [ExportGroup("路灯")]
+        [Export] private float _streetlightIntensity = 1.2f;
+        [Export] private string _streetlightNameContains = "Lamp";
+        [Export] private string _lightChildName = "Light";
+
+        [ExportGroup("教学楼走廊灯（C.5 分组开关）")]
+        [Export] private float _corridorLightIntensity = 0.85f;
+        [Export] private string _corridorLightNameContains = "教学楼";
+        [Export] private string _corridorLightChildName = "Light";
+
+        [ExportGroup("夜景窗光（E1/E3）：按组开关 MeshInstance3D.Visible，不改材质")]
+        [Export] private string _windowGlowDormContains = "WGlowD";
+        [Export] private string _windowGlowTeachContains = "WGlowT";
+        [Export] private string _windowGlowGateContains = "WGlowG";
+
+        [ExportGroup("氛围基线（美术 B 期）：写入 AtmosphereState，由 EnvironmentManager 合成")]
+        [Export] private Color _dayFogColor = new Color(0.62f, 0.65f, 0.70f, 1f);
+        [Export] private Color _duskFogColor = new Color(0.45f, 0.31f, 0.26f, 1f);
+        [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
+        [Export] private Color _dayAmbientColor = new Color(0.62f, 0.66f, 0.72f, 1f);
+        [Export] private Color _duskAmbientColor = new Color(0.52f, 0.38f, 0.33f, 1f);
+        [Export] private Color _nightAmbientColor = new Color(0.13f, 0.15f, 0.20f, 1f);
+
+        // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
+        // 户外可亮点光是最大点光池；近距离圈满强度、圈外平滑熄灭，中间 SmoothStep 防跳变。
+        // 走廊灯本批刻意不分层：室内灯数量小、可见范围天然被墙挡，动它收益低还引入穿门观感问题。
+        [ExportGroup("夜间点光距离分层（M5·B3 A案-1）")]
+        [Export] private float _streetlightNearDistance = 15f;   // 圈内满强度
+        [Export] private float _streetlightFarCutoff = 30f;      // 圈外熄灭（中间平滑衰减）
+        [Export] private float _tierInterval = 0.2f;             // 跟随玩家的节流向下界（秒）
+        private bool _streetlightsOn;
+        private float _tierTimer;
+
+        private DirectionalLight3D? _sun;
+        private List<Light3D> _streetLights = new();
+        private List<Light3D> _corridorLights = new();
+        private List<MeshInstance3D> _dormWindowGlow = new();
+        private List<MeshInstance3D> _teachWindowGlow = new();
+        private List<MeshInstance3D> _gateWindowGlow = new();
+        private int _lastMinute = -1;
+
+        public override void _Ready()
+        {
+            CollectSun();
+            CollectStreetlights();
+            CollectCorridorLights();
+            CollectWindowGlow();
+            Refresh();
+        }
+
+        public override void _EnterTree()
+        {
+            EventBus.Subscribe<TimeChangedEvent>(OnTimeChanged);
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<TimeChangedEvent>(OnTimeChanged);
+        }
+
+        private void OnTimeChanged(TimeChangedEvent e)
+        {
+            if (e.CurrentTime == _lastMinute)
+                return;
+
+            _lastMinute = e.CurrentTime;
+            Refresh();
+        }
+
+        // —— 收集（Unity FindObjectsOfType 按名收集 → 场景树递归，注记⑤）——
+
+        private void CollectSun()
+        {
+            _sun = FindDescendantByType<DirectionalLight3D>(GetTree().Root);
+        }
+
+        private void CollectStreetlights()
+        {
+            _streetLights = CollectLightsByName(_streetlightNameContains, _lightChildName);
+        }
+
+        /// <summary>
+        /// C.5 分组开关（2026-10-11）：收集教学楼走廊吊灯（名字含"教学楼"且子树含灯）。
+        /// 与路灯（"Lamp"）分两组——室内灯不参与路灯逻辑，避免白天进楼全黑；
+        /// 按 AreaKind 语义独立管理：白天关（自然采光）、夜间开（守卫夜巡需照明）。
+        /// </summary>
+        private void CollectCorridorLights()
+        {
+            _corridorLights = CollectLightsByName(_corridorLightNameContains, _corridorLightChildName);
+        }
+
+        private List<Light3D> CollectLightsByName(string nameContains, string childLightName)
+        {
+            var found = new List<Light3D>();
+            CollectLightsRecursive(GetTree().Root, nameContains, childLightName, found);
+            return found;
+        }
+
+        private static void CollectLightsRecursive(Node node, string nameContains,
+            string childLightName, List<Light3D> found)
+        {
+            // Unity：外层物体名含 nameContains，且存在名含 childLightName 的子物体带 Light 组件
+            if (node.Name.ToString().Contains(nameContains))
+            {
+                CollectChildLights(node, childLightName, found);
+            }
+
+            foreach (var child in node.GetChildren())
+            {
+                if (child is Node n)
+                    CollectLightsRecursive(n, nameContains, childLightName, found);
+            }
+        }
+
+        private static void CollectChildLights(Node parent, string childLightName, List<Light3D> found)
+        {
+            foreach (var child in parent.GetChildren())
+            {
+                if (child is Node n)
+                {
+                    if (n is Light3D light && n.Name.ToString().Contains(childLightName))
+                        found.Add(light);
+                    else
+                        CollectChildLights(n, childLightName, found);
+                }
+            }
+        }
+
+        /// <summary>
+        /// E1 夜景窗光收集：搭建工具只给"被抽亮"的窗生成覆盖片，名字前缀 WGlowD_/WGlowT_
+        /// 就是分组凭证（正/背面同组，故按"包含"而非"相等"匹配）。
+        /// 与路灯/走廊灯同一套按名收集的路子——不做节点引用接线，
+        /// 免得每次改动都要重跑 Setup 才生效。
+        /// </summary>
+        private void CollectWindowGlow()
+        {
+            _dormWindowGlow = new List<MeshInstance3D>();
+            _teachWindowGlow = new List<MeshInstance3D>();
+            _gateWindowGlow = new List<MeshInstance3D>();
+            CollectWindowGlowRecursive(GetTree().Root,
+                _dormWindowGlow, _teachWindowGlow, _gateWindowGlow);
+        }
+
+        private void CollectWindowGlowRecursive(Node node,
+            List<MeshInstance3D> dorm, List<MeshInstance3D> teach, List<MeshInstance3D> gate)
+        {
+            string name = node.Name.ToString();
+            if (node is MeshInstance3D mesh)
+            {
+                if (name.Contains(_windowGlowDormContains))
+                    dorm.Add(mesh);
+                else if (name.Contains(_windowGlowTeachContains))
+                    teach.Add(mesh);
+                else if (name.Contains(_windowGlowGateContains))
+                    gate.Add(mesh);
+            }
+
+            foreach (var child in node.GetChildren())
+            {
+                if (child is Node n)
+                    CollectWindowGlowRecursive(n, dorm, teach, gate);
+            }
+        }
+
+        // —— 时段曲线（分档纯直迁：深夜/晨间过渡/白天/黄昏过渡/夜）——
+
+        /// <summary>
+        /// 根据当前时刻计算光照状态。dusk→night 之间为过渡带。
+        /// </summary>
+        private void Refresh()
+        {
+            GameManager? gm = GameManager.Instance;
+            if (gm == null || gm.Time == null)
+                return;
+
+            int minute = gm.Time.CurrentTime;
+            float sunStrength;
+            float fogDensity;
+            bool streetlightsOn;
+            Color fogColor;
+            Color ambientColor;
+
+            if (minute < _dawnTime || minute >= _nightTime)
+            {
+                // 深夜
+                sunStrength = 0f;
+                fogDensity = _nightFogDensity;
+                streetlightsOn = true;
+                fogColor = _nightFogColor;
+                ambientColor = _nightAmbientColor;
+            }
+            else if (minute < _dawnEnd)
+            {
+                // 晨间过渡 05:00→07:00：太阳抬升、浓雾逐步消散至白天基线
+                float t = Mathf.InverseLerp(_dawnTime, _dawnEnd, minute);
+                sunStrength = Mathf.Lerp(0.05f, 1f, t);
+                fogDensity = Mathf.Lerp(_nightFogDensity, _dayFogDensity, t);
+                streetlightsOn = minute < _dawnEnd - 30;
+                fogColor = _nightFogColor.Lerp(_dayFogColor, t);
+                ambientColor = _nightAmbientColor.Lerp(_dayAmbientColor, t);
+            }
+            else if (minute < _duskTime)
+            {
+                // 白天
+                sunStrength = 1f;
+                fogDensity = _dayFogDensity;
+                streetlightsOn = false;
+                fogColor = _dayFogColor;
+                ambientColor = _dayAmbientColor;
+            }
+            else if (minute < _nightTime)
+            {
+                // 黄昏→夜幕（橙红渐暗）：前半段白天→黄昏暖调，后半段黄昏→夜
+                float t = Mathf.InverseLerp(_duskTime, _nightTime, minute);
+                sunStrength = Mathf.Lerp(1f, 0f, t);
+                fogDensity = Mathf.Lerp(_dayFogDensity, _nightFogDensity, t);
+                streetlightsOn = t > 0.4f;
+                fogColor = _duskFogColor.Lerp(_nightFogColor, t);
+                ambientColor = _duskAmbientColor.Lerp(_nightAmbientColor, t);
+            }
+            else
+            {
+                sunStrength = 0f;
+                fogDensity = _nightFogDensity;
+                streetlightsOn = true;
+                fogColor = _nightFogColor;
+                ambientColor = _nightAmbientColor;
+            }
+
+            ApplySun(minute, sunStrength);
+            ApplyFog(fogDensity);
+
+            // 氛围基线（美术 B 期）：颜色分量与雾密度同路进 AtmosphereState，
+            // 总合成在 EnvironmentManager——压抑值插值目标是这些基线而非写死的常量
+            AtmosphereState.BaselineFogColor = fogColor;
+            AtmosphereState.BaselineAmbientColor = ambientColor;
+            // 注记②：Unity ApplySkybox（_Exposure/_AtmosphereThickness/_SkyTint 材质插参）
+            // 的渲染写回候 P1f（DayNightLighting 重挂批），本批不越权呈现层。
+
+            ApplyStreetlights(streetlightsOn);
+            ApplyCorridorLights(streetlightsOn);
+            ApplyWindowGlow(minute);
+        }
+
+        private void ApplySun(int minute, float strength)
+        {
+            if (_sun == null)
+                return;
+
+            // 太阳角度：06:00 东升（仰角 10°）→ 12:00 顶点（仰角 40°）→ 18:00 西落（仰角 10°）
+            float dayProgress = Mathf.InverseLerp(_dawnTime, _duskTime, minute);
+            float elevation = Mathf.Sin(dayProgress * Mathf.Pi) * 40f + 8f;
+            float azimuth = Mathf.Lerp(70f, -70f, dayProgress);
+
+            // Godot 光源前向为 -Z（Unity 为 +Z），绕 X 负角把照射方向压低等价
+            // Unity Quaternion.Euler(elevation, azimuth, 0) 的「仰角朝下打」
+            _sun.RotationDegrees = new Vector3(-elevation, azimuth, 0f);
+            _sun.LightEnergy = _maxSunIntensity * strength;
+
+            // 破晓冷蓝 → 白天暖白 → 黄昏橙红
+            Color color;
+            if (minute < _dawnTime + 60)
+                color = new Color(0.55f, 0.62f, 0.75f); // 清晨冷蓝
+            else if (minute > _duskTime)
+                color = new Color(0.85f, 0.5f, 0.35f); // 黄昏
+            else
+                color = new Color(0.95f, 0.93f, 0.88f); // 白天
+
+            // Unity Quaternion.Euler 俯仰向下为正（光源朝下打）→ Godot 绕 X 负角抬高光源
+            _sun.LightColor = _sun.LightColor.Lerp(color, 0.5f);
+        }
+
+        private void ApplyFog(float density)
+        {
+            // 只更新大气状态中的昼夜基线分量，
+            // 总雾密度由 EnvironmentManager 合成写入，避免多系统互相覆盖
+            AtmosphereState.BaselineFog = density;
+        }
+
+        /// <summary>
+        /// 路灯开合的"状态入口"：记住 on（_Process 节流刷新要延续同一语义），
+        /// 再立即刷一遍分层——分钟节拍与移动分层共用同一条出口，不分叉。
+        /// </summary>
+        private void ApplyStreetlights(bool on)
+        {
+            _streetlightsOn = on;
+            ApplyStreetlightTiers();
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!_streetlightsOn)
+                return;
+
+            _tierTimer += (float)delta;
+            if (_tierTimer >= _tierInterval)
+            {
+                _tierTimer = 0f;
+                ApplyStreetlightTiers();
+            }
+        }
+
+        /// <summary>
+        /// 距离分层出口：白天/熄灯外全 0；夜里按玩家水平无关的三维距离
+        /// （灯头 3.8m 高，圈算含垂直分量＝玩家贴灯时光锥最亮的正确读感）
+        /// SmoothStep 满→灭。解析不到玩家锚＝全亮回退（测试夹具/空场景旧行为）。
+        /// </summary>
+        private void ApplyStreetlightTiers()
+        {
+            if (!_streetlightsOn)
+            {
+                foreach (Light3D light in _streetLights)
+                    light.LightEnergy = 0f;
+                return;
+            }
+
+            Node3D? target = SpawnAnchors.ResolvePlayerTransform();
+            foreach (Light3D light in _streetLights)
+            {
+                if (target == null)
+                {
+                    light.LightEnergy = _streetlightIntensity;
+                    continue;
+                }
+
+                float d = target.GlobalPosition.DistanceTo(light.GlobalPosition);
+                float t = Mathf.InverseLerp(_streetlightNearDistance, _streetlightFarCutoff, d);
+                light.LightEnergy = _streetlightIntensity * Mathf.SmoothStep(1f, 0f, t);
+            }
+        }
+
+        /// <summary>
+        /// C.5 分组开关（2026-10-11）：教学楼走廊灯随昼夜切换——
+        /// 夜间（streetlightsOn）点亮、白天熄灭（自然采光），与路灯同源节奏但独立成组。
+        /// </summary>
+        private void ApplyCorridorLights(bool on)
+        {
+            foreach (Light3D light in _corridorLights)
+            {
+                light.LightEnergy = on ? _corridorLightIntensity : 0f;
+            }
+        }
+
+        /// <summary>
+        /// E1 夜景窗光节拍（本单的灵魂）：黄昏起亮，之后两组各自灭灯——
+        /// 教学楼 22:30（晚自习结束）、宿舍 23:30（熄灯，与 TimePeriod.LightsOut 同点）。
+        /// 宿舍那一刻是"整栋楼一瞬间黑掉"的可见信号，所以两组必须分档而不是统一灭。
+        /// 开关走 MeshInstance3D.Visible：不碰材质（运行期改共享材质会把插值写回资产，
+        /// 天空盒先例），也不开关节点（那会连带影响碰撞/物理查询——覆盖片无碰撞，
+        /// Visible 属性开关代价最小）。判据全在 WindowLightRules（纯逻辑，xUnit 直测）。
+        /// </summary>
+        private void ApplyWindowGlow(int minute)
+        {
+            SetWindowGlow(_dormWindowGlow, WindowLightGroup.Dormitory, minute);
+            SetWindowGlow(_teachWindowGlow, WindowLightGroup.Teaching, minute);
+            SetWindowGlow(_gateWindowGlow, WindowLightGroup.Gatehouse, minute);
+        }
+
+        private static void SetWindowGlow(List<MeshInstance3D> group, WindowLightGroup kind, int minute)
+        {
+            bool lit = WindowLightRules.IsGroupLit(kind, minute);
+            foreach (MeshInstance3D r in group)
+            {
+                r.Visible = lit;
+            }
+        }
+
+        /// <summary>
+        /// 白天为 0，深夜为 1。供理智系统的黑暗消耗判定使用。
+        /// </summary>
+        public float GetDarknessFactor()
+        {
+            GameManager? gm = GameManager.Instance;
+            if (gm == null || gm.Time == null)
+                return 0f;
+
+            int minute = gm.Time.CurrentTime;
+            if (minute < _dawnTime || minute >= _nightTime)
+                return 1f;
+            if (minute < _dawnEnd)
+                return 1f - Mathf.InverseLerp(_dawnTime, _dawnEnd, minute);
+            if (minute < _duskTime)
+                return 0f;
+
+            return Mathf.InverseLerp(_duskTime, _nightTime, minute);
+        }
+
+        private static T? FindDescendantByType<T>(Node root) where T : Node
+        {
+            if (root is T match)
+                return match;
+            foreach (var child in root.GetChildren())
+            {
+                if (child is Node n && FindDescendantByType<T>(n) is T found)
+                    return found;
+            }
+            return null;
+        }
+    }
+}

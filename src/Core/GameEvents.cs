@@ -353,6 +353,74 @@ namespace DormitoryNotes.Core.Events
 
     /// <summary>一次成功的 E 交互完成（交互确认音的触发点，F-0012 AC3）。</summary>
     public readonly struct InteractionPerformedEvent { }
+
+    // ──────────────────────────────────────────────
+    // 区域事件（P1c 第 9 批直迁）
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 区域变化事件（AreaRegistry 发布）。
+    /// 存档、禁足、夜巡、熄灯巡查都订阅它，不再各持私有判定。
+    /// BuildingName 可为 null（Outside 时）。
+    /// </summary>
+    public readonly struct AreaChangedEvent
+    {
+        public readonly AreaKind Kind;
+        public readonly int FloorIndex;
+        public readonly string? BuildingName;
+
+        public AreaChangedEvent(AreaKind kind, int floorIndex, string? buildingName)
+        {
+            Kind = kind;
+            FloorIndex = floorIndex;
+            BuildingName = buildingName;
+        }
+    }
+
+    /// <summary>
+    /// 玩家与宿舍区的关系变化。Inside=false 意味着熄灯后在外游荡
+    /// 或禁足期离校——巡查员据此判断"违规状态"，滞留计时据此累计。
+    /// 保留此事件供旧系统兼容；新系统请优先订阅 AreaChangedEvent。
+    /// </summary>
+    public readonly struct DormitoryZoneChangedEvent
+    {
+        public readonly bool Inside;
+        public DormitoryZoneChangedEvent(bool inside) => Inside = inside;
+    }
+
+    // ──────────────────────────────────────────────
+    // 饭卡事件（C2 / F-0013-C2）
+    // ──────────────────────────────────────────────
+
+    public readonly struct MoneyChangedEvent
+    {
+        public readonly int OldBalance;
+        public readonly int NewBalance;
+        public readonly string Reason;
+
+        public MoneyChangedEvent(int oldBalance, int newBalance, string reason)
+        {
+            OldBalance = oldBalance;
+            NewBalance = newBalance;
+            Reason = reason;
+        }
+    }
+
+    /// <summary>
+    /// 脏衣社交减益（F-0013-B2）：DirtSystem 内务时段够脏时发出，
+    /// DialogueSystem 订阅做信任记账——Core 不引用 NPC。
+    /// </summary>
+    public readonly struct DirtyClothesPenaltyEvent
+    {
+        public readonly string NpcId;
+        public readonly int TrustDelta;
+
+        public DirtyClothesPenaltyEvent(string npcId, int trustDelta)
+        {
+            NpcId = npcId;
+            TrustDelta = trustDelta;
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -362,6 +430,8 @@ namespace DormitoryNotes.Core.Events
 // 第 5 批：校规违规/处分三事件 + 通用通知 + 存档两事件 + 卫生检查 + 排名公布。
 // P1b 第 8 批（2026-11-02）：体力/电池/外部扣减/交互提示/玩家姿态/无限体力/交互完成七事件
 // （Player 层依赖闭包，逐字直迁自源仓对应段落）。
+// P1c 第 9 批（2026-11-02）：区域变化/宿舍区兼容层/饭卡余额/脏衣社交减益四事件
+// （World 层依赖闭包，逐字直迁自源仓对应段落）。
 // 其余事件（任务/怪物/臆想等）随所属系统落地批次补入。
 // 源仓中含 UnityEngine.Transform 依赖的 ErrandChangedEvent 等，待 P1d（NPC/跑腿）批次另行处理。
 // ─────────────────────────────────────────────────────────────────────────────
