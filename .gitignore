@@ -1,0 +1,16 @@
+# Godot 4
+.godot/
+*.translation
+
+# C# build artifacts
+obj/
+bin/
+*.user
+.vs/
+.vscode/
+.idea/
+
+# Exports
+export.cfg
+export_presets.cfg
+*.tmp
