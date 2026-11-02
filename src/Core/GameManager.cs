@@ -99,7 +99,12 @@ namespace DormitoryNotes.Core
         public override void _ExitTree()
         {
             if (Instance == this)
+            {
                 EventBus.ClearAll();
+                // Godot 迁移注记：Unity OnDestroy 后引擎会把残留引用 null 化；
+                // Godot 需显式置空，否则 Instance 悬挂指向已释放的 Node，后续访问会崩。
+                Instance = null;
+            }
         }
     }
 }
