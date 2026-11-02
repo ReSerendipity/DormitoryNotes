@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
 
 namespace DormitoryNotes.Spike;
 
@@ -22,6 +23,8 @@ public partial class P1aSelfTest : Node
     {
         TestEventBus();
         TestTimeRules();
+        TestGameManagerFlow();
+        TestGameManagerCalendar();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -237,5 +240,111 @@ public partial class P1aSelfTest : Node
             "MinutesUntilNextPeriod(1439)==331 熄灯最后一分钟跨天");
         Check(TimeRules.MinutesUntilNextPeriod(1000, Weekday.Sunday) == 110,
             "MinutesUntilNextPeriod(1000,Sunday)==110 周日 FreeTime 与常规 FreeTime 相接延续到 1110");
+    }
+
+    // ── GameManager 状态机 + GameFlowRules 判据（对应 GameManagerTests 4 + GameFlowRulesTests 10 用例）──
+
+    private int _stateChangeCount;
+    private GameState _lastOldState;
+    private GameState _lastNewState;
+
+    private void HandleStateChanged(GameStateChangedEvent e)
+    {
+        _stateChangeCount++;
+        _lastOldState = e.OldState;
+        _lastNewState = e.NewState;
+    }
+
+    private void ResetFlowState()
+    {
+        EventBus.ClearAll();
+        _stateChangeCount = 0;
+    }
+
+    private void TestGameManagerFlow()
+    {
+        // 用例：新建即主菜单态（SYS-02 同场景覆盖式主菜单）
+        var game = new GameManager();
+        Check(game.CurrentState == GameState.MainMenu, "NewGameManager_StartsInMainMenu");
+
+        // 用例：开始新游戏 → Playing
+        ResetFlowState();
+        EventBus.Subscribe<GameStateChangedEvent>(HandleStateChanged);
+        game.StartNewGame();
+        Check(game.CurrentState == GameState.Playing, "StartNewGame_FromMainMenu_ChangesToPlaying");
+        Check(_stateChangeCount == 1 && _lastOldState == GameState.MainMenu && _lastNewState == GameState.Playing,
+            "GameStateChangedEvent 事件载荷 old=MainMenu new=Playing");
+
+        // 用例：回主菜单不重置世界（SYS-02 决策①）
+        game.AdvanceDay();
+        game.ReturnToMainMenu();
+        Check(game.CurrentState == GameState.MainMenu, "ReturnToMainMenu_AfterAdvanceDay_KeepsProgress_state");
+        Check(game.CurrentDay == 2, "ReturnToMainMenu_AfterAdvanceDay_KeepsProgress_day");
+
+        // 用例：暂停开关 Playing↔Paused；Dialogue 不被暂停键抢占
+        game.StartNewGame();
+        game.TogglePause();
+        Check(game.CurrentState == GameState.Paused, "TogglePause_FromPlaying_ChangesToPaused");
+        game.TogglePause();
+        Check(game.CurrentState == GameState.Playing, "TogglePause_FromPaused_ChangesToPlaying");
+        game.ChangeState(GameState.Dialogue);
+        game.TogglePause();
+        Check(game.CurrentState == GameState.Dialogue, "TogglePause_DuringDialogue_RemainsDialogue");
+
+        // 补充：ChangeState 幂等（同态不发事件）
+        ResetFlowState();
+        EventBus.Subscribe<GameStateChangedEvent>(HandleStateChanged);
+        game.ChangeState(GameState.Dialogue); // 当前已是 Dialogue
+        Check(_stateChangeCount == 0, "ChangeState_SameState_DoesNotPublishEvent");
+
+        // 判据四条（GameFlowRulesTests）
+        Check(GameFlowRules.PlayerInputEnabled(GameState.Playing), "PlayerInputEnabled(Playing)");
+        Check(!GameFlowRules.PlayerInputEnabled(GameState.Paused), "PlayerInputEnabled(Paused)==false");
+        Check(!GameFlowRules.HudVisible(GameState.MainMenu), "HudVisible(MainMenu)==false");
+        Check(GameFlowRules.PausePanelVisible(GameState.Paused), "PausePanelVisible(Paused)");
+
+        game.Free(); // Node 不挂树不自动释放，测试用毕手动回收（否则退出时 ObjectDB 泄漏告警）
+        ResetFlowState();
+    }
+
+    private void TestGameManagerCalendar()
+    {
+        // 用例：周一开局 → 第一天
+        var game = new GameManager();
+        Check(game.CurrentDay == 1 && game.CurrentWeekday == Weekday.Monday, "开局 Day1 Monday");
+
+        // 用例：推进一次 → 周二仍在第 1 周
+        game.AdvanceDay();
+        Check(game.CurrentDay == 2 && game.CurrentWeekday == Weekday.Tuesday && game.CurrentWeek == 1,
+            "AdvanceDay_FromMonday_MovesToTuesdayWithinFirstWeek");
+
+        // 用例：第 6 次 → 同周周日
+        for (int i = 0; i < 5; i++)
+            game.AdvanceDay();
+        Check(game.CurrentDay == 7 && game.CurrentWeekday == Weekday.Sunday && game.CurrentWeek == 1,
+            "AdvanceDay_SixthCall_LandsOnSundayOfSameWeek");
+
+        // 用例：第 7 次 → 回周一进第 2 周
+        game.AdvanceDay();
+        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
+            "AdvanceDay_SeventhCall_WrapsToMondayAndIncrementsWeek");
+
+        // 用例：整学期 18 周 × 7 天
+        int totalDays = GameConstants.SemesterWeeks * GameConstants.DaysPerWeek;
+        for (int i = game.CurrentDay; i < totalDays; i++)
+            game.AdvanceDay();
+        Check(game.CurrentDay == totalDays && game.CurrentWeek == GameConstants.SemesterWeeks
+              && game.CurrentWeekday == Weekday.Sunday,
+            "AdvanceDay_ThroughFullSemester_EndsOnWeekEighteenSunday");
+
+        // 补充抽查：RestoreProgress 换算（Unity 侧无对应用例，此为迁移侧新增钉子）
+        game.RestoreProgress(0);
+        Check(game.CurrentDay == 1 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 1,
+            "RestoreProgress(0) 钳制到 Day1");
+        game.RestoreProgress(100);
+        Check(game.CurrentDay == 100 && game.CurrentWeekday == Weekday.Tuesday && game.CurrentWeek == 15,
+            "RestoreProgress(100) 日历换算 Tuesday/Week15");
+
+        game.Free(); // 同上：手动回收测试用 Node
     }
 }
