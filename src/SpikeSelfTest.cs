@@ -1,0 +1,99 @@
+using Godot;
+
+namespace DormitoryNotes.Spike;
+
+/// <summary>
+/// P0 headless 自检 —— 程序化建校 + 脚本化走点（南门→主干道→教学楼→宿舍）。
+/// 判定：全部走点到达 + 未坠地 + 累计步行距离达标 → SPIKE_PASS 退出码 0；
+/// 超时/坠地/未达 → SPIKE_FAIL 退出码 1。对应 Unity 仓 verify 链的 spike 等价物。
+/// </summary>
+public partial class SpikeSelfTest : Node
+{
+    private const float DeadlineSec = 45f;
+    private const float ReachRadius = 1.2f;
+    private const float MinWalkedMeters = 40f;
+
+    private CampusSpike _main = null!;
+    private FirstPersonController _player = null!;
+    private int _wp;
+    private float _elapsed;
+    private float _walked;
+    private Vector3 _lastPos;
+    private bool _done;
+
+    public override void _Ready()
+    {
+        _main = GetParent<CampusSpike>();
+        _player = _main.GetNode<FirstPersonController>("Player");
+        _lastPos = _player.GlobalPosition;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_done)
+        {
+            return;
+        }
+
+        _elapsed += (float)delta;
+        Vector3 pos = _player.GlobalPosition;
+
+        if (_elapsed > DeadlineSec)
+        {
+            Fail($"deadline elapsed={_elapsed:F1}s wp={_wp}/{_main.Waypoints.Length} pos={pos}");
+            return;
+        }
+
+        if (pos.Y < -5f)
+        {
+            Fail($"fell_through_floor pos={pos}");
+            return;
+        }
+
+        Vector3[] wps = _main.Waypoints;
+        Vector3 to = wps[_wp] - pos;
+        to.Y = 0;
+
+        if (to.Length() < ReachRadius)
+        {
+            _wp++;
+            GD.Print($"SPIKE_WP reached={_wp}/{wps.Length} pos={pos} walked={_walked:F1}m t={_elapsed:F1}s");
+            if (_wp >= wps.Length)
+            {
+                Pass(pos);
+            }
+
+            return;
+        }
+
+        _player.SelfTestDrive = true;
+        _player.LookTowards(to.Normalized());
+        _player.SelfTestMoveInput = new Vector2(0, 1);
+
+        Vector3 moved = pos - _lastPos;
+        moved.Y = 0;
+        _walked += moved.Length();
+        _lastPos = pos;
+    }
+
+    private void Pass(Vector3 pos)
+    {
+        _done = true;
+        if (_walked < MinWalkedMeters)
+        {
+            Fail($"walked_too_short {_walked:F1}m < {MinWalkedMeters}m");
+            return;
+        }
+
+        GD.Print($"SPIKE_PASS built={_main.BuiltCount} waypoints={_main.Waypoints.Length} " +
+                 $"walked={_walked:F1}m time={_elapsed:F1}s final_pos={pos} on_floor={_player.IsOnFloor()}");
+        GetTree().Quit(0);
+    }
+
+    private void Fail(string reason)
+    {
+        _done = true;
+        GD.Print($"SPIKE_FAIL reason={reason}");
+        GetTree().Quit(1);
+    }
+}
