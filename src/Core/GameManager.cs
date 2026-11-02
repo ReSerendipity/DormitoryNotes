@@ -24,6 +24,33 @@ namespace DormitoryNotes.Core
         public int CurrentWeek { get; private set; } = 1;
         public Weekday CurrentWeekday { get; private set; } = Weekday.Monday;
 
+        private PressureManager? _pressure;
+
+        /// <summary>
+        /// 压抑值系统引用（源仓 CacheSystemReferences 的 FindObjectOfType 快照语义）。
+        /// Godot 侧注记：_Ready 先于兄弟节点入树，一次性快照会漏配，故改为
+        /// 懒解析 + 缓存（首次访问时从树根递归查找）；未入树时为 null。
+        /// 其余五个子系统引用（Time/Sanity/Violation/Punishment/Save）随各自落地批次同款接入。
+        /// </summary>
+        public PressureManager? Pressure => _pressure ??= FindSystem<PressureManager>();
+
+        private T? FindSystem<T>() where T : Node
+        {
+            if (!IsInsideTree())
+                return null;
+            return FindDescendantByType<T>(GetTree().Root);
+        }
+
+        private static T? FindDescendantByType<T>(Node root) where T : Node
+        {
+            if (root is T match)
+                return match;
+            foreach (var child in root.GetChildren())
+                if (child is Node n && FindDescendantByType<T>(n) is T found)
+                    return found;
+            return null;
+        }
+
         public override void _Ready()
         {
             if (Instance != null && Instance != this)

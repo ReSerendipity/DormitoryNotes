@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 源仓口径 net8.0；RollForward=Major 允许本机暂缺 8.0 runtime 时用 10.x 跑 testhost
+         （SDK 8 落地后自动切回精确匹配，此属性变无操作） -->
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- xUnit 双轨拍板（迁移计划 §8-6）：纯逻辑测试走本独立项目，dotnet test 直跑（引擎外）。
+         版本取 2026-11 已知稳定版；属计划内测试框架依赖，非计划外第三方包。 -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DormitoryNotesGodot.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -4,5 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
+    <!-- tests/ 为独立测试项目（P1a 第 4 批，dotnet test 双轨），不属于游戏程序集 -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>
