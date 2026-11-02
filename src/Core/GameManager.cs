@@ -28,18 +28,21 @@ namespace DormitoryNotes.Core
         private TimeManager? _time;
         private PunishmentSystem? _punishment;
         private ViolationManager? _violation;
+        private SanityManager? _sanity;
+        private SaveSystem? _save;
 
         /// <summary>
         /// 压抑值系统引用（源仓 CacheSystemReferences 的 FindObjectOfType 快照语义）。
         /// Godot 侧注记：_Ready 先于兄弟节点入树，一次性快照会漏配，故改为
         /// 懒解析 + 缓存（首次访问时从树根递归查找）；未入树时为 null。
-        /// Time/Punishment/Violation 同款接入（P1a 第 5 批）；
-        /// 其余两个子系统引用（Sanity/Save）随各自落地批次同款接入。
+        /// P1a 第 6 批起六子系统引用集齐（Time/Pressure/Sanity/Violation/Punishment/Save）。
         /// </summary>
         public PressureManager? Pressure => _pressure ??= FindSystem<PressureManager>();
         public TimeManager? Time => _time ??= FindSystem<TimeManager>();
         public PunishmentSystem? Punishment => _punishment ??= FindSystem<PunishmentSystem>();
         public ViolationManager? Violation => _violation ??= FindSystem<ViolationManager>();
+        public SanityManager? Sanity => _sanity ??= FindSystem<SanityManager>();
+        public SaveSystem? Save => _save ??= FindSystem<SaveSystem>();
 
         private T? FindSystem<T>() where T : Node
         {

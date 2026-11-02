@@ -101,11 +101,12 @@ namespace DormitoryNotes.Core
         // **同样有值要换算**：旧档余额 0 会让玩家吃不起饭，Migrate 按"当月生活费已发"口径
         // 补月额并把发放月对齐到存档所在天；流水补空表。
         // v8（F-0013-A1）：学业分 GradeScore 由 int 改 float（死字段转正，无读写者、类型变更加零风险），
-        // 新增 ExamHistory——考试历史。**有值要换算**：旧档学业分 0 语义全错（初始应是及格档 50），
-        // Migrate 补开局值；考试历史从 v8 起记录（旧档不回溯补算，历史里没有的考试不结算）。
-        // v9（F-0013-E3/D2）：新增 DiaryEntries（日记情感快照，E3）+ LearnedInfoIds（已听情报，D2）。
-        // 两表都是**纯追加空表**（新系统从 v9 起记录，旧档不回溯补写）。
-        public const int CurrentSaveVersion = 9;
+        // 新增 ExamHistory——考试历史。有值要换算：旧档学业分 0 语义全错（初始应是及格档 50）。
+        // v9（F-0013-E3/D2）：新增 DiaryEntries（日记情感快照）+ LearnedInfoIds（已听情报）。
+        // —— 以上 v1~v9 为源仓（Unity 侧）的历史链，语义详见 ADR-0004 ——
+        // Godot 迁移注记（P1a 第 6 批，决策 D-2026-11-02-01）：Godot 侧首版存档直接从 10 起，
+        // 与 Unity v9 断代、不做跨引擎互通（§8-3 拍板）；读到 <10 的档一律视为 Unity 档拒载。
+        public const int CurrentSaveVersion = 10;
 
         // ── F-0009 臆想分层配置表（AC5：间隔/时长/权重/冷却集中一处）──
         public const int DelusionCooldownGameMinutes = 15;         // 被揭穿的类型冷却这么久（游戏分钟）

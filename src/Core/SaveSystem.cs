@@ -1,0 +1,486 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using Godot;
+using DormitoryNotes.Core.Data;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.Core
+{
+    /// <summary>
+    /// 存档系统。JSON 序列化到 user://（TechArchitecture §6，ADR-0004）。
+    ///
+    /// 依赖方向（§12.2 禁止 Core 反向引用业务程序集）：
+    /// Core 内的进度/时间/压抑/理智/违规/处分由本类直接收集与还原；
+    /// 背包、体力、手电、玩家位置、NPC 信任度等跨程序集状态经
+    /// CollectSaveEvent / ApplySaveEvent 由各系统自行填充与读取。
+    ///
+    /// 还原顺序固定：进度 → 时间 → 压抑 → 理智 → 违规 → 处分 → 业务系统，
+    /// 因为理智上限受压抑值压制，顺序颠倒会把理智写进错误的上限里。
+    ///
+    /// Godot 迁移注记（P1a 第 6 批）：
+    /// ① 序列化器 System.Text.Json（拍板，预研见 reports/p1a-serializer-research.md）——
+    ///    与源仓 JsonUtility 的两处关键差异：(a) SaveData 全公共字段，STJ 必须显式
+    ///    IncludeFields=true（JsonUtility 默认含字段）；(b) STJ 反序列化执行构造与字段
+    ///    初始化器——缺 List 字段保持 new() 非 null（JsonUtility 为 null、源仓 Migrate
+    ///    为此逐版本补空表；Godot 版无需复刻该防线，语义已注记于 Migrate）。
+    /// ② Application.persistentDataPath → user:// 的全局化路径（GlobalizePath），
+    ///    根目录可在 _Ready 后经 DebugSetRootDir 覆盖（测试夹具先例同 DebugSetGrade）。
+    /// ③ 宿舍门/玩家（P1b）/AreaRegistry（P1c）未落地：距离恒 -1、区域判定走兜底
+    ///    距离路径，CanManualSave 在接线前恒 false——半径数学真源 IsWithinSaveRadius
+    ///    已就位，接线批次不改判定逻辑。
+    /// ④ 首版 SaveVersion=10（决策 D-2026-11-02-01，与 Unity v9 断代）：
+    ///    读到 <10 的档一律视为 Unity 档拒载；Migrate 不复刻源仓 v1-v9 换算链。
+    /// </summary>
+    public partial class SaveSystem : Node
+    {
+        public static SaveSystem? Instance { get; private set; }
+
+        /// <summary>手动存档槽数量，自动槽另计。</summary>
+        [Export] private int _manualSlotCount = 3;
+
+        /// <summary>进入这些时段时写入自动槽（GDD §2.1 午休与熄灯存档点）。
+        /// Godot 注记：源仓为 [SerializeField] 数组；Godot 源生成器不支持枚举数组 Export（GD0102），
+        /// 故不导出——字段默认值即源仓默认，Inspector 装配候后续批次接 int[] 转换层。</summary>
+        private TimePeriod[] _autoSavePeriods =
+        {
+            TimePeriod.NoonBreak,
+            TimePeriod.LightsOut
+        };
+
+        /// <summary>手动存档半径。默认取 GameConstants。</summary>
+        [Export] private float _manualSaveRadius = GameConstants.ManualSaveRadius;
+
+        /// <summary>自动槽名，DebugTool 与测试按此引用。</summary>
+        public const string AutoSlotName = "auto";
+        private const string FilePrefix = "save_";
+        private const string FileExtension = ".json";
+
+        /// <summary>Godot 首版存档版本（断代口径，D-2026-11-02-01）。</summary>
+        public const int GodotFirstSaveVersion = 10;
+
+        /// <summary>
+        /// 存档根目录（user:// 的全局化路径）。测试夹具可经 DebugSetRootDir 重定向到临时目录。
+        /// </summary>
+        private string _saveRootDir = ".";
+
+        /// <summary>
+        /// STJ 序列化口径：SaveData 全公共字段须 IncludeFields；缩进对齐源仓 prettyPrint。
+        /// public：序列化语义是存档格式契约的一部分，tests/ 双轨直测。
+        /// </summary>
+        public static readonly JsonSerializerOptions SaveJsonOptions = new()
+        {
+            IncludeFields = true,
+            WriteIndented = true,
+        };
+
+        public int ManualSlotCount => _manualSlotCount;
+        public bool HasAutoSave => File.Exists(SlotPath(_saveRootDir, AutoSlotName));
+        public bool HasManualSave(int slotIndex) => File.Exists(SlotPath(_saveRootDir, SlotName(slotIndex)));
+
+        public override void _Ready()
+        {
+            if (Instance != null && Instance != this)
+            {
+                QueueFree();
+                return;
+            }
+
+            Instance = this;
+            // Application.persistentDataPath 的 Godot 等价：user:// 全局化
+            string userDir = ProjectSettings.GlobalizePath("user://");
+            if (!string.IsNullOrEmpty(userDir))
+                _saveRootDir = userDir;
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<TimePeriodChangedEvent>(OnPeriodChanged);
+            if (Instance == this)
+                Instance = null; // Godot 迁移注记：对应 Unity OnDestroy 后引擎 null 化
+        }
+
+        public override void _EnterTree()
+        {
+            EventBus.Subscribe<TimePeriodChangedEvent>(OnPeriodChanged);
+        }
+
+        /// <summary>测试夹具：重定向存档根目录（如临时目录），避免自检污染真实存档。</summary>
+        public void DebugSetRootDir(string dir)
+        {
+            _saveRootDir = dir;
+            _autoSlotSummary = null;
+        }
+
+        // ──────────────────────────────────────────────
+        // 对外入口
+        // ──────────────────────────────────────────────
+
+        private void OnPeriodChanged(TimePeriodChangedEvent e)
+        {
+            if (!IsAutoSavePeriod(e.NewPeriod, _autoSavePeriods))
+                return;
+
+            SaveToSlot(AutoSlotName, auto: true);
+        }
+
+        /// <summary>
+        /// 写入自动槽（DebugTool 与时段触发共用）。
+        /// </summary>
+        public bool SaveAuto()
+        {
+            return SaveToSlot(AutoSlotName, auto: true);
+        }
+
+        /// <summary>
+        /// 写入指定手动槽。玩家不在宿舍范围内时拒绝（校规世界的一致性约束）。
+        /// A 期升级：主路径按 AreaRegistry 的「在宿舍楼内/门厅/走廊/楼梯间/寝室」判定，
+        /// 距离门半径作为兜底。Godot 注记：AreaRegistry 候 P1c、宿舍门与玩家候 P1b 接线，
+        /// 接线前 DistanceToDormitoryDoor 恒 -1（接线批次不改本判定结构）。
+        /// </summary>
+        public bool SaveToManualSlot(int slotIndex)
+        {
+            if (!IsValidSlot(slotIndex, _manualSlotCount))
+            {
+                EventBus.Publish(new NoticeEvent($"没有 {slotIndex} 号存档槽。"));
+                return false;
+            }
+
+            if (!CanManualSave())
+            {
+                EventBus.Publish(new NoticeEvent("不在宿舍范围内，回到宿舍楼里或楼前广场才能手动存档。"));
+                return false;
+            }
+
+            return SaveToSlot(SlotName(slotIndex), auto: false);
+        }
+
+        public bool LoadAutoSlot()
+        {
+            return LoadFromSlot(AutoSlotName);
+        }
+
+        public bool LoadManualSlot(int slotIndex)
+        {
+            if (!IsValidSlot(slotIndex, _manualSlotCount))
+            {
+                EventBus.Publish(new NoticeEvent($"没有 {slotIndex} 号存档槽。"));
+                return false;
+            }
+
+            return LoadFromSlot(SlotName(slotIndex));
+        }
+
+        /// <summary>判定半径（米）。与 GameConstants.ManualSaveRadius 同源。</summary>
+        public float ManualSaveRadius => _manualSaveRadius;
+
+        /// <summary>
+        /// 玩家到宿舍门的距离（米）；门或玩家取不到时返回 -1。
+        /// 单独暴露是为了让调试面板能显示"离门多远/半径多少"——
+        /// 只有"能不能存"的二值提示时，玩家与开发者都无从判断该往哪儿走。
+        /// Godot 注记：宿舍门与玩家（P1b）未接线，接线前恒 -1（结构保留）。
+        /// </summary>
+        public float DistanceToDormitoryDoor => -1f;
+
+        /// <summary>
+        /// 玩家当前是否处于可手动存档的宿舍范围内。
+        /// A 期主口径为 AreaRegistry 判定（候 P1c 接入）；兜底为距离半径。
+        /// </summary>
+        public bool CanManualSave()
+        {
+            float distance = DistanceToDormitoryDoor;
+            return IsWithinSaveRadius(distance, _manualSaveRadius);
+        }
+
+        /// <summary>
+        /// 存档槽概要，供调试面板显示。无档时返回「空」。
+        /// 注意这是带文件读取的，UI 里请用缓存版 AutoSlotSummary。
+        /// </summary>
+        public string DescribeSlot(string slotName)
+        {
+            string path = SlotPath(_saveRootDir, slotName);
+            if (!File.Exists(path))
+                return "空";
+
+            try
+            {
+                SaveData? data = Read(path);
+                if (data == null)
+                    return "损坏";
+
+                return $"第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)} 压抑{data.PressureValue:F0}";
+            }
+            catch (Exception e)
+            {
+                return "损坏（" + e.Message + "）";
+            }
+        }
+
+        private string? _autoSlotSummary;
+
+        /// <summary>自动槽概要的缓存版：只在存档发生后失效，避免每帧读盘。</summary>
+        public string AutoSlotSummary
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(_autoSlotSummary))
+                    _autoSlotSummary = DescribeSlot(AutoSlotName);
+
+                return _autoSlotSummary;
+            }
+        }
+
+        // ──────────────────────────────────────────────
+        // 写入
+        // ──────────────────────────────────────────────
+
+        private bool SaveToSlot(string slotName, bool auto)
+        {
+            SaveData data = Capture();
+            string json;
+
+            try
+            {
+                json = JsonSerializer.Serialize(data, SaveJsonOptions);
+            }
+            catch (Exception e)
+            {
+                GD.PrintErr("[Save] 序列化失败：" + e.Message);
+                EventBus.Publish(new NoticeEvent("存档失败：数据序列化异常。"));
+                return false;
+            }
+
+            string path = SlotPath(_saveRootDir, slotName);
+            try
+            {
+                File.WriteAllText(path, json);
+            }
+            catch (Exception e)
+            {
+                GD.PrintErr($"[Save] 写入 {path} 失败：" + e.Message);
+                EventBus.Publish(new NoticeEvent("存档失败：无法写入文件。"));
+                return false;
+            }
+
+            EventBus.Publish(new SaveCompletedEvent(slotName, auto, data.CurrentDay, data.CurrentTime));
+            _autoSlotSummary = null; // 概要已过期，下次读取时重算
+            EventBus.Publish(new NoticeEvent(
+                auto
+                    ? $"已自动存档（第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)}）"
+                    : $"已存入「{slotName}」号槽（第{data.CurrentDay}天）"));
+            return true;
+        }
+
+        /// <summary>
+        /// 汇总当前状态为一份存档数据。Core 系统直接读，业务系统经事件填充。
+        /// </summary>
+        private SaveData Capture()
+        {
+            var data = new SaveData
+            {
+                SaveVersion = GameConstants.CurrentSaveVersion,
+                SaveTime = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                SaveName = "DormitoryNotes"
+            };
+
+            GameManager? gm = GameManager.Instance;
+            if (gm != null)
+            {
+                data.CurrentDay = gm.CurrentDay;
+                data.CurrentWeek = gm.CurrentWeek;
+                data.CurrentDayOfWeek = (int)gm.CurrentWeekday;
+
+                if (gm.Time != null)
+                    data.CurrentTime = gm.Time.CurrentTime;
+
+                if (gm.Pressure != null)
+                {
+                    data.PressureValue = gm.Pressure.PressureValue;
+                    data.ConsecutiveLowSanityDays = gm.Pressure.ConsecutiveLowSanityDays;
+                }
+
+                if (gm.Sanity != null)
+                    data.SanityValue = gm.Sanity.Sanity;
+
+                if (gm.Violation != null)
+                    data.ViolationScore = gm.Violation.ViolationScore;
+
+                if (gm.Punishment != null)
+                    data.Punishment = gm.Punishment.CaptureSave();
+            }
+
+            // 业务系统（背包/体力/手电/位置/信任度）自行填充同一份数据
+            EventBus.Publish(new CollectSaveEvent(data));
+            return data;
+        }
+
+        // ──────────────────────────────────────────────
+        // 读取
+        // ──────────────────────────────────────────────
+
+        private bool LoadFromSlot(string slotName)
+        {
+            string path = SlotPath(_saveRootDir, slotName);
+            if (!File.Exists(path))
+            {
+                EventBus.Publish(new NoticeEvent("该槽位没有存档。"));
+                return false;
+            }
+
+            SaveData? data;
+            try
+            {
+                data = Read(path);
+            }
+            catch (Exception e)
+            {
+                data = null;
+                GD.PrintErr($"[Save] 读取 {path} 失败：" + e.Message);
+            }
+
+            if (data == null)
+            {
+                BackupCorrupt(path);
+                EventBus.Publish(new NoticeEvent("存档文件已损坏，原文件已另存为备份。"));
+                return false;
+            }
+
+            // 高版本档多半含本构建不认识的结构，直接读风险大于收益
+            if (data.SaveVersion > GameConstants.CurrentSaveVersion)
+            {
+                EventBus.Publish(new NoticeEvent("该存档版本高于当前游戏版本，无法读取。"));
+                return false;
+            }
+
+            // 断代口径（D-2026-11-02-01）：< GodotFirstSaveVersion 一律是 Unity 档，
+            // 跨引擎不互通（§8-3），拒载而非误读。
+            if (data.SaveVersion < GodotFirstSaveVersion)
+            {
+                EventBus.Publish(new NoticeEvent(
+                    $"该存档来自 Unity 版（v{data.SaveVersion}），与 Godot 版存档不互通。"));
+                return false;
+            }
+
+            Migrate(data);
+            Restore(data);
+
+            EventBus.Publish(new GameLoadedEvent(data.CurrentDay, data.CurrentTime, slotName));
+            EventBus.Publish(new NoticeEvent(
+                $"已读取存档（第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)}）"));
+            return true;
+        }
+
+        private static SaveData? Read(string path)
+        {
+            string json = File.ReadAllText(path);
+            if (string.IsNullOrEmpty(json))
+                return null;
+
+            return JsonSerializer.Deserialize<SaveData>(json, SaveJsonOptions);
+        }
+
+        /// <summary>
+        /// 版本迁移链（ADR-0004 模式：每次结构升级在此追加一段一次性转换）。
+        ///
+        /// Godot 迁移注记（P1a 第 6 批，决策 D-2026-11-02-01）：源仓 v1→v9 的换算链
+        /// 是 Unity 侧历史（Fear→Pressure 改名、宿舍分补满分、生活费补月额、学业分补 50、
+        /// 各版本补空表等——语义详见源仓 ADR-0004 与 GameConstants 版本注释），随跨引擎
+        /// 断代拍板整体作废、不复刻：Godot 首版即 v10，读到 <10 的档在 LoadFromSlot 已拒载。
+        /// 另注：源仓 Migrate 逐版本补 List 空表的防线，源于 JsonUtility 不执行字段
+        /// 初始化器（旧档 List 为 null）——STJ 反序列化执行构造与初始化器，缺字段时
+        /// List 保持 new()、数值为 0，该防线在 Godot 侧天然不需要。
+        /// Godot 侧自 v10 起的未来版本按上述模式在此向下追加。
+        /// </summary>
+        private static void Migrate(SaveData data)
+        {
+            data.SaveVersion = GameConstants.CurrentSaveVersion;
+        }
+
+        private void Restore(SaveData data)
+        {
+            GameManager? gm = GameManager.Instance;
+            if (gm == null)
+            {
+                GD.PrintErr("[Save] 读档失败：场景中没有 GameManager。");
+                return;
+            }
+
+            gm.RestoreProgress(data.CurrentDay);
+
+            if (gm.Time != null)
+                gm.Time.RestoreTime(data.CurrentTime);
+
+            if (gm.Pressure != null)
+                gm.Pressure.ApplySave(data.PressureValue, data.ConsecutiveLowSanityDays);
+
+            if (gm.Sanity != null)
+                gm.Sanity.ApplySave(data.SanityValue, data.PressureValue);
+
+            if (gm.Violation != null)
+                gm.Violation.ApplySave(data.ViolationScore);
+
+            if (gm.Punishment != null)
+                gm.Punishment.ApplySave(data.Punishment);
+
+            // 业务系统按各自实现还原（背包需要 ItemCatalog 解析 id）
+            EventBus.Publish(new ApplySaveEvent(data));
+        }
+
+        private static void BackupCorrupt(string path)
+        {
+            try
+            {
+                string backup = path + ".bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                File.Copy(path, backup, true);
+                GD.PushWarning("[Save] 损坏存档已备份到 " + backup);
+            }
+            catch (Exception e)
+            {
+                GD.PrintErr("[Save] 损坏存档备份失败：" + e.Message);
+            }
+        }
+
+        // ──────────────────────────────────────────────
+        // 纯逻辑（静态参数化提取，xUnit 直测；实例字段经参数注入，语义同源仓）
+        // ──────────────────────────────────────────────
+
+        public static bool IsValidSlot(int slotIndex, int manualSlotCount)
+        {
+            return slotIndex >= 1 && slotIndex <= manualSlotCount;
+        }
+
+        public static string SlotName(int slotIndex) => slotIndex.ToString();
+
+        public static string SlotPath(string rootDir, string slotName)
+        {
+            return Path.Combine(rootDir, FilePrefix + slotName + FileExtension);
+        }
+
+        public static bool IsAutoSavePeriod(TimePeriod period, TimePeriod[] autoSavePeriods)
+        {
+            if (autoSavePeriods == null)
+                return false;
+
+            for (int i = 0; i < autoSavePeriods.Length; i++)
+            {
+                if (autoSavePeriods[i] == period)
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>手动存档半径判定：距离取不到（&lt;0）恒 false，合法距离在半径内（含端点）。</summary>
+        public static bool IsWithinSaveRadius(float distance, float radius)
+        {
+            return distance >= 0f && distance <= radius;
+        }
+
+        /// <summary>版本可载判定：Godot 断代下限 ≤ v ≤ 当前版本（两端含）。</summary>
+        public static bool IsLoadableVersion(int saveVersion)
+        {
+            return saveVersion >= GodotFirstSaveVersion
+                && saveVersion <= GameConstants.CurrentSaveVersion;
+        }
+    }
+}

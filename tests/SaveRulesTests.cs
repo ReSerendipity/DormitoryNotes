@@ -1,0 +1,153 @@
+using System.IO;
+using System.Text.Json;
+using Xunit;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Data;
+
+namespace DormitoryNotesGodot.Tests
+{
+    /// <summary>
+    /// SaveSystem 纯逻辑与 STJ 序列化语义回归（P1a 第 6 批）。
+    /// 静态参数化提取的判定逻辑 + System.Text.Json 与源仓 JsonUtility 的两处关键
+    /// 差异验证（缺字段=默认值/字段初始化器行为、公共字段须 IncludeFields）。
+    /// </summary>
+    public class SaveRulesTests
+    {
+        [Fact]
+        public void SlotName_And_SlotPath_AreStableFileNames()
+        {
+            Assert.Equal("2", SaveSystem.SlotName(2));
+            Assert.Equal(
+                Path.Combine("user", "saves", "save_auto.json"),
+                SaveSystem.SlotPath(Path.Combine("user", "saves"), SaveSystem.AutoSlotName));
+            Assert.Equal(
+                Path.Combine("r", "save_1.json"),
+                SaveSystem.SlotPath("r", SaveSystem.SlotName(1)));
+        }
+
+        [Fact]
+        public void IsValidSlot_WithinConfiguredCount()
+        {
+            Assert.True(SaveSystem.IsValidSlot(1, 3));
+            Assert.True(SaveSystem.IsValidSlot(3, 3));
+            Assert.False(SaveSystem.IsValidSlot(0, 3));
+            Assert.False(SaveSystem.IsValidSlot(4, 3));
+        }
+
+        [Fact]
+        public void IsAutoSavePeriod_OnlyConfiguredPeriods()
+        {
+            var periods = new[] { TimePeriod.NoonBreak, TimePeriod.LightsOut };
+            Assert.True(SaveSystem.IsAutoSavePeriod(TimePeriod.NoonBreak, periods));
+            Assert.True(SaveSystem.IsAutoSavePeriod(TimePeriod.LightsOut, periods));
+            Assert.False(SaveSystem.IsAutoSavePeriod(TimePeriod.FreeTime, periods));
+            Assert.False(SaveSystem.IsAutoSavePeriod(TimePeriod.NoonBreak, null));
+        }
+
+        [Fact]
+        public void IsWithinSaveRadius_UnresolvedDistanceIsNever()
+        {
+            Assert.False(SaveSystem.IsWithinSaveRadius(-1f, GameConstants.ManualSaveRadius));
+            Assert.True(SaveSystem.IsWithinSaveRadius(0f, GameConstants.ManualSaveRadius));
+            Assert.True(SaveSystem.IsWithinSaveRadius(GameConstants.ManualSaveRadius, GameConstants.ManualSaveRadius));
+            Assert.False(SaveSystem.IsWithinSaveRadius(GameConstants.ManualSaveRadius + 0.1f, GameConstants.ManualSaveRadius));
+        }
+
+        [Fact]
+        public void IsLoadableVersion_GodotEraOnly()
+        {
+            // 断代（D-2026-11-02-01）：Unity 侧 v1-v9 一律拒载
+            Assert.False(SaveSystem.IsLoadableVersion(1));
+            Assert.False(SaveSystem.IsLoadableVersion(9));
+            // Godot 首 v10 起可载，高于当前版本拒
+            Assert.True(SaveSystem.IsLoadableVersion(10));
+            Assert.True(SaveSystem.IsLoadableVersion(GameConstants.CurrentSaveVersion));
+            Assert.False(SaveSystem.IsLoadableVersion(GameConstants.CurrentSaveVersion + 1));
+            Assert.False(SaveSystem.IsLoadableVersion(0));
+        }
+
+        [Fact]
+        public void StjRoundTrip_PreservesCoreFields()
+        {
+            var data = new SaveData
+            {
+                SaveVersion = 10,
+                SaveTime = "2026-11-02 12:00",
+                SaveName = "DormitoryNotes",
+                CurrentDay = 12,
+                CurrentWeek = 2,
+                CurrentTime = 1110,
+                CurrentDayOfWeek = (int)Weekday.Saturday,
+                PressureValue = 37.5f,
+                SanityValue = 66.25f,
+                GradeScore = 50.2f,
+                ViolationScore = 11,
+                ConsecutiveLowSanityDays = 2,
+                Punishment = new PunishmentSaveData { ServedTier = 2, FreeSlotLocks = 1, DayLocks = 0, PermanentLockdown = false },
+                PlayerPosition = new SerializableVector3(1.5f, 0.9f, -30.25f),
+                PlayerRotationY = 180f,
+                BatteryValue = 55.5f,
+                FlashlightOn = true,
+            };
+            data.CompletedQuests.Add("errand_breakfast");
+            data.TakenPickupIds.Add("pickup_battery");
+            data.ExamHistory.Add(new ExamRecordSaveData { Day = 20, Kind = 1, Score = 50 });
+
+            string json = JsonSerializer.Serialize(data, SaveSystem.SaveJsonOptions);
+            SaveData back = JsonSerializer.Deserialize<SaveData>(json, SaveSystem.SaveJsonOptions)!;
+
+            Assert.Equal(data.SaveVersion, back.SaveVersion);
+            Assert.Equal(data.CurrentDay, back.CurrentDay);
+            Assert.Equal(data.CurrentTime, back.CurrentTime);
+            Assert.Equal(data.PressureValue, back.PressureValue);
+            Assert.Equal(data.GradeScore, back.GradeScore);
+            Assert.Equal(data.Punishment.ServedTier, back.Punishment.ServedTier);
+            Assert.Equal(data.Punishment.FreeSlotLocks, back.Punishment.FreeSlotLocks);
+            Assert.Equal(data.PlayerPosition.X, back.PlayerPosition.X);
+            Assert.Equal(data.PlayerPosition.Y, back.PlayerPosition.Y);
+            Assert.Equal(data.PlayerPosition.Z, back.PlayerPosition.Z);
+            Assert.Equal(data.BatteryValue, back.BatteryValue);
+            Assert.Equal(data.FlashlightOn, back.FlashlightOn);
+            Assert.Equal(new[] { "errand_breakfast" }, back.CompletedQuests);
+            Assert.Equal(new[] { "pickup_battery" }, back.TakenPickupIds);
+            Assert.Single(back.ExamHistory);
+            Assert.Equal(50, back.ExamHistory[0].Score);
+        }
+
+        /// <summary>
+        /// JsonUtility vs STJ 差异钉子：缺字段的 JSON（旧档/部分档形态）。
+        /// STJ 执行构造与字段初始化器 → List 保持 new()（非 null）、数值 0、string 为 null；
+        /// 源仓 JsonUtility 不执行初始化器、List 为 null（其 Migrate 为此逐版本补空表——Godot 侧无需复刻）。
+        /// </summary>
+        [Fact]
+        public void StjMissingFields_ListsStayInitialized_NumbersDefault()
+        {
+            const string partialJson = @"{""SaveVersion"":10}";
+
+            SaveData data = JsonSerializer.Deserialize<SaveData>(partialJson, SaveSystem.SaveJsonOptions)!;
+
+            Assert.Equal(10, data.SaveVersion);
+            Assert.Equal(0, data.CurrentDay);
+            Assert.Equal(0f, data.PressureValue);
+            Assert.Null(data.SaveTime);       // string? 可空字段
+            Assert.Null(data.CurrentScene);
+            Assert.NotNull(data.CompletedQuests);   // 字段初始化器保活（STJ 差异点）
+            Assert.Empty(data.CompletedQuests);
+            Assert.NotNull(data.ActiveQuests);
+            Assert.NotNull(data.ExamHistory);
+            Assert.NotNull(data.MoneyLedger);
+        }
+
+        [Fact]
+        public void StjOptions_IncludeFieldsIsOn_AndIndented()
+        {
+            Assert.True(SaveSystem.SaveJsonOptions.IncludeFields);
+            Assert.True(SaveSystem.SaveJsonOptions.WriteIndented);
+
+            // IncludeFields 关掉时公共字段根本不进 JSON（差异的反向证明）
+            var json = JsonSerializer.Serialize(new SaveData(),
+                new JsonSerializerOptions { IncludeFields = false });
+            Assert.DoesNotContain("SaveVersion", json);
+        }
+    }
+}

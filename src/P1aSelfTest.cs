@@ -31,6 +31,7 @@ public partial class P1aSelfTest : Node
         TestPressureSanityIntegration();
         TestPunishmentFlow();
         TestDutyAcademicFlow();
+        TestSaveSystemFlow();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -780,5 +781,81 @@ public partial class P1aSelfTest : Node
 
         academic.Free(); duty.Free(); pressure.Free(); game.Free();
         EventBus.ClearAll();
+    }
+
+    // ── SaveSystem 端到端（P1a 第 6 批；Node 层文件读写与读档还原进引擎内验证，
+    //    纯逻辑与 STJ 序列化差异在 tests/SaveRulesTests 双轨覆盖）──
+
+    private void TestSaveSystemFlow()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var clock = new TimeManager();
+        var pressure = new PressureManager();
+        var sanity = new SanityManager();
+        var violation = new ViolationManager();
+        var punishment = new PunishmentSystem();
+        var save = new SaveSystem();
+        AddChild(game); AddChild(clock); AddChild(pressure); AddChild(sanity);
+        AddChild(violation); AddChild(punishment); AddChild(save);
+
+        // 测试根目录隔离（不污染真实 user:// 存档）
+        string testDir = System.IO.Path.Combine(
+            ProjectSettings.GlobalizePath("user://"), "p1a_selftest_saves");
+        System.IO.Directory.CreateDirectory(testDir);
+        save.DebugSetRootDir(testDir);
+
+        int saves = 0; int loads = 0; int lastSavedDay = 0; int lastLoadedDay = 0;
+        EventBus.Subscribe<SaveCompletedEvent>(e => { saves++; lastSavedDay = e.Day; });
+        EventBus.Subscribe<GameLoadedEvent>(e => { loads++; lastLoadedDay = e.Day; });
+
+        // 初始状态写入自动槽：Day1/330/压力 0
+        Check(save.SaveAuto(), "SaveAuto 写入成功");
+        Check(saves == 1 && lastSavedDay == 1, "SaveCompletedEvent 载荷 Day=1");
+        Check(save.HasAutoSave, "HasAutoSave 为真");
+        Check(save.AutoSlotSummary.Contains("第1天"), "AutoSlotSummary 概要含天数");
+
+        // 推进状态：跨天 + 压力 + 时钟
+        game.AdvanceDay();
+        pressure.AddPressure(7f, "测试");
+        clock.AdvanceMinutes(30);
+        Check(game.CurrentDay == 2, "存档前状态已推进至 Day2");
+
+        // 读档还原：进度/压力/时钟全部回滚到存档点（还原顺序：进度→时间→压抑→理智→…）
+        Check(save.LoadAutoSlot(), "LoadAutoSlot 读取成功");
+        Check(loads == 1 && lastLoadedDay == 1, "GameLoadedEvent 载荷 Day=1");
+        Check(game.CurrentDay == 1, "读档回滚日历 Day1");
+        Check(Mathf.IsEqualApprox(pressure.PressureValue, 0f), "读档回滚压抑值 0");
+        Check(clock.CurrentTime == GameConstants.DayStartTime, "读档回滚时钟 330");
+        Check(saves == 1, "读档不触发写档");
+
+        // 手动槽：门/玩家未接线（P1b）→ CanManualSave 恒 false → 距离拒绝；槽号越界拒绝
+        Check(!save.SaveToManualSlot(1), "门未接线时手动存档被距离口径拒绝");
+        Check(!save.SaveToManualSlot(99), "槽号越界拒绝");
+        Check(!save.HasManualSave(1), "手动槽无档");
+
+        // 自动存档时段触发（午休）：发布时段事件 → 自动写槽
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.MorningClass, TimePeriod.NoonBreak));
+        Check(saves == 2, "进入午休自动写档");
+
+        // 断代拒载（D-2026-11-02-01）：手写 Unity 侧 v9 档到 1 号槽路径 → 拒
+        System.IO.File.WriteAllText(
+            System.IO.Path.Combine(testDir, "save_1.json"),
+            "{\"SaveVersion\":9,\"CurrentDay\":5}");
+        Check(!save.LoadManualSlot(1), "v9 Unity 档跨引擎拒载");
+        Check(loads == 1, "拒载不发 GameLoadedEvent");
+
+        // v10 正常档重写 1 号槽路径验证可载（绕过手动存档半径——直接写合法 v10 档）
+        System.IO.File.WriteAllText(
+            System.IO.Path.Combine(testDir, "save_1.json"),
+            "{\"SaveVersion\":10,\"CurrentDay\":3,\"CurrentTime\":720}");
+        Check(save.LoadManualSlot(1), "v10 档正常可载");
+        Check(loads == 2 && game.CurrentDay == 3 && clock.CurrentTime == 720, "v10 档还原进度与时钟");
+
+        save.Free(); punishment.Free(); violation.Free();
+        sanity.Free(); pressure.Free(); clock.Free(); game.Free();
+        EventBus.ClearAll();
+        try { System.IO.Directory.Delete(testDir, true); } catch (Exception) { }
+        Check(GameManager.Instance == null, "SaveSystem 段清理后 Instance 置空");
     }
 }
