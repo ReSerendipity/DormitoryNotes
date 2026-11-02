@@ -27,6 +27,7 @@ godot --headless --path . --build-solutions
 
 # headless 自检（判定口径：必须看到 SPIKE_PASS 且 waypoints=5/5 才算通过；
 # 退出码 0 不足以判定——配额被引擎掐断时退出码同样是 0）
+# P1a 起自检还含 P1A_PASS（Core 纯逻辑断言：EventBus/TimeRules），同样必须出现
 godot --headless --path . --quit-after 30000
 # 配额依据：自检 DeadlineSec=45s，实测 headless 物理 ~235fps，30000 帧 ≈ 128s ≈ 2.8×deadline；
 # 配额必须大于 deadline 对应帧数，保证退出由自检自决（PASS=0 / FAIL=1）而非引擎掐断
