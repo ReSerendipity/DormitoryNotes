@@ -1,0 +1,355 @@
+using Godot;
+using System.Collections.Generic;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.NPC
+{
+    /// <summary>
+    /// 学生行为模式。由压抑值与日程时段共同决定，制造"日常逐渐走样"的恐怖感。
+    /// </summary>
+    public enum StudentBehavior
+    {
+        /// <summary>正常沿路径行走</summary>
+        Walk,
+        /// <summary>慌乱奔跑（路径不变，速度高，用于图一的逃散感）</summary>
+        PanicRun,
+        /// <summary>面壁伫立，不理人</summary>
+        StandFacingWall,
+        /// <summary>两点间来回死循环，走到就停一下再走</summary>
+        FrozenLoop,
+        /// <summary>被看着时消失，移开视线才出现</summary>
+        VanishWhenWatched,
+        /// <summary>缺席（整局隐藏）</summary>
+        Absent
+    }
+
+    /// <summary>
+    /// 学生 NPC。占位模型由场景搭建生成（程序化几何即可），
+    /// 本脚本负责移动、朝向与异常表现。
+    ///
+    /// Godot 迁移注记（P1d 第 10 批）：MonoBehaviour→Node3D；
+    /// Update→_Process；Time.deltaTime→delta 参数；
+    /// SetVisible→SetVisualsVisible（Node3D 内建同名方法避让重命名，语义不变）。
+    /// 美术注记（M-5a）：Unity 侧 Kenney Blocky 真模型与 Quaternius 树为既有资产，
+    /// Godot 侧本批**不引入资源**——可见性切换用 GeometryInstance3D.Visible 即可
+    /// （自检用程序化 Mesh 占位）；头部材质换装（正常面容/无面容）保留接口与判定，
+    /// _head 为 null 时静默跳过，真模型接入属 P2 资产管线批次。
+    /// Camera.main→玩家根节点子树查 Camera3D（缓存；找不到时等价源仓无主相机 false）；
+    /// Quaternion.LookRotation/Slerp→Basis.LookingAt+Quaternion.Slerp（水平朝向）。
+    /// </summary>
+    public partial class StudentNPC : Node3D
+    {
+        [Export] private Godot.Vector3[] _path = new Godot.Vector3[0];
+        [Export] private float _walkSpeed = 1.6f;
+        [Export] private float _runSpeed = 4.5f;
+        [Export] private float _groundY = 0f;
+        [Export] private float _wallFacingYaw = 0f;
+        [Export] private float _freezePause = 1.8f;
+
+        /// <summary>出现异常的最低压抑值。低于此值一律正常行走。</summary>
+        [Export] private float _anomalyPressureThreshold = GameConstants.PressureNormalMax + 1f;
+
+        // 头部材质（正常面容 / 异常无面容）——真模型候 P2 资产管线，本批占位为 null
+        private Material? _headMaterialNormal;
+        private Material? _headMaterialFaceless;
+
+        private StudentBehavior _behavior = StudentBehavior.Walk;
+        private readonly List<MeshInstance3D> _renderers = new();
+        private MeshInstance3D? _head;
+        private Camera3D? _playerCamera;
+
+        private int _pathIndex;
+        private int _pathStep = 1;
+        private float _pauseTimer;
+        private bool _witnessReported;
+
+        /// <summary>当前行为，供种群调度器与调试查看。</summary>
+        public StudentBehavior Behavior => _behavior;
+        public bool HasPath => _path != null && _path.Length > 1;
+
+        /// <summary>
+        /// 由场景搭建工具写入（程序化占位批不传头材质）。
+        /// </summary>
+        public void Setup(Godot.Vector3[] path, float walkSpeed, float runSpeed, float groundY,
+            float wallFacingYaw, Material? headNormal, Material? headFaceless)
+        {
+            _path = path;
+            _walkSpeed = walkSpeed;
+            _runSpeed = runSpeed;
+            _groundY = groundY;
+            _wallFacingYaw = wallFacingYaw;
+            _headMaterialNormal = headNormal;
+            _headMaterialFaceless = headFaceless;
+        }
+
+        public override void _Ready()
+        {
+            CollectRenderers(this);
+        }
+
+        private void CollectRenderers(Node node)
+        {
+            if (node is MeshInstance3D mesh)
+            {
+                _renderers.Add(mesh);
+                if (mesh.Name == "Head")
+                    _head = mesh;
+            }
+            foreach (var child in node.GetChildren())
+            {
+                if (child is Node n)
+                    CollectRenderers(n);
+            }
+        }
+
+        public void ApplyBehavior(StudentBehavior behavior)
+        {
+            if (_behavior == behavior)
+                return;
+
+            _behavior = behavior;
+            _witnessReported = false;
+
+            switch (behavior)
+            {
+                case StudentBehavior.Absent:
+                    SetVisualsVisible(false);
+                    break;
+                case StudentBehavior.StandFacingWall:
+                    SetVisualsVisible(true);
+                    RotationDegrees = new Vector3(0f, _wallFacingYaw, 0f);
+                    break;
+                default:
+                    SetVisualsVisible(true);
+                    break;
+            }
+
+            // 面容模糊：异常状态下头部换成无特征的暗色，模拟看不清脸
+            // （F-0009 后与臆想面目模糊共用一处判定，见 ApplyFaceMaterial）
+            ApplyFaceMaterial();
+        }
+
+        /// <summary>面目模糊窗口（F-0009 臆想）：为真时无论行为正常与否都换无特征头。</summary>
+        private bool _faceBlurred;
+
+        public override void _EnterTree()
+        {
+            EventBus.Subscribe<DelusionFaceBlurEvent>(OnFaceBlur);
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<DelusionFaceBlurEvent>(OnFaceBlur);
+            _pauseTimer = 0f;
+        }
+
+        private void OnFaceBlur(DelusionFaceBlurEvent e)
+        {
+            if (_faceBlurred == e.Blur)
+                return;
+
+            _faceBlurred = e.Blur;
+            ApplyFaceMaterial();
+        }
+
+        /// <summary>头材质 = 臆想模糊 ∪ 行为异常（疏离/回避的无脸是群体异常，不归臆想管）。</summary>
+        private void ApplyFaceMaterial()
+        {
+            if (_head == null)
+                return;
+
+            bool faceless = _faceBlurred ||
+                            (_behavior != StudentBehavior.Walk && _behavior != StudentBehavior.Absent);
+            Material? swapTo = faceless ? _headMaterialFaceless : _headMaterialNormal;
+            if (swapTo != null)
+                _head.MaterialOverride = swapTo;
+        }
+
+        public override void _Process(double delta)
+        {
+            float dt = (float)delta;
+            GameManager? gm = GameManager.Instance;
+            if (gm == null || gm.CurrentState != GameState.Playing)
+                return;
+
+            switch (_behavior)
+            {
+                case StudentBehavior.Walk:
+                    FollowPath(dt, _walkSpeed, loop: true, pause: false);
+                    break;
+                case StudentBehavior.PanicRun:
+                    FollowPath(dt, _runSpeed, loop: true, pause: false);
+                    ReportAnomalyOnce(1.5f);
+                    break;
+                case StudentBehavior.FrozenLoop:
+                    FollowPath(dt, _walkSpeed * 0.6f, loop: false, pause: true);
+                    ReportAnomalyOnce(2f);
+                    break;
+                case StudentBehavior.StandFacingWall:
+                    ReportAnomalyOnce(1f);
+                    break;
+                case StudentBehavior.VanishWhenWatched:
+                    UpdateVanishWhenWatched();
+                    break;
+                case StudentBehavior.Absent:
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// loop=true 走完整条路径后从头开始；loop=false 时在两端间来回并短暂停顿。
+        /// </summary>
+        private void FollowPath(float dt, float speed, bool loop, bool pause)
+        {
+            if (!HasPath)
+                return;
+
+            if (pause && _pauseTimer > 0f)
+            {
+                _pauseTimer -= dt;
+                return;
+            }
+
+            Vector3 target = _path[_pathIndex];
+            Vector3 flat = GlobalPosition;
+            flat.Y = 0f;
+            Vector3 flatTarget = target;
+            flatTarget.Y = 0f;
+
+            Vector3 delta = flatTarget - flat;
+
+            if (delta.LengthSquared() < 0.12f)
+            {
+                AdvanceIndex(loop, pause);
+                return;
+            }
+
+            Vector3 next = flat + delta.Normalized() * Mathf.Min(speed * dt, delta.Length());
+            next.Y = _groundY;
+            GlobalPosition = next;
+
+            LookFlatTowards(delta, dt * 8f);
+        }
+
+        /// <summary>水平朝向平滑转（Unity LookRotation(horizontal)+Slerp 的等价，注记见类头）。</summary>
+        private void LookFlatTowards(Vector3 horizontalDelta, float weight)
+        {
+            if (horizontalDelta.LengthSquared() <= 0.0001f)
+                return;
+
+            Vector3 dir = horizontalDelta.Normalized();
+            Quaternion look = Basis.LookingAt(dir, Vector3.Up).GetRotationQuaternion();
+            Quaternion current = GlobalTransform.Basis.GetRotationQuaternion();
+            GlobalTransform = new Transform3D(new Basis(current.Slerp(look, weight)), GlobalPosition);
+        }
+
+        private void AdvanceIndex(bool loop, bool pause)
+        {
+            if (loop)
+            {
+                _pathIndex = (_pathIndex + 1) % _path.Length;
+                return;
+            }
+
+            // 死循环：到端点后停下再折返
+            if (pause)
+                _pauseTimer = _freezePause;
+
+            int next = _pathIndex + _pathStep;
+            if (next < 0 || next >= _path.Length)
+            {
+                _pathStep = -_pathStep;
+                next = Mathf.Clamp(_pathIndex + _pathStep, 0, _path.Length - 1);
+            }
+            _pathIndex = next;
+        }
+
+        /// <summary>
+        /// 被注视即消失：经典的"余光里有、直视就没有"手法。
+        /// </summary>
+        private void UpdateVanishWhenWatched()
+        {
+            bool watched = IsWatchedByPlayer();
+
+            if (watched)
+            {
+                SetVisualsVisible(false);
+                return;
+            }
+
+            SetVisualsVisible(true);
+            ReportAnomalyOnce(2.5f);
+        }
+
+        private bool IsWatchedByPlayer()
+        {
+            if (_playerCamera == null)
+            {
+                _playerCamera = FindDescendantCamera(FindPlayerRoot());
+                if (_playerCamera == null)
+                    return false;
+            }
+
+            Vector3 toNpc = GlobalPosition - _playerCamera.GlobalPosition;
+            float distance = toNpc.Length();
+            if (distance < 0.5f || distance > 30f)
+                return false;
+
+            float dot = (-_playerCamera.GlobalTransform.Basis.Z).Dot(toNpc / distance);
+
+            // 视锥内且大致朝向：约 25 度容差
+            return dot > 0.906f;
+        }
+
+        private static Node3D? FindPlayerRoot()
+        {
+            return SpawnAnchors.ResolvePlayerTransform();
+        }
+
+        private static Camera3D? FindDescendantCamera(Node3D? root)
+        {
+            if (root == null)
+                return null;
+            if (root is Camera3D cam)
+                return cam;
+            foreach (var child in root.GetChildren())
+            {
+                if (child is Node n && FindDescendantCamera(n as Node3D) is Camera3D found)
+                    return found;
+            }
+            return null;
+        }
+
+        private void SetVisualsVisible(bool visible)
+        {
+            foreach (GeometryInstance3D renderer in _renderers)
+            {
+                renderer.Visible = visible;
+            }
+        }
+
+        /// <summary>
+        /// 目击异常只在首次计入，避免持续刷数值。
+        /// </summary>
+        private void ReportAnomalyOnce(float pressureAmount)
+        {
+            if (_witnessReported)
+                return;
+
+            if (GameManager.Instance == null || GameManager.Instance.Pressure == null)
+                return;
+
+            // 压抑值尚未到异常门槛时不计（此时也不会被派发异常行为，双保险）
+            if (GameManager.Instance.Pressure.PressureValue < _anomalyPressureThreshold)
+                return;
+
+            if (!IsWatchedByPlayer())
+                return;
+
+            _witnessReported = true;
+            GameManager.Instance.Pressure.AddPressure(pressureAmount, "目击学生异常");
+            GameManager.Instance.Sanity?.Drain(pressureAmount * 1.2f, "目击学生异常");
+        }
+    }
+}

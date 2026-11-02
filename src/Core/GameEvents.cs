@@ -1,3 +1,5 @@
+using Godot;
+
 namespace DormitoryNotes.Core.Events
 {
     // ──────────────────────────────────────────────
@@ -355,6 +357,24 @@ namespace DormitoryNotes.Core.Events
     public readonly struct InteractionPerformedEvent { }
 
     // ──────────────────────────────────────────────
+    // 臆想事件（P1d 第 10 批直迁：StudentNPC 面目模糊订阅所需的最小子集）
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 面目模糊窗口（20-39 档臆想）：true 换无特征面容，false 恢复。
+    /// 恢复目标 = 该 NPC 行为正确的那张——疏离/回避行为的无脸是群体异常表现，不归臆想管。
+    /// </summary>
+    public readonly struct DelusionFaceBlurEvent
+    {
+        public readonly bool Blur;
+
+        public DelusionFaceBlurEvent(bool blur)
+        {
+            Blur = blur;
+        }
+    }
+
+    // ──────────────────────────────────────────────
     // 区域事件（P1c 第 9 批直迁）
     // ──────────────────────────────────────────────
 
@@ -421,6 +441,109 @@ namespace DormitoryNotes.Core.Events
             TrustDelta = trustDelta;
         }
     }
+
+    // ──────────────────────────────────────────────
+    // 对话事件（DialogueSystem，P1d 第 10 批直迁）
+    // ──────────────────────────────────────────────
+
+    public readonly struct DialogueStartedEvent
+    {
+        public readonly string NpcName;
+        public DialogueStartedEvent(string npcName) => NpcName = npcName;
+    }
+
+    /// <summary>展示一句台词。HasChoices=true 时随后会收到 DialogueChoiceOfferEvent。</summary>
+    public readonly struct DialogueLineEvent
+    {
+        public readonly string Speaker;
+        public readonly string Text;
+        public readonly bool HasChoices;
+        public DialogueLineEvent(string speaker, string text, bool hasChoices)
+        {
+            Speaker = speaker;
+            Text = text;
+            HasChoices = hasChoices;
+        }
+    }
+
+    public readonly struct DialogueChoiceOfferEvent
+    {
+        public readonly string[] Labels;
+        public DialogueChoiceOfferEvent(string[] labels) => Labels = labels;
+    }
+
+    public readonly struct DialogueEndedEvent
+    {
+        public readonly string NpcId;
+        public DialogueEndedEvent(string npcId) => NpcId = npcId;
+    }
+
+    // ──────────────────────────────────────────────
+    // 黑影事件（MonsterAI，P1d 第 10 批直迁）
+    // ──────────────────────────────────────────────
+
+    public readonly struct MonsterSpottedEvent
+    {
+        public readonly float Distance;
+        public MonsterSpottedEvent(float distance) => Distance = distance;
+    }
+
+    public readonly struct MonsterContactedEvent
+    {
+        public readonly float SanityDrain;
+        public readonly float DistanceToPlayer;
+        public MonsterContactedEvent(float sanityDrain, float distanceToPlayer)
+        {
+            SanityDrain = sanityDrain;
+            DistanceToPlayer = distanceToPlayer;
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // 跑腿任务事件（ErrandManager，F-0011；本批先落事件契约，
+    // 发布者 ErrandManager 候任务批次——P1d 前注记收口）──
+
+    /// <summary>
+    /// 跑腿显示态变化。ErrandManager 发布，QuestManager 据此占用/归还 HUD 任务槽
+    /// （任务槽只有一个，跑腿在生效期间优先于时段任务显示）。
+    /// Target 可为 null：锚点缺席时只显示文字，不显示距离。
+    /// Godot 注记：UnityEngine.Transform→Node3D?（事件不落档，引用随发布-消费即时性存活）。
+    /// </summary>
+    public readonly struct ErrandChangedEvent
+    {
+        public readonly string ErrandId;
+        public readonly bool Active;
+        public readonly string Title;
+        public readonly string Description;
+        public readonly Node3D? Target;
+        public ErrandChangedEvent(string errandId, bool active, string title,
+            string description, Node3D? target)
+        {
+            ErrandId = errandId;
+            Active = active;
+            Title = title;
+            Description = description;
+            Target = target;
+        }
+    }
+
+    /// <summary>
+    /// 跑腿交付成功。信任度由 DialogueSystem（NPC 程序集）自己加——
+    /// Core 不能反向引用 NPC，走事件自报告（同 CollectSaveEvent 的理由）。
+    /// 理智奖励在 Core 内部直接结算，不经本事件。
+    /// </summary>
+    public readonly struct ErrandCompletedEvent
+    {
+        public readonly string ErrandId;
+        public readonly string NpcId;
+        public readonly int TrustReward;
+        public ErrandCompletedEvent(string errandId, string npcId, int trustReward)
+        {
+            ErrandId = errandId;
+            NpcId = npcId;
+            TrustReward = trustReward;
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -432,6 +555,7 @@ namespace DormitoryNotes.Core.Events
 // （Player 层依赖闭包，逐字直迁自源仓对应段落）。
 // P1c 第 9 批（2026-11-02）：区域变化/宿舍区兼容层/饭卡余额/脏衣社交减益四事件
 // （World 层依赖闭包，逐字直迁自源仓对应段落）。
-// 其余事件（任务/怪物/臆想等）随所属系统落地批次补入。
-// 源仓中含 UnityEngine.Transform 依赖的 ErrandChangedEvent 等，待 P1d（NPC/跑腿）批次另行处理。
+// P1d 第 10 批（2026-11-03）：对话四事件/黑影两事件/跑腿两事件——其中
+// ErrandChangedEvent 的 Transform 已收口为 Node3D?（源仓含 Transform 的事件自此清零）。
+// 其余事件（任务/臆想等）随所属系统落地批次补入。
 // ─────────────────────────────────────────────────────────────────────────────
