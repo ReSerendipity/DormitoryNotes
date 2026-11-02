@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
+using DormitoryNotes.Player;
 
 namespace DormitoryNotes.Spike;
 
@@ -13,13 +16,20 @@ namespace DormitoryNotes.Spike;
 /// 用例语义对应 Unity 仓 Assets/Tests/EditMode/Core/EventBusTests.cs（9 用例）
 /// 与 TimeManagerTests.cs（28 边界 + 全覆盖 + DayStart + FormatTime 7），
 /// 另补周日半休（F-0005）与 MinutesUntilNextPeriod 的最小抽查。
+///
+/// P1b 并入注记（第 8 批）：P1A_PASS 口径不变（一行、断言数只增不减），
+/// 追加 Player 层断言（SpawnAnchors/PlayerMover/InteractableObject 同步段 +
+/// PlayerStats/Flashlight/PlayerController/InteractionSystem 物理帧段）。
+/// 物理帧段需 MoveAndSlide/IntersectRay，_Ready 转为 async：
+/// 同步段照旧先跑，await 计时器等引擎物理帧推进后继续断言；
+/// P1A_PASS 打印时点相应延后（仍先于进程退出），SPIKE_PASS 走点自检不受影响。
 /// </summary>
 public partial class P1aSelfTest : Node
 {
     private int _failures;
     private int _checks;
 
-    public override void _Ready()
+    public async override void _Ready()
     {
         TestEventBus();
         TestTimeRules();
@@ -32,6 +42,8 @@ public partial class P1aSelfTest : Node
         TestPunishmentFlow();
         TestDutyAcademicFlow();
         TestSaveSystemFlow();
+        TestP1bAnchors();
+        await TestP1bPlayer();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -857,5 +869,297 @@ public partial class P1aSelfTest : Node
         EventBus.ClearAll();
         try { System.IO.Directory.Delete(testDir, true); } catch (Exception) { }
         Check(GameManager.Instance == null, "SaveSystem 段清理后 Instance 置空");
+    }
+
+    // ── P1b Player 层（第 8 批）：同步段（锚点/瞬移/交互基类）+ 物理帧段 ──
+    //    体力的引擎外纯逻辑双轨在 tests/StaminaCalculatorTests.cs 等；
+    //    此处只做 Node 接线/物理行为/事件通路的引擎内端到端验证。
+
+    private readonly List<PlayerPostureChangedEvent> _p1bPosture = new();
+    private readonly List<InteractionPromptChangedEvent> _p1bPrompts = new();
+    private readonly List<StaminaChangedEvent> _p1bStamina = new();
+    private int _p1bInteractPerformed;
+
+    private void HandleP1bPosture(PlayerPostureChangedEvent e) => _p1bPosture.Add(e);
+    private void HandleP1bPrompt(InteractionPromptChangedEvent e) => _p1bPrompts.Add(e);
+    private void HandleP1bStamina(StaminaChangedEvent e) => _p1bStamina.Add(e);
+
+    private async Task WaitP1b(float seconds)
+    {
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+    }
+
+    /// <summary>水平速度（蹲/跑断言用；Unity velocity.sqrMagnitude 口径的垂直分量剔除）。</summary>
+    private static float P1bHorizontalSpeed(PlayerController player) =>
+        new Vector2(player.Velocity.X, player.Velocity.Z).Length();
+
+    /// <summary>带计数器的 Interactable 测试子类（焦点/交互虚方法派发取证）。</summary>
+    private sealed partial class P1bInteractable : InteractableObject
+    {
+        public int FocusEnterCount;
+        public int FocusExitCount;
+        public int InteractCount;
+
+        public override void OnFocusEnter() => FocusEnterCount++;
+        public override void OnFocusExit() => FocusExitCount++;
+        public override void Interact(Node interactor) => InteractCount++;
+    }
+
+    private void TestP1bAnchors()
+    {
+        // —— SpawnAnchors：登记/查询/注销覆盖保护（源仓 SpawnAnchors 语义）——
+        SpawnAnchors.Clear();
+        var anchorA = new Node3D { Name = "P1bAnchorA" };
+        var anchorB = new Node3D { Name = "P1bAnchorB" };
+        SpawnAnchors.Register(SpawnAnchors.BedKey, anchorA);
+        Check(SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? got) && got == anchorA,
+            "P1b SpawnAnchors 登记后可查询");
+        Check(!SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _),
+            "P1b SpawnAnchors 未登记 key 查询失败");
+        SpawnAnchors.Unregister(SpawnAnchors.BedKey, anchorB); // 非持有目标
+        Check(SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? still) && still == anchorA,
+            "P1b SpawnAnchors 注销非持有目标不删（重建场景保护）");
+        SpawnAnchors.Unregister(SpawnAnchors.BedKey, anchorA);
+        Check(!SpawnAnchors.TryGet(SpawnAnchors.BedKey, out _),
+            "P1b SpawnAnchors 注销持有目标删除");
+        SpawnAnchors.Register("", anchorA);
+        Check(!SpawnAnchors.TryGet("", out _), "P1b SpawnAnchors 空 key 拒绝登记");
+        SpawnAnchors.Clear();
+        anchorA.Free();
+        anchorB.Free();
+
+        // —— PlayerMover.Teleport：位置+朝向原子复位；null 静默 ——
+        var mover = new Node3D { Name = "P1bMover", Position = new Vector3(1f, 2f, 3f) };
+        PlayerMover.Teleport(mover, new Vector3(5f, 6f, 7f), 90f);
+        Check(mover.Position.IsEqualApprox(new Vector3(5f, 6f, 7f)),
+            "P1b PlayerMover.Teleport 搬运位置");
+        Check(Mathf.IsEqualApprox(Mathf.Wrap(mover.RotationDegrees.Y, -180f, 180f), 90f),
+            "P1b PlayerMover.Teleport 置朝向 90 度");
+        PlayerMover.Teleport(null, Vector3.Zero, 0f); // null 静默返回（不崩即过）
+        Check(true, "P1b PlayerMover.Teleport null 目标静默返回");
+        mover.Free();
+
+        // —— InteractableObject 基类：提示文字/启用开关/虚方法 ——
+        var io = new P1bInteractable { Name = "P1bInteractable" };
+        Check(io.PromptText == "交互" && io.IsEnabled,
+            "P1b Interactable 默认提示「交互」且启用");
+        io.SetPromptText("测试提示");
+        io.SetEnabled(false);
+        Check(io.PromptText == "测试提示" && !io.IsEnabled,
+            "P1b Interactable SetPromptText/SetEnabled");
+        io.SetEnabled(true);
+        io.OnFocusEnter();
+        io.OnFocusExit();
+        io.Interact(this);
+        Check(io.FocusEnterCount == 1 && io.FocusExitCount == 1 && io.InteractCount == 1,
+            "P1b Interactable 焦点/交互虚方法派发");
+        io.Free();
+    }
+
+    private async Task TestP1bPlayer()
+    {
+        // —— 运行态前提：P1a 各段已自清 Instance（见 TestSaveSystemFlow 尾），
+        //    此处新建挂树 GameManager 进入 Playing（PlayerStats/Flashlight/PlayerController/
+        //    InteractionSystem 的帧驱动都以 Playing 为门）——
+        EventBus.ClearAll();
+        _p1bPosture.Clear(); _p1bPrompts.Clear(); _p1bStamina.Clear();
+        _p1bInteractPerformed = 0;
+        EventBus.Subscribe<PlayerPostureChangedEvent>(HandleP1bPosture);
+        EventBus.Subscribe<InteractionPromptChangedEvent>(HandleP1bPrompt);
+        EventBus.Subscribe<StaminaChangedEvent>(HandleP1bStamina);
+        EventBus.Subscribe<InteractionPerformedEvent>(_ => _p1bInteractPerformed++);
+
+        var game = new GameManager { Name = "P1bGameManager" };
+        AddChild(game);
+        game.StartNewGame();
+        Check(GameManager.Instance == game && game.CurrentState == GameState.Playing,
+            "P1b GameManager 挂树置 Instance 且进入 Playing");
+
+        // —— 玩家组装（Unity 同物体多组件 → 节点树等价，PlayerController 注记⑨）——
+        var player = new PlayerController { Name = "P1bPlayer", SelfTestDrive = true };
+        player.AddChild(new CollisionShape3D
+        {
+            Name = "CollisionShape3D",
+            Shape = new CapsuleShape3D { Radius = 0.5f, Height = 1.8f }, // Unity CharacterController 默认半径 0.5
+        });
+        var cam = new Camera3D { Name = "Camera3D" };
+        player.AddChild(cam);
+        var stats = new PlayerStats { Name = "PlayerStats" };
+        var flashlight = new Flashlight { Name = "Flashlight" };
+        var interaction = new InteractionSystem { Name = "InteractionSystem", SelfTestDrive = true };
+        player.AddChild(stats);
+        player.AddChild(flashlight);
+        player.AddChild(interaction);
+        player.Position = new Vector3(3f, 1.5f, 6f);
+        AddChild(player);
+
+        Check(SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? reg) && reg == player,
+            "P1b PlayerController._EnterTree 登记玩家锚点");
+        Check(!player.IsCrouching && !player.IsRunning && !player.IsAirborne,
+            "P1b 初始站立/未奔跑/着地");
+
+        // —— 落地 + 蹲高 lerp 收敛 ——
+        await WaitP1b(0.6f);
+        Check(player.IsOnFloor(), "P1b 玩家落地（IsOnFloor）");
+        Check(Mathf.Abs(cam.Position.Y - 1.7f) < 0.01f,
+            "P1b 相机高 lerp 收敛到 1.7（crouchTransitionSpeed=10）");
+
+        // —— PlayerStats 事件链（同步段：Publish→TickOnce 之间无帧插入）——
+        EventBus.Publish(new ExternalStaminaDrainEvent(30f, "冰湖"));
+        stats.TickOnce(1f);
+        Check(Mathf.Abs(stats.Stamina - 70f) < 0.01f,
+            "P1b 外部扣减经 EventBus 优先结算且跳过恢复（100-30）");
+        EventBus.Publish(new InfiniteStaminaToggledEvent(true));
+        Check(Mathf.Abs(stats.Stamina - 100f) < 0.01f && !stats.IsExhausted,
+            "P1b 无限体力开关事件链：补满并清力竭");
+        EventBus.Publish(new InfiniteStaminaToggledEvent(false));
+
+        // —— ADR-0004 存档闭环：CollectSave 写入 → 改档 → ApplySaveEvent 还原 ——
+        var data = new SaveData();
+        EventBus.Publish(new CollectSaveEvent(data));
+        Check(data.PlayerPosition.ToVector3().DistanceTo(player.GlobalPosition) < 0.01f
+              && Mathf.IsEqualApprox(data.PlayerRotationY, player.RotationDegrees.Y),
+            "P1b CollectSave 写玩家位置朝向");
+        data.StaminaValue = 42f;
+        EventBus.Publish(new ApplySaveEvent(data));
+        Check(Mathf.Abs(stats.Stamina - 42f) < 0.01f,
+            "P1b ApplySaveEvent 链读档还原体力 42");
+        Check(player.GlobalPosition.DistanceTo(data.PlayerPosition.ToVector3()) < 0.01f,
+            "P1b ApplySaveEvent 链玩家回存档位置（无漂移）");
+
+        // —— 交互射线：碰撞体在子、Interactable 在父（父链命中）——
+        var target = new P1bInteractable { Name = "P1bTarget" };
+        target.SetPromptText("测试提示");
+        var body = new StaticBody3D();
+        body.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(1f, 1.4f, 1f) },
+        });
+        target.AddChild(body);
+        AddChild(target);
+        target.GlobalPosition = cam.GlobalPosition + new Vector3(0f, 0f, -1.5f);
+        await WaitP1b(0.3f);
+        Check(interaction.HasTarget && interaction.CurrentTarget == target,
+            "P1b 射线命中子碰撞体并上溯父 Interactable（2.5m 内）");
+        Check(_p1bPrompts.Count > 0 && _p1bPrompts[^1].Visible
+              && _p1bPrompts[^1].Text == "[E] 测试提示",
+            "P1b 命中发 InteractionPromptChangedEvent「[E] 测试提示」");
+        Check(target.FocusEnterCount == 1, "P1b 命中调 OnFocusEnter（恰一次）");
+
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.1f);
+        Check(target.InteractCount == 1, "P1b E 沿触发 Interact");
+        Check(_p1bInteractPerformed == 1, "P1b 交互完成发 InteractionPerformedEvent（恰一次）");
+
+        target.SetEnabled(false);
+        await WaitP1b(0.2f);
+        Check(!interaction.HasTarget, "P1b IsEnabled=false 后射线不再命中");
+        Check(target.FocusExitCount == 1, "P1b 失焦调 OnFocusExit");
+        Check(_p1bPrompts[^1].Visible == false && _p1bPrompts[^1].Text == "",
+            "P1b 失焦发 InteractionPromptChangedEvent(false, 空)");
+        target.Free();
+
+        // —— 跳跃：体力扣 8（事件流取证；恢复帧会漂移绝对值，
+        //    断「事件对内差值恰为 8」免疫漂移）——
+        _p1bStamina.Clear();
+        player.SelfTestJumpEdge = true;
+        await WaitP1b(0.06f);
+        Check(player.IsAirborne, "P1b 起跳离地");
+        bool jumpDeducted = false;
+        foreach (var e in _p1bStamina)
+            if (Mathf.Abs(e.OldValue - e.NewValue - GameConstants.StaminaJumpCost) < 0.01f
+                && e.OldValue > GameConstants.StaminaJumpCost)
+                jumpDeducted = true;
+        Check(jumpDeducted, $"P1b 跳跃扣体力 {GameConstants.StaminaJumpCost}（TryConsumeStamina 事件对内差值）");
+        await WaitP1b(1.2f); // 跳高 1.1m 全弹道 ≈0.94s，落地并恢复
+        Check(player.IsOnFloor(), "P1b 跳后回地面");
+
+        // —— 奔跑速度档 ——
+        player.SelfTestMoveInput = new Vector2(0f, 1f);
+        player.SelfTestSprint = true;
+        await WaitP1b(0.2f);
+        Check(player.IsRunning, "P1b Shift+移动进入奔跑");
+        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 6f) < 0.05f, "P1b 奔跑水平速度 6");
+
+        // —— 蹲：遮蔽奔跑（源仓 IsRunning 属性含 !IsCrouching）——
+        player.SelfTestCrouchEdge = true;
+        await WaitP1b(0.15f);
+        Check(player.IsCrouching && !player.IsRunning, "P1b 蹲下遮蔽奔跑");
+        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 1.5f) < 0.05f, "P1b 蹲行水平速度 1.5");
+        Check(_p1bPosture.Count > 0 && _p1bPosture[^1].Crouching,
+            "P1b 蹲下广播 PlayerPostureChangedEvent(true)");
+        player.SelfTestCrouchEdge = true; // 再按起身
+        await WaitP1b(0.15f);
+        Check(!player.IsCrouching, "P1b 再按 C 起身");
+        Check(_p1bPosture[^1].Crouching == false, "P1b 起身广播姿态 false");
+
+        // —— 力竭：无法奔跑（exhausted 判定链）——
+        stats.ApplySave(5f); // <15 → 力竭（0.2s 内恢复不解除：5+1=6）
+        await WaitP1b(0.2f);
+        Check(!player.IsRunning, "P1b 力竭无法奔跑");
+        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 3f) < 0.05f, "P1b 力竭退回行走速度 3");
+        player.SelfTestMoveInput = Vector2.Zero;
+        player.SelfTestSprint = false;
+
+        // —— 视角：度语义偏航/俯仰与 ±85 钳制（SelfTestLookDelta 为鼠标原始增量，
+        //    HandleLook 内乘 rotationSpeed=2，断言按源仓语义 ×2）——
+        float yawBefore = player.RotationDegrees.Y;
+        player.SelfTestLookDelta = new Vector2(10f, 0f);
+        await WaitP1b(0.05f);
+        Check(Mathf.Abs(Mathf.Wrap(player.RotationDegrees.Y - (yawBefore + 20f), -180f, 180f)) < 0.05f,
+            "P1b 鼠标 X 偏航 +20 度（10×rotationSpeed2）");
+        player.SelfTestLookDelta = new Vector2(0f, 10f);
+        await WaitP1b(0.05f);
+        Check(Mathf.Abs(Mathf.RadToDeg(cam.Rotation.X) - (-20f)) < 0.05f,
+            "P1b 鼠标 Y 俯仰 -20 度（10×rotationSpeed2）");
+        player.SelfTestLookDelta = new Vector2(0f, -5000f);
+        await WaitP1b(0.05f);
+        Check(Mathf.Abs(Mathf.RadToDeg(cam.Rotation.X) - 85f) < 0.05f,
+            "P1b 俯仰钳制到 +85 度");
+
+        // —— 保底：掉出世界送回出生点 ——
+        player.GlobalPosition = new Vector3(0f, -30f, 0f);
+        await WaitP1b(0.06f);
+        Check(player.GlobalPosition.DistanceTo(new Vector3(3f, 1.5f, 6f)) < 0.05f,
+            "P1b 掉出世界保底回出生点（_voidYThreshold=-25）");
+
+        // —— Flashlight：开关/耗尽自动关/表现同步 ——
+        flashlight.Toggle();
+        var spot = cam.GetNodeOrNull<SpotLight3D>("FlashlightLight");
+        Check(flashlight.IsOn, "P1b 手电逻辑开");
+        Check(spot != null && spot.Visible && Mathf.IsEqualApprox(spot.LightEnergy, 2.2f),
+            "P1b SpotLight3D 表现同步（Visible+强度 2.2）");
+        flashlight.ApplySave(0.05f, true); // 低电开
+        await WaitP1b(0.15f); // 0.05/1.2 ≈ 0.042s 耗尽
+        Check(!flashlight.IsOn && Mathf.Abs(flashlight.Battery) < 0.01f,
+            "P1b 电池耗尽自动关");
+        Check(spot!.Visible == false, "P1b 耗尽后光表现关闭");
+        flashlight.AddBattery(50f);
+        Check(Mathf.Abs(flashlight.Battery - 50f) < 0.01f, "P1b 拾取电池补 50");
+        flashlight.Toggle();
+        Check(flashlight.IsOn, "P1b 有电重新可开");
+
+        // —— 三路存档终态写入（Player/PlayerStats/Flashlight 同一份 SaveData）——
+        var finalData = new SaveData();
+        EventBus.Publish(new CollectSaveEvent(finalData));
+        Check(Mathf.Abs(finalData.StaminaValue - stats.Stamina) < 0.01f,
+            "P1b CollectSave 写 StaminaValue");
+        Check(Mathf.Abs(finalData.BatteryValue - 50f) < 0.01f && finalData.FlashlightOn,
+            "P1b CollectSave 写 BatteryValue=50 与 FlashlightOn");
+        Check(finalData.PlayerPosition.ToVector3().DistanceTo(player.GlobalPosition) < 0.01f,
+            "P1b CollectSave 写玩家位置（终态）");
+
+        // —— 清理与退出语义 ——
+        player.Free();
+        Check(!SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _),
+            "P1b PlayerController._ExitTree 注销玩家锚点");
+        Check(_p1bPosture[^1].Crouching == false,
+            "P1b 退出时按站立广播姿态（巡查员隐蔽加成不残留）");
+        game.Free();
+        Check(GameManager.Instance == null, "P1b GameManager.Free 后 Instance 置空");
+
+        EventBus.ClearAll();
+        SpawnAnchors.Clear();
+        _p1bPosture.Clear(); _p1bPrompts.Clear(); _p1bStamina.Clear();
     }
 }
