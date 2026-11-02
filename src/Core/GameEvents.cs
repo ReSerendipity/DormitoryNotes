@@ -177,6 +177,36 @@ namespace DormitoryNotes.Core.Events
         public ApplySaveEvent(Data.SaveData data) => Data = data;
     }
 
+    /// <summary>存档写入成功。SlotName 为 "auto" 或手动槽号。</summary>
+    public readonly struct SaveCompletedEvent
+    {
+        public readonly string SlotName;
+        public readonly bool IsAuto;
+        public readonly int Day;
+        public readonly int Time;
+        public SaveCompletedEvent(string slotName, bool isAuto, int day, int time)
+        {
+            SlotName = slotName;
+            IsAuto = isAuto;
+            Day = day;
+            Time = time;
+        }
+    }
+
+    /// <summary>读档完成，各系统据此刷新派生表现。</summary>
+    public readonly struct GameLoadedEvent
+    {
+        public readonly int Day;
+        public readonly int Time;
+        public readonly string SlotName;
+        public GameLoadedEvent(int day, int time, string slotName)
+        {
+            Day = day;
+            Time = time;
+            SlotName = slotName;
+        }
+    }
+
     // ──────────────────────────────────────────────
     // 日常生活（F-0013）
     // ──────────────────────────────────────────────
