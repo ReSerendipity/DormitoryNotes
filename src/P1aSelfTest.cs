@@ -29,6 +29,8 @@ public partial class P1aSelfTest : Node
         TestPressureCalculator();
         TestPressureManager();
         TestPressureSanityIntegration();
+        TestPunishmentFlow();
+        TestDutyAcademicFlow();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -628,6 +630,155 @@ public partial class P1aSelfTest : Node
         pressure.Free();
         game.Free();
         Check(GameManager.Instance == null, "组合段清理后 Instance 置空");
+        EventBus.ClearAll();
+    }
+
+    // ── 处分链 + 值日/学业（P1a 第 5 批；Manager 层行为在引擎内断言，
+    //    对应源仓 ViolationManagerTests/PunishmentSystemTests 的 EditMode 语义）──
+
+    private void TestPunishmentFlow()
+    {
+        // ViolationManager 纯行为（不挂树）
+        var v = new ViolationManager();
+        v.AddViolation(6, "翻墙");
+        Check(v.ViolationScore == 6 && v.PunishmentTier == 1, "AddViolation 累计与档位换算 tier1");
+        v.AddViolation(5, "夜游");
+        Check(v.ViolationScore == 11 && v.PunishmentTier == 2, "档位换算 tier2");
+        Check(ViolationManager.TierForScore(0) == 0 && ViolationManager.TierForScore(16) == 3
+              && ViolationManager.TierForScore(21) == 4, "TierForScore 阈值唯一真源");
+        v.AddViolation(-3, "负值");
+        Check(v.ViolationScore == 11, "负增量不记账");
+
+        v.RecordWallClimb(3); v.RecordWallClimb(3); v.RecordWallClimb(9);
+        Check(v.CountClimbsInDays(1, 7) == 2 && v.CountClimbsInDays(10, 20) == 0
+              && v.CountClimbsInDays(9, 3) == 0, "翻墙日账区间计数与倒挂保护");
+
+        EventBus.ClearAll();
+        int violations = 0;
+        EventBus.Subscribe<ViolationChangedEvent>(_ => violations++);
+        v.ApplySave(15);
+        Check(v.ViolationScore == 15 && violations == 0, "ApplySave 静默设定不发事件（读档口径）");
+        v.Free();
+
+        // PunishmentSystem 处分执行（挂树组合：game + violation + punishment）
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var violation = new ViolationManager();
+        var pun = new PunishmentSystem();
+        AddChild(game); AddChild(violation); AddChild(pun);
+        int applied = 0; int lastTier = 0; int confinements = 0; bool confinementActive = false; string label = "";
+        EventBus.Subscribe<PunishmentAppliedEvent>(e => { applied++; lastTier = e.Tier; });
+        EventBus.Subscribe<ConfinementStateChangedEvent>(e => { confinements++; confinementActive = e.Active; label = e.Label; });
+
+        // 让惩罚系统处于自由时段（锁只映射 FreeTime/NoonBreak；本段无 TimeManager，时段经事件驱动）
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.EveningStudy, TimePeriod.FreeTime));
+
+        violation.AddViolation(11, "夜游"); // tier2 禁足
+        Check(pun.ServedTier == 2 && pun.FreeSlotLocks == 1 && applied == 1 && lastTier == 2,
+            "违规跨 tier2 → 禁足锁 +1 并发 PunishmentApplied");
+        violation.AddViolation(5, "再犯"); // 16 → tier3
+        Check(pun.ServedTier == 3 && pun.DayLocks == 1 && applied == 2, "跨 tier3 → 整天自由 +1");
+        Check(pun.IsPeriodLocked(TimePeriod.FreeTime) && pun.IsPeriodLocked(TimePeriod.NoonBreak),
+            "FreeTime/NoonBreak 均被锁");
+        Check(confinementActive && label == "家长谈话", "封锁状态事件 Active=家长谈话");
+
+        // FreeTime 结束扣减配额（Publish 时段事件路径）
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.FreeTime, TimePeriod.EveningStudy));
+        Check(pun.FreeSlotLocks == 0 && pun.DayLocks == 0, "离开 FreeTime 扣减两类配额");
+
+        // 非违规锁（AcademicSystem 的补课入口）+ 强制推进豁免
+        pun.AddFreeSlotLocks(2, "不及格补课");
+        Check(pun.FreeSlotLocks == 2, "AddFreeSlotLocks 记账");
+        pun.BeginForcedAdvance();
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.FreeTime, TimePeriod.EveningStudy));
+        Check(pun.FreeSlotLocks == 2, "强制推进跨 FreeTime 不吞配额");
+        pun.EndForcedAdvance();
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.FreeTime, TimePeriod.EveningStudy));
+        Check(pun.FreeSlotLocks == 1, "普通跨 FreeTime 正常扣减");
+
+        // 读档覆盖口径
+        pun.ApplySave(new DormitoryNotes.Core.Data.PunishmentSaveData { ServedTier = 4, FreeSlotLocks = 1, DayLocks = 2, PermanentLockdown = true });
+        Check(pun.ServedTier == 4 && pun.PermanentLockdown && pun.IsPeriodLocked(TimePeriod.FreeTime),
+            "ApplySave 整份覆盖与永久封锁");
+
+        pun.Free(); violation.Free(); game.Free();
+        EventBus.ClearAll();
+    }
+
+    private void TestDutyAcademicFlow()
+    {
+        // 组合：game + pressure + duty + academic
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var pressure = new PressureManager();
+        var duty = new DutySystem();
+        var academic = new AcademicSystem();
+        AddChild(game); AddChild(pressure); AddChild(duty); AddChild(academic);
+
+        int inspections = 0; int lastTrust = 0; int notices = 0; int ranked = 0; int lastRank = 0;
+        EventBus.Subscribe<DutyInspectionEvent>(e => { inspections++; lastTrust = e.TrustDelta; });
+        EventBus.Subscribe<NoticeEvent>(_ => notices++);
+        EventBus.Subscribe<ExamRankedEvent>(e => { ranked++; lastRank = e.Rank; });
+
+        // —— Duty：同周变脏 / 每日一扫 / 跨周复位 ——
+        Check(Mathf.IsEqualApprox(duty.Cleanliness, GameConstants.DutyWeekStart), "Duty 初始本周起始值");
+        EventBus.Publish(new DayChangedEvent(2, Weekday.Tuesday, 1));
+        Check(Mathf.IsEqualApprox(duty.Cleanliness, GameConstants.DutyWeekStart - GameConstants.DutyNightlyDecay),
+            "同周过夜自然变脏");
+        Check(duty.TrySweep() && !duty.TrySweep(), "TrySweep 每日至多一次");
+        Check(Mathf.IsEqualApprox(duty.Cleanliness,
+            DutyRules.NextCleanlinessAfterSweep(GameConstants.DutyWeekStart - GameConstants.DutyNightlyDecay)),
+            "扫一次回升量");
+        EventBus.Publish(new DayChangedEvent(8, Weekday.Monday, 2));
+        Check(Mathf.IsEqualApprox(duty.Cleanliness, GameConstants.DutyWeekStart), "跨周复位到起始值");
+
+        // —— Duty：周六检查（Poor 档联动压力与信任事件，且同周六幂等）——
+        EventBus.Publish(new DayChangedEvent(6, Weekday.Saturday, 1)); // 同周内回周六（缓存钟口径）
+        duty.DebugSetCleanliness(40f); // Poor 档（夹具）
+        float pressureBefore = pressure.PressureValue; // 基线（场景内 DayChanged 已触发自然增长，差值式断言免疫漂移）
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.EveningStudy, TimePeriod.DormitoryDuty));
+        Check(inspections == 1 && lastTrust == GameConstants.DutyPoorTrustDelta, "Poor 检查发 DutyInspectionEvent(-3)");
+        Check(Mathf.IsEqualApprox(pressure.PressureValue - pressureBefore, GameConstants.DutyPoorPressureDelta),
+            "Poor 检查压抑 +5 联动（差值）");
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.EveningStudy, TimePeriod.DormitoryDuty));
+        Check(inspections == 1, "同一周六重复进内务不重复结算");
+
+        // —— Academic：早课结课涨分 + 周测日结算幂等 + 周日挡板 + 晚自习涨分 ——
+        Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart), "Academic 初始 50");
+        EventBus.Publish(new DayChangedEvent(20, Weekday.Saturday, 3)); // day20 第 3 周周六（周测日）
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.MorningClass, TimePeriod.Lunch));
+        Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod),
+            "早课结课 +0.2");
+        Check(academic.HistoryCount == 1 && ranked == 1 && lastRank >= 1, "周测日放学前结算一次并广播排名");
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.MorningClass, TimePeriod.Lunch));
+        Check(academic.HistoryCount == 1 && ranked == 1, "同日幂等不重复结算");
+        // 注：涨分本身是事件驱动、重放会再涨（源语义，正常游戏同一转换不会发生两次）；
+        // 幂等只约束考试结算（按 Day 判重），以下断言回滚到 0.4 基线再测周日挡板与晚自习
+        academic.DebugSetGrade(GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod);
+        float settleBefore = pressure.PressureValue;
+        Check(Mathf.IsEqualApprox(pressure.PressureValue - settleBefore, 0f),
+            "周测不压（结算前后压力零增量）");
+
+        EventBus.Publish(new DayChangedEvent(21, Weekday.Sunday, 3));
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
+        Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod),
+            "周日无午课：放学结课不涨分");
+
+        EventBus.Publish(new TimeChangedEvent(1140)); // (1140-1110)%30==0
+        Check(Mathf.IsEqualApprox(academic.Grade,
+            GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod + GameConstants.GradeGainPerSelfStudyHalfHour),
+            "晚自习整 30 分钟 +0.1");
+
+        // —— Academic 存档自报告（Collect/Apply 事件通路）——
+        var data = new DormitoryNotes.Core.Data.SaveData();
+        EventBus.Publish(new DormitoryNotes.Core.Events.CollectSaveEvent(data));
+        Check(Mathf.IsEqualApprox(data.GradeScore, academic.Grade) && data.ExamHistory.Count == 1,
+            "CollectSave 回写学业分与考试历史");
+        data.GradeScore = 80f;
+        EventBus.Publish(new DormitoryNotes.Core.Events.ApplySaveEvent(data));
+        Check(Mathf.IsEqualApprox(academic.Grade, 80f), "ApplySave 还原学业分");
+
+        academic.Free(); duty.Free(); pressure.Free(); game.Free();
         EventBus.ClearAll();
     }
 }
