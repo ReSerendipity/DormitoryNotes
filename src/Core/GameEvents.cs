@@ -266,6 +266,93 @@ namespace DormitoryNotes.Core.Events
             NewState = @new;
         }
     }
+
+    // ──────────────────────────────────────────────
+    // 体力事件（P1b 第 8 批直迁，源仓 §体力事件段）
+    // ──────────────────────────────────────────────
+
+    public readonly struct StaminaChangedEvent
+    {
+        public readonly float OldValue;
+        public readonly float NewValue;
+        public StaminaChangedEvent(float old, float @new)
+        {
+            OldValue = old;
+            NewValue = @new;
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // 手电筒电池事件（P1b 第 8 批直迁）
+    // ──────────────────────────────────────────────
+
+    public readonly struct BatteryChangedEvent
+    {
+        public readonly float OldValue;
+        public readonly float NewValue;
+        public readonly bool IsOn;
+        public BatteryChangedEvent(float old, float @new, bool isOn)
+        {
+            OldValue = old;
+            NewValue = @new;
+            IsOn = isOn;
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // 外部体力结算请求（供环境区域使用，避免跨程序集直接引用 PlayerStats）
+    // ──────────────────────────────────────────────
+
+    public readonly struct ExternalStaminaDrainEvent
+    {
+        public readonly float Amount;
+        public readonly string Reason;
+        public ExternalStaminaDrainEvent(float amount, string reason)
+        {
+            Amount = amount;
+            Reason = reason;
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // 交互提示事件
+    // ──────────────────────────────────────────────
+
+    public readonly struct InteractionPromptChangedEvent
+    {
+        public readonly bool Visible;
+        public readonly string Text;
+        public InteractionPromptChangedEvent(bool visible, string text)
+        {
+            Visible = visible;
+            Text = text;
+        }
+    }
+
+    /// <summary>
+    /// 玩家姿态变化。蹲下缩短巡查员的发现距离。
+    /// 走事件而非直接引用，是为了让 NPC 程序集不必引用 Player 程序集
+    /// （同 ExternalStaminaDrainEvent 的处理方式）。
+    /// </summary>
+    public readonly struct PlayerPostureChangedEvent
+    {
+        public readonly bool Crouching;
+        public PlayerPostureChangedEvent(bool crouching) => Crouching = crouching;
+    }
+
+    /// <summary>
+    /// 调试：无限体力开关（DebugTool 按 H 发布，PlayerStats 消费）。
+    /// 必须是事件而不是直接调 PlayerStats 的方法——DebugTool 住在 Core，
+    /// 而 Core.asmdef 不引用 Player 程序集（TechArchitecture §12.2）。
+    /// </summary>
+    public readonly struct InfiniteStaminaToggledEvent
+    {
+        public readonly bool Enabled;
+        public InfiniteStaminaToggledEvent(bool enabled) => Enabled = enabled;
+    }
+
+    /// <summary>一次成功的 E 交互完成（交互确认音的触发点，F-0012 AC3）。</summary>
+    public readonly struct InteractionPerformedEvent { }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -273,6 +360,8 @@ namespace DormitoryNotes.Core.Events
 // 直迁，按批次逐段补入，保持源仓同名同命名空间：
 // 第 2 批：时间三事件 + 游戏状态事件；第 4 批：压抑值两事件 + 理智两事件；
 // 第 5 批：校规违规/处分三事件 + 通用通知 + 存档两事件 + 卫生检查 + 排名公布。
-// 其余事件（体力/任务/存档等）随所属系统落地批次补入。
+// P1b 第 8 批（2026-11-02）：体力/电池/外部扣减/交互提示/玩家姿态/无限体力/交互完成七事件
+// （Player 层依赖闭包，逐字直迁自源仓对应段落）。
+// 其余事件（任务/怪物/臆想等）随所属系统落地批次补入。
 // 源仓中含 UnityEngine.Transform 依赖的 ErrandChangedEvent 等，待 P1d（NPC/跑腿）批次另行处理。
 // ─────────────────────────────────────────────────────────────────────────────
