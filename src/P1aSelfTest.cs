@@ -26,6 +26,9 @@ public partial class P1aSelfTest : Node
         TestGameManagerFlow();
         TestGameManagerCalendar();
         TestTimeManager();
+        TestPressureCalculator();
+        TestPressureManager();
+        TestPressureSanityIntegration();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -431,5 +434,200 @@ public partial class P1aSelfTest : Node
         clock.Free();
         game.Free();
         Check(GameManager.Instance == null, "GameManager._ExitTree 置空 Instance（Godot 无引擎 null 化）");
+    }
+
+    // ── 压抑/理智（P1a 第 4 批；对应 EditMode PressureCalculatorTests 21 用例、
+    //    PressureManagerTests 6 用例；xUnit 双轨在 tests/ 同语义并存，此处为引擎内端到端兜底）──
+
+    private void TestPressureCalculator()
+    {
+        // GetStage 10 边界（对齐 GDD §4.4 分档）
+        (float v, PressureStage s)[] stages =
+        {
+            (0f, PressureStage.Normal), (20f, PressureStage.Normal),
+            (21f, PressureStage.Unease), (40f, PressureStage.Unease),
+            (41f, PressureStage.Distortion), (60f, PressureStage.Distortion),
+            (61f, PressureStage.Collapse), (80f, PressureStage.Collapse),
+            (81f, PressureStage.Abyss), (100f, PressureStage.Abyss),
+        };
+        foreach (var (v, s) in stages)
+            Check(PressureCalculator.GetStage(v) == s, $"GetStage({v})=={s}");
+
+        // 全程 0..100 无倒退无跳档
+        bool monotonic = true;
+        PressureStage prev = PressureCalculator.GetStage(0f);
+        for (int value = 1; value <= 100; value++)
+        {
+            PressureStage cur = PressureCalculator.GetStage(value);
+            if ((int)cur < (int)prev || (int)cur > (int)prev + 1) monotonic = false;
+            prev = cur;
+        }
+        Check(monotonic && prev == PressureStage.Abyss, "GetStage 全程无倒退无跳档且终态 Abyss");
+
+        // ClampPressure 5 用例
+        Check(Mathf.IsEqualApprox(PressureCalculator.ClampPressure(-5f), 0f), "Clamp(-5)==0");
+        Check(Mathf.IsEqualApprox(PressureCalculator.ClampPressure(0f), 0f), "Clamp(0)==0");
+        Check(Mathf.IsEqualApprox(PressureCalculator.ClampPressure(37.5f), 37.5f), "Clamp(37.5)==37.5");
+        Check(Mathf.IsEqualApprox(PressureCalculator.ClampPressure(100f), 100f), "Clamp(100)==100");
+        Check(Mathf.IsEqualApprox(PressureCalculator.ClampPressure(140f), 100f), "Clamp(140)==100");
+
+        // CalculatePressureIncrease 5 用例（连续低理智加成只在满 3 天时生效）
+        Check(Mathf.IsEqualApprox(PressureCalculator.CalculatePressureIncrease(0.5f, 1f, false, 0), 0.5f), "Increase(0.5,1,false,0)==0.5");
+        Check(Mathf.IsEqualApprox(PressureCalculator.CalculatePressureIncrease(0.5f, 2f, false, 0), 1f), "Increase(0.5,2,false,0)==1");
+        Check(Mathf.IsEqualApprox(PressureCalculator.CalculatePressureIncrease(2f, 1f, true, 3), 3f), "Increase(2,1,true,3)==3 满三天加成");
+        Check(Mathf.IsEqualApprox(PressureCalculator.CalculatePressureIncrease(2f, 1f, true, 2), 2f), "Increase(2,1,true,2)==2 不足三天无加成");
+        Check(Mathf.IsEqualApprox(PressureCalculator.CalculatePressureIncrease(2f, 1f, false, 9), 2f), "Increase(2,1,false,9)==2 未连续不加成");
+    }
+
+    private void TestPressureManager()
+    {
+        // 真实路径 6 用例（不挂树构造，同源仓 EditMode 直测口径）
+        var p = new PressureManager();
+
+        p.AddPressure(3f, "设定");
+        p.ReducePressure(10f, "安宁之物");
+        Check(Mathf.IsEqualApprox(p.PressureValue, 0f), "ReducePressure_BelowZero 钳制到 0 永不为负");
+        p.Free();
+
+        p = new PressureManager();
+        p.AddPressure(2f, "设定");
+        p.ReducePressure(3f, "家书");
+        Check(Mathf.IsEqualApprox(p.PressureValue, 0f) && p.Changes.Count == 2
+              && Mathf.IsEqualApprox(p.Changes.Entries[1].Delta, -2f),
+            "Reduce 部分生效：只记实际降幅 -2（被下限削掉的不记账）");
+        p.Free();
+
+        p = new PressureManager();
+        p.AddPressure(GameConstants.MaxPressure + 50f, "溢出增量");
+        Check(Mathf.IsEqualApprox(p.PressureValue, GameConstants.MaxPressure)
+              && Mathf.IsEqualApprox(p.Changes.Entries[0].Delta, GameConstants.MaxPressure),
+            "AddPressure 超上限钳制 100 且只记实际增量");
+        p.Free();
+
+        p = new PressureManager();
+        p.AddPressure(GameConstants.MaxPressure, "填满");
+        int before = p.Changes.Count;
+        p.AddPressure(5f, "溢出尝试");
+        Check(p.Changes.Count == before, "值未变不记账（面板不被无效记录刷满）");
+        p.Free();
+
+        p = new PressureManager();
+        for (int i = 0; i < PressureLog.Capacity + 4; i++)
+            p.AddPressure(0.1f, "增量" + i);
+        Check(p.Changes.Count == PressureLog.Capacity && p.Changes.Entries[0].Reason == "增量4",
+            "环形记录超容丢最早条目只留最近 8 条");
+        p.Free();
+
+        p = new PressureManager();
+        p.AddPressure(5f, "被黑影接触");
+        p.ReducePressure(2f, "童年照片");
+        Check(p.Changes.Entries[1].Reason == "童年照片"
+              && Mathf.IsEqualApprox(p.Changes.Entries[1].ValueAfter, 3f),
+            "Reduce 携带来源与变动后值入记录");
+
+        // NotifyLowSanityDay 计数语义（恶性循环驱动）
+        p.NotifyLowSanityDay(true);
+        p.NotifyLowSanityDay(true);
+        Check(p.ConsecutiveLowSanityDays == 2, "NotifyLowSanityDay(true) 逐日累计");
+        p.NotifyLowSanityDay(false);
+        Check(p.ConsecutiveLowSanityDays == 0, "NotifyLowSanityDay(false) 归零");
+        p.Free();
+
+        // 阶段变化事件（手动订阅验证 Publish 载荷）
+        EventBus.ClearAll();
+        int stageEvents = 0;
+        PressureStage stageOld = default; PressureStage stageNew = default;
+        EventBus.Subscribe<PressureStageChangedEvent>(e => { stageEvents++; stageOld = e.OldStage; stageNew = e.NewStage; });
+        p = new PressureManager();
+        p.AddPressure(21f, "跨档");
+        Check(stageEvents == 1 && stageOld == PressureStage.Normal && stageNew == PressureStage.Unease,
+            "AddPressure 跨 21 边界发布 StageChanged(Normal→Unease)");
+        p.Free();
+        EventBus.ClearAll();
+
+        // ApplySave：差额走 AddPressure（事件照发）+ 计数恢复
+        p = new PressureManager();
+        int valueEvents = 0;
+        EventBus.Subscribe<PressureValueChangedEvent>(e => valueEvents++);
+        p.NotifyLowSanityDay(true); p.NotifyLowSanityDay(true); p.NotifyLowSanityDay(true);
+        p.ApplySave(30f, 2);
+        Check(Mathf.IsEqualApprox(p.PressureValue, 30f) && valueEvents == 1 && p.ConsecutiveLowSanityDays == 2,
+            "ApplySave 差额走事件通路且恢复计数");
+
+        // 理智上限/恢复乘数边界（压抑压制理智的双层耦合真源）
+        (float pv, float cap, float mult)[] coupling =
+        {
+            (0f, 100f, 1.0f), (20f, 100f, 1.0f), (21f, 95f, 1.0f), (40f, 95f, 1.0f),
+            (41f, 85f, 0.8f), (60f, 85f, 0.8f), (61f, 70f, 0.6f), (80f, 70f, 0.6f),
+            (81f, 50f, 0.4f), (100f, 50f, 0.4f),
+        };
+        foreach (var (pv, cap, mult) in coupling)
+        {
+            Check(Mathf.IsEqualApprox(PressureManager.GetSanityCapForPressure(pv), cap), $"SanityCap({pv})=={cap}");
+            Check(Mathf.IsEqualApprox(PressureManager.GetSanityRecoveryMultiplier(pv), mult), $"RecoveryMult({pv})=={mult}");
+        }
+        p.Free();
+        EventBus.ClearAll();
+    }
+
+    private void TestPressureSanityIntegration()
+    {
+        // 组合场景：三系统入树（订阅生效）验证双层耦合的真实事件路径。
+        // 清理须在挂树之前：挂树后 ClearAll 会把三系统的订阅一并清掉
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var pressure = new PressureManager();
+        var sanity = new SanityManager();
+        AddChild(game);
+        AddChild(pressure);
+        AddChild(sanity);
+
+        // 初始态
+        Check(Mathf.IsEqualApprox(sanity.Sanity, 100f) && Mathf.IsEqualApprox(sanity.MaxSanity, 100f)
+              && Mathf.IsEqualApprox(sanity.SanityRatio, 1f) && sanity.CurrentTier == SanityTier.Stable,
+            "SanityManager 初始 100/满上限/Stable");
+
+        // 段1：低理智恶性循环通知（Drain 61 → 39 < 40 → Notify(true)；Restore 回升 → Notify(false)）
+        sanity.Drain(61f, "被黑影接触");
+        Check(Mathf.IsEqualApprox(sanity.Sanity, 39f) && sanity.CurrentTier == SanityTier.Critical,
+            "Drain(61) → 39/Critical（100-61=39，跌破 40 阈值跨档）");
+        Check(pressure.ConsecutiveLowSanityDays == 1,
+            "低理智经 GameManager.Pressure 懒解析通知到 PressureManager（跨系统事件路径）");
+        sanity.Restore(61f, "安眠");
+        Check(Mathf.IsEqualApprox(sanity.Sanity, 100f) && pressure.ConsecutiveLowSanityDays == 0,
+            "回升越 40 线重置连续计数");
+
+        // 段2：压抑阶段 → 理智上限压制（压力跨 21 边界发 StageChanged → Sanity 订阅压 cap）
+        pressure.AddPressure(21f, "跨档");
+        Check(Mathf.IsEqualApprox(sanity.MaxSanity, 95f) && Mathf.IsEqualApprox(sanity.Sanity, 95f),
+            "压抑 21（Unease）把理智上限压到 95，超限部分被削");
+
+        // 段3：日变自然增长 + 恶性循环加成（DayChanged 事件真实路径）
+        pressure.NotifyLowSanityDay(true);
+        pressure.NotifyLowSanityDay(true);
+        pressure.NotifyLowSanityDay(true);
+        EventBus.Publish(new DayChangedEvent(2, Weekday.Tuesday, 1));
+        Check(Mathf.IsEqualApprox(pressure.PressureValue, 22.5f),
+            "DayChanged 触发自然增长 0.5+连续低理智加成 1（21+1.5=22.5）");
+
+        // SanityManager.ApplySave：按压抑值重设上限后写入
+        EventBus.ClearAll();
+        sanity.ApplySave(90f, 61f);
+        Check(Mathf.IsEqualApprox(sanity.MaxSanity, 70f) && Mathf.IsEqualApprox(sanity.Sanity, 70f),
+            "ApplySave(90,压抑61)：上限压至 70，理智 90 被钳到 70");
+
+        // GetTier 档位边界
+        Check(SanityManager.GetTier(80f) == SanityTier.Stable, "GetTier(80)==Stable");
+        Check(SanityManager.GetTier(79f) == SanityTier.Uneasy, "GetTier(79)==Uneasy");
+        Check(SanityManager.GetTier(40f) == SanityTier.Disturbed, "GetTier(40)==Disturbed");
+        Check(SanityManager.GetTier(20f) == SanityTier.Critical, "GetTier(20)==Critical");
+        Check(SanityManager.GetTier(19f) == SanityTier.Breaking, "GetTier(19)==Breaking");
+
+        // 清理：Free 触发退订与 Instance 置空
+        sanity.Free();
+        pressure.Free();
+        game.Free();
+        Check(GameManager.Instance == null, "组合段清理后 Instance 置空");
+        EventBus.ClearAll();
     }
 }
