@@ -6,6 +6,7 @@ using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
 using DormitoryNotes.Player;
+using DormitoryNotes.World;
 
 namespace DormitoryNotes.Spike;
 
@@ -44,6 +45,7 @@ public partial class P1aSelfTest : Node
         TestSaveSystemFlow();
         TestP1bAnchors();
         await TestP1bPlayer();
+        await TestP1cWorld();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -1161,5 +1163,396 @@ public partial class P1aSelfTest : Node
         EventBus.ClearAll();
         SpawnAnchors.Clear();
         _p1bPosture.Clear(); _p1bPrompts.Clear(); _p1bStamina.Clear();
+    }
+
+    // ── P1c World 层（第 9 批）：区域/门接线/冰湖/昼夜光照/交互物
+    //    引擎内端到端；纯逻辑双轨在 tests/（AreaStack/Money/Meal/Phone/Recreation/
+    //    WindowLight/Dirt 等）。
+
+    private readonly List<AreaChangedEvent> _p1cAreas = new();
+    private readonly List<DormitoryZoneChangedEvent> _p1cDormZone = new();
+    private readonly List<NoticeEvent> _p1cNotices = new();
+    private readonly List<MoneyChangedEvent> _p1cMoney = new();
+    private readonly List<DirtyClothesPenaltyEvent> _p1cDirtyPenalty = new();
+    private readonly List<ExternalStaminaDrainEvent> _p1cLakeDrain = new();
+
+    private void HandleP1cArea(AreaChangedEvent e) => _p1cAreas.Add(e);
+    private void HandleP1cDormZone(DormitoryZoneChangedEvent e) => _p1cDormZone.Add(e);
+    private void HandleP1cNotice(NoticeEvent e) => _p1cNotices.Add(e);
+    private void HandleP1cMoney(MoneyChangedEvent e) => _p1cMoney.Add(e);
+    private void HandleP1cDirtyPenalty(DirtyClothesPenaltyEvent e) => _p1cDirtyPenalty.Add(e);
+    private void HandleP1cLakeDrain(ExternalStaminaDrainEvent e) => _p1cLakeDrain.Add(e);
+
+    /// <summary>IArea 测试替身（AreaRegistry 只认接口读数，§12.2）。</summary>
+    private sealed class P1cArea : Core.IArea
+    {
+        public P1cArea(AreaKind kind, int floor, string building)
+        {
+            Kind = kind;
+            FloorIndex = floor;
+            BuildingName = building;
+        }
+
+        public AreaKind Kind { get; }
+        public int FloorIndex { get; }
+        public string BuildingName { get; }
+    }
+
+    private async Task TestP1cWorld()
+    {
+        EventBus.ClearAll();
+        _p1cAreas.Clear(); _p1cDormZone.Clear(); _p1cNotices.Clear();
+        _p1cMoney.Clear(); _p1cDirtyPenalty.Clear(); _p1cLakeDrain.Clear();
+        EventBus.Subscribe<AreaChangedEvent>(HandleP1cArea);
+        EventBus.Subscribe<DormitoryZoneChangedEvent>(HandleP1cDormZone);
+        EventBus.Subscribe<NoticeEvent>(HandleP1cNotice);
+        EventBus.Subscribe<MoneyChangedEvent>(HandleP1cMoney);
+        EventBus.Subscribe<DirtyClothesPenaltyEvent>(HandleP1cDirtyPenalty);
+        EventBus.Subscribe<ExternalStaminaDrainEvent>(HandleP1cLakeDrain);
+
+        // —— 系统全席（P1b 段末已自清；P1c 交互物依赖 Money/Dirt/Duty/Diary 等）——
+        var game = new GameManager { Name = "P1cGameManager" };
+        var clock = new TimeManager { Name = "P1cClock" };
+        var pressure = new PressureManager { Name = "P1cPressure" };
+        var sanity = new SanityManager { Name = "P1cSanity" };
+        var violation = new ViolationManager { Name = "P1cViolation" };
+        var punishment = new PunishmentSystem { Name = "P1cPunishment" };
+        var money = new MoneySystem { Name = "P1cMoney" };
+        var dirt = new DirtSystem { Name = "P1cDirt" };
+        var duty = new DutySystem { Name = "P1cDuty" };
+        var academic = new AcademicSystem { Name = "P1cAcademic" };
+        var diary = new DiarySystem { Name = "P1cDiary" };
+        var save = new SaveSystem { Name = "P1cSave" };
+        var registry = new AreaRegistry { Name = "P1cRegistry" };
+        AddChild(game); AddChild(clock); AddChild(pressure); AddChild(sanity);
+        AddChild(violation); AddChild(punishment); AddChild(money); AddChild(dirt);
+        AddChild(duty); AddChild(academic); AddChild(diary); AddChild(save); AddChild(registry);
+        game.StartNewGame();
+
+        // 简版玩家（锚点登记供 SpawnAnchors 距离/分层/区域触发用）
+        var player = new CharacterBody3D { Name = "P1cPlayer" };
+        player.AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = 0.5f, Height = 1.8f },
+        });
+        var p1cCam = new Camera3D { Name = "Camera3D" };
+        player.AddChild(p1cCam);
+        player.Position = new Vector3(3f, 1.5f, 6f);
+        AddChild(player);
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, player);
+
+        // —— AreaRegistry 栈语义（事件载荷/去重/噪声抑制）——
+        Check(registry.CurrentKind == AreaKind.Outside && registry.CurrentFloor == -1,
+            "P1c 注册表空栈默认 Outside/-1");
+        _p1cAreas.Clear();
+        var dormHall = new P1cArea(AreaKind.DormitoryHall, 0, "宿舍楼");
+        registry.Activate(dormHall);
+        Check(_p1cAreas.Count == 1 && _p1cAreas[^1].Kind == AreaKind.DormitoryHall
+              && _p1cAreas[^1].FloorIndex == 0 && _p1cAreas[^1].BuildingName == "宿舍楼",
+            "P1c Activate 压顶广播 AreaChangedEvent 载荷");
+        registry.Activate(dormHall); // 同区域重复：栈顶不变，不发事件
+        Check(_p1cAreas.Count == 1 && registry.ActiveAreaCount == 1,
+            "P1c 同区域重复 Activate 不重复入栈不发事件");
+        Check(registry.IsInsideDormitory() && registry.IsInDormitorySaveZone()
+              && !registry.IsInsideTeachingBuilding(),
+            "P1c 门厅判宿舍区内/存档区/非教学楼");
+        var corridor = new P1cArea(AreaKind.DormitoryCorridor, 1, "宿舍楼");
+        registry.Activate(corridor);
+        Check(registry.CurrentKind == AreaKind.DormitoryCorridor && registry.CurrentFloor == 1,
+            "P1c 后进细语义层成为栈顶");
+        registry.Deactivate(dormHall); // 非栈顶退出：栈顶不变无事件
+        Check(_p1cAreas.Count == 2 && registry.Current == corridor,
+            "P1c 非栈顶退出不发噪声事件且保序");
+        registry.Deactivate(corridor);
+        Check(_p1cAreas.Count == 3 && _p1cAreas[^1].Kind == AreaKind.Outside
+              && _p1cAreas[^1].BuildingName == null,
+            "P1c 退到楼外广播 Outside/null");
+        registry.Activate(new P1cArea(AreaKind.TeachingBuildingHall, 0, "教学楼"));
+        Check(registry.IsInsideTeachingBuilding() && !registry.IsInsideDormitory(),
+            "P1c 教学楼判定独立");
+        registry.Deactivate(registry.Current!);
+
+        // —— SaveSystem 接线（P1c）：注册表主口径 + 门锚点距离兜底 ——
+        // 场景无门锚点：距离 -1；门登记后真源距离与半径判定
+        Check(Mathf.IsEqualApprox(save.DistanceToDormitoryDoor, -1f),
+            "P1c 门未登记时距离 -1（等价源仓「门没摆」）");
+        var door = new Node3D { Name = "P1cDormitoryDoor", Position = new Vector3(3f, 1.5f, 2f) };
+        AddChild(door);
+        SpawnAnchors.Register(SpawnAnchors.DoorKey, door);
+        Check(Mathf.IsEqualApprox(save.DistanceToDormitoryDoor, 4f, 0.01f),
+            "P1c 门锚点登记后距离真源（4m）");
+        Check(save.CanManualSave(),
+            "P1c 半径内（4m ≤ 16m）兜底距离口径可存");
+        player.GlobalPosition = new Vector3(3f, 1.5f, 40f); // 移出门半径
+        Check(!save.CanManualSave(),
+            "P1c 半径外（34m > 16m）距离口径拒绝");
+        player.GlobalPosition = new Vector3(3f, 1.5f, 6f);
+        registry.Activate(new P1cArea(AreaKind.DormitoryRoom, 2, "宿舍楼"));
+        Check(save.CanManualSave(),
+            "P1c 注册表主口径：楼内任意层（寝室 2F）可存——A 期升级语义");
+        registry.Deactivate(registry.Current!);
+
+        // —— 交互物链（同一时钟从 Dawn 330 单调推进；游戏日 Day1=Monday）——
+        var washbasin = new Washbasin { Name = "P1cWashbasin" };
+        var laundryTub = new LaundryTub { Name = "P1cLaundryTub" };
+        var dutyStation = new DutyStation { Name = "P1cDutyStation" };
+        var canteen = new CanteenWindow { Name = "P1cCanteen" };
+        var phone = new PhoneBooth { Name = "P1cPhone" };
+        var diaryNotebook = new DiaryNotebook { Name = "P1cDiaryNotebook" };
+        var recreation = new RecreationSpot { Name = "P1cRecreation" };
+        var breach = new WallBreachPoint { Name = "P1cBreach" };
+        AddChild(washbasin); AddChild(laundryTub); AddChild(dutyStation);
+        AddChild(canteen); AddChild(phone); AddChild(diaryNotebook);
+        AddChild(recreation); AddChild(breach);
+
+        // 洗手台：Dawn（开局 330）首次 → 理智 +1、推进 8、记账；再洗拒
+        sanity.Drain(30f, "P1c 夹具"); // 理智初始满值，Restore 需要余量可见
+        float sanityBeforeWash = sanity.Sanity;
+        int timeBeforeWash = clock.CurrentTime;
+        _p1cNotices.Clear();
+        washbasin.Interact(player);
+        Check(Mathf.Abs(sanity.Sanity - sanityBeforeWash - GameConstants.WashSanityBonus) < 0.01f
+              && clock.CurrentTime == timeBeforeWash + GameConstants.WashMinutesDawn
+              && WashState.LastDawnWashDay == game.CurrentDay,
+            "P1c 洗漱：理智 +1/推进 8 分钟/Dawn 记账");
+        washbasin.Interact(player);
+        Check(_p1cNotices.Count > 0 && _p1cNotices[^1].Message.Contains("别浪费水"),
+            "P1c 同时段重复洗漱拒绝（通知文案）");
+
+        // 推进到早饭（420）：饭卡扣 2、排队 8+用餐 15、理智回
+        clock.AdvanceMinutes(420 - clock.CurrentTime);
+        Check(clock.CurrentPeriod == TimePeriod.Breakfast, "P1c 时钟推进到早饭时段");
+        sanity.Drain(30f, "P1c 夹具");
+        int balanceBeforeMeal = money.Balance;
+        float sanityBeforeMeal = sanity.Sanity;
+        _p1cNotices.Clear();
+        canteen.Interact(player);
+        MealDef breakfastDef = MealMenu.GetTodayMenu(game.CurrentDay, MealType.Breakfast);
+        Check(money.Balance == balanceBeforeMeal - GameConstants.MealPriceBreakfast
+              && clock.CurrentTime == 420 + GameConstants.CanteenQueueMinutes + GameConstants.MealEatMinutes,
+            "P1c 打饭：扣早价 2/排队 8+用餐 15");
+        Check(Mathf.Abs(sanity.Sanity - sanityBeforeMeal - breakfastDef.SanityBonus) < 0.01f,
+            "P1c 打饭：当日菜单理智结算（" + breakfastDef.Label + "）");
+        _p1cNotices.Clear();
+        canteen.Interact(player);
+        Check(_p1cNotices.Count > 0 && _p1cNotices[^1].Message.Contains("吃过了"),
+            "P1c 同餐重复打饭拒绝");
+
+        // 推进到自由时段（1050）：课外活动/电话/日记/翻墙
+        clock.AdvanceMinutes(1050 - clock.CurrentTime);
+        Check(clock.CurrentPeriod == TimePeriod.FreeTime, "P1c 时钟推进到自由时段");
+        pressure.AddPressure(20f, "P1c 夹具"); // 压抑初始 0，Reduce 需要余量可见
+        sanity.Drain(30f, "P1c 夹具");
+        float pressureBeforeRec = pressure.PressureValue;
+        float sanityBeforeRec = sanity.Sanity;
+        int timeBeforeRec = clock.CurrentTime;
+        recreation.Interact(player);
+        Check(Mathf.Abs(pressure.PressureValue - pressureBeforeRec + RecreationRules.PressureReliefFor(RecreationKind.Basketball)) < 0.01f
+              && Mathf.Abs(sanity.Sanity - sanityBeforeRec - RecreationRules.SanityFor(RecreationKind.Basketball)) < 0.01f
+              && clock.CurrentTime == timeBeforeRec + GameConstants.RecreationMinutes,
+            "P1c 课外活动（篮球）：压抑缓解/理智恢复/耗时 30 分钟");
+        recreation.Interact(player);
+        Check(_p1cNotices[^1].Message.Contains("已经来过了"),
+            "P1c 同处当日重复活动拒绝");
+
+        float sanityBeforeCall = sanity.Sanity;
+        sanity.Drain(10f, "P1c 夹具");
+        sanityBeforeCall = sanity.Sanity;
+        PhoneBooth.LastCallDay = -1; // 夹具重置（运行时状态不落档）
+        phone.Interact(player);
+        Check(Mathf.Abs(sanity.Sanity - sanityBeforeCall - GameConstants.PhoneSanityNeutral) < 0.01f,
+            "P1c 电话（无考试历史）：平常关心理智 +1");
+        phone.Interact(player);
+        Check(_p1cNotices[^1].Message.Contains("打过了"),
+            "P1c 当日重复打电话拒绝");
+
+        int diaryCountBefore = diary.EntryCount;
+        diaryNotebook.Interact(player);
+        Check(diary.EntryCount == diaryCountBefore + 1,
+            "P1c 写日记：条目落档");
+        diaryNotebook.Interact(player);
+        Check(diary.EntryCount == diaryCountBefore + 1
+              && _p1cNotices[^1].Message.Contains("已经写过了"),
+            "P1c 当日重复写日记拒绝（幂等）");
+
+        // 翻墙出校：玩家搬运 + 违规 +3 + 记账翻墙日
+        var outsideSpot = new Node3D { Name = "P1cOutsideSpot", Position = new Vector3(0f, 1.5f, 30f) };
+        AddChild(outsideSpot);
+        breach.Configure("翻出校墙", outsideSpot, leadsOutside: true);
+        int violationBefore = violation.ViolationScore;
+        Vector3 playerPosBeforeBreach = player.GlobalPosition;
+        breach.Interact(player);
+        Check(player.GlobalPosition.DistanceTo(outsideSpot.GlobalPosition) < 0.01f,
+            "P1c 翻墙落点搬运（PlayerMover 真源）");
+        Check(violation.ViolationScore == violationBefore + 3,
+            "P1c 翻出校墙违规 +3");
+        player.GlobalPosition = playerPosBeforeBreach; // 复位供后续段用
+
+        // 推进到内务（1290）：洗衣盆/值日扫/内务洗漱（第二时段）
+        clock.AdvanceMinutes(1290 - clock.CurrentTime);
+        Check(clock.CurrentPeriod == TimePeriod.DormitoryDuty, "P1c 时钟推进到内务时段");
+        dirt.DebugAddDirt(GameConstants.LaundryMinDirt + 5f); // 20：够脏可洗
+        int timeBeforeLaundry = clock.CurrentTime;
+        laundryTub.Interact(player);
+        Check(Mathf.IsEqualApprox(dirt.Dirt, 0f)
+              && clock.CurrentTime == timeBeforeLaundry + GameConstants.LaundryMinutes,
+            "P1c 手洗：脏衣归零/推进 20 分钟");
+        dirt.DebugAddDirt(80f); // 80 ≥ 60：次日内务进区将触发脏衣社交罚
+        _p1cDirtyPenalty.Clear();
+        clock.AdvanceMinutes(1290 + 1440 - clock.CurrentTime); // 跨天推进到次日内务起点
+        Check(_p1cDirtyPenalty.Count >= 1 && _p1cDirtyPenalty[^1].NpcId == "roommate_a"
+              && _p1cDirtyPenalty[^1].TrustDelta == GameConstants.DirtyPenaltyTrustDelta,
+            "P1c 次日内务够脏发 DirtyClothesPenaltyEvent（roommate_a / -2）");
+
+        int timeBeforeSweep = clock.CurrentTime;
+        dutyStation.Interact(player);
+        Check(duty.SweptToday && clock.CurrentTime == timeBeforeSweep + GameConstants.DutySweepMinutes,
+            "P1c 值日扫：推进 15 分钟/当日一次记账");
+        dutyStation.Interact(player);
+        Check(_p1cNotices[^1].Message.Contains("扫过"),
+            "P1c 当日重复扫地拒绝");
+
+        // 内务洗漱（第二时段独立记账）
+        washbasin.Interact(player);
+        Check(WashState.LastDutyWashDay == game.CurrentDay,
+            "P1c 内务时段洗漱独立记账（与 Dawn 分开）");
+
+        // —— 冰湖（M-3b）：深水冲岸（湖心距玩家 20m > deepRadius 8.06 → 深水）——
+        var lakeArea = new Area3D { Name = "P1cLakeArea" };
+        lakeArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(26f, 4f, 26f) },
+        });
+        var lake = new LakeZone { Name = "P1cLakeZone" };
+        lakeArea.AddChild(lake);
+        AddChild(lakeArea);
+        lakeArea.GlobalPosition = new Vector3(3f, 1.5f, 0f);   // 湖区罩住玩家（z∈[-13,13]）
+        lake.Configure(new Vector3(3f, 1.5f, -14f), 13f); // 湖心在玩家北向 20m → 深水
+        Vector3 shoreCandidate = player.GlobalPosition; // Area3D 触发时的岸边记录
+        await WaitP1b(0.2f); // Area3D 检测进区 + _PhysicsProcess 判深水
+        Check(player.GlobalPosition.DistanceTo(shoreCandidate + Vector3.Up * 0.2f) < 0.05f,
+            "P1c 冰湖深水冲回岸边（M-3b 阻挡语义）");
+        Check(_p1cLakeDrain.Count == 0,
+            "P1c 深水即冲岸不结算失温（stay 未满 1 秒节拍即被冲回）");
+        lakeArea.QueueFree();
+        await WaitP1b(0.1f);
+
+        // —— 昼夜光照：太阳/路灯/窗光/黑暗因子/氛围基线 ——
+        var nearLamp = new Node3D { Name = "P1cLamp_A" };
+        nearLamp.AddChild(new OmniLight3D { Name = "Light" });
+        AddChild(nearLamp);
+        nearLamp.GlobalPosition = player.GlobalPosition + new Vector3(1f, 3f, 0f);
+        var farLamp = new Node3D { Name = "P1cLamp_B" };
+        farLamp.AddChild(new OmniLight3D { Name = "Light" });
+        AddChild(farLamp);
+        farLamp.GlobalPosition = player.GlobalPosition + new Vector3(50f, 3f, 0f);
+        var dormWindow = new MeshInstance3D { Name = "WGlowD_00" };
+        AddChild(dormWindow);
+        var teachWindow = new MeshInstance3D { Name = "WGlowT_00" };
+        AddChild(teachWindow);
+
+        var lighting = new DayNightLighting { Name = "P1cLighting" };
+        AddChild(lighting); // _Ready 收集：spike SunLight + 自建两灯 + 两组窗光，按当前时钟首刷
+        clock.AdvanceMinutes(720 + 1440 - clock.CurrentTime); // 推进到次日正午
+        Check(clock.CurrentTime == 720, "P1c 时钟推进到正午");
+        DirectionalLight3D? sun = lighting.GetTree().Root
+            .FindChildren("*", "DirectionalLight3D", true, false)[0] as DirectionalLight3D;
+        Check(sun != null, "P1c 太阳收集（场景树递归 DirectionalLight3D）");
+        OmniLight3D? nearLight = nearLamp.GetChild<Light3D>(0) as OmniLight3D;
+        OmniLight3D? farLight = farLamp.GetChild<Light3D>(0) as OmniLight3D;
+        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.005f, 0.0001f),
+            "P1c 正午白天雾密度基线 0.005");
+        Check(Mathf.IsEqualApprox(lighting.GetDarknessFactor(), 0f, 0.001f),
+            "P1c 正午黑暗因子 0");
+        Check(sun != null && Mathf.IsEqualApprox(sun.LightEnergy, 0.8f, 0.01f),
+            "P1c 正午太阳强度 maxSunIntensity×1（0.8）");
+        Check(nearLight != null && Mathf.IsEqualApprox(nearLight.LightEnergy, 0f, 0.01f),
+            "P1c 白天路灯熄灭（分层出口全 0）");
+        Check(!dormWindow.Visible && !teachWindow.Visible,
+            "P1c 白天窗光不亮");
+
+        // 深夜（1321=21:01 夜幕后：窗亮、路灯开）
+        clock.AdvanceMinutes(1321 - clock.CurrentTime);
+        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.013f, 0.0001f),
+            "P1c 深夜雾密度基线 0.013");
+        Check(Mathf.IsEqualApprox(lighting.GetDarknessFactor(), 1f, 0.001f),
+            "P1c 深夜黑暗因子 1");
+        Check(sun != null && Mathf.IsEqualApprox(sun.LightEnergy, 0f, 0.01f),
+            "P1c 深夜太阳熄灭");
+        Check(nearLight != null && Mathf.IsEqualApprox(nearLight.LightEnergy, 1.2f, 0.01f),
+            "P1c 夜间近灯满强度（15m 圈内）");
+        Check(farLight != null && Mathf.IsEqualApprox(farLight.LightEnergy, 0f, 0.05f),
+            "P1c 夜间远灯 30m 圈外平滑熄灭（距离分层）");
+        Check(dormWindow.Visible && teachWindow.Visible,
+            "P1c 夜间两组窗光亮（黄昏起亮）");
+
+        // 熄灯节拍：22:31 教学楼窗已灭（1350）、23:31 宿舍整组灭（1410）
+        clock.AdvanceMinutes(1351 - clock.CurrentTime);
+        Check(!teachWindow.Visible && dormWindow.Visible,
+            "P1c 22:30 教学楼窗先灭（宿舍仍亮）");
+        clock.AdvanceMinutes(1411 - clock.CurrentTime);
+        Check(!dormWindow.Visible,
+            "P1c 23:30 宿舍整组灭（LightsOut 同点）");
+
+        // —— Area3D 实触发链（AreaVolume：玩家走进走出→注册表广播）——
+        var areaNode = new Area3D { Name = "P1cVolumeArea" };
+        areaNode.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(3f, 3f, 3f) },
+        });
+        var volume = new AreaVolume { Name = "P1cVolume" };
+        areaNode.AddChild(volume);
+        AddChild(areaNode);
+        areaNode.GlobalPosition = new Vector3(3f, 1.5f, 30f);
+        volume.Configure(AreaKind.DormitoryShared, 0, "宿舍楼");
+        _p1cAreas.Clear();
+        // 直驱玩家移动（简单 GlobalPosition 步进 + 物理帧等待，Area3D 检测 body）
+        player.GlobalPosition = new Vector3(3f, 1.5f, 29f);
+        await WaitP1b(0.25f);
+        player.GlobalPosition = new Vector3(3f, 1.5f, 30f);
+        await WaitP1b(0.25f);
+        Check(registry.CurrentKind == AreaKind.DormitoryShared,
+            "P1c AreaVolume 实触发：玩家进区注册表接管（DormitoryShared）");
+        Check(_p1cAreas.Count >= 1, "P1c AreaVolume 进区广播至少一次");
+        player.GlobalPosition = new Vector3(3f, 1.5f, 40f);
+        await WaitP1b(0.25f);
+        Check(registry.CurrentKind == AreaKind.Outside,
+            "P1c AreaVolume 玩家离区回 Outside");
+        areaNode.QueueFree();
+
+        // —— DormitoryZone 兼容层（OR 语义：注册表侧转发 DormitoryZoneChangedEvent）——
+        var dormZone = new DormitoryZone { Name = "P1cDormZone" };
+        AddChild(dormZone); // 无 Area3D 父：本段只验证注册表侧转发路径
+        await WaitP1b(0.05f); // _Ready 同步订阅后立即可收；给一帧让同步完成
+        _p1cDormZone.Clear();
+        registry.Activate(new P1cArea(AreaKind.DormitoryHall, 0, "宿舍楼"));
+        Check(_p1cDormZone.Count >= 1 && _p1cDormZone[^1].Inside,
+            "P1c DormitoryZone 转发注册表宿舍判定（Inside=true）");
+        registry.Activate(new P1cArea(AreaKind.CanteenHall, 0, "食堂"));
+        Check(_p1cDormZone[^1].Inside == false,
+            "P1c 离开宿舍语义区转发 false");
+        dormZone.QueueFree();
+
+        // —— 清理 ——
+        SpawnAnchors.Clear();
+        player.QueueFree(); door.QueueFree(); outsideSpot.QueueFree();
+        nearLamp.QueueFree(); farLamp.QueueFree();
+        dormWindow.QueueFree(); teachWindow.QueueFree();
+        lighting.QueueFree(); washbasin.QueueFree(); laundryTub.QueueFree();
+        dutyStation.QueueFree(); canteen.QueueFree(); phone.QueueFree();
+        diaryNotebook.QueueFree(); recreation.QueueFree(); breach.QueueFree();
+        registry.QueueFree(); save.QueueFree(); diary.QueueFree(); academic.QueueFree();
+        duty.QueueFree(); dirt.QueueFree(); money.QueueFree(); punishment.QueueFree();
+        violation.QueueFree(); sanity.QueueFree(); pressure.QueueFree();
+        clock.QueueFree(); game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P1c 清理后 GameManager.Instance 置空");
+        Check(AreaRegistry.Instance == null, "P1c 清理后 AreaRegistry.Instance 置空");
+        Check(MoneySystem.Instance == null, "P1c 清理后 MoneySystem.Instance 置空");
+
+        EventBus.ClearAll();
+        _p1cAreas.Clear(); _p1cDormZone.Clear(); _p1cNotices.Clear();
+        _p1cMoney.Clear(); _p1cDirtyPenalty.Clear(); _p1cLakeDrain.Clear();
+        AtmosphereState.Reset();
     }
 }
