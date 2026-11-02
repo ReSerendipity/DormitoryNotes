@@ -25,6 +25,7 @@ public partial class P1aSelfTest : Node
         TestTimeRules();
         TestGameManagerFlow();
         TestGameManagerCalendar();
+        TestTimeManager();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -346,5 +347,89 @@ public partial class P1aSelfTest : Node
             "RestoreProgress(100) 日历换算 Tuesday/Week15");
 
         game.Free(); // 同上：手动回收测试用 Node
+    }
+
+    // ── TimeManager 推进（P1a 第 3 批新增；Unity 侧 TimeManagerTests 只测静态，
+    //    静态已由 TestTimeRules 覆盖，此段为实例行为钉子：事件序列/跨天联动/到达性/拨钟）──
+
+    private int _timeChangedCount;
+    private int _lastTimeValue;
+    private int _periodChangeCount;
+    private TimePeriod _lastPeriodOld;
+    private TimePeriod _lastPeriodNew;
+    private int _dayChangeCount;
+    private int _lastDay;
+    private Weekday _lastDayWeekday;
+    private int _lastDayWeek;
+
+    private void HandleTimeChanged(TimeChangedEvent e) { _timeChangedCount++; _lastTimeValue = e.CurrentTime; }
+    private void HandlePeriodChanged(TimePeriodChangedEvent e) { _periodChangeCount++; _lastPeriodOld = e.OldPeriod; _lastPeriodNew = e.NewPeriod; }
+    private void HandleDayChanged(DayChangedEvent e) { _dayChangeCount++; _lastDay = e.NewDay; _lastDayWeekday = e.NewWeekday; _lastDayWeek = e.NewWeek; }
+
+    private void SubscribeClock()
+    {
+        EventBus.ClearAll();
+        _timeChangedCount = 0;
+        _periodChangeCount = 0;
+        _dayChangeCount = 0;
+        EventBus.Subscribe<TimeChangedEvent>(HandleTimeChanged);
+        EventBus.Subscribe<TimePeriodChangedEvent>(HandlePeriodChanged);
+        EventBus.Subscribe<DayChangedEvent>(HandleDayChanged);
+    }
+
+    private void TestTimeManager()
+    {
+        var game = new GameManager();
+        var clock = new TimeManager();
+        AddChild(game);    // 入树触发 _Ready：设 Instance（Monday Day1）
+        AddChild(clock);   // 入树触发 _Ready：按时段表初始化 CurrentPeriod
+
+        // 初始态：330=Dawn、Monday
+        Check(clock.CurrentTime == GameConstants.DayStartTime && clock.CurrentPeriod == TimePeriod.Dawn,
+            "TimeManager 初始 330/Dawn");
+
+        // 推进 30 分钟：360 逐分钟发 30 个 TimeChanged；Dawn→MorningExercise 恰一次时段事件
+        SubscribeClock();
+        clock.AdvanceMinutes(30);
+        Check(clock.CurrentTime == 360 && _timeChangedCount == 30 && _lastTimeValue == 360,
+            "AdvanceMinutes(30) 逐分钟发布 TimeChanged×30 终值 360");
+        Check(_periodChangeCount == 1 && _lastPeriodOld == TimePeriod.Dawn && _lastPeriodNew == TimePeriod.MorningExercise,
+            "AdvanceMinutes(30) 时段事件 Dawn→MorningExercise");
+        Check(_dayChangeCount == 0, "未跨天不发 DayChanged");
+
+        // 再推 1080 分钟（360→1440 回 0）：恰好跨天一次，日历联动 GameManager
+        SubscribeClock();
+        clock.AdvanceMinutes(1080);
+        Check(clock.CurrentTime == 0 && _dayChangeCount == 1,
+            "推至午夜 t=0 恰一次 DayChanged");
+        Check(_lastDay == 2 && _lastDayWeekday == Weekday.Tuesday && _lastDayWeek == 1,
+            "DayChangedEvent 载荷 Day2/Tuesday/Week1");
+        Check(game.CurrentDay == 2 && game.CurrentWeekday == Weekday.Tuesday,
+            "跨天联动 GameManager.AdvanceDay 日历");
+
+        // AdvanceToWeekday 到达性：周二 0 点 → 周五 10:00（3 整天 + 600 分钟）
+        SubscribeClock();
+        clock.AdvanceToWeekday(Weekday.Friday, 600);
+        Check(clock.CurrentTime == 600 && game.CurrentWeekday == Weekday.Friday,
+            "AdvanceToWeekday(Friday,600) 七日内必达");
+        Check(_lastDayWeekday == Weekday.Friday, "到达时刻的 DayChanged 载荷星期为周五");
+
+        // RestoreTime：拨钟发时段事件与 TimeChanged，但不跨天
+        SubscribeClock();
+        clock.RestoreTime(1300); // Friday 1300 = DormitoryDuty
+        Check(clock.CurrentTime == 1300 && clock.CurrentPeriod == TimePeriod.DormitoryDuty,
+            "RestoreTime(1300) 拨至 DormitoryDuty");
+        clock.RestoreTime(400);  // 同日拨回晨间
+        Check(clock.CurrentTime == 400 && clock.CurrentPeriod == TimePeriod.MorningStudy,
+            "RestoreTime(400) 拨至 MorningStudy");
+        Check(_periodChangeCount == 2 && _lastPeriodOld == TimePeriod.DormitoryDuty && _lastPeriodNew == TimePeriod.MorningStudy,
+            "RestoreTime 时段事件链 DormitoryDuty→(EveningStudy)→MorningStudy");
+        Check(_dayChangeCount == 0 && _timeChangedCount == 2,
+            "RestoreTime 不跨天不发 DayChanged、每拨一次一个 TimeChanged");
+
+        // 清理：Free 入树节点触发 _ExitTree（GameManager 侧 EventBus.ClearAll + Instance 置空）
+        clock.Free();
+        game.Free();
+        Check(GameManager.Instance == null, "GameManager._ExitTree 置空 Instance（Godot 无引擎 null 化）");
     }
 }
