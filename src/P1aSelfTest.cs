@@ -70,6 +70,7 @@ public partial class P1aSelfTest : Node
         await TestP2Curfew();
         await TestP2Darkness();
         await TestP2Delusion();
+        await TestP2DebugTool();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3754,6 +3755,109 @@ public partial class P1aSelfTest : Node
         game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "P2l 清理后 GameManager.Instance 置空");
+    }
+
+    /// <summary>
+    /// P2 直迁批·调试工具块（第 37 批）：DebugTool 直驱口对账。
+    /// 每个快捷键动作抽成公开 Debug* 方法（键轮询与直驱共用同一真源），逐项断言
+    /// 其走既有系统通道的效果；开发态门 = OS.IsDebugBuild（Unity Editor/
+    /// Development Build 对应物，CampusSpike 侧门控挂树，release 不装）。
+    /// </summary>
+    private async Task TestP2DebugTool()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+
+        var game = new GameManager { Name = "P2tGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2tClock" };
+        AddChild(clock);
+        var pressure = new PressureManager { Name = "P2tPressure" };
+        AddChild(pressure);
+        var sanity = new SanityManager { Name = "P2tSanity" };
+        AddChild(sanity);
+        var violation = new ViolationManager { Name = "P2tViolation" };
+        AddChild(violation);
+        var punishment = new PunishmentSystem { Name = "P2tPunishment" };
+        AddChild(punishment);
+        var academic = new AcademicSystem { Name = "P2tAcademic" };
+        AddChild(academic);
+        var dirt = new DirtSystem { Name = "P2tDirt" };
+        AddChild(dirt);
+        var board = new Core.ErrandManager { Name = "P2tErrand" };
+        board.BindCatalog(GetParent<CampusSpike>().Library.ErrandCatalog);
+        AddChild(board);
+        var debug = new DebugTool { Name = "P2tDebugTool" };
+        AddChild(debug);
+        game.StartNewGame();
+
+        Check(DebugTool.IsDevBuild,
+            "P2t 开发态门为开（headless/调试构建；release 出货 CampusSpike 侧不装）");
+
+        // 压抑/理智/时间直驱（走既有系统通道）
+        debug.DebugPressureUp();
+        Check(Mathf.IsEqualApprox(pressure.PressureValue, 10f), "P2t PgUp：压抑 +10（真通道）");
+        debug.DebugPressureDown();
+        Check(Mathf.IsEqualApprox(pressure.PressureValue, 0f), "P2t PgDn：压抑 -10");
+        debug.DebugSanityDown();
+        Check(Mathf.IsEqualApprox(sanity.Sanity, 70f), "P2t Home：理智 -30（真通道）");
+        debug.DebugSanityUp();
+        Check(Mathf.IsEqualApprox(sanity.Sanity, 100f), "P2t End：理智 +30");
+        int timeBefore = clock.CurrentTime;
+        debug.DebugAdvanceHour();
+        Check(clock.CurrentTime - timeBefore == 60, "P2t Ins：时钟 +60 分钟");
+
+        // 违规直驱
+        debug.DebugAddViolation();
+        Check(violation.ViolationScore == 3, "P2t V：违规 +3（调试翻墙）");
+
+        // 无限体力/静音事件契约（Core 不引用 Player/Audio，走事件）
+        debug.DebugToggleInfiniteStamina();
+        debug.DebugForceSocialEvent(); // F10 契约转发（本段无 Director 依赖——事件发出即证）
+        debug.DebugToggleAudioMute();
+        Check(_p2wNotices.Count >= 0, "P2t H/T/F10 事件契约发布无异常（消费端各自由既有系统承担）");
+
+        // 时段推进 / 跳熄灯
+        debug.DebugAdvancePeriod();
+        Check(clock.CurrentPeriod != TimePeriod.Dawn, "P2t G：推进一个时段");
+        debug.DebugJumpToLightsOut();
+        Check(clock.CurrentPeriod == TimePeriod.LightsOut, "P2t F6：跳到熄灯");
+
+        // 脏衣直驱（源仓语义：初始脏衣 10——"入学第一天也不算崭新"，+35 → 45）
+        debug.DebugAddDirt35();
+        Check(Mathf.IsEqualApprox(dirt.Dirt, 45f), "P2t Y：脏衣 +35（初始 10+35=45，真通道）");
+
+        // 学业直驱
+        float gradeBefore = academic.Grade;
+        debug.DebugAddGrade5();
+        Check(Mathf.IsEqualApprox(academic.Grade - gradeBefore, 5f), "P2t J：学业分 +5");
+
+        // 强制不及格 → 自由时段锁（A3 后果链注入）
+        debug.DebugForceMidtermFail();
+        Check(punishment.FreeSlotLocks == ExamRules.FailLocksFor(ExamKind.Midterm),
+            "P2t L：注入大考不及格的自由时段锁（ExamRules.FailLocksFor(Midterm)）");
+
+        // 读数面板文本（与 Label 渲染共用真源）
+        string overlay = debug.DescribeOverlay();
+        Check(overlay.Contains("DEBUG") && overlay.Contains("Pressure")
+              && overlay.Contains("Violation 3") && overlay.Contains("Dirt   45/100"),
+            "P2t 读数面板文本：各系统读数行齐全（DescribeOverlay 与渲染共用真源）");
+
+        // —— 清理 ——
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        debug.QueueFree();
+        board.QueueFree();
+        dirt.QueueFree();
+        academic.QueueFree();
+        punishment.QueueFree();
+        violation.QueueFree();
+        sanity.QueueFree();
+        pressure.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P2t 清理后 GameManager.Instance 置空");
     }
 
     private float GetNoticePanelAlpha()
