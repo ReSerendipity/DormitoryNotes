@@ -62,7 +62,7 @@ namespace DormitoryNotes.UI
 
             // 源仓 Start 的「启动即 Paused 时 Show」直译（建造期等价）
             if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Paused)
-                Show();
+                ShowPanel();
         }
 
         public override void _ExitTree()
@@ -107,7 +107,7 @@ namespace DormitoryNotes.UI
         {
             if (!GameFlowRules.PausePanelVisible(e.NewState))
             {
-                Hide();
+                HidePanel();
                 return;
             }
 
@@ -115,10 +115,12 @@ namespace DormitoryNotes.UI
             if (InventoryPanel.Instance != null && InventoryPanel.Instance.IsOpen)
                 return;
 
-            Show();
+            ShowPanel();
         }
 
-        private void Show()
+        // 名字走 ShowPanel/HidePanel（QuestPanel.HidePanel 先例）：源仓 Show/Hide 与
+        // Godot CanvasItem 内建重名（CS0108 遮蔽），改名保住显式控制
+        private void ShowPanel()
         {
             if (_panelRoot == null)
                 return;
@@ -129,7 +131,7 @@ namespace DormitoryNotes.UI
                 Input.MouseMode = Input.MouseModeEnum.Visible;
         }
 
-        private void Hide()
+        private void HidePanel()
         {
             if (!_isOpen)
                 return;

@@ -70,6 +70,15 @@ namespace DormitoryNotes.World
         [Export] private Color _duskAmbientColor = new Color(0.52f, 0.38f, 0.33f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.13f, 0.15f, 0.20f, 1f);
 
+        [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
+        [Export] private float _daySkyExposure = 1.15f;
+        [Export] private float _nightSkyExposure = 0.18f;
+        [Export] private float _dayAtmosphereThickness = 0.95f;
+        [Export] private float _nightAtmosphereThickness = 0.60f;
+        [Export] private Color _daySkyTint = new Color(0.55f, 0.66f, 0.80f, 1f);
+        [Export] private Color _duskSkyTint = new Color(0.80f, 0.50f, 0.32f, 1f);
+        [Export] private Color _nightSkyTint = new Color(0.12f, 0.16f, 0.30f, 1f);
+
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
         // 户外可亮点光是最大点光池；近距离圈满强度、圈外平滑熄灭，中间 SmoothStep 防跳变。
         // 走廊灯本批刻意不分层：室内灯数量小、可见范围天然被墙挡，动它收益低还引入穿门观感问题。
@@ -81,6 +90,7 @@ namespace DormitoryNotes.World
         private float _tierTimer;
 
         private DirectionalLight3D? _sun;
+        private WorldEnvironment? _skyEnvironment;
         private List<Light3D> _streetLights = new();
         private List<Light3D> _corridorLights = new();
         private List<MeshInstance3D> _dormWindowGlow = new();
@@ -121,6 +131,7 @@ namespace DormitoryNotes.World
         private void CollectSun()
         {
             _sun = FindDescendantByType<DirectionalLight3D>(GetTree().Root);
+            _skyEnvironment = FindDescendantByType<WorldEnvironment>(GetTree().Root);
         }
 
         private void CollectStreetlights()
@@ -228,6 +239,7 @@ namespace DormitoryNotes.World
             bool streetlightsOn;
             Color fogColor;
             Color ambientColor;
+            Color skyTint;
 
             if (minute < _dawnTime || minute >= _nightTime)
             {
@@ -237,6 +249,7 @@ namespace DormitoryNotes.World
                 streetlightsOn = true;
                 fogColor = _nightFogColor;
                 ambientColor = _nightAmbientColor;
+                skyTint = _nightSkyTint;
             }
             else if (minute < _dawnEnd)
             {
@@ -247,6 +260,7 @@ namespace DormitoryNotes.World
                 streetlightsOn = minute < _dawnEnd - 30;
                 fogColor = _nightFogColor.Lerp(_dayFogColor, t);
                 ambientColor = _nightAmbientColor.Lerp(_dayAmbientColor, t);
+                skyTint = _nightSkyTint.Lerp(_daySkyTint, t);
             }
             else if (minute < _duskTime)
             {
@@ -256,6 +270,7 @@ namespace DormitoryNotes.World
                 streetlightsOn = false;
                 fogColor = _dayFogColor;
                 ambientColor = _dayAmbientColor;
+                skyTint = _daySkyTint;
             }
             else if (minute < _nightTime)
             {
@@ -266,6 +281,9 @@ namespace DormitoryNotes.World
                 streetlightsOn = t > 0.4f;
                 fogColor = _duskFogColor.Lerp(_nightFogColor, t);
                 ambientColor = _duskAmbientColor.Lerp(_nightAmbientColor, t);
+                skyTint = t < 0.5f
+                    ? _daySkyTint.Lerp(_duskSkyTint, t * 2f)
+                    : _duskSkyTint.Lerp(_nightSkyTint, (t - 0.5f) * 2f);
             }
             else
             {
@@ -274,6 +292,7 @@ namespace DormitoryNotes.World
                 streetlightsOn = true;
                 fogColor = _nightFogColor;
                 ambientColor = _nightAmbientColor;
+                skyTint = _nightSkyTint;
             }
 
             ApplySun(minute, sunStrength);
@@ -283,12 +302,30 @@ namespace DormitoryNotes.World
             // 总合成在 EnvironmentManager——压抑值插值目标是这些基线而非写死的常量
             AtmosphereState.BaselineFogColor = fogColor;
             AtmosphereState.BaselineAmbientColor = ambientColor;
-            // 注记②：Unity ApplySkybox（_Exposure/_AtmosphereThickness/_SkyTint 材质插参）
-            // 的渲染写回候 P1f（DayNightLighting 重挂批），本批不越权呈现层。
+            ApplySkybox(sunStrength, skyTint);
 
             ApplyStreetlights(streetlightsOn);
             ApplyCorridorLights(streetlightsOn);
             ApplyWindowGlow(minute);
+        }
+
+        /// <summary>
+        /// 天空分档写回（P1f A 块渲染写回，源仓 ApplySkybox 直译）：
+        /// Unity Procedural 天空盒插参的 Godot 对应——
+        /// - _SkyTint → 纯色背景 BackgroundColor（三档分档色照搬；spike 场景
+        ///   BGMode.Color 的天空色承载，不做新天空方案）
+        /// - _Exposure → BackgroundEnergyMultiplier（背景能量倍率≈曝光，1.15/0.18 直译）
+        /// - _AtmosphereThickness：纯色背景无大气厚度对应项——**注记留空**候
+        ///   P2 天空方案拍板（用户口径：Unity 材质插参无对应项不臆造数值）
+        /// </summary>
+        private void ApplySkybox(float sunStrength, Color tint)
+        {
+            if (_skyEnvironment == null || _skyEnvironment.Environment == null)
+                return;
+
+            _skyEnvironment.Environment.BackgroundColor = tint;
+            _skyEnvironment.Environment.BackgroundEnergyMultiplier =
+                Mathf.Lerp(_nightSkyExposure, _daySkyExposure, sunStrength);
         }
 
         private void ApplySun(int minute, float strength)
