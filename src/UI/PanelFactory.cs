@@ -53,6 +53,44 @@ namespace DormitoryNotes.UI
             return button;
         }
 
+        /// <summary>源仓 CreatePanelButton 直译：左上锚（topLeftOffset：x 右移、y 向下）
+        /// + 白 12% 底（与 CreateCenteredButton 的 14% 是两档，源仓如此区分）+ 20pt 白字。
+        /// 第 16 批新增（背包面板的「使用/丢弃」用这档）。</summary>
+        public static Button MakeTopLeftButton(Control parent, string name, string label,
+            float leftOffset, float topOffset, float width, float height)
+        {
+            var button = new Button
+            {
+                Name = name,
+                Text = label,
+            };
+            // 源仓左上锚 (0,1)+pivot(0,1)、offset y 负=向下 → Godot 顶左锚 (0,0) 直映射
+            button.AnchorLeft = 0f; button.AnchorTop = 0f;
+            button.AnchorRight = 0f; button.AnchorBottom = 0f;
+            button.OffsetLeft = leftOffset;
+            button.OffsetRight = leftOffset + width;
+            button.OffsetTop = topOffset;
+            button.OffsetBottom = topOffset + height;
+
+            var style = new StyleBoxFlat
+            {
+                BgColor = new Color(1f, 1f, 1f, 0.12f),
+                ContentMarginLeft = 0f, ContentMarginRight = 0f,
+                ContentMarginTop = 0f, ContentMarginBottom = 0f,
+            };
+            button.AddThemeStyleboxOverride("normal", style);
+            button.AddThemeStyleboxOverride("hover", style);
+            button.AddThemeStyleboxOverride("pressed", style);
+            button.AddThemeStyleboxOverride("disabled", style);
+            button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
+            button.AddThemeFontSizeOverride("font_size", 20);
+            button.AddThemeColorOverride("font_color", HudTheme.TextColor);
+            button.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.55f, 0.55f, 1f));
+
+            parent.AddChild(button);
+            return button;
+        }
+
         /// <summary>
         /// 二次确认卡（源仓 Confirm 同款，MainMenu/SavePanel 共用一套）：
         /// 720×260 黑 98% 底居中 + 文案 18pt（顶缘下 76，640×100）+ 确定/取消按钮。

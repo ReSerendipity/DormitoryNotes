@@ -2271,6 +2271,51 @@ public partial class P1aSelfTest : Node
         endingPanel.QueueFree();
         await WaitP1b(0.05f);
 
+        // —— Inventory 面板（第 16 批；背包 6 格 + 详情区 + 事件刷新直迁）——
+        UI.InventoryPanel invPanel = UI.HudCanvasBuilder.BuildInventoryPanel(panels);
+        var invBox = GetNode<Control>("PanelsCanvas/InventoryPanel/Box");
+        Check(!invBox.Visible && UI.InventoryPanel.Instance == invPanel,
+            "P1e 背包面板默认隐藏+Instance 登记（供暂停面板让路判定）");
+        var invSys = new InventorySystem { Name = "P1eInvUiSystem" };
+        AddChild(invSys); // 挂树才有 Instance（RefreshSlots 的数据源）
+        Core.Data.ItemData invBattery = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        invSys.Add(invBattery, 2);
+        invSys.Add(P1eItem("notebook", "笔记本", maxStack: 1), 1);
+        game.ChangeState(GameState.Playing); // Ending 段收在 MainMenu，回运行态才能 Tab 开背包
+        invPanel.DebugOpen();
+        Check(invBox.Visible && invPanel.IsOpen && game.CurrentState == GameState.Paused,
+            "P1e 背包打开：面板可见+切 Paused（先置 IsOpen 再切状态，暂停面板据此让路）");
+        Check(!GetNode<Button>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0").Disabled
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Name").Text == "电池"
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Count").Text == "×2"
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Fallback").Visible
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Fallback").Text == "电",
+            "P1e 有物格：名字+数量 ×2+无图首字回退「电」（F-0010）");
+        Check(GetNode<Button>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_2").Disabled
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_2/Name").Text == "",
+            "P1e 空格禁用+名字为空");
+        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text == "点击左侧物品格查看说明"
+              && GetNode<Button>("PanelsCanvas/InventoryPanel/Box/UseButton").Disabled,
+            "P1e 详情初始：占位说明+使用禁用");
+        GetNode<Button>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_1").EmitSignal(Button.SignalName.Pressed);
+        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text == "测试物品"
+              && !GetNode<Button>("PanelsCanvas/InventoryPanel/Box/UseButton").Disabled
+              && !GetNode<Button>("PanelsCanvas/InventoryPanel/Box/DropButton").Disabled,
+            "P1e 点击选中笔记本格：描述+使用/丢弃可用");
+        invSys.Add(invBattery, 3); // 面板开着时堆叠补满：InventoryChangedEvent 驱动刷新
+        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Count").Text == "×5",
+            "P1e InventoryChangedEvent 驱动格位刷新（×2→×5）");
+        GetNode<Button>("PanelsCanvas/InventoryPanel/Box/DropButton").EmitSignal(Button.SignalName.Pressed);
+        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_1/Name").Text == ""
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text == "点击左侧物品格查看说明",
+            "P1e 丢弃整格：格位清空+选中回落（旧索引不可信清选）");
+        invPanel.DebugClose();
+        Check(!invBox.Visible && !invPanel.IsOpen && game.CurrentState == GameState.Playing,
+            "P1e Tab 关闭：面板隐藏+由运行态进则恢复 Playing");
+        invSys.QueueFree();
+        invPanel.QueueFree();
+        await WaitP1b(0.05f);
+
         // —— 清理 ——
         dialogue.QueueFree();
         settings.QueueFree();
