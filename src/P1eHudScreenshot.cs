@@ -102,8 +102,61 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), SavePanelShotPath);
 
+            // —— 4b 四面板实拍（第 18 批；锚点已按 Godot 口径复核：0=顶/1=底，
+            // 中心/顶中/左上/左下/右下五形态统一走 HudTheme.UnityY 单一真源换算）——
+            // 建造序照源仓语义（Inventory→MainMenu→Pause→…→Ending 后建画在上）；
+            // Save/Settings 复用早段实例（单例守卫），Ending/MainMenu/Pause/Inventory 新建
+            UI.InventoryPanel invShot = UI.HudCanvasBuilder.BuildInventoryPanel(panelsLayer!);
+            UI.EndingPanel endingShot = UI.HudCanvasBuilder.BuildEndingPanel(panelsLayer!);
+            UI.MainMenuPanel mainMenuShot = UI.HudCanvasBuilder.BuildMainMenuPanel(panelsLayer!,
+                savePanelUi, settings, endingShot);
+            UI.PausePanel pauseShot = UI.HudCanvasBuilder.BuildPausePanel(panelsLayer!,
+                savePanelUi, settings);
+
+            // 背包态：挂真实 InventorySystem 放两件演示物品（格位渲染名字/数量/首字回退）
+            var invSys = new DormitoryNotes.Player.InventorySystem { Name = "P1eShotInventorySystem" };
+            AddChild(invSys);
+            invSys.Add(new Core.Data.ItemData
+            {
+                ItemId = "battery", DisplayName = "电池",
+                Description = "给手电筒补充 50% 电量。",
+                Effect = Core.Data.ItemUseEffect.Battery, EffectAmount = 50f, MaxStack = 4,
+            }, 3);
+            invSys.Add(new Core.Data.ItemData
+            {
+                ItemId = "notebook", DisplayName = "笔记本",
+                Description = "封面写着\"值日记录\"。",
+                Effect = Core.Data.ItemUseEffect.None, MaxStack = 1,
+            }, 1);
+            invShot.DebugOpen(); // Tab 语义：Playing→Paused
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), InventoryShotPath);
+            invShot.DebugClose();
+
+            // 暂停态：Playing→Paused
+            game.ChangeState(GameState.Paused);
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), PauseShotPath);
+            game.ChangeState(GameState.Playing);
+
+            // 结局态：出分展示（E4 判据真实数值：压抑 40≤40/名次前 30%/社交 61≥60）
+            endingShot.ShowEnding(Core.EndingTrack.E4_Breakthrough, 40f, 55f, 3, 61);
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), EndingShotPath);
+            endingShot.ContinueToMainMenu(); // → MainMenu，接主菜单态
+            UI.EndingPanel.ClearEndingState(); // 不留脏标记（截图轮的演示结局）
+
+            // 主菜单初始态（ContinueToMainMenu 已切 MainMenu：GameStateChangedEvent → Show）
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), MainMenuShotPath);
+
             GetTree().Quit(0);
         }
+
+        private const string MainMenuShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-mainmenu-screenshot.png";
+        private const string PauseShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-pause-screenshot.png";
+        private const string EndingShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-ending-screenshot.png";
+        private const string InventoryShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-inventory-screenshot.png";
 
         private const string SettingsShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-settings-screenshot.png";
         private const string SavePanelShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-savepanel-screenshot.png";
