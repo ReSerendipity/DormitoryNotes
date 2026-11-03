@@ -142,6 +142,11 @@ public partial class CampusSpike : Node3D
         socialDirector.BindCatalog(Library.SocialEventCatalog);
         AddChild(socialDirector);
 
+        // 直迁批（第 37 批）：调试工具——开发态门控（OS.IsDebugBuild，Unity Editor/
+        // Development Build 对应物），release 出货不装，不污染正式运行路径
+        if (DebugTool.IsDevBuild)
+            AddChild(new DebugTool { Name = "DebugTool" });
+
         var player = GetNode<FirstPersonController>("Player");
         var inventory = new InventorySystem { Name = "InventorySystem" };
         player.AddChild(inventory);
