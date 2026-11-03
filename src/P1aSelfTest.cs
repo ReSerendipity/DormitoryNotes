@@ -62,6 +62,7 @@ public partial class P1aSelfTest : Node
         await TestP1fAudio();
         TestP2Content();
         TestP2ScenePlacement();
+        await TestP2InventoryWiring();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2458,6 +2459,9 @@ public partial class P1aSelfTest : Node
         saveSys.QueueFree();
         EventBus.ClearAll();
         hud.QueueFree();
+        // PanelsCanvas 层与本段建的 endingPanel 未单独登册——层整体摘除（P2w 实证：
+        // 残留层会让后续段的重名画布被引擎改名为 @PanelsCanvas@N，相对路径全数错位）
+        GetNode<CanvasLayer>("PanelsCanvas").QueueFree();
         clock.QueueFree();
         game.QueueFree();
         await WaitP1b(0.1f);
@@ -2897,6 +2901,88 @@ public partial class P1aSelfTest : Node
         //（玩家胶囊 0.35 + NPC 0.18 = 0.53——走点可达性与擦肩余量的下界核对）
         Check(new Vector3(15, 0, -77.7f).DistanceTo(new Vector3(16, 0, -78)) > 0.5f,
             "P2 摆位不挡走点：C 与末走点距离 >0.5m");
+    }
+
+    /// <summary>
+    /// P2 场景接线·块 2（第 29 批）：InventorySystem.BindCatalog ← 场景物化的 P2 物品目录。
+    /// 前——目录悬空：OnApplySave 走"背包未接线 ItemCatalog，无法还原物品"报错降级
+    /// （物品全丢），ItemCarrier 无持有者；后——真实物品 id 经目录解析入包/进档/还原，
+    /// 背包面板格位显示目录资产的真名（GUI 装配同一行接线在 headless 的对账）。
+    /// </summary>
+    private async Task TestP2InventoryWiring()
+    {
+        var spike = GetParent<CampusSpike>();
+        Core.Data.ContentLibrary? library = spike?.Library;
+        Check(library != null, "P2w 块 2 前置：场景库在位");
+        if (library == null)
+            return;
+
+        var game = new GameManager { Name = "P2wGameManager" };
+        AddChild(game);
+        game.StartNewGame();
+
+        // 玩家背包接 P2 目录（= CampusSpike.MountRuntimeSystems 的同一行接线）
+        var inventory = new Player.InventorySystem { Name = "P2wInventory" };
+        AddChild(inventory);
+        inventory.BindCatalog(library.ItemCatalog);
+        Check(Core.ItemCarrier.Current == inventory,
+            "P2w ItemCarrier 登记背包（ErrandManager 交付的持有者通道）");
+
+        // 真实物品入包：目录解析"battery"→电池（P2 物化资产，非测试字面量）
+        Check(library.ItemCatalog.TryResolve("battery", out Core.Data.ItemData? battery)
+              && battery!.DisplayName == "电池",
+            "P2w 块 2 目录解析 battery→电池");
+        Check(inventory.Add(battery!, 2), "P2w 真实物品入包 ×2");
+        Check(Core.ItemCarrier.Count("battery") == 2, "P2w ItemCarrier 按 id 计数=2");
+
+        // 存档只记真实 id（CollectSave→Items），往返还原走目录
+        var saveData = new Core.Data.SaveData();
+        EventBus.Publish(new CollectSaveEvent(saveData));
+        Check(saveData.Items.Count == 1
+              && saveData.Items[0].ItemId == "battery" && saveData.Items[0].Count == 2,
+            "P2w 存档只记真实 id（battery×2）");
+
+        // 背包面板读目录（事件驱动渲染）：格位名字/数量来自目录资产
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+        var panels = GetNode<Godot.CanvasLayer>("PanelsCanvas");
+        UI.InventoryPanel invPanel = UI.HudCanvasBuilder.BuildInventoryPanel(panels);
+        invPanel.DebugOpen();
+        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Name").Text == "电池"
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Count").Text == "×2"
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Fallback").Text == "电",
+            "P2w 背包面板读目录：Slot_0=电池×2、首字回退「电」");
+        invPanel.DebugClose();
+
+        // 扣减通道（跑腿交付用）
+        Check(Core.ItemCarrier.TryConsume("battery", 1) && Core.ItemCarrier.Count("battery") == 1,
+            "P2w ItemCarrier 扣减（跑腿交付通道）——剩 1");
+
+        // 读档还原：新背包接同一目录，ApplySave 经目录把 id 还原成资产
+        inventory.QueueFree();
+        await WaitP1b(0.05f);
+        Check(Player.InventorySystem.Instance == null, "P2w 旧背包摘除（Instance 置空）");
+
+        var restored = new Player.InventorySystem { Name = "P2wInventoryRestored" };
+        AddChild(restored);
+        restored.BindCatalog(library.ItemCatalog);
+        EventBus.Publish(new ApplySaveEvent(saveData));
+        Check(restored.Slots.Count == 1
+              && restored.Slots[0].Item != null
+              && restored.Slots[0].Item!.ItemId == "battery"
+              && restored.Slots[0].Item!.DisplayName == "电池"
+              && restored.Slots[0].Count == 2,
+            "P2w 读档经目录还原：battery×2 →「电池」");
+
+        // —— 清理（场景恢复干净，避免影响后续段与退出无泄漏）——
+        restored.QueueFree();
+        invPanel.QueueFree();
+        panels.QueueFree();
+        hud.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P2w 块 2 清理后 GameManager.Instance 置空");
+        Check(Player.InventorySystem.Instance == null, "P2w 块 2 清理后背包 Instance 置空");
+        Check(Core.ItemCarrier.Current == null, "P2w 块 2 清理后 ItemCarrier 摘除");
     }
 
     private float GetNoticePanelAlpha()

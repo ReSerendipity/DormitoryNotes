@@ -1,7 +1,10 @@
 using Godot;
 using System.Collections.Generic;
+using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
 using DormitoryNotes.NPC;
+using DormitoryNotes.Player;
+using DormitoryNotes.UI;
 
 namespace DormitoryNotes.Spike;
 
@@ -65,8 +68,49 @@ public partial class CampusSpike : Node3D
             // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
             AddChild(new P2SceneScreenshot());
         }
+        else
+        {
+            // P2 场景接线批（块 2 起）：纯 GUI 运行态装配（Unity CreateSystems/CreateUI
+            // 的 spike 子集，逐块生长——本块：GameManager/Time/压力/理智 + 背包/交互 + HUD）
+            MountRuntimeSystems();
+        }
 
         GD.Print($"SPIKE_BUILT nodes={BuiltCount}");
+    }
+
+    // ──────────────────────────────────────────────
+    // 运行期系统装配（P2 场景接线批；仅纯 GUI 分支——headless 走自检夹具自建自毁，
+    // P1e/P1f/P2w 实拍各自搭演示场，都不受本装配干扰）
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 块 2（第 29 批）：基础运行栈 + 背包接 P2 目录。接线前后：
+    /// 前——GUI 无任何系统（走点外的纯场景），背包不存在，存档读档的物品
+    /// id→资产解析没有目录可走；后——玩家挂 InventorySystem/InteractionSystem，
+    /// InventorySystem.BindCatalog(场景库物品目录)：Tab 背包显示真实物品，
+    /// 存档 id 往返经目录还原（Unity WireInventory 等价：_catalog 序列化注入）。
+    /// </summary>
+    private void MountRuntimeSystems()
+    {
+        var game = new GameManager { Name = "GameManager" };
+        AddChild(game);
+        AddChild(new TimeManager { Name = "TimeManager" });
+        AddChild(new PressureManager { Name = "PressureManager" });
+        AddChild(new SanityManager { Name = "SanityManager" });
+
+        var player = GetNode<FirstPersonController>("Player");
+        var inventory = new InventorySystem { Name = "InventorySystem" };
+        player.AddChild(inventory);
+        inventory.BindCatalog(Library.ItemCatalog);
+        var interaction = new InteractionSystem { Name = "InteractionSystem" };
+        player.AddChild(interaction);
+
+        // HUD + 背包面板（P1e 建造器；面板事件驱动——背包读 InventorySystem.Instance）
+        HudCanvasBuilder.Build(this);
+        var panels = GetNode<CanvasLayer>("PanelsCanvas");
+        HudCanvasBuilder.BuildInventoryPanel(panels);
+
+        game.StartNewGame();
     }
 
     // —— 环境（对应 Unity 仓 DayNightLighting 的 spike 等价物：白昼一档） ——
