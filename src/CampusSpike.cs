@@ -120,6 +120,75 @@ public partial class CampusSpike : Node3D
 
         // P1f B 块：判定件生产登记（门锚点/区域体积/区域注册表，不改判定逻辑）
         BuildSceneRegistration(campus);
+
+        // P1f 余项（第 22 批）：OSS-05 雾粒子 GPUFog → GPUParticles3D 重做
+        BuildFogParticles(campus);
+    }
+
+    /// <summary>
+    /// P1f 余项（第 22 批）：OSS-05 操场地面雾（源仓 CampusBuilder 实例化 MirzaBeig
+    /// GPU-Fog-Particles 的 Ground Fog.prefab，Unlicense 公有领域）→ Godot GPUParticles3D 重做。
+    ///
+    /// 参数直译表（源 = Assets/ThirdParty/GPUFog/Ground Fog.prefab + Fog Large.mat）：
+    /// - startLifetime 4~10s（minMaxState=3 两常量随机）→ Lifetime=10 + LifetimeRandomness=0.6
+    /// - startSize 1~3 → ScaleAmountMin/Max=1/3
+    /// - EmissionModule rateOverTime=10/s → Amount=10×平均寿命7≈70（并发换算注记）
+    /// - startSpeed=0、startColor=白 → 初速 0、白粒子
+    /// - ShapeModule type=5(Box) m_Scale=(5,1,5) → EmissionBoxSize=(2.5,0.5,2.5)
+    ///   （Godot 语义为盒半尺寸 extents，源仓 5×1×5 的对半换算）
+    /// - prewarm=1/looping=1 → Preprocess=10（预填一整轮寿命）
+    /// - 材质 _Float0=0.38 + _ALPHABLEND_ON → 粒子 alpha=0.38（可见度承载）
+    ///
+    /// **无对应项注记**（不臆造）：GPUFog 专有 shader 的程序化噪声
+    /// （Simple/Voronoi/SoftParticles/CameraFade）无 Godot 对应——以 unshaded 半透明
+    /// 白色 billboard QuadMesh 承载；噪声纹理与观感候 P2 资产批 / Play 反馈
+    /// （源仓 CampusBuilder 同注「范围/强度候 Play 反馈（V 编号）」）。
+    /// spike 无操场（P0 自定布局）——摆放点与铺展范围为 spike 自定，
+    /// 实例化 scale 语义（源仓操场适配值 28,1,20）以节点 Scale 直给等价。
+    /// </summary>
+    private void BuildFogParticles(Node3D campus)
+    {
+        var fog = new GpuParticles3D
+        {
+            Name = "ExtFog_Ground_Campus",
+            Amount = 70,
+            Lifetime = 10f,
+            Preprocess = 10f, // 源 prewarm：挂树即满场（截图无需等动画热身）
+            Emitting = true,
+            Position = new Vector3(6f, 0.25f, -30f), // spike 自定：主干道东侧空地
+            Scale = new Vector3(10f, 1f, 8f),        // spike 自定铺展（源仓操场 28,1,20）
+        };
+
+        var process = new ParticleProcessMaterial
+        {
+            EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
+            EmissionBoxExtents = new Vector3(2.5f, 0.5f, 2.5f), // 源盒 5×1×5 的半尺寸
+            Direction = new Vector3(0f, 1f, 0f),
+            Spread = 180f,          // startSpeed=0：方向无驱动意义，全域均匀即可
+            InitialVelocityMin = 0f,
+            InitialVelocityMax = 0f,
+            Gravity = new Vector3(0f, 0f, 0f),
+            LifetimeRandomness = 0.6f, // 源 startLifetime 4~10：10×(1-0.6×rand)
+            ScaleMin = 1f,             // startSize 1~3 直译
+            ScaleMax = 3f,
+        };
+        fog.ProcessMaterial = process;
+
+        // 粒子外观：unshaded 半透明白色 billboard 面（GPUFog Textureless shader 的
+        // Godot 承载——alpha=0.38 取自源材质 _Float0；噪声/软粒子候资产批）
+        var quad = new QuadMesh { Size = new Vector2(1f, 1f) };
+        var surfMat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = new Color(1f, 1f, 1f, 0.38f),
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+        };
+        quad.Material = surfMat;
+        fog.DrawPass1 = quad;
+
+        campus.AddChild(fog);
+        BuiltCount++;
     }
 
     /// <summary>

@@ -21,6 +21,7 @@ namespace DormitoryNotes.Spike
         private const string NoonShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-noon-screenshot.png";
         private const string DuskShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-dusk-screenshot.png";
         private const string NightShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-night-screenshot.png";
+        private const string FogParticleShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-fogparticle-screenshot.png";
 
         public static bool IsRequested()
         {
@@ -52,6 +53,10 @@ namespace DormitoryNotes.Spike
 
             // 首拍刷新 + 雾平滑起步（05:30 晨间过渡的初始态先跑一拍）
             await Wait(0.8f);
+
+            // 雾粒子可见性（第 22 批；OSS-05 GPUFog→GPUParticles3D 重做，
+            // Preprocess=10 挂树即满场——05:30 晨间光下拍摄不依赖时段推进）
+            SaveShot(FogParticleShotPath);
 
             AdvanceTo(clock, 360);   // 黎明 06:00（过渡中段：太阳半强/晨雾/路灯仍亮）
             await Wait(0.6f);

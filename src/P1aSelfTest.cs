@@ -2497,6 +2497,23 @@ public partial class P1aSelfTest : Node
         // 距离分层按「解析不到玩家＝全亮回退」走旧行为。这里重注册恢复场景应有状态
         SpawnAnchors.Register(SpawnAnchors.PlayerKey, spikePlayer);
 
+        // —— 雾粒子（第 22 批；OSS-05 GPUFog→GpuParticles3D 重做的场景件参数直译）——
+        GpuParticles3D fogParticles = GetNode<GpuParticles3D>("../Campus/ExtFog_Ground_Campus");
+        Check(fogParticles.Emitting && fogParticles.Amount == 70
+              && Mathf.IsEqualApprox(fogParticles.Lifetime, 10f, 0.01f),
+            "P1f 雾粒子：发射中+并发 70（10/s×平均寿命7）+系统寿命 10s（prefab 直译）");
+        var fogProcess = (ParticleProcessMaterial)fogParticles.ProcessMaterial!;
+        Check(fogProcess.EmissionShape == ParticleProcessMaterial.EmissionShapeEnum.Box
+              && fogProcess.EmissionBoxExtents.IsEqualApprox(new Vector3(2.5f, 0.5f, 2.5f))
+              && Mathf.IsEqualApprox(fogProcess.LifetimeRandomness, 0.6f, 0.01f)
+              && Mathf.IsEqualApprox(fogProcess.ScaleMin, 1f, 0.01f)
+              && Mathf.IsEqualApprox(fogProcess.ScaleMax, 3f, 0.01f),
+            "P1f 雾粒子：盒发射 extents(2.5,0.5,2.5)+粒子寿命随机 0.6+尺寸 1~3（prefab 直译）");
+        var fogSurf = (StandardMaterial3D)((QuadMesh)fogParticles.DrawPass1).Material!;
+        Check(Mathf.IsEqualApprox(fogSurf.AlbedoColor.A, 0.38f, 0.01f)
+              && fogSurf.BillboardMode == BaseMaterial3D.BillboardModeEnum.Particles,
+            "P1f 雾粒子：白×_Float0 alpha0.38+粒子 billboard（GPUFog shader 无对应注记的承载）");
+
         // 时段推进后强制 tier/写回立即刷一拍：推进 1 分钟触发 TimeChangedEvent →
         // DayNightLighting.Refresh（比等 0.2s 节流快且不受走点自检退出后的停帧影响）
         // 等待只用 2 物理帧（EnvironmentManager._Process 写回一拍即见方向）
