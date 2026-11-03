@@ -9,6 +9,7 @@ using DormitoryNotes.Player;
 using DormitoryNotes.World;
 using DormitoryNotes.NPC;
 using DormitoryNotes.Pressure;
+using DormitoryNotes.UI;
 
 namespace DormitoryNotes.Spike;
 
@@ -50,6 +51,7 @@ public partial class P1aSelfTest : Node
         await TestP1cWorld();
         await TestP1dNpc();
         TestP1eInventory();
+        await TestP1eHud();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2034,5 +2036,122 @@ public partial class P1aSelfTest : Node
         ItemCarrier.Current = null;
         saver.QueueFree();
         restored.QueueFree();
+    }
+
+    // ── P1e HUD（第 12 批）：Control 层事件驱动断言（发布事件→断言文本/透明度）。
+    //    渲染真实性（文本非方块/不出屏）由窗口模式 --p1e-shot 截图单独验证。
+
+    private async Task TestP1eHud()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager { Name = "P1eHudGameManager" };
+        var clock = new TimeManager { Name = "P1eHudClock" };
+        AddChild(game);
+        AddChild(clock);
+        game.StartNewGame();
+
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+        Check(hud.Visible, "P1e HUD 启动即 Playing：HUDManager 可见（HudVisible 门）");
+
+        // —— TimeDisplay：时刻/周星期/时段/禁足覆盖 ——
+        Label timeLabel = hud.GetNode<Label>("TopLeft/TimeDisplay");
+        Label dayLabel = hud.GetNode<Label>("TopLeft/DayDisplay");
+        var periodLabel = hud.GetNode<RichTextLabel>("TopLeft/PeriodDisplay");
+        Check(timeLabel.Text == TimeRules.FormatTime(clock.CurrentTime)
+              && dayLabel.Text == "第1周 星期一"
+              && periodLabel.Text == TimeDisplay.GetPeriodDisplayName(TimePeriod.Dawn),
+            "P1e TimeDisplay 主动拉取三行初始值（05:30/第1周 星期一/清晨洗漱）");
+        clock.AdvanceMinutes(60);
+        Check(timeLabel.Text == TimeRules.FormatTime(clock.CurrentTime),
+            "P1e TimeChanged 刷新时刻");
+        EventBus.Publish(new ConfinementStateChangedEvent(true, "禁足"));
+        Check(periodLabel.Text.Contains("[color=#8B0000](禁足)[/color]"),
+            "P1e 禁足覆盖时段行（BBCode 红标直译）");
+
+        // —— StatsBar：三行数值 + 体力条填充与色档 ——
+        Label sanityLabel = hud.GetNode<Label>("TopRight/SanityText");
+        Label staminaTopLabel = hud.GetNode<Label>("TopRight/StaminaTextTop");
+        Label batteryLabel = hud.GetNode<Label>("TopRight/BatteryText");
+        Label staminaValueLabel = hud.GetNode<Label>("StaminaValue");
+        ColorRect fill = hud.GetNode<ColorRect>("StaminaBar/Fill");
+        EventBus.Publish(new StaminaChangedEvent(100f, 50f));
+        Check(staminaTopLabel.Text == "50%" && staminaValueLabel.Text == "50%"
+              && Mathf.IsEqualApprox(fill.Size.X, 220f * 0.5f, 0.1f),
+            "P1e 体力 50%：文本/条宽 110px");
+        EventBus.Publish(new StaminaChangedEvent(50f, 20f));
+        Check(fill.Color.IsEqualApprox(new Color(1f, 0.84f, 0f)),
+            "P1e 体力 20% 黄色警告档（0.15-0.30 区间）");
+        EventBus.Publish(new StaminaChangedEvent(20f, 0f));
+        Check(fill.Color.IsEqualApprox(new Color(1f, 0.27f, 0.27f)),
+            "P1e 体力 0% 红色危险档");
+        EventBus.Publish(new SanityChangedEvent(100f, 40f, 85f));
+        Check(sanityLabel.Text == "理智: 40%",
+            "P1e 理智文本刷新（40%）");
+        EventBus.Publish(new BatteryChangedEvent(70f, 55f, false));
+        Check(batteryLabel.Text == "手电 55%（关）",
+            "P1e 电池文本（关态后缀）");
+
+        // —— InteractionPrompt ——
+        Check(Mathf.IsEqualApprox(hud.InteractionPrompt!.Modulate.A, 0f),
+            "P1e 交互提示初始透明");
+        EventBus.Publish(new InteractionPromptChangedEvent(true, "[E] 交互"));
+        Check(hud.InteractionPrompt.Modulate.A > 0.99f
+              && hud.GetNode<Label>("InteractionPrompt/PromptText").Text == "[E] 交互",
+            "P1e 交互提示事件驱动显示+文本");
+
+        // —— QuestPanel：淡入显示/隐藏/完成提示 ——
+        EventBus.Publish(new QuestStartedEvent("任务目标", "回宿舍午休 (0/1)", "宿舍入口", false));
+        await WaitP1b(0.5f);
+        Check(hud.QuestPanel != null && hud.QuestPanel.Modulate.A > 0.95f
+              && hud.GetNode<Label>("QuestPanel/QuestTitle").Text == "任务目标"
+              && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "回宿舍午休 (0/1)",
+            "P1e 任务弹窗 0.3s 淡入完成+标题描述");
+        EventBus.Publish(new QuestClearedEvent(false));
+        await WaitP1b(0.4f);
+        Check(hud.QuestPanel!.Modulate.A < 0.05f, "P1e 任务清除淡出");
+
+        // —— DistanceIndicator：范围内显示/失真倍率/清除隐藏 ——
+        UI.DistanceIndicator indicator = hud.GetNode<UI.DistanceIndicator>("DistanceIndicator/DistanceIndicatorNode");
+        EventBus.Publish(new QuestProgressedEvent("教学楼入口", 13f, true));
+        Check(indicator.Modulate.A > 0.99f
+              && hud.GetNode<Label>("DistanceIndicator/DistanceText").Text == "教学楼入口 13m",
+            "P1e 距离指示范围内显示");
+        AtmosphereState.DelusionDistanceScale = 2f; // 失真倍率（F-0009）
+        EventBus.Publish(new QuestProgressedEvent("教学楼入口", 30f, true));
+        Check(hud.GetNode<Label>("DistanceIndicator/DistanceText").Text == "教学楼入口 60m",
+            "P1e 距离失真：30m×2 显示 60m");
+        AtmosphereState.DelusionDistanceScale = 1f;
+        EventBus.Publish(new QuestClearedEvent(true));
+        Check(indicator.Modulate.A < 0.01f, "P1e 任务清除后距离指示隐藏");
+
+        // —— NoticePanel：排队+淡入文本 ——
+        EventBus.Publish(new NoticeEvent("第一条提示"));
+        await WaitP1b(0.35f);
+        Label? noticeLabel = GetTree().Root.FindChildren("NoticeText", "Label", true, false)[0] as Label;
+        GD.Print($"[P1eDiag] noticeText={(noticeLabel != null ? noticeLabel.Text : "<null>")} alpha={GetNoticePanelAlpha():F2}");
+        Check(noticeLabel != null && noticeLabel.Text == "第一条提示"
+              && GetNoticePanelAlpha() > 0.05f,
+            "P1e 通知条淡入+文本（队列首条立即显示）");
+
+        // —— HUDManager 状态门 ——
+        game.ChangeState(GameState.MainMenu);
+        Check(!hud.Visible, "P1e GameState 切 MainMenu：HUD 整层隐藏");
+        game.ChangeState(GameState.Playing);
+        Check(hud.Visible, "P1e 回 Playing：HUD 恢复");
+
+        // —— 清理 ——
+        EventBus.ClearAll();
+        hud.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P1e HUD 段清理后 Instance 置空");
+    }
+
+    private float GetNoticePanelAlpha()
+    {
+        // FindChildren 的 type 过滤只认引擎类名，C# 脚本类（NoticePanel）不命中——按路径取
+        var panel = GetNodeOrNull<NoticePanel>("PanelsCanvas/NoticePanel/NoticePanelNode");
+        return panel != null ? panel.Modulate.A : -1f;
     }
 }

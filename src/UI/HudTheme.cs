@@ -1,0 +1,120 @@
+using Godot;
+
+namespace DormitoryNotes.UI
+{
+    /// <summary>
+    /// HUD/Panels 的字体与布局真源（P1e 第 12 批）。
+    ///
+    /// 字体注记（拍板#3）：源仓 ChineseFontApplier 在运行期取系统黑体为 TMP 生成字体——
+    /// Godot 侧用 SystemFont 引系统字体名，零资源引入、思路同源。
+    /// **P2 资产管线批定型打包字体时，只需替换下面 CreateUiFont() 一行实现**
+    /// （改为 load .ttf 的 FontFile），所有 Label 经它取字体，全 HUD 一处切换。
+    ///
+    /// 布局注记（拍板#4）：全部像素值按源仓 1920×1080 基准逐值直译；
+    /// Unity 两画布 match 0.5/1 的差异由全局 stretch（project.godot canvas_items/expand，
+    /// 子批 1 已落地）承载，边缘拉伸比例差异不再另设双缩放系统。
+    /// 坐标系换算：Unity RectTransform 左下锚 + y 向上为正 → Godot Control y 向下为正，
+    /// 垂直偏移已在直译处取反；锚点/边距模型同构（Anchor + 四边 Offset）。
+    /// </summary>
+    public static class HudTheme
+    {
+        /// <summary>UI 正文字体（一行切换点，见类头注记）。</summary>
+        public static Font CreateUiFont()
+        {
+            var font = new SystemFont
+            {
+                // SimHei 优先（源仓同款系统黑体），缺字体系统退雅黑/黑体，再退引擎默认
+                FontNames = new[] { "SimHei", "Microsoft YaHei", "黑体" },
+            };
+            return font;
+        }
+
+        /// <summary>源仓默认白字（建造段 AddText 的字色）。</summary>
+        public static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
+
+        /// <summary>
+        /// Unity NewRect(anchorMin, anchorMax, pivot, anchoredPosition, size) 的直译：
+        /// 顶部/底部/中央锚四边展开为 Godot 的四边 Offset（含 y 向取反）。
+        /// 本 HUD 六件只用四种锚形态，逐形态直译（不做通用换算器——过度设计）。
+        /// </summary>
+        public static void PlaceTopLeft(Control control, float x, float topOffset, float width, float height)
+        {
+            // Unity: anchor(0,1)（y=1 为顶）→ Godot 垂直锚 0 为顶（两侧相反，截图验证实证后修正）
+            control.AnchorLeft = 0f; control.AnchorTop = 0f; control.AnchorRight = 0f; control.AnchorBottom = 0f;
+            control.OffsetLeft = x; control.OffsetRight = x + width;
+            control.OffsetTop = topOffset; control.OffsetBottom = topOffset + height;
+        }
+
+        public static void PlaceTopRight(Control control, float rightOffset, float topOffset, float width, float height)
+        {
+            // Unity: anchor(1,1) pivot(1,1) → Godot 顶缘锚
+            control.AnchorLeft = 1f; control.AnchorTop = 0f; control.AnchorRight = 1f; control.AnchorBottom = 0f;
+            control.OffsetLeft = -rightOffset - width; control.OffsetRight = -rightOffset;
+            control.OffsetTop = topOffset; control.OffsetBottom = topOffset + height;
+        }
+
+        public static void PlaceBottomCenter(Control control, float bottomOffset, float width, float height)
+        {
+            // Unity: anchor(0.5,0) pivot(0.5,0)（y=0 为底）→ Godot 底缘锚=1；
+            // offset 相对底缘为负向上
+            control.AnchorLeft = 0.5f; control.AnchorTop = 1f; control.AnchorRight = 0.5f; control.AnchorBottom = 1f;
+            control.OffsetLeft = -width / 2f; control.OffsetRight = width / 2f;
+            control.OffsetTop = -(bottomOffset + height); control.OffsetBottom = -bottomOffset;
+        }
+
+        public static void PlaceCenter(Control control, float yBelowCenter, float width, float height)
+        {
+            // Unity: anchor(0.5,0.5) pivot(0.5,0.5) anchored(0, -yBelowCenter)
+            control.AnchorLeft = 0.5f; control.AnchorTop = 0.5f; control.AnchorRight = 0.5f; control.AnchorBottom = 0.5f;
+            control.OffsetLeft = -width / 2f; control.OffsetRight = width / 2f;
+            control.OffsetTop = yBelowCenter - height / 2f; control.OffsetBottom = yBelowCenter + height / 2f;
+        }
+
+        public static void PlaceRightEdge(Control control, float rightOffset, float yAboveCenter, float width, float height)
+        {
+            // Unity: anchor(1,0.5) pivot(1,0.5) anchored(-rightOffset, yAboveCenter)
+            control.AnchorLeft = 1f; control.AnchorTop = 0.5f; control.AnchorRight = 1f; control.AnchorBottom = 0.5f;
+            control.OffsetLeft = -rightOffset - width; control.OffsetRight = -rightOffset;
+            control.OffsetTop = yAboveCenter - height / 2f; control.OffsetBottom = yAboveCenter + height / 2f;
+        }
+
+        /// <summary>源仓 AddText 的直译：Label + 默认字色 + 对齐（纯文本）。</summary>
+        public static Label MakeLabel(string name, int fontSize, HorizontalAlignment alignment)
+        {
+            var label = new Label
+            {
+                Name = name,
+                HorizontalAlignment = alignment,
+            };
+            label.AddThemeFontOverride("font", CreateUiFont());
+            label.AddThemeFontSizeOverride("font_size", fontSize);
+            label.AddThemeColorOverride("font_color", TextColor);
+            return label;
+        }
+
+        /// <summary>
+        /// 富文本行（源仓 TMP &lt;color=...&gt; 富文本的直译）：Godot 的 Label 不解析
+        /// 富文本，时段行这类带内联色标的用 RichTextLabel（bbcode_enabled）承载。
+        /// </summary>
+        public static RichTextLabel MakeRichLabel(string name, int fontSize, HorizontalAlignment alignment)
+        {
+            var label = new RichTextLabel
+            {
+                Name = name,
+                BbcodeEnabled = true,
+                ScrollActive = false,
+                // RichTextLabel 不吃 font_size 主题覆盖的行高约束，尺寸由布局给定
+            };
+            label.AddThemeFontOverride("normal_font", CreateUiFont());
+            label.AddThemeFontSizeOverride("normal_font_size", fontSize);
+            label.AddThemeColorOverride("default_color", TextColor);
+            return label;
+        }
+
+        /// <summary>源仓纯色 Image 的直译。</summary>
+        public static ColorRect MakeColorRect(string name, Color color)
+        {
+            return new ColorRect { Name = name, Color = color, MouseFilter = Control.MouseFilterEnum.Ignore };
+        }
+    }
+}
