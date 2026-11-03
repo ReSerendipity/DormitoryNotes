@@ -649,6 +649,34 @@ namespace DormitoryNotes.Core.Events
             Muted = muted;
         }
     }
+
+    // ──────────────────────────────────────────────
+    // 臆想音请求（P1f 余项第 23 批直迁：F-0009×F-0012 联动契约）
+    // ──────────────────────────────────────────────
+
+    /// <summary>臆想心理音种类（心跳/低语）——素材映射与音量裁夺在 AudioManager。</summary>
+    public enum DelusionSound
+    {
+        Heartbeat,
+        Whisper,
+    }
+
+    /// <summary>
+    /// 臆想音请求（F-0009×F-0012 联动）：DelusionSystem（Pressure 程序集）不持有
+    /// 播放器/素材，只按触发逻辑发请求；AudioManager 走 SFX 总线，
+    /// 音量 = Volume × AudioRules.DelusionGain(阶段)——"压低、渐强、不跳脸"归音频层统一裁。
+    /// </summary>
+    public readonly struct DelusionSoundRequestedEvent
+    {
+        public readonly DelusionSound Sound;
+        public readonly float Volume;
+
+        public DelusionSoundRequestedEvent(DelusionSound sound, float volume)
+        {
+            Sound = sound;
+            Volume = volume;
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
