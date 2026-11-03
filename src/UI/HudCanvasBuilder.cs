@@ -514,6 +514,41 @@ namespace DormitoryNotes.UI
             return panel;
         }
 
+        /// <summary>暂停面板（源仓 CreatePausePanel 段逐值直译）：
+        /// 全屏 Box 1920×1080 黑 90%；标题 46pt (0,180)；按钮×5 260×52 y=130/62/-6/-74/-142；
+        /// 提示 14pt (0,-230)。</summary>
+        public static PausePanel BuildPausePanel(CanvasLayer panels,
+            SavePanel savePanel, SettingsPanel settingsPanel)
+        {
+            var host = new Control { Name = "PausePanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            panels.AddChild(host);
+
+            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.9f));
+
+            Label title = PanelFactory.MakeCenteredLabel(box, "Title", "暂停", 46, 0f, 180f, 600f, 64f);
+
+            Button resume = PanelFactory.MakeCenteredButton(box, "ResumeButton", "继续游戏",
+                0f, 130f, 260f, 52f);
+            Button save = PanelFactory.MakeCenteredButton(box, "SaveButton", "保存",
+                0f, 62f, 260f, 52f);
+            Button load = PanelFactory.MakeCenteredButton(box, "LoadButton", "读档",
+                0f, -6f, 260f, 52f);
+            Button settings = PanelFactory.MakeCenteredButton(box, "SettingsButton", "设置",
+                0f, -74f, 260f, 52f);
+            Button mainMenu = PanelFactory.MakeCenteredButton(box, "MainMenuButton", "回主菜单",
+                0f, -142f, 260f, 52f);
+
+            Label hint = PanelFactory.MakeCenteredLabel(box, "Hint",
+                "Esc 继续游戏 · 回主菜单不重置世界", 14, 0f, -230f, 700f, 24f);
+
+            var panel = new PausePanel { Name = "PausePanelNode" };
+            host.AddChild(panel);
+            panel.Bind(box, resume, save, load, settings, mainMenu, savePanel, settingsPanel);
+            box.Visible = false;
+            return panel;
+        }
+
         private static Control MakeBox(Control parent, string name, float width, float height, Color bg)
         {
             var box = new Control { Name = name };

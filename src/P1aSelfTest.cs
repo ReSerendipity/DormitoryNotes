@@ -2385,6 +2385,46 @@ public partial class P1aSelfTest : Node
         mainMenu.QueueFree();
         await WaitP1b(0.05f);
 
+        // —— Pause 面板（第 18 批；Esc⇔Paused + 覆盖层拉起 + 背包让路）——
+        UI.InventoryPanel pauseInv = UI.HudCanvasBuilder.BuildInventoryPanel(panels); // 早段实例已清，重建无守卫冲突
+        UI.PausePanel pauseMenu = UI.HudCanvasBuilder.BuildPausePanel(panels, savePanel, settings);
+        var pauseBox = GetNode<Control>("PanelsCanvas/PausePanel/Box");
+        Check(!pauseBox.Visible && !pauseMenu.IsOpen, "P1e 暂停面板默认隐藏（当前 Playing）");
+        game.ChangeState(GameState.Paused);
+        Check(pauseBox.Visible && pauseMenu.IsOpen
+              && GetNode<Label>("PanelsCanvas/PausePanel/Box/Title").Text == "暂停",
+            "P1e 切 Paused：暂停面板显示+标题文案");
+        GetNode<Button>("PanelsCanvas/PausePanel/Box/ResumeButton").EmitSignal(Button.SignalName.Pressed);
+        Check(!pauseBox.Visible && game.CurrentState == GameState.Playing,
+            "P1e 「继续游戏」：回 Playing+面板隐藏");
+        game.ChangeState(GameState.Paused);
+        GetNode<Button>("PanelsCanvas/PausePanel/Box/SaveButton").EmitSignal(Button.SignalName.Pressed);
+        Check(UI.SavePanel.Instance!.IsOpen
+              && !GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled,
+            "P1e 暂停「保存」拉起可存 SavePanel（真实可否写档仍由 CanManualSave 裁决）");
+        UI.SavePanel.Instance!.Close();
+        GetNode<Button>("PanelsCanvas/PausePanel/Box/LoadButton").EmitSignal(Button.SignalName.Pressed);
+        Check(UI.SavePanel.Instance!.IsOpen
+              && GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled,
+            "P1e 暂停「读档」只读：存入口禁用");
+        UI.SavePanel.Instance!.Close();
+        GetNode<Button>("PanelsCanvas/PausePanel/Box/SettingsButton").EmitSignal(Button.SignalName.Pressed);
+        Check(UI.SettingsPanel.Instance!.IsOpen, "P1e 暂停「设置」拉起 SettingsPanel");
+        settings.Close();
+        GetNode<Button>("PanelsCanvas/PausePanel/Box/MainMenuButton").EmitSignal(Button.SignalName.Pressed);
+        Check(!pauseBox.Visible && game.CurrentState == GameState.MainMenu,
+            "P1e 「回主菜单」：切 MainMenu+面板隐藏（不重置世界）");
+        game.ChangeState(GameState.Playing);
+        // 背包打开的 Paused 不叠暂停菜单（InventoryPanel「先置 IsOpen 再切状态」设计意图端到端）
+        pauseInv.DebugOpen();
+        Check(game.CurrentState == GameState.Paused && pauseInv.IsOpen && !pauseBox.Visible,
+            "P1e 背包打开的 Paused：暂停面板让路不叠");
+        pauseInv.DebugClose();
+        Check(game.CurrentState == GameState.Playing, "P1e 背包关闭恢复 Playing");
+        pauseInv.QueueFree();
+        pauseMenu.QueueFree();
+        await WaitP1b(0.05f);
+
         // —— 清理 ——
         dialogue.QueueFree();
         settings.QueueFree();
