@@ -56,7 +56,7 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void CanAccept_NullDefinition_IsFalse()
         {
-            Assert.False(ErrandRules.CanAccept(null, TimePeriod.Dawn));
+            Assert.False(ErrandRules.CanAccept(null!, TimePeriod.Dawn));
         }
 
         [Theory]
@@ -85,7 +85,7 @@ namespace DormitoryNotesGodot.Tests
         [InlineData(TimePeriod.LightsOut)]
         public void IsExpired_NullDefinition_IsTrue(TimePeriod period)
         {
-            Assert.True(ErrandRules.IsExpired(null, 5, 5, period));
+            Assert.True(ErrandRules.IsExpired(null!, 5, 5, period));
         }
 
         [Fact]
@@ -97,7 +97,7 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void DescribeProblem_NullDefinition_Reports()
         {
-            Assert.NotNull(ErrandRules.DescribeProblem(null));
+            Assert.NotNull(ErrandRules.DescribeProblem(null!));
         }
 
         [Fact]
