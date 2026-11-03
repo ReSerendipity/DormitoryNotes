@@ -1,0 +1,86 @@
+using System.Threading.Tasks;
+using Godot;
+
+namespace DormitoryNotes.Spike
+{
+    /// <summary>
+    /// P2 场景接线实拍验收：窗口模式跑真实渲染，逐组拍摄六名命名 NPC 的落位
+    /// （宿舍楼前三室友 / 教学楼前课代表 / 食堂东侧班主任+科任）。
+    /// 触发：`godot --path <repo> -- --p2w-shot`（--p1e-shot/--p1f-shot 同款门控先例）。
+    /// 后续块（跑腿/社交接线）追加 HUD 任务槽实拍——见 Run 尾部的扩展注记。
+    /// </summary>
+    public partial class P2SceneScreenshot : Node
+    {
+        private const string DormFrontShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-npc-dormfront-screenshot.png";
+        private const string TeachingFrontShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-npc-teachingfront-screenshot.png";
+        private const string HomeroomShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-npc-homeroom-screenshot.png";
+        private const string SubjectShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-npc-subject-screenshot.png";
+
+        public static bool IsRequested()
+        {
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg == "--p2w-shot")
+                    return true;
+            }
+            return false;
+        }
+
+        public override void _Ready()
+        {
+            _ = Run();
+        }
+
+        private async Task Run()
+        {
+            // 独立取景相机（压过 spike 玩家相机的 Current 位；眼高约 1.7m）
+            var camera = new Camera3D { Name = "P2wShotCamera", Current = true };
+            AddChild(camera);
+
+            // 宿舍楼前小广场：三室友（A/B/C 位于 z∈[-77.7,-75.5]，宿舍门 (16,-78.5)）
+            camera.Position = new Vector3(16, 1.7f, -68);
+            camera.LookAt(new Vector3(16, 1.2f, -78));
+            await Wait(0.5f);
+            SaveShot(DormFrontShotPath);
+
+            // 教学楼门前：课代表（(-14,-44.5)，朝东=面向主干道；教学楼在其北侧背景）
+            camera.Position = new Vector3(-21.5f, 1.7f, -41.5f);
+            camera.LookAt(new Vector3(-13.5f, 1.1f, -45));
+            await Wait(0.5f);
+            SaveShot(TeachingFrontShotPath);
+
+            // 食堂东侧同线一对（同线错开 16m，各拍近景一张）：班主任 (20,-31.5)
+            camera.Position = new Vector3(20, 1.7f, -25);
+            camera.LookAt(new Vector3(20, 1.1f, -31.5f));
+            await Wait(0.5f);
+            SaveShot(HomeroomShotPath);
+
+            // 科任 (4,-31.5)
+            camera.Position = new Vector3(4, 1.7f, -25);
+            camera.LookAt(new Vector3(4, 1.1f, -31.5f));
+            await Wait(0.5f);
+            SaveShot(SubjectShotPath);
+
+            camera.QueueFree();
+            GetTree().Quit(0);
+        }
+
+        private async Task Wait(float seconds)
+        {
+            await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        }
+
+        private void SaveShot(string path)
+        {
+            var image = GetViewport().GetTexture().GetImage();
+            Error err = image.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"P2W_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
+                : $"P2W_SHOT_FAILED {err}");
+        }
+    }
+}
