@@ -1,6 +1,8 @@
 using System.Threading.Tasks;
 using Godot;
+using System.Collections.Generic;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
 using DormitoryNotes.UI;
 
 namespace DormitoryNotes.Spike;
@@ -39,6 +41,50 @@ public partial class P1aSelfTest
             "接线 FirstPersonController._ExitTree 注销 PlayerKey");
         if (prior != null)
             SpawnAnchors.Register(SpawnAnchors.PlayerKey, prior);
+
+        // —— (1b) 运行时蹲伏（B1：源仓 PlayerController.HandleCrouch 逐值直译到 spike 角色）——
+        bool priorDrive = spikePlayer.SelfTestDrive;
+        Vector2 priorMove = spikePlayer.SelfTestMoveInput;
+        spikePlayer.SelfTestDrive = true;
+        spikePlayer.SelfTestMoveInput = Vector2.Zero;
+        Camera3D playerCamera = spikePlayer.GetNode<Camera3D>("Camera3D");
+        CollisionShape3D? playerShape = null;
+        foreach (Node child in spikePlayer.GetChildren())
+        {
+            if (child is CollisionShape3D shape) { playerShape = shape; break; }
+        }
+        float standCameraY = playerCamera.Position.Y;
+        float standShapeHeight = ((CapsuleShape3D?)playerShape?.Shape)?.Height ?? -1f;
+
+        var postureLog = new List<bool>();
+        void OnPosture(PlayerPostureChangedEvent e) => postureLog.Add(e.Crouching);
+        EventBus.Subscribe<PlayerPostureChangedEvent>(OnPosture);
+
+        Check(!spikePlayer.IsCrouching, "接线 蹲伏前置：站立");
+        spikePlayer.SelfTestCrouchEdge = true;
+        await WaitP1b(0.5f);
+        Check(spikePlayer.IsCrouching, "接线 C 键沿 → IsCrouching（源仓蹲伏状态机，速度档 1.5）");
+        Check(postureLog.Count > 0 && postureLog[^1],
+            "接线 蹲伏广播 PlayerPostureChangedEvent(true)（巡查员发现距离据此缩放）");
+        Check(playerCamera.Position.Y < standCameraY - 0.6f,
+            $"接线 蹲伏视点下降：{playerCamera.Position.Y:F3}（源仓 1.7→0.9 的 0.8m 直译）");
+        Check(playerShape != null
+              && Mathf.IsEqualApprox(((CapsuleShape3D)playerShape.Shape).Height, 0.9f, 0.01f)
+              && Mathf.IsEqualApprox(playerShape.Position.Y, -0.4f, 0.01f),
+            "接线 蹲伏碰撞胶囊 1.7→0.9 且脚底贴地（中心下移 0.4）");
+
+        spikePlayer.SelfTestCrouchEdge = true;
+        await WaitP1b(0.5f);
+        EventBus.Unsubscribe<PlayerPostureChangedEvent>(OnPosture);
+        Check(!spikePlayer.IsCrouching && postureLog.Count >= 2 && !postureLog[^1],
+            "接线 再按 C 起身 → IsCrouching=false + 广播 false");
+        Check(Mathf.Abs(playerCamera.Position.Y - standCameraY) < 0.05f
+              && playerShape != null
+              && Mathf.IsEqualApprox(((CapsuleShape3D)playerShape.Shape).Height, standShapeHeight, 0.01f)
+              && Mathf.IsEqualApprox(playerShape.Position.Y, 0f, 0.01f),
+            "接线 起身后视点/胶囊完全还原（可重复蹲起）");
+        spikePlayer.SelfTestDrive = priorDrive;
+        spikePlayer.SelfTestMoveInput = priorMove;
 
         // —— (2) QuestManager 四目标点注入（源仓 SceneSetupTool 赋值的等价缝）——
         var quest = new Quest.QuestManager { Name = "WiringQuestManager" };
@@ -82,6 +128,21 @@ public partial class P1aSelfTest
         Check(button.GetThemeColor("font_color") == HudTheme.TextColor
               && Mathf.IsEqualApprox(PanelFactory.TintFadeDuration, 0.1f),
             "接线 文字色不参与 ColorTint（源仓 targetGraphic 仅 Image）+ 过渡 0.1s");
+        // B5：Godot 默认会在 hover/pressed/focus/disabled 换字体色（0.92→1.0），
+        // 造成「菜单悬停变亮 +2.3%」而与源仓 ColorTint 语义相反；六档必须钉回同一文字色。
+        bool fontStatesFixed = true;
+        foreach (string slot in new[]
+                 {
+                     "font_color", "font_hover_color", "font_pressed_color",
+                     "font_hover_pressed_color", "font_focus_color", "font_disabled_color",
+                 })
+        {
+            fontStatesFixed &= button.GetThemeColor(slot) == HudTheme.TextColor;
+        }
+        Check(fontStatesFixed,
+            "接线 六档文字色均为 TextColor（悬停/按下/聚焦/禁用不换色，源仓文字不参与 ColorTint）");
+        Check(button.GetThemeStylebox("focus") is StyleBoxEmpty,
+            "接线 聚焦态空描边（源仓四态无 outline，避免点击后常驻提亮）");
 
         // 过渡接线（0.1s 补间）：悬停后 hover 底色收敛到高亮值
         button.EmitSignal(Control.SignalName.MouseEntered);

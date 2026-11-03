@@ -89,6 +89,12 @@ public partial class SpikeSelfTest : Node
     private void Pass(Vector3 pos)
     {
         _done = true;
+
+        // 走点结束后必须关掉直驱：否则 SelfTestDrive 残留 + MoveInput(0,1) 会让玩家
+        // 继续以跑速后走，P1f/P2 的传送断言（如"贴墙外应为 Outside"）会被走位污染。
+        _player.SelfTestDrive = false;
+        _player.SelfTestMoveInput = Vector2.Zero;
+
         if (_walked < MinWalkedMeters)
         {
             Fail($"walked_too_short {_walked:F1}m < {MinWalkedMeters}m");

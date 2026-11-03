@@ -2180,6 +2180,12 @@ public partial class P1aSelfTest : Node
               && GetNoticePanelAlpha() > 0.05f,
             "P1e 通知条淡入+文本（队列首条立即显示）");
 
+        // 第三轮 B2 回归：源仓单条停留 3.5s 后 CanvasGroup 淡出。初版驱动节点是背景/文案的
+        // 兄弟（空壳），其 alpha 归零而画面常亮——这里等过停留窗口后断言「视觉上真不可见」。
+        await WaitP1b(4.1f);
+        Check(GetNoticePanelAlpha() < 0.05f,
+            "P1e 通知条按源仓 3.5s 停留后淡出归零（背景+文案同根，不再跨时段常驻）");
+
         // —— HUDManager 状态门 ——
         game.ChangeState(GameState.MainMenu);
         Check(!hud.Visible, "P1e GameState 切 MainMenu：HUD 整层隐藏");
@@ -2661,8 +2667,8 @@ public partial class P1aSelfTest : Node
         spikePlayer.GlobalPosition = new Vector3(0, 1, 4);
         await WaitP1b(0.3f);
 
-        // —— 宿舍楼前：触发盒+语义区双路 OR → 可手动存档 ——
-        spikePlayer.GlobalPosition = new Vector3(16, 1, -77);
+        // —— 宿舍楼门厅内（源仓几何：贴墙内侧进深 3.2m；触发盒+语义区双路 OR → 可手动存档） ——
+        spikePlayer.GlobalPosition = new Vector3(16, 1, -80.6f);
         await WaitP1b(0.3f); // Area3D 传送检测需多帧 broadphase 同步（P1c 实触发链同款实秒等待）
         Check(lastInside == true,
             "P1f 进宿舍楼前：DormitoryZoneChangedEvent(true)（触发盒半边）");
@@ -2674,6 +2680,15 @@ public partial class P1aSelfTest : Node
         float distNear = saveSys.DistanceToDormitoryDoor;
         Check(distNear > 0f && distNear < 10f,
             "P1f 门锚点登记生效：楼前门距 <10m（SpawnAnchors.DoorKey）");
+
+        // —— 第三轮 B3 回归：贴墙外不得再判门厅（楼体南面 z=-79，门厅盒前沿同为 -79）——
+        // P1f 摆放批曾把门厅盒 (10,5,6) 居中在 (16,2.5,-78)，z=-79..-75 这 4m 在墙体之外。
+        // 玩家胶囊半径 0.35，被墙挡住的最近站立点是 z=-78.65（胶囊前沿 -79.0 恰好贴面），
+        // 故取 z=-78.6（胶囊前沿 -78.95，实际在墙面外 0.05m）——这才是"贴墙外"的真实可达位。
+        spikePlayer.GlobalPosition = new Vector3(16, 1, -78.6f);
+        await WaitP1b(0.3f);
+        Check(registry!.CurrentKind == AreaKind.Outside,
+            $"P1f 贴墙外不再误判门厅（CurrentKind={registry.CurrentKind}，应 Outside）");
 
         // —— 南门：出区，门距变远，不可手动存档 ——
         spikePlayer.GlobalPosition = new Vector3(0, 1, 4);
@@ -2688,7 +2703,7 @@ public partial class P1aSelfTest : Node
             "P1f 南门：语义区出栈+不可手动存档（仅宿舍口径）");
 
         // —— 教学楼门厅：语义区入栈但非宿舍 → 仍不可存档 ——
-        spikePlayer.GlobalPosition = new Vector3(-14, 1, -52);
+        spikePlayer.GlobalPosition = new Vector3(-14, 1, -55.6f);
         await WaitP1b(0.3f);
         Check(registry.CurrentKind == AreaKind.TeachingBuildingHall
               && registry.CurrentBuildingName == "教学楼"
@@ -3542,10 +3557,10 @@ public partial class P1aSelfTest : Node
         Check(Core.CurfewSystem.Instance == curfew && curfew.DormScore == GameConstants.DormScoreStart,
             "P2c 宿息分初始满分、Instance 就位");
 
-        // 玩家传送进宿舍门厅语义区（Area_Dorm1F_Hall → AreaRegistry.DormitoryHall）
+        // 玩家传送进宿舍门厅语义区（Area_Dorm1F_Hall → AreaRegistry.DormitoryHall；源仓几何贴墙内侧）
         Node3D walkPlayer = GetNode<FirstPersonController>("../Player");
         Vector3 playerBefore = walkPlayer.GlobalPosition;
-        walkPlayer.GlobalPosition = new Vector3(16, 1, -78);
+        walkPlayer.GlobalPosition = new Vector3(16, 1, -80.6f);
         await WaitP1b(0.3f); // Area3D 触发帧
         Check(AreaRegistry.Instance != null && AreaRegistry.Instance!.IsInsideDormitory(),
             "P2c 前置：玩家在宿舍门厅语义区内（AreaVolume 触发接管）");
@@ -3660,7 +3675,7 @@ public partial class P1aSelfTest : Node
 
         // 室内豁免：传送进宿舍门厅（非 Outside）→ 不结算且进度清零
         EventBus.Publish(new Core.Events.BatteryChangedEvent(70f, 65f, false));
-        walkPlayer.GlobalPosition = new Vector3(16, 1, -78);
+        walkPlayer.GlobalPosition = new Vector3(16, 1, -80.6f);
         await WaitP1b(0.3f);
         Check(AreaRegistry.Instance!.CurrentKind != Core.AreaKind.Outside,
             "P2d 前置：玩家已进宿舍门厅（非 Outside）");
@@ -4048,7 +4063,27 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentState == GameState.Paused && pauseUi.CursorReleased,
             "P2i-2 真实 Esc → Paused 且暂停面板解除光标捕获（CursorReleased=true）");
 
+        // 第三轮阻断回归夹具：真实 SaveSystem（临时根目录，不污染 user:// 真档）+
+        // 临时门口锚点（与当前玩家同位 → 半径判定通过），让「存入」走完整落盘链。
+        string modalSaveRoot = System.IO.Path.Combine(OS.GetUserDataDir(), "p2i-modal-save");
+        System.IO.Directory.CreateDirectory(modalSaveRoot);
+        var modalSave = new Core.SaveSystem { Name = "P2iModalSave" };
+        AddChild(modalSave);
+        modalSave.DebugSetRootDir(modalSaveRoot);
+
+        Node3D? priorDoor = null;
+        Core.SpawnAnchors.TryGet(Core.SpawnAnchors.DoorKey, out priorDoor);
+        if (priorDoor != null)
+            Core.SpawnAnchors.Unregister(Core.SpawnAnchors.DoorKey, priorDoor);
+        var fakeDoor = new Node3D { Name = "P2iFakeDoor" };
+        AddChild(fakeDoor);
+        Node3D? livePlayer = null;
+        Core.SpawnAnchors.TryGet(Core.SpawnAnchors.PlayerKey, out livePlayer);
+        fakeDoor.GlobalPosition = livePlayer?.GlobalPosition ?? Vector3.Zero;
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.DoorKey, fakeDoor);
+
         Button saveBtn = GetNode<Button>("PanelsCanvas/PausePanel/Box/SaveButton");
+
         PushMouseMove(saveBtn.GetGlobalRect().GetCenter());
         await WaitP1b(0.05f);
         Control? hovered = GetViewport().GuiGetHoveredControl();
@@ -4059,6 +4094,40 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.05f);
         Check(savePanelUi.IsOpen,
             "P2i-2 暂停态真实点击「保存」→ 存读档面板打开");
+
+        // —— P2i-2b 模态层命中（第三轮阻断回归）——
+        // 现象：Pause 的全屏 Box（含 STOP 的 Background）压在 SavePanel 之上，
+        // 存读档整体变暗且「存入/读取/关闭」三键全部点不动；只有 Esc（_Process 轮询）能退。
+        Control pauseHost = GetNode<Control>("PanelsCanvas/PausePanel");
+        Control saveHost = GetNode<Control>("PanelsCanvas/SavePanel");
+        Check(saveHost.GetIndex() > pauseHost.GetIndex(),
+            $"P2i-2b 面板 z 序：SavePanel({saveHost.GetIndex()}) 在 PausePanel({pauseHost.GetIndex()}) 之上");
+
+        Button slot0 = GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0");
+        PushMouseMove(slot0.GetGlobalRect().GetCenter());
+        await WaitP1b(0.05f);
+        Control? slotHovered = GetViewport().GuiGetHoveredControl();
+        Check(slotHovered != null && slotHovered.Name == "SaveButton_0",
+            $"P2i-2b 存读档悬停命中：GuiGetHoveredControl={slotHovered?.Name}（应 SaveButton_0，非 Pause 背景）");
+
+        Check(!modalSave.HasManualSave(1), "P2i-2b 前置：手动槽 1 为空");
+        ClickControl(slot0);
+        await WaitP1b(0.15f);
+        Check(modalSave.HasManualSave(1),
+            "P2i-2b 真实点击「存入」→ 手动槽 1 落盘（真实输入 → 真值变化）");
+        Label slotLabel = GetNode<Label>("PanelsCanvas/SavePanel/Box/SlotText_0");
+        Check(slotLabel.Text != "手动 1：空",
+            $"P2i-2b 槽位文案已刷新：{slotLabel.Text}");
+
+        ClickControl(GetNode<Button>("PanelsCanvas/SavePanel/Box/CloseButton"));
+        await WaitP1b(0.05f);
+        Check(!savePanelUi.IsOpen && game.CurrentState == GameState.Paused,
+            "P2i-2b 真实点击「关闭」→ 存读档收起、仍处于暂停");
+
+        // 重新打开，交回既有 Esc 护栏断言（证明重开路径同样可用）
+        ClickControl(saveBtn);
+        await WaitP1b(0.05f);
+        Check(savePanelUi.IsOpen, "P2i-2b 关闭后可再次打开存读档面板");
 
         await PushEscape();
         Check(game.CurrentState == GameState.Paused && !savePanelUi.IsOpen,
@@ -4087,6 +4156,14 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentState == GameState.Playing && !pauseUi.CursorReleased,
             "P2i-2 注入式 Esc 开暂停后点「继续游戏」→ Playing、光标重新捕获");
 
+        // —— P2i-2c 蹲伏（B1）：走真实键盘物理键路径（Input.IsPhysicalKeyPressed 沿）——
+        FirstPersonController runtimePlayer = GetNode<FirstPersonController>("../Player");
+        Check(!runtimePlayer.IsCrouching, "P2i-2c 蹲伏前置：站立");
+        await PushKey(Key.C);
+        Check(runtimePlayer.IsCrouching, "P2i-2c 真实 C 键 → 蹲伏（物理键沿，非 EmitSignal）");
+        await PushKey(Key.C);
+        Check(!runtimePlayer.IsCrouching, "P2i-2c 再按 C → 起身");
+
         ClickViewport(probe.GetGlobalRect().GetCenter());
         Check(probePressed == 1,
             "P2i 覆盖层全部关闭后：下层控件收到点击（无全屏宿主吞事件）");
@@ -4111,6 +4188,16 @@ public partial class P1aSelfTest : Node
         // —— 清理 ——
         EventBus.ClearAll();
         probe.QueueFree();
+        // —— 清理（模态回归夹具：恢复门口锚点、清临时存档目录）——
+        Core.SpawnAnchors.Unregister(Core.SpawnAnchors.DoorKey, fakeDoor);
+        if (priorDoor != null)
+            Core.SpawnAnchors.Register(Core.SpawnAnchors.DoorKey, priorDoor);
+        fakeDoor.QueueFree();
+        modalSave.QueueFree();
+        if (System.IO.Directory.Exists(modalSaveRoot))
+            System.IO.Directory.Delete(modalSaveRoot, true);
+        await WaitP1b(0.1f);
+
         debugTool.QueueFree();
         panels.QueueFree();
         hud.QueueFree();
@@ -4192,7 +4279,7 @@ public partial class P1aSelfTest : Node
     {
         // FindChildren 的 type 过滤只认引擎类名，C# 脚本类（NoticePanel）不命中——按路径取
         var panel = GetNodeOrNull<NoticePanel>("PanelsCanvas/NoticePanel/NoticePanelNode");
-        return panel != null ? panel.Modulate.A : -1f;
+        return panel != null ? panel.FadeAlpha : -1f;
     }
 
     /// <summary>
