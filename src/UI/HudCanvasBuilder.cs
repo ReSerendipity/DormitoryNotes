@@ -459,6 +459,61 @@ namespace DormitoryNotes.UI
             return panel;
         }
 
+        /// <summary>主菜单覆盖层（源仓 CreateMainMenuPanel 段逐值直译）：
+        /// 全屏 Box 1920×1080 黑 94%；标题 52pt 顶缘下 120、副标题 18pt 下 196；
+        /// 按钮×5 260×52 中心锚 y=80/12/-56/-124/-192；提示 14pt 底缘上 34；统一确认卡。
+        /// 面板层级按源仓建造序（Inventory→MainMenu→Pause→Save→Settings→Ending）由调用方
+        /// 的 AddChild 顺序承载（后建者画在上，读档/设置覆盖层压主菜单）。</summary>
+        public static MainMenuPanel BuildMainMenuPanel(CanvasLayer panels,
+            SavePanel savePanel, SettingsPanel settingsPanel, EndingPanel endingPanel)
+        {
+            var host = new Control { Name = "MainMenuPanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            panels.AddChild(host);
+
+            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.94f));
+
+            Label title = HudTheme.MakeLabel("Title", 52, HorizontalAlignment.Center);
+            HudTheme.PlaceTopCenter(title, 120f, 900f, 80f);
+            title.Text = "住校手记";
+            box.AddChild(title);
+
+            Label subtitle = HudTheme.MakeLabel("Subtitle", 18, HorizontalAlignment.Center);
+            HudTheme.PlaceTopCenter(subtitle, 196f, 900f, 32f);
+            subtitle.Text = "一个学期，一点一点渗进来的日常";
+            box.AddChild(subtitle);
+
+            Button newGame = PanelFactory.MakeCenteredButton(box, "NewGameButton", "新开局",
+                0f, 80f, 260f, 52f);
+            Button continueGame = PanelFactory.MakeCenteredButton(box, "ContinueButton", "继续",
+                0f, 12f, 260f, 52f);
+            Button loadGame = PanelFactory.MakeCenteredButton(box, "LoadButton", "读档",
+                0f, -56f, 260f, 52f);
+            Button settings = PanelFactory.MakeCenteredButton(box, "SettingsButton", "设置",
+                0f, -124f, 260f, 52f);
+            Button quit = PanelFactory.MakeCenteredButton(box, "QuitButton", "退出",
+                0f, -192f, 260f, 52f);
+
+            Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Center);
+            HudTheme.PlaceBottomCenter(hint, 34f, 600f, 24f);
+            hint.Text = "Esc 打开暂停菜单";
+            box.AddChild(hint);
+
+            // 二次确认（覆盖自动档/退出）：源仓 Confirm 同款，PanelFactory 统一实现
+            (Control confirmRoot, Label confirmText, Button yes, Button no) confirm =
+                PanelFactory.MakeConfirmCard(box);
+
+            var panel = new MainMenuPanel { Name = "MainMenuPanelNode" };
+            host.AddChild(panel);
+            panel.Bind(box, newGame, continueGame, loadGame, settings, quit,
+                savePanel, settingsPanel, endingPanel,
+                confirm.confirmRoot, confirm.confirmText, confirm.yes, confirm.no);
+
+            confirm.confirmRoot.Visible = false; // Bind 后补（源仓建造段尾同款）
+            box.Visible = false;
+            return panel;
+        }
+
         private static Control MakeBox(Control parent, string name, float width, float height, Color bg)
         {
             var box = new Control { Name = name };
