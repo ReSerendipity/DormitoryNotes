@@ -49,6 +49,7 @@ public partial class P1aSelfTest : Node
         await TestP1bPlayer();
         await TestP1cWorld();
         await TestP1dNpc();
+        TestP1eInventory();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -1810,5 +1811,228 @@ public partial class P1aSelfTest : Node
         _p1dDlgStarted.Clear(); _p1dDlgLine.Clear(); _p1dDlgChoices.Clear();
         _p1dDlgEnded.Clear(); _p1dMonsterSpotted.Clear(); _p1dMonsterContacted.Clear();
         _p1dNotices.Clear();
+    }
+
+    // ── P1e 背包（第 11 批）：源仓 EditMode 19 用例语义的 headless 承载
+    //    （Node 不进引擎外宿主的 P1a 铁律；纯类 ItemCatalog/ItemCarrier 已在 xUnit）。
+
+    private int _p1eNoticeCount;
+    private int _p1ePickedUpCount;
+    private int _p1eChangedCount;
+
+    private static Core.Data.ItemData P1eItem(string id, string name,
+        Core.Data.ItemUseEffect effect = Core.Data.ItemUseEffect.None, int maxStack = 5)
+    {
+        return new Core.Data.ItemData
+        {
+            ItemId = id,
+            DisplayName = name,
+            Description = "测试物品",
+            Effect = effect,
+            EffectAmount = 50f,
+            MaxStack = maxStack,
+        };
+    }
+
+    private void TestP1eInventory()
+    {
+        EventBus.ClearAll();
+        _p1eNoticeCount = 0;
+        _p1ePickedUpCount = 0;
+        _p1eChangedCount = 0;
+        EventBus.Subscribe<NoticeEvent>(_ => _p1eNoticeCount++);
+        EventBus.Subscribe<ItemPickedUpEvent>(_ => _p1ePickedUpCount++);
+        EventBus.Subscribe<InventoryChangedEvent>(_ => _p1eChangedCount++);
+
+        // 引擎内可安全构造 Node（P1a PressureManager 不挂树先例；无生命周期回调依赖，
+        // _Ready 不跑、_flashlight/_stats 保持 null——恰是 Use 拒绝路径的测试前提）
+        var inventory = new InventorySystem { Name = "P1eInventory" };
+        Check(inventory.Capacity == 6 && inventory.Slots.Count == 0,
+            "P1e 背包默认 6 格且空");
+
+        Check(!inventory.Add(null, 1) && _p1ePickedUpCount == 0 && _p1eChangedCount == 0,
+            "P1e Add null 物品拒收且不发事件");
+        Core.Data.ItemData battery = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        Check(!inventory.Add(battery, 0) && !inventory.Add(battery, -2)
+              && inventory.Slots.Count == 0,
+            "P1e Add 非正数量拒收");
+
+        Check(inventory.Add(battery, 3) && inventory.Slots.Count == 1
+              && inventory.Slots[0].Count == 3
+              && _p1ePickedUpCount == 1 && _p1eChangedCount == 1,
+            "P1e 堆叠内入包：单格 3 件+拾取/变更事件各一");
+        inventory.Free();
+
+        // 源仓 EditMode 同语义：新实例 Add(12)（不叠加前置状态）
+        var stacker = new InventorySystem();
+        Check(stacker.Add(battery, 12) && stacker.Slots.Count == 3
+              && stacker.Slots[0].Count == 5 && stacker.Slots[1].Count == 5
+              && stacker.Slots[2].Count == 2,
+            "P1e 超堆叠上限开新格（5+5+2）");
+        stacker.Free();
+
+        var fresh = new InventorySystem();
+        Core.Data.ItemData bat2 = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        fresh.Add(bat2, 3);
+        Check(fresh.Add(bat2, 4) && fresh.Slots.Count == 2
+              && fresh.Slots[0].Count == 5 && fresh.Slots[1].Count == 2,
+            "P1e 先补满已有堆叠再开新格（3+4 → 5+2）");
+
+        Core.Data.ItemData notebook = P1eItem("notebook", "笔记本", maxStack: 5);
+        fresh.Add(notebook, 2);
+        Check(fresh.Slots.Count == 3
+              && ReferenceEquals(fresh.Slots[0].Item, bat2)
+              && ReferenceEquals(fresh.Slots[2].Item, notebook),
+            "P1e 不同物品不混格");
+        fresh.Free();
+
+        // 满 6 格拒第 7 件（TD-0007 邻界）：6 种独占物占满 → 第 7 种拒收
+        var full = new InventorySystem();
+        var distinct = new System.Collections.Generic.List<Core.Data.ItemData>();
+        for (int i = 0; i < 7; i++)
+            distinct.Add(P1eItem("key_" + i, "物品" + i, maxStack: 1));
+        for (int i = 0; i < 6; i++)
+            Check(full.Add(distinct[i], 1), $"P1e 占位 {i} 入包");
+        _p1eNoticeCount = 0;
+        Check(!full.Add(distinct[6], 1) && _p1eNoticeCount == 1
+              && full.Slots.Count == 6,
+            "P1e 满包拒第 7 件且弹提示、不动已有格");
+        full.Free();
+
+        // 剩 1 空格：装得下全部才落格
+        var oneLeft = new InventorySystem();
+        for (int i = 0; i < 5; i++)
+            oneLeft.Add(P1eItem("fill_" + i, "占位" + i, maxStack: 1), 1);
+        Core.Data.ItemData bat3 = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        int noticesBeforeFit = _p1eNoticeCount;
+        Check(oneLeft.Add(bat3, 3) && oneLeft.Slots.Count == 6
+              && _p1eNoticeCount == noticesBeforeFit,
+            "P1e 剩一空格装得下全部：落格且无满包提示");
+        oneLeft.Free();
+
+        // TD-0007：剩 1 空格要 3 个独占物 → 整笔拒收
+        var reject = new InventorySystem();
+        for (int i = 0; i < 5; i++)
+            reject.Add(P1eItem("fill2_" + i, "占位" + i, maxStack: 1), 1);
+        Core.Data.ItemData chunk = P1eItem("chunk", "成堆物", maxStack: 1);
+        int noticesBeforeReject = _p1eNoticeCount;
+        Check(!reject.Add(chunk, 3) && reject.Slots.Count == 5
+              && _p1eNoticeCount - noticesBeforeReject == 1,
+            "P1e 装不下全部整笔拒收（TD-0007）：格位原样+一次提示");
+        reject.Free();
+
+        // 容量尽但堆叠差 1：6 格含 4/5 电池，Add 3 → 拒
+        var stackRoom = new InventorySystem();
+        Core.Data.ItemData bat4 = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        stackRoom.Add(bat4, 4);
+        for (int i = 0; i < 5; i++)
+            stackRoom.Add(P1eItem("fill3_" + i, "占位" + i, maxStack: 1), 1);
+        Check(!stackRoom.Add(bat4, 3) && stackRoom.Slots.Count == 6
+              && stackRoom.Slots[0].Count == 4,
+            "P1e 容量尽堆叠差一：整笔拒收不动堆叠（源仓旧 bug 回归口）");
+        stackRoom.Free();
+
+        // Use 拒绝路径三连
+        var rejectUse = new InventorySystem();
+        Core.Data.ItemData nb2 = P1eItem("notebook", "笔记本", maxStack: 5);
+        rejectUse.Add(nb2, 1);
+        Check(!rejectUse.Use(0) && rejectUse.Slots.Count == 1,
+            "P1e Use 无效果物品拒且不消耗");
+        Check(!rejectUse.Use(-1) && !rejectUse.Use(99) && !rejectUse.Use(0 - 1),
+            "P1e Use 越界拒");
+        var rejectBattery = new InventorySystem();
+        Core.Data.ItemData bat5 = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        rejectBattery.Add(bat5, 2);
+        Check(!rejectBattery.Use(0) && rejectBattery.Slots[0].Count == 2,
+            "P1e Use 电池无手电在场拒（不吞物品）");
+        rejectUse.Free();
+        rejectBattery.Free();
+
+        // Drop
+        var dropper = new InventorySystem();
+        Core.Data.ItemData bat6 = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 5);
+        dropper.Add(bat6, 3);
+        _p1eChangedCount = 0;
+        dropper.Drop(0);
+        Check(dropper.Slots.Count == 0 && _p1eChangedCount == 1,
+            "P1e Drop 整格移除且通知一次");
+        dropper.Add(bat6, 1);
+        _p1eChangedCount = 0;
+        dropper.Drop(-1);
+        dropper.Drop(5);
+        Check(dropper.Slots.Count == 1 && _p1eChangedCount == 0,
+            "P1e Drop 越界不动包不通知");
+        dropper.Free();
+
+        // QuickUseFirstUsable 无可用物
+        var quick = new InventorySystem();
+        quick.Add(nb2, 1);
+        quick.QuickUseFirstUsable();
+        Check(quick.Slots.Count == 1,
+            "P1e QuickUseFirstUsable 无可用物不动包");
+        quick.Free();
+
+        // IItemCarrier：跨格计数与整笔消耗
+        var carrier = new InventorySystem();
+        Core.Data.ItemData bat7 = P1eItem("battery", "电池", Core.Data.ItemUseEffect.Battery, 2);
+        carrier.Add(bat7, 2);
+        carrier.Add(bat7, 3);
+        Check(carrier.CountOf("battery") == 5 && carrier.CountOf("unknown") == 0
+              && carrier.CountOf("") == 0,
+            "P1e Carrier 跨格计数与未知 id 零值");
+        Check(carrier.Consume("battery", 4) && carrier.CountOf("battery") == 1,
+            "P1e Carrier 跨格整笔消耗");
+        Check(!carrier.Consume("battery", 2) && carrier.CountOf("battery") == 1,
+            "P1e Carrier 不足整笔失败一件不动");
+
+        // ItemCarrier 登记（真身链路；无挂树无 _Ready，手工 Current 赋值对齐接口语义）
+        ItemCarrier.Current = carrier;
+        try
+        {
+            Check(ItemCarrier.Count("battery") == 1 && !ItemCarrier.TryConsume("battery", 9),
+                "P1e ItemCarrier 登记处委托真身");
+        }
+        finally
+        {
+            ItemCarrier.Current = null;
+        }
+        carrier.Free();
+
+        // 存档往返（ADR-0004：只记稳定 id）。订阅在 _EnterTree——
+        // saver/restored 须挂树才走事件链（队列释放，同步断言窗口内订阅有效）
+        var catalog = new Core.Data.ItemCatalog();
+        catalog.Items.Add(battery);
+        catalog.Items.Add(notebook);
+        var saver = new InventorySystem { Name = "P1eSaver" };
+        saver.BindCatalog(catalog);
+        AddChild(saver); // 挂树：Instance=saver、ItemCarrier.Current=saver（末尾统一清理）
+        saver.Add(battery, 7);
+        saver.Add(notebook, 2);
+        var data = new SaveData();
+        EventBus.Publish(new CollectSaveEvent(data));
+        // 源仓口径：Items 逐格记账——电池 7 件跨两格 = battery×5 + battery×2 两笔，
+        // 加笔记本一笔共 3 笔（ItemSlotSaveData 是「格」不是「物」）
+        Check(data.Items.Count == 3 && data.Items[0].ItemId == "battery"
+              && data.Items[0].Count == 5
+              && data.Items[1].ItemId == "battery" && data.Items[1].Count == 2
+              && data.Items[2].ItemId == "notebook" && data.Items[2].Count == 2,
+            "P1e CollectSave 逐格只记稳定 id 与数量（3 笔）");
+
+        var restored = new InventorySystem { Name = "P1eRestored" };
+        restored.BindCatalog(catalog);
+        AddChild(restored); // 单例防御会 QueueFree 自身，但 _EnterTree 已完成订阅（同步断言窗口内有效）
+        _p1eChangedCount = 0;
+        EventBus.Publish(new ApplySaveEvent(data));
+        // 变更计数=2：saver 与 restored 都消费 ApplySaveEvent（源仓同语义——多个背包实例
+        // 各自还原、各自通知一次；生产场景单实例时为 1）
+        Check(restored.Slots.Count == 3 && restored.Slots[0].Count == 5
+              && restored.Slots[1].Count == 2 && restored.Slots[2].Count == 2
+              && _p1eChangedCount == 2,
+            "P1e ApplySave 还原堆叠（5+2+2）且每实例各报一次变更");
+
+        EventBus.ClearAll();
+        ItemCarrier.Current = null;
+        saver.QueueFree();
+        restored.QueueFree();
     }
 }
