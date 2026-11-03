@@ -2316,6 +2316,75 @@ public partial class P1aSelfTest : Node
         invPanel.QueueFree();
         await WaitP1b(0.05f);
 
+        // —— MainMenu 面板（第 17 批；主菜单覆盖层 + 继续可用性 + 统一确认卡）——
+        // settings/savePanel 复用本段早前实例（单例守卫：重建会自毁）；
+        // endingPanel 重建（Ending 段尾已清理）
+        UI.EndingPanel mmEnding = UI.HudCanvasBuilder.BuildEndingPanel(panels);
+        UI.MainMenuPanel mainMenu = UI.HudCanvasBuilder.BuildMainMenuPanel(panels,
+            savePanel, settings, mmEnding);
+        var mmBox = GetNode<Control>("PanelsCanvas/MainMenuPanel/Box");
+        Check(!mmBox.Visible && !mainMenu.IsOpen, "P1e 主菜单默认隐藏（当前 Playing）");
+        game.ChangeState(GameState.MainMenu);
+        Check(mmBox.Visible && mainMenu.IsOpen, "P1e 切 MainMenu：主菜单覆盖层显示");
+        Check(GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Title").Text == "住校手记"
+              && GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Subtitle").Text == "一个学期，一点一点渗进来的日常",
+            "P1e 主菜单标题/副标题文案直译");
+        // RefreshContinue 动态断言：磁盘自动档的真实存在与否两路都成立
+        bool expectContinue = mmEnding.HasReached
+                              || (SaveSystem.Instance != null && SaveSystem.Instance!.HasAutoSave);
+        Check(GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/ContinueButton").Disabled == !expectContinue,
+            "P1e 「继续」可用性 = 结局标记或磁盘自动档（RefreshContinue 真实链路）");
+        GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/LoadButton").EmitSignal(Button.SignalName.Pressed);
+        Check(GetNode<Control>("PanelsCanvas/SavePanel/Box").Visible && UI.SavePanel.Instance!.IsOpen,
+            "P1e 主菜单「读档」拉起 SavePanel 覆盖层");
+        UI.SavePanel.Instance!.Close();
+        GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/SettingsButton").EmitSignal(Button.SignalName.Pressed);
+        Check(GetNode<Control>("PanelsCanvas/SettingsPanel/Box").Visible,
+            "P1e 主菜单「设置」拉起 SettingsPanel 覆盖层");
+        settings.Close();
+        // 退出二次确认卡：弹出→取消收起（PanelFactory 统一实现）。
+        // editor feature 分支双路断言：本 headless 用编辑器二进制跑（HasFeature("editor")
+        // 恒 true，等价源仓 UNITY_EDITOR 的编辑器内语义）；构建版为退出文案
+        GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/QuitButton").EmitSignal(Button.SignalName.Pressed);
+        var mmConfirm = GetNode<Control>("PanelsCanvas/MainMenuPanel/Box/Confirm");
+        bool editorFeature = OS.HasFeature("editor");
+        Check(mmConfirm.Visible
+              && (editorFeature
+                  ? GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmText").Text.Contains("编辑器内不会真正退出")
+                  : GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmText").Text.Contains("确定退出游戏吗")),
+            "P1e 退出二次确认卡弹出+文案（editor/构建两分支文案直译）");
+        GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmNoButton").EmitSignal(Button.SignalName.Pressed);
+        Check(!mmConfirm.Visible && mmBox.Visible && game.CurrentState == GameState.MainMenu,
+            "P1e 取消退出：确认卡收起+停留主菜单");
+        if (editorFeature)
+        {
+            // editor 分支 Yes：如实告知+停留主菜单（NoticeEvent），不真退出进程
+            GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/QuitButton").EmitSignal(Button.SignalName.Pressed);
+            GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmYesButton").EmitSignal(Button.SignalName.Pressed);
+            Check(mmBox.Visible && game.CurrentState == GameState.MainMenu,
+                "P1e 编辑器内退出已取消：发通知停留主菜单（不中断 headless 自检）");
+        }
+        // 新开局：有自动档先确认再开局；无自动档直接开局（两路都断言）
+        if (SaveSystem.Instance != null && SaveSystem.Instance!.HasAutoSave)
+        {
+            GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/NewGameButton").EmitSignal(Button.SignalName.Pressed);
+            Check(mmConfirm.Visible
+                  && GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmText").Text.Contains("已有自动存档"),
+                "P1e 有自动档：新开局走覆盖确认卡");
+            GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmYesButton").EmitSignal(Button.SignalName.Pressed);
+            Check(!mmBox.Visible && game.CurrentState == GameState.Playing,
+                "P1e 确认后新开局：清结局标记+进 Playing");
+        }
+        else
+        {
+            GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/NewGameButton").EmitSignal(Button.SignalName.Pressed);
+            Check(!mmBox.Visible && game.CurrentState == GameState.Playing,
+                "P1e 无自动档：直接新开局进 Playing");
+        }
+        mmEnding.QueueFree();
+        mainMenu.QueueFree();
+        await WaitP1b(0.05f);
+
         // —— 清理 ——
         dialogue.QueueFree();
         settings.QueueFree();
