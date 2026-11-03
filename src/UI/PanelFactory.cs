@@ -53,8 +53,6 @@ namespace DormitoryNotes.UI
             ApplyColorTint(button, 0.14f);
             button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
             button.AddThemeFontSizeOverride("font_size", 20);
-            button.AddThemeColorOverride("font_color", HudTheme.TextColor);
-            button.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.55f, 0.55f, 1f));
 
             parent.AddChild(button);
             return button;
@@ -84,8 +82,6 @@ namespace DormitoryNotes.UI
             ApplyColorTint(button, 0.12f);
             button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
             button.AddThemeFontSizeOverride("font_size", 20);
-            button.AddThemeColorOverride("font_color", HudTheme.TextColor);
-            button.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.55f, 0.55f, 1f));
 
             parent.AddChild(button);
             return button;
@@ -185,6 +181,24 @@ namespace DormitoryNotes.UI
             button.AddThemeStyleboxOverride("hover", state.Highlight);
             button.AddThemeStyleboxOverride("pressed", state.Pressed);
             button.AddThemeStyleboxOverride("disabled", state.Disabled);
+
+            // 源仓 ColorTint 只染 targetGraphic（Image 底色），文字与描边不参与任何一态。
+            // Godot Button 默认会在 hover/pressed/focus/disabled 换字体色（默认主题在 0.92→1.0
+            // 一档），于是同一按钮的「文本像素」悬停会变亮 ≈8.7%（整钮均摊 ≈2.3%）——
+            // 这正是第三轮 B5 里「菜单变亮、暂停变暗」方向相反的来源：停的是底色（-4% 乘法），
+            // 亮的是文字（与底色明暗无关，浅底深底都会亮）。六档全部钉回 TextColor。
+            foreach (string slot in new[]
+                     {
+                         "font_color", "font_hover_color", "font_pressed_color",
+                         "font_hover_pressed_color", "font_focus_color", "font_disabled_color",
+                     })
+            {
+                button.AddThemeColorOverride(slot, HudTheme.TextColor);
+            }
+
+            // 源仓 Button 四态无描边（selected 与 highlighted 同为 0.9607843，只靠底色表达）；
+            // Godot 的 focus 默认额外画一圈 outline，点击后常驻会再次把按钮量成「变亮」，故置空。
+            button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
 
             button.MouseEntered += () =>
             {
