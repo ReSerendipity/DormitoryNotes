@@ -545,6 +545,15 @@ namespace DormitoryNotes.Core.Events
         }
     }
 
+    /// <summary>
+    /// 强制触发下一条社交事件（M4·T6 实机走查用，DebugTool F10 发、SocialEventDirector 执行）。
+    /// 与 InfiniteStamina/AudioMute 同一族通道：Core 不引用 NPC 程序集，只能事件化。
+    /// Director 收到后绕过 TryPick 阈值与"一天至多一条"锁，按池内顺序循环直接 Settle 一条——
+    /// 让"事件池逐条验收"不必靠等随机触发；正常换日取样路径零改动。
+    /// Godot 注记（P2 场景接线·块 4，第 31 批）：随 SocialEventDirector 直迁补入。
+    /// </summary>
+    public readonly struct ForceSocialEventRequestedEvent { }
+
     // ──────────────────────────────────────────────
     // 任务事件（QuestManager，P1e 第 11 批直迁）
     // ──────────────────────────────────────────────

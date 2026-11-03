@@ -17,8 +17,9 @@ namespace DormitoryNotes.UI
     /// EndingFlowRules——存档方案 A「不进 SaveData」语义同源）；MonoBehaviour→Control；
     /// Awake 置 Instance → _Ready；Start 的 EnsureBaseline → Bind 尾（_Ready 早于 Bind，
     /// DialoguePanel/SettingsPanel 同款时序坑）；Cursor → Input.MouseMode（headless 跳过）。
-    /// 社交账本：SocialEventDirector 属后续批次（P2 候），Godot 侧暂缺——走源仓
-    /// 「Instance != null ? TriggeredCount : 0」的 null 回退分支取 0，账本接入后此处自动接上。
+    /// 社交账本：P2 场景接线·块 4（第 31 批）起接 SocialEventDirector.TriggeredCount——
+    /// 源仓「Instance != null ? TriggeredCount : 0」的 null 回退分支保留为 Director
+    /// 缺席兜底（OnExamRanked 内，自检各段不挂 Director 时取 0 同前）。
     /// </summary>
     public partial class EndingPanel : Control
     {
@@ -132,9 +133,12 @@ namespace DormitoryNotes.UI
                     _sanityMin = Mathf.Min(_sanityMin, gm.Sanity.Sanity);
             }
 
-            // ACCOUNTS-01：两本运行期账本——社交（SocialEventDirector 属后续批次，
-            // Godot 侧暂缺，走源仓 null 回退取 0）；翻墙取期末周（第 FinalWeek 周）日账。
-            int socialEventCount = 0;
+            // ACCOUNTS-01：两本运行期账本——社交（P2 场景接线·块 4 起接
+            // SocialEventDirector.TriggeredCount，Director 缺席走源仓 null 回退取 0）；
+            // 翻墙取期末周（第 FinalWeek 周）日账。
+            int socialEventCount = NPC.SocialEventDirector.Instance != null
+                ? NPC.SocialEventDirector.Instance.TriggeredCount
+                : 0;
             EndingRules.FinalWeekDayRange(out int firstDay, out int lastDay);
             int wallClimbCount = gm != null && gm.Violation != null
                 ? gm.Violation.CountClimbsInDays(firstDay, lastDay)

@@ -64,6 +64,7 @@ public partial class P1aSelfTest : Node
         TestP2ScenePlacement();
         await TestP2InventoryWiring();
         await TestP2ErrandWiring();
+        await TestP2SocialWiring();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3142,6 +3143,92 @@ public partial class P1aSelfTest : Node
               && Core.ErrandManager.Instance == null && Player.InventorySystem.Instance == null,
             "P2w 块 3 清理后各 Instance 置空");
         Check(Core.ItemCarrier.Current == null, "P2w 块 3 清理后 ItemCarrier 摘除");
+    }
+
+    /// <summary>
+    /// P2 场景接线·块 4（第 31 批）：SocialEventDirector 直迁接入 + 结局社交计数接线。
+    /// 前——事件池无人消费（日常插曲零触发）、EndingPanel 社交参与恒 0（null 回退）；
+    /// 后——强制触发按池序结算（信任/理智/压抑/通知走真数值真文案），
+    /// EndingPanel 判定依据的"社交参与"读 TriggeredCount 端到端可证。
+    /// </summary>
+    private async Task TestP2SocialWiring()
+    {
+        var spike = GetParent<CampusSpike>();
+        Core.Data.ContentLibrary? library = spike?.Library;
+        Check(library != null, "P2w 块 4 前置：场景库在位");
+        if (library == null)
+            return;
+
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+
+        var game = new GameManager { Name = "P2wGameManager" };
+        AddChild(game);
+        var pressure = new PressureManager { Name = "P2wPressure" };
+        AddChild(pressure);
+        var sanity = new SanityManager { Name = "P2wSanity" };
+        AddChild(sanity);
+        var dialogue = new NPC.DialogueSystem { Name = "P2wDialogue" };
+        AddChild(dialogue);
+        var director = new NPC.SocialEventDirector { Name = "P2wSocial" };
+        director.BindCatalog(library.SocialEventCatalog);
+        AddChild(director);
+
+        game.StartNewGame();
+        Check(NPC.SocialEventDirector.Instance == director && director.TriggeredCount == 0,
+            "P2w Director 就位且计数归零");
+
+        // 强制触发走池序：第一条 conflict_money（信任 -3/理智 -1/压抑 +3，真文案）
+        EventBus.Publish(new Core.Events.ForceSocialEventRequestedEvent());
+        Check(director.TriggeredCount == 1
+              && dialogue.GetTrust("roommate_a") == 20 - 3,
+            "P2w 强制触发结算 conflict_money：计数 1、周远信任 20-3=17（真数值）");
+        Check(_p2wNotices.Count == 1
+              && _p2wNotices[^1].Message == "周远试探着开口想跟你借钱，话到一半自己咽了回去——气氛僵了一下。",
+            "P2w 插曲通知（真文案，NoticeEvent）");
+        Check(Mathf.Abs(pressure.PressureValue - 3f) < 0.01f
+              && Mathf.Abs(sanity.Sanity - (100f - 1f)) < 0.01f,
+            "P2w 结算走 Core 通道：压抑 +3、理智 -1（GameManager 真数值）");
+
+        EventBus.Publish(new Core.Events.ForceSocialEventRequestedEvent());
+        Check(director.TriggeredCount == 2
+              && dialogue.GetTrust("roommate_a") == 20 - 3 - 4
+              && _p2wNotices[^1].Message == "为一点小事你俩拌了句嘴，谁也没让谁。宿舍安静得有点难熬。",
+            "P2w 池序循环：第二条 conflict_quarrel（信任 -4，真文案）");
+
+        // —— 结局社交计数端到端（EndingPanel 消费 TriggeredCount，不再是 0 回退）——
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+        var panels = GetNode<Godot.CanvasLayer>("PanelsCanvas");
+        UI.EndingPanel endingPanel = UI.HudCanvasBuilder.BuildEndingPanel(panels);
+        UI.EndingPanel.ClearEndingState();
+        EventBus.Publish(new Core.Events.PressureValueChangedEvent(10f, 55f));
+        EventBus.Publish(new Core.Events.SanityChangedEvent(100f, 88f, 100f));
+        EventBus.Publish(new Core.Events.ExamRankedEvent(200, (int)ExamKind.FinalExam, 5, 0));
+        var basisText = GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text;
+        Check(basisText.Contains("社交参与：2 次"),
+            "P2w 结局判定依据读 Director.TriggeredCount=2（不再是 null 回退 0）");
+        Check(basisText.Contains("压抑峰值：55") && basisText.Contains("理智谷值：88"),
+            "P2w 结局判定依据四项数值完整（峰值/谷值同时进档）");
+        UI.EndingPanel.ClearEndingState();
+        Check(!endingPanel.HasReached, "P2w 清理结局标记（不留给后续段/下一周目）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.ClearAll();
+        endingPanel.QueueFree();
+        panels.QueueFree();
+        hud.QueueFree();
+        director.QueueFree();
+        dialogue.QueueFree();
+        sanity.QueueFree();
+        pressure.QueueFree();
+        game.QueueFree();
+        _p2wNotices.Clear();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && NPC.SocialEventDirector.Instance == null
+              && NPC.DialogueSystem.Instance == null,
+            "P2w 块 4 清理后各 Instance 置空");
     }
 
     private float GetNoticePanelAlpha()
