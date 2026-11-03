@@ -244,11 +244,13 @@ public partial class CampusSpike : Node3D
             GeometryKit.Solid("GateConcrete", new Color("9a9a94")));
 
         // 教学楼（西）+ 食堂（东）+ 宿舍楼（东北）
-        Building(campus, "TeachingBuilding", new Vector3(24, 9, 12), new Vector3(-14, 0, -60),
+        // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
+        // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
+        BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 9, 12), new Vector3(-14, 0, -60),
             GeometryKit.Solid("BuildingTeaching", new Color("c3b7a3")));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.Solid("BuildingCanteen", new Color("a8b8c8")));
-        Building(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
+        BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
             GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")));
 
         // 主干道路灯 ×4（对应 Unity 仓 PropBuilder 路灯 + LampGlow 发光语义）
@@ -668,23 +670,27 @@ public partial class CampusSpike : Node3D
         campus.AddChild(dormZoneArea);
 
         // 宿舍楼门厅（AreaVolume A 期语义区）
+        // 源仓 InteriorKit.BuildDormHall：门厅贴楼内侧，进深 HallDepth=3.2m，宽=BW-2*WallThickness-0.2
+        // （P1f 场景摆放批误取了 (10,5,6) 居中于 (16,2.5,-78)，导致 z=-79 墙面外的 4m 仍判门厅）。
+        // 楼体 z∈[-91,-79]、x∈[6,26] → 门厅 z∈[-82.2,-79]、x∈[6.35,25.65]。
         var dormHallArea = new Area3D { Name = "Area_Dorm1F_Hall" };
-        dormHallArea.Position = new Vector3(16, 2.5f, -78);
+        dormHallArea.Position = new Vector3(16, 2.5f, -80.6f);
         dormHallArea.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(10, 5, 6) },
+            Shape = new BoxShape3D { Size = new Vector3(19.3f, 5, 3.2f) },
         });
         var dormHall = new World.AreaVolume { Name = "DormHallVolume" };
         dormHallArea.AddChild(dormHall);
         dormHall.Configure(Core.AreaKind.DormitoryHall, 0, "宿舍楼");
         campus.AddChild(dormHallArea);
 
-        // 教学楼门厅
+        // 教学楼门厅（同一 P1f 批的外扩取值，同步按源仓几何归位）
+        // 楼体 z∈[-66,-54]、x∈[-26,-2] → 门厅 z∈[-57.2,-54]、x∈[-25.65,-2.35]。
         var teachHallArea = new Area3D { Name = "Area_Teach1F_Hall" };
-        teachHallArea.Position = new Vector3(-14, 2.5f, -53);
+        teachHallArea.Position = new Vector3(-14, 2.5f, -55.6f);
         teachHallArea.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(10, 5, 6) },
+            Shape = new BoxShape3D { Size = new Vector3(23.3f, 5, 3.2f) },
         });
         var teachHall = new World.AreaVolume { Name = "TeachHallVolume" };
         teachHallArea.AddChild(teachHall);
@@ -763,6 +769,106 @@ public partial class CampusSpike : Node3D
         parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
             GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
         BuiltCount += 3;
+    }
+
+    /// <summary>
+    /// 带正面门洞的楼体（源仓 InteriorKit）：1.2×2.4 门洞 + 贴墙内侧 3.2m 门厅过渡，
+    /// 门厅尽头是一道内隔墙（spike 无室内，隔墙让门厅成为一个真实的 3.2m 过渡空间）。
+    /// 视觉与碰撞用同一组三角面：单个 MeshInstance3D + 单个 ConcavePolygonShape3D，
+    /// 节点数与 BuiltCount 口径均与 Building() 相同（+3），不改变 SPIKE_PASS built=53。
+    /// 双面渲染（CullMode=Disabled）让门厅内壁可见——这也是源仓内壁可见的同一观感来源。
+    /// </summary>
+    private void BuildingWithDoor(Node3D parent, string name, Vector3 size, Vector3 basePos,
+        StandardMaterial3D mat, float hallDepth = 3.2f)
+    {
+        Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
+        float x0 = center.X - size.X / 2f, x1 = center.X + size.X / 2f;
+        float zBack = center.Z - size.Z / 2f, zFront = center.Z + size.Z / 2f;
+        float y0 = basePos.Y, y1 = basePos.Y + size.Y;
+        const float wall = 0.3f;
+        const float doorHalf = 0.6f;   // 源仓 DoorWidth 1.2
+        const float doorHeight = 2.4f; // 源仓 DoorHeight 2.4
+
+        var tris = new List<Vector3>();
+        var normals = new List<Vector3>();
+
+        // 正面墙（南侧，zFront 向内 wall 厚）：门洞左右两段 + 门楣
+        AddBoxTris(tris, normals,
+            new Vector3(x0, y0, zFront - wall), new Vector3(center.X - doorHalf, y1, zFront));
+        AddBoxTris(tris, normals,
+            new Vector3(center.X + doorHalf, y0, zFront - wall), new Vector3(x1, y1, zFront));
+        AddBoxTris(tris, normals,
+            new Vector3(center.X - doorHalf, doorHeight, zFront - wall),
+            new Vector3(center.X + doorHalf, y1, zFront));
+
+        // 侧墙 / 后墙 / 顶板
+        AddBoxTris(tris, normals, new Vector3(x0, y0, zBack), new Vector3(x0 + wall, y1, zFront));
+        AddBoxTris(tris, normals, new Vector3(x1 - wall, y0, zBack), new Vector3(x1, y1, zFront));
+        AddBoxTris(tris, normals, new Vector3(x0, y0, zBack), new Vector3(x1, y1, zBack + wall));
+        AddBoxTris(tris, normals, new Vector3(x0, y1 - wall, zBack), new Vector3(x1, y1, zFront));
+
+        // 门厅尽头内隔墙（与 AreaVolume 的 3.2m 进深严格对齐）
+        AddBoxTris(tris, normals,
+            new Vector3(x0, y0, zFront - hallDepth - wall),
+            new Vector3(x1, y1, zFront - hallDepth));
+
+        var shellMat = (StandardMaterial3D)mat.Duplicate();
+        shellMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < tris.Count; i++)
+        {
+            st.SetNormal(normals[i]);
+            st.AddVertex(tris[i]);
+        }
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = name,
+            Mesh = st.Commit(),
+            MaterialOverride = shellMat,
+        });
+
+        var body = new StaticBody3D { Name = name + "_Collider" };
+        body.AddChild(new CollisionShape3D
+        {
+            // Godot 4 C# 把 PackedVector3Array 暴露为 Vector3[]；三角面顺序即碰撞面
+            Shape = new ConcavePolygonShape3D { Data = tris.ToArray() },
+        });
+        parent.AddChild(body);
+
+        Vector3 trimSize = size + new Vector3(0.4f, 0.5f, 0.4f);
+        Vector3 trimPos = center + new Vector3(0, size.Y / 2f, 0);
+        parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
+            GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
+        BuiltCount += 3;
+    }
+
+    /// <summary>把轴对齐盒的 6 个面写成三角形（外法线），供门洞楼体的视觉/碰撞共用。</summary>
+    private static void AddBoxTris(List<Vector3> tris, List<Vector3> normals, Vector3 min, Vector3 max)
+    {
+        void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 n)
+        {
+            tris.Add(p0); tris.Add(p1); tris.Add(p2);
+            tris.Add(p0); tris.Add(p2); tris.Add(p3);
+            for (int i = 0; i < 6; i++)
+                normals.Add(n);
+        }
+
+        // +X / -X
+        Quad(new Vector3(max.X, min.Y, min.Z), new Vector3(max.X, min.Y, max.Z),
+             new Vector3(max.X, max.Y, max.Z), new Vector3(max.X, max.Y, min.Z), Vector3.Right);
+        Quad(new Vector3(min.X, min.Y, min.Z), new Vector3(min.X, max.Y, min.Z),
+             new Vector3(min.X, max.Y, max.Z), new Vector3(min.X, min.Y, max.Z), Vector3.Left);
+        // +Y / -Y
+        Quad(new Vector3(min.X, max.Y, min.Z), new Vector3(max.X, max.Y, min.Z),
+             new Vector3(max.X, max.Y, max.Z), new Vector3(min.X, max.Y, max.Z), Vector3.Up);
+        Quad(new Vector3(min.X, min.Y, min.Z), new Vector3(min.X, min.Y, max.Z),
+             new Vector3(max.X, min.Y, max.Z), new Vector3(max.X, min.Y, min.Z), Vector3.Down);
+        // +Z / -Z
+        Quad(new Vector3(min.X, min.Y, max.Z), new Vector3(min.X, max.Y, max.Z),
+             new Vector3(max.X, max.Y, max.Z), new Vector3(max.X, min.Y, max.Z), Vector3.Back);
+        Quad(new Vector3(min.X, min.Y, min.Z), new Vector3(max.X, min.Y, min.Z),
+             new Vector3(max.X, max.Y, min.Z), new Vector3(min.X, max.Y, min.Z), Vector3.Forward);
     }
 
     private void Lamp(Node3D parent, string name, Vector3 basePos)
