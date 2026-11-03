@@ -1,0 +1,405 @@
+using System.Collections.Generic;
+using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.Quest
+{
+    /// <summary>
+    /// 任务管理器。按时段自动派发日程任务，追踪目标距离并判定完成。
+    /// 通过 EventBus 通知 UI，不直接引用 UI 程序集。
+    ///
+    /// Godot 迁移注记（P1e 第 11 批）：MonoBehaviour→Node；[SerializeField] Transform
+    /// 四目标点 → [Export] Node3D?（场景搭建批接线，未接线的任务按源仓语义跳过）；
+    /// Update→_Process；Time.deltaTime→delta；Transform→Node3D（ErrandChangedEvent
+    /// 已于 P1d 收口为 Node3D?）。目标点距离用 GlobalPosition（生产场景根级摆放）。
+    /// </summary>
+    public partial class QuestManager : Node
+    {
+        [ExportGroup("任务目标点（场景搭建批接线）")]
+        [Export] private Node3D? _classroomDoor;
+        [Export] private Node3D? _trackCenter;
+        [Export] private Node3D? _dormitoryDoor;
+        [Export] private Node3D? _canteenDoor;
+
+        [ExportGroup("判定半径")]
+        [Export] private float _reachRadius = 2.5f;
+        [Export] private float _exerciseRadius = 8f;
+
+        /// <summary>距离事件的发布间隔（秒），避免每帧刷新 UI 文本。</summary>
+        [Export] private float _progressInterval = 0.25f;
+
+        private sealed class QuestDef
+        {
+            public string Title = "";
+            public string Description = "";
+            public string TargetName = "";
+            public Node3D? Target;
+            public float Radius;
+            // 周末覆写用：限定该任务只在指定星期+时段派发；通用表条目不使用这两个字段
+            public TimePeriod Period;
+            public Weekday? Weekday;
+            /// <summary>
+            /// 走到目标点即判完成。日程任务为 true；跑腿为 false——
+            /// 跑腿要在人前把物品交出去（对话里的交付选项），走到跟前不算办事。
+            /// </summary>
+            public bool AutoCompleteOnReach = true;
+        }
+
+        private readonly Dictionary<TimePeriod, QuestDef> _questsByPeriod = new();
+        // 周末专属任务（F-0005 周结构）：按（星期,时段）命中，优先于通用表
+        private readonly List<QuestDef> _weekendQuests = new();
+        private QuestDef? _active;
+
+        /// <summary>
+        /// 跑腿覆盖项（F-0011）。任务槽只有一个，跑腿在生效期间优先显示，
+        /// 时段任务退到幕后照常计时；跑腿一撤就把它重新端出来。
+        /// 由 ErrandManager 经 ErrandChangedEvent 驱动，本类仍是唯一的任务显示发布者。
+        /// </summary>
+        private QuestDef? _errand;
+
+        /// <summary>
+        /// 假任务（F-0009）：由 DelusionSystem（候后续批）请求、本类裁决显示——
+        /// 优先级排跑腿之后、时段任务之前（任务槽一次只亮一条，臆想就是要骗过
+        /// "看任务单"这个动作）。理智回升/到期/被时段任务顶下台都由本类收口，
+        /// DelusionSystem 不留显示残骸。
+        /// </summary>
+        private QuestDef? _fake;
+
+        private float _progressTimer;
+        private Node3D? _player;
+
+        public bool HasActiveQuest => _active != null;
+
+        /// <summary>当前 HUD 实际显示的那一条（跑腿 > 假任务 > 时段任务）。</summary>
+        private QuestDef? Displayed
+        {
+            get
+            {
+                if (_errand != null)
+                    return _errand;
+                if (_fake != null)
+                    return _fake;
+                return _active;
+            }
+        }
+
+        public override void _Ready()
+        {
+            BuildQuestTable();
+
+            // 进入场景时可能已处于某个时段，立即派发对应任务
+            if (GameManager.Instance != null && GameManager.Instance.Time != null)
+            {
+                TimePeriod current = GameManager.Instance.Time.CurrentPeriod;
+                StartQuestForPeriod(current);
+            }
+        }
+
+        public override void _EnterTree()
+        {
+            EventBus.Subscribe<TimePeriodChangedEvent>(OnPeriodChanged);
+            EventBus.Subscribe<ErrandChangedEvent>(OnErrandChanged);
+            EventBus.Subscribe<FakeQuestRequestedEvent>(OnFakeQuestRequested);
+            EventBus.Subscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<TimePeriodChangedEvent>(OnPeriodChanged);
+            EventBus.Unsubscribe<ErrandChangedEvent>(OnErrandChanged);
+            EventBus.Unsubscribe<FakeQuestRequestedEvent>(OnFakeQuestRequested);
+            EventBus.Unsubscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
+        }
+
+        private void BuildQuestTable()
+        {
+            _questsByPeriod.Clear();
+            _weekendQuests.Clear();
+
+            AddQuest(TimePeriod.Dawn, "任务目标", "起床洗漱，赶去早操 (0/1)",
+                "宿舍", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.MorningExercise, "早操任务", "跟随班级方阵跑步",
+                "操场跑道", _trackCenter, _exerciseRadius);
+            AddQuest(TimePeriod.MorningStudy, "任务目标", "赶在早自习前到达教室 (0/1)",
+                "教学楼入口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.Breakfast, "任务目标", "前往食堂吃早餐 (0/1)",
+                "食堂入口", _canteenDoor, _reachRadius);
+            AddQuest(TimePeriod.Lunch, "任务目标", "前往食堂吃午餐 (0/1)",
+                "食堂入口", _canteenDoor, _reachRadius);
+            AddQuest(TimePeriod.NoonBreak, "任务目标", "回宿舍午休 (0/1)",
+                "宿舍入口", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.MorningClass, "上午课程", "前往教室上课 (0/1)",
+                "教学楼入口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.AfternoonClass, "下午课程", "前往教室上课 (0/1)",
+                "教学楼入口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.EveningStudy, "任务目标", "晚自习前往教室 (0/1)",
+                "教学楼入口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.DormitoryDuty, "任务目标", "回宿舍：洗澡、洗漱、洗衣服 (0/1)",
+                "宿舍入口", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.DormStudy, "任务目标", "宿舍自习，23:30 熄灯前上床 (0/1)",
+                "宿舍门", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.LightsOut, "任务目标", "熄灯就寝 (0/1)",
+                "宿舍床位", _dormitoryDoor, _reachRadius);
+
+            // 周六全天照常课程，下午课程时段的任务标注为周测（F-0005 AC：周六含周测类任务）
+            AddWeekendQuest(Weekday.Saturday, TimePeriod.AfternoonClass, "周测",
+                "前往教室参加周测 (0/1)", "教学楼入口", _classroomDoor, _reachRadius);
+
+            // 周日下午为半休日（时段映射为自由活动）：不派课程类任务，改派自由探索目标
+            AddWeekendQuest(Weekday.Sunday, TimePeriod.FreeTime, "周末自由",
+                "周末下午自由活动：去操场转转 (0/1)", "操场跑道", _trackCenter, _exerciseRadius);
+        }
+
+        private void AddQuest(TimePeriod period, string title, string description,
+            string targetName, Node3D? target, float radius)
+        {
+            if (target == null)
+            {
+                GD.Print($"[Quest] 时段 {period} 的任务未配置目标点，已跳过");
+                return;
+            }
+
+            _questsByPeriod[period] = new QuestDef
+            {
+                Title = title,
+                Description = description,
+                TargetName = targetName,
+                Target = target,
+                Radius = radius
+            };
+        }
+
+        private void AddWeekendQuest(Weekday weekday, TimePeriod period, string title,
+            string description, string targetName, Node3D? target, float radius)
+        {
+            if (target == null)
+            {
+                GD.Print($"[Quest] 周末任务 {weekday} {period} 的目标点未配置，已跳过");
+                return;
+            }
+
+            _weekendQuests.Add(new QuestDef
+            {
+                Title = title,
+                Description = description,
+                TargetName = targetName,
+                Target = target,
+                Radius = radius,
+                Period = period,
+                Weekday = weekday
+            });
+        }
+
+        /// <summary>
+        /// 假任务上台（F-0009）。跑腿占槽时直接无视——玩家正看着真目标，
+        /// 此时塞一条假任务反而暴露系统；等下一轮触发就是。
+        /// </summary>
+        private void OnFakeQuestRequested(FakeQuestRequestedEvent e)
+        {
+            if (_errand != null)
+                return;
+
+            _fake = new QuestDef
+            {
+                Title = e.Title,
+                Description = e.Description,
+                TargetName = "???",
+                Target = null,          // 假任务没有真目标：_Process 的 Target 空跳守卫已覆盖
+                Radius = 0f,
+                AutoCompleteOnReach = false,
+            };
+            EventBus.Publish(new QuestStartedEvent(e.Title, e.Description, "???", isFake: true));
+        }
+
+        private void OnFakeQuestFinished(FakeQuestFinishedEvent e)
+        {
+            if (_fake == null)
+                return;
+
+            _fake = null;
+
+            if (_errand != null)
+                return; // 显示权在跑腿手里，等跑腿自己归还
+
+            if (_active != null)
+            {
+                _progressTimer = 0f;
+                EventBus.Publish(new QuestStartedEvent(_active.Title, _active.Description,
+                    _active.TargetName, isFake: false));
+            }
+            else
+            {
+                EventBus.Publish(new QuestClearedEvent(completed: false));
+            }
+        }
+
+        public override void _Process(double delta)
+        {
+            QuestDef? shown = Displayed;
+
+            if (shown == null || !IsPlaying())
+                return;
+
+            // 跑腿的锚点是运行期登记的，可能查不到（NPC 未生成/取物点没建）；
+            // 这时只显示文字，不发距离——指不到地方的箭头比没有箭头更坏
+            if (shown.Target == null)
+                return;
+
+            Node3D? player = ResolvePlayer();
+            if (player == null)
+                return;
+
+            _progressTimer += (float)delta;
+            if (_progressTimer < _progressInterval)
+                return;
+            _progressTimer = 0f;
+
+            float distance = player.GlobalPosition.DistanceTo(shown.Target.GlobalPosition);
+            bool withinDisplay = distance <= GameConstants.QuestDisplayRange;
+            EventBus.Publish(new QuestProgressedEvent(shown.TargetName, distance, withinDisplay));
+
+            if (shown.AutoCompleteOnReach && shown.Radius > 0f && distance <= shown.Radius)
+                CompleteQuest();
+        }
+
+        private static bool IsPlaying()
+        {
+            return GameManager.Instance != null &&
+                   GameManager.Instance.CurrentState == GameState.Playing;
+        }
+
+        private Node3D? ResolvePlayer()
+        {
+            _player ??= SpawnAnchors.ResolvePlayerTransform();
+            return _player;
+        }
+
+        private void OnPeriodChanged(TimePeriodChangedEvent e)
+        {
+            // 跑腿/假任务占着任务槽时，时段任务的切换只改内部状态、不抢显示，
+            // 否则"当前目标"会在玩家眼皮底下被日程任务顶掉
+            bool silent = _errand != null || _fake != null;
+
+            ClearActiveQuest(completed: false, silent: silent);
+            StartQuestForPeriod(e.NewPeriod, silent: silent);
+        }
+
+        /// <summary>
+        /// 跑腿占用/归还任务槽（F-0011）。ErrandManager 只发意图，显示规则集中在这里。
+        /// </summary>
+        private void OnErrandChanged(ErrandChangedEvent e)
+        {
+            if (e.Active)
+            {
+                _errand = new QuestDef
+                {
+                    Title = e.Title,
+                    Description = e.Description,
+                    TargetName = e.Title,
+                    Target = e.Target,
+                    Radius = 0f,
+                    AutoCompleteOnReach = false
+                };
+                _progressTimer = 0f;
+                EventBus.Publish(new QuestStartedEvent(e.Title, e.Description, e.Title, isFake: false));
+                return;
+            }
+
+            _errand = null;
+
+            if (_fake != null)
+            {
+                // 假任务还没到期就先端回去——玩家眼中的"当前目标"没变，一切如常
+                EventBus.Publish(new QuestStartedEvent(_fake.Title, _fake.Description,
+                    _fake.TargetName, isFake: true));
+                return;
+            }
+
+            if (_active != null)
+            {
+                _progressTimer = 0f;
+                EventBus.Publish(new QuestStartedEvent(_active.Title, _active.Description,
+                    _active.TargetName, isFake: false));
+            }
+            else
+            {
+                EventBus.Publish(new QuestClearedEvent(completed: false));
+            }
+        }
+
+        private void StartQuestForPeriod(TimePeriod period, bool silent = false)
+        {
+            QuestDef? def = FindQuestDef(period);
+            if (def == null)
+                return;
+
+            _active = def;
+            _progressTimer = 0f;
+
+            if (!silent)
+                EventBus.Publish(new QuestStartedEvent(def.Title, def.Description, def.TargetName, isFake: false));
+        }
+
+        /// <summary>
+        /// 选取该时段应派发的任务：先按（星期,时段）查周末覆写表，未命中回退通用表。
+        /// </summary>
+        private QuestDef? FindQuestDef(TimePeriod period)
+        {
+            GameManager? gm = GameManager.Instance;
+            Weekday weekday = gm != null ? gm.CurrentWeekday : Weekday.Monday;
+
+            for (int i = 0; i < _weekendQuests.Count; i++)
+            {
+                QuestDef def = _weekendQuests[i];
+                if (def.Weekday == weekday && def.Period == period)
+                    return def;
+            }
+
+            return _questsByPeriod.TryGetValue(period, out QuestDef? baseDef) ? baseDef : null;
+        }
+
+        private void CompleteQuest()
+        {
+            if (_active == null)
+                return;
+
+            string title = _active.Title;
+            ClearActiveQuest(completed: true, silent: _errand != null);
+            EventBus.Publish(new QuestCompletedEvent(title));
+            GameManager.Instance?.Sanity?.Restore(5f, "完成任务");
+        }
+
+        private void ClearActiveQuest(bool completed, bool silent = false)
+        {
+            if (_active == null)
+                return;
+
+            _active = null;
+
+            if (!silent)
+                EventBus.Publish(new QuestClearedEvent(completed));
+        }
+
+        /// <summary>
+        /// 由外部（如剧情脚本）强制派发任务。目标为空时按位置判定。
+        /// </summary>
+        public void ForceQuest(string title, string description, string targetName,
+            Node3D? target, float radius)
+        {
+            if (target == null)
+                return;
+
+            ClearActiveQuest(completed: false);
+            _active = new QuestDef
+            {
+                Title = title,
+                Description = description,
+                TargetName = targetName,
+                Target = target,
+                Radius = radius
+            };
+            EventBus.Publish(new QuestStartedEvent(title, description, targetName, isFake: false));
+        }
+    }
+}

@@ -544,6 +544,111 @@ namespace DormitoryNotes.Core.Events
             TrustReward = trustReward;
         }
     }
+
+    // ──────────────────────────────────────────────
+    // 任务事件（QuestManager，P1e 第 11 批直迁）
+    // ──────────────────────────────────────────────
+
+    public readonly struct QuestStartedEvent
+    {
+        public readonly string Title;
+        public readonly string Description;
+        public readonly string TargetName;
+        /// <summary>臆想产生的假任务：UI 短时显示后消失，不进入任务逻辑。</summary>
+        public readonly bool IsFake;
+        public QuestStartedEvent(string title, string description, string targetName, bool isFake)
+        {
+            Title = title;
+            Description = description;
+            TargetName = targetName;
+            IsFake = isFake;
+        }
+    }
+
+    public readonly struct QuestProgressedEvent
+    {
+        public readonly string TargetName;
+        public readonly float Distance;
+        public readonly bool WithinDisplayRange;
+        public QuestProgressedEvent(string targetName, float distance, bool withinDisplayRange)
+        {
+            TargetName = targetName;
+            Distance = distance;
+            WithinDisplayRange = withinDisplayRange;
+        }
+    }
+
+    public readonly struct QuestCompletedEvent
+    {
+        public readonly string Title;
+        public QuestCompletedEvent(string title) => Title = title;
+    }
+
+    public readonly struct QuestClearedEvent
+    {
+        public readonly bool Completed;
+        public QuestClearedEvent(bool completed) => Completed = completed;
+    }
+
+    // ──────────────────────────────────────────────
+    // 背包事件（InventorySystem，P1e 第 11 批直迁）
+    // ──────────────────────────────────────────────
+
+    public readonly struct ItemPickedUpEvent
+    {
+        public readonly string DisplayName;
+        public readonly int Count;
+        public ItemPickedUpEvent(string displayName, int count)
+        {
+            DisplayName = displayName;
+            Count = count;
+        }
+    }
+
+    /// <summary>背包内容变化（增删/堆叠），面板据此重建格位。无字段。</summary>
+    public readonly struct InventoryChangedEvent
+    {
+    }
+
+    /// <summary>物品被使用成功。</summary>
+    public readonly struct ItemUsedEvent
+    {
+        public readonly string DisplayName;
+        public ItemUsedEvent(string displayName) => DisplayName = displayName;
+    }
+
+    // ──────────────────────────────────────────────
+    // 臆想假任务事件（F-0009，发布端 DelusionSystem 候后续批；契约先落）
+    // ──────────────────────────────────────────────
+
+    public readonly struct FakeQuestRequestedEvent
+    {
+        public readonly string Title;
+        public readonly string Description;
+
+        public FakeQuestRequestedEvent(string title, string description)
+        {
+            Title = title;
+            Description = description;
+        }
+    }
+
+    /// <summary>假任务撤下（到期/档位回升/理智恢复）。没有假任务在显示时是空操作。</summary>
+    public readonly struct FakeQuestFinishedEvent { }
+
+    // ──────────────────────────────────────────────
+    // 音频事件（静音开关，SettingsPanel 消费；发布端 AudioManager 候音频批）
+    // ──────────────────────────────────────────────
+
+    public readonly struct AudioMuteToggledEvent
+    {
+        public readonly bool Muted;
+
+        public AudioMuteToggledEvent(bool muted)
+        {
+            Muted = muted;
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -557,5 +662,8 @@ namespace DormitoryNotes.Core.Events
 // （World 层依赖闭包，逐字直迁自源仓对应段落）。
 // P1d 第 10 批（2026-11-03）：对话四事件/黑影两事件/跑腿两事件——其中
 // ErrandChangedEvent 的 Transform 已收口为 Node3D?（源仓含 Transform 的事件自此清零）。
-// 其余事件（任务/臆想等）随所属系统落地批次补入。
+// P1e 第 11 批（2026-11-03）：任务四件/背包三件/臆想假任务两件/静音一件，共 10 事件
+// （UI 依赖闭包；发布端 DelusionSystem/AudioManager 候各自批次，契约先落——
+//  P1d ErrandChangedEvent 先例）。
+// 其余事件随所属系统落地批次补入。
 // ─────────────────────────────────────────────────────────────────────────────
