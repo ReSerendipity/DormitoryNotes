@@ -83,9 +83,9 @@ namespace DormitoryNotes.UI
 
             // 源仓 Start 的「启动即 MainMenu 时补一次初始展示」直译（建造期等价）
             if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.MainMenu)
-                Show();
+                ShowPanel();
             else
-                Hide();
+                HidePanel();
         }
 
         public override void _ExitTree()
@@ -97,9 +97,9 @@ namespace DormitoryNotes.UI
         private void OnGameStateChanged(GameStateChangedEvent e)
         {
             if (e.NewState == GameState.MainMenu)
-                Show();
+                ShowPanel();
             else
-                Hide();
+                HidePanel();
         }
 
         private void OnSaveCompleted(SaveCompletedEvent e)
@@ -109,7 +109,9 @@ namespace DormitoryNotes.UI
                 RefreshContinue();
         }
 
-        private void Show()
+        // 名字走 ShowPanel/HidePanel（QuestPanel.HidePanel 先例）：源仓 Show/Hide 与
+        // Godot CanvasItem 内建重名（CS0108 遮蔽），改名保住显式控制
+        private void ShowPanel()
         {
             if (_panelRoot == null)
                 return;
@@ -122,7 +124,7 @@ namespace DormitoryNotes.UI
                 Input.MouseMode = Input.MouseModeEnum.Visible;
         }
 
-        private void Hide()
+        private void HidePanel()
         {
             if (_panelRoot != null)
                 _panelRoot.Visible = false;

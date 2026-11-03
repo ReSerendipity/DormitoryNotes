@@ -39,6 +39,11 @@ public partial class CampusSpike : Node3D
             // 默认路径零变化，spike 既有行为不动）
             AddChild(new P1eHudScreenshot());
         }
+        else if (P1fLightingScreenshot.IsRequested())
+        {
+            // P1f 第 20 批：昼夜光照渲染写回四时段实拍（--p1f-shot 门控，同款先例）
+            AddChild(new P1fLightingScreenshot());
+        }
 
         GD.Print($"SPIKE_BUILT nodes={BuiltCount}");
     }
@@ -109,6 +114,54 @@ public partial class CampusSpike : Node3D
             float x = (i % 2 == 0) ? -4 : 4;
             Lamp(campus, $"Lamp_{i:00}", new Vector3(x, 0, z));
         }
+
+        // P1f A 块：昼夜光照渲染写回的可见灯件（路灯点光/教学楼走廊灯/夜景窗光覆盖片）
+        BuildLightingProps(campus);
+    }
+
+    /// <summary>
+    /// P1f A 块灯件摆放（spike 场景生产登记，P1c 留的接线口径在此闭环）：
+    /// - 路灯点光：名含 Lamp 的灯头下挂 Light3D 名 "Light"——DayNightLighting
+    ///   路灯收集/夜间点亮/距离分层（M5·B3 A案-1）由此可辨
+    /// - 教学楼走廊灯：容器名含"教学楼"+子 Light3D 名 "Light"（走廊灯收集判据。
+    ///   spike 楼体节点名是英文 TeachingBuilding——场景侧以中文名容器适配，
+    ///   不改 DayNightLighting 的源仓判据）
+    /// - 夜景窗光覆盖片：MeshInstance3D 名前缀 WGlowT_/WGlowD_ 是分组凭证
+    ///   （E1 分档灭灯：教学楼 22:30 / 宿舍 23:30）。门卫室 WGlowG spike 未建
+    ///   门卫室建筑——不发明建筑，收集为空走源仓安静回退，候场景批补
+    /// </summary>
+    private void BuildLightingProps(Node3D campus)
+    {
+        // 教学楼走廊灯 ×2（楼体南面门两侧，守卫夜巡照明口径）
+        for (int i = 0; i < 2; i++)
+        {
+            var lamp = new Node3D { Name = $"教学楼_走廊灯_{i:00}" };
+            lamp.Position = new Vector3(-14 + (i == 0 ? -6 : 6), 4.5f, -53f);
+            var light = new OmniLight3D
+            {
+                Name = "Light",
+                LightColor = new Color("ffe9c8"),
+                OmniRange = 16f, // spike 场景自定照距（非 Unity 直译；观感候 P5 走查）
+                LightEnergy = 0f, // 昼夜开关与强度由 DayNightLighting 写回
+                ShadowEnabled = false,
+            };
+            lamp.AddChild(light);
+            campus.AddChild(lamp);
+            BuiltCount++;
+        }
+
+        // 教学楼南立面窗光 ×2（z=-54 面）
+        campus.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(2.4f, 1.4f, 0.12f),
+            new Vector3(-19, 5.5f, -53.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        campus.AddChild(GeometryKit.Box("WGlowT_1", new Vector3(2.4f, 1.4f, 0.12f),
+            new Vector3(-9, 5.5f, -53.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+
+        // 宿舍楼南立面窗光 ×2（z=-79 面）
+        campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(2f, 1.2f, 0.12f),
+            new Vector3(11, 6.5f, -78.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        campus.AddChild(GeometryKit.Box("WGlowD_1", new Vector3(2f, 1.2f, 0.12f),
+            new Vector3(21, 6.5f, -78.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        BuiltCount += 4;
     }
 
     private void Slab(Node3D parent, string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
@@ -143,9 +196,21 @@ public partial class CampusSpike : Node3D
     {
         parent.AddChild(GeometryKit.Cylinder(name + "_Post", 4.2f, 0.25f, basePos + new Vector3(0, 2.1f, 0),
             GeometryKit.Solid("LampPost", new Color("3c4048"))));
-        parent.AddChild(GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f), basePos + new Vector3(0, 4.35f, 0),
-            GeometryKit.Glow("LampGlow", new Color("ffd9a0"), 2.0f)));
-        BuiltCount += 2;
+        var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f), basePos + new Vector3(0, 4.35f, 0),
+            GeometryKit.Glow("LampGlow", new Color("ffd9a0"), 2.0f));
+        parent.AddChild(head);
+
+        // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）
+        var light = new OmniLight3D
+        {
+            Name = "Light",
+            LightColor = new Color("ffd9a0"), // 灯头发光同色（spike 场景自定件）
+            OmniRange = 14f,                   // spike 场景自定照距（非 Unity 直译；观感候 P5）
+            LightEnergy = 0f,                  // 昼夜开关与距离分层由 DayNightLighting 写回
+            ShadowEnabled = false,
+        };
+        head.AddChild(light);
+        BuiltCount += 3;
     }
 
     // —— 玩家 ——

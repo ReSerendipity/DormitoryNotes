@@ -52,6 +52,7 @@ public partial class P1aSelfTest : Node
         await TestP1dNpc();
         TestP1eInventory();
         await TestP1eHud();
+        await TestP1fLighting();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2436,6 +2437,142 @@ public partial class P1aSelfTest : Node
         game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "P1e HUD 段清理后 Instance 置空");
+    }
+
+    /// <summary>
+    /// P1f A 块：昼夜光照渲染写回（第 20 批）。环境呈现四路写回逐项断言——
+    /// 太阳角度/能量/色档、天空色分档（Background 纯色承载）与曝光倍率、
+    /// 雾密度合成（EnvironmentManager delta*2 平滑收敛）与环境光插值、
+    /// 路灯昼夜开关+距离分层、走廊灯分组、窗光分档灭灯。
+    /// 玩家取 spike 场景 Player（走点自检并行驱动，分层断言用传送+容差）。
+    /// </summary>
+    private async Task TestP1fLighting()
+    {
+        EventBus.ClearAll();
+        AtmosphereState.Reset(); // 前段测试可能残留压抑/臆想雾分量——从干净基线起
+        var game = new GameManager { Name = "P1fGameManager" };
+        var clock = new TimeManager { Name = "P1fClock" };
+        AddChild(game);
+        AddChild(clock);
+        game.StartNewGame();
+
+        var lighting = new World.DayNightLighting { Name = "P1fLighting" };
+        var envManager = new World.EnvironmentManager { Name = "P1fEnvironment" };
+        AddChild(lighting);
+        AddChild(envManager);
+
+        // spike 场景件（SunLight/WorldEnvironment/路灯/窗光）挂在 CampusSpike 下——
+        // P1aSelfTest 的兄弟节点，取 ../；PanelsCanvas 等 P1e 件是本测试自建子树
+        var sun = GetNode<DirectionalLight3D>("../SunLight");
+        var worldEnv = GetNode<WorldEnvironment>("../WorldEnvironment");
+        OmniLight3D lamp0 = GetNode<OmniLight3D>("../Campus/Lamp_00_Head/Light");
+        OmniLight3D lamp3 = GetNode<OmniLight3D>("../Campus/Lamp_03_Head/Light");
+        OmniLight3D corridor = GetNode<OmniLight3D>("../Campus/教学楼_走廊灯_00/Light");
+        var wGlowTeach = GetNode<MeshInstance3D>("../Campus/WGlowT_0");
+        var wGlowDorm = GetNode<MeshInstance3D>("../Campus/WGlowD_0");
+        Node3D spikePlayer = GetNode<Node3D>("../Player");
+        // 前段测试的 SpawnAnchors.Clear() 把 spike 玩家的注册一并清了（静态表跨段误伤）——
+        // 距离分层按「解析不到玩家＝全亮回退」走旧行为。这里重注册恢复场景应有状态
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, spikePlayer);
+
+        // 时段推进后强制 tier/写回立即刷一拍：推进 1 分钟触发 TimeChangedEvent →
+        // DayNightLighting.Refresh（比等 0.2s 节流快且不受走点自检退出后的停帧影响）
+        // 等待只用 2 物理帧（EnvironmentManager._Process 写回一拍即见方向）
+        // ——本段总等待压到 ~0.1s，避免把 P1aSelfTest 拖过走点自检的 15.6s 退出点
+        float noonFogStart = worldEnv.Environment.VolumetricFogDensity;
+
+        // —— 白昼 12:00：太阳顶点/雾最淡/灯全灭/窗光灭 ——
+        clock.AdvanceMinutes(720 - clock.CurrentTime);
+        await WaitFrames(2);
+        Check(Mathf.IsEqualApprox(sun.LightEnergy, 0.8f, 0.01f)
+              && sun.LightColor.R > sun.LightColor.B, // 白天暖白档（多拍 0.5 权重收敛）
+            "P1f 白昼太阳：能量 0.8（max×1）+暖白色档");
+        Check(sun.RotationDegrees.X < 0 && Mathf.IsEqualApprox(sun.RotationDegrees.X, -48f, 1.5f),
+            "P1f 白昼太阳角度：正午顶点仰角 48°（-X 前向等价，源仓 Euler 直译）");
+        Check(Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.R, 0.55f, 0.01f)
+              && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.G, 0.66f, 0.01f)
+              && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.B, 0.80f, 0.01f)
+              && worldEnv.Environment.BackgroundEnergyMultiplier > 1f,
+            "P1f 白昼天空：分档色淡蓝直译+曝光倍率 1.15");
+        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.005f, 0.0005f),
+            "P1f 白昼基线雾直写 0.005（AtmosphereState 真源，无插值）");
+        Check(worldEnv.Environment.VolumetricFogEnabled
+              && worldEnv.Environment.VolumetricFogDensity > 0.004f
+              && worldEnv.Environment.VolumetricFogDensity < noonFogStart + 0.001f,
+            "P1f 白昼雾：体积雾开启+密度向 0.005 方向收敛（基线无附加 TotalFog=基线）");
+        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.62f, 0.02f)
+              && Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightEnergy, 1f, 0.02f),
+            "P1f 白昼环境光：昼夜基线色+常规能量 1");
+        Check(lamp0.LightEnergy == 0f && lamp3.LightEnergy == 0f && corridor.LightEnergy == 0f,
+            "P1f 白昼灯：路灯×2/走廊灯全灭（昼夜开关）");
+        Check(!wGlowTeach.Visible && !wGlowDorm.Visible,
+            "P1f 白昼窗光灭（E1 黄昏起亮口径）");
+
+        // —— 深夜 23:00：太阳熄/夜空/路灯亮/走廊灯亮/宿舍窗亮教学楼窗灭 ——
+        float nightFogStart = worldEnv.Environment.VolumetricFogDensity;
+        clock.AdvanceMinutes(1380 - 720);
+        await WaitFrames(2);
+        Check(sun.LightEnergy == 0f
+              && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.R, 0.12f, 0.01f)
+              && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.G, 0.16f, 0.01f)
+              && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.B, 0.30f, 0.01f)
+              && worldEnv.Environment.BackgroundEnergyMultiplier < 0.3f,
+            "P1f 深夜：太阳熄+夜空分档色蓝黑+曝光倍率 0.18");
+        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.13f, 0.02f),
+            "P1f 深夜环境光：夜不熄灯到伸手不见五指（nightAmbient 0.13）");
+        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.013f, 0.0005f)
+              && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.013f, 0.0005f)
+              && worldEnv.Environment.VolumetricFogEnabled,
+            "P1f 深夜雾：基线/TotalFog 直写 0.013+体积雾开启（写回通路白昼段已证）");
+        Check(Mathf.IsEqualApprox(corridor.LightEnergy, 0.85f, 0.01f),
+            "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
+        Check(!wGlowTeach.Visible && wGlowDorm.Visible,
+            "P1f 深夜窗光分档：教学楼 22:30 灭 / 宿舍 23:30 前亮（E1 灵魂断言）");
+        // 路灯距离分层（M5·B3 A案-1）：传送后推进 1 分钟强制 tier 立即刷
+        // （Refresh→ApplyStreetlightTiers 同步用新玩家位置，零节流等待）
+        spikePlayer.GlobalPosition = new Vector3(-4f, 1f, -15f);
+        clock.AdvanceMinutes(1); // 23:01：仍深夜档，tier 用新位置刷
+        Check(lamp0.LightEnergy > 1f, "P1f 路灯分层：玩家贴灯圈内满强度 1.2");
+        spikePlayer.GlobalPosition = new Vector3(0f, 1f, 4f); // 南门（距灯 ~19m 衰减区）
+        clock.AdvanceMinutes(1); // 23:02
+        Check(lamp0.LightEnergy > 0f && lamp0.LightEnergy < 1.2f
+              && lamp3.LightEnergy < lamp0.LightEnergy,
+            "P1f 路灯分层：中距衰减、更远更暗（SmoothStep 平滑）");
+
+        // —— 压抑深渊插值：雾附加+雾色/环境光朝深渊拉 ——
+        EventBus.Publish(new PressureValueChangedEvent(50f, 80f));
+        await WaitFrames(2);
+        Check(Mathf.IsEqualApprox(AtmosphereState.PressureFogBonus, 0.104f, 0.005f)
+              && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.117f, 0.005f),
+            "P1f 压抑雾附加：80/100 → Lerp(0,0.13,0.8)=0.104 直写，TotalFog=0.117");
+        Check(worldEnv.Environment.VolumetricFogDensity > 0.015f,
+            "P1f 压抑总雾渲染：向 0.117 方向收敛（delta*2 平滑起步）");
+        Check(worldEnv.Environment.VolumetricFogAlbedo.R
+                  > AtmosphereState.BaselineFogColor.R,
+            "P1f 压抑雾色：从夜基线朝深渊红拉");
+        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightEnergy, 0.44f, 0.02f),
+            "P1f 压抑环境光能量：Lerp(1,0.3,0.8)=0.44");
+        Check(worldEnv.Environment.AmbientLightColor.R
+                  > AtmosphereState.BaselineAmbientColor.R,
+            "P1f 压抑环境光色：朝深渊拉（红分量升高）");
+
+        // —— 清理 ——
+        EventBus.ClearAll();
+        AtmosphereState.Reset();
+        envManager.QueueFree();
+        lighting.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.05f);
+        Check(GameManager.Instance == null, "P1f 段清理后 Instance 置空");
+    }
+
+    /// <summary>P1f 段专用：等待 N 个物理帧（idle 帧间插，EnvironmentManager._Process
+    /// 在其间写回一拍即见方向）——比实秒 timer 快，不受走点自检退出后的停帧影响。</summary>
+    private async Task WaitFrames(int frames)
+    {
+        for (int i = 0; i < frames; i++)
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
     }
 
     private float GetNoticePanelAlpha()
