@@ -136,6 +136,7 @@ namespace DormitoryNotes.UI
             // ── NoticePanel：源仓建在 Panels 画布（HUD 禁用时背包提示必须能弹）──
             var panels = new CanvasLayer { Name = "PanelsCanvas", Layer = 10 };
             parent.AddChild(panels);
+            BuildDialoguePanel(panels);
 
             var noticeRoot = new Control { Name = "NoticePanel" };
             HudTheme.PlaceBottomCenter(noticeRoot, 150f, 620f, 40f);
@@ -174,6 +175,69 @@ namespace DormitoryNotes.UI
             indicator.Bind(distText);
 
             return hud;
+        }
+
+        /// <summary>
+        /// 对话面板（源仓 CreateDialoguePanel 段逐值直译）：宿主全屏常活 +
+        /// Box 底中上方 86px 1120×270 黑 78% 默认隐藏。
+        /// </summary>
+        private static void BuildDialoguePanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "DialoguePanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.MouseFilter = Control.MouseFilterEnum.Ignore;
+            panels.AddChild(host);
+
+            var box = new Control { Name = "Box" };
+            HudTheme.PlaceBottomCenter(box, 86f, 1120f, 270f);
+            box.MouseFilter = Control.MouseFilterEnum.Ignore;
+            host.AddChild(box);
+
+            var bg = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.78f));
+            bg.Position = Vector2.Zero;
+            bg.Size = new Vector2(1120f, 270f);
+            box.AddChild(bg);
+
+            Label speaker = HudTheme.MakeLabel("Speaker", 18, HorizontalAlignment.Left);
+            speaker.VerticalAlignment = VerticalAlignment.Top;
+            speaker.Position = new Vector2(24f, 14f);
+            speaker.Size = new Vector2(400f, 28f);
+            speaker.AddThemeColorOverride("font_color", new Color(0.85f, 0.3f, 0.3f, 1f));
+            box.AddChild(speaker);
+
+            Label body = HudTheme.MakeLabel("Body", 16, HorizontalAlignment.Left);
+            body.VerticalAlignment = VerticalAlignment.Top;
+            body.Position = new Vector2(24f, 46f);
+            body.Size = new Vector2(1072f, 92f);
+            box.AddChild(body);
+
+            // 4 行选项：DialogueSystem.MaxDisplayedChoices 与行数一致（第 4 行留给跑腿选项）。
+            // 序号富文本 → RichTextLabel BBCode（Label 无 BBCode 解析，上批实证）
+            var choiceLabels = new RichTextLabel?[4];
+            for (int i = 0; i < choiceLabels.Length; i++)
+            {
+                RichTextLabel choice = HudTheme.MakeRichLabel("Choice_" + i, 15, HorizontalAlignment.Left);
+                choice.Position = new Vector2(40f, 140f + i * 24f);
+                choice.Size = new Vector2(1040f, 22f);
+                box.AddChild(choice);
+                choiceLabels[i] = choice;
+            }
+
+            // 提示：右下角（源仓 anchor(1,0) pivot(1,0) offset(-16,10)）
+            Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Right);
+            hint.AnchorLeft = 1f; hint.AnchorRight = 1f; hint.AnchorTop = 1f; hint.AnchorBottom = 1f;
+            hint.OffsetLeft = -16f - 240f; hint.OffsetRight = -16f;
+            hint.OffsetTop = -(10f + 22f); hint.OffsetBottom = -10f;
+            hint.Text = "[E] 继续";
+            box.AddChild(hint);
+
+            var panel = new DialoguePanel { Name = "DialoguePanelNode" };
+            host.AddChild(panel);
+            panel.Bind(box, speaker, body, hint, choiceLabels);
+
+            // 源仓建造段末行 box.SetActive(false) 的直译：默认隐藏（Bind 后设，
+            // 因 Godot _Ready 早于 Bind 跑、Awake 的隐藏不生效——时序差异注记）
+            box.Visible = false;
         }
     }
 }
