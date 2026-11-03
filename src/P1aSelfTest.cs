@@ -65,6 +65,7 @@ public partial class P1aSelfTest : Node
         await TestP2InventoryWiring();
         await TestP2ErrandWiring();
         await TestP2SocialWiring();
+        await TestP2ItemSources();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3229,6 +3230,129 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null && NPC.SocialEventDirector.Instance == null
               && NPC.DialogueSystem.Instance == null,
             "P2w 块 4 清理后各 Instance 置空");
+    }
+
+    /// <summary>
+    /// P2 场景接线·取物点块（第 32 批）：六处 ErrandItemSource 按 Unity PropBuilder
+    /// 数据锚点映射落位。前——跑腿物品只能靠背包 API 注入（headless 断言口径），
+    /// 场景里无来源；后——取物点在场景可见可交互，时段门控真实生效，
+    /// 接单→到点取物→交付整链走场景实体（不再靠测试注物）。
+    /// 摆位映射残差与命名 NPC 批同款（教学步道线退到主干道西缘，注记待拍板）。
+    /// </summary>
+    private async Task TestP2ItemSources()
+    {
+        string[] names =
+        {
+            "ErrandSource_CanteenWindow", "HelpSource_LunchBox", "HelpSource_SeatTag",
+            "HelpSource_Homework", "HelpSource_DutyRoster", "HelpSource_MailParcel"
+        };
+        string[] paths =
+        {
+            "../Campus/ErrandSources/ErrandSource_CanteenWindow",
+            "../Campus/HelpErrandSources/HelpSource_LunchBox",
+            "../Campus/HelpErrandSources/HelpSource_SeatTag",
+            "../Campus/HelpErrandSources/HelpSource_Homework",
+            "../Campus/T5bErrandSources/HelpSource_DutyRoster",
+            "../Campus/T5bErrandSources/HelpSource_MailParcel"
+        };
+        Vector3[] positions =
+        {
+            new(11.2f, 0, -41), new(11.2f, 0, -35), new(-4.5f, 0, -46.2f),
+            new(-4.5f, 0, -32.2f), new(-4.5f, 0, -24.2f), new(20, 0, -73.5f)
+        };
+        string[] prompts =
+        {
+            "从窗口要一份早餐", "从柜台上拿一份便当", "从讲台抽屉拿一张占座条",
+            "从作业本里抽一叠空白纸", "从教导处门口的夹板上抽一沓空白值日表", "跟传达室报名字领包裹"
+        };
+        string[] errandIds =
+        {
+            "errand_breakfast", "errand_bring_meal", "errand_reserve_seat",
+            "errand_copy_homework", "errand_roster", "errand_parcel"
+        };
+
+        var sources = new Player.ErrandItemSource?[6];
+        for (int i = 0; i < 6; i++)
+        {
+            var src = GetNodeOrNull<Player.ErrandItemSource>(paths[i]);
+            sources[i] = src;
+            Check(src != null, $"P2 取物点「{names[i]}」在树");
+            if (src == null)
+                continue;
+            Check(src.GlobalPosition.DistanceTo(positions[i]) < 0.01f,
+                $"P2 取物点「{names[i]}」锚点映射落位 {positions[i]}");
+            Check(src.PromptText == prompts[i],
+                $"P2 取物点「{names[i]}」提示语逐字（「{prompts[i]}」）");
+
+            // 交付锚点重注册（P1d 清理清空过全局表——恢复场景注册）并当场对账
+            Core.ErrandAnchors.Register(Core.ErrandAnchors.ItemKey(errandIds[i]), src);
+            Check(Core.ErrandAnchors.TryGet(Core.ErrandAnchors.ItemKey(errandIds[i]), out var anchor)
+                  && anchor == src,
+                $"P2 取物点「{names[i]}」登记取物锚点（ItemKey:{errandIds[i]}）");
+        }
+        if (sources[0] == null || sources[4] == null)
+            return;
+
+        // —— 功能闭环：接单（Dawn）→ 值日表柱当场给货 → 早餐窗口关窗拒绝 →
+        //    推进到 Breakfast 开窗给货 → 场景取物交付（不再测试注物）——
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+
+        var game = new GameManager { Name = "P2wGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2wClock" };
+        AddChild(clock);
+        var sanity = new SanityManager { Name = "P2wSanity" };
+        AddChild(sanity);
+        var inventory = new Player.InventorySystem { Name = "P2wInventory" };
+        AddChild(inventory);
+        inventory.BindCatalog(GetParent<CampusSpike>().Library.ItemCatalog);
+        var board = new Core.ErrandManager { Name = "P2wErrand" };
+        board.BindCatalog(GetParent<CampusSpike>().Library.ErrandCatalog);
+        AddChild(board);
+        game.StartNewGame();
+        Check(clock.CurrentPeriod == TimePeriod.Dawn, "P2 取物点段：时钟在 Dawn");
+
+        // 值日表柱（Dawn 开放）：场景取物入包
+        sources[4]!.Interact(this);
+        Check(Core.ItemCarrier.Count("duty_roster") == 1
+              && inventory.Slots[0].Item!.DisplayName == "一沓空白值日表",
+            "P2 场景取物：值日表柱（Dawn 开放）把真物品给进背包");
+
+        // 早餐窗口（Breakfast 开放）：Dawn 关窗拒绝（真关闭文案）
+        sources[0]!.Interact(this);
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 0
+              && _p2wNotices.Count == 1
+              && _p2wNotices[^1].Message == "窗口收了，餐盘都摞起来了。明天早起再来。",
+            "P2 时段门控：Dawn 时早餐窗口拒绝并说明（真文案，不弹提示的黑窗口设计）");
+
+        // 接下早餐跑腿后推进到 Breakfast：窗口开窗给货 → 场景取物交付整链
+        Check(board.Accept("errand_breakfast", "roommate_a"),
+            "P2 接单 errand_breakfast（Dawn 窗口内）");
+        clock.AdvanceMinutes(90); // 05:30 → 07:00（Breakfast 起点，含端点）
+        Check(clock.CurrentPeriod == TimePeriod.Breakfast, "P2 时钟推进到 Breakfast");
+        sources[0]!.Interact(this);
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 1
+              && inventory.Slots[1].Item!.DisplayName == "一份早餐",
+            "P2 场景取物：开窗后早餐进包（真实场景源补货，非测试注入）");
+        Check(board.TryDeliver("errand_breakfast", "roommate_a")
+              && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
+            "P2 场景取物交付整链：窗口取的早餐交进周远手里（结单）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.ClearAll();
+        board.QueueFree();
+        inventory.QueueFree();
+        sanity.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        _p2wNotices.Clear();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && Core.ErrandManager.Instance == null
+              && Player.InventorySystem.Instance == null && Core.ItemCarrier.Current == null,
+            "P2 取物点段清理后各 Instance 置空/ItemCarrier 摘除");
     }
 
     private float GetNoticePanelAlpha()

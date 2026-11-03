@@ -23,6 +23,10 @@ namespace DormitoryNotes.Spike
             "C:\\Users\\user\\TODO\\reports\\p2w-dialogue-errandchoice-screenshot.png";
         private const string QuestPanelShotPath =
             "C:\\Users\\user\\TODO\\reports\\p2w-questpanel-realerand-screenshot.png";
+        private const string WindowPickupShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-itemsource-window-pickup-screenshot.png";
+        private const string PillarRowShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-itemsource-pillarrow-screenshot.png";
 
         public static bool IsRequested()
         {
@@ -101,6 +105,26 @@ namespace DormitoryNotes.Spike
             dialogue.DebugSelectChoice(0);
             await Wait(0.3f);
             SaveShot(QuestPanelShotPath);
+
+            // —— 取物点块实拍：教学侧三柱一排（沿主干道西缘南望）——
+            camera.Position = new Vector3(-4.5f, 1.7f, -17);
+            camera.LookAt(new Vector3(-4.5f, 1.2f, -36));
+            await Wait(0.3f);
+            SaveShot(PillarRowShotPath);
+
+            // —— 取物点块实拍：早餐窗口取物入包（推到 Breakfast 开窗 → 交互 → 背包面板）——
+            var shotClock = GetNode<DormitoryNotes.Core.TimeManager>("P2wShotClock");
+            shotClock.AdvanceMinutes(105); // 05:30 → 07:15（Breakfast 窗口中段；+80 只到 06:50 MorningStudy——关窗）
+            var window = spike.GetNode<DormitoryNotes.Player.ErrandItemSource>(
+                "Campus/ErrandSources/ErrandSource_CanteenWindow");
+            camera.Position = new Vector3(6.5f, 1.7f, -41);
+            camera.LookAt(new Vector3(11, 1.2f, -41));
+            window.Interact(this);
+            var panelsLayer = GetNode<Godot.CanvasLayer>("PanelsCanvas");
+            var invPanel = UI.HudCanvasBuilder.BuildInventoryPanel(panelsLayer);
+            invPanel.DebugOpen();
+            await Wait(0.3f);
+            SaveShot(WindowPickupShotPath);
 
             camera.QueueFree();
             GetTree().Quit(0);
