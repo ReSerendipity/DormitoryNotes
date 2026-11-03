@@ -92,6 +92,14 @@ public partial class CampusSpike : Node3D
     /// 块 3（第 30 批）：DialogueSystem/QuestManager/ErrandManager + 跑腿目录接线。
     /// 前——对话跑腿选项恒不可见不可选（候批注记路径）；后——周远/李笑/赵磊的
     /// 接/交选项按时段窗口真实门控，接单占 HUD 任务槽（QuestManager 显示真跑腿）。
+    /// 块 4（第 31 批）：SocialEventDirector + 事件池接线（EndingPanel 社交计数）。
+    /// 块 5（第 33 批）：Unity CreateSystems 其余已迁移系统全量接入 + 主面板族 +
+    /// 开机走 MainMenu 态（Unity Setup 语义；此前直切 Playing）。前后：前——暂停/
+    /// 存档/静音/昼夜在 GUI 全无宿主（各系统不挂树，行为只能 headless 夹具内证）；
+    /// 后——Violation/Punishment/Environment/Audio(素材槽空——不引资源纪律)/
+    /// DayNight/Dirt/Duty/Money/Academic/Diary/Save 全走真实实例，主菜单/暂停/
+    /// 存读/设置/结局面板齐备，Esc 暂停、宿舍半径手动存档、静音、昼夜推进即开即用。
+    /// 未迁移件（CurfewSystem/DarknessDrain/DelusionSystem/InfoSystem/DebugTool）候后续批。
     /// </summary>
     private void MountRuntimeSystems()
     {
@@ -100,6 +108,17 @@ public partial class CampusSpike : Node3D
         AddChild(new TimeManager { Name = "TimeManager" });
         AddChild(new PressureManager { Name = "PressureManager" });
         AddChild(new SanityManager { Name = "SanityManager" });
+        AddChild(new ViolationManager { Name = "ViolationManager" });
+        AddChild(new PunishmentSystem { Name = "PunishmentSystem" });
+        AddChild(new World.EnvironmentManager { Name = "EnvironmentManager" });
+        AddChild(new World.AudioManager { Name = "AudioManager" }); // 素材槽空：不引音频资源纪律，静音/增益照常
+        AddChild(new World.DayNightLighting { Name = "DayNightLighting" });
+        AddChild(new DirtSystem { Name = "DirtSystem" });
+        AddChild(new DutySystem { Name = "DutySystem" });
+        AddChild(new MoneySystem { Name = "MoneySystem" });
+        AddChild(new AcademicSystem { Name = "AcademicSystem" });
+        AddChild(new DiarySystem { Name = "DiarySystem" });
+        AddChild(new SaveSystem { Name = "SaveSystem" });
 
         var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
         AddChild(dialogue);
@@ -123,12 +142,20 @@ public partial class CampusSpike : Node3D
         var interaction = new InteractionSystem { Name = "InteractionSystem" };
         player.AddChild(interaction);
 
-        // HUD + 背包面板（P1e 建造器；面板事件驱动——背包读 InventorySystem.Instance）
+        // HUD + 面板族（P1e 建造器；建造序照源仓：Inventory→MainMenu→Pause→Save→
+        // Settings→Ending，Ending 后建盖上；主菜单/暂停面板持有覆盖层引用）
         HudCanvasBuilder.Build(this);
         var panels = GetNode<CanvasLayer>("PanelsCanvas");
         HudCanvasBuilder.BuildInventoryPanel(panels);
+        UI.SavePanel savePanel = HudCanvasBuilder.BuildSavePanel(panels);
+        UI.SettingsPanel settings = HudCanvasBuilder.BuildSettingsPanel(panels);
+        UI.EndingPanel endingPanel = HudCanvasBuilder.BuildEndingPanel(panels);
+        HudCanvasBuilder.BuildMainMenuPanel(panels, savePanel, settings, endingPanel);
+        HudCanvasBuilder.BuildPausePanel(panels, savePanel, settings);
 
-        game.StartNewGame();
+        // 开机停 MainMenu 态（GameManager 默认态，Unity Setup 语义）——不调
+        // StartNewGame：MainMenuPanel 状态驱动自动打开，点「新开局」进 Playing；
+        // 此前块 2~4 直切 Playing 的旧行为随之取消
     }
 
     // —— 环境（对应 Unity 仓 DayNightLighting 的 spike 等价物：白昼一档） ——
