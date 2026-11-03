@@ -146,6 +146,8 @@ namespace DormitoryNotes.UI
             var noticeBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.62f));
             noticeBack.Position = Vector2.Zero;
             noticeBack.Size = new Vector2(620f, 40f);
+            // ColorRect 默认 MouseFilter=STOP，会吞掉条带区域的点击（全工程遮罩普查同类项）
+            noticeBack.MouseFilter = Control.MouseFilterEnum.Ignore;
             noticeRoot.AddChild(noticeBack);
 
             Label noticeText = HudTheme.MakeLabel("NoticeText", 16, HorizontalAlignment.Center);
@@ -155,7 +157,8 @@ namespace DormitoryNotes.UI
 
             var notice = new NoticePanel { Name = "NoticePanelNode" };
             noticeRoot.AddChild(notice);
-            notice.Bind(noticeText);
+            // 源仓 CanvasGroup 在根物体上：淡入淡出必须作用于宿主根（背景+文本都在其下）
+            notice.Bind(noticeText, noticeRoot);
 
             // ── 距离指示（右缘内 15px、垂直中部上移 70px，250×30，18pt 右对齐）──
             var distRoot = new Control { Name = "DistanceIndicator" };

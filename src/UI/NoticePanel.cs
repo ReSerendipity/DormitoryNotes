@@ -18,6 +18,10 @@ namespace DormitoryNotes.UI
     public partial class NoticePanel : Control
     {
         private Label? _noticeText;
+        /// <summary>淡入淡出的实际作用节点。源仓 CanvasGroup 挂在通知条根物体（背景+文本是其子），
+        /// 故这里由 Bind 传入根控件；Godot 迁移初版把驱动节点建成了背景/文本的兄弟，
+        /// 其 Modulate 只影响自身（空壳），背景与文案永远全亮——第三轮「自动存档提示常驻」根因。</summary>
+        private Control _fadeRoot = null!;
 
         [Export] private float _fadeInDuration = 0.2f;
         [Export] private float _fadeOutDuration = 0.25f;
@@ -34,7 +38,11 @@ namespace DormitoryNotes.UI
             // 与 QuestPanel 同理：保持激活，隐藏只用 alpha，不挡射线
             Modulate = new Color(1, 1, 1, 0f);
             MouseFilter = MouseFilterEnum.Ignore;
+            _fadeRoot ??= this;
         }
+
+        /// <summary>供自检读取「视觉上是否可见」的 alpha（作用节点而非驱动空壳）。</summary>
+        public float FadeAlpha => (_fadeRoot ?? this).Modulate.A;
 
         public override void _EnterTree()
         {
@@ -52,9 +60,12 @@ namespace DormitoryNotes.UI
             EventBus.Unsubscribe<ItemPickedUpEvent>(OnItemPickedUp);
         }
 
-        public void Bind(Label noticeText)
+        public void Bind(Label noticeText, Control? fadeRoot = null)
         {
             _noticeText = noticeText;
+            _fadeRoot = fadeRoot ?? this;
+            // 绑定即隐藏（源仓 CanvasGroup 初值 alpha=0，占位/背景不上屏）
+            _fadeRoot.Modulate = new Color(1, 1, 1, 0f);
         }
 
         private void OnItemPickedUp(ItemPickedUpEvent e)
@@ -110,16 +121,17 @@ namespace DormitoryNotes.UI
 
         private async System.Threading.Tasks.Task FadeTo(float target, float duration)
         {
+            Control root = _fadeRoot ?? this;
             if (duration <= 0f)
             {
-                Modulate = new Color(1, 1, 1, target);
+                root.Modulate = new Color(1, 1, 1, target);
                 return;
             }
 
             var tween = CreateTween();
-            tween.TweenProperty(this, "modulate:a", target, duration);
+            tween.TweenProperty(root, "modulate:a", target, duration);
             await ToSignal(tween, Tween.SignalName.Finished);
-            Modulate = new Color(1, 1, 1, target);
+            root.Modulate = new Color(1, 1, 1, target);
         }
     }
 }
