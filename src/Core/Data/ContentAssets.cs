@@ -110,16 +110,16 @@ namespace DormitoryNotes.Core.Data
         public const string ErrandCatalogPath = "Assets/Data/D_ErrandCatalog.asset";
 
         /// <summary>本版本生成的唯一一趟跑腿的稳定 id（对话选项与取物点都引用它）。</summary>
-        private const string ErrandBreakfastId = "errand_breakfast";
+        public const string ErrandBreakfastId = "errand_breakfast";
 
         /// <summary>D1 三趟日常帮助跑腿的稳定 id（对话选项与取物点都引用）。</summary>
-        private const string ErrandBringMealId = "errand_bring_meal";
-        private const string ErrandReserveSeatId = "errand_reserve_seat";
-        private const string ErrandCopyHomeworkId = "errand_copy_homework";
+        public const string ErrandBringMealId = "errand_bring_meal";
+        public const string ErrandReserveSeatId = "errand_reserve_seat";
+        public const string ErrandCopyHomeworkId = "errand_copy_homework";
 
         /// <summary>T5b 两趟跑腿的稳定 id（枢纽行选项与取物点引用）。</summary>
-        private const string ErrandParcelId = "errand_parcel";
-        private const string ErrandRosterId = "errand_roster";
+        public const string ErrandParcelId = "errand_parcel";
+        public const string ErrandRosterId = "errand_roster";
 
         /// <summary>
         /// 幂等物化全部 27 个资产（空库首跑=全量落库；已物化库重跑=零补入）。

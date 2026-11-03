@@ -209,6 +209,175 @@ public partial class CampusSpike : Node3D
 
         // P2 场景接线：六名命名 NPC 按 Unity 摆位数据映射落位
         BuildNamedStudents(campus);
+
+        // P2 场景接线·取物点块：六处 ErrandItemSource 按 Unity PropBuilder 数据映射落位
+        BuildErrandSources(campus);
+    }
+
+    // ──────────────────────────────────────────────
+    // 跑腿取物点（Unity PropBuilder.BuildErrandSources/BuildHelpErrandSources/
+    // BuildT5bErrandSources 直译；第 32 批）
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 六处取物点摆位（Unity 源仓数据直译 + spike 锚点映射，映射规则同命名 NPC 批：
+    /// 各取物点按其 Unity 语义锚的局部系偏移落位）。
+    /// Unity 源值：早餐窗口 (35.3,0,22) 贴食堂西墙（墙面 x≈35.5，门 z=26——窗口在门南 4m、
+    /// 必经门侧）；便当柜 (35.3,0,16) 同墙（窗口南 6m）；占座条/作业纸/值日表三柱
+    /// (−28.5,0,16/30/38) 沿教学楼东侧步道（间距 14/8）；包裹 (6,0,38) 宿舍广场东南
+    /// （离主楼门 >5m、不压主干道）。
+    /// spike 映射：食堂西墙（朝主干道，Unity 同侧语义）↔ spike 食堂西脸 x=11，
+    /// 沿墙 z 由 Unity 门 z=26 ↔ spike 墙中心 z=−45 推得（22→−41、16→−35）；
+    /// 教学步道线 x=−28.5 ↔ spike 主干道西缘 x=−4.5（中心对齐 x=−0.5 会落路心挡
+    /// 走点动线，退到路缘——与课代表右向残差同款待拍板注记），沿路 z 由教学楼门
+    /// z≈10.2 ↔ spike 门前 z=−52 推得（16→−46.2、30→−32.2、38→−24.2，间距 14/8 保持）；
+    /// 包裹柱按宿舍门局部系（前 5m/右 −4m）→ (20,0,−73.5)。
+    /// 提示语/时段门控/关闭文案全部逐字（见各行）；构造=Unity 各 Box 尺寸/颜色直译。
+    /// </summary>
+    private void BuildErrandSources(Node3D campus)
+    {
+        var library = Library;
+
+        // ── 早餐窗口（食堂西墙，Breakfast 时段；Unity BuildErrandSources 直译）──
+        var sources = new Node3D { Name = "ErrandSources" };
+        campus.AddChild(sources);
+
+        var window = new Player.ErrandItemSource { Name = "ErrandSource_CanteenWindow" };
+        window.Position = new Vector3(11.2f, 0, -41);
+        window.Configure(library.ItemById("canteen_breakfast")!, 1,
+            Core.Data.ContentAssets.ErrandBreakfastId);
+        window.SetPromptText("从窗口要一份早餐");
+        window.SetAvailablePeriods(new[] { TimePeriod.Breakfast });
+        window.SetClosedNotice("窗口收了，餐盘都摞起来了。明天早起再来。");
+        window.SetHideAfterCompleted(false);
+
+        var frame = GeometryKit.Solid("CanteenWindowFrame", new Color(0.42f, 0.45f, 0.5f));
+        var tray = GeometryKit.Solid("CanteenWindowTray", new Color(0.72f, 0.7f, 0.64f));
+        var windowBody = new StaticBody3D { Name = "Frame" }; // 窗框即碰撞体（Unity hasCollider 在 Frame）
+        windowBody.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.3f, 1.8f, 2.4f) } });
+        var frameMesh = new MeshInstance3D
+        {
+            Name = "FrameMesh",
+            Mesh = new BoxMesh { Size = new Vector3(0.3f, 1.8f, 2.4f) },
+            MaterialOverride = frame,
+        };
+        windowBody.Position = new Vector3(0, 0.9f, 0);
+        windowBody.AddChild(frameMesh);
+        window.AddChild(windowBody);
+
+        var counter = new MeshInstance3D { Name = "Counter" }; // 台面（Unity 无碰撞）
+        counter.Mesh = new BoxMesh { Size = new Vector3(0.4f, 0.12f, 2f) };
+        counter.Position = new Vector3(-0.35f, 0.95f, 0);
+        counter.MaterialOverride = tray;
+        window.AddChild(counter);
+
+        var dark = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        var open = new MeshInstance3D { Name = "SvcWin_Open_A" }; // "洞口"深色背板
+        open.Mesh = new BoxMesh { Size = new Vector3(0.02f, 1.1f, 1.4f) };
+        open.Position = new Vector3(-0.17f, 1.15f, 0);
+        open.MaterialOverride = dark;
+        window.AddChild(open);
+        for (int side = -1; side <= 1; side += 2) // 两侧衬板（洞口三拼读感）
+        {
+            var jamb = new MeshInstance3D { Name = $"SvcWin_Jamb_A_{(side < 0 ? "L" : "R")}" };
+            jamb.Mesh = new BoxMesh { Size = new Vector3(0.02f, 1.3f, 0.18f) };
+            jamb.Position = new Vector3(-0.17f, 1.15f, side * 0.85f);
+            jamb.MaterialOverride = frame;
+            window.AddChild(jamb);
+        }
+        var menuBoard = new MeshInstance3D { Name = "SvcWin_Menu_Board" }; // 墙侧菜单牌
+        menuBoard.Mesh = new BoxMesh { Size = new Vector3(0.02f, 0.55f, 0.55f) };
+        menuBoard.Position = new Vector3(0.175f, 1.6f, 1.7f);
+        menuBoard.MaterialOverride = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
+        window.AddChild(menuBoard);
+        for (int i = 1; i <= 2; i++) // 两张纸片
+        {
+            var paper = new MeshInstance3D { Name = $"SvcWin_Menu_Paper{i}" };
+            paper.Mesh = new BoxMesh { Size = new Vector3(0.01f, 0.13f, 0.1f) };
+            paper.Position = new Vector3(0.15f, i == 1 ? 1.72f : 1.48f, i == 1 ? 1.62f : 1.78f);
+            paper.MaterialOverride = tray;
+            window.AddChild(paper);
+        }
+
+        var sign = new Label3D { Name = "WindowSign" }; // 牌匾（Unity GeometryKit.Sign 直译）
+        sign.Text = "早餐窗口";
+        sign.Position = new Vector3(-0.3f, 2.15f, 0);
+        sign.RotationDegrees = new Vector3(0, -90, 0); // 面向 -x=朝主干道（Unity 同向）
+        sign.FontSize = 96;
+        sign.PixelSize = 0.005f; // ≈0.48m 字高，远处可辨
+        sign.Modulate = new Color(0.94f, 0.92f, 0.86f);
+        window.AddChild(sign);
+
+        sources.AddChild(window);
+        BuiltCount++;
+
+        // ── 便当柜（食堂西墙同侧，Lunch 时段；Unity BuildHelpErrandSources 直译）──
+        var help = new Node3D { Name = "HelpErrandSources" };
+        campus.AddChild(help);
+        BuildOneHelpSource(help, "HelpSource_LunchBox", new Vector3(11.2f, 0, -35),
+            library.ItemById("lunch_box")!, 1, Core.Data.ContentAssets.ErrandBringMealId,
+            TimePeriod.Lunch, "从柜台上拿一份便当", "便当柜收了。明天午休再来。");
+        BuildOneHelpSource(help, "HelpSource_SeatTag", new Vector3(-4.5f, 0, -46.2f),
+            library.ItemById("seat_tag")!, 1, Core.Data.ContentAssets.ErrandReserveSeatId,
+            TimePeriod.NoonBreak, "从讲台抽屉拿一张占座条", "占座条发完了。明天午休再来。");
+        BuildOneHelpSource(help, "HelpSource_Homework", new Vector3(-4.5f, 0, -32.2f),
+            library.ItemById("homework_sheet")!, 1, Core.Data.ContentAssets.ErrandCopyHomeworkId,
+            TimePeriod.FreeTime, "从作业本里抽一叠空白纸", "作业纸用完了。明天自由活动再来。");
+
+        // ── T5b 两柱（值日表 Dawn / 包裹 EveningStudy；Unity BuildT5bErrandSources 直译）──
+        var t5b = new Node3D { Name = "T5bErrandSources" };
+        campus.AddChild(t5b);
+        BuildOneHelpSource(t5b, "HelpSource_DutyRoster", new Vector3(-4.5f, 0, -24.2f),
+            library.ItemById("duty_roster")!, 1, Core.Data.ContentAssets.ErrandRosterId,
+            TimePeriod.Dawn, "从教导处门口的夹板上抽一沓空白值日表", "表领完了。明儿早起再来。");
+        BuildOneHelpSource(t5b, "HelpSource_MailParcel", new Vector3(20, 0, -73.5f),
+            library.ItemById("mail_parcel")!, 1, Core.Data.ContentAssets.ErrandParcelId,
+            TimePeriod.EveningStudy, "跟传达室报名字领包裹", "传达室落了锁。明儿下了晚自习再来。");
+    }
+
+    /// <summary>
+    /// 单个取物立柱（Unity BuildOneHelpSource 直译）：Post 柱体（唯一碰撞体）+
+    /// 裙板/台面板（柜体读感，无碰撞）；服务跑腿的提示语/时段/关闭文案逐字。
+    /// </summary>
+    private void BuildOneHelpSource(Node3D group, string name, Vector3 pos,
+        Core.Data.ItemData item, int count, string errandId, TimePeriod period,
+        string prompt, string closedNotice)
+    {
+        var node = new Player.ErrandItemSource { Name = name };
+        node.Position = pos;
+        node.Configure(item, count, errandId);
+        node.SetPromptText(prompt);
+        node.SetAvailablePeriods(new[] { period });
+        node.SetClosedNotice(closedNotice);
+        node.SetHideAfterCompleted(false);
+
+        var postFrame = GeometryKit.Solid(name + "Frame", new Color(0.5f, 0.52f, 0.55f));
+        var post = new StaticBody3D { Name = "Post" }; // 柱体即碰撞体（Unity hasCollider 在 Post）
+        post.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.3f, 1.8f, 0.3f) } });
+        var postMesh = new MeshInstance3D
+        {
+            Name = "PostMesh",
+            Mesh = new BoxMesh { Size = new Vector3(0.3f, 1.8f, 0.3f) },
+            MaterialOverride = postFrame,
+        };
+        post.Position = new Vector3(0, 0.9f, 0);
+        post.AddChild(postMesh);
+        node.AddChild(post);
+
+        var cab = GeometryKit.Solid("CabWood", new Color(0.45f, 0.32f, 0.2f));
+        var skirt = new MeshInstance3D { Name = "Cab_Skirt" }; // 下裙板（无碰撞）
+        skirt.Mesh = new BoxMesh { Size = new Vector3(0.55f, 1.0f, 0.55f) };
+        skirt.Position = new Vector3(0, 0.5f, 0);
+        skirt.MaterialOverride = cab;
+        node.AddChild(skirt);
+        var cap = new MeshInstance3D { Name = "Cab_Cap" }; // 顶台面板（无碰撞）
+        cap.Mesh = new BoxMesh { Size = new Vector3(0.6f, 0.08f, 0.6f) };
+        cap.Position = new Vector3(0, 1.85f, 0);
+        cap.MaterialOverride = cab;
+        node.AddChild(cap);
+
+        group.AddChild(node);
+        BuiltCount++;
     }
 
     // ──────────────────────────────────────────────
