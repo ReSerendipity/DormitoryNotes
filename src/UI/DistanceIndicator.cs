@@ -13,13 +13,26 @@ namespace DormitoryNotes.UI
     public partial class DistanceIndicator : Control
     {
         private Label? _distanceText;
+        /// <summary>显隐作用对象。源仓 CanvasGroup 挂在「文本所在根」上；Godot 文本是兄弟节点，
+        /// 必须对根（DistanceIndicator 容器）调 Modulate，否则显隐落在零尺寸的驱动件上等于空转。</summary>
+        private CanvasItem? _visualRoot;
 
         /// <summary>低于此距离视为已到达，提示淡出。</summary>
         [Export] private float _arrivalDistance = 3f;
 
         public override void _Ready()
         {
-            Modulate = new Color(1, 1, 1, 0f);
+            // 挂树即按源仓 CanvasGroup 初值 alpha=0 隐藏（占位文案不上屏）；
+            // 显隐只落在文本根，驱动节点自身不动 Modulate——否则它作为根的子树
+            // 会把 alpha=0 乘进最终渲染（第一次接线时踩过这个坑）。
+            SetShown(false);
+        }
+
+        private void SetShown(bool show)
+        {
+            // 未绑定时没有可显示的文本（也无可作用对象），保持驱动节点本身为满 alpha
+            if (_visualRoot != null)
+                _visualRoot.Modulate = new Color(1, 1, 1, show ? 1f : 0f);
         }
 
         public override void _EnterTree()
@@ -36,9 +49,11 @@ namespace DormitoryNotes.UI
             EventBus.Unsubscribe<QuestCompletedEvent>(OnQuestCompleted);
         }
 
-        public void Bind(Label distanceText)
+        public void Bind(Label distanceText, CanvasItem visualRoot)
         {
             _distanceText = distanceText;
+            _visualRoot = visualRoot;
+            SetShown(false); // 绑定即按源仓 CanvasGroup 初值 alpha=0 隐藏（占位文案不上屏）
         }
 
         private void OnQuestProgressed(QuestProgressedEvent e)
@@ -58,7 +73,7 @@ namespace DormitoryNotes.UI
                 _distanceText.Text = $"{e.TargetName} {Mathf.RoundToInt(display)}m";
             }
 
-            Modulate = new Color(1, 1, 1, show ? 1f : 0f);
+            SetShown(show);
         }
 
         private void OnQuestCleared(QuestClearedEvent e) => HidePanel();
@@ -68,7 +83,7 @@ namespace DormitoryNotes.UI
         // Godot 注记：避让 CanvasItem 内建 Hide 同名，语义不变
         private void HidePanel()
         {
-            Modulate = new Color(1, 1, 1, 0f);
+            SetShown(false);
         }
     }
 }

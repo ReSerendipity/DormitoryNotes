@@ -142,7 +142,16 @@ public partial class CampusSpike : Node3D
 
         var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
         AddChild(dialogue);
-        AddChild(new DormitoryNotes.Quest.QuestManager { Name = "QuestManager" });
+        var quest = new DormitoryNotes.Quest.QuestManager { Name = "QuestManager" };
+        // 场景接线批（源仓 SceneSetupTool 的四个目标点写入）：
+        // 修复前四个 [Export] 留空 → _Ready 对每个时段打印「未配置目标点，已跳过」，
+        // 任务距离事件永不发出；修复后按锚点表取实际门口/操场位置。
+        quest.ConfigureTargets(
+            ResolveAnchorOrNull(Core.SpawnAnchors.ClassroomDoorKey),
+            ResolveAnchorOrNull(Core.SpawnAnchors.TrackCenterKey),
+            ResolveAnchorOrNull(Core.SpawnAnchors.DoorKey),
+            ResolveAnchorOrNull(Core.SpawnAnchors.CanteenDoorKey));
+        AddChild(quest);
 
         var errandBoard = new ErrandManager { Name = "ErrandManager" };
         errandBoard.BindCatalog(Library.ErrandCatalog); // 先绑再挂树：_Ready 体检要看到目录
@@ -628,6 +637,26 @@ public partial class CampusSpike : Node3D
         campus.AddChild(door);
         Core.SpawnAnchors.Register(Core.SpawnAnchors.DoorKey, door);
 
+        // 任务目标锚点（源仓 SceneSetupTool 写进 QuestManager 的四个 Transform）：
+        // 位置取自既有摆位映射，不新增布局——
+        // 教学楼南面门洞 (-14,-52)；食堂西脸（朝主干道一侧）门外 0.5m (10.5,-45)，
+        // 与早餐窗口同侧（BuildErrandSources 的“食堂西墙 x=11”口径）；
+        // 操场在 spike 无独立几何，沿用 BuildFogParticles 既有的操场替位 (6,-30)。
+        var classroomDoor = new Node3D { Name = "ClassroomDoor" };
+        classroomDoor.Position = new Vector3(-14, 0, -52);
+        campus.AddChild(classroomDoor);
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.ClassroomDoorKey, classroomDoor);
+
+        var canteenDoor = new Node3D { Name = "CanteenDoor" };
+        canteenDoor.Position = new Vector3(10.5f, 0, -45);
+        campus.AddChild(canteenDoor);
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.CanteenDoorKey, canteenDoor);
+
+        var trackCenter = new Node3D { Name = "TrackCenter" };
+        trackCenter.Position = new Vector3(6, 0, -30);
+        campus.AddChild(trackCenter);
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.TrackCenterKey, trackCenter);
+
         // 宿舍楼楼前广场触发盒（DormitoryZone 兼容层）
         var dormZoneArea = new Area3D { Name = "DormitoryZone" };
         dormZoneArea.Position = new Vector3(16, 3, -76);
@@ -758,6 +787,9 @@ public partial class CampusSpike : Node3D
     }
 
     // —— 玩家 ——
+
+    private static Node3D? ResolveAnchorOrNull(string key) =>
+        Core.SpawnAnchors.TryGet(key, out Node3D? anchor) ? anchor : null;
 
     private void SpawnPlayer()
     {

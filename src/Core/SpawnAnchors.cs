@@ -33,6 +33,18 @@ namespace DormitoryNotes.Core
         /// </summary>
         public const string DoorKey = "dormitoryDoor";
 
+        /// <summary>
+        /// 教学楼入口锚点 key（任务距离提示用）。Unity 侧由 SceneSetupTool 写入
+        /// QuestManager._classroomDoor；Godot 侧场景接线批摆门口时 Register。
+        /// </summary>
+        public const string ClassroomDoorKey = "classroomDoor";
+
+        /// <summary>食堂入口锚点 key（QuestManager._canteenDoor 直译）。</summary>
+        public const string CanteenDoorKey = "canteenDoor";
+
+        /// <summary>操场中心锚点 key（QuestManager._trackCenter 直译；跑道中心，非门口）。</summary>
+        public const string TrackCenterKey = "trackCenter";
+
         private static readonly Dictionary<string, Node3D> _anchors = new();
 
         public static void Register(string key, Node3D? target)
