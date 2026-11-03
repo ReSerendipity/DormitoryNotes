@@ -116,6 +116,8 @@ public partial class CampusSpike : Node3D
         AddChild(lightingNode);
         // 直迁批（第 35 批）：黑暗侵蚀挂昼夜节点下（Unity 同物体组件的父子等价）
         lightingNode.AddChild(new World.DarknessDrain { Name = "DarknessDrain" });
+        // 直迁批（第 36 批）：臆想系统接入（Unity CreateSystems 同位，DarknessDrain 之后）
+        AddChild(new DormitoryNotes.Pressure.DelusionSystem { Name = "DelusionSystem" });
         AddChild(new DirtSystem { Name = "DirtSystem" });
         AddChild(new DutySystem { Name = "DutySystem" });
         // 直迁批（第 34 批）：宵禁系统接入（Unity CreateSystems 同位，Duty 之后）

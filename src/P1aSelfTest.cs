@@ -69,6 +69,7 @@ public partial class P1aSelfTest : Node
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
+        await TestP2Delusion();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3678,6 +3679,81 @@ public partial class P1aSelfTest : Node
         game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "P2d 清理后 GameManager.Instance 置空");
+    }
+
+    // ── P2 直迁批·臆想块（第 36 批）：DelusionSystem 事件捕获 ──
+
+    private readonly List<Core.Events.DelusionSoundRequestedEvent> _p2DelusionSounds = new();
+
+    private void HandleP2DelusionSound(Core.Events.DelusionSoundRequestedEvent e) => _p2DelusionSounds.Add(e);
+
+    /// <summary>
+    /// P2 直迁批·臆想块（第 36 批）：DelusionSystem（F-0009 分层版）事件链对账。
+    /// 机制：首拍触发（_nextDelusionTime 初始 0）在入档后第一个 Playing 帧即评估——
+    /// Uneasy 档 + Normal 压抑阶段只允许轻度池（幻听/边缘雾，AC3 重度硬门槛），
+    /// 断言二者必居其一；黑影接触 → 心跳请求 + 臆想雾 0.06；理智回档越档 →
+    /// 全部消散归零不留残骸（AC6）。重度池的档位/阶段门控与冷却、距离失真曲线
+    /// 已由 DelusionRulesTests（xUnit 穷举）承载。
+    /// </summary>
+    private async Task TestP2Delusion()
+    {
+        EventBus.ClearAll();
+        _p2DelusionSounds.Clear();
+        EventBus.Subscribe<Core.Events.DelusionSoundRequestedEvent>(HandleP2DelusionSound);
+
+        var game = new GameManager { Name = "P2lGameManager" };
+        AddChild(game);
+        var pressure = new PressureManager { Name = "P2lPressure" };
+        AddChild(pressure); // 压抑 Normal——AC3：重度臆想整族被阶段门拦
+        var sanity = new SanityManager { Name = "P2lSanity" };
+        AddChild(sanity);
+        sanity.Drain(40f, "P2l 夹具"); // 100→60：入 Uneasy 档（60-79），_Ready 读档
+        var delusion = new Pressure.DelusionSystem { Name = "P2lDelusion" };
+        AddChild(delusion);
+        game.StartNewGame();
+
+        Check(delusion.ActiveViewCount == 0, "P2l 初始无可视臆想物（Stable→Uneasy 未触发越档清场）");
+
+        // 首拍触发：Uneasy+Normal 池=[幻听/边缘雾]，一秒内二者必居其一
+        await WaitP1b(1.0f);
+        bool whisperHeard = _p2DelusionSounds.Count > 0;
+        bool fogSeen = Core.AtmosphereState.DelusionFogBonus > 0.001f;
+        Check(whisperHeard || fogSeen,
+            "P2l 首拍触发：轻度池抽签落地（幻听请求或边缘雾其一，AC3 重度被 Normal 阶段拦）");
+        Check(!whisperHeard || _p2DelusionSounds[0].Sound == Core.Events.DelusionSound.Whisper
+              || _p2DelusionSounds[0].Sound == Core.Events.DelusionSound.Heartbeat,
+            "P2l 幻听走 DelusionSoundRequestedEvent 契约（P1f AudioManager 消费端已接）");
+
+        // 黑影接触：心跳全音量 + 臆想雾 0.06（源仓真值）
+        _p2DelusionSounds.Clear();
+        Core.AtmosphereState.DelusionFogBonus = 0f;
+        EventBus.Publish(new Core.Events.MonsterContactedEvent(5f, 0f));
+        Check(_p2DelusionSounds.Count == 1
+              && _p2DelusionSounds[0].Sound == Core.Events.DelusionSound.Heartbeat
+              && Mathf.IsEqualApprox(_p2DelusionSounds[0].Volume, 1f),
+            "P2l 黑影接触：心跳请求（音量 1，契约真值）");
+        Check(Mathf.IsEqualApprox(Core.AtmosphereState.DelusionFogBonus, 0.06f),
+            "P2l 黑影接触：臆想雾临时分量 0.06（EnvironmentManager 合成口径）");
+
+        // 理智回升越档：全部消散归零不留残骸（AC6）——雾分量清零、视图清空
+        EventBus.Publish(new Core.Events.SanityTierChangedEvent(
+            Core.SanityTier.Uneasy, Core.SanityTier.Stable));
+        Check(Core.AtmosphereState.DelusionFogBonus == 0f && delusion.ActiveViewCount == 0,
+            "P2l 回档清场：雾分量归零、可视物清空（AC6 不留残骸）");
+        Check(Mathf.IsEqualApprox(Core.AtmosphereState.DelusionDistanceScale, 1f),
+            "P2l 回档清场：距离失真归 1（HUD 回真实读数）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<Core.Events.DelusionSoundRequestedEvent>(HandleP2DelusionSound);
+        EventBus.ClearAll();
+        _p2DelusionSounds.Clear();
+        Core.AtmosphereState.Reset();
+        delusion.QueueFree();
+        sanity.QueueFree();
+        pressure.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P2l 清理后 GameManager.Instance 置空");
     }
 
     private float GetNoticePanelAlpha()
