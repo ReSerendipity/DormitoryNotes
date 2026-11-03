@@ -81,7 +81,39 @@ namespace DormitoryNotes.Spike
                 dialogueShot.DebugAdvance();
             }, DialogueFilteredShotPath);
 
+            // 设置面板开态 + 存读面板开态（含覆盖确认卡弹出态）
+            var saveSys = new SaveSystem { Name = "P1eShotSaveSystem" };
+            AddChild(saveSys);
+            var panelsLayer = GetNodeOrNull<Godot.CanvasLayer>("PanelsCanvas");
+            UI.SettingsPanel settings = UI.HudCanvasBuilder.BuildSettingsPanel(panelsLayer!);
+            UI.SavePanel savePanelUi = UI.HudCanvasBuilder.BuildSavePanel(panelsLayer!);
+
+            settings.Open();
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), SettingsShotPath);
+            settings.Close();
+
+            // 存读面板：预置一个手动档让「存入」走覆盖确认卡路径
+            savePanelUi.Open(allowSave: true);
+            // Confirm 卡根节点是 Control（非 Button）——泛型取型须匹配，否则抛类型错
+            GetNode<Godot.Control>("PanelsCanvas/SavePanel/Box/Confirm").Visible = true;
+            GetNode<Godot.Label>("PanelsCanvas/SavePanel/Box/Confirm/ConfirmText").Text =
+                "手动 1 号槽已有存档，确定覆盖吗？";
+            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), SavePanelShotPath);
+
             GetTree().Quit(0);
+        }
+
+        private const string SettingsShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-settings-screenshot.png";
+        private const string SavePanelShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-savepanel-screenshot.png";
+
+        private static void SaveShot(Godot.Image image, string path)
+        {
+            Godot.Error err = image.SavePng(path);
+            GD.Print(err == Godot.Error.Ok
+                ? $"P1E_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
+                : $"P1E_SHOT_FAILED {err}");
         }
 
         private const string DialogueShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-dialogue-screenshot.png";

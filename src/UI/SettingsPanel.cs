@@ -1,0 +1,166 @@
+using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.UI
+{
+    /// <summary>
+    /// 设置面板（SYS-02b 最小集）：只接已存在的系统，不为设置项新建任何系统。
+    /// 已实证可用＝静音（AudioMuteToggledEvent → AudioManager 现成总线）与全屏
+    /// （Screen.fullScreen）。音量总线未公开、画质档需新系统，均灰置「后续版本」。
+    ///
+    /// Godot 迁移注记（P1e 第 14 批）：MonoBehaviour→Control；Awake 置 Instance →
+    /// _Ready；Update 的 Esc 沿 → _Process+物理键上帧状态；Time.frameCount →
+    /// Engine.GetProcessFrames()；Screen.fullScreen → DisplayServer.WindowGet/SetMode；
+    /// Cursor → Input.MouseMode（headless 下跳过，P1b 先例）。
+    /// 布局直译（源仓 CreateSettingsPanel 段）：Box 760×620 黑 96%；标题 40pt (0,240)；
+    /// 静音/全屏按钮 320×50 (0,130)/(0,60)；音量/画质 18pt (0,-10)/(0,-60)；提示 14pt (0,-120)。
+    /// </summary>
+    public partial class SettingsPanel : Control
+    {
+        private Control? _panelRoot;
+        private Button? _closeButton;
+        private Button? _muteButton;
+        private Button? _fullscreenButton;
+        private Label? _volumeLabel;
+        private Label? _qualityLabel;
+
+        private bool _isOpen;
+        private bool _muted;
+        private bool _escapeWasPressed;
+
+        /// <summary>供暂停面板判定「Esc 是否已被本面板消费」，避免同一帧把玩家放回运行态。</summary>
+        public static int LastEscapeFrame { get; private set; } = -1;
+
+        public static SettingsPanel? Instance { get; private set; }
+
+        public bool IsOpen => _isOpen;
+
+        public override void _Ready()
+        {
+            if (Instance != null && Instance != this)
+            {
+                QueueFree();
+                return;
+            }
+
+            Instance = this;
+
+            if (_panelRoot != null)
+                _panelRoot.Visible = false;
+        }
+
+        public override void _ExitTree()
+        {
+            if (Instance == this)
+                Instance = null;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (!_isOpen)
+                return;
+
+            bool pressed = Input.IsPhysicalKeyPressed(Key.Escape);
+            if (pressed && !_escapeWasPressed)
+            {
+                LastEscapeFrame = (int)Engine.GetProcessFrames();
+                Close();
+            }
+            _escapeWasPressed = pressed;
+        }
+
+        /// <summary>建造器接线；源仓「Button 子物体 Label」在 Godot 的等价是按钮自身 Text
+        /// （Refresh 直写 mute/fullscreen 按钮的 Text，视觉同构）。</summary>
+        public void Bind(Control panelRoot, Button close, Button mute,
+            Button fullscreen, Label volume, Label quality)
+        {
+            _panelRoot = panelRoot;
+            _closeButton = close;
+            _muteButton = mute;
+            _fullscreenButton = fullscreen;
+            _volumeLabel = volume;
+            _qualityLabel = quality;
+
+            // 信号订阅在 Bind 尾：Godot _Ready 早于 Bind（DialoguePanel 同款时序坑），
+            // Awake 里的订阅直译搬到这里才能拿到非空按钮
+            if (_closeButton != null)
+                _closeButton.Pressed += Close;
+            if (_muteButton != null)
+                _muteButton.Pressed += OnMuteClicked;
+            if (_fullscreenButton != null)
+                _fullscreenButton.Pressed += OnFullscreenClicked;
+
+            // 未实证项灰置：文案与判据同源，避免搭建与运行时口径漂移。
+            if (_volumeLabel != null)
+                _volumeLabel.Text = SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Volume);
+            if (_qualityLabel != null)
+                _qualityLabel.Text = SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Quality);
+
+            Refresh();
+        }
+
+        public void Open()
+        {
+            if (_panelRoot == null)
+                return;
+
+            _isOpen = true;
+            _panelRoot.Visible = true;
+            Refresh();
+
+            if (DisplayServer.GetName() != "headless")
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+
+        public void Close()
+        {
+            if (!_isOpen)
+                return;
+
+            _isOpen = false;
+            if (_panelRoot != null)
+                _panelRoot.Visible = false;
+
+            if (GameManager.Instance != null &&
+                GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState) &&
+                DisplayServer.GetName() != "headless")
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+            }
+        }
+
+        private void OnMuteClicked()
+        {
+            _muted = !_muted;
+            EventBus.Publish(new AudioMuteToggledEvent(_muted));
+            Refresh();
+        }
+
+        private void OnFullscreenClicked()
+        {
+            // Screen.fullScreen 是引擎自带 API，不新建设置系统（DisplayServer 等价）
+            if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen)
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            else
+                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            if (_muteButton != null)
+                _muteButton.Text = _muted ? "静音：开" : "静音：关";
+
+            if (_fullscreenButton != null)
+                _fullscreenButton.Text = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen
+                    ? "全屏：开"
+                    : "全屏：关（窗口）";
+
+            if (_volumeLabel != null)
+                _volumeLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.35f));
+            if (_qualityLabel != null)
+                _qualityLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.35f));
+        }
+    }
+}
