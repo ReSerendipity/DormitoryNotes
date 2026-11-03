@@ -563,7 +563,57 @@ namespace DormitoryNotes.UI
             host.AddChild(panel);
             panel.Bind(box, resume, save, load, settings, mainMenu, savePanel, settingsPanel);
             box.Visible = false;
+            // Pause 是面板族最后一个构造点（Save/Settings 作为依赖先建），在此统一归位源仓 z 序。
+            EnsureSourcePanelOrder(panels);
             return panel;
+        }
+
+        /// <summary>
+        /// 源仓面板 z 序（CreateSceneSetup 建造序：Inventory→MainMenu→Pause→Save→Settings→Ending，
+        /// 后建者画在上）。Godot 侧的构造依赖（Save/Settings 必须先于 Pause 存在）使实际
+        /// AddChild 序与之相反——Pause 的 1920×1080 黑 90% Box 于是压在存读档面板上：
+        /// 视觉上整体变暗，命中上由 STOP 的全屏背景吞掉「存入/读取/关闭」三个按钮
+        /// （第三轮阻断）。这里只调整六个面板宿主的相对次序，HUD 先建的 Dialogue/Notice
+        /// 仍保持最底层（与源仓 CreateHud 先于 CreatePanels 同序）。
+        /// </summary>
+        public static void EnsureSourcePanelOrder(CanvasLayer panels)
+        {
+            int earlyIndex = 0;
+            foreach (string early in new[] { "DialoguePanel", "NoticePanel" })
+            {
+                Control? node = panels.GetNodeOrNull<Control>(early);
+                if (node != null)
+                {
+                    panels.MoveChild(node, earlyIndex);
+                    earlyIndex++;
+                }
+            }
+
+            string[] order =
+            {
+                "InventoryPanel", "MainMenuPanel", "PausePanel",
+                "SavePanel", "SettingsPanel", "EndingPanel",
+            };
+            int present = 0;
+            foreach (string name in order)
+            {
+                if (panels.GetNodeOrNull<Control>(name) != null)
+                {
+                    present++;
+                }
+            }
+
+            int index = panels.GetChildCount() - present;
+            foreach (string name in order)
+            {
+                Control? node = panels.GetNodeOrNull<Control>(name);
+                if (node == null)
+                {
+                    continue;
+                }
+                panels.MoveChild(node, index);
+                index++;
+            }
         }
 
         private static Control MakeBox(Control parent, string name, float width, float height, Color bg)
