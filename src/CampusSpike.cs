@@ -89,6 +89,9 @@ public partial class CampusSpike : Node3D
     /// id→资产解析没有目录可走；后——玩家挂 InventorySystem/InteractionSystem，
     /// InventorySystem.BindCatalog(场景库物品目录)：Tab 背包显示真实物品，
     /// 存档 id 往返经目录还原（Unity WireInventory 等价：_catalog 序列化注入）。
+    /// 块 3（第 30 批）：DialogueSystem/QuestManager/ErrandManager + 跑腿目录接线。
+    /// 前——对话跑腿选项恒不可见不可选（候批注记路径）；后——周远/李笑/赵磊的
+    /// 接/交选项按时段窗口真实门控，接单占 HUD 任务槽（QuestManager 显示真跑腿）。
     /// </summary>
     private void MountRuntimeSystems()
     {
@@ -97,6 +100,14 @@ public partial class CampusSpike : Node3D
         AddChild(new TimeManager { Name = "TimeManager" });
         AddChild(new PressureManager { Name = "PressureManager" });
         AddChild(new SanityManager { Name = "SanityManager" });
+
+        var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
+        AddChild(dialogue);
+        AddChild(new DormitoryNotes.Quest.QuestManager { Name = "QuestManager" });
+
+        var errandBoard = new ErrandManager { Name = "ErrandManager" };
+        errandBoard.BindCatalog(Library.ErrandCatalog); // 先绑再挂树：_Ready 体检要看到目录
+        AddChild(errandBoard);
 
         var player = GetNode<FirstPersonController>("Player");
         var inventory = new InventorySystem { Name = "InventorySystem" };

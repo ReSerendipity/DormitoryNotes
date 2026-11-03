@@ -63,6 +63,7 @@ public partial class P1aSelfTest : Node
         TestP2Content();
         TestP2ScenePlacement();
         await TestP2InventoryWiring();
+        await TestP2ErrandWiring();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2983,6 +2984,164 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null, "P2w 块 2 清理后 GameManager.Instance 置空");
         Check(Player.InventorySystem.Instance == null, "P2w 块 2 清理后背包 Instance 置空");
         Check(Core.ItemCarrier.Current == null, "P2w 块 2 清理后 ItemCarrier 摘除");
+    }
+
+    // ── P2 场景接线·块 3（第 30 批）：ErrandManager 直迁接入的事件捕获 ──
+
+    private readonly List<Core.Events.QuestStartedEvent> _p2wQuestStarted = new();
+    private readonly List<Core.Events.QuestClearedEvent> _p2wQuestCleared = new();
+    private readonly List<Core.Events.ErrandChangedEvent> _p2wErrandChanged = new();
+    private readonly List<Core.Events.NoticeEvent> _p2wNotices = new();
+    private readonly List<Core.Events.DialogueChoiceOfferEvent> _p2wChoiceOffers = new();
+
+    private void HandleP2wQuestStarted(Core.Events.QuestStartedEvent e) => _p2wQuestStarted.Add(e);
+    private void HandleP2wQuestCleared(Core.Events.QuestClearedEvent e) => _p2wQuestCleared.Add(e);
+    private void HandleP2wErrandChanged(Core.Events.ErrandChangedEvent e) => _p2wErrandChanged.Add(e);
+    private void HandleP2wNotices(Core.Events.NoticeEvent e) => _p2wNotices.Add(e);
+    private void HandleP2wChoiceOffers(Core.Events.DialogueChoiceOfferEvent e) => _p2wChoiceOffers.Add(e);
+
+    private void ClearP2wErrandCaptures()
+    {
+        _p2wQuestStarted.Clear();
+        _p2wQuestCleared.Clear();
+        _p2wErrandChanged.Clear();
+        _p2wNotices.Clear();
+        _p2wChoiceOffers.Clear();
+    }
+
+    /// <summary>
+    /// P2 场景接线·块 3（第 30 批）：ErrandManager 直迁接入 + DialogueSystem 裁决接线
+    /// + QuestManager/P1e 任务面板消费。前——跑腿选项恒不可见（候批注记）、
+    /// ErrandChangedEvent 无人发布（任务槽只显示时段任务）、目录悬空不派发；
+    /// 后——场景命名 NPC 的真对话经真实门控出接/交选项，接单占任务槽（真标题/
+    /// 真描述/真交付锚点），交付走 ItemCarrier 扣减 + 信任/理智结算 + 任务槽归还。
+    /// 全程用场景里的 NPC_Roommate_A 与 P2 物化目录（非测试夹具）。
+    /// </summary>
+    private async Task TestP2ErrandWiring()
+    {
+        var spike = GetParent<CampusSpike>();
+        Core.Data.ContentLibrary? library = spike?.Library;
+        var npcA = GetNodeOrNull<NPC.NpcDialogueInteractable>("../Campus/NamedStudents/NPC_Roommate_A");
+        Check(library != null && npcA != null, "P2w 块 3 前置：场景库与周远（场景实体）在位");
+        if (library == null || npcA == null)
+            return;
+
+        EventBus.ClearAll();
+        ClearP2wErrandCaptures();
+        EventBus.Subscribe<Core.Events.QuestStartedEvent>(HandleP2wQuestStarted);
+        EventBus.Subscribe<Core.Events.QuestClearedEvent>(HandleP2wQuestCleared);
+        EventBus.Subscribe<Core.Events.ErrandChangedEvent>(HandleP2wErrandChanged);
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Subscribe<Core.Events.DialogueChoiceOfferEvent>(HandleP2wChoiceOffers);
+
+        // 系统栈（= CampusSpike.MountRuntimeSystems 块 3 的同一套接线）
+        var game = new GameManager { Name = "P2wGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2wClock" };
+        AddChild(clock);
+        var pressure = new PressureManager { Name = "P2wPressure" };
+        AddChild(pressure);
+        var sanity = new SanityManager { Name = "P2wSanity" };
+        AddChild(sanity);
+        var inventory = new Player.InventorySystem { Name = "P2wInventory" };
+        AddChild(inventory);
+        inventory.BindCatalog(library.ItemCatalog);
+        var dialogue = new NPC.DialogueSystem { Name = "P2wDialogue" };
+        AddChild(dialogue);
+        var quest = new DormitoryNotes.Quest.QuestManager { Name = "P2wQuest" };
+        AddChild(quest);
+        var board = new Core.ErrandManager { Name = "P2wErrand" };
+        board.BindCatalog(library.ErrandCatalog); // 先绑再挂树：_Ready 体检要看到目录
+        AddChild(board);
+
+        game.StartNewGame();
+        ClearP2wErrandCaptures(); // QuestManager._Ready 会先发 Dawn 时段任务——清点重置后再对账
+
+        // HUD 提前建好（任务面板事件驱动——接单事件的实时渲染要在场）
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+        var questTitle = GetNodeOrNull<Label>("HUDCanvas/QuestPanel/QuestTitle");
+        Check(questTitle != null, "P2w HUD 任务面板在树");
+
+        Check(board.ActiveCount == 0 && board.ActiveErrandId == string.Empty
+              && board.DescribeActive() == "未接",
+            "P2w 跑腿板初始干净（未接）");
+
+        // —— 接单口：真实门控（Dawn 窗口内只有早餐可接，其余三趟窗口外不可见）——
+        npcA.Interact(this);
+        Check(_p2wChoiceOffers.Count == 1
+              && _p2wChoiceOffers[^1].Labels[0] == "答应他：去食堂窗口带一份早餐"
+              && _p2wChoiceOffers[^1].Labels.Length == 4,
+            "P2w 真实门控：Dawn 时段 start 行只见早餐接单口+3 基座选项（午餐/占座/作业窗口外不可见）");
+
+        dialogue.DebugSelectChoice(0);
+        Check(_p2wQuestStarted.Count == 1
+              && _p2wQuestStarted[^1].Title == "帮周远带早餐"
+              && _p2wQuestStarted[^1].Description == "早自习前答应了他：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给他。过了早餐时段就作废。"
+              && !_p2wQuestStarted[^1].IsFake,
+            "P2w 接单占任务槽：QuestManager 发布真跑腿（帮周远带早餐，真标题真描述）");
+        Check(_p2wErrandChanged.Count == 1 && _p2wErrandChanged[^1].Active
+              && _p2wErrandChanged[^1].ErrandId == "errand_breakfast"
+              && _p2wErrandChanged[^1].Target == npcA,
+            "P2w ErrandChangedEvent：交付锚点=场景周远（未取到→指 NPC）");
+        Check(_p2wNotices.Count == 1
+              && _p2wNotices[^1].Message == "跑腿记下了：早自习前答应了他：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给他。过了早餐时段就作废。",
+            "P2w 接单提示（真文案）");
+        Check(board.ActiveCount == 1 && board.ActiveErrandId == "errand_breakfast",
+            "P2w 跑腿板挂单 errand_breakfast");
+        Check(questTitle!.Text == "帮周远带早餐",
+            "P2w HUD 任务面板实时渲染真跑腿标题（P1e QuestPanel 消费端）");
+
+        // —— 交付口：空手拒绝 → 取物 → 交付结算 ——
+        dialogue.DebugAdvance(); // errand_take 无后继 → 对话收束回 Playing
+        Check(game.CurrentState == GameState.Playing, "P2w 接单句收束对话回 Playing");
+        npcA.Interact(this);
+        Check(_p2wChoiceOffers.Count == 2
+              && _p2wChoiceOffers[^1].Labels[0] == "把早餐交给他"
+              && _p2wChoiceOffers[^1].Labels.Length == 4,
+            "P2w 挂单后：接单口消失、交付口顶到首格（+3 基座）");
+
+        dialogue.DebugSelectChoice(0);
+        Check(_p2wNotices.Count == 2 && _p2wNotices[^1].Message == "东西还没到手，先按任务说明去取。",
+            "P2w 空手交付被拒（真文案，对话停在原句）");
+        Check(board.ActiveCount == 1, "P2w 拒交付不摘单");
+
+        inventory.Add(library.ItemById("canteen_breakfast")!, 1);
+        dialogue.DebugSelectChoice(0);
+        Check(_p2wNotices.Count == 3
+              && _p2wNotices[^1].Message == "跑腿办妥：帮周远带早餐 信任 +10 理智 +3",
+            "P2w 交付成功提示（信任/理智真数值）");
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 0,
+            "P2w ItemCarrier 交付扣减（一份早餐离手）");
+        Check(dialogue.GetTrust("roommate_a") == 30,
+            "P2w 交付信任结算：20 默认 +10 奖励 = 30（DialogueSystem 账本）");
+        Check(board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
+            "P2w 跑腿板结单：挂单清零、完成态入账");
+        Check(_p2wQuestCleared.Count == 1 && !_p2wQuestCleared[^1].Completed,
+            "P2w 任务槽归还（QuestClearedEvent）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<Core.Events.QuestStartedEvent>(HandleP2wQuestStarted);
+        EventBus.Unsubscribe<Core.Events.QuestClearedEvent>(HandleP2wQuestCleared);
+        EventBus.Unsubscribe<Core.Events.ErrandChangedEvent>(HandleP2wErrandChanged);
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Unsubscribe<Core.Events.DialogueChoiceOfferEvent>(HandleP2wChoiceOffers);
+
+        board.QueueFree();
+        quest.QueueFree();
+        dialogue.QueueFree();
+        inventory.QueueFree();
+        sanity.QueueFree();
+        pressure.QueueFree();
+        clock.QueueFree();
+        GetNode<Godot.CanvasLayer>("PanelsCanvas").QueueFree();
+        hud.QueueFree();
+        game.QueueFree();
+        EventBus.ClearAll();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && NPC.DialogueSystem.Instance == null
+              && Core.ErrandManager.Instance == null && Player.InventorySystem.Instance == null,
+            "P2w 块 3 清理后各 Instance 置空");
+        Check(Core.ItemCarrier.Current == null, "P2w 块 3 清理后 ItemCarrier 摘除");
     }
 
     private float GetNoticePanelAlpha()

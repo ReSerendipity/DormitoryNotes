@@ -19,6 +19,10 @@ namespace DormitoryNotes.Spike
             "C:\\Users\\user\\TODO\\reports\\p2w-npc-homeroom-screenshot.png";
         private const string SubjectShotPath =
             "C:\\Users\\user\\TODO\\reports\\p2w-npc-subject-screenshot.png";
+        private const string DialogueErrandShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-dialogue-errandchoice-screenshot.png";
+        private const string QuestPanelShotPath =
+            "C:\\Users\\user\\TODO\\reports\\p2w-questpanel-realerand-screenshot.png";
 
         public static bool IsRequested()
         {
@@ -64,6 +68,39 @@ namespace DormitoryNotes.Spike
             camera.LookAt(new Vector3(4, 1.1f, -31.5f));
             await Wait(0.5f);
             SaveShot(SubjectShotPath);
+
+            // —— 块 3 实拍：真系统栈驱动（对话跑腿选项门控 + 任务槽真跑腿）——
+            // 与 CampusSpike.MountRuntimeSystems 同一套接线（GUI 分支的 headless 等价物）
+            var spike = GetParent<CampusSpike>();
+            var game = new DormitoryNotes.Core.GameManager { Name = "P2wShotGameManager" };
+            AddChild(game);
+            AddChild(new DormitoryNotes.Core.TimeManager { Name = "P2wShotClock" });
+            var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "P2wShotDialogue" };
+            AddChild(dialogue);
+            AddChild(new DormitoryNotes.Quest.QuestManager { Name = "P2wShotQuest" });
+            var board = new DormitoryNotes.Core.ErrandManager { Name = "P2wShotErrand" };
+            board.BindCatalog(spike.Library.ErrandCatalog);
+            AddChild(board);
+            var inventory = new DormitoryNotes.Player.InventorySystem { Name = "P2wShotInventory" };
+            AddChild(inventory);
+            inventory.BindCatalog(spike.Library.ItemCatalog);
+            UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+            game.StartNewGame();
+            await Wait(0.3f); // HUD 可见性门（Playing）与首帧渲染
+
+            // 对话：周远 start 行——Dawn 窗口只早餐可接（真实门控），选项条在第 1 格
+            var npcA = spike.GetNode<DormitoryNotes.NPC.NpcDialogueInteractable>(
+                "Campus/NamedStudents/NPC_Roommate_A");
+            camera.Position = new Vector3(12, 1.7f, -72);
+            camera.LookAt(new Vector3(12, 1.1f, -75.5f)); // 取景对准周远（对话条为屏幕空间件）
+            npcA.Interact(this);
+            await Wait(0.3f);
+            SaveShot(DialogueErrandShotPath);
+
+            // 接单：任务槽被真跑腿占用（HUD 左上 QuestPanel）
+            dialogue.DebugSelectChoice(0);
+            await Wait(0.3f);
+            SaveShot(QuestPanelShotPath);
 
             camera.QueueFree();
             GetTree().Quit(0);
