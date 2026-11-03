@@ -492,7 +492,7 @@ namespace DormitoryNotesGodot.Tests
                 "errand_test", "take", "done", errors: errors));
             Assert.Contains(errors, e => e.Contains("没有句子 no_such_line"));
             // 坏行号只吵不动表
-            Assert.Equal(1, dialogue.Lines.Count);
+            Assert.Single(dialogue.Lines);
         }
 
         [Fact]
