@@ -320,6 +320,37 @@ namespace DormitoryNotes.UI
             return save;
         }
 
+        /// <summary>结局面板（源仓 CreateEndingPanel 段逐值直译）：
+        /// 全屏 Box 1920×1080 黑 96%；Header 20pt (0,390)；标题 54pt (0,300)；
+        /// 判定依据 20pt 左对齐 (0,150) 900×190；正文 24pt (0,-90) 1100×300；按钮 (0,-390)。</summary>
+        public static EndingPanel BuildEndingPanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "EndingPanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            panels.AddChild(host);
+
+            // 源仓 NewRect 中心锚 1920×1080 + StretchFull ＝ 全屏盒（四边恰为屏缘）
+            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.03f, 0.03f, 0.04f, 0.96f));
+
+            PanelFactory.MakeCenteredLabel(box, "Header", "学期结束", 20, 0f, 390f, 600f, 30f);
+
+            Label title = PanelFactory.MakeCenteredLabel(box, "Title", "", 54, 0f, 300f, 1200f, 80f);
+
+            Label basis = PanelFactory.MakeCenteredLabel(box, "Basis", "", 20,
+                0f, 150f, 900f, 190f, HorizontalAlignment.Left);
+
+            Label body = PanelFactory.MakeCenteredLabel(box, "Body", "", 24,
+                0f, -90f, 1100f, 300f, HorizontalAlignment.Left);
+
+            Button continueButton = PanelFactory.MakeCenteredButton(box, "ContinueButton",
+                "学期结束，感谢试玩", 0f, -390f, 360f, 56f);
+
+            var ending = new EndingPanel { Name = "EndingPanelNode" };
+            host.AddChild(ending);
+            ending.Bind(box, title, basis, body, continueButton);
+            return ending;
+        }
+
         private static Control MakeBox(Control parent, string name, float width, float height, Color bg)
         {
             var box = new Control { Name = name };
