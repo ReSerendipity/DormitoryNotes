@@ -41,7 +41,7 @@ namespace DormitoryNotesGodot.Tests
             Assert.True(SaveSystem.IsAutoSavePeriod(TimePeriod.NoonBreak, periods));
             Assert.True(SaveSystem.IsAutoSavePeriod(TimePeriod.LightsOut, periods));
             Assert.False(SaveSystem.IsAutoSavePeriod(TimePeriod.FreeTime, periods));
-            Assert.False(SaveSystem.IsAutoSavePeriod(TimePeriod.NoonBreak, null));
+            Assert.False(SaveSystem.IsAutoSavePeriod(TimePeriod.NoonBreak, null!));
         }
 
         [Fact]
