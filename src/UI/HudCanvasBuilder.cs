@@ -510,7 +510,13 @@ namespace DormitoryNotes.UI
                 confirm.confirmRoot, confirm.confirmText, confirm.yes, confirm.no);
 
             confirm.confirmRoot.Visible = false; // Bind 后补（源仓建造段尾同款）
-            box.Visible = false;
+            // 源仓语义净效果 = CreatePanels 收起后 MainMenuPanel.Start「启动即 MainMenu 补开」。
+            // Bind 尾的补开曾被无条件的收起行覆盖（P2g 块 5 实证）——归位为状态条件：
+            // 开机 MainMenu 则开、其余状态收起。Continue 键可用性已由 Bind 尾补开的
+            // RefreshContinue 刷新，此处只决定可见性。
+            box.Visible = DormitoryNotes.Core.GameManager.Instance != null
+                && DormitoryNotes.Core.GameManager.Instance.CurrentState
+                   == DormitoryNotes.Core.GameState.MainMenu;
             return panel;
         }
 

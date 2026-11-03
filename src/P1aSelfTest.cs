@@ -66,6 +66,7 @@ public partial class P1aSelfTest : Node
         await TestP2ErrandWiring();
         await TestP2SocialWiring();
         await TestP2ItemSources();
+        await TestP2GuiStack();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3353,6 +3354,149 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null && Core.ErrandManager.Instance == null
               && Player.InventorySystem.Instance == null && Core.ItemCarrier.Current == null,
             "P2 取物点段清理后各 Instance 置空/ItemCarrier 摘除");
+    }
+
+    /// <summary>
+    /// P2 场景接线·GUI 运行栈块（第 33 批）：Unity CreateSystems/CreatePanels 其余
+    /// 已迁移系统全量接入的 headless 对账（= CampusSpike.MountRuntimeSystems 块 5 态）。
+    /// 前——暂停/存档/静音/昼夜在 GUI 全无宿主；后——开机 MainMenu 态主菜单自动开、
+    /// 「新开局」进 Playing、暂停面板挂起、宿舍半径手动存档真写档、静音即时压总线、
+    /// 时钟推进驱动太阳——四条跨系统链全走真实实例。素材槽空（不引资源纪律）。
+    /// </summary>
+    private async Task TestP2GuiStack()
+    {
+        var spike = GetParent<CampusSpike>();
+        Core.Data.ContentLibrary? library = spike?.Library;
+        Check(library != null, "P2g 前置：场景库在位");
+        if (library == null)
+            return;
+
+        EventBus.ClearAll();
+
+        // —— 系统族（镜像 MountRuntimeSystems：Unity CreateSystems 全量已迁移件）——
+        var game = new GameManager { Name = "P2gGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2gClock" };
+        AddChild(clock);
+        AddChild(new PressureManager { Name = "P2gPressure" });
+        AddChild(new SanityManager { Name = "P2gSanity" });
+        AddChild(new ViolationManager { Name = "P2gViolation" });
+        AddChild(new PunishmentSystem { Name = "P2gPunishment" });
+        AddChild(new World.EnvironmentManager { Name = "P2gEnvironment" });
+        var audio = new World.AudioManager { Name = "P2gAudio" };
+        AddChild(audio); // 素材槽空：不引音频资源纪律，总线/静音照常
+        AddChild(new World.DayNightLighting { Name = "P2gLighting" });
+        AddChild(new DirtSystem { Name = "P2gDirt" });
+        AddChild(new DutySystem { Name = "P2gDuty" });
+        AddChild(new MoneySystem { Name = "P2gMoney" });
+        AddChild(new AcademicSystem { Name = "P2gAcademic" });
+        AddChild(new DiarySystem { Name = "P2gDiary" });
+        var save = new SaveSystem { Name = "P2gSave" };
+        AddChild(save);
+        var dialogue = new NPC.DialogueSystem { Name = "P2gDialogue" };
+        AddChild(dialogue);
+        AddChild(new DormitoryNotes.Quest.QuestManager { Name = "P2gQuest" });
+        var board = new Core.ErrandManager { Name = "P2gErrand" };
+        board.BindCatalog(library.ErrandCatalog);
+        AddChild(board);
+        var social = new NPC.SocialEventDirector { Name = "P2gSocial" };
+        social.BindCatalog(library.SocialEventCatalog);
+        AddChild(social);
+        var inventory = new Player.InventorySystem { Name = "P2gInventory" };
+        AddChild(inventory);
+        inventory.BindCatalog(library.ItemCatalog);
+
+        // —— 面板族（Unity CreatePanels 序；主菜单/暂停持有覆盖层引用）——
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+        var panels = GetNode<CanvasLayer>("PanelsCanvas");
+        UI.HudCanvasBuilder.BuildInventoryPanel(panels);
+        var savePanelUi = UI.HudCanvasBuilder.BuildSavePanel(panels);
+        var settings = UI.HudCanvasBuilder.BuildSettingsPanel(panels);
+        var endingPanel = UI.HudCanvasBuilder.BuildEndingPanel(panels);
+        var mainMenu = UI.HudCanvasBuilder.BuildMainMenuPanel(panels, savePanelUi, settings, endingPanel);
+        UI.HudCanvasBuilder.BuildPausePanel(panels, savePanelUi, settings);
+
+        // —— 链 1：开机 MainMenu 态，主菜单面板状态驱动自动打开 ——
+        await WaitP1b(0.2f); // 面板族建完后的首帧稳定（建造尾补开为同步，此处留节拍余量）
+        Check(game.CurrentState == GameState.MainMenu && mainMenu.IsOpen,
+            "P2g 开机 MainMenu 态：主菜单面板自动打开（Unity Setup 语义，不再直切 Playing）");
+
+        // 「新开局」按钮 → Playing 且菜单收起（有自动档时先过覆盖确认卡）
+        GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/NewGameButton")
+            .EmitSignal(Button.SignalName.Pressed);
+        var confirmBox = GetNodeOrNull<Control>("PanelsCanvas/MainMenuPanel/Box/Confirm");
+        if (confirmBox != null && confirmBox.Visible)
+            GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/Confirm/ConfirmYesButton")
+                .EmitSignal(Button.SignalName.Pressed);
+        await WaitP1b(0.1f);
+        Check(game.CurrentState == GameState.Playing && !mainMenu.IsOpen,
+            "P2g 主菜单「新开局」：进 Playing 且菜单收起（面板→状态机接线）");
+
+        // —— 链 2：暂停 → 暂停面板挂起 → 暂停态真写档（宿舍半径判定）→ 恢复 ——
+        // 前置：恢复场景锚点（P1d 清理段 SpawnAnchors.Clear() 清空过全局表——门/玩家键
+        // 重注册，P1f 同款先例；半径兜底与 AreaRegistry 判定都依赖它们）
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.DoorKey,
+            GetNode<Node3D>("../Campus/DormitoryDoor"));
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.PlayerKey,
+            GetNode<FirstPersonController>("../Player"));
+        game.TogglePause();
+        await WaitP1b(0.1f);
+        var pauseBox = GetNode<Control>("PanelsCanvas/PausePanel/Box");
+        Check(game.CurrentState == GameState.Paused && pauseBox.Visible,
+            "P2g Esc 同款 TogglePause：Paused 态暂停面板自动打开");
+        // 走点玩家被 P1f 分层断言的传送停在了别处（P1f 段「传送+容差」惯例的遗留位，
+        // 实测距宿舍门 38.7m）——存档判定按同款先例临时传送至门侧、事后还原
+        Node3D walkPlayer = GetNode<FirstPersonController>("../Player");
+        Vector3 playerBefore = walkPlayer.GlobalPosition;
+        walkPlayer.GlobalPosition = new Vector3(16, 1, -77);
+        Check(save.SaveToManualSlot(2) && save.HasManualSave(2),
+            "P2g 暂停态手动存档真写档：玩家在宿舍门前广场，半径判定通过、槽 2 落盘");
+        walkPlayer.GlobalPosition = playerBefore;
+        game.TogglePause();
+        await WaitP1b(0.1f);
+        Check(game.CurrentState == GameState.Playing && !pauseBox.Visible,
+            "P2g 恢复 Playing：暂停面板收起");
+
+        // —— 链 3：静音即时压总线（素材槽空——静音与总线结构不依赖音频文件）——
+        AudioStreamPlayer amb = audio.GetNode<AudioStreamPlayer>("AmbSource");
+        EventBus.Publish(new AudioMuteToggledEvent(true));
+        Check(amb.VolumeDb <= -59.9f, "P2g 静音即时生效：环境总线立即归零（-60dB 下限）");
+        EventBus.Publish(new AudioMuteToggledEvent(false));
+        Check(amb.VolumeDb > -59.9f, "P2g 解除静音：总线恢复");
+
+        // —— 链 4：时钟推进驱动昼夜光照（TimeChangedEvent → DayNightLighting 写回）——
+        var sun = GetNode<DirectionalLight3D>("../SunLight");
+        Vector3 rotBefore = sun.RotationDegrees;
+        clock.AdvanceMinutes(60); // 05:30 → 06:30（晨间太阳角度/能量应动）
+        await WaitP1b(0.5f); // Refresh 分钟节拍 + 节流收敛
+        Check(sun.RotationDegrees != rotBefore,
+            "P2g 昼夜推进驱动光照：推 60 分钟后太阳角度写回（真实 DayNightLighting 实例）");
+
+        // —— 清理 ——
+        EventBus.ClearAll();
+        endingPanel.QueueFree();
+        settings.QueueFree();
+        savePanelUi.QueueFree();
+        pauseBox.GetParent().QueueFree(); // PausePanel 宿主
+        mainMenu.QueueFree();
+        panels.QueueFree();
+        hud.QueueFree();
+        foreach (string node in new[]
+                 {
+                     "P2gSocial", "P2gErrand", "P2gQuest", "P2gDialogue", "P2gSave",
+                     "P2gDiary", "P2gAcademic", "P2gMoney", "P2gDuty", "P2gDirt",
+                     "P2gLighting", "P2gAudio", "P2gEnvironment", "P2gPunishment",
+                     "P2gViolation", "P2gInventory", "P2gSanity", "P2gPressure",
+                     "P2gClock", "P2gGameManager"
+                 })
+        {
+            GetNodeOrNull<Node>(node)?.QueueFree();
+        }
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && Core.SaveSystem.Instance == null
+              && NPC.DialogueSystem.Instance == null && NPC.SocialEventDirector.Instance == null
+              && Core.ErrandManager.Instance == null && Player.InventorySystem.Instance == null,
+            "P2g 清理后各 Instance 置空");
     }
 
     private float GetNoticePanelAlpha()
