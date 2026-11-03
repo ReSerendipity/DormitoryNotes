@@ -245,6 +245,9 @@ namespace DormitoryNotes.UI
         {
             var host = new Control { Name = "SettingsPanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            // 源仓语义：全屏宿主只是布局容器（Unity 无 Image/raycastTarget），不拦截输入；
+            // 拦截只由打开时的 Box 承担。宿主默认 STOP 会在关闭态吞掉全屏点击。
+            host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
             Control box = MakeBox(host, "Box", 760f, 620f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
@@ -278,6 +281,7 @@ namespace DormitoryNotes.UI
         {
             var host = new Control { Name = "SavePanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
 
             Control box = MakeBox(host, "Box", 1200f, 760f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
@@ -327,6 +331,7 @@ namespace DormitoryNotes.UI
         {
             var host = new Control { Name = "EndingPanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
 
             // 源仓 NewRect 中心锚 1920×1080 + StretchFull ＝ 全屏盒（四边恰为屏缘）
@@ -362,6 +367,7 @@ namespace DormitoryNotes.UI
         {
             var host = new Control { Name = "InventoryPanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
 
             Control box = MakeBox(host, "Box", 880f, 580f, new Color(0.04f, 0.04f, 0.05f, 0.92f));
@@ -469,6 +475,8 @@ namespace DormitoryNotes.UI
         {
             var host = new Control { Name = "MainMenuPanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            // 关闭后（进入 Playing）主菜单不得继续吞输入；打开态由 Box 的默认 STOP 拦截。
+            host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
             Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.94f));
@@ -528,6 +536,9 @@ namespace DormitoryNotes.UI
         {
             var host = new Control { Name = "PausePanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            // 根因修复：PausePanel 宿主是最上层全屏 Control，默认 STOP 会在关闭态吞掉
+            // 主菜单/游戏的全部鼠标点击（Box 隐藏不参与命中测试，宿主却仍参与）。
+            host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
             Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.9f));
