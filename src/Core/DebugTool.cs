@@ -365,8 +365,11 @@ namespace DormitoryNotes.Core
 
             sb.AppendLine("Audio  静音 [" + (_audioMuted ? "ON" : "OFF") + "]（T）");
 
-            // 情报读数（D2 最小情报载体）：InfoSystem 未迁移（情报批次候拍板）——缺席显示 "-"
-            sb.AppendLine("Info    -");
+            // 情报读数（D2 最小情报载体）：听过几条 / 共几条（情报批已接线，同 Unity 口径）
+            InfoSystem? infoSys = InfoSystem.Instance;
+            sb.AppendLine("Info    " + (infoSys != null
+                ? $"{infoSys.LearnedCount}/{infoSys.TotalCount} 条"
+                : "-"));
 
             sb.AppendLine("-- pressure changes --");
             PressureLog? changes = gm.Pressure != null ? gm.Pressure.Changes : null;

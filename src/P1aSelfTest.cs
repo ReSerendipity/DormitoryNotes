@@ -70,6 +70,7 @@ public partial class P1aSelfTest : Node
         await TestP2Curfew();
         await TestP2Darkness();
         await TestP2Delusion();
+        await TestP2Info();
         await TestP2DebugTool();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
@@ -3758,6 +3759,95 @@ public partial class P1aSelfTest : Node
     }
 
     /// <summary>
+    /// 情报批（第 38 批）：InfoSystem 账本链路对账。
+    /// 机制：Learn 幂等 + 学到瞬间通知（真文案）；口耳相传按 day 确定性选条
+    /// （公式已由 InfoCatalogTests/InfoRules 在 xUnit 穷举——此处验"剩余 19 条取 index 7
+    /// → info_history_bell"的链路真值）；已听清单 Collect/Apply 存档往返；
+    /// 社交事件 Settle 尾部钩子（Unity FireDay_D2Hook 语义等价）。
+    /// </summary>
+    private async Task TestP2Info()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+
+        var game = new GameManager { Name = "P2uGameManager" };
+        AddChild(game);
+        var info = new InfoSystem { Name = "P2uInfo" };
+        AddChild(info);
+        game.StartNewGame();
+
+        Check(info.TotalCount == 20, "P2u 情报目录 20 条（M4·T5 基线）");
+        Check(info.LearnedCount == 0, "P2u 开局账本为空");
+
+        Check(info.Learn("info_gossip_couple"), "P2u Learn 指定情报：首次学习成功");
+        Check(info.LearnedCount == 1
+              && _p2wNotices[^1].Message == "记下了一件事：三班那两个人每天在图书馆窄巷口碰头，" +
+                                            "谁都没承认，但全班都看见了——月考成绩出来那天，两个人都退了十名。",
+            "P2u 学到瞬间以通知展示（正文逐字真源）");
+        Check(!info.Learn("info_gossip_couple") && _p2wNotices.Count == 1,
+            "P2u 幂等：已听过返回 false 且不重复通知");
+        Check(!info.Learn("info_none_exist") && info.LearnedCount == 1,
+            "P2u 未知 id 返回 false，不污染账本");
+
+        // 口耳相传：剩余 19 条取 index 7 → info_history_bell（公式真值，xUnit 已穷举）
+        _p2wNotices.Clear();
+        Check(info.LearnNextUnlearned(1), "P2u 口耳相传学一条");
+        Check(info.LearnedCount == 2
+              && _p2wNotices[^1].Message.Contains("记下了一件事：主楼前那口铜钟"),
+            "P2u day=1 确定性选条 = info_history_bell（无随机，公式真值）");
+
+        // 存档往返（v9 LearnedInfoIds）
+        var collected = new Core.Data.SaveData();
+        EventBus.Publish(new Core.Events.CollectSaveEvent(collected));
+        Check(collected.LearnedInfoIds.Count == 2
+              && collected.LearnedInfoIds.Contains("info_gossip_couple")
+              && collected.LearnedInfoIds.Contains("info_history_bell"),
+            "P2u 已听清单自报告进档（LearnedInfoIds）");
+
+        var incoming = new Core.Data.SaveData();
+        incoming.LearnedInfoIds = new List<string> { "info_rumor_lake" };
+        EventBus.Publish(new Core.Events.ApplySaveEvent(incoming));
+        Check(info.LearnedCount == 1 && !info.Learn("info_rumor_lake"),
+            "P2u 读档还原已听清单，且读档后幂等（听过的不再学）");
+
+        // 社交事件钩子（Unity FireDay_D2Hook：命中即附带学一条）
+        EventBus.Publish(new Core.Events.ApplySaveEvent(new Core.Data.SaveData()));
+        Check(info.LearnedCount == 0, "P2u 换空档清账本（钩子前基线）");
+        var dialogue = new NPC.DialogueSystem { Name = "P2uDialogue" };
+        AddChild(dialogue);
+        var director = new NPC.SocialEventDirector { Name = "P2uSocial" };
+        director.BindCatalog(GetParent<CampusSpike>().Library.SocialEventCatalog);
+        AddChild(director);
+
+        _p2wNotices.Clear();
+        EventBus.Publish(new Core.Events.DayChangedEvent(8, Weekday.Monday, 2));
+        Check(director.TriggeredCount == 1 && info.LearnedCount == 1,
+            "P2u 社交事件结算即附带学一条情报（Settle 尾部钩子直迁）");
+        Check(_p2wNotices.Count == 2,
+            "P2u 社交通知 + 情报通知各一条（两条独立事件）");
+
+        // 学满封口：全 20 条学完后 LearnNextUnlearned 静默跳过
+        while (info.LearnNextUnlearned(3))
+        {
+        }
+        Check(info.LearnedCount == 20, "P2u 全学完账本封顶 20 条");
+        Check(!info.LearnNextUnlearned(4), "P2u 没有新情报时静默跳过（返回 false）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        director.QueueFree();
+        dialogue.QueueFree();
+        info.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && InfoSystem.Instance == null,
+            "P2u 清理后 GameManager/InfoSystem 单例置空");
+    }
+
+    /// <summary>
     /// P2 直迁批·调试工具块（第 37 批）：DebugTool 直驱口对账。
     /// 每个快捷键动作抽成公开 Debug* 方法（键轮询与直驱共用同一真源），逐项断言
     /// 其走既有系统通道的效果；开发态门 = OS.IsDebugBuild（Unity Editor/
@@ -3784,6 +3874,10 @@ public partial class P1aSelfTest : Node
         AddChild(academic);
         var dirt = new DirtSystem { Name = "P2tDirt" };
         AddChild(dirt);
+        var info = new InfoSystem { Name = "P2tInfo" };
+        AddChild(info);
+        info.Learn("info_gossip_couple");
+        info.Learn("info_rumor_lake");
         var board = new Core.ErrandManager { Name = "P2tErrand" };
         board.BindCatalog(GetParent<CampusSpike>().Library.ErrandCatalog);
         AddChild(board);
@@ -3840,14 +3934,16 @@ public partial class P1aSelfTest : Node
         // 读数面板文本（与 Label 渲染共用真源）
         string overlay = debug.DescribeOverlay();
         Check(overlay.Contains("DEBUG") && overlay.Contains("Pressure")
-              && overlay.Contains("Violation 3") && overlay.Contains("Dirt   45/100"),
-            "P2t 读数面板文本：各系统读数行齐全（DescribeOverlay 与渲染共用真源）");
+              && overlay.Contains("Violation 3") && overlay.Contains("Dirt   45/100")
+              && overlay.Contains("Info    2/20 条"),
+            "P2t 读数面板文本：各系统读数行齐全（含情报 2/20 条，DescribeOverlay 与渲染共用真源）");
 
         // —— 清理 ——
         EventBus.ClearAll();
         _p2wNotices.Clear();
         debug.QueueFree();
         board.QueueFree();
+        info.QueueFree();
         dirt.QueueFree();
         academic.QueueFree();
         punishment.QueueFree();

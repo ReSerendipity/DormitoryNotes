@@ -99,7 +99,8 @@ public partial class CampusSpike : Node3D
     /// 后——Violation/Punishment/Environment/Audio(素材槽空——不引资源纪律)/
     /// DayNight/Dirt/Duty/Money/Academic/Diary/Save 全走真实实例，主菜单/暂停/
     /// 存读/设置/结局面板齐备，Esc 暂停、宿舍半径手动存档、静音、昼夜推进即开即用。
-    /// 未迁移件（CurfewSystem/DarknessDrain/DelusionSystem/InfoSystem/DebugTool）候后续批。
+    /// 未迁移件：无（CurfewSystem/DarknessDrain/DelusionSystem/DebugTool 已在前三批落地，
+    /// InfoSystem 由情报批补齐）。
     /// </summary>
     private void MountRuntimeSystems()
     {
@@ -125,6 +126,8 @@ public partial class CampusSpike : Node3D
         AddChild(new MoneySystem { Name = "MoneySystem" });
         AddChild(new AcademicSystem { Name = "AcademicSystem" });
         AddChild(new DiarySystem { Name = "DiarySystem" });
+        // 情报批（第 38 批）：情报账本接入（Unity CreateSystems 同位，Diary 之后 / Save 之前）
+        AddChild(new InfoSystem { Name = "InfoSystem" });
         AddChild(new SaveSystem { Name = "SaveSystem" });
 
         var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
