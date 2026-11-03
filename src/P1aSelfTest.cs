@@ -72,6 +72,7 @@ public partial class P1aSelfTest : Node
         await TestP2Delusion();
         await TestP2Info();
         await TestP2DebugTool();
+        await TestP2InputSmoke();
         TestP4FakeQuest();
         await TestP4DormBed();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
@@ -3956,6 +3957,143 @@ public partial class P1aSelfTest : Node
         game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "P2t 清理后 GameManager.Instance 置空");
+    }
+
+    /// <summary>
+    /// 输入层冒烟（阻断级 bug 回归）：本段不复用 EmitSignal / 直接调方法，而是构造
+    /// 真实 InputEventMouseButton / InputEventKey 走引擎分发——
+    /// 鼠标走 Viewport.PushInput（GUI 命中测试 + Control.MouseFilter 全链路），
+    /// Esc 走 Input.ParseInputEvent（PausePanel._Process 轮询的按键状态就是它维护的）。
+    /// 既有 738 条断言全部直接调方法（NewGame() 一调状态就变），正是本 bug 的盲区：
+    /// 全屏覆盖层宿主默认 MouseFilter=STOP 时点击在到达按钮前就被吞掉。
+    ///
+    /// 覆盖：点「新开局」进 Playing / Esc 开暂停 / 暂停面板按钮可点 /
+    /// 覆盖层关闭后下层仍收到点击 / 覆盖层打开时模态拦截下层点击。
+    /// </summary>
+    private async Task TestP2InputSmoke()
+    {
+        EventBus.ClearAll();
+
+        var game = new GameManager { Name = "P2iGameManager" };
+        AddChild(game);
+
+        // 面板族按生产建造序（HudCanvasBuilder 直译），全部挂在自检节点下的真实视口里
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
+        var panels = GetNode<CanvasLayer>("PanelsCanvas");
+        UI.HudCanvasBuilder.BuildInventoryPanel(panels);
+        var savePanelUi = UI.HudCanvasBuilder.BuildSavePanel(panels);
+        var settingsUi = UI.HudCanvasBuilder.BuildSettingsPanel(panels);
+        var endingUi = UI.HudCanvasBuilder.BuildEndingPanel(panels);
+        var mainMenuUi = UI.HudCanvasBuilder.BuildMainMenuPanel(panels, savePanelUi, settingsUi, endingUi);
+        UI.HudCanvasBuilder.BuildPausePanel(panels, savePanelUi, settingsUi);
+
+        // 下层探针（默认画布层 0，低于 HUD=1 / Panels=10）：验证"覆盖层关闭不吞点击"
+        var probe = new Button
+        {
+            Name = "P2iInputProbe",
+            Position = new Vector2(300f, 700f),
+            Size = new Vector2(200f, 60f),
+        };
+        AddChild(probe);
+        int probePressed = 0;
+        probe.Pressed += () => probePressed++;
+
+        await WaitP1b(0.2f); // 布局首帧稳定（与 P2g 面板族同节拍）
+
+        // headless 无真实窗口，不会收到系统的「鼠标进入视口」通知；GUI 命中测试需要该
+        // 标志位，这里补发一次入口通知（后续事件仍走引擎真实分发，不绕过 MouseFilter）。
+        GetViewport().Notification((int)Viewport.NotificationVpMouseEnter);
+
+        Check(game.CurrentState == GameState.MainMenu && mainMenuUi.IsOpen,
+            "P2i 前置：开机 MainMenu 态主菜单自动打开");
+
+        Button newGame = GetNode<Button>("PanelsCanvas/MainMenuPanel/Box/NewGameButton");
+        ClickControl(newGame);
+        await WaitP1b(0.05f);
+        Check(game.CurrentState == GameState.Playing && !mainMenuUi.IsOpen,
+            "P2i 真实鼠标点击「新开局」→ Playing（引擎输入分发 + GUI 命中测试）");
+
+        await PushEscape();
+        Check(game.CurrentState == GameState.Paused
+              && GetNode<Control>("PanelsCanvas/PausePanel/Box").Visible,
+            "P2i 真实 Esc 键事件 → Paused 且暂停面板打开（Input 按键状态分发）");
+
+        ClickControl(GetNode<Button>("PanelsCanvas/PausePanel/Box/ResumeButton"));
+        await WaitP1b(0.05f);
+        Check(game.CurrentState == GameState.Playing
+              && !GetNode<Control>("PanelsCanvas/PausePanel/Box").Visible,
+            "P2i 真实点击暂停面板「继续游戏」→ 回 Playing");
+
+        ClickViewport(probe.GetGlobalRect().GetCenter());
+        Check(probePressed == 1,
+            "P2i 覆盖层全部关闭后：下层控件收到点击（无全屏宿主吞事件）");
+
+        await PushEscape();
+        Check(game.CurrentState == GameState.Paused,
+            "P2i 再按 Esc → Paused（覆盖层关闭后按键不被吞）");
+        ClickViewport(probe.GetGlobalRect().GetCenter());
+        Check(probePressed == 1,
+            "P2i 暂停面板打开时：全屏 Box 拦截下层点击（模态语义）");
+
+        ClickControl(GetNode<Button>("PanelsCanvas/PausePanel/Box/MainMenuButton"));
+        await WaitP1b(0.05f);
+        Check(game.CurrentState == GameState.MainMenu && mainMenuUi.IsOpen,
+            "P2i 真实点击「回主菜单」→ MainMenu 且主菜单覆盖层打开");
+
+        ClickControl(newGame);
+        await WaitP1b(0.05f);
+        Check(game.CurrentState == GameState.Playing && !mainMenuUi.IsOpen,
+            "P2i 主菜单重新打开后点击「新开局」仍有效（回主菜单不吞点击）");
+
+        // —— 清理 ——
+        EventBus.ClearAll();
+        probe.QueueFree();
+        panels.QueueFree();
+        hud.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && UI.SavePanel.Instance == null
+              && UI.SettingsPanel.Instance == null && UI.EndingPanel.Instance == null,
+            "P2i 清理后各 Instance 置空");
+    }
+
+    /// <summary>按控件当前屏幕矩形中心投递一次真实左键按下+抬起。</summary>
+    private void ClickControl(Control control) =>
+        ClickViewport(control.GetGlobalRect().GetCenter());
+
+    /// <summary>
+    /// 经根 Viewport 的真实 GUI 分发（不走 EmitSignal）：按下+抬起使 Button 触发 Pressed。
+    /// 命中测试尊重 Control.MouseFilter——正是本回归要覆盖的路径。
+    /// </summary>
+    private void ClickViewport(Vector2 position)
+    {
+        var down = new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left, Pressed = true,
+            Position = position, GlobalPosition = position,
+        };
+        GetViewport().PushInput(down, true); // in_local_coords：坐标已是画布/视口本地坐标
+        var up = new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left, Pressed = false,
+            Position = position, GlobalPosition = position,
+        };
+        GetViewport().PushInput(up, true);
+    }
+
+    /// <summary>Esc 按下→保持若干帧（_Process 轮询读到按下）→抬起（沿状态复位）。</summary>
+    private async Task PushEscape()
+    {
+        Input.ParseInputEvent(new InputEventKey
+        {
+            Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true,
+        });
+        await WaitP1b(0.08f);
+        Input.ParseInputEvent(new InputEventKey
+        {
+            Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false,
+        });
+        await WaitP1b(0.08f);
     }
 
     private float GetNoticePanelAlpha()
