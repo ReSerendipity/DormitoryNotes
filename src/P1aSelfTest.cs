@@ -4129,6 +4129,48 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.05f);
         Check(savePanelUi.IsOpen, "P2i-2b 关闭后可再次打开存读档面板");
 
+        // —— P2i-2d 覆盖确认卡：暂停 → 存读档 → 确认卡 三层模态的真实点击链 ——
+        // 先做可辨识差异：推进一天，使第二次落盘的「第N天」与首次不同。
+        string slot1Before = modalSave.DescribeSlot("1");
+        string labelBefore = slotLabel.Text;
+        game.AdvanceDay();
+        Check(game.CurrentDay == 2, "P2i-2d 前置：已推进到第 2 天（覆盖后可辨识）");
+
+        // 取消路径：确认卡出现后点「取消」，原档与槽位文案都不变
+        ClickControl(slot0);
+        await WaitP1b(0.05f);
+        Control confirmRoot = GetNode<Control>("PanelsCanvas/SavePanel/Box/Confirm");
+        Check(confirmRoot.Visible,
+            "P2i-2d 已有档点击「存入」→ 覆盖确认卡弹出（暂停/存读档内嵌套层）");
+        Button confirmNo = GetNode<Button>("PanelsCanvas/SavePanel/Box/Confirm/ConfirmNoButton");
+        PushMouseMove(confirmNo.GetGlobalRect().GetCenter());
+        await WaitP1b(0.05f);
+        Control? noHovered = GetViewport().GuiGetHoveredControl();
+        Check(noHovered != null && noHovered.Name == "ConfirmNoButton",
+            $"P2i-2d 确认卡悬停命中：{noHovered?.Name}（应 ConfirmNoButton，非下层盒子）");
+        ClickControl(confirmNo);
+        await WaitP1b(0.05f);
+        Check(!confirmRoot.Visible && modalSave.DescribeSlot("1") == slot1Before
+              && slotLabel.Text == labelBefore,
+            $"P2i-2d 点「取消」→ 原档不变（{slot1Before}）");
+
+        // 确定路径：再次存入 → 点「确定」→ 槽位内容真的被覆盖（不是只弹卡）
+        ClickControl(slot0);
+        await WaitP1b(0.05f);
+        Check(confirmRoot.Visible, "P2i-2d 再次点击「存入」→ 确认卡再次弹出");
+        Button confirmYes = GetNode<Button>("PanelsCanvas/SavePanel/Box/Confirm/ConfirmYesButton");
+        PushMouseMove(confirmYes.GetGlobalRect().GetCenter());
+        await WaitP1b(0.05f);
+        Control? yesHovered = GetViewport().GuiGetHoveredControl();
+        Check(yesHovered != null && yesHovered.Name == "ConfirmYesButton",
+            $"P2i-2d 确认卡「确定」命中：{yesHovered?.Name}");
+        ClickControl(confirmYes);
+        await WaitP1b(0.2f);
+        string slot1After = modalSave.DescribeSlot("1");
+        Check(!confirmRoot.Visible && slot1After != slot1Before && slot1After.Contains("第2天")
+              && slotLabel.Text.Contains("第2天") && game.CurrentState == GameState.Paused,
+            $"P2i-2d 点「确定」→ 槽位被覆盖（{slot1Before} → {slot1After}），全程仍暂停");
+
         await PushEscape();
         Check(game.CurrentState == GameState.Paused && !savePanelUi.IsOpen,
             "P2i-2 存读档面板上的 Esc 只关覆盖层、不把玩家放回运行态（同帧护栏）");
