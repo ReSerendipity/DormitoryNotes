@@ -3985,7 +3985,11 @@ public partial class P1aSelfTest : Node
         var settingsUi = UI.HudCanvasBuilder.BuildSettingsPanel(panels);
         var endingUi = UI.HudCanvasBuilder.BuildEndingPanel(panels);
         var mainMenuUi = UI.HudCanvasBuilder.BuildMainMenuPanel(panels, savePanelUi, settingsUi, endingUi);
-        UI.HudCanvasBuilder.BuildPausePanel(panels, savePanelUi, settingsUi);
+        var pauseUi = UI.HudCanvasBuilder.BuildPausePanel(panels, savePanelUi, settingsUi);
+
+        // 调试浮层（F12）：暂停态可开可关的回归载体（物理键沿检测唯一真源）
+        var debugTool = new Core.DebugTool { Name = "P2iDebugTool" };
+        AddChild(debugTool);
 
         // 下层探针（默认画布层 0，低于 HUD=1 / Panels=10）：验证"覆盖层关闭不吞点击"
         var probe = new Button
@@ -4024,6 +4028,57 @@ public partial class P1aSelfTest : Node
               && !GetNode<Control>("PanelsCanvas/PausePanel/Box").Visible,
             "P2i 真实点击暂停面板「继续游戏」→ 回 Playing");
 
+        // —— P2i-2 暂停态输入路径（B-1 回归；真实输入链、不直接调方法）——
+        // Playing 起点光标为捕获态；暂停必须解除捕获，否则真实指针落在窗口中心，
+        // 悬停/点击/焦点全部落空（本轮 B-1 的实机现象）。
+        // 注：headless 的 DisplayServer 恒返回 VISIBLE 且忽略赋值（实测 set CAPTURED 读回仍 0），
+        // 故断言语义位 PausePanel.CursorReleased（与 Input.MouseMode 同一赋值点）。
+        Check(!pauseUi.CursorReleased,
+            "P2i-2 Playing 态：光标处于捕获态（CursorReleased=false）");
+
+        await PushEscape();
+        Check(game.CurrentState == GameState.Paused && pauseUi.CursorReleased,
+            "P2i-2 真实 Esc → Paused 且暂停面板解除光标捕获（CursorReleased=true）");
+
+        Button saveBtn = GetNode<Button>("PanelsCanvas/PausePanel/Box/SaveButton");
+        PushMouseMove(saveBtn.GetGlobalRect().GetCenter());
+        await WaitP1b(0.05f);
+        Control? hovered = GetViewport().GuiGetHoveredControl();
+        Check(hovered != null && hovered.Name == "SaveButton",
+            $"P2i-2 暂停态悬停命中：GuiGetHoveredControl={hovered?.Name}（应 SaveButton）");
+
+        ClickControl(saveBtn);
+        await WaitP1b(0.05f);
+        Check(savePanelUi.IsOpen,
+            "P2i-2 暂停态真实点击「保存」→ 存读档面板打开");
+
+        await PushEscape();
+        Check(game.CurrentState == GameState.Paused && !savePanelUi.IsOpen,
+            "P2i-2 存读档面板上的 Esc 只关覆盖层、不把玩家放回运行态（同帧护栏）");
+
+        // F12 调试浮层：暂停态（指针已解锁）仍能开合（物理键沿检测）
+        Check(debugTool.OverlayVisible, "P2i-2 暂停态 F12 前置：调试浮层默认可见");
+        await PushKey(Key.F12);
+        Check(!debugTool.OverlayVisible, "P2i-2 暂停态 F12 关闭调试浮层");
+        await PushKey(Key.F12);
+        Check(debugTool.OverlayVisible, "P2i-2 暂停态 F12 再开调试浮层");
+
+        ClickControl(GetNode<Button>("PanelsCanvas/PausePanel/Box/ResumeButton"));
+        await WaitP1b(0.05f);
+        Check(game.CurrentState == GameState.Playing && !pauseUi.CursorReleased,
+            "P2i-2 点击「继续游戏」→ Playing 且光标重新捕获");
+
+        // 注入/转发类 Esc 只带 keycode（无扫描码）：物理键轮询读不到，事件路径必须兜住
+        //（源仓 Input.GetKeyDown 是事件语义，不是物理键轮询）。
+        await PushKey(Key.Pause, Key.Escape);
+        Check(game.CurrentState == GameState.Paused,
+            "P2i-2 注入式 Esc（仅 keycode、无扫描码）仍能开暂停（_UnhandledInput 事件路径）");
+
+        ClickControl(GetNode<Button>("PanelsCanvas/PausePanel/Box/ResumeButton"));
+        await WaitP1b(0.05f);
+        Check(game.CurrentState == GameState.Playing && !pauseUi.CursorReleased,
+            "P2i-2 注入式 Esc 开暂停后点「继续游戏」→ Playing、光标重新捕获");
+
         ClickViewport(probe.GetGlobalRect().GetCenter());
         Check(probePressed == 1,
             "P2i 覆盖层全部关闭后：下层控件收到点击（无全屏宿主吞事件）");
@@ -4048,6 +4103,7 @@ public partial class P1aSelfTest : Node
         // —— 清理 ——
         EventBus.ClearAll();
         probe.QueueFree();
+        debugTool.QueueFree();
         panels.QueueFree();
         hud.QueueFree();
         game.QueueFree();
@@ -4092,6 +4148,34 @@ public partial class P1aSelfTest : Node
         Input.ParseInputEvent(new InputEventKey
         {
             Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false,
+        });
+        await WaitP1b(0.08f);
+    }
+
+    /// <summary>投递一次真实鼠标移动（不经 EmitSignal）：驱动 Viewport 的悬停命中测试。</summary>
+    private void PushMouseMove(Vector2 position)
+    {
+        var move = new InputEventMouseMotion
+        {
+            Position = position, GlobalPosition = position,
+        };
+        GetViewport().PushInput(move, true);
+    }
+
+    /// <summary>
+    /// 投递一次真实按键（按下保持若干帧→抬起）。physical 决定物理键轮询可见性，
+    /// keycode 决定 action 映射命中——两者可分离，用于模拟「只带 keycode」的注入输入。
+    /// </summary>
+    private async Task PushKey(Key physical, Key? keycode = null)
+    {
+        Input.ParseInputEvent(new InputEventKey
+        {
+            Keycode = keycode ?? physical, PhysicalKeycode = physical, Pressed = true,
+        });
+        await WaitP1b(0.08f);
+        Input.ParseInputEvent(new InputEventKey
+        {
+            Keycode = keycode ?? physical, PhysicalKeycode = physical, Pressed = false,
         });
         await WaitP1b(0.08f);
     }
