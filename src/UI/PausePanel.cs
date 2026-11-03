@@ -9,10 +9,11 @@ namespace DormitoryNotes.UI
     /// 游戏内时间/玩家输入由现有系统各自响应 Paused 自行让路，本面板不碰时间缩放、
     /// 不改其它系统的处理顺序。回主菜单只切 MainMenu 覆盖层，不重置世界。
     ///
-    /// Godot 迁移注记：Input.GetKeyDown(Escape) → _Process 物理键沿检测（沿状态机）；
+    /// Godot 迁移注记：Input.GetKeyDown(Escape) → 事件路径（_UnhandledInput 的 ui_cancel）
+    /// 与 _Process 物理键沿检测并行（注入/转发输入可能只带 keycode，物理轮询会漏）；
     /// Time.frameCount → Engine.GetProcessFrames()；MonoBehaviour→Control；
     /// Awake/OnEnable 订阅 → Bind 尾 + _ExitTree 退订（既证时序坑）；
-    /// Cursor → Input.MouseMode（headless 跳过）。
+    /// Cursor → Input.MouseMode（headless 无法观测，另以 CursorReleased 暴露同一决策）。
     /// </summary>
     public partial class PausePanel : Control
     {
@@ -31,6 +32,13 @@ namespace DormitoryNotes.UI
         private bool _escapeWasPressed;
 
         public bool IsOpen => _isOpen;
+
+        /// <summary>
+        /// 光标释放语义位：与 Input.MouseMode 的赋值同源（ShowPanel 置 true / HidePanel 重捕获置 false）。
+        /// headless 的 DisplayServer 恒返回 VISIBLE 且忽略赋值（实测：set CAPTURED 后读回仍为 0），
+        /// 故输入层断言只能观测本决策位；GUI 侧由 OS 输入探针实测 Input.MouseMode 佐证。
+        /// </summary>
+        public bool CursorReleased { get; private set; }
 
         public void Bind(Control panelRoot, Button resume, Button save, Button load,
             Button settings, Button mainMenu, SavePanel savePanel, SettingsPanel settingsPanel)
@@ -74,33 +82,56 @@ namespace DormitoryNotes.UI
         {
             bool pressed = Input.IsPhysicalKeyPressed(Key.Escape);
             if (pressed && !_escapeWasPressed)
-            {
-                // 存读档/设置覆盖层打开时 Esc 归它们消费：同一帧不得再把玩家放回运行态。
-                if (SavePanel.Instance != null && SavePanel.Instance.IsOpen)
-                    return;
-                if (SettingsPanel.Instance != null && SettingsPanel.Instance.IsOpen)
-                    return;
-                if (SavePanel.LastEscapeFrame == (int)Engine.GetProcessFrames() ||
-                    SettingsPanel.LastEscapeFrame == (int)Engine.GetProcessFrames())
-                    return;
-
-                GameManager? gm = GameManager.Instance;
-                if (gm == null)
-                    return;
-
-                if (gm.CurrentState == GameState.Playing)
-                {
-                    gm.ChangeState(GameState.Paused);
-                }
-                else if (gm.CurrentState == GameState.Paused)
-                {
-                    // 背包自己用 Tab 开关并复用 Paused；Esc 不能越过它把玩家放回运行态。
-                    if (InventoryPanel.Instance != null && InventoryPanel.Instance.IsOpen)
-                        return;
-                    gm.ChangeState(GameState.Playing);
-                }
-            }
+                TryTogglePause();
             _escapeWasPressed = pressed;
+        }
+
+        /// <summary>
+        /// 事件路径（与 _Process 物理键轮询并行、同帧去重）：注入/转发类输入可能只带
+        /// keycode（如 PostMessage 无扫描码）而 physical_keycode 不可靠，物理轮询会漏掉；
+        /// 源仓 Input.GetKeyDown 是事件语义，这里补上 action 事件路径。
+        /// </summary>
+        public override void _UnhandledInput(InputEvent e)
+        {
+            if (!e.IsActionPressed("ui_cancel"))
+                return;
+            if (e is InputEventKey key && key.Echo)
+                return;
+            if (!TryTogglePause())
+                return;
+            _escapeWasPressed = true; // 同一帧的物理轮询不再重复触发
+            GetViewport().SetInputAsHandled();
+        }
+
+        private bool TryTogglePause()
+        {
+            // 存读档/设置覆盖层打开时 Esc 归它们消费：同一帧不得再把玩家放回运行态。
+            if (SavePanel.Instance != null && SavePanel.Instance.IsOpen)
+                return false;
+            if (SettingsPanel.Instance != null && SettingsPanel.Instance.IsOpen)
+                return false;
+            if (SavePanel.LastEscapeFrame == (int)Engine.GetProcessFrames() ||
+                SettingsPanel.LastEscapeFrame == (int)Engine.GetProcessFrames())
+                return false;
+
+            GameManager? gm = GameManager.Instance;
+            if (gm == null)
+                return false;
+
+            if (gm.CurrentState == GameState.Playing)
+            {
+                gm.ChangeState(GameState.Paused);
+                return true;
+            }
+            if (gm.CurrentState == GameState.Paused)
+            {
+                // 背包自己用 Tab 开关并复用 Paused；Esc 不能越过它把玩家放回运行态。
+                if (InventoryPanel.Instance != null && InventoryPanel.Instance.IsOpen)
+                    return false;
+                gm.ChangeState(GameState.Playing);
+                return true;
+            }
+            return false;
         }
 
         private void OnGameStateChanged(GameStateChangedEvent e)
@@ -127,8 +158,10 @@ namespace DormitoryNotes.UI
 
             _isOpen = true;
             _panelRoot.Visible = true;
-            if (DisplayServer.GetName() != "headless")
-                Input.MouseMode = Input.MouseModeEnum.Visible;
+            // 暂停必须解除捕获：捕获态下指针事件落在窗口中心，按钮永远命中不到。
+            // headless 下赋值无副作用（无显示服务器），保留可让输入层断言验证该语义。
+            CursorReleased = true;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
         }
 
         private void HidePanel()
@@ -145,9 +178,9 @@ namespace DormitoryNotes.UI
             _settingsPanel?.Close();
 
             if (GameManager.Instance != null &&
-                GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState) &&
-                DisplayServer.GetName() != "headless")
+                GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState))
             {
+                CursorReleased = false;
                 Input.MouseMode = Input.MouseModeEnum.Captured;
             }
         }

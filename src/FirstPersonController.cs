@@ -40,10 +40,8 @@ public partial class FirstPersonController : CharacterBody3D
             Rotation = new Vector3(0, _yaw, 0);
             _camera.Rotation = new Vector3(_pitch, 0, 0);
         }
-        else if (e.IsActionPressed("ui_cancel"))
-        {
-            Input.MouseMode = Input.MouseModeEnum.Visible;
-        }
+        // Esc/光标解锁归暂停状态机（PausePanel）：本类不再直接改 MouseMode，
+        // 否则会出现「状态仍 Playing 但指针已解锁」的半态（源仓光标由状态驱动）。
     }
 
     /// <summary>自检走点用：把朝向直接对准 dir（绕过鼠标，等价鼠标转向的语义终态）。</summary>
