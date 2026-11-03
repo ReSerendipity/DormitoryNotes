@@ -49,8 +49,18 @@ public partial class CampusSpike : Node3D
 
         if (DisplayServer.GetName() == "headless")
         {
-            AddChild(new SpikeSelfTest());
-            AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
+            if (Audit.SceneWiringAudit.IsRequested())
+            {
+                // P3 审计链（批 1）：独立入口，不跑 P1a/SPIKE 自检，避免共用单例互扰；
+                // 装运行栈（与 GUI 同一 MountRuntimeSystems），审计对真接线判真伪
+                MountRuntimeSystems();
+                AddChild(new Audit.SceneWiringAudit { Name = "SceneWiringAudit" });
+            }
+            else
+            {
+                AddChild(new SpikeSelfTest());
+                AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
+            }
         }
         else if (P1eHudScreenshot.IsRequested())
         {
