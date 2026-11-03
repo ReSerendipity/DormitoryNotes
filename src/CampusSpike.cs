@@ -1,5 +1,7 @@
 using Godot;
 using System.Collections.Generic;
+using DormitoryNotes.Core.Data;
+using DormitoryNotes.NPC;
 
 namespace DormitoryNotes.Spike;
 
@@ -7,10 +9,15 @@ namespace DormitoryNotes.Spike;
 /// P0 spike 主构建器 —— Unity 仓 SceneSetupTool/CampusBuilder 的最小语义移植。
 /// 验证唯一结构性赌注：校园 100% 程序化构建在 Godot 运行时成立。
 /// 布局为 spike 自定（南门→主干道→教学楼→食堂→宿舍楼），不对应 Unity 场景真实坐标。
+/// P2 场景接线批起：本类持有 ContentAssets 物化的内容库（27 资产），并按 Unity
+/// SceneSetupTool 的摆位数据直译落六名命名 NPC（见 BuildNamedStudents 映射注记）。
 /// </summary>
 public partial class CampusSpike : Node3D
 {
     public int BuiltCount { get; private set; }
+
+    /// <summary>场景内容库（27 资产，P2 物化；headless 自检与 GUI 运行期共用）。</summary>
+    public ContentLibrary Library { get; private set; } = null!;
 
     /// <summary>自检走点（南门→主干道→教学楼门前→回主干道→宿舍门前），y=地面。</summary>
     public Vector3[] Waypoints { get; } = new Vector3[]
@@ -24,6 +31,15 @@ public partial class CampusSpike : Node3D
 
     public override void _Ready()
     {
+        // P2 场景接线批：内容库先行物化（命名 NPC 与后续系统接线都从它取资产；
+        // 坏定义不静默——逐条吵出；幂等观测量在 P1aSelfTest 的 P2Content 段对账）
+        var contentErrors = new List<string>();
+        var library = new ContentLibrary();
+        ContentAssets.EnsureAll(library, contentErrors);
+        Library = library;
+        foreach (string error in contentErrors)
+            GD.PrintErr($"[P2Scene] {error}");
+
         BuildEnvironment();
         BuildCampus();
         SpawnPlayer();
@@ -43,6 +59,11 @@ public partial class CampusSpike : Node3D
         {
             // P1f 第 20 批：昼夜光照渲染写回四时段实拍（--p1f-shot 门控，同款先例）
             AddChild(new P1fLightingScreenshot());
+        }
+        else if (P2SceneScreenshot.IsRequested())
+        {
+            // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
+            AddChild(new P2SceneScreenshot());
         }
 
         GD.Print($"SPIKE_BUILT nodes={BuiltCount}");
@@ -123,6 +144,118 @@ public partial class CampusSpike : Node3D
 
         // P1f 余项（第 22 批）：OSS-05 雾粒子 GPUFog → GPUParticles3D 重做
         BuildFogParticles(campus);
+
+        // P2 场景接线：六名命名 NPC 按 Unity 摆位数据映射落位
+        BuildNamedStudents(campus);
+    }
+
+    // ──────────────────────────────────────────────
+    // 命名 NPC（P2 场景接线块 1：Unity SceneSetupTool.BuildPopulation 直译）
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 六名命名 NPC 摆位。Unity 源仓摆位数据（SceneSetupTool.BuildPopulation 的
+    /// NpcBuilder.BuildNamedStudent 六处调用，逐字）：
+    ///   Roommate_A(-2, 0.85, 40) yaw180 / Roommate_B(4, 0.85, 40.8) yaw180 /
+    ///   Roommate_C(1, 0.85, 42.2) yaw180——宿舍门(2, 1.6, 43)前小广场贴门原地站立；
+    ///   ClassRep(-28.5, 0.85, 24) yaw90——教学楼一门前步道；
+    ///   Homeroom(28.5, 0.85, 24) yaw270 / Subject(28.5, 0.85, 40) yaw270——
+    ///   东侧楼前墙/步道，与课代表镜像同法、两人同线错开 16m。
+    /// spike 布局是 P0 拍板的压缩自定布局且南北轴向与 Unity 相反（Unity +z=北，
+    /// spike −z=北），Unity 坐标不能直接落。映射规则（机械推导，不发明布点）：
+    ///   ① 以各 NPC 的 Unity 语义锚为基准表达偏移：宿舍门 Unity(2,43) ↔
+    ///      spike(16,-78.5)（BuildSceneRegistration 登记门）；教学楼一门洞
+    ///      Unity≈(-36,10.2)（BlackFigure 兜底值反推）↔ spike(-14,-52)（走点
+    ///      "教学楼门前"）；食堂中心 Unity(42,26)（前脸朝西）↔ spike(18,-45)
+    ///      （朝南，两楼进深同 10m——中心↔中心与前脸↔前脸等价）。
+    ///   ② 局部系"门前/左右"分量同值落到 spike 锚局部系（spike 门一律朝南=+z）。
+    ///   ③ 朝向换算 yaw_spike = 360 − yaw_unity（两引擎前向约定相差 180°，
+    ///      南北镜像再补 180°，两数恰抵——180→180、90→270、270→90，各自仍面向
+    ///      语义中的"前"）。
+    /// 已知残差（如实注明，候用户 Play 后拍板微调）：课代表的右向 13.8m 分量
+    /// 对应 Unity"一号楼与二号楼门之间"，spike 无二号楼无步道——该分量取 0，
+    /// 落在教学楼门前中轴线上。
+    /// </summary>
+    private void BuildNamedStudents(Node3D campus)
+    {
+        var group = new Node3D { Name = "NamedStudents" };
+        campus.AddChild(group);
+
+        //（位置=y 0.85=Unity BodyY 根系约定；胶囊 mesh 中心在根、总高 1.7 → 底面贴地）
+        BuildNamedStudent(group, "NPC_Roommate_A", new Vector3(12, 0.85f, -75.5f), 180f,
+            Library.NpcById("roommate_a")!);
+        BuildNamedStudent(group, "NPC_Roommate_B", new Vector3(18, 0.85f, -76.3f), 180f,
+            Library.NpcById("roommate_b")!);
+        BuildNamedStudent(group, "NPC_Roommate_C", new Vector3(15, 0.85f, -77.7f), 180f,
+            Library.NpcById("roommate_c")!);
+        BuildNamedStudent(group, "NPC_ClassRep", new Vector3(-14, 0.85f, -44.5f), 270f,
+            Library.NpcById("class_rep")!);
+        BuildNamedStudent(group, "NPC_Homeroom", new Vector3(20, 0.85f, -31.5f), 90f,
+            Library.NpcById("homeroom")!);
+        BuildNamedStudent(group, "NPC_Subject", new Vector3(4, 0.85f, -31.5f), 90f,
+            Library.NpcById("subject")!);
+
+        BuiltCount += 6;
+    }
+
+    /// <summary>
+    /// 单个命名 NPC 构造：Unity NpcBuilder.BuildStudent 的"资产缺失降级兜底"分支
+    /// 逐值直译（胶囊三件套体构——Kenney 真模型属美术资产，按"不引资源"纪律候资产批）。
+    /// 节点树（Unity 同物体多组件的等价展开）：根 = NpcDialogueInteractable，
+    /// 子 = StudentNPC（挂 Body/Head/Backpack 网格，异常态隐藏由它统一接管）+
+    /// StaticBody3D 胶囊碰撞（交互射线经父链命中根交互件；InteractionSystem
+    /// 只认 IsEnabled，异常态由 NpcDialogueInteractable._Process 关闭）。
+    /// </summary>
+    private void BuildNamedStudent(Node3D group, string nodeName, Vector3 position,
+        float yaw, NPCData npcData)
+    {
+        var root = new NpcDialogueInteractable { Name = nodeName };
+        root.Position = position;
+        root.RotationDegrees = new Vector3(0, yaw, 0);
+        root.SetPromptText($"与{npcData.DisplayName}交谈");
+
+        var uniform = GeometryKit.Solid("StudentUniform", new Color(0.2f, 0.33f, 0.55f));
+        var headNormal = GeometryKit.Solid("StudentHead", new Color(0.78f, 0.68f, 0.58f));
+        var headFaceless = GeometryKit.Solid("StudentHeadFaceless", new Color(0.05f, 0.05f, 0.06f));
+        var backpack = GeometryKit.Solid("StudentBackpack", new Color(0.12f, 0.13f, 0.16f));
+
+        // 体构兜底分支（Unity 值）：胶囊 r0.18/h1.7 中心在根；头球 r0.16 局部(0,0.95,0)；
+        // 背包 0.3×0.44×0.16 局部(0,0.28,0.24)——Unity z=-0.24 在其(+z 前)背面，
+        // Godot 前向为 -z，镜像取 +0.24
+        var student = new StudentNPC { Name = "Student" };
+        root.AddChild(student);
+
+        var body = new MeshInstance3D { Name = "Body" };
+        body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
+        body.MaterialOverride = uniform;
+        student.AddChild(body);
+
+        var head = new MeshInstance3D { Name = "Head" };
+        head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
+        head.Position = new Vector3(0, 0.95f, 0);
+        head.MaterialOverride = headNormal;
+        student.AddChild(head);
+
+        var pack = new MeshInstance3D { Name = "Backpack" };
+        pack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
+        pack.Position = new Vector3(0, 0.28f, 0.24f);
+        pack.MaterialOverride = backpack;
+        student.AddChild(pack);
+
+        // 静止单点路径（Unity path=new Vector3[0] → 单点"原地"）；walkSpeed 公式
+        // 1.5+(len%3)*0.25 len=1 → 1.75，runSpeed 4.6，groundY=BodyY 0.85
+        student.Setup(new[] { position }, 1.75f, 4.6f, 0.85f, yaw,
+            headNormal, headFaceless);
+        root.Configure(npcData, student);
+
+        var colliderBody = new StaticBody3D { Name = "BodyCollider" };
+        colliderBody.AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = 0.18f, Height = 1.7f },
+        });
+        root.AddChild(colliderBody);
+
+        group.AddChild(root);
     }
 
     /// <summary>

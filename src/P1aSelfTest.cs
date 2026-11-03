@@ -61,6 +61,7 @@ public partial class P1aSelfTest : Node
         await TestP1fAreas();
         await TestP1fAudio();
         TestP2Content();
+        TestP2ScenePlacement();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2816,6 +2817,86 @@ public partial class P1aSelfTest : Node
         GD.Print($"[P2Content] 27 资产物化：物品 {r1.ItemCount} / 跑腿 {r1.ErrandCount} / " +
                  $"事件 {r1.SocialEventCount}（冲突 {r1.SocialConflictCount} / 和解 {r1.SocialReconcileCount}）/ " +
                  $"对话 {r1.DialogueCount} / NPC {r1.NpcCount}；二轮幂等 {r2.Idempotent}");
+    }
+
+    /// <summary>
+    /// P2 场景接线·摆位对账（第 28 批）：六名命名 NPC 由 CampusSpike 按 Unity
+    /// SceneSetupTool.BuildPopulation 摆位数据的锚点映射落位（映射规则见
+    /// CampusSpike.BuildNamedStudents 注记），本段核对：节点在树、坐标/朝向、
+    /// 交互提示语、真对话资产挂载、跑腿交付锚点注册。
+    /// 注：P1d 清理段的 ErrandAnchors.Clear() 把场景 NPC 在 _Ready 时登记的
+    /// 交付锚点一并清了——与 P1f SpawnAnchors 同款先例：这里重注册恢复场景应有状态。
+    /// </summary>
+    private void TestP2ScenePlacement()
+    {
+        var spike = GetParent<CampusSpike>();
+        Core.Data.ContentLibrary? library = spike?.Library;
+        Check(library != null, "P2 场景持有 ContentLibrary（CampusSpike.Library）");
+        Check(library != null
+              && library.ErrandCatalog.Errands.Count == 6
+              && library.ItemCatalog.Items.Count == 12
+              && library.SocialEventCatalog.Count == 120,
+            "P2 场景库三目录在位（跑腿 6 / 物品 12 / 事件 120）");
+
+        var group = GetNodeOrNull<Node3D>("../Campus/NamedStudents");
+        Check(group != null, "P2 命名 NPC 组 NamedStudents 在树");
+        if (group == null)
+            return;
+
+        string[] nodeNames =
+        {
+            "NPC_Roommate_A", "NPC_Roommate_B", "NPC_Roommate_C",
+            "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject"
+        };
+        Vector3[] positions =
+        {
+            new(12, 0.85f, -75.5f), new(18, 0.85f, -76.3f), new(15, 0.85f, -77.7f),
+            new(-14, 0.85f, -44.5f), new(20, 0.85f, -31.5f), new(4, 0.85f, -31.5f)
+        };
+        float[] yaws = { 180f, 180f, 180f, 270f, 90f, 90f };
+        string[] npcIds = { "roommate_a", "roommate_b", "roommate_c", "class_rep", "homeroom", "subject" };
+        string[] prompts =
+        {
+            "与周远（上铺）交谈", "与李笑（值日生）交谈", "与赵磊（对铺）交谈",
+            "与课代表交谈", "与班主任交谈", "与科任交谈"
+        };
+        string[] dialogueIds =
+        {
+            "dlg_roommate_a", "dlg_roommate_b", "dlg_roommate_c",
+            "dlg_class_rep", "dlg_homeroom", "dlg_subject"
+        };
+
+        for (int i = 0; i < nodeNames.Length; i++)
+        {
+            var npc = GetNodeOrNull<NPC.NpcDialogueInteractable>($"../Campus/NamedStudents/{nodeNames[i]}");
+            Check(npc != null, $"P2 「{nodeNames[i]}」节点在树");
+            if (npc == null)
+                continue;
+
+            Check(npc.GlobalPosition.DistanceTo(positions[i]) < 0.01f,
+                $"P2 「{nodeNames[i]}」锚点映射落位 {positions[i]}");
+            Check(Mathf.Abs(Mathf.Wrap(npc.RotationDegrees.Y - yaws[i], -180f, 180f)) < 0.05f,
+                $"P2 「{nodeNames[i]}」朝向 yaw={yaws[i]}（360−Unity yaw）");
+            Check(npc.NpcData != null && npc.NpcData!.NpcId == npcIds[i],
+                $"P2 「{nodeNames[i]}」挂载真 NPC 资产 {npcIds[i]}");
+            Check(npc.PromptText == prompts[i],
+                $"P2 「{nodeNames[i]}」交互提示「{prompts[i]}」");
+            Check(npc.NpcData!.DefaultDialogue != null
+                  && npc.NpcData.DefaultDialogue!.DialogueId == dialogueIds[i]
+                  && npc.NpcData.DefaultDialogue.Lines[0].LineId == "start",
+                $"P2 「{nodeNames[i]}」默认对话 {dialogueIds[i]} 且入口行在 Lines[0]");
+
+            // 交付锚点重注册（恢复 P1d 清理清掉的场景注册）并当场对账
+            Core.ErrandAnchors.Register(Core.ErrandAnchors.NpcKey(npcIds[i]), npc);
+            Check(Core.ErrandAnchors.TryGet(Core.ErrandAnchors.NpcKey(npcIds[i]), out var anchor)
+                  && anchor == npc,
+                $"P2 「{nodeNames[i]}」跑腿交付锚点注册（NpcKey:{npcIds[i]}）");
+        }
+
+        // 三室友落位不侵入走点动线：末走点 (16,-78) 与最近室友 C(15,-77.7) 距离 >0.5m
+        //（玩家胶囊 0.35 + NPC 0.18 = 0.53——走点可达性与擦肩余量的下界核对）
+        Check(new Vector3(15, 0, -77.7f).DistanceTo(new Vector3(16, 0, -78)) > 0.5f,
+            "P2 摆位不挡走点：C 与末走点距离 >0.5m");
     }
 
     private float GetNoticePanelAlpha()

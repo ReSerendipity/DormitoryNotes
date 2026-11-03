@@ -20,6 +20,9 @@ namespace DormitoryNotes.NPC
         private NPCData? _npcData;
         private StudentNPC? _student;
 
+        /// <summary>所配 NPC 数据（P2 场景接线段对账用只读口；Unity 侧为序列化字段）。</summary>
+        public NPCData? NpcData => _npcData;
+
         /// <summary>由搭建工具写入身份与同根学生（节点树等价接线）。</summary>
         public void Configure(NPCData npcData, StudentNPC? student)
         {
