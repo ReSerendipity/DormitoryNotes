@@ -27,6 +27,8 @@ namespace DormitoryNotes.Spike
             "C:\\Users\\user\\TODO\\reports\\p2w-itemsource-window-pickup-screenshot.png";
         private const string PillarRowShotPath =
             "C:\\Users\\user\\TODO\\reports\\p2w-itemsource-pillarrow-screenshot.png";
+        private const string InfoNoticeShotPath =
+            "C:\\Users\\user\\TODO\\reports\\info-learn-notice-screenshot.png";
 
         public static bool IsRequested()
         {
@@ -88,6 +90,9 @@ namespace DormitoryNotes.Spike
             var inventory = new DormitoryNotes.Player.InventorySystem { Name = "P2wShotInventory" };
             AddChild(inventory);
             inventory.BindCatalog(spike.Library.ItemCatalog);
+            // 情报批：情报账本进实拍栈（学到瞬间的通知走 NoticePanel 展示位）
+            var info = new DormitoryNotes.Core.InfoSystem { Name = "P2wShotInfo" };
+            AddChild(info);
             UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
             game.StartNewGame();
             await Wait(0.3f); // HUD 可见性门（Playing）与首帧渲染
@@ -105,6 +110,8 @@ namespace DormitoryNotes.Spike
             dialogue.DebugSelectChoice(0);
             await Wait(0.3f);
             SaveShot(QuestPanelShotPath);
+            dialogue.DebugAdvance(); // l3 收尾 → 结束对话（后续镜头不再被对话面板遮挡）
+            await Wait(0.3f);
 
             // —— 取物点块实拍：教学侧三柱一排（沿主干道西缘南望）——
             camera.Position = new Vector3(-4.5f, 1.7f, -17);
@@ -126,8 +133,32 @@ namespace DormitoryNotes.Spike
             await Wait(0.3f);
             SaveShot(WindowPickupShotPath);
 
+            // —— 情报批实拍：学到瞬间以通知展示（D2 口耳相传的 UI 展示位 = NoticePanel）——
+            // 通知条队列逐条显示（单条 ~4s）；轮询等"记下了一件事"真正上屏再拍，
+            // 否则前一格"已拾取"还在停留期，拍到的仍是旧条
+            invPanel.DebugClose();
+            info.Learn("info_history_bell");
+            await WaitForNoticeText("记下了一件事：主楼前那口铜钟", 15f);
+            await Wait(0.4f); // 淡入完成
+            SaveShot(InfoNoticeShotPath);
+
             camera.QueueFree();
             GetTree().Quit(0);
+        }
+
+        /// <summary>轮询底部通知条文字，等指定消息真正上屏（队列积压时前一格会先停留数秒）。</summary>
+        private async Task WaitForNoticeText(string expected, float timeoutSeconds)
+        {
+            Label? notice = GetNodeOrNull<Label>("PanelsCanvas/NoticePanel/NoticeText");
+            float waited = 0f;
+            while (waited < timeoutSeconds)
+            {
+                if (notice != null && notice.Text.Contains(expected))
+                    return;
+                await Wait(0.1f);
+                waited += 0.1f;
+            }
+            GD.Print($"P2W_NOTICE_TIMEOUT 未等到「{expected}」");
         }
 
         private async Task Wait(float seconds)

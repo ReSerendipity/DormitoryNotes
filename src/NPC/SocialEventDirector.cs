@@ -24,8 +24,8 @@ namespace DormitoryNotes.NPC
     /// Godot 迁移注记（P2 场景接线·块 4，第 31 批）：MonoBehaviour→Node（P1a 先例）；
     /// [SerializeField] _catalog→BindCatalog 接线（先绑再挂树，_Ready 体检要看到池子）；
     /// Unity 的 InfoSystem.Instance?.LearnNextUnlearned(...)（口耳相传附带学情报）为
-    /// 空条件调用——Godot 侧 InfoSystem 属情报批次（候用户拍板，未迁移），缺席即跳过，
-    /// 与 Unity「InfoSystem 缺席」同语义；接入批次在 Settle 尾部补回即可。判定逻辑逐字直迁。
+    /// 空条件调用——情报批（第 38 批）已按同源补进 Settle 尾部，缺席即跳过。
+    /// 判定逻辑逐字直迁。
     /// </summary>
     public partial class SocialEventDirector : Node
     {
@@ -137,8 +137,11 @@ namespace DormitoryNotes.NPC
                      $"压抑{def.PressureDelta:+0.0;-0.0;0}");
 
             // 口耳相传（D2 最小情报载体）：社交事件发生时附带学一条未听过的情报。
-            // Godot 注记：InfoSystem 属情报批次（候拍板未迁移）——Unity 此处为
-            // Instance?. 空条件调用，缺席即跳过，语义等价；接入批次在此补回。
+            // 情报批（第 38 批）接线：与 Unity 的 InfoSystem.Instance?.LearnNextUnlearned(...)
+            // 逐字同源——空条件调用，InfoSystem 缺席即跳过（如最小夹具只挂 Director）。
+            InfoSystem? info = InfoSystem.Instance;
+            if (info != null)
+                info.LearnNextUnlearned(gm.CurrentDay);
         }
 
         // ── M4·T6 实机走查：F10 强制触发（DebugTool 经事件发来；Core 不引用 NPC，
