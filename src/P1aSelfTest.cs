@@ -2139,7 +2139,42 @@ public partial class P1aSelfTest : Node
         game.ChangeState(GameState.Playing);
         Check(hud.Visible, "P1e 回 Playing：HUD 恢复");
 
+        // —— DialoguePanel 端到端（DialogueSystem 四事件 → 面板渲染，P1d 契约联测）——
+        var dialogue = new DialogueSystem { Name = "P1eHudDialogue" };
+        AddChild(dialogue);
+        var dlgBox = GetNode<Control>("PanelsCanvas/DialoguePanel/Box");
+        var dlgSpeaker = GetNode<Label>("PanelsCanvas/DialoguePanel/Box/Speaker");
+        var dlgBody = GetNode<Label>("PanelsCanvas/DialoguePanel/Box/Body");
+        var dlgHint = GetNode<Label>("PanelsCanvas/DialoguePanel/Box/Hint");
+        Check(!dlgBox.Visible, "P1e 对话框默认隐藏");
+        var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
+        dialogue.StartDialogue(dlgNpc);
+        Check(dlgBox.Visible && dlgSpeaker.Text == "周远" && dlgBody.Text == "吃了没？",
+            "P1e 对话开始：Box 显示+说话人+第一句已渲染（Started 清空后 StartDialogue 立即渲染首句，源仓同语义）");
+        dialogue.DebugAdvance();
+        Check(dlgBody.Text == "有事吗？" && dlgHint.Text == "按数字键选择",
+            "P1e 台词句：正文+提示切换「按数字键选择」");
+        var choice0 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_0");
+        var choice1 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_1");
+        var choice2 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_2");
+        var choice3 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_3");
+        Check(choice0.Visible && choice1.Visible && choice2.Visible && !choice3.Visible
+              && choice0.Text.Contains("[color=#8B0000]1.[/color] 没什么事"),
+            "P1e 三普通选项全显示+第 4 行空置+序号红标 BBCode");
+        dialogue.DebugSelectChoice(0);
+        Check(dialogue.GetTrust("roommate_a") == 25 && dlgHint.Text == "[E] 继续",
+            "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回 [E]");
+        dialogue.DebugAdvance();
+        Check(!dlgBox.Visible, "P1e 对话结束：Box 隐藏");
+        // 跑腿选项过滤态（ErrandManager 候任务批：Request 选项不可见——源仓缺件路径语义）
+        var dlgNpcB = MakeP1eDialogueNpc("roommate_b", "李文博", errandChoice: true);
+        dialogue.StartDialogue(dlgNpcB);
+        dialogue.DebugAdvance();
+        Check(choice0.Visible && !choice1.Visible && !choice2.Visible,
+            "P1e 跑腿选项被过滤：仅普通选项可见（端到端 IsChoiceAvailable）");
+
         // —— 清理 ——
+        dialogue.QueueFree();
         EventBus.ClearAll();
         hud.QueueFree();
         clock.QueueFree();
@@ -2153,5 +2188,41 @@ public partial class P1aSelfTest : Node
         // FindChildren 的 type 过滤只认引擎类名，C# 脚本类（NoticePanel）不命中——按路径取
         var panel = GetNodeOrNull<NoticePanel>("PanelsCanvas/NoticePanel/NoticePanelNode");
         return panel != null ? panel.Modulate.A : -1f;
+    }
+
+    /// <summary>对话联测夹具：l1（线性）→ l2（选项）→ l3（收尾）；errandChoice=true 时第二项为跑腿。</summary>
+    private static Core.Data.NPCData MakeP1eDialogueNpc(string npcId, string displayName, bool errandChoice)
+    {
+        var npc = new Core.Data.NPCData { NpcId = npcId, DisplayName = displayName };
+        var script = new Core.Data.DialogueData { DialogueId = "dlg_p1e_" + npcId };
+        script.Lines.Add(new Core.Data.DialogueLineData
+        {
+            LineId = "l1", Text = "吃了没？", NextLineId = "l2",
+        });
+        var line2 = new Core.Data.DialogueLineData { LineId = "l2", Text = "有事吗？" };
+        line2.Choices.Add(new Core.Data.DialogueChoiceData
+        {
+            Label = "没什么事", NextLineId = "l3", TrustDelta = 5,
+        });
+        line2.Choices.Add(new Core.Data.DialogueChoiceData
+        {
+            Label = errandChoice ? "答应跑腿" : "借我点钱",
+            NextLineId = "l3",
+            TrustDelta = errandChoice ? 8 : -3,
+            Action = errandChoice
+                ? Core.Data.ErrandChoiceAction.Accept
+                : Core.Data.ErrandChoiceAction.None,
+        });
+        if (!errandChoice)
+        {
+            line2.Choices.Add(new Core.Data.DialogueChoiceData
+            {
+                Label = "回头再说", NextLineId = "l3", TrustDelta = 0,
+            });
+        }
+        script.Lines.Add(line2);
+        script.Lines.Add(new Core.Data.DialogueLineData { LineId = "l3", Text = "那先这样。", NextLineId = "" });
+        npc.DefaultDialogue = script;
+        return npc;
     }
 }

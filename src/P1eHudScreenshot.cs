@@ -65,7 +65,99 @@ namespace DormitoryNotes.Spike
                 ? $"P1E_SHOT_SAVED {ShotPath} size={image.GetWidth()}x{image.GetHeight()}"
                 : $"P1E_SHOT_FAILED {err}");
 
+            await CaptureDialogue(dialogueShot =>
+            {
+                // 对话演示 1：三普通选项全显示
+                var npcA = MakeNpc("roommate_a", "周远", makeErrandChoice: false);
+                dialogueShot.StartDialogue(npcA);
+                dialogueShot.DebugAdvance(); // 到选项句
+            }, DialogueShotPath);
+
+            await CaptureDialogue(dialogueShot =>
+            {
+                // 对话演示 2：跑腿选项被过滤（DialogueSystem.IsChoiceAvailable 端到端）
+                var npcB = MakeNpc("roommate_b", "李文博", makeErrandChoice: true);
+                dialogueShot.StartDialogue(npcB);
+                dialogueShot.DebugAdvance();
+            }, DialogueFilteredShotPath);
+
             GetTree().Quit(0);
+        }
+
+        private const string DialogueShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-dialogue-screenshot.png";
+        private const string DialogueFilteredShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-dialogue-filtered-screenshot.png";
+
+        /// <summary>挂 DialogueSystem → 驱动到目标态 → 稳定一拍 → 存图（沿用 --p1e-shot 门控）。
+        /// 存图后自动收尾本次对话——StartDialogue 守卫 GameState==Playing，
+        /// 不收尾会让下一段的驱动被状态门拦下（首轮实测教训）。</summary>
+        private async Task CaptureDialogue(System.Action<NPC.DialogueSystem> drive, string path)
+        {
+            var dialogue = new NPC.DialogueSystem { Name = "P1eShotDialogue" };
+            AddChild(dialogue);
+            drive(dialogue);
+
+            await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+            var img = GetViewport().GetTexture().GetImage();
+            Error err = img.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"P1E_SHOT_SAVED {path} size={img.GetWidth()}x{img.GetHeight()}"
+                : $"P1E_SHOT_FAILED {err}");
+
+            // 收尾：选第一个可见选项（跳 l3）再推一句到结束，把 GameState 还回 Playing。
+            // 注意只推进一次——对话结束后 _currentLine 已置 null，多余推进会 NRE
+            // 且 async void 吞异常中断后续截图（本轮实测教训）
+            if (dialogue.IsActive)
+            {
+                dialogue.DebugSelectChoice(0); // l2 → l3
+                dialogue.DebugAdvance();       // l3 → 结束 → 回 Playing
+            }
+        }
+
+        /// <summary>P1d 对话数据结构的演示版：l1（线性）→ l2（选项）→ l3（收尾）。</summary>
+        private static Core.Data.NPCData MakeNpc(string npcId, string displayName, bool makeErrandChoice)
+        {
+            var npc = new Core.Data.NPCData { NpcId = npcId, DisplayName = displayName };
+            var script = new Core.Data.DialogueData { DialogueId = "dlg_shot_" + npcId };
+            script.Lines.Add(new Core.Data.DialogueLineData
+            {
+                LineId = "l1", Text = makeErrandChoice
+                    ? "文博欲言又止：「帮我带样东西成不？」"
+                    : "吃了没？今早的粥又稀得能照见人影。",
+                NextLineId = "l2",
+            });
+            var line2 = new Core.Data.DialogueLineData
+            {
+                LineId = "l2",
+                Text = makeErrandChoice ? "就是去小卖部捎包烟——跑腿的事，回头谢你。" : "有事吗？",
+            };
+            line2.Choices.Add(new Core.Data.DialogueChoiceData
+            {
+                Label = "没什么事", NextLineId = "l3", TrustDelta = 5,
+            });
+            line2.Choices.Add(new Core.Data.DialogueChoiceData
+            {
+                Label = makeErrandChoice ? "答应跑腿" : "借我点钱",
+                NextLineId = "l3",
+                TrustDelta = makeErrandChoice ? 8 : -3,
+                // 跑腿选项（ErrandManager 候任务批接入）——DialogueSystem 过滤：不可见
+                Action = makeErrandChoice
+                    ? Core.Data.ErrandChoiceAction.Accept
+                    : Core.Data.ErrandChoiceAction.None,
+            });
+            if (!makeErrandChoice)
+            {
+                line2.Choices.Add(new Core.Data.DialogueChoiceData
+                {
+                    Label = "回头再说", NextLineId = "l3", TrustDelta = 0,
+                });
+            }
+            script.Lines.Add(line2);
+            script.Lines.Add(new Core.Data.DialogueLineData
+            {
+                LineId = "l3", Text = "那先这样。", NextLineId = "",
+            });
+            npc.DefaultDialogue = script;
+            return npc;
         }
     }
 }
