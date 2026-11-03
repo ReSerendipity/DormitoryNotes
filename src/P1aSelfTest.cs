@@ -33,6 +33,11 @@ public partial class P1aSelfTest : Node
     private int _failures;
     private int _checks;
 
+    /// <summary>断言链完成标志（P1A_PASS/P1A_FAIL 打印后置位）。
+    /// SpikeSelfTest 走点 PASS 后等待本标志再退出——两自检并行赛跑中
+    /// 走点的 Quit 曾两次把未完成的断言链拦腰截断（P1f 实证）。</summary>
+    public static volatile bool Completed;
+
     public async override void _Ready()
     {
         TestEventBus();
@@ -53,15 +58,18 @@ public partial class P1aSelfTest : Node
         TestP1eInventory();
         await TestP1eHud();
         await TestP1fLighting();
+        await TestP1fAreas();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
         {
             GD.Print($"P1A_FAIL checks={_checks} failures={_failures}");
+            Completed = true;
             GetTree().Quit(1);
             return;
         }
         GD.Print($"P1A_PASS checks={_checks}");
+        Completed = true;
     }
 
     private void Check(bool cond, string label)
@@ -1230,10 +1238,13 @@ public partial class P1aSelfTest : Node
         var academic = new AcademicSystem { Name = "P1cAcademic" };
         var diary = new DiarySystem { Name = "P1cDiary" };
         var save = new SaveSystem { Name = "P1cSave" };
-        var registry = new AreaRegistry { Name = "P1cRegistry" };
+        // P1f B 块起场景有生产 AreaRegistry（CampusSpike.BuildSceneRegistration 挂树）：
+        // 本段改在其上测栈语义（原「自建后自毁」的段内实例在此环境下会触发单例守卫
+        // 自毁、栈写到错误对象——改为共享场景件，断言语义不变，段尾自清栈）
+        AreaRegistry registry = AreaRegistry.Instance!;
         AddChild(game); AddChild(clock); AddChild(pressure); AddChild(sanity);
         AddChild(violation); AddChild(punishment); AddChild(money); AddChild(dirt);
-        AddChild(duty); AddChild(academic); AddChild(diary); AddChild(save); AddChild(registry);
+        AddChild(duty); AddChild(academic); AddChild(diary); AddChild(save);
         game.StartNewGame();
 
         // 简版玩家（锚点登记供 SpawnAnchors 距离/分层/区域触发用）
@@ -1280,7 +1291,9 @@ public partial class P1aSelfTest : Node
         registry.Deactivate(registry.Current!);
 
         // —— SaveSystem 接线（P1c）：注册表主口径 + 门锚点距离兜底 ——
-        // 场景无门锚点：距离 -1；门登记后真源距离与半径判定
+        // P1b 段尾 SpawnAnchors.Clear() 已清 spike 生产门注册（P1f B 块件）——
+        // 本段环境＝无门，原「未登记 -1」断言语义成立（生产门由 P1f B 块段
+        // 重登记后在 TestP1fAreas 验证真源距离）
         Check(Mathf.IsEqualApprox(save.DistanceToDormitoryDoor, -1f),
             "P1c 门未登记时距离 -1（等价源仓「门没摆」）");
         var door = new Node3D { Name = "P1cDormitoryDoor", Position = new Vector3(3f, 1.5f, 2f) };
@@ -1532,12 +1545,19 @@ public partial class P1aSelfTest : Node
         AddChild(dormZone); // 无 Area3D 父：本段只验证注册表侧转发路径
         await WaitP1b(0.05f); // _Ready 同步订阅后立即可收；给一帧让同步完成
         _p1cDormZone.Clear();
-        registry.Activate(new P1cArea(AreaKind.DormitoryHall, 0, "宿舍楼"));
+        var p1cDormHallStub = new P1cArea(AreaKind.DormitoryHall, 0, "宿舍楼");
+        registry.Activate(p1cDormHallStub);
         Check(_p1cDormZone.Count >= 1 && _p1cDormZone[^1].Inside,
             "P1c DormitoryZone 转发注册表宿舍判定（Inside=true）");
-        registry.Activate(new P1cArea(AreaKind.CanteenHall, 0, "食堂"));
+        var p1cCanteenStub = new P1cArea(AreaKind.CanteenHall, 0, "食堂");
+        registry.Activate(p1cCanteenStub);
         Check(_p1cDormZone[^1].Inside == false,
             "P1c 离开宿舍语义区转发 false");
+        // 场景级注册表长存（P1f B 块生产件）——替身区须段尾出栈，不残留到后续段
+        registry.Deactivate(p1cDormHallStub);
+        registry.Deactivate(p1cCanteenStub);
+        Check(registry.CurrentKind == AreaKind.Outside,
+            "P1c 段尾替身区清栈回 Outside（生产注册表不残留）");
         dormZone.QueueFree();
 
         // —— 清理 ——
@@ -1548,13 +1568,15 @@ public partial class P1aSelfTest : Node
         lighting.QueueFree(); washbasin.QueueFree(); laundryTub.QueueFree();
         dutyStation.QueueFree(); canteen.QueueFree(); phone.QueueFree();
         diaryNotebook.QueueFree(); recreation.QueueFree(); breach.QueueFree();
-        registry.QueueFree(); save.QueueFree(); diary.QueueFree(); academic.QueueFree();
+        // registry 不 free：P1f B 块起为场景生产长存件（段尾已清栈）
+        save.QueueFree(); diary.QueueFree(); academic.QueueFree();
         duty.QueueFree(); dirt.QueueFree(); money.QueueFree(); punishment.QueueFree();
         violation.QueueFree(); sanity.QueueFree(); pressure.QueueFree();
         clock.QueueFree(); game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "P1c 清理后 GameManager.Instance 置空");
-        Check(AreaRegistry.Instance == null, "P1c 清理后 AreaRegistry.Instance 置空");
+        Check(AreaRegistry.Instance != null,
+            "P1c 清理不误删场景生产注册表（P1f B 块长存件，栈已段尾清空）");
         Check(MoneySystem.Instance == null, "P1c 清理后 MoneySystem.Instance 置空");
 
         EventBus.ClearAll();
@@ -2567,12 +2589,80 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null, "P1f 段清理后 Instance 置空");
     }
 
-    /// <summary>P1f 段专用：等待 N 个物理帧（idle 帧间插，EnvironmentManager._Process
-    /// 在其间写回一拍即见方向）——比实秒 timer 快，不受走点自检退出后的停帧影响。</summary>
+    /// <summary>
+    /// P1f B 块：判定件生产登记端到端（第 21 批）。场景侧摆放（CampusSpike.
+    /// BuildSceneRegistration：AreaRegistry/门锚点/DormitoryZone 触发盒/两处
+    /// AreaVolume 门厅）与判定件（SaveSystem.CanManualSave 主路径/半径兜底、
+    /// DormitoryZoneChangedEvent、AreaRegistry 语义区）全链路断言——判定逻辑零改动。
+    /// </summary>
+    private async Task TestP1fAreas()
+    {
+        EventBus.ClearAll();
+        int zoneEvents = 0;
+        bool? lastInside = null;
+        EventBus.Subscribe<DormitoryZoneChangedEvent>(e => { zoneEvents++; lastInside = e.Inside; });
+
+        Node3D spikePlayer = GetNode<Node3D>("../Player");
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, spikePlayer); // 前段清理误伤恢复
+        // P1c 段尾 SpawnAnchors.Clear() 同样清掉了 spike 生产门——重登记（场景节点仍在）
+        SpawnAnchors.Register(SpawnAnchors.DoorKey, GetNode<Node3D>("../Campus/DormitoryDoor"));
+
+        var saveSys = new SaveSystem { Name = "P1fAreaSaveSystem" };
+        AddChild(saveSys);
+
+        AreaRegistry? registry = AreaRegistry.Instance; // spike 场景生产登记的实例
+        Check(registry != null, "P1f AreaRegistry 生产登记（场景挂树单例）");
+
+        // —— 起步归一：先送盒外（南门），消化走点玩家可能已在盒内的不定起点 ——
+        spikePlayer.GlobalPosition = new Vector3(0, 1, 4);
+        await WaitP1b(0.3f);
+
+        // —— 宿舍楼前：触发盒+语义区双路 OR → 可手动存档 ——
+        spikePlayer.GlobalPosition = new Vector3(16, 1, -77);
+        await WaitP1b(0.3f); // Area3D 传送检测需多帧 broadphase 同步（P1c 实触发链同款实秒等待）
+        Check(lastInside == true,
+            "P1f 进宿舍楼前：DormitoryZoneChangedEvent(true)（触发盒半边）");
+        Check(registry != null && registry.CurrentKind == AreaKind.DormitoryHall
+              && registry.IsInDormitorySaveZone(),
+            "P1f AreaVolume 语义区：宿舍楼门厅入栈（AreaRegistry 主路径）");
+        Check(saveSys.CanManualSave(),
+            "P1f 宿舍楼前可手动存档（AreaRegistry 主路径判定）");
+        float distNear = saveSys.DistanceToDormitoryDoor;
+        Check(distNear > 0f && distNear < 10f,
+            "P1f 门锚点登记生效：楼前门距 <10m（SpawnAnchors.DoorKey）");
+
+        // —— 南门：出区，门距变远，不可手动存档 ——
+        spikePlayer.GlobalPosition = new Vector3(0, 1, 4);
+        await WaitP1b(0.3f);
+        Check(lastInside == false,
+            "P1f 回南门：出区事件(false)（进出两态事件都收到）");
+        float distFar = saveSys.DistanceToDormitoryDoor;
+        Check(distFar > 60f && distFar > distNear,
+            "P1f 门距随位置变化（南门 >60m）");
+        Check(registry!.CurrentKind == AreaKind.Outside
+              && !saveSys.CanManualSave(),
+            "P1f 南门：语义区出栈+不可手动存档（仅宿舍口径）");
+
+        // —— 教学楼门厅：语义区入栈但非宿舍 → 仍不可存档 ——
+        spikePlayer.GlobalPosition = new Vector3(-14, 1, -52);
+        await WaitP1b(0.3f);
+        Check(registry.CurrentKind == AreaKind.TeachingBuildingHall
+              && registry.CurrentBuildingName == "教学楼"
+              && !saveSys.CanManualSave(),
+            "P1f 教学楼门厅：语义区入栈（名/类别）+仍不可手动存档（仅宿舍口径）");
+
+        saveSys.QueueFree();
+        await WaitP1b(0.05f);
+    }
+
+    /// <summary>P1f 段专用：等待 N 个 idle 帧信号（ProcessFrame）。物理帧信号实测有
+    /// 期间 _Process 一次都不跑的抖动（EnvironmentManager 写回拍空，断言偶发挂），
+    /// ProcessFrame 保证每等一次必有一拍 _Process；Area3D 物理检测在一帧的物理步内
+    /// 照常推进，B 块段同样适用。比实秒 timer 快，不受走点退出后的停帧影响。</summary>
     private async Task WaitFrames(int frames)
     {
         for (int i = 0; i < frames; i++)
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     private float GetNoticePanelAlpha()

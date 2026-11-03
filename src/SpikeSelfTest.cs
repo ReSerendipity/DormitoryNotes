@@ -20,6 +20,7 @@ public partial class SpikeSelfTest : Node
     private float _walked;
     private Vector3 _lastPos;
     private bool _done;
+    private float _waitP1a;
 
     public override void _Ready()
     {
@@ -32,6 +33,15 @@ public partial class SpikeSelfTest : Node
     {
         if (_done)
         {
+            // P1f 修正：走点 PASS 后等 P1aSelfTest 断言链打印完再退——并行赛跑中
+            // 本处的 Quit 曾把未完成的 P1a 链拦腰截断（12.8s/15.6s 贴边实证）。
+            // 保险上限 30s：P1a 异常中断（async void 吞异常）也不永久挂起，
+            // 缺失的 P1A_PASS 由验证链输出核查兜底
+            _waitP1a += (float)delta;
+            if (P1aSelfTest.Completed || _waitP1a > 30f)
+            {
+                GetTree().Quit(0);
+            }
             return;
         }
 
@@ -85,9 +95,9 @@ public partial class SpikeSelfTest : Node
             return;
         }
 
+        // 退出不在本处：_PhysicsProcess 的 _done 分支等 P1aSelfTest 完成后统一退
         GD.Print($"SPIKE_PASS built={_main.BuiltCount} waypoints={_main.Waypoints.Length} " +
                  $"walked={_walked:F1}m time={_elapsed:F1}s final_pos={pos} on_floor={_player.IsOnFloor()}");
-        GetTree().Quit(0);
     }
 
     private void Fail(string reason)

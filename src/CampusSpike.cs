@@ -117,6 +117,65 @@ public partial class CampusSpike : Node3D
 
         // P1f A 块：昼夜光照渲染写回的可见灯件（路灯点光/教学楼走廊灯/夜景窗光覆盖片）
         BuildLightingProps(campus);
+
+        // P1f B 块：判定件生产登记（门锚点/区域体积/区域注册表，不改判定逻辑）
+        BuildSceneRegistration(campus);
+    }
+
+    /// <summary>
+    /// P1f B 块生产登记（P1c/P1e 留的接线口径在此闭环，判定逻辑零改动）：
+    /// - AreaRegistry：区域注册表挂树（SaveSystem.CanManualSave 主路径的 Instance 依赖）
+    /// - 宿舍门锚点：SpawnAnchors.DoorKey 登记——SaveSystem.DistanceToDormitoryDoor
+    ///   数据源（未登记＝源仓「门没摆」-1）
+    /// - DormitoryZone 触发盒：宿舍楼楼前广场（兼容层：自身触发盒 OR AreaRegistry
+    ///   宿舍语义区，双路 OR 的「楼前广场」半边）
+    /// - AreaVolume 宿舍楼门厅 / 教学楼门厅：A 期语义区单元（玩家进楼后精确接管）
+    ///   Area3D+CollisionShape3D 的父子形态与 Configure 用法＝AreaVolume 文件头示例
+    /// </summary>
+    private void BuildSceneRegistration(Node3D campus)
+    {
+        var registry = new Core.AreaRegistry { Name = "AreaRegistry" };
+        AddChild(registry); // 判定件单例挂树（Node 形态，P1c 迁移注记口径）
+
+        // 宿舍门锚点（宿舍楼南面门口）
+        var door = new Node3D { Name = "DormitoryDoor" };
+        door.Position = new Vector3(16, 0, -78.5f);
+        campus.AddChild(door);
+        Core.SpawnAnchors.Register(Core.SpawnAnchors.DoorKey, door);
+
+        // 宿舍楼楼前广场触发盒（DormitoryZone 兼容层）
+        var dormZoneArea = new Area3D { Name = "DormitoryZone" };
+        dormZoneArea.Position = new Vector3(16, 3, -76);
+        dormZoneArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(26, 6, 14) },
+        });
+        dormZoneArea.AddChild(new World.DormitoryZone { Name = "DormitoryZoneNode" });
+        campus.AddChild(dormZoneArea);
+
+        // 宿舍楼门厅（AreaVolume A 期语义区）
+        var dormHallArea = new Area3D { Name = "Area_Dorm1F_Hall" };
+        dormHallArea.Position = new Vector3(16, 2.5f, -78);
+        dormHallArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(10, 5, 6) },
+        });
+        var dormHall = new World.AreaVolume { Name = "DormHallVolume" };
+        dormHallArea.AddChild(dormHall);
+        dormHall.Configure(Core.AreaKind.DormitoryHall, 0, "宿舍楼");
+        campus.AddChild(dormHallArea);
+
+        // 教学楼门厅
+        var teachHallArea = new Area3D { Name = "Area_Teach1F_Hall" };
+        teachHallArea.Position = new Vector3(-14, 2.5f, -53);
+        teachHallArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(10, 5, 6) },
+        });
+        var teachHall = new World.AreaVolume { Name = "TeachHallVolume" };
+        teachHallArea.AddChild(teachHall);
+        teachHall.Configure(Core.AreaKind.TeachingBuildingHall, 0, "教学楼");
+        campus.AddChild(teachHallArea);
     }
 
     /// <summary>
