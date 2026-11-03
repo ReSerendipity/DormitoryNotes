@@ -109,6 +109,13 @@ public partial class CampusSpike : Node3D
         errandBoard.BindCatalog(Library.ErrandCatalog); // 先绑再挂树：_Ready 体检要看到目录
         AddChild(errandBoard);
 
+        // 块 4（第 31 批）：社交事件池接线。前——日常插曲零触发、结局社交计数
+        // 走 null 回退恒 0；后——换日确定性取样结算（信任/理智/压抑/通知），
+        // EndingPanel 的"社交参与"读 TriggeredCount 不再取 0。
+        var socialDirector = new DormitoryNotes.NPC.SocialEventDirector { Name = "SocialEventDirector" };
+        socialDirector.BindCatalog(Library.SocialEventCatalog);
+        AddChild(socialDirector);
+
         var player = GetNode<FirstPersonController>("Player");
         var inventory = new InventorySystem { Name = "InventorySystem" };
         player.AddChild(inventory);
