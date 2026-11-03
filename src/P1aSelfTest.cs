@@ -60,6 +60,7 @@ public partial class P1aSelfTest : Node
         await TestP1fLighting();
         await TestP1fAreas();
         await TestP1fAudio();
+        TestP2Content();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2728,6 +2729,93 @@ public partial class P1aSelfTest : Node
 
         audio.QueueFree();
         await WaitP1b(0.05f);
+    }
+
+    /// <summary>
+    /// P2 内容管线（第 27 批）：27 资产物化 + 管线语义自证（引擎侧 headless 段）。
+    /// 纯数据零引擎交互：物化 → 总量对账 → 二轮幂等（Unity"重复执行应为 0"日志口径）
+    /// → 防挤占（跑腿选项不被草稿 upsert 挤掉）→ 目录体检全绿。
+    /// 逐字段对账在引擎外 xUnit（ContentDraftsTests/ContentPipelineTests/ContentAssetsTests），
+    /// 本段锚定「引擎内装载的同一份程序集能物化出同样的内容」。
+    /// </summary>
+    private void TestP2Content()
+    {
+        var library = new ContentLibrary();
+        var errors = new List<string>();
+        ContentReport r1 = ContentAssets.EnsureAll(library, errors);
+
+        Check(errors.Count == 0, "P2 物化零错误（预检/体检全过）");
+        Check(r1.AssetCount == 27, "P2 资产总量=27（3 目录+12 物品+6 对话+6 NPC）");
+        Check(r1.ItemCount == 12 && r1.ErrandCount == 6 && r1.SocialEventCount == 120
+              && r1.DialogueCount == 6 && r1.NpcCount == 6,
+            "P2 分项：物品 12/跑腿 6/事件 120/对话 6/NPC 6");
+        Check(r1.SocialConflictCount == 60 && r1.SocialReconcileCount == 60,
+            "P2 事件池 60 冲突 + 60 和解（GDD §2.5 负向与喘息大体均衡）");
+        Check(r1.ItemsCreated == 12 && r1.NpcsCreated == 6 && r1.ErrandChoicesChanged == 6
+              && r1.DialogueUpsertChanged == 0,
+            "P2 首跑观测量：物品 12 新建/NPC 6 新建/跑腿选项 6 插补/upsert 0（新建自带草稿行）");
+
+        // —— 二轮幂等自证 + 实例不重建（ADR-0003）+ 防挤占 ——
+        DialogueLineData startLineBefore =
+            ContentPipeline.FindLine(library.DialogueById("dlg_roommate_a"), "start")!;
+        int startChoicesBefore = startLineBefore.Choices.Count;
+        ContentReport r2 = ContentAssets.EnsureAll(library, errors);
+        Check(r2.Idempotent, "P2 二轮幂等：四项观测量全零（重复执行=0 自证）");
+        Check(errors.Count == 0, "P2 二轮仍零错误");
+        Check(ReferenceEquals(startLineBefore,
+              ContentPipeline.FindLine(library.DialogueById("dlg_roommate_a"), "start")),
+            "P2 二轮实例不重建（ADR-0003 已存在不覆盖）");
+        Check(ContentPipeline.FindLine(library.DialogueById("dlg_roommate_a"), "start")!.Choices.Count
+              == startChoicesBefore && startChoicesBefore == 11,
+            "P2 防挤占：二轮后 start 跑腿选项 11 格原样在场");
+        Check(ContentPipeline.UpsertAllDraftDialogues(library.DialogueAssets, errors) == 0,
+            "P2 草稿全量重跑 upsert=0（不会把运行时选项挤掉）");
+        Check(errors.Count == 0, "P2 草稿重跑仍零错误");
+
+        // —— 落库形态抽查：入口行位 / 占位冻结 / 枢纽行门控 ——
+        int placeholderTotal = 0;
+        foreach (ContentDrafts.DialogueRegistration reg in ContentDrafts.RegisteredDialogues())
+        {
+            DialogueData? applied = library.DialogueById(reg.DialogueId);
+            Check(applied != null && applied.Lines.Count > 0 && applied.Lines[0].LineId == "start",
+                $"P2 对话「{reg.DialogueId}」入口行在 Lines[0]");
+            if (applied == null)
+                continue;
+            foreach (DialogueLineData line in applied.Lines)
+                if (line.Text.Contains("占位"))
+                    placeholderTotal++;
+        }
+        Check(placeholderTotal == 6, "P2 落库占位句=冻结 6 句（摘/增属剧情线决策）");
+
+        DialogueLineData hubL = ContentPipeline.FindLine(library.DialogueById("dlg_roommate_b"), "hubL")!;
+        DialogueLineData dutyhub = ContentPipeline.FindLine(library.DialogueById("dlg_roommate_c"), "dutyhub")!;
+        Check(hubL.Choices.Count == 4 && hubL.Choices[0].Action == ErrandChoiceAction.Accept
+              && hubL.Choices[0].ErrandId == "errand_parcel",
+            "P2 李笑枢纽行：包裹接/交在位（4 格，Accept 门控 errand_parcel）");
+        Check(dutyhub.Choices.Count == 4 && dutyhub.Choices[0].Action == ErrandChoiceAction.Accept
+              && dutyhub.Choices[0].ErrandId == "errand_roster",
+            "P2 赵磊枢纽行：值日表接/交在位（4 格，Accept 门控 errand_roster）");
+
+        // —— 目录体检（引擎侧同一份真源跑一遍）——
+        bool errandsValid = true;
+        foreach (ErrandDef def in library.ErrandCatalog.Errands)
+            if (ErrandRules.DescribeProblem(def) != null)
+                errandsValid = false;
+        Check(errandsValid && library.ErrandCatalog.Errands.Count == 6,
+            "P2 跑腿目录 6 趟体检全过（窗口不倒挂/字段不缺）");
+        Check(library.SocialEventCatalog.DescribeProblems().Count == 0,
+            "P2 事件目录体检零问题（120 条逐条+全表去重）");
+
+        NPCData npcA = library.NpcById("roommate_a")!;
+        Check(npcA.DisplayName == "周远（上铺）" && npcA.DefaultDialogue != null
+              && npcA.DefaultDialogue!.DialogueId == "dlg_roommate_a",
+            "P2 NPC 接线：roommate_a↔周远（上铺）↔dlg_roommate_a");
+        Check(library.ItemById("battery") != null && library.ItemById("cloth_armulet")!.DisplayName == "护身符",
+            "P2 物品解析：battery/护身符可按 id 还原（存档通道）");
+
+        GD.Print($"[P2Content] 27 资产物化：物品 {r1.ItemCount} / 跑腿 {r1.ErrandCount} / " +
+                 $"事件 {r1.SocialEventCount}（冲突 {r1.SocialConflictCount} / 和解 {r1.SocialReconcileCount}）/ " +
+                 $"对话 {r1.DialogueCount} / NPC {r1.NpcCount}；二轮幂等 {r2.Idempotent}");
     }
 
     private float GetNoticePanelAlpha()
