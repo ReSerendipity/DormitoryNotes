@@ -112,7 +112,10 @@ public partial class CampusSpike : Node3D
         AddChild(new PunishmentSystem { Name = "PunishmentSystem" });
         AddChild(new World.EnvironmentManager { Name = "EnvironmentManager" });
         AddChild(new World.AudioManager { Name = "AudioManager" }); // 素材槽空：不引音频资源纪律，静音/增益照常
-        AddChild(new World.DayNightLighting { Name = "DayNightLighting" });
+        var lightingNode = new World.DayNightLighting { Name = "DayNightLighting" };
+        AddChild(lightingNode);
+        // 直迁批（第 35 批）：黑暗侵蚀挂昼夜节点下（Unity 同物体组件的父子等价）
+        lightingNode.AddChild(new World.DarknessDrain { Name = "DarknessDrain" });
         AddChild(new DirtSystem { Name = "DirtSystem" });
         AddChild(new DutySystem { Name = "DutySystem" });
         // 直迁批（第 34 批）：宵禁系统接入（Unity CreateSystems 同位，Duty 之后）

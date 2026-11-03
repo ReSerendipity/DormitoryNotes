@@ -68,6 +68,7 @@ public partial class P1aSelfTest : Node
         await TestP2ItemSources();
         await TestP2GuiStack();
         await TestP2Curfew();
+        await TestP2Darkness();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3584,6 +3585,99 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null && Core.CurfewSystem.Instance == null,
             "P2c 清理后 Instance 置空");
+    }
+
+    /// <summary>
+    /// P2 直迁批·黑暗侵蚀块（第 35 批）：DarknessDrain 事件链对账。
+    /// 黑暗（≥0.75，约 19:30 后）+ 人在楼外 + 手电灭 → 每 5 秒批量 Drain
+    ///（0.45/s×时长×黑暗系数，走 SanityManager 既有通道）；手电亮 / 在室内 /
+    /// 白昼三路豁免逐项验证。DebugTick 与 _Process 共用同一真源（不旁路判定）。
+    /// </summary>
+    private async Task TestP2Darkness()
+    {
+        EventBus.ClearAll();
+
+        var game = new GameManager { Name = "P2dGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2dClock" };
+        AddChild(clock);
+        var pressure = new PressureManager { Name = "P2dPressure" };
+        AddChild(pressure);
+        var sanity = new SanityManager { Name = "P2dSanity" };
+        AddChild(sanity);
+        var lighting = new World.DayNightLighting { Name = "P2dLighting" };
+        AddChild(lighting);
+        var darkness = new World.DarknessDrain { Name = "P2dDarkness" };
+        lighting.AddChild(darkness); // Unity 同物体组件的父子等价
+        // 注：刻意不在此 StartNewGame——前置拨时/传送都在非 Playing 态做（_Process 门禁），
+        // 进入 Playing 与首个结算节拍放在同一同步块（见下）
+
+        // 玩家在南门（Outside 语义区，AreaRegistry 默认）
+        Node3D walkPlayer = GetNode<FirstPersonController>("../Player");
+        Vector3 playerBefore = walkPlayer.GlobalPosition;
+        walkPlayer.GlobalPosition = new Vector3(0, 1, 4);
+        await WaitP1b(0.3f);
+        Check(AreaRegistry.Instance != null
+              && AreaRegistry.Instance!.CurrentKind == Core.AreaKind.Outside,
+            "P2d 前置：玩家在楼外（Outside）");
+
+        // 夜间：拨到 21:00（黑暗系数应 ≥0.75 阈值），手电灭。
+        // 全部前置在非 Playing 态完成（_Process 门禁不推进累加器），再在同一同步块
+        // 内 StartNewGame + DebugTick——零帧间隙，累加恰为一个节拍 5s（公式可精确断言）
+        clock.RestoreTime(1260);
+        await WaitP1b(0.3f); // DayNightLighting.Refresh 分钟节拍收敛
+        float factor = lighting.GetDarknessFactor();
+        Check(factor >= 0.75f,
+            $"P2d 前置：21:00 黑暗系数 {factor:F2} ≥ 0.75（阈值口径）");
+
+        game.StartNewGame();
+        float sanityBefore = sanity.Sanity;
+        darkness.DebugTick(5f); // 一个完整结算节拍（与 _Process 同真源）
+        float expectedDrain = 0.45f * 5f * factor;
+        Check(Mathf.Abs(sanityBefore - sanity.Sanity - expectedDrain) < 0.01f,
+            $"P2d 黑夜结算：理智 -{expectedDrain:F2}（0.45/s×5s×{factor:F2}，真公式）");
+
+        // 手电亮起：BatteryChangedEvent.IsOn → 免除
+        EventBus.Publish(new Core.Events.BatteryChangedEvent(70f, 65f, true));
+        sanityBefore = sanity.Sanity;
+        darkness.DebugTick(5f);
+        Check(Mathf.IsEqualApprox(sanityBefore, sanity.Sanity),
+            "P2d 手电豁免：BatteryChangedEvent(IsOn) 后黑暗不结算");
+
+        // 室内豁免：传送进宿舍门厅（非 Outside）→ 不结算且进度清零
+        EventBus.Publish(new Core.Events.BatteryChangedEvent(70f, 65f, false));
+        walkPlayer.GlobalPosition = new Vector3(16, 1, -78);
+        await WaitP1b(0.3f);
+        Check(AreaRegistry.Instance!.CurrentKind != Core.AreaKind.Outside,
+            "P2d 前置：玩家已进宿舍门厅（非 Outside）");
+        sanityBefore = sanity.Sanity;
+        darkness.DebugTick(5f);
+        Check(Mathf.IsEqualApprox(sanityBefore, sanity.Sanity),
+            "P2d 室内豁免：有顶有灯的语义区不掉理智（惩罚来源是无遮无拦）");
+
+        // 白昼豁免：拨到 12:00（黑暗系数低于阈值）
+        walkPlayer.GlobalPosition = new Vector3(0, 1, 4);
+        await WaitP1b(0.3f);
+        clock.RestoreTime(720);
+        await WaitP1b(0.3f);
+        Check(lighting.GetDarknessFactor() < 0.75f,
+            "P2d 前置：12:00 黑暗系数低于阈值");
+        sanityBefore = sanity.Sanity;
+        darkness.DebugTick(5f);
+        Check(Mathf.IsEqualApprox(sanityBefore, sanity.Sanity),
+            "P2d 白昼豁免：黑暗不足阈值不结算");
+
+        // —— 清理 ——
+        walkPlayer.GlobalPosition = playerBefore;
+        EventBus.ClearAll();
+        darkness.QueueFree();
+        lighting.QueueFree();
+        sanity.QueueFree();
+        pressure.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "P2d 清理后 GameManager.Instance 置空");
     }
 
     private float GetNoticePanelAlpha()
