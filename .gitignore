@@ -14,3 +14,6 @@ bin/
 export.cfg
 export_presets.cfg
 *.tmp
+
+# 本地治理文档不入库（§7.1；无斜线模式匹配任意深度）
+AGENTS.md
