@@ -73,6 +73,7 @@ public partial class P1aSelfTest : Node
         await TestP2Info();
         await TestP2DebugTool();
         TestP4FakeQuest();
+        await TestP4DormBed();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -4011,6 +4012,130 @@ public partial class P1aSelfTest : Node
         EventBus.Unsubscribe<Core.Events.QuestClearedEvent>(HandleP2wQuestCleared);
         EventBus.ClearAll();
         quest.QueueFree();
+    }
+
+    /// <summary>
+    /// P4 阻塞补齐批·床位块（第 40 批）：对齐 Unity PlayMode DormBedPlayModeTests 七个用例——
+    /// 锚点登记/玩家锚点/销毁注销、熄灯睡到清晨并复位、未熄灯拒绝、午夜无跨天、异常交互者仍推进。
+    /// DormBed 为 Node 层（SpawnAnchors 生命周期 + TimeManager 事件链），只能在 headless 判。
+    /// </summary>
+    private async Task TestP4DormBed()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+
+        // 保住既有场景锚点（本段会占用 Bed/Player 两个 key，结束后原样还回）
+        Node3D? priorPlayer = null;
+        SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out priorPlayer);
+        Node3D? priorBed = null;
+        SpawnAnchors.TryGet(SpawnAnchors.BedKey, out priorBed);
+        // 夹具接管前先让位（否则 Register 会打「同一 key 被占用」告警，不是真接线错误）
+        if (priorPlayer != null)
+            SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, priorPlayer);
+        if (priorBed != null)
+            SpawnAnchors.Unregister(SpawnAnchors.BedKey, priorBed);
+
+        var game = new GameManager { Name = "P4BedGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P4BedClock" };
+        AddChild(clock);
+        game.StartNewGame();
+
+        var player = new Player.PlayerController { Name = "P4BedPlayer" };
+        AddChild(player);
+        Check(SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? registered)
+              && registered == player,
+            "P4 床-前置：PlayerController 入树登记 PlayerKey（TD-0003）");
+
+        var bedHost = new Node3D { Name = "P4BedHost" };
+        AddChild(bedHost);
+        var wake = new Node3D { Name = "P4WakeSpot" };
+        bedHost.AddChild(wake);
+        wake.GlobalPosition = new Vector3(11.27f, 3.05f, 51.48f);
+        wake.RotationDegrees = new Vector3(0f, 90f, 0f);
+
+        var bed = new Player.DormBed { Name = "P4BedObject" };
+        bedHost.AddChild(bed);
+        bed.Configure(wake);
+        Check(bed.WakeSpot == wake
+              && SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? anchor)
+              && anchor == wake,
+            "P4 床：Configure 登记床边唤醒站位锚点");
+
+        // —— 销毁注销：不留悬空引用 ——
+        bed.QueueFree();
+        await WaitP1b(0.1f);
+        Check(!SpawnAnchors.TryGet(SpawnAnchors.BedKey, out _),
+            "P4 床：销毁后注销 BedKey 锚点");
+
+        var bed2 = new Player.DormBed { Name = "P4BedObject2" };
+        bedHost.AddChild(bed2);
+        bed2.Configure(wake);
+
+        // —— 熄灯睡觉：推到清晨 + 跨天 + 复位站位与朝向 ——
+        _p2wNotices.Clear();
+        clock.RestoreTime(1410); // 23:30 LightsOut
+        Check(clock.CurrentPeriod == TimePeriod.LightsOut, "P4 床-前置：23:30 处于熄灯时段");
+        player.GlobalPosition = new Vector3(50f, 0f, 10f);
+        player.RotationDegrees = new Vector3(0f, 123f, 0f);
+        bed2.Interact(player);
+        Check(clock.CurrentTime == GameConstants.DayStartTime
+              && clock.CurrentPeriod == TimePeriod.Dawn,
+            "P4 睡醒停在次日清晨 05:30（Dawn）");
+        Check(game.CurrentDay == 2, "P4 跨午夜睡觉按正常事件链推进到第 2 天");
+        Check(player.GlobalPosition.DistanceTo(wake.GlobalPosition) < 0.001f,
+            "P4 睡醒复位到床边站位");
+        Check(Mathf.Abs(Mathf.PosMod(player.RotationDegrees.Y - wake.RotationDegrees.Y + 180f, 360f) - 180f)
+              < 0.001f,
+            "P4 睡醒朝向对齐唤醒锚点");
+        Check(_p2wNotices.Count >= 1 && _p2wNotices[^1].Message.Contains("一夜过去"),
+            "P4 睡醒通知（真文案：一夜过去…）");
+
+        // —— 未熄灯：拒绝、不推进、不位移、恰好一条提示 ——
+        _p2wNotices.Clear();
+        clock.RestoreTime(1200); // 20:00 晚自习
+        Vector3 before = player.GlobalPosition;
+        bed2.Interact(player);
+        Check(clock.CurrentTime == 1200 && player.GlobalPosition == before,
+            "P4 未熄灯：不推进时钟、不移动玩家");
+        Check(_p2wNotices.Count == 1 && _p2wNotices[0].Message.Contains("还没熄灯"),
+            "P4 未熄灯：恰好一条拒绝提示");
+
+        // —— 午夜整点：推到清晨但无跨天 ——
+        _p2wNotices.Clear();
+        clock.RestoreTime(0);
+        int dayBeforeMidnight = game.CurrentDay;
+        bed2.Interact(player);
+        Check(clock.CurrentTime == GameConstants.DayStartTime
+              && clock.CurrentPeriod == TimePeriod.Dawn,
+            "P4 午夜睡觉同样推到清晨");
+        Check(game.CurrentDay == dayBeforeMidnight, "P4 午夜之后无跨天：日期保持");
+
+        // —— 交互者无 PlayerController：时间照推进、不位移、不炸 ——
+        clock.RestoreTime(1410);
+        var stranger = new Node3D { Name = "P4BedStranger" };
+        AddChild(stranger);
+        bed2.Interact(stranger);
+        Check(clock.CurrentTime == GameConstants.DayStartTime,
+            "P4 无 PlayerController 的交互者：时间照推进");
+        stranger.QueueFree();
+
+        // —— 清理：还回占用前的锚点，各 Instance 置空 ——
+        bedHost.QueueFree();
+        player.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        if (priorPlayer != null && GodotObject.IsInstanceValid(priorPlayer))
+            SpawnAnchors.Register(SpawnAnchors.PlayerKey, priorPlayer);
+        if (priorBed != null && GodotObject.IsInstanceValid(priorBed))
+            SpawnAnchors.Register(SpawnAnchors.BedKey, priorBed);
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.ClearAll();
+        Check(GameManager.Instance == null && SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _) ==
+              (priorPlayer != null && GodotObject.IsInstanceValid(priorPlayer)),
+            "P4 床-清理：GameManager 置空、玩家锚点按前置状态还回");
     }
 
     /// <summary>对话联测夹具：l1（线性）→ l2（选项）→ l3（收尾）；errandChoice=true 时第二项为跑腿。</summary>
