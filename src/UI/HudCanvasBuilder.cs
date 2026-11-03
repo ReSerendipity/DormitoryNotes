@@ -239,5 +239,101 @@ namespace DormitoryNotes.UI
             // 因 Godot _Ready 早于 Bind 跑、Awake 的隐藏不生效——时序差异注记）
             box.Visible = false;
         }
+
+        /// <summary>设置面板（源仓 CreateSettingsPanel 段逐值直译）：Box 760×620 黑 96%。</summary>
+        public static SettingsPanel BuildSettingsPanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "SettingsPanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            panels.AddChild(host);
+
+            Control box = MakeBox(host, "Box", 760f, 620f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
+
+            PanelFactory.MakeCenteredLabel(box, "Title", "设置", 40, 0f, 240f, 600f, 60f);
+
+            Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", 0f, 130f, 320f, 50f);
+            Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 60f, 320f, 50f);
+
+            Label volume = PanelFactory.MakeCenteredLabel(box, "VolumeLabel",
+                Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Volume),
+                18, 0f, -10f, 420f, 28f);
+            Label quality = PanelFactory.MakeCenteredLabel(box, "QualityLabel",
+                Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Quality),
+                18, 0f, -60f, 420f, 28f);
+
+            PanelFactory.MakeCenteredLabel(box, "Hint", "音量与画质档待后续版本接入",
+                14, 0f, -120f, 600f, 24f);
+
+            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -230f, 200f, 46f);
+
+            var settings = new SettingsPanel { Name = "SettingsPanelNode" };
+            host.AddChild(settings);
+            settings.Bind(box, close, mute, fullscreen, volume, quality);
+            box.Visible = false;
+            return settings;
+        }
+
+        /// <summary>存读档面板（源仓 CreateSavePanel 段逐值直译）：Box 1200×760 黑 96%。</summary>
+        public static SavePanel BuildSavePanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "SavePanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            panels.AddChild(host);
+
+            Control box = MakeBox(host, "Box", 1200f, 760f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
+
+            PanelFactory.MakeCenteredLabel(box, "Title", "存读档", 40, 0f, 300f, 600f, 60f);
+
+            Label autoSlot = PanelFactory.MakeCenteredLabel(box, "AutoSlotText", "自动存档：空",
+                20, 0f, 225f, 1000f, 34f, HorizontalAlignment.Left);
+
+            Label hint = PanelFactory.MakeCenteredLabel(box, "Hint", "仅宿舍可手动存档",
+                14, 0f, 185f, 1000f, 26f, HorizontalAlignment.Left);
+
+            const int slotCount = 3;
+            var slotTexts = new Label?[slotCount];
+            var saveButtons = new Button?[slotCount];
+            var loadButtons = new Button?[slotCount];
+            for (int i = 0; i < slotCount; i++)
+            {
+                float y = 120f - i * 100f;
+                slotTexts[i] = PanelFactory.MakeCenteredLabel(box, "SlotText_" + i,
+                    $"手动 {i + 1}：空", 19, -50f, y, 660f, 30f, HorizontalAlignment.Left);
+                saveButtons[i] = PanelFactory.MakeCenteredButton(box, "SaveButton_" + i,
+                    "存入", 360f, y, 140f, 44f);
+                loadButtons[i] = PanelFactory.MakeCenteredButton(box, "LoadButton_" + i,
+                    "读取", 520f, y, 140f, 44f);
+            }
+
+            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -300f, 200f, 46f);
+
+            (Control confirmRoot, Label confirmText, Button yes, Button no) confirm =
+                PanelFactory.MakeConfirmCard(box);
+
+            var save = new SavePanel { Name = "SavePanelNode" };
+            host.AddChild(save);
+            save.Bind(box, autoSlot, slotTexts, saveButtons, loadButtons, hint, close,
+                confirm.confirmRoot, confirm.confirmText, confirm.yes, confirm.no);
+
+            confirm.confirmRoot.Visible = false;
+            box.Visible = false;
+            return save;
+        }
+
+        private static Control MakeBox(Control parent, string name, float width, float height, Color bg)
+        {
+            var box = new Control { Name = name };
+            box.AnchorLeft = 0.5f; box.AnchorTop = 0.5f;
+            box.AnchorRight = 0.5f; box.AnchorBottom = 0.5f;
+            box.OffsetLeft = -width / 2f; box.OffsetRight = width / 2f;
+            box.OffsetTop = -height / 2f; box.OffsetBottom = height / 2f;
+            parent.AddChild(box);
+
+            var bgRect = HudTheme.MakeColorRect("Background", bg);
+            bgRect.Position = Vector2.Zero;
+            bgRect.Size = new Vector2(width, height);
+            box.AddChild(bgRect);
+            return box;
+        }
     }
 }

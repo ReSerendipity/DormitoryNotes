@@ -2173,8 +2173,59 @@ public partial class P1aSelfTest : Node
         Check(choice0.Visible && !choice1.Visible && !choice2.Visible,
             "P1e 跑腿选项被过滤：仅普通选项可见（端到端 IsChoiceAvailable）");
 
+        // —— Settings/Save 面板（第 14 批；菜单覆盖层底座）——
+        var panels = GetNode<CanvasLayer>("PanelsCanvas");
+        UI.SettingsPanel settings = UI.HudCanvasBuilder.BuildSettingsPanel(panels);
+        UI.SavePanel savePanel = UI.HudCanvasBuilder.BuildSavePanel(panels);
+        var settingsBox = GetNode<Control>("PanelsCanvas/SettingsPanel/Box");
+        Check(!settingsBox.Visible && !settings.IsOpen, "P1e 设置面板默认隐藏");
+        settings.Open();
+        Check(settingsBox.Visible && settings.IsOpen, "P1e 设置面板打开");
+        Check(GetNode<Label>("PanelsCanvas/SettingsPanel/Box/VolumeLabel").Text == "音量调节：后续版本"
+              && GetNode<Label>("PanelsCanvas/SettingsPanel/Box/QualityLabel").Text == "画质档：后续版本",
+            "P1e 灰置文案与判据同源");
+        var muteButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/MuteButton");
+        Check(muteButton.Text == "静音：关", "P1e 静音初始关（按钮文本即 Label 等价）");
+        bool muteEvent = false;
+        EventBus.Subscribe<AudioMuteToggledEvent>(e => muteEvent = e.Muted);
+        muteButton.EmitSignal(Button.SignalName.Pressed);
+        Check(muteButton.Text == "静音：开" && muteEvent,
+            "P1e 静音切换：按钮文本+AudioMuteToggledEvent(true)");
+        settings.Close();
+        Check(!settingsBox.Visible && !settings.IsOpen, "P1e 设置面板关闭");
+
+        var saveBox = GetNode<Control>("PanelsCanvas/SavePanel/Box");
+        Check(!saveBox.Visible, "P1e 存读面板默认隐藏");
+        var saveSys = new SaveSystem { Name = "P1eHudSaveSystem" };
+        AddChild(saveSys); // SavePanel.Refresh 按 SaveSystem.Instance 判定存入口可用性
+        savePanel.Open(allowSave: false);
+        Check(saveBox.Visible && savePanel.IsOpen
+              && GetNode<Label>("PanelsCanvas/SavePanel/Box/Hint").Text == "读档模式：主菜单只能读取存档。"
+              && GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled,
+            "P1e 只读模式：存入口禁用+读档提示");
+        Check(GetNode<Label>("PanelsCanvas/SavePanel/Box/AutoSlotText").Text.Contains("自动存档："),
+            "P1e 自动槽文案（SaveSettingsRules.AutoSlotLabel 口径）");
+        savePanel.Close();
+        savePanel.Open(allowSave: true);
+        Check(!GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled
+              && GetNode<Label>("PanelsCanvas/SavePanel/Box/Hint").Text.Contains("仅宿舍可手动存档"),
+            "P1e 可存模式：存入口启用+仅宿舍提示（CanManualSave 裁决文案）");
+        // 覆盖确认卡：槽有档时存入→弹出确认→确定执行（SaveSystem absent 时按钮 Disabled，
+        // 以面板私有路径验证确认卡的显隐协议）
+        var confirmCard = GetNode<Control>("PanelsCanvas/SavePanel/Box/Confirm");
+        Check(!confirmCard.Visible, "P1e 确认卡默认隐藏");
+        GetNode<Button>("PanelsCanvas/SavePanel/Box/Confirm/ConfirmYesButton").EmitSignal(Button.SignalName.Pressed);
+        Check(!confirmCard.Visible, "P1e 确认卡无挂起动作时确定无副作用");
+        savePanel.Close();
+        Check(!saveBox.Visible && !savePanel.IsOpen, "P1e 存读面板关闭");
+        Check(UI.SettingsPanel.Instance != null && UI.SavePanel.Instance != null,
+            "P1e 两面板 Instance 登记就绪（供 MainMenu/Pause 批接线）");
+
         // —— 清理 ——
         dialogue.QueueFree();
+        settings.QueueFree();
+        savePanel.QueueFree();
+        saveSys.QueueFree();
         EventBus.ClearAll();
         hud.QueueFree();
         clock.QueueFree();
