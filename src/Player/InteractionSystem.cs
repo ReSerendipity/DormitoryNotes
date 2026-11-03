@@ -11,7 +11,12 @@ namespace DormitoryNotes.Player
     /// Godot 迁移注记（P1b 第 8 批）：
     /// ① Unity Physics.Raycast(camera, range, layerMask~0) → PhysicsRayQueryParameters3D +
     ///   DirectSpaceState.IntersectRay；LayerMask ~0（全部层）→ CollisionMask=0xFFFFFFFF；
-    ///   Unity 射线命中一切 collider（含 trigger）→ CollideWithAreas/Bodies 双开。
+    ///   只开另 Body（CollideWithAreas=false）：源仓全部 InteractableObject 的碰撞体都是实体
+    ///   collider（非 trigger），语义体积在 Unity 里是位于楼内的 trigger，不会挡在玩家与目标之间；
+    ///   本移植用 Area3D 承担语义体积（AreaVolume/DormitoryZone/GazeArea），压缩布局后体积边界
+    ///   会落到目标身前，若让 Area 参与命中会先于目标被取为“最近命中”而整条交互失效
+    ///   （P2 复测 B-2：周远 (12,-75.5) 站在 Area_Dorm1F_Hall 南面 0.5m 内，射线 0.70m 处先命中区盒）。
+    ///   与 SecurityGuardNPC 的视线复核（QueryTriggerInteraction.Ignore 等价）同一约定。
     /// ② GetComponentInParent&lt;InteractableObject&gt;（沿父链含自身）→ 手写父链上溯
     ///   （Godot 无内建组件查找，节点树父链遍历等价）。
     /// ③ 检测移入 _PhysicsProcess：Unity Raycast 在 Update 可用，Godot 的
@@ -113,7 +118,7 @@ namespace DormitoryNotes.Player
             Vector3 forward = -_playerCamera.GlobalTransform.Basis.Z; // 注记④
             var query = PhysicsRayQueryParameters3D.Create(
                 origin, origin + forward * _interactionRange, _collisionMask);
-            query.CollideWithAreas = true;
+            query.CollideWithAreas = false; // 注记①：语义体积(Area3D)不参与交互命中，只挡实体 body
             query.CollideWithBodies = true;
 
             // 世界引用经相机获取（本类为 Node，不持有 3D 世界；射线语义本就依赖相机的世界）
