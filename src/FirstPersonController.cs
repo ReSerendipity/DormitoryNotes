@@ -1,36 +1,72 @@
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+using DormitoryNotes.Player;
 
 namespace DormitoryNotes.Spike;
 
 /// <summary>
 /// 第一人称控制器（CharacterBody3D）—— Unity 仓 PlayerController 的 spike 等价物。
-/// 语义保留：WASD/鼠标转向/Shift 跑/Space 跳/重力；手感候选 P1b 正式校准（数值不改原则照旧）。
+/// 语义保留：WASD/鼠标转向/Shift 跑/Space 跳/重力/C 蹲；手感候选 P1b 正式校准（数值不改原则照旧）。
+/// 第三轮 B1：运行时角色此前只有走/跑/跳，蹲伏只存在于未挂载的 PlayerController（P1b 迁移件）；
+/// 此处按源仓 HandleCrouch 逐值补齐（1.5 速度 / 0.9 蹲高 / 过渡 10 / 视点下降 0.8）。
 /// </summary>
 public partial class FirstPersonController : CharacterBody3D
 {
     [Export] public float WalkSpeed { get; set; } = 4.0f;
     [Export] public float SprintSpeed { get; set; } = 6.5f;
+    [Export] public float CrouchSpeed { get; set; } = 1.5f;
     [Export] public float JumpVelocity { get; set; } = 4.5f;
     [Export] public float MouseSensitivity { get; set; } = 0.0025f;
+    [Export] public float CrouchShapeHeight { get; set; } = 0.9f;
+    [Export] public float CrouchEyeDrop { get; set; } = 0.8f;
+    [Export] public float CrouchTransitionSpeed { get; set; } = 10f;
 
     /// <summary>自检直驱入口：置 SelfTestDrive=true 时覆盖键盘输入。</summary>
     public Vector2 SelfTestMoveInput { get; set; }
     public bool SelfTestDrive { get; set; }
+    /// <summary>蹲伏沿（等价 keydown 单次触发；由 _PhysicsProcess 消费后清零）。</summary>
+    public bool SelfTestCrouchEdge { get; set; }
+
+    public bool IsCrouching { get; private set; }
 
     private float _yaw;
     private float _pitch;
     private Camera3D _camera = null!;
+    private CollisionShape3D? _collisionShape;
+    private CapsuleShape3D? _capsuleShape;
+    private float _standCapsuleHeight;
+    private float _standShapeY;
+    private float _standCameraY;
+    private float _currentCameraY;
 
     public override void _Ready()
     {
         _camera = GetNode<Camera3D>("Camera3D");
         _yaw = Rotation.Y;
+        _standCameraY = _camera.Position.Y;
+        _currentCameraY = _standCameraY;
+
+        foreach (Node child in GetChildren())
+        {
+            if (child is CollisionShape3D shape)
+            {
+                _collisionShape = shape;
+                _capsuleShape = shape.Shape as CapsuleShape3D;
+                _standShapeY = shape.Position.Y;
+                if (_capsuleShape != null)
+                    _standCapsuleHeight = _capsuleShape.Height;
+                break;
+            }
+        }
+
         // 区体识别链（第 4 条修复）：源仓 AreaVolume 用 CompareTag("Player") 认人；
         // Godot 侧改为组 "Player" + SpawnAnchors.PlayerKey 登记——
         // AreaVolume/DormitoryZone/LakeZone/AreaRegistry/SaveSystem 都从这里取玩家。
         AddToGroup("Player");
         SpawnAnchors.Register(SpawnAnchors.PlayerKey, this);
+        // 源仓 PlayerController._EnterTree 同步广播当前姿态（巡查员的发现距离据此缩放）
+        EventBus.Publish(new PlayerPostureChangedEvent(IsCrouching));
         if (DisplayServer.GetName() != "headless")
         {
             Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -40,6 +76,7 @@ public partial class FirstPersonController : CharacterBody3D
     public override void _ExitTree()
     {
         SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, this);
+        EventBus.Publish(new PlayerPostureChangedEvent(false));
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -50,6 +87,12 @@ public partial class FirstPersonController : CharacterBody3D
             _pitch = Mathf.Clamp(_pitch - mm.Relative.Y * MouseSensitivity, -1.4f, 1.4f);
             Rotation = new Vector3(0, _yaw, 0);
             _camera.Rotation = new Vector3(_pitch, 0, 0);
+        }
+        else if (e is InputEventKey key && key.Pressed && !key.Echo
+                 && (key.Keycode == Key.C || key.PhysicalKeycode == Key.C))
+        {
+            // 源仓 Input.GetKeyDown(KeyCode.C)：按沿切换（键盘/真实注入都走事件，不轮询）
+            SetCrouching(!IsCrouching);
         }
         // Esc/光标解锁归暂停状态机（PausePanel）：本类不再直接改 MouseMode，
         // 否则会出现「状态仍 Playing 但指针已解锁」的半态（源仓光标由状态驱动）。
@@ -65,6 +108,7 @@ public partial class FirstPersonController : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+        HandleCrouch(dt);
 
         Vector2 input;
         bool sprint;
@@ -90,14 +134,18 @@ public partial class FirstPersonController : CharacterBody3D
         }
         Vector3 dir = Transform.Basis * new Vector3(input.X, 0, -input.Y);
 
-        float speed = sprint ? SprintSpeed : WalkSpeed;
+        // 源仓 GetCurrentSpeed：蹲下优先（蹲时不跑）
+        sprint = sprint && !IsCrouching;
+        float speed = LocomotionRules.SelectSpeed(
+            IsCrouching, sprint, WalkSpeed, SprintSpeed, CrouchSpeed);
         Vector3 v = Velocity;
         v.X = dir.X * speed;
         v.Z = dir.Z * speed;
 
         if (IsOnFloor())
         {
-            if (jump)
+            // 源仓跳跃前置：着地且未蹲下
+            if (jump && !IsCrouching)
             {
                 v.Y = JumpVelocity;
             }
@@ -109,5 +157,48 @@ public partial class FirstPersonController : CharacterBody3D
 
         Velocity = v;
         MoveAndSlide();
+    }
+
+    /// <summary>
+    /// 蹲伏（源仓 PlayerController.HandleCrouch 逐值直译）：C 键沿切换 →
+    /// 视点按 crouchTransitionSpeed lerp、碰撞胶囊高度 1.7↔0.9。
+    /// spike 的 CharacterBody3D 原点在胶囊中心（源仓在脚底），故 shape 节点
+    /// 随高度变化下移 (h-stdH)/2，保持脚底贴地。
+    /// </summary>
+    private void HandleCrouch(float dt)
+    {
+        if (SelfTestDrive)
+        {
+            if (SelfTestCrouchEdge)
+            {
+                SelfTestCrouchEdge = false;
+                SetCrouching(!IsCrouching);
+            }
+        }
+
+        float targetCameraY = IsCrouching ? _standCameraY - CrouchEyeDrop : _standCameraY;
+        float factor = Mathf.Clamp(CrouchTransitionSpeed * dt, 0f, 1f);
+        _currentCameraY = Mathf.Lerp(_currentCameraY, targetCameraY, factor);
+        Vector3 cameraPosition = _camera.Position;
+        cameraPosition.Y = _currentCameraY;
+        _camera.Position = cameraPosition;
+
+        if (_capsuleShape != null && _collisionShape != null)
+        {
+            float height = IsCrouching ? CrouchShapeHeight : _standCapsuleHeight;
+            _capsuleShape.Height = height;
+            Vector3 shapePosition = _collisionShape.Position;
+            shapePosition.Y = _standShapeY + (height - _standCapsuleHeight) / 2f;
+            _collisionShape.Position = shapePosition;
+        }
+    }
+
+    private void SetCrouching(bool crouching)
+    {
+        if (IsCrouching == crouching)
+            return;
+        IsCrouching = crouching;
+        // 源仓 SetCrouching：巡查员发现距离据此缩放
+        EventBus.Publish(new PlayerPostureChangedEvent(IsCrouching));
     }
 }
