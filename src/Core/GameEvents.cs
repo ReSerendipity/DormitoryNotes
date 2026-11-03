@@ -554,6 +554,24 @@ namespace DormitoryNotes.Core.Events
     /// </summary>
     public readonly struct ForceSocialEventRequestedEvent { }
 
+    /// <summary>
+    /// 就寝事件（B4 / F-0013-B4）：DormBed（Player）在玩家成功上床睡觉时发布，
+    /// CurfewSystem（Core）订阅记"今晚已就寝"。Player→Core 方向安全；反向不必引用。
+    /// 睡觉是把时钟快进到清晨，快进途中时段仍在熄灯内——**光看时段分不出"睡着了"和"熬夜没睡"**，
+    /// 必须有这个显式信号，否则点名会把睡着的玩家也记成未就寝。
+    /// Godot 注记（P2 直迁批，第 34 批）：随 CurfewSystem 接入补迁（DormBed/床位交互候
+    /// 后续场景批，本契约先行——CurfewSystem 已订阅，事件发布方接入即通）。
+    /// </summary>
+    public readonly struct SleptEvent
+    {
+        public readonly int Day;
+
+        public SleptEvent(int day)
+        {
+            Day = day;
+        }
+    }
+
     // ──────────────────────────────────────────────
     // 任务事件（QuestManager，P1e 第 11 批直迁）
     // ──────────────────────────────────────────────
