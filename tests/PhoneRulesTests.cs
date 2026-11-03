@@ -60,6 +60,33 @@ namespace DormitoryNotesGodot.Tests
             Assert.True(RecreationRules.PressureReliefFor(kind) >= 0f);
         }
 
+        [Theory]
+        [InlineData(RecreationKind.Basketball)]
+        [InlineData(RecreationKind.Running)]
+        [InlineData(RecreationKind.Reading)]
+        [InlineData(RecreationKind.Store)]
+        public void Effects_PerKind_FromConstants(RecreationKind kind)
+        {
+            // 逐档映射（对齐 Unity RecreationRulesTests.Effects_PerKind_FromConstants）：
+            // 期望值一律从 GameConstants 现算，改数值即红。
+            float expectedSanity = kind switch
+            {
+                RecreationKind.Basketball => GameConstants.BasketballSanityGain,
+                RecreationKind.Running => GameConstants.RunningSanityGain,
+                RecreationKind.Reading => GameConstants.ReadingSanityGain,
+                _ => GameConstants.StoreSanityGain,
+            };
+            float expectedRelief = kind switch
+            {
+                RecreationKind.Basketball => GameConstants.BasketballPressureRelief,
+                RecreationKind.Running => GameConstants.RunningPressureRelief,
+                RecreationKind.Reading => GameConstants.ReadingPressureRelief,
+                _ => GameConstants.StorePressureRelief,
+            };
+            Assert.Equal(expectedSanity, RecreationRules.SanityFor(kind));
+            Assert.Equal(expectedRelief, RecreationRules.PressureReliefFor(kind));
+        }
+
         [Fact]
         public void CostFor_OnlyStoreChargesMoney()
         {
@@ -103,6 +130,14 @@ namespace DormitoryNotesGodot.Tests
             Assert.True(DirtRules.ShouldPenalizeToday(60f, 3, 5));   // 罚过别的天
             Assert.False(DirtRules.ShouldPenalizeToday(60f, 5, 5));  // 本日已罚
             Assert.False(DirtRules.ShouldPenalizeToday(59f, 0, 5));  // 不够脏
+        }
+
+        [Fact]
+        public void ShouldPenalizeToday_FreshWashedDayNeverPenalized()
+        {
+            // 对齐 Unity DirtRulesTests.ShouldPenalize_NotDirtyOnFreshWashedDay：
+            // 刚洗过（0）当日即使重复进时段也不罚。
+            Assert.False(DirtRules.ShouldPenalizeToday(0f, 0, 1));
         }
     }
 
@@ -166,6 +201,51 @@ namespace DormitoryNotesGodot.Tests
             }
             double ratio = (double)lit / total;
             Assert.InRange(ratio, 0.12, 0.30);
+        }
+
+        [Fact]
+        public void NoneGroup_NeverLit_AnyMinute()
+        {
+            // 对齐 Unity WindowLightRulesTests.NoneGroupNeverLit：图书馆/食堂夜间闭馆保持黑
+            for (int minute = 0; minute < GameConstants.MinutesPerDay; minute += 37)
+                Assert.False(WindowLightRules.IsGroupLit(WindowLightGroup.None, minute));
+        }
+
+        [Fact]
+        public void IsCellLit_DormFrontMatchesGoldenSet()
+        {
+            // salt 12 的 4×8 立面只有这三格亮（Unity golden 集，钉住散列常数）
+            Assert.Equal(new[] { "0,0", "3,4", "3,7" }, LitKeys(12));
+        }
+
+        [Fact]
+        public void IsCellLit_DormBackMatchesGoldenSet()
+        {
+            // salt 14 背面 Golden 集；正/背若 salt 失效会亮出同一图案
+            Assert.Equal(
+                new[] { "0,0", "0,1", "1,7", "2,2", "2,5", "2,6", "3,1", "3,3", "3,6" },
+                LitKeys(14));
+        }
+
+        [Fact]
+        public void IsCellLit_KeepsDifferentFacadesFromSameShape()
+        {
+            Assert.NotEqual(LitKeys(12), LitKeys(14));
+        }
+
+        /// <summary>把该 salt 下 4×8 立面所有亮格按 row-major 收成 "row,column" 序列。</summary>
+        private static string[] LitKeys(int salt)
+        {
+            var keys = new System.Collections.Generic.List<string>();
+            for (int row = 0; row < 4; row++)
+            {
+                for (int column = 0; column < 8; column++)
+                {
+                    if (WindowLightRules.IsCellLit(salt, row, column))
+                        keys.Add(row + "," + column);
+                }
+            }
+            return keys.ToArray();
         }
     }
 }
