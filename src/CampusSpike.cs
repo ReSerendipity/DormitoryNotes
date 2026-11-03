@@ -78,6 +78,12 @@ public partial class CampusSpike : Node3D
             // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
             AddChild(new P2SceneScreenshot());
         }
+        else if (P3GuiEvidence.IsRequested())
+        {
+            // 第三轮 GUI 证据链：完整运行栈 + 真实输入路径（--p3-evidence 门控）
+            MountRuntimeSystems();
+            AddChild(new P3GuiEvidence { Name = "P3GuiEvidence" });
+        }
         else
         {
             // P2 场景接线批（块 2 起）：纯 GUI 运行态装配（Unity CreateSystems/CreateUI
