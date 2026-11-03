@@ -71,6 +71,23 @@ namespace DormitoryNotes.Quest
 
         public bool HasActiveQuest => _active != null;
 
+        /// <summary>场景接线批：挂树前注入四个目标点（等价源仓 SceneSetupTool 写入
+        /// QuestManager._classroomDoor/_trackCenter/_dormitoryDoor/_canteenDoor）。
+        /// 未注入等价源仓「Transform 未接线」——对应任务在 _Ready 建表时跳过。</summary>
+        public void ConfigureTargets(Node3D? classroomDoor, Node3D? trackCenter,
+            Node3D? dormitoryDoor, Node3D? canteenDoor)
+        {
+            _classroomDoor = classroomDoor;
+            _trackCenter = trackCenter;
+            _dormitoryDoor = dormitoryDoor;
+            _canteenDoor = canteenDoor;
+        }
+
+        /// <summary>四个目标点是否全部接线（场景接线体检用）。</summary>
+        public bool TargetsConfigured =>
+            _classroomDoor != null && _trackCenter != null &&
+            _dormitoryDoor != null && _canteenDoor != null;
+
         /// <summary>当前 HUD 实际显示的那一条（跑腿 > 假任务 > 时段任务）。</summary>
         private QuestDef? Displayed
         {

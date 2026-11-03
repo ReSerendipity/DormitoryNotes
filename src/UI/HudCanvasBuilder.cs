@@ -172,7 +172,7 @@ namespace DormitoryNotes.UI
 
             var indicator = new DistanceIndicator { Name = "DistanceIndicatorNode" };
             distRoot.AddChild(indicator);
-            indicator.Bind(distText);
+            indicator.Bind(distText, distRoot);
 
             return hud;
         }

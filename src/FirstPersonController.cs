@@ -1,4 +1,5 @@
 using Godot;
+using DormitoryNotes.Core;
 
 namespace DormitoryNotes.Spike;
 
@@ -25,10 +26,20 @@ public partial class FirstPersonController : CharacterBody3D
     {
         _camera = GetNode<Camera3D>("Camera3D");
         _yaw = Rotation.Y;
+        // 区体识别链（第 4 条修复）：源仓 AreaVolume 用 CompareTag("Player") 认人；
+        // Godot 侧改为组 "Player" + SpawnAnchors.PlayerKey 登记——
+        // AreaVolume/DormitoryZone/LakeZone/AreaRegistry/SaveSystem 都从这里取玩家。
+        AddToGroup("Player");
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, this);
         if (DisplayServer.GetName() != "headless")
         {
             Input.MouseMode = Input.MouseModeEnum.Captured;
         }
+    }
+
+    public override void _ExitTree()
+    {
+        SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, this);
     }
 
     public override void _UnhandledInput(InputEvent e)
