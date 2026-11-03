@@ -15,9 +15,8 @@ namespace DormitoryNotes.NPC
     ///
     /// Godot 迁移注记（P1d 第 10 批）：MonoBehaviour→Node；Instance 单例先例同
     /// DutySystem；Update→_Process（键盘沿检测同 PlayerController 先例）。
-    /// ErrandManager 候任务批次接入：源仓对「场景缺少 ErrandManager」本就有
-    /// 警告 + 优雅拒绝路径（跑腿选项不可见/不可选），Godot 侧照此路径注记候批，
-    /// 接入批次只补 ErrandBoard 裁决真源，不改本类结构。
+    /// P2 场景接线·块 3（第 30 批）：ErrandManager 已直迁接入——IsChoiceAvailable/
+    /// RunChoiceAction 恢复源仓裁决真源（见两方法体），类结构零改动。
     /// headless 自检直驱口：DebugAdvance / DebugSelectChoice（与 _Process 共用同一真源）。
     /// </summary>
     public partial class DialogueSystem : Node
@@ -301,32 +300,63 @@ namespace DormitoryNotes.NPC
         }
 
         /// <summary>
-        /// 把跑腿动作转交给 ErrandManager。返回 false = 条件不成立，
+        /// 把跑腿动作转交给 ErrandManager。返回 false = 条件不成立（ErrandManager 已给出原因提示），
         /// 对话保持原句。普通选项恒返回 true。
-        /// Godot 注记：ErrandManager 候任务批次接入——非 None 动作按源仓
-        /// 「场景缺少 ErrandManager」路径处理（警告 + 拒绝），接入批次补真源。
+        /// Godot 注记（P2 场景接线·块 3，第 30 批）：ErrandManager 已直迁接入，本方法
+        /// 恢复源仓裁决真源；此前的"候任务批次"警告路径保留为 ErrandManager 缺席兜底。
         /// </summary>
         private bool RunChoiceAction(DialogueChoiceData choice)
         {
             if (choice.Action == ErrandChoiceAction.None)
                 return true;
 
-            GD.PushWarning("[Dialogue] ErrandManager 候任务批次接入，跑腿选项暂不可用。");
-            return false;
+            var board = ErrandManager.Instance;
+
+            if (board == null)
+            {
+                GD.PushWarning("[Dialogue] 场景缺少 ErrandManager，跑腿选项不可用。请重跑场景搭建。");
+                return false;
+            }
+
+            switch (choice.Action)
+            {
+                case ErrandChoiceAction.Accept:
+                    return board.Accept(choice.ErrandId, CurrentNpcId);
+
+                case ErrandChoiceAction.Deliver:
+                    return board.TryDeliver(choice.ErrandId, CurrentNpcId);
+
+                default:
+                    return false;
+            }
         }
 
         /// <summary>
         /// 选项可见性。跑腿选项只在条件成立时出现：
         /// 没到接单窗口就看不见「答应他」，没接任务就看不见「把东西给他」——
         /// 让玩家从选项本身读出「这件事现在办不了」，而不是点下去吃一个拒绝。
-        /// Godot 注记：ErrandManager 候批，非 None 动作暂不可见（接入即恢复裁决）。
         /// </summary>
         private bool IsChoiceAvailable(DialogueChoiceData choice)
         {
             if (choice.Action == ErrandChoiceAction.None)
                 return true;
 
-            return false;
+            var board = ErrandManager.Instance;
+
+            if (board == null || string.IsNullOrEmpty(choice.ErrandId))
+                return false;
+
+            switch (choice.Action)
+            {
+                case ErrandChoiceAction.Accept:
+                    return board.IsRequestable(choice.ErrandId, CurrentNpcId);
+
+                case ErrandChoiceAction.Deliver:
+                    return board.IsAwaitingDelivery(choice.ErrandId, CurrentNpcId);
+
+                default:
+                    return false;
+            }
         }
 
         private void AdvanceLine()
