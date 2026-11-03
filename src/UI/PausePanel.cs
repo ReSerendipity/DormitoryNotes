@@ -1,0 +1,180 @@
+using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+
+namespace DormitoryNotes.UI
+{
+    /// <summary>
+    /// 暂停面板（SYS-02 决策②，P1e 第 18 批直迁）：Esc 打开 ⇔ CurrentState=Paused；
+    /// 游戏内时间/玩家输入由现有系统各自响应 Paused 自行让路，本面板不碰时间缩放、
+    /// 不改其它系统的处理顺序。回主菜单只切 MainMenu 覆盖层，不重置世界。
+    ///
+    /// Godot 迁移注记：Input.GetKeyDown(Escape) → _Process 物理键沿检测（沿状态机）；
+    /// Time.frameCount → Engine.GetProcessFrames()；MonoBehaviour→Control；
+    /// Awake/OnEnable 订阅 → Bind 尾 + _ExitTree 退订（既证时序坑）；
+    /// Cursor → Input.MouseMode（headless 跳过）。
+    /// </summary>
+    public partial class PausePanel : Control
+    {
+        private Control? _panelRoot;
+        private Button? _resumeButton;
+        private Button? _saveButton;
+        private Button? _loadButton;
+        private Button? _settingsButton;
+        private Button? _mainMenuButton;
+
+        // 覆盖层（SYS-02b，建造期接线——源仓 WireOverlayPanels 等价）
+        private SavePanel? _savePanel;
+        private SettingsPanel? _settingsPanel;
+
+        private bool _isOpen;
+        private bool _escapeWasPressed;
+
+        public bool IsOpen => _isOpen;
+
+        public void Bind(Control panelRoot, Button resume, Button save, Button load,
+            Button settings, Button mainMenu, SavePanel savePanel, SettingsPanel settingsPanel)
+        {
+            _panelRoot = panelRoot;
+            _resumeButton = resume;
+            _saveButton = save;
+            _loadButton = load;
+            _settingsButton = settings;
+            _mainMenuButton = mainMenu;
+            _savePanel = savePanel;
+            _settingsPanel = settingsPanel;
+
+            // 订阅在 Bind 尾（_Ready 早于 Bind 的既证时序坑）
+            if (_resumeButton != null)
+                _resumeButton.Pressed += OnResumeClicked;
+            if (_saveButton != null)
+                _saveButton.Pressed += OnSaveClicked;
+            if (_loadButton != null)
+                _loadButton.Pressed += OnLoadClicked;
+            if (_settingsButton != null)
+                _settingsButton.Pressed += OnSettingsClicked;
+            if (_mainMenuButton != null)
+                _mainMenuButton.Pressed += OnMainMenuClicked;
+            EventBus.Subscribe<GameStateChangedEvent>(OnGameStateChanged);
+
+            if (_panelRoot != null)
+                _panelRoot.Visible = false;
+
+            // 源仓 Start 的「启动即 Paused 时 Show」直译（建造期等价）
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Paused)
+                Show();
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<GameStateChangedEvent>(OnGameStateChanged);
+        }
+
+        public override void _Process(double delta)
+        {
+            bool pressed = Input.IsPhysicalKeyPressed(Key.Escape);
+            if (pressed && !_escapeWasPressed)
+            {
+                // 存读档/设置覆盖层打开时 Esc 归它们消费：同一帧不得再把玩家放回运行态。
+                if (SavePanel.Instance != null && SavePanel.Instance.IsOpen)
+                    return;
+                if (SettingsPanel.Instance != null && SettingsPanel.Instance.IsOpen)
+                    return;
+                if (SavePanel.LastEscapeFrame == (int)Engine.GetProcessFrames() ||
+                    SettingsPanel.LastEscapeFrame == (int)Engine.GetProcessFrames())
+                    return;
+
+                GameManager? gm = GameManager.Instance;
+                if (gm == null)
+                    return;
+
+                if (gm.CurrentState == GameState.Playing)
+                {
+                    gm.ChangeState(GameState.Paused);
+                }
+                else if (gm.CurrentState == GameState.Paused)
+                {
+                    // 背包自己用 Tab 开关并复用 Paused；Esc 不能越过它把玩家放回运行态。
+                    if (InventoryPanel.Instance != null && InventoryPanel.Instance.IsOpen)
+                        return;
+                    gm.ChangeState(GameState.Playing);
+                }
+            }
+            _escapeWasPressed = pressed;
+        }
+
+        private void OnGameStateChanged(GameStateChangedEvent e)
+        {
+            if (!GameFlowRules.PausePanelVisible(e.NewState))
+            {
+                Hide();
+                return;
+            }
+
+            // 背包打开时同样处于 Paused，但它有自己的一套面板与光标逻辑，不叠暂停菜单。
+            if (InventoryPanel.Instance != null && InventoryPanel.Instance.IsOpen)
+                return;
+
+            Show();
+        }
+
+        private void Show()
+        {
+            if (_panelRoot == null)
+                return;
+
+            _isOpen = true;
+            _panelRoot.Visible = true;
+            if (DisplayServer.GetName() != "headless")
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+
+        private void Hide()
+        {
+            if (!_isOpen)
+                return;
+
+            _isOpen = false;
+            if (_panelRoot != null)
+                _panelRoot.Visible = false;
+
+            // 暂停收起时一并关掉它拉起的覆盖层（读档成功/状态切换路径）。
+            _savePanel?.Close();
+            _settingsPanel?.Close();
+
+            if (GameManager.Instance != null &&
+                GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState) &&
+                DisplayServer.GetName() != "headless")
+            {
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+            }
+        }
+
+        private void OnResumeClicked()
+        {
+            GameManager.Instance?.ChangeState(GameState.Playing);
+        }
+
+        private void OnSaveClicked()
+        {
+            // 暂停面板可存：真实可否写档仍由 SaveSystem.CanManualSave()（仅宿舍）裁决。
+            _savePanel?.Open(allowSave: true);
+        }
+
+        private void OnLoadClicked()
+        {
+            // 暂停面板「读档」只读；要写档走上面的「保存」入口。
+            _savePanel?.Open(allowSave: false);
+        }
+
+        private void OnSettingsClicked()
+        {
+            _settingsPanel?.Open();
+        }
+
+        private void OnMainMenuClicked()
+        {
+            GameManager.Instance?.ReturnToMainMenu();
+        }
+    }
+}
