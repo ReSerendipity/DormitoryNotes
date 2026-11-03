@@ -14,10 +14,21 @@ namespace DormitoryNotes.UI
     /// Unity 两画布 match 0.5/1 的差异由全局 stretch（project.godot canvas_items/expand，
     /// 子批 1 已落地）承载，边缘拉伸比例差异不再另设双缩放系统。
     /// 坐标系换算：Unity RectTransform 左下锚 + y 向上为正 → Godot Control y 向下为正，
-    /// 垂直偏移已在直译处取反；锚点/边距模型同构（Anchor + 四边 Offset）。
+    /// 垂直翻转统一走 <see cref="UnityY"/>（第 15 批起的单一真源，见其注释）；
+    /// 锚点/边距模型同构（Anchor + 四边 Offset）。
     /// </summary>
     public static class HudTheme
     {
+        /// <summary>
+        /// 统一垂直坐标换算（P1e 第 15 批新增，4b 用户口径）：源仓 Unity「y 正向上」的
+        /// 垂直偏移 → Godot「y 正向下」。凡从源仓直译的垂直 offset 一律先过这里，
+        /// 不在调用点各自取反——垂直翻转已实证三处（顶底锚/中心锚/左下锚，
+        /// 均为窗口截图实证后修正），收敛单一真源后新锚形态不再各自踩坑。
+        /// 既有面板行为零变化：HUD 六件的 Place* 组合式换算维持原实现；
+        /// PanelFactory 中心锚的内部取反已改为调用本方法（纯收敛，取反语义等价）。
+        /// </summary>
+        public static float UnityY(float y) => -y;
+
         /// <summary>UI 正文字体（一行切换点，见类头注记）。</summary>
         public static Font CreateUiFont()
         {
@@ -76,6 +87,37 @@ namespace DormitoryNotes.UI
             control.AnchorLeft = 1f; control.AnchorTop = 0.5f; control.AnchorRight = 1f; control.AnchorBottom = 0.5f;
             control.OffsetLeft = -rightOffset - width; control.OffsetRight = -rightOffset;
             control.OffsetTop = yAboveCenter - height / 2f; control.OffsetBottom = yAboveCenter + height / 2f;
+        }
+
+        // ── 以下三个形态为 P1e 第 15 批新增（4b 四面板需要的锚形态）──
+
+        /// <summary>顶中锚（源仓 anchor(0.5,1)/pivot(0.5,1)，offset y 负=向下）：
+        /// Godot 顶中锚=0.5,0（垂直锚 0 为顶）；topOffset 为顶缘下移量。</summary>
+        public static void PlaceTopCenter(Control control, float topOffset, float width, float height)
+        {
+            control.AnchorLeft = 0.5f; control.AnchorTop = 0f;
+            control.AnchorRight = 0.5f; control.AnchorBottom = 0f;
+            control.OffsetLeft = -width / 2f; control.OffsetRight = width / 2f;
+            control.OffsetTop = topOffset; control.OffsetBottom = topOffset + height;
+        }
+
+        /// <summary>左底锚（源仓 anchor(0,0)/pivot(0,0)，y 正=向上）：Godot 左底锚=0,1；
+        /// bottomOffset 为底缘上移量（经 UnityY 口径：源仓「距底缘向上 b」）。</summary>
+        public static void PlaceBottomLeft(Control control, float x, float bottomOffset, float width, float height)
+        {
+            control.AnchorLeft = 0f; control.AnchorTop = 1f;
+            control.AnchorRight = 0f; control.AnchorBottom = 1f;
+            control.OffsetLeft = x; control.OffsetRight = x + width;
+            control.OffsetTop = UnityY(bottomOffset) - height; control.OffsetBottom = UnityY(bottomOffset);
+        }
+
+        /// <summary>右底锚（源仓 anchor(1,1)/pivot(1,1)，offset(-r,-b)：r=距右缘、b=距底缘）。</summary>
+        public static void PlaceBottomRight(Control control, float rightOffset, float bottomOffset, float width, float height)
+        {
+            control.AnchorLeft = 1f; control.AnchorTop = 1f;
+            control.AnchorRight = 1f; control.AnchorBottom = 1f;
+            control.OffsetLeft = -rightOffset - width; control.OffsetRight = -rightOffset;
+            control.OffsetTop = UnityY(bottomOffset) - height; control.OffsetBottom = UnityY(bottomOffset);
         }
 
         /// <summary>源仓 AddText 的直译：Label + 默认字色 + 对齐（纯文本）。</summary>

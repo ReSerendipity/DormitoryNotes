@@ -2221,6 +2221,56 @@ public partial class P1aSelfTest : Node
         Check(UI.SettingsPanel.Instance != null && UI.SavePanel.Instance != null,
             "P1e 两面板 Instance 登记就绪（供 MainMenu/Pause 批接线）");
 
+        // —— Ending 面板（第 15 批；结局面板 + EndingFlowRules/EndingContent 直迁）——
+        UI.EndingPanel endingPanel = UI.HudCanvasBuilder.BuildEndingPanel(panels);
+        var endingBox = GetNode<Control>("PanelsCanvas/EndingPanel/Box");
+        Check(!endingBox.Visible && UI.EndingPanel.Instance == endingPanel,
+            "P1e 结局面板默认隐藏+Instance 登记");
+        UI.EndingPanel.ClearEndingState(); // 清掉历史运行残留的标记，断言从干净态起
+        Check(!endingPanel.HasReached, "P1e 结局标记初始干净（ConfigFile 无标记）");
+        endingPanel.ShowEnding(EndingTrack.E4_Breakthrough, 55f, 40f, 3, 61);
+        Check(endingBox.Visible && endingPanel.IsOpen && endingPanel.LastTrack == EndingTrack.E4_Breakthrough
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《和一个自己讲和》"
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Body").Text.Contains("榜单前站了一会儿"),
+            "P1e 结局展示：标题/占位正文渲染+面板可见");
+        Check(GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("判定依据")
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("期末排名：第 3 名 / 41 人")
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("社交参与：61 次"),
+            "P1e 判定依据快照（四项数值+名次/总人数/社交）");
+        Check(game.CurrentState == GameState.Cutscene, "P1e 结局展示切 Cutscene");
+        Check(endingPanel.HasReached, "P1e Persist 写入结局标记（存档方案 A：独立小存档）");
+        endingPanel.ContinueToMainMenu();
+        Check(!endingBox.Visible && game.CurrentState == GameState.MainMenu,
+            "P1e 「学期结束，感谢试玩」收起面板回主菜单");
+        endingPanel.Replay();
+        Check(endingBox.Visible
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《和一个自己讲和》",
+            "P1e Replay 读快照重演（不重新判定）");
+        endingPanel.ContinueToMainMenu();
+        UI.EndingPanel.ClearEndingState();
+        Check(!endingPanel.HasReached, "P1e 新开局清结局标记（防旧结局串新周目）");
+        endingPanel.ShowEnding(EndingTrack.E5_TruthReserved, 95f, 5f, 1, 0);
+        Check(!endingBox.Visible && !endingPanel.IsOpen && !endingPanel.HasReached,
+            "P1e E5 预留轨挡回：不展示不落盘");
+        // 峰谷账本 → 期末出分端到端（ExamRankedEvent 自动判定；SocialEventDirector
+        // 属后续批次，走源仓 null 回退取 0；ViolationManager 未挂→翻墙 0）
+        EventBus.Publish(new PressureValueChangedEvent(10f, 66f));
+        EventBus.Publish(new SanityChangedEvent(100f, 77f, 100f));
+        EventBus.Publish(new ExamRankedEvent(106, (int)ExamKind.FinalExam, 1, 0));
+        Check(endingBox.Visible && endingPanel.LastTrack == EndingTrack.E3_Ordinary
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《又是普通的一学期》"
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("压抑峰值：66")
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("理智谷值：77"),
+            "P1e 期末出分端到端：事件峰值/谷值进判定依据（66/77→E3）");
+        EventBus.Publish(new ExamRankedEvent(107, (int)ExamKind.Midterm, 5, 0));
+        Check(endingPanel.LastTrack == EndingTrack.E3_Ordinary
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("压抑峰值：66"),
+            "P1e 非期末出分不触发（Midterm 被 ShouldOpen 挡下，面板内容不变）");
+        endingPanel.ContinueToMainMenu();
+        UI.EndingPanel.ClearEndingState();
+        endingPanel.QueueFree();
+        await WaitP1b(0.05f);
+
         // —— 清理 ——
         dialogue.QueueFree();
         settings.QueueFree();

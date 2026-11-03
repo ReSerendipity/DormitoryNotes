@@ -19,7 +19,7 @@ namespace DormitoryNotes.UI
         public static Button MakeCenteredButton(Control parent, string name, string label,
             float offsetX, float offsetY, float width, float height)
         {
-            float godotY = -offsetY; // 源仓 y 正向上 → Godot 正向下
+            float godotY = HudTheme.UnityY(offsetY); // 统一垂直换算（第 15 批收敛至此，语义等价）
             var button = new Button
             {
                 Name = name,
@@ -110,7 +110,7 @@ namespace DormitoryNotes.UI
             int fontSize, float offsetX, float offsetY, float width, float height,
             HorizontalAlignment alignment = HorizontalAlignment.Center)
         {
-            float godotY = -offsetY;
+            float godotY = HudTheme.UnityY(offsetY); // 统一垂直换算（第 15 批收敛至此，语义等价）
             Label label = HudTheme.MakeLabel(name, fontSize, alignment);
             label.AnchorLeft = 0.5f; label.AnchorTop = 0.5f;
             label.AnchorRight = 0.5f; label.AnchorBottom = 0.5f;
