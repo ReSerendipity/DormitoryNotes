@@ -72,6 +72,7 @@ public partial class P1aSelfTest : Node
         await TestP2Delusion();
         await TestP2Info();
         await TestP2DebugTool();
+        TestP4FakeQuest();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3961,6 +3962,55 @@ public partial class P1aSelfTest : Node
         // FindChildren 的 type 过滤只认引擎类名，C# 脚本类（NoticePanel）不命中——按路径取
         var panel = GetNodeOrNull<NoticePanel>("PanelsCanvas/NoticePanel/NoticePanelNode");
         return panel != null ? panel.Modulate.A : -1f;
+    }
+
+    /// <summary>
+    /// P4 测试移植批·假任务块（第 39 批）：对齐 Unity PlayMode FakeQuestPlayModeTests 三个用例——
+    /// 假任务上台必须带 isFake 标记（UI 靠它偏色）、跑腿占槽时请求被无视、空台撤下为空操作。
+    /// 落点：QuestManager 仍是唯一任务显示发布者（DelusionSystem 只发请求，不直发 UI）。
+    /// </summary>
+    private void TestP4FakeQuest()
+    {
+        EventBus.ClearAll();
+        _p2wQuestStarted.Clear();
+        _p2wQuestCleared.Clear();
+        EventBus.Subscribe<Core.Events.QuestStartedEvent>(HandleP2wQuestStarted);
+        EventBus.Subscribe<Core.Events.QuestClearedEvent>(HandleP2wQuestCleared);
+
+        var quest = new Quest.QuestManager { Name = "P4FakeQuestManager" };
+        AddChild(quest);
+        _p2wQuestStarted.Clear(); // _Ready 可能按当前时段派发真任务，先清夹具再起断言
+
+        // 用例1：假任务上台 → IsFake=true；结束后无真任务在位 → 清空任务槽
+        EventBus.Publish(new Core.Events.FakeQuestRequestedEvent("不要回头", "走廊尽头有人在看着你"));
+        Check(_p2wQuestStarted.Count == 1 && _p2wQuestStarted[0].IsFake
+              && _p2wQuestStarted[0].Title == "不要回头"
+              && _p2wQuestStarted[0].TargetName == "???",
+            "P4 假任务上台：IsFake=true、标题与目标??? 原样");
+        EventBus.Publish(new Core.Events.FakeQuestFinishedEvent());
+        Check(_p2wQuestCleared.Count == 1 && !_p2wQuestCleared[0].Completed,
+            "P4 假任务撤下：无真任务在位 → QuestClearedEvent");
+
+        // 用例2：跑腿占槽 → 假任务请求被无视；撤下是空操作
+        EventBus.Publish(new Core.Events.ErrandChangedEvent("e1", true, "跑腿标题", "描述", null));
+        _p2wQuestStarted.Clear();
+        EventBus.Publish(new Core.Events.FakeQuestRequestedEvent("快跑", "它知道你在这里"));
+        Check(_p2wQuestStarted.Count == 0, "P4 跑腿占槽：假任务请求被无视（不抢显示）");
+        _p2wQuestCleared.Clear();
+        EventBus.Publish(new Core.Events.FakeQuestFinishedEvent());
+        Check(_p2wQuestCleared.Count == 0, "P4 无假任务在台：撤下为空操作");
+
+        // 用例3：空台直接撤下 → 不发布任何事件、不误清槽
+        _p2wQuestStarted.Clear();
+        _p2wQuestCleared.Clear();
+        EventBus.Publish(new Core.Events.FakeQuestFinishedEvent());
+        Check(_p2wQuestStarted.Count == 0 && _p2wQuestCleared.Count == 0,
+            "P4 空台撤下：不发事件、不误清槽");
+
+        EventBus.Unsubscribe<Core.Events.QuestStartedEvent>(HandleP2wQuestStarted);
+        EventBus.Unsubscribe<Core.Events.QuestClearedEvent>(HandleP2wQuestCleared);
+        EventBus.ClearAll();
+        quest.QueueFree();
     }
 
     /// <summary>对话联测夹具：l1（线性）→ l2（选项）→ l3（收尾）；errandChoice=true 时第二项为跑腿。</summary>
