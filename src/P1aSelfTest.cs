@@ -59,6 +59,7 @@ public partial class P1aSelfTest : Node
         await TestP1eHud();
         await TestP1fLighting();
         await TestP1fAreas();
+        await TestP1fAudio();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -2680,6 +2681,53 @@ public partial class P1aSelfTest : Node
     {
         for (int i = 0; i < frames; i++)
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>
+    /// P1f 余项-音频块（第 23 批）：AudioManager 总线与事件流端到端。
+    /// 素材槽留空（不引资源纪律）——本段断言播放器节点状态与事件流驱动
+    /// （总线初始值/阶段平滑方向/静音立即写/五类 SFX 触发的安静回退不崩）。
+    /// </summary>
+    private async Task TestP1fAudio()
+    {
+        EventBus.ClearAll();
+        var audio = new World.AudioManager { Name = "P1fAudio" };
+        AddChild(audio); // Bind 未调：素材槽保持空（素材候 P2 资产批）
+
+        AudioStreamPlayer amb = audio.GetNode<AudioStreamPlayer>("AmbSource");
+        AudioStreamPlayer sfx = audio.GetNode<AudioStreamPlayer>("SfxSource");
+        Check(Mathf.IsEqualApprox(amb.VolumeDb, Mathf.LinearToDb(0.9f), 0.5f)
+              && Mathf.IsEqualApprox(sfx.VolumeDb, 0f, 0.01f),
+            "P1f 音频总线初始：环境 0.9 写入 dB（线性→dB）；SFX 播放器音量由 PlaySfx 按次写（PlayOneShot 同语义，初始 0dB）");
+
+        // 阶段变化 → 目标切换 + _Process 平滑向目标走（方向断言；表值由 AudioRulesTests 保真）
+        float ambDbStart = amb.VolumeDb;
+        EventBus.Publish(new PressureStageChangedEvent(
+            PressureStage.Normal, PressureStage.Distortion, 45f));
+        await WaitFrames(4);
+        Check(amb.VolumeDb < ambDbStart - 0.1f,
+            "P1f 阶段切换：Distortion 环境总线向 0.68 平滑下降（MoveToward ≈2s 到位）");
+
+        // 静音：无条件立即写（masterGain=0；源仓"静音其实没静音"真 bug 的回归锚）
+        EventBus.Publish(new AudioMuteToggledEvent(true));
+        Check(amb.VolumeDb <= -59.9f,
+            "P1f 静音：AudioMuteToggledEvent(true) → 环境总线立即归零（-60dB 下限）");
+        EventBus.Publish(new AudioMuteToggledEvent(false));
+        Check(amb.VolumeDb > ambDbStart - 3f,
+            "P1f 解除静音：总线恢复（当前增益×masterGain=1）");
+
+        // SFX 五类触发事件流（素材槽空 → 源仓同款安静回退，整链不崩）：
+        // 通知/任务/背包/交互确认/臆想心理音（DelusionSoundRequestedEvent 契约首用）
+        EventBus.Publish(new NoticeEvent("测试提示"));
+        EventBus.Publish(new QuestStartedEvent("任务目标", "描述", "地点", false));
+        EventBus.Publish(new InventoryChangedEvent());
+        EventBus.Publish(new InteractionPerformedEvent());
+        EventBus.Publish(new DelusionSoundRequestedEvent(DelusionSound.Heartbeat, 0.8f));
+        Check(!sfx.Playing,
+            "P1f SFX 事件流：五类触发全链无异常（空素材不启动播放，sfx.Playing 保持 false）");
+
+        audio.QueueFree();
+        await WaitP1b(0.05f);
     }
 
     private float GetNoticePanelAlpha()
