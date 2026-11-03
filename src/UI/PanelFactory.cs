@@ -8,12 +8,26 @@ namespace DormitoryNotes.UI
     /// 「按钮工厂与二次确认卡按源仓语义统一实现，别各写一套」。
     ///
     /// 直译口径：按钮＝白 14% 底（源仓 Image color(1,1,1,0.14)）+ 20pt 白字居中，
-    /// 底色经 StyleBoxFlat 覆写 Button 的 normal 态（hover/pressed 用引擎默认过渡，
-    /// 等价源仓 Button 默认 ColorTint，注记）；确认卡＝720×260 黑 98% 底 +
+    /// 四态经 StyleBoxFlat 分别覆写，颜色取源仓 Button 默认 ColorBlock（Unity 出厂值，
+    /// 源仓未自定义）：highlighted 0.9607843、pressed 0.78431374、disabled alpha 0.5019608，
+    /// 过渡 0.1s——等价源仓 Graphic.CrossFadeColor 的 ColorTint 语义（只染底图，文字不染）；
+    /// 确认卡＝720×260 黑 98% 底 +
     /// 文案 18pt 顶部 + 确定/取消（-90/+90, -78）。
     /// </summary>
     public static class PanelFactory
     {
+        /// <summary>Unity ColorBlock.highlightedColor（Button 出厂默认，RGB）。</summary>
+        public static readonly Color TintHighlighted = new(0.9607843f, 0.9607843f, 0.9607843f, 1f);
+
+        /// <summary>Unity ColorBlock.pressedColor（Button 出厂默认，RGB；disabled 的 RGB 同值）。</summary>
+        public static readonly Color TintPressed = new(0.78431374f, 0.78431374f, 0.78431374f, 1f);
+
+        /// <summary>Unity ColorBlock.disabledColor 的 alpha（Button 出厂默认）。</summary>
+        public const float TintDisabledAlpha = 0.5019608f;
+
+        /// <summary>Unity ColorBlock.fadeDuration（秒，Button 出厂默认）。</summary>
+        public const float TintFadeDuration = 0.1f;
+
         /// <summary>源仓 CreateCenteredButton 直译：父级中心锚偏移（源仓 y 正向上，
         /// Godot 中心锚 offset 正向下——内部取反承载，截图实证后修正）。</summary>
         public static Button MakeCenteredButton(Control parent, string name, string label,
@@ -34,16 +48,9 @@ namespace DormitoryNotes.UI
             button.OffsetTop = godotY - height / 2f;
             button.OffsetBottom = godotY + height / 2f;
 
-            var style = new StyleBoxFlat
-            {
-                BgColor = new Color(1f, 1f, 1f, 0.14f),
-                ContentMarginLeft = 0f, ContentMarginRight = 0f,
-                ContentMarginTop = 0f, ContentMarginBottom = 0f,
-            };
-            button.AddThemeStyleboxOverride("normal", style);
-            button.AddThemeStyleboxOverride("hover", style);
-            button.AddThemeStyleboxOverride("pressed", style);
-            button.AddThemeStyleboxOverride("disabled", style);
+            // 四态各自一份 StyleBox（源仓 Button 默认 ColorTint 的四档底色），
+            // 过渡由 ApplyColorTint 的 0.1s 补间承担（引擎默认无淡入）
+            ApplyColorTint(button, 0.14f);
             button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
             button.AddThemeFontSizeOverride("font_size", 20);
             button.AddThemeColorOverride("font_color", HudTheme.TextColor);
@@ -72,16 +79,9 @@ namespace DormitoryNotes.UI
             button.OffsetTop = topOffset;
             button.OffsetBottom = topOffset + height;
 
-            var style = new StyleBoxFlat
-            {
-                BgColor = new Color(1f, 1f, 1f, 0.12f),
-                ContentMarginLeft = 0f, ContentMarginRight = 0f,
-                ContentMarginTop = 0f, ContentMarginBottom = 0f,
-            };
-            button.AddThemeStyleboxOverride("normal", style);
-            button.AddThemeStyleboxOverride("hover", style);
-            button.AddThemeStyleboxOverride("pressed", style);
-            button.AddThemeStyleboxOverride("disabled", style);
+            // 源仓 CreatePanelButton 的底图是 12%（与 CreateCenteredButton 的 14% 两档），
+            // 四态同样取 Button 默认 ColorTint
+            ApplyColorTint(button, 0.12f);
             button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
             button.AddThemeFontSizeOverride("font_size", 20);
             button.AddThemeColorOverride("font_color", HudTheme.TextColor);
@@ -159,6 +159,83 @@ namespace DormitoryNotes.UI
             label.Text = initialText;
             parent.AddChild(label);
             return label;
+        }
+
+        /// <summary>
+        /// 四态 ColorTint（源仓 Button 默认 ColorBlock 的 Godot 等价）。
+        /// Unity 侧 Image 底色 1,1,1,base 被 CanvasRenderer 颜色相乘，
+        /// 这里直接把乘积写进各态 StyleBox 的 BgColor；文字色不参与变色（源仓 targetGraphic 只有 Image）。
+        /// </summary>
+        private static void ApplyColorTint(Button button, float baseAlpha)
+        {
+            var state = new TintState
+            {
+                NormalColor = new Color(1f, 1f, 1f, baseAlpha),
+                HighlightColor = new Color(TintHighlighted.R, TintHighlighted.G, TintHighlighted.B, baseAlpha),
+                PressedColor = new Color(TintPressed.R, TintPressed.G, TintPressed.B, baseAlpha),
+                LastColor = new Color(1f, 1f, 1f, baseAlpha),
+            };
+            state.Normal = MakeTintStyle(state.NormalColor);
+            state.Highlight = MakeTintStyle(state.HighlightColor);
+            state.Pressed = MakeTintStyle(state.PressedColor);
+            state.Disabled = MakeTintStyle(new Color(TintPressed.R, TintPressed.G, TintPressed.B,
+                baseAlpha * TintDisabledAlpha));
+
+            button.AddThemeStyleboxOverride("normal", state.Normal);
+            button.AddThemeStyleboxOverride("hover", state.Highlight);
+            button.AddThemeStyleboxOverride("pressed", state.Pressed);
+            button.AddThemeStyleboxOverride("disabled", state.Disabled);
+
+            button.MouseEntered += () =>
+            {
+                state.Hovered = true;
+                Fade(button, state, state.Highlight, state.HighlightColor);
+            };
+            button.MouseExited += () =>
+            {
+                state.Hovered = false;
+                Fade(button, state, state.Normal, state.NormalColor);
+            };
+            button.ButtonDown += () => Fade(button, state, state.Pressed, state.PressedColor);
+            button.ButtonUp += () => Fade(button, state,
+                state.Hovered ? state.Highlight : state.Normal,
+                state.Hovered ? state.HighlightColor : state.NormalColor);
+        }
+
+        private static StyleBoxFlat MakeTintStyle(Color bg) => new()
+        {
+            BgColor = bg,
+            ContentMarginLeft = 0f, ContentMarginRight = 0f,
+            ContentMarginTop = 0f, ContentMarginBottom = 0f,
+        };
+
+        /// <summary>
+        /// Graphic.CrossFadeColor 等价：换态瞬间引擎已把该态 StyleBox 顶上显示，
+        /// 先把它落回「上一态的目标色」再补间到目标色，避免硬切；0.1s 取自源仓默认。
+        /// </summary>
+        private static void Fade(Button button, TintState state, StyleBoxFlat target, Color targetColor)
+        {
+            if (state.Fade != null && state.Fade.IsValid())
+                state.Fade.Kill();
+
+            target.BgColor = state.LastColor;
+            state.LastColor = targetColor;
+            state.Fade = button.CreateTween();
+            state.Fade.TweenProperty(target, "bg_color", targetColor, TintFadeDuration);
+        }
+
+        private sealed class TintState
+        {
+            public StyleBoxFlat Normal = null!;
+            public StyleBoxFlat Highlight = null!;
+            public StyleBoxFlat Pressed = null!;
+            public StyleBoxFlat Disabled = null!;
+            public Color NormalColor;
+            public Color HighlightColor;
+            public Color PressedColor;
+            public Color LastColor;
+            public Tween? Fade;
+            public bool Hovered;
         }
     }
 }
