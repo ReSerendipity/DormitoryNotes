@@ -341,6 +341,9 @@ namespace DormitoryNotes.UI
 
             Label body = PanelFactory.MakeCenteredLabel(box, "Body", "", 24,
                 0f, -90f, 1100f, 300f, HorizontalAlignment.Left);
+            // 源仓 AddText enableWordWrapping=true：多句正文在 1100×300 内自动换行
+            basis.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
             Button continueButton = PanelFactory.MakeCenteredButton(box, "ContinueButton",
                 "学期结束，感谢试玩", 0f, -390f, 360f, 56f);
@@ -349,6 +352,111 @@ namespace DormitoryNotes.UI
             host.AddChild(ending);
             ending.Bind(box, title, basis, body, continueButton);
             return ending;
+        }
+
+        /// <summary>背包面板（源仓 CreateInventoryPanel 段逐值直译）：
+        /// Box 880×580 黑 92%；标题 22pt 左上 (24,16)；6 格 3×2 网格（格 146×146 间距 158）；
+        /// 格内 Icon 76×76 中心上浮 16 / 首字回退 44pt / 名字 15pt 底缘上 3 / 数量右下 (-6,-6)；
+        /// 详情区左上 (540,64) 起；使用/丢弃 CreatePanelButton 白 12% (540,430)/(706,430)。</summary>
+        public static InventoryPanel BuildInventoryPanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "InventoryPanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            panels.AddChild(host);
+
+            Control box = MakeBox(host, "Box", 880f, 580f, new Color(0.04f, 0.04f, 0.05f, 0.92f));
+
+            Label title = HudTheme.MakeLabel("Title", 22, HorizontalAlignment.Left);
+            HudTheme.PlaceTopLeft(title, 24f, 16f, 200f, 30f);
+            title.Text = "背包";
+            box.AddChild(title);
+
+            var slotsRoot = new Control { Name = "Slots" };
+            HudTheme.PlaceTopLeft(slotsRoot, 24f, 64f, 470f, 320f);
+            slotsRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            box.AddChild(slotsRoot);
+
+            const int slotCount = 6;
+            var buttons = new Button[slotCount];
+            var names = new Label[slotCount];
+            var counts = new Label[slotCount];
+            var icons = new TextureRect[slotCount];
+            var fallbacks = new Label[slotCount];
+
+            for (int i = 0; i < slotCount; i++)
+            {
+                int col = i % 3;
+                int row = i / 3;
+
+                // 源仓 cell = Image + Button 同物体 → Godot Button 承载（底色三态经
+                // StyleBox 换色；初始白 5% 为建造段色，运行期由 RefreshSlots 接管）
+                var cell = new Button { Name = "Slot_" + i, Flat = false };
+                HudTheme.PlaceTopLeft(cell, col * 158f, row * 158f, 146f, 146f);
+                slotsRoot.AddChild(cell);
+                buttons[i] = cell;
+
+                // F-0010：图标层居中偏上（源仓 y+16 上浮）、缺图显示物品名首字回退
+                var icon = new TextureRect { Name = "Icon" };
+                HudTheme.PlaceCenter(icon, HudTheme.UnityY(16f), 76f, 76f);
+                icon.MouseFilter = Control.MouseFilterEnum.Ignore;
+                icon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+                icon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+                icon.Visible = false;
+                cell.AddChild(icon);
+                icons[i] = icon;
+
+                var fallback = HudTheme.MakeLabel("Fallback", 44, HorizontalAlignment.Center);
+                HudTheme.PlaceCenter(fallback, HudTheme.UnityY(10f), 84f, 84f);
+                fallback.Visible = false;
+                cell.AddChild(fallback);
+                fallbacks[i] = fallback;
+
+                var name = HudTheme.MakeLabel("Name", 15, HorizontalAlignment.Center);
+                HudTheme.PlaceBottomCenter(name, 3f, 146f, 26f);
+                cell.AddChild(name);
+                names[i] = name;
+
+                var count = HudTheme.MakeLabel("Count", 15, HorizontalAlignment.Right);
+                HudTheme.PlaceBottomRight(count, 6f, 6f, 60f, 24f);
+                cell.AddChild(count);
+                counts[i] = count;
+            }
+
+            Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Left);
+            HudTheme.PlaceBottomLeft(hint, 24f, 10f, 470f, 24f);
+            hint.Text = "Tab 关闭 | 点击物品格选中 | Q 使用选中物品";
+            box.AddChild(hint);
+
+            Label detailTitle = HudTheme.MakeLabel("DetailTitle", 16, HorizontalAlignment.Left);
+            HudTheme.PlaceTopLeft(detailTitle, 540f, 64f, 300f, 24f);
+            detailTitle.Text = "物品说明";
+            box.AddChild(detailTitle);
+
+            // F-0010 AC1：选中格详情区同步图标（右上角 64×64，缺图禁用）
+            var detailIcon = new TextureRect { Name = "DetailIcon" };
+            HudTheme.PlaceTopLeft(detailIcon, 840f, 64f, 64f, 64f);
+            detailIcon.MouseFilter = Control.MouseFilterEnum.Ignore;
+            detailIcon.ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+            detailIcon.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+            detailIcon.Visible = false;
+            box.AddChild(detailIcon);
+
+            Label desc = HudTheme.MakeLabel("Description", 15, HorizontalAlignment.Left);
+            HudTheme.PlaceTopLeft(desc, 540f, 94f, 316f, 300f);
+            desc.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 源仓 enableWordWrapping 直译
+            box.AddChild(desc);
+
+            Button useButton = PanelFactory.MakeTopLeftButton(box, "UseButton", "使用",
+                540f, 430f, 146f, 44f);
+            Button dropButton = PanelFactory.MakeTopLeftButton(box, "DropButton", "丢弃",
+                706f, 430f, 146f, 44f);
+
+            var panel = new InventoryPanel { Name = "InventoryPanelNode" };
+            host.AddChild(panel);
+            panel.Bind(box, buttons, names, counts, icons, fallbacks,
+                detailIcon, desc, useButton, dropButton);
+            box.Visible = false;
+            return panel;
         }
 
         private static Control MakeBox(Control parent, string name, float width, float height, Color bg)

@@ -1,0 +1,296 @@
+using System;
+using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
+using DormitoryNotes.Player;
+
+namespace DormitoryNotes.UI
+{
+    /// <summary>
+    /// 背包面板（UX §4.2，P1e 第 16 批直迁）：Tab 打开并暂停游戏、鼠标解锁；
+    /// 点击物品格选中，右侧显示描述与「使用/丢弃」；面板内 Q 使用选中物品；Tab 关闭恢复。
+    /// 对 InventorySystem 仅调用公开命令 API，不触碰其内部状态（TechArch §12.2 ⚠️ 合规）。
+    ///
+    /// Godot 迁移注记：Input.GetKeyDown → _Process 物理键沿检测（SettingsPanel Esc 模式）；
+    /// 源仓 RefreshSlots 里 RemoveAllListeners+AddListener 重建点击监听 → Godot 在 Bind 时
+    /// 一次挂捕获索引的 Pressed（Disabled 态引擎自动挡输入，语义等价）；格位底色 →
+    /// Button 的 StyleBoxFlat 四态覆写换色（源仓 Image.color 三态）；Cursor →
+    /// Input.MouseMode（headless 跳过，P1b 先例）。
+    /// </summary>
+    public partial class InventoryPanel : Control
+    {
+        private Control? _panelRoot;
+        private Button[] _slotButtons = Array.Empty<Button>();
+        private Label[] _slotNameTexts = Array.Empty<Label>();
+        private Label[] _slotCountTexts = Array.Empty<Label>();
+        private TextureRect[] _slotIcons = Array.Empty<TextureRect>();
+        private Label[] _slotFallbackTexts = Array.Empty<Label>();
+        private TextureRect? _detailIcon;
+        private Label? _descriptionText;
+        private Button? _useButton;
+        private Button? _dropButton;
+
+        // 源仓 Serialized 颜色三态（[SerializeField] 默认值照搬）
+        private static readonly Color SlotNormalColor = new(1f, 1f, 1f, 0.07f);
+        private static readonly Color SlotSelectedColor = new(0.29f, 0.62f, 1f, 0.28f);
+        private static readonly Color SlotEmptyColor = new(1f, 1f, 1f, 0.03f);
+
+        private bool _isOpen;
+        private bool _resumeOnClose;
+        private int _selected = -1;
+        private bool _tabWasPressed;
+        private bool _qWasPressed;
+
+        /// <summary>供暂停面板判定「这次 Paused 是背包打开的」——两者共用同一状态值。</summary>
+        public static InventoryPanel? Instance { get; private set; }
+
+        public bool IsOpen => _isOpen;
+
+        public override void _Ready()
+        {
+            if (Instance != null && Instance != this)
+            {
+                QueueFree();
+                return;
+            }
+
+            Instance = this;
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<InventoryChangedEvent>(OnInventoryChanged);
+            if (Instance == this)
+                Instance = null;
+        }
+
+        public void Bind(Control panelRoot, Button[] slotButtons, Label[] slotNameTexts,
+            Label[] slotCountTexts, TextureRect[] slotIcons, Label[] slotFallbackTexts,
+            TextureRect detailIcon, Label descriptionText, Button useButton, Button dropButton)
+        {
+            _panelRoot = panelRoot;
+            _slotButtons = slotButtons;
+            _slotNameTexts = slotNameTexts;
+            _slotCountTexts = slotCountTexts;
+            _slotIcons = slotIcons;
+            _slotFallbackTexts = slotFallbackTexts;
+            _detailIcon = detailIcon;
+            _descriptionText = descriptionText;
+            _useButton = useButton;
+            _dropButton = dropButton;
+
+            // 订阅在 Bind 尾（_Ready 早于 Bind 的既证时序坑）；格位点击监听一次挂足
+            // 捕获索引（源仓在 RefreshSlots 里每轮重挂的等价简化——Disabled 已挡输入）
+            for (int i = 0; i < _slotButtons.Length; i++)
+            {
+                int captured = i;
+                _slotButtons[i].Pressed += () => Select(captured);
+            }
+            if (_useButton != null)
+                _useButton.Pressed += OnUseClicked;
+            if (_dropButton != null)
+                _dropButton.Pressed += OnDropClicked;
+            EventBus.Subscribe<InventoryChangedEvent>(OnInventoryChanged);
+
+            if (_panelRoot != null)
+                _panelRoot.Visible = false;
+        }
+
+        public override void _Process(double delta)
+        {
+            GameManager? gm = GameManager.Instance;
+            if (gm == null || _panelRoot == null)
+                return;
+
+            bool tabPressed = Input.IsPhysicalKeyPressed(Key.Tab);
+            if (tabPressed && !_tabWasPressed)
+            {
+                if (_isOpen)
+                    Close();
+                else if (gm.CurrentState == GameState.Playing)
+                    Open();
+                // Dialogue/Cutscene 等状态下 Tab 无效，避免抢走状态机控制权
+            }
+            _tabWasPressed = tabPressed;
+
+            // Q 限定在面板内使用；面板关闭时的 Q 留给 GDD 规划的"驱魔/交互工具"
+            bool qPressed = Input.IsPhysicalKeyPressed(Key.Q);
+            if (_isOpen && qPressed && !_qWasPressed && _selected >= 0)
+            {
+                InventorySystem.Instance?.Use(_selected);
+                _selected = -1;
+                RefreshSlots();
+            }
+            _qWasPressed = qPressed;
+        }
+
+        private void OnInventoryChanged(InventoryChangedEvent e)
+        {
+            if (_isOpen)
+                RefreshSlots();
+        }
+
+        /// <summary>headless 自检入口（DialogueSystem.DebugAdvance 同款先例）：等价 Tab 开面板。</summary>
+        public void DebugOpen() => Open();
+
+        /// <summary>headless 自检入口：等价 Tab 关面板。</summary>
+        public void DebugClose() => Close();
+
+        private void Open()
+        {
+            GameManager? gm = GameManager.Instance;
+
+            // 记录是否由运行态进入：调试 P 已暂停时开面板，关闭不应擅自恢复
+            _resumeOnClose = gm?.CurrentState == GameState.Playing;
+
+            // 先置 IsOpen 再切状态：状态事件是同步派发的，暂停面板要能据此让路。
+            _isOpen = true;
+            gm?.ChangeState(GameState.Paused);
+
+            if (_panelRoot != null)
+                _panelRoot.Visible = true;
+            if (DisplayServer.GetName() != "headless")
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+
+            RefreshSlots();
+        }
+
+        private void Close()
+        {
+            _isOpen = false;
+            _selected = -1;
+            if (_panelRoot != null)
+                _panelRoot.Visible = false;
+            if (DisplayServer.GetName() != "headless")
+                Input.MouseMode = Input.MouseModeEnum.Captured;
+
+            if (_resumeOnClose && GameManager.Instance != null)
+                GameManager.Instance.ChangeState(GameState.Playing);
+        }
+
+        private void RefreshSlots()
+        {
+            InventorySystem? inv = InventorySystem.Instance;
+            int capacity = _slotButtons.Length;
+
+            for (int i = 0; i < capacity; i++)
+            {
+                bool filled = inv != null && i < inv.Slots.Count && inv.Slots[i].Item != null;
+
+                if (i < _slotButtons.Length)
+                {
+                    Color color = i == _selected
+                        ? SlotSelectedColor
+                        : filled ? SlotNormalColor : SlotEmptyColor;
+                    ApplySlotStyle(_slotButtons[i], color);
+                    _slotButtons[i].Disabled = !filled;
+                }
+
+                if (i < _slotNameTexts.Length && _slotNameTexts[i] != null)
+                    _slotNameTexts[i].Text = filled ? inv!.Slots[i].Item!.DisplayName : string.Empty;
+
+                // 图标层（F-0010 AC1/AC4）：有图显示图；有物无图回退物品名首字；空格两者都隐
+                Texture2D? icon = filled ? inv!.Slots[i].Item!.Icon : null;
+
+                if (i < _slotIcons.Length && _slotIcons[i] != null)
+                {
+                    _slotIcons[i].Texture = icon;
+                    _slotIcons[i].Visible = icon != null;
+                }
+
+                if (i < _slotFallbackTexts.Length && _slotFallbackTexts[i] != null)
+                {
+                    bool fallback = filled && icon == null;
+                    _slotFallbackTexts[i].Visible = fallback;
+                    if (fallback)
+                        _slotFallbackTexts[i].Text = FirstChar(inv!.Slots[i].Item!.DisplayName);
+                }
+
+                if (i < _slotCountTexts.Length && _slotCountTexts[i] != null)
+                    _slotCountTexts[i].Text = filled && inv!.Slots[i].Count > 1
+                        ? "×" + inv.Slots[i].Count
+                        : string.Empty;
+            }
+
+            RefreshDetail();
+        }
+
+        /// <summary>格位三态底色：源仓 Image.color → Button 的 StyleBoxFlat 四态同色覆写。</summary>
+        private static void ApplySlotStyle(Button slot, Color color)
+        {
+            var style = new StyleBoxFlat
+            {
+                BgColor = color,
+                ContentMarginLeft = 0f, ContentMarginRight = 0f,
+                ContentMarginTop = 0f, ContentMarginBottom = 0f,
+            };
+            slot.AddThemeStyleboxOverride("normal", style);
+            slot.AddThemeStyleboxOverride("hover", style);
+            slot.AddThemeStyleboxOverride("pressed", style);
+            slot.AddThemeStyleboxOverride("disabled", style);
+        }
+
+        private void Select(int index)
+        {
+            _selected = index;
+            RefreshSlots();
+        }
+
+        private void RefreshDetail()
+        {
+            InventorySystem? inv = InventorySystem.Instance;
+            bool has = inv != null &&
+                       _selected >= 0 &&
+                       _selected < inv.Slots.Count &&
+                       inv.Slots[_selected].Item != null;
+
+            if (_descriptionText != null)
+            {
+                _descriptionText.Text = has
+                    ? inv!.Slots[_selected].Item!.Description
+                    : "点击左侧物品格查看说明";
+            }
+
+            // 详情区同步图标（F-0010 AC1）；缺图留空即可（说明文本里有全名）
+            if (_detailIcon != null)
+            {
+                Texture2D? detail = has ? inv!.Slots[_selected].Item!.Icon : null;
+                _detailIcon.Texture = detail;
+                _detailIcon.Visible = detail != null;
+            }
+
+            if (_useButton != null)
+                _useButton.Disabled = !has;
+
+            if (_dropButton != null)
+                _dropButton.Disabled = !has;
+        }
+
+        private static string FirstChar(string name)
+        {
+            return string.IsNullOrEmpty(name) ? "?" : name.Substring(0, 1);
+        }
+
+        private void OnUseClicked()
+        {
+            if (_selected < 0)
+                return;
+
+            InventorySystem.Instance?.Use(_selected);
+
+            // 消耗后格位可能整体前移，旧索引不可信
+            _selected = -1;
+            RefreshSlots();
+        }
+
+        private void OnDropClicked()
+        {
+            if (_selected < 0)
+                return;
+
+            InventorySystem.Instance?.Drop(_selected);
+            _selected = -1;
+            RefreshSlots();
+        }
+    }
+}
