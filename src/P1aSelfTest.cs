@@ -67,6 +67,7 @@ public partial class P1aSelfTest : Node
         await TestP2SocialWiring();
         await TestP2ItemSources();
         await TestP2GuiStack();
+        await TestP2Curfew();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -3497,6 +3498,92 @@ public partial class P1aSelfTest : Node
               && NPC.DialogueSystem.Instance == null && NPC.SocialEventDirector.Instance == null
               && Core.ErrandManager.Instance == null && Player.InventorySystem.Instance == null,
             "P2g 清理后各 Instance 置空");
+    }
+
+    /// <summary>
+    /// P2 直迁批·宵禁块（第 34 批）：CurfewSystem（B4 / F-0013-B4）宵禁事件链对账。
+    /// 用 RestoreTime 直拨时刻（23:30 入熄灯清标记 → 00:15 点名）跨三夜验证：
+    /// 熬夜在宿舍内 → 记（扣宿舍分/违规走 ViolationManager/压抑 +3/真文案通知）；
+    /// SleptEvent 已睡 → 不记；人在宿舍外 → 不记（F-0016 巡逻边界，不抢同一件事）。
+    /// 宿舍分随存档自报告（CollectSave → DormScore）。
+    /// </summary>
+    private async Task TestP2Curfew()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+
+        var game = new GameManager { Name = "P2cGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2cClock" };
+        AddChild(clock);
+        var pressure = new PressureManager { Name = "P2cPressure" };
+        AddChild(pressure);
+        var violation = new ViolationManager { Name = "P2cViolation" };
+        AddChild(violation);
+        var curfew = new CurfewSystem { Name = "P2cCurfew" };
+        AddChild(curfew);
+        game.StartNewGame();
+        Check(Core.CurfewSystem.Instance == curfew && curfew.DormScore == GameConstants.DormScoreStart,
+            "P2c 宿息分初始满分、Instance 就位");
+
+        // 玩家传送进宿舍门厅语义区（Area_Dorm1F_Hall → AreaRegistry.DormitoryHall）
+        Node3D walkPlayer = GetNode<FirstPersonController>("../Player");
+        Vector3 playerBefore = walkPlayer.GlobalPosition;
+        walkPlayer.GlobalPosition = new Vector3(16, 1, -78);
+        await WaitP1b(0.3f); // Area3D 触发帧
+        Check(AreaRegistry.Instance != null && AreaRegistry.Instance!.IsInsideDormitory(),
+            "P2c 前置：玩家在宿舍门厅语义区内（AreaVolume 触发接管）");
+
+        // —— 夜 1：熬夜 + 在宿舍内 → 点名必记 ——
+        clock.RestoreTime(1410); // 23:30 → LightsOut：今晚标记清零
+        clock.RestoreTime(15);   // 00:15 点名
+        Check(curfew.DormScore == GameConstants.DormScoreStart - GameConstants.DormScorePenalty,
+            "P2c 夜 1 熬夜被记：宿舍分 100→95（真数值）");
+        Check(_p2wNotices.Count == 1
+              && _p2wNotices[^1].Message.Contains("宿舍长站在门口点了遍人头")
+              && _p2wNotices[^1].Message.Contains("宿舍分 -5"),
+            "P2c 点名通知（真文案：宿舍分 -5、违规 +2）");
+        float pressureAfterNight1 = pressure.PressureValue;
+        Check(Mathf.Abs(pressureAfterNight1 - GameConstants.CurfewPressureDelta) < 0.01f,
+            "P2c 压抑结算 +3（走 PressureManager 既有通道）");
+
+        // —— 夜 2：SleptEvent 已睡 → 点名不记（与床位/睡眠联动的显式信号）——
+        clock.RestoreTime(1410); // 新一夜：标记清零
+        EventBus.Publish(new Core.Events.SleptEvent(game.CurrentDay));
+        clock.RestoreTime(15);
+        Check(curfew.DormScore == GameConstants.DormScoreStart - GameConstants.DormScorePenalty
+              && _p2wNotices.Count == 1,
+            "P2c 夜 2 已就寝：点名不记（SleptEvent 契约生效，宿舍分/通知不动）");
+
+        // —— 夜 3：人在宿舍外 → 不记（F-0016 巡逻的活，不抢同一件事）——
+        clock.RestoreTime(1410);
+        walkPlayer.GlobalPosition = new Vector3(0, 1, 4); // 南门（宿舍外）
+        await WaitP1b(0.3f);
+        clock.RestoreTime(15);
+        Check(curfew.DormScore == GameConstants.DormScoreStart - GameConstants.DormScorePenalty
+              && _p2wNotices.Count == 1,
+            "P2c 夜 3 人在宿舍外：宵禁不记（公共空间归 F-0016 巡逻，分工边界保持）");
+
+        // —— 宿舍分随存档自报告 ——
+        var saveData = new Core.Data.SaveData();
+        EventBus.Publish(new CollectSaveEvent(saveData));
+        Check(saveData.DormScore == curfew.DormScore,
+            "P2c 宿舍分进档（CollectSave → DormScore 自报告）");
+
+        // —— 清理 ——
+        walkPlayer.GlobalPosition = playerBefore;
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        curfew.QueueFree();
+        violation.QueueFree();
+        pressure.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && Core.CurfewSystem.Instance == null,
+            "P2c 清理后 Instance 置空");
     }
 
     private float GetNoticePanelAlpha()

@@ -115,6 +115,8 @@ public partial class CampusSpike : Node3D
         AddChild(new World.DayNightLighting { Name = "DayNightLighting" });
         AddChild(new DirtSystem { Name = "DirtSystem" });
         AddChild(new DutySystem { Name = "DutySystem" });
+        // 直迁批（第 34 批）：宵禁系统接入（Unity CreateSystems 同位，Duty 之后）
+        AddChild(new CurfewSystem { Name = "CurfewSystem" });
         AddChild(new MoneySystem { Name = "MoneySystem" });
         AddChild(new AcademicSystem { Name = "AcademicSystem" });
         AddChild(new DiarySystem { Name = "DiarySystem" });
