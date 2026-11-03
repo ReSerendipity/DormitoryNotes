@@ -33,6 +33,12 @@ public partial class CampusSpike : Node3D
             AddChild(new SpikeSelfTest());
             AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
         }
+        else if (P1eHudScreenshot.IsRequested())
+        {
+            // P1e 第 12 批：HUD 渲染验证模式（--p1e-shot 用户参数门控；
+            // 默认路径零变化，spike 既有行为不动）
+            AddChild(new P1eHudScreenshot());
+        }
 
         GD.Print($"SPIKE_BUILT nodes={BuiltCount}");
     }

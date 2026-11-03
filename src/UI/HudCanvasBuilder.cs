@@ -1,0 +1,179 @@
+using Godot;
+
+namespace DormitoryNotes.UI
+{
+    /// <summary>
+    /// HUD 画布程序化搭建（P1e 第 12 批）。对应源仓 SceneSetupTool.CreateHud 段的
+    /// 逐值直译（布局/字号/色值/文案一律不改，锚点模型见 HudTheme 类头注记）：
+    /// HUD Canvas（ScreenSpaceOverlay，layer 1）→ CanvasLayer(1)。
+    /// NoticePanel 例外：源仓把它建在 Panels 画布（HUD 会被整体禁用而背包提示
+    /// 必须能弹），Godot 侧同语义建到 layer=10 的 Panels CanvasLayer。
+    /// </summary>
+    public static class HudCanvasBuilder
+    {
+        /// <summary>建造整个 HUD（HUD 层 + Panels 层的 NoticePanel），返回总控。</summary>
+        public static HUDManager Build(Node parent)
+        {
+            var hud = new HUDManager { Name = "HUDCanvas", Layer = 1 };
+
+            // ── 左上时间块（TopLeft 465×90，顶缘内 15px）──
+            var topLeft = new Control { Name = "TopLeft" };
+            HudTheme.PlaceTopLeft(topLeft, 15f, 15f, 465f, 90f);
+            topLeft.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hud.AddChild(topLeft);
+
+            Label time = HudTheme.MakeLabel("TimeDisplay", 26, HorizontalAlignment.Left);
+            time.Position = new Vector2(0f, 0f);
+            time.Size = new Vector2(200f, 34f);
+            topLeft.AddChild(time);
+
+            Label day = HudTheme.MakeLabel("DayDisplay", 16, HorizontalAlignment.Left);
+            day.Position = new Vector2(0f, 36f);
+            day.Size = new Vector2(240f, 24f);
+            topLeft.AddChild(day);
+
+            RichTextLabel period = HudTheme.MakeRichLabel("PeriodDisplay", 16, HorizontalAlignment.Left);
+            period.Position = new Vector2(0f, 62f);
+            period.Size = new Vector2(240f, 24f);
+            topLeft.AddChild(period);
+
+            var timeDisplay = new TimeDisplay { Name = "TimeDisplayNode" };
+            topLeft.AddChild(timeDisplay);
+            timeDisplay.Bind(time, day, period);
+            hud.TimeDisplay = timeDisplay;
+
+            // ── 右上状态三行（TopRight 210×88）──
+            var topRight = new Control { Name = "TopRight" };
+            HudTheme.PlaceTopRight(topRight, 15f, 15f, 210f, 88f);
+            topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hud.AddChild(topRight);
+
+            Label sanity = HudTheme.MakeLabel("SanityText", 16, HorizontalAlignment.Right);
+            sanity.Position = new Vector2(0f, 0f);
+            sanity.Size = new Vector2(210f, 26f);
+            topRight.AddChild(sanity);
+
+            Label staminaTop = HudTheme.MakeLabel("StaminaTextTop", 16, HorizontalAlignment.Right);
+            staminaTop.Position = new Vector2(0f, 30f);
+            staminaTop.Size = new Vector2(210f, 26f);
+            topRight.AddChild(staminaTop);
+
+            Label battery = HudTheme.MakeLabel("BatteryText", 16, HorizontalAlignment.Right);
+            battery.Position = new Vector2(0f, 60f);
+            battery.Size = new Vector2(210f, 26f);
+            topRight.AddChild(battery);
+
+            // 源仓占位初始文本（建造段 AddText 的字面量）
+            sanity.Text = "理智: 100%";
+            staminaTop.Text = "体力: 100%";
+            battery.Text = "手电 100%";
+
+            // ── 底部体力条（220×8，底缘上 20px；底 50% 黑 + Fill 蓝）──
+            var barBack = HudTheme.MakeColorRect("StaminaBar", new Color(0f, 0f, 0f, 0.5f));
+            HudTheme.PlaceBottomCenter(barBack, 20f, 220f, 8f);
+            hud.AddChild(barBack);
+
+            var fill = HudTheme.MakeColorRect("Fill", new Color(0.29f, 0.62f, 1f));
+            fill.Position = Vector2.Zero;
+            fill.Size = new Vector2(220f, 8f); // Filled 横向：宽度即比例
+            barBack.AddChild(fill);
+
+            Label staminaValue = HudTheme.MakeLabel("StaminaValue", 14, HorizontalAlignment.Center);
+            HudTheme.PlaceBottomCenter(staminaValue, 32f, 220f, 22f);
+            staminaValue.Text = "100%";
+            hud.AddChild(staminaValue);
+
+            var statsBar = new StatsBar { Name = "StatsBarNode" };
+            hud.AddChild(statsBar);
+            statsBar.Bind(fill, staminaValue, sanity, staminaTop, battery, 220f);
+            hud.StatsBar = statsBar;
+
+            // ── 任务弹窗（QuestPanel 380×78，左上、顶缘下 130px；底黑 62%）──
+            var questRoot = new Control { Name = "QuestPanel" };
+            HudTheme.PlaceTopLeft(questRoot, 15f, 130f, 380f, 78f);
+            questRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hud.AddChild(questRoot);
+
+            var questBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.62f));
+            questBack.Position = Vector2.Zero;
+            questBack.Size = new Vector2(380f, 78f);
+            questRoot.AddChild(questBack);
+
+            Label questTitle = HudTheme.MakeLabel("QuestTitle", 16, HorizontalAlignment.Left);
+            questTitle.Position = new Vector2(12f, 8f);
+            questTitle.Size = new Vector2(356f, 24f);
+            questRoot.AddChild(questTitle);
+
+            Label questDesc = HudTheme.MakeLabel("QuestDesc", 14, HorizontalAlignment.Left);
+            questDesc.Position = new Vector2(12f, 34f);
+            questDesc.Size = new Vector2(356f, 38f);
+            questRoot.AddChild(questDesc);
+
+            var questPanel = new QuestPanel { Name = "QuestPanelNode" };
+            questRoot.AddChild(questPanel);
+            questPanel.Size = new Vector2(380f, 78f);
+            questPanel.Bind(questTitle, questDesc);
+            hud.QuestPanel = questPanel;
+
+            // ── 交互提示（屏中下 60px，320×28，15pt 居中）──
+            var promptRoot = new Control { Name = "InteractionPrompt" };
+            HudTheme.PlaceCenter(promptRoot, 60f, 320f, 28f);
+            promptRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hud.AddChild(promptRoot);
+
+            Label promptText = HudTheme.MakeLabel("PromptText", 15, HorizontalAlignment.Center);
+            promptText.Position = Vector2.Zero;
+            promptText.Size = new Vector2(320f, 28f);
+            promptRoot.AddChild(promptText);
+
+            var prompt = new InteractionPrompt { Name = "InteractionPromptNode" };
+            promptRoot.AddChild(prompt);
+            prompt.Bind(promptText);
+            hud.InteractionPrompt = prompt;
+
+            parent.AddChild(hud);
+
+            // ── NoticePanel：源仓建在 Panels 画布（HUD 禁用时背包提示必须能弹）──
+            var panels = new CanvasLayer { Name = "PanelsCanvas", Layer = 10 };
+            parent.AddChild(panels);
+
+            var noticeRoot = new Control { Name = "NoticePanel" };
+            HudTheme.PlaceBottomCenter(noticeRoot, 150f, 620f, 40f);
+            noticeRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            panels.AddChild(noticeRoot);
+
+            var noticeBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.62f));
+            noticeBack.Position = Vector2.Zero;
+            noticeBack.Size = new Vector2(620f, 40f);
+            noticeRoot.AddChild(noticeBack);
+
+            Label noticeText = HudTheme.MakeLabel("NoticeText", 16, HorizontalAlignment.Center);
+            noticeText.Position = Vector2.Zero;
+            noticeText.Size = new Vector2(620f, 40f);
+            noticeRoot.AddChild(noticeText);
+
+            var notice = new NoticePanel { Name = "NoticePanelNode" };
+            noticeRoot.AddChild(notice);
+            notice.Bind(noticeText);
+
+            // ── 距离指示（右缘内 15px、垂直中部上移 70px，250×30，18pt 右对齐）──
+            var distRoot = new Control { Name = "DistanceIndicator" };
+            HudTheme.PlaceRightEdge(distRoot, 15f, 70f, 250f, 30f);
+            distRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hud.AddChild(distRoot);
+
+            Label distText = HudTheme.MakeLabel("DistanceText", 18, HorizontalAlignment.Right);
+            distText.Position = Vector2.Zero;
+            distText.Size = new Vector2(250f, 30f);
+            // 占位文案（源仓同款：出生点在门外约 81m，走近后由事件接管）
+            distText.Text = "教学楼入口 81m";
+            distRoot.AddChild(distText);
+
+            var indicator = new DistanceIndicator { Name = "DistanceIndicatorNode" };
+            distRoot.AddChild(indicator);
+            indicator.Bind(distText);
+
+            return hud;
+        }
+    }
+}
