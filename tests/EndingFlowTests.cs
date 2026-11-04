@@ -49,7 +49,7 @@ namespace DormitoryNotesGodot.Tests
         }
     }
 
-    /// <summary>EndingContent 文案表直测（占位文案的直译完整性，零文案改动）。</summary>
+    /// <summary>EndingContent 文案表直测（标题直译零改动；正文为 D9 初稿，长度口径 80~150 字）。</summary>
     public class EndingContentTests
     {
         [Theory]
@@ -77,6 +77,19 @@ namespace DormitoryNotesGodot.Tests
         public void BodyFor_FourTracks_NonEmpty(EndingTrack track)
         {
             Assert.False(string.IsNullOrEmpty(EndingContent.BodyFor(track)));
+        }
+
+        [Theory]
+        [InlineData(EndingTrack.E1_Collapse)]
+        [InlineData(EndingTrack.E2_Escape)]
+        [InlineData(EndingTrack.E3_Ordinary)]
+        [InlineData(EndingTrack.E4_Breakthrough)]
+        public void BodyFor_FourTracks_LengthWithinDraftRange(EndingTrack track)
+        {
+            // D9 初稿口径：每轨正文 80~150 字（按字符计，含标点），
+            // 与 reports/ending-content-draft-2026-11-04.md 的逐字正文同源。
+            int length = EndingContent.BodyFor(track).Length;
+            Assert.InRange(length, 80, 150);
         }
 
         [Fact]
