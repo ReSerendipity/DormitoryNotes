@@ -807,14 +807,11 @@ public partial class CampusSpike : Node3D
     /// spike 适配（逐条注记，不发明新数值）：
     /// - spike 只有 3 栋楼体（教学/食堂/宿舍）→ 计数按 3 栋派生：女儿墙 12、压顶 12、
     ///   勒脚 14（教学/宿舍各 5 段=拆门洞，食堂无门 4 段）、雨水管 6、水箱 9、天线 4；
-    /// - 既有 `Building()` 自带 RoofTrim（spike 自定件，高 0.5 罩住楼顶），女儿墙仍按
-    ///   源仓楼顶起算 0.7m（高度/厚度用源仓值）；
+    /// - 既有 `Building()` 的 RoofTrim 已按源仓改为宽+1.6/厚 0.6 的屋顶薄板
+    ///   （CampusBuilder.cs:480-482），女儿墙立在板顶边缘、整圈露出；
     /// - spike 无门廊，楼名匾/压梁贴墙面 4cm 落位（源仓 +0.40/+2.60 的外挑量按门廊存在推导，
     ///   spike 无门廊时照搬会悬空）；
-    /// - spike 既有 `Building()` 的 RoofTrim 是罩顶大盒（下沿压到半层高以上），源仓
-    ///   5.2/4.35 的匾高在 spike 会埋进罩顶——匾高按各楼可见墙面重新落位
-    ///   （教学 3.6 / 食堂 1.6 / 宿舍 5.1，板宽公式与字位关系不变）；女儿墙/压顶按源仓
-    ///   楼顶起算后整段位于罩顶盒内（几何在、观感被既有屋顶体量遮住，不改既有屋顶）。
+    /// - 楼名匾高度按 spike 可见墙面落位（教学 3.6 / 食堂 1.6 / 宿舍 5.1，板宽公式与字位关系不变）；
     /// 全部 hasCollider=false（源仓两条硬约束：不给门洞净空塞挡路者）。
     /// </summary>
     private void BuildFacadeDetails(Node3D campus)
@@ -854,34 +851,39 @@ public partial class CampusSpike : Node3D
         float z0 = basePos.Z - size.Z / 2f, z1 = basePos.Z + size.Z / 2f;
         float cx = basePos.X, cz = basePos.Z;
         float topY = basePos.Y + size.Y;
-        float parapetBase = topY + 0.5f; // RoofTrim 顶面（spike 自定檐口件高度）
+        // 源仓 CampusBuilder.cs:480-482：Roof 薄板宽+1.6/厚0.6，板顶=楼体顶+0.6；
+        // 女儿墙立在板顶边缘内侧 0.12（CampusBuilder.cs:1387-1397 用 roofW/roofD 起算）。
+        float roofW = size.X + 1.6f, roofD = size.Z + 1.6f;
+        float rx0 = x0 - 0.8f, rx1 = x1 + 0.8f, rz0 = z0 - 0.8f, rz1 = z1 + 0.8f;
+        float parapetBase = topY + 0.6f;
+        float roofTop = topY + 0.6f;
 
         // ── 女儿墙四边（源仓 1386-1397）──
         float py = parapetBase + ParapetH * 0.5f;
-        float pzF = z1 - ParapetT * 0.5f, pzB = z0 + ParapetT * 0.5f;
-        float pxL = x0 + ParapetT * 0.5f, pxR = x1 - ParapetT * 0.5f;
-        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_F", new Vector3(size.X, ParapetH, ParapetT),
+        float pzF = rz1 - ParapetT * 0.5f, pzB = rz0 + ParapetT * 0.5f;
+        float pxL = rx0 + ParapetT * 0.5f, pxR = rx1 - ParapetT * 0.5f;
+        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_F", new Vector3(roofW, ParapetH, ParapetT),
             new Vector3(cx, py, pzF), parapetMat));
-        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_B", new Vector3(size.X, ParapetH, ParapetT),
+        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_B", new Vector3(roofW, ParapetH, ParapetT),
             new Vector3(cx, py, pzB), parapetMat));
-        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_L", new Vector3(ParapetT, ParapetH, size.Z - 2f * ParapetT),
+        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_L", new Vector3(ParapetT, ParapetH, roofD - 2f * ParapetT),
             new Vector3(pxL, py, cz), parapetMat));
-        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_R", new Vector3(ParapetT, ParapetH, size.Z - 2f * ParapetT),
+        parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_R", new Vector3(ParapetT, ParapetH, roofD - 2f * ParapetT),
             new Vector3(pxR, py, cz), parapetMat));
 
         // ── 压顶四边（源仓 1399-1410）──
         float cy = parapetBase + ParapetH + CapH * 0.5f;
         parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_F",
-            new Vector3(size.X + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
+            new Vector3(roofW + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
             new Vector3(cx, cy, pzF), parapetMat));
         parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_B",
-            new Vector3(size.X + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
+            new Vector3(roofW + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
             new Vector3(cx, cy, pzB), parapetMat));
         parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_L",
-            new Vector3(ParapetT + 2f * CapOver, CapH, size.Z - 2f * ParapetT + 2f * CapOver),
+            new Vector3(ParapetT + 2f * CapOver, CapH, roofD - 2f * ParapetT + 2f * CapOver),
             new Vector3(pxL, cy, cz), parapetMat));
         parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_R",
-            new Vector3(ParapetT + 2f * CapOver, CapH, size.Z - 2f * ParapetT + 2f * CapOver),
+            new Vector3(ParapetT + 2f * CapOver, CapH, roofD - 2f * ParapetT + 2f * CapOver),
             new Vector3(pxR, cy, cz), parapetMat));
         BuiltCount += 8;
 
@@ -937,25 +939,25 @@ public partial class CampusSpike : Node3D
             const float TankW = 2.4f, TankH = 1.5f, TankD = 1.7f;
             float tx = cx - size.X * 0.2f;
             parent.AddChild(GeometryKit.Box("RoofTank_" + tag,
-                new Vector3(TankW, TankH, TankD), new Vector3(tx, topY + LegH + TankH * 0.5f, cz), equipMat));
+                new Vector3(TankW, TankH, TankD), new Vector3(tx, roofTop + LegH + TankH * 0.5f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofTankLeg_" + tag + "_1",
-                new Vector3(0.14f, LegH, TankD * 0.9f), new Vector3(tx - TankW * 0.35f, topY + LegH * 0.5f, cz), equipMat));
+                new Vector3(0.14f, LegH, TankD * 0.9f), new Vector3(tx - TankW * 0.35f, roofTop + LegH * 0.5f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofTankLeg_" + tag + "_2",
-                new Vector3(0.14f, LegH, TankD * 0.9f), new Vector3(tx + TankW * 0.35f, topY + LegH * 0.5f, cz), equipMat));
+                new Vector3(0.14f, LegH, TankD * 0.9f), new Vector3(tx + TankW * 0.35f, roofTop + LegH * 0.5f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofTankFlash_" + tag,
-                new Vector3(TankW + 0.5f, 0.1f, TankD + 0.5f), new Vector3(tx, topY + 0.06f, cz), equipMat));
+                new Vector3(TankW + 0.5f, 0.1f, TankD + 0.5f), new Vector3(tx, roofTop + 0.06f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofTankLadder_" + tag,
                 new Vector3(0.16f, TankH + 0.1f, 0.05f),
-                new Vector3(tx, topY + LegH + TankH * 0.5f, cz + TankD * 0.5f + 0.035f), equipMat));
+                new Vector3(tx, roofTop + LegH + TankH * 0.5f, cz + TankD * 0.5f + 0.035f), equipMat));
             for (int rung = 1; rung <= 3; rung++)
             {
                 parent.AddChild(GeometryKit.Box("RoofTankRung_" + tag + "_" + rung,
                     new Vector3(0.22f, 0.04f, 0.04f),
-                    new Vector3(tx, topY + LegH + TankH * 0.5f + (rung - 2) * 0.5f, cz + TankD * 0.5f + 0.08f),
+                    new Vector3(tx, roofTop + LegH + TankH * 0.5f + (rung - 2) * 0.5f, cz + TankD * 0.5f + 0.08f),
                     equipMat));
             }
             parent.AddChild(GeometryKit.Cylinder("RoofTankSpout_" + tag, 0.5f, 0.08f,
-                new Vector3(tx + TankW * 0.45f, topY + 0.27f, cz + TankD * 0.3f), equipMat));
+                new Vector3(tx + TankW * 0.45f, roofTop + 0.27f, cz + TankD * 0.3f), equipMat));
             BuiltCount += 9;
         }
 
@@ -964,13 +966,13 @@ public partial class CampusSpike : Node3D
         {
             float ax = cx + size.X * 0.22f;
             parent.AddChild(GeometryKit.Cylinder("RoofAntenna_" + tag + "_Mast", 2.2f, 0.06f,
-                new Vector3(ax, topY + 1.1f, cz), equipMat));
+                new Vector3(ax, roofTop + 1.1f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofAntenna_" + tag + "_Bar",
-                new Vector3(0.8f, 0.05f, 0.05f), new Vector3(ax, topY + 1.95f, cz), equipMat));
+                new Vector3(0.8f, 0.05f, 0.05f), new Vector3(ax, roofTop + 1.95f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofAntenna_" + tag + "_Bar2",
-                new Vector3(0.6f, 0.05f, 0.05f), new Vector3(ax, topY + 1.55f, cz), equipMat));
+                new Vector3(0.6f, 0.05f, 0.05f), new Vector3(ax, roofTop + 1.55f, cz), equipMat));
             parent.AddChild(GeometryKit.Box("RoofAntenna_" + tag + "_Bar3",
-                new Vector3(0.4f, 0.05f, 0.05f), new Vector3(ax, topY + 1.15f, cz), equipMat));
+                new Vector3(0.4f, 0.05f, 0.05f), new Vector3(ax, roofTop + 1.15f, cz), equipMat));
             BuiltCount += 4;
         }
 
@@ -1371,9 +1373,11 @@ public partial class CampusSpike : Node3D
         parent.AddChild(GeometryKit.Box(name, size, center, mat));
         parent.AddChild(GeometryKit.StaticBox(name + "_Collider", size, center));
 
-        // 屋檐收边（对应 M5·A1 勒脚/檐口微调语义的 spike 存在性占位）
-        Vector3 trimSize = size + new Vector3(0.4f, 0.5f, 0.4f);
-        Vector3 trimPos = center + new Vector3(0, size.Y / 2f, 0);
+        // 屋顶薄板（源仓 CampusBuilder.cs:480-482：宽+1.6、厚 0.6、板顶=楼体顶+0.6，
+        // 女儿墙立在板顶边缘内侧 0.12）。此前 here 误写成 size+(0.4,0.5,0.4) 的罩顶大盒，
+        // 把立面/女儿墙整段包住；按源仓尺寸改回薄板，不动楼体与立面既有尺寸。
+        Vector3 trimSize = new Vector3(size.X + 1.6f, 0.6f, size.Z + 1.6f);
+        Vector3 trimPos = center + new Vector3(0, size.Y / 2f + 0.3f, 0);
         parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
             GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
         BuiltCount += 3;
@@ -1444,8 +1448,9 @@ public partial class CampusSpike : Node3D
         });
         parent.AddChild(body);
 
-        Vector3 trimSize = size + new Vector3(0.4f, 0.5f, 0.4f);
-        Vector3 trimPos = center + new Vector3(0, size.Y / 2f, 0);
+        // 屋顶薄板（源仓 CampusBuilder.cs:480-482 同口径：宽+1.6、厚 0.6、板顶=楼体顶+0.6）
+        Vector3 trimSize = new Vector3(size.X + 1.6f, 0.6f, size.Z + 1.6f);
+        Vector3 trimPos = center + new Vector3(0, size.Y / 2f + 0.3f, 0);
         parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
             GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
         BuiltCount += 3;

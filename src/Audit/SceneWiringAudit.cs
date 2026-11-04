@@ -407,6 +407,30 @@ namespace DormitoryNotes.Audit
                 "Parapet_", "ParapetCap_", "PlinthBand_", "DrainPipe_", "RoofTank",
                 "RoofAntenna_", "DoorCanopy_", "PorchLintel_", "NamePlaque_") == 0,
                 "AUD-429", "立面细件零碰撞");
+
+            // 屋顶体量可见性（源仓 CampusBuilder.cs:480-482 + 1387-1397）：
+            // 屋面板必须是薄板（≤0.7），且女儿墙压顶顶面高于屋脊（整圈露在屋顶之上）。
+            var roofs = new Dictionary<string, string>
+            {
+                { "Teach", "TeachingBuilding" }, { "Canteen", "Canteen" }, { "Dorm", "DormitoryBuilding" },
+            };
+            bool roofOk = true;
+            foreach (var pair in roofs)
+            {
+                MeshInstance3D? slab = FindNodeByName(_spike, pair.Value + "_RoofTrim") as MeshInstance3D;
+                MeshInstance3D? cap = FindNodeByName(_spike, "ParapetCap_" + pair.Key + "_F") as MeshInstance3D;
+                if (slab?.Mesh is not BoxMesh slabMesh || slabMesh.Size.Y > 0.7f)
+                {
+                    roofOk = false;
+                    break;
+                }
+                if (cap == null || cap.Position.Y + 0.03f <= slab.Position.Y + slabMesh.Size.Y * 0.5f)
+                {
+                    roofOk = false;
+                    break;
+                }
+            }
+            Check(roofOk, "AUD-430", "屋顶为薄板（≤0.7）且女儿墙压顶顶面高于屋脊（整圈可见）");
         }
 
         private void AuditOutdoorProps()

@@ -68,4 +68,4 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo
 
-当前基线：`checks=82 na=16 failures=0`（2026-11-04 几何复刻批后；此前 54/20）。
+当前基线：`checks=83 na=16 failures=0`（2026-11-04 屋顶薄板批后；此前 82/16，54/20）。

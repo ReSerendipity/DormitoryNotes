@@ -47,6 +47,12 @@ namespace DormitoryNotes.Spike
             await Wait(0.4f);
             SaveShot("facade-dorm.png");
 
+            // 2b) 屋顶轮廓近观：从楼顶外侧俯看女儿墙与压顶整圈
+            camera.Position = new Vector3(-4, 11.4f, -42);
+            camera.LookAt(new Vector3(-14, 9.7f, -57));
+            await Wait(0.4f);
+            SaveShot("roof-parapet.png");
+
             // 3) 墙外环带 + 电线杆（西带）：土带/踩踏路/杂草/碎石与六杆天际线
             camera.Position = new Vector3(-53, 4.5f, -20);
             camera.LookAt(new Vector3(-68, 2.6f, -45));
