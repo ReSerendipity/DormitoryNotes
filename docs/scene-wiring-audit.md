@@ -69,3 +69,19 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo
 
 当前基线：`checks=83 na=16 failures=0`（2026-11-04 屋顶薄板批后；此前 82/16，54/20）。
+
+## 郊外带帧时基线（2026-11-04，GUI 窗口模式，vsync 关闭）
+
+同机位 A/B（西侧郊外带视野，仅切 `OutsideRing` 可见性；60 帧均值）：
+
+| 分辨率 | 带可见 | 带隐藏 | 带增量 | 绘制调用（带可见/隐藏） |
+| --- | --- | --- | --- | --- |
+| 1280×720 | 4.61–4.63 ms | 4.40–4.42 ms | +0.20 ms（约 4%） | 121 / 43 |
+| 1920×1080 | 8.06 ms | 7.30 ms | +0.76 ms（约 10%） | 121 / 43 |
+
+参考机位（沿主干道向北，带在视野外）：720p 5.38 ms（453 draws）、1080p 8.47 ms（453 draws）。
+
+结论：郊外带未造成掉帧（720p 217 fps / 1080p 124 fps），不做合批。曾试把 360 瓣草与
+60 碎石改为 4 个 `MultiMeshInstance3D`（几何/位置/外观不变，无碰撞），实测同机位带增量反而
+升至 720p +2.4 ms、1080p +2.8 ms（全环实例 AABB 失去逐实例视锥/阴影裁剪，实例化收益被抵消），
+已回退，节点数与 `built=754` 保持原状。
