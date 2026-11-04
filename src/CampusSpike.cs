@@ -735,6 +735,34 @@ public partial class CampusSpike : Node3D
             BuiltCount++;
         }
 
+        // 宿舍楼 F1 走廊/门厅灯 ×2 —— 源仓数值直译：
+        // Unity `InteriorKit.BuildCorridorLighting`（InteriorKit.cs:806-843）在两栋楼各层都建走廊灯，
+        // 宿舍楼 F1 由 `CampusBuilder.cs:943` 调用；spike 只迁了教学楼侧，宿舍门厅因此夜间全黑。
+        // 直译项：强度 0.85、范围 7、颜色 (1, 0.9, 0.7)、不投射阴影、
+        //         y = FloorHeight(3.0) - 0.34 = 2.66、z = ±0.31 × 走廊纵深、
+        //         灯泡发光体 0.16×0.22×0.16 / 自发光 (1, 0.93, 0.72) / 灯体下挂 0.1。
+        // 位置适配：spike 门厅纵深 3.2m（源仓宿舍楼纵深 9.6m），按源仓同一比例
+        //         ±0.31×3.2 = ±0.992 落在门厅入口内与纵深，不发明新坐标体系。
+        for (int i = 0; i < 2; i++)
+        {
+            var bulb = new Node3D { Name = $"宿舍楼_F1_Bulb_{i:00}" };
+            bulb.Position = new Vector3(16, 2.66f, -80.6f + (i == 0 ? -0.992f : 0.992f));
+            var light = new OmniLight3D
+            {
+                Name = "Light",
+                LightColor = new Color(1f, 0.9f, 0.7f),
+                OmniRange = 7f,
+                LightEnergy = 0.85f, // 源仓宿舍走廊灯不在 Lamp/教学楼收集组，常量常亮
+                ShadowEnabled = false,
+            };
+            bulb.AddChild(light);
+            bulb.AddChild(GeometryKit.Box("BulbGlobe", new Vector3(0.16f, 0.22f, 0.16f),
+                new Vector3(0, -0.1f, 0), GeometryKit.Glow("InteriorBulb",
+                    new Color(1f, 0.93f, 0.72f), 1f)));
+            campus.AddChild(bulb);
+            BuiltCount++;
+        }
+
         // 教学楼南立面窗光 ×2（z=-54 面）
         campus.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(2.4f, 1.4f, 0.12f),
             new Vector3(-19, 5.5f, -53.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
