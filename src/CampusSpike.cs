@@ -243,7 +243,9 @@ public partial class CampusSpike : Node3D
         // 地表与主干道
         Slab(campus, "Ground", new Vector3(120, 0.2f, 170), new Vector3(0, -0.1f, -50),
             GeometryKit.Solid("Ground", new Color("7a8568")));
-        Slab(campus, "MainRoad", new Vector3(6, 0.06f, 104), new Vector3(0, 0.03f, -50),
+        // 主路北端收在湖岸前 1m（源仓 CampusBuilder.cs:99-100 终点 z=7、水面南缘 8）：
+        // spike 湖心 z=-102、水面 r=14 → 南缘 -88，路端收到 -87（长度 104→89）。
+        Slab(campus, "MainRoad", new Vector3(6, 0.06f, 89), new Vector3(0, 0.03f, -42.5f),
             GeometryKit.Solid("MainRoad", new Color("565d66")));
 
         // 南门（门柱×2 + 横梁）
@@ -296,6 +298,7 @@ public partial class CampusSpike : Node3D
         BuildPlazaTerrazzo(campus);
         BuildGatehouse(campus);
         BuildTeachingPath(campus);
+        BuildLake(campus);
     }
 
     // ──────────────────────────────────────────────
@@ -1250,6 +1253,139 @@ public partial class CampusSpike : Node3D
         plaza.AddChild(GeometryKit.Cylinder("PlazaTerrazzoInner", 0.04f, (r - 0.6f) * 2f,
             new Vector3(cx, innerTop - 0.02f, cz), terrazzo));
         BuiltCount += 3;
+    }
+
+    /// <summary>
+    /// 水面（源仓 `CampusBuilder.cs:307-417` BuildLake 直译，方案 A）：
+    /// 湖心 spike (-6,-102)、`LakeRadius=13` 不变（源仓 :39-41）。
+    /// 尺寸关系逐项照源仓——驳岸 r=15.6/顶 0.10（:330-331）、水面 r=14/高 0.1/顶 0.35
+    /// （:332-333）、16 段石圈 r=15.3（5.6×0.56×0.5，顶 0.56）+ 湿痕带（:338-352）、
+    /// 3 汀步石（:355-365）、10 散石（:370-379）、6×3 芦苇（:380-393）、
+    /// 南岸 3 级台阶（:395-403）——全部视觉件无碰撞。
+    /// 阻挡照 :405-416：LakeWaterZone 实体盒 22×3×22（isTrigger=false），盒心＝湖心 (y=0.9)。
+    /// spike 北=-z、源仓北=+z：局部件按 z 镜像（cos,-sin）+ 偏航 ang-90，使台阶正对主路。
+    /// 不搬 r=21 环湖广场（:109-110）——spike 已有宿舍前 (16,-70) r=9 广场承担到达面。
+    /// </summary>
+    private void BuildLake(Node3D campus)
+    {
+        const float lakeR = 13f;
+        var lake = new Node3D { Name = "Lake", Position = new Vector3(-6, 0, -102) };
+        campus.AddChild(lake);
+
+        StandardMaterial3D stone = GeometryKit.Solid("LakeShore", new Color(0.4f, 0.4f, 0.42f));
+        StandardMaterial3D water = GeometryKit.Solid("LakeWater", new Color("8fb4c6"));
+        StandardMaterial3D rock = GeometryKit.Solid("LakeRock", new Color(0.32f, 0.32f, 0.34f));
+        StandardMaterial3D wet = GeometryKit.Solid("ShoreWet", new Color("9a938a"));
+        StandardMaterial3D reed = GeometryKit.Solid("ReedGreen", new Color(0.3f, 0.36f, 0.22f));
+        StandardMaterial3D stair = GeometryKit.Solid("LakeStair", new Color(0.48f, 0.48f, 0.45f));
+
+        lake.AddChild(GeometryKit.Cylinder("ShoreApron", 0.1f, (lakeR + 2.6f) * 2f,
+            new Vector3(0, 0.05f, 0), stone));
+        lake.AddChild(GeometryKit.Cylinder("WaterSurface", 0.1f, (lakeR + 1f) * 2f,
+            new Vector3(0, 0.3f, 0), water));
+
+        // 驳岸石圈 16 段（段长 5.6 > 弦长 5.58，微叠合拢；全视觉无碰撞）
+        const int rimSegments = 16;
+        float rimR = lakeR + 1.3f;
+        for (int i = 0; i < rimSegments; i++)
+        {
+            float ang = i * 360f / rimSegments;
+            float rad = Mathf.DegToRad(ang);
+            var seg = GeometryKit.Box("ShoreRim_" + i, new Vector3(5.6f, 0.56f, 0.5f),
+                new Vector3(Mathf.Cos(rad) * rimR, 0.28f, -Mathf.Sin(rad) * rimR), stone);
+            seg.RotationDegrees = new Vector3(0, ang - 90f, 0);
+            lake.AddChild(seg);
+
+            var band = GeometryKit.Box("ShoreWetBand_" + i, new Vector3(5.6f, 0.22f, 0.03f),
+                new Vector3(Mathf.Cos(rad) * (rimR - 0.26f), 0.2f, -Mathf.Sin(rad) * (rimR - 0.26f)),
+                wet);
+            band.RotationDegrees = new Vector3(0, ang - 90f, 0);
+            lake.AddChild(band);
+        }
+
+        // 汀步石 3 块（水面抬升后半浸水中）
+        Vector3[] rocks =
+        {
+            new Vector3(lakeR - 1f, 0.3f, -2f),
+            new Vector3(-(lakeR - 2f), 0.26f, 4f),
+            new Vector3(3f, 0.24f, lakeR - 1.5f),
+        };
+        for (int i = 0; i < rocks.Length; i++)
+        {
+            lake.AddChild(SpherePart("Rock_" + i, rocks[i],
+                new Vector3(1.1f - i * 0.15f, 0.6f, 1f - i * 0.1f), rock));
+        }
+
+        // 驳岸外坡散石 10 块（三档尺寸、伪随机角位，破"正圆"岸线）
+        for (int i = 0; i < 10; i++)
+        {
+            float ang = i * 36f + 14f;
+            float rad = Mathf.DegToRad(ang);
+            float rr = lakeR + 2.0f + (i % 3) * 0.35f;
+            float s = 0.75f - (i % 4) * 0.12f;
+            lake.AddChild(SpherePart("SlopeStone_" + i,
+                new Vector3(Mathf.Cos(rad) * rr, 0.08f, -Mathf.Sin(rad) * rr),
+                new Vector3(s, 0.32f, s * 0.82f), rock));
+        }
+
+        // 芦苇 6 簇×3 秆（细秆无碰撞）
+        for (int i = 0; i < 6; i++)
+        {
+            float ang = 150f + i * 36f;
+            float rad = Mathf.DegToRad(ang);
+            float rr = lakeR + 3.1f;
+            Vector3 basePos = new Vector3(Mathf.Cos(rad) * rr, 0f, -Mathf.Sin(rad) * rr);
+            for (int j = 0; j < 3; j++)
+            {
+                float h = 0.95f + ((i + j) % 3) * 0.22f;
+                lake.AddChild(GeometryKit.Cylinder("Reed_" + i + "_" + j, h, 0.05f,
+                    basePos + new Vector3(j * 0.14f - 0.14f, h * 0.5f,
+                        -((j % 2) * 0.12f - 0.06f)), reed));
+            }
+        }
+
+        // 南岸 3 级入水台阶（装饰衔接，正对主路，无碰撞）
+        lake.AddChild(GeometryKit.Box("EntryStep_1", new Vector3(2.4f, 0.07f, 0.55f),
+            new Vector3(0, -0.015f, 16.15f), stair));
+        lake.AddChild(GeometryKit.Box("EntryStep_2", new Vector3(2.4f, 0.16f, 0.55f),
+            new Vector3(0, 0.03f, 15.6f), stair));
+        lake.AddChild(GeometryKit.Box("EntryStep_3", new Vector3(2.4f, 0.22f, 0.55f),
+            new Vector3(0, 0.06f, 15.05f), stair));
+
+        // 水体阻挡（源仓 :405-416）：实体盒、盒心＝湖心、3m 高防跳越；纯碰撞无网格
+        var blocker = new StaticBody3D { Name = "LakeWaterZone", Position = new Vector3(0, 0.9f, 0) };
+        blocker.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3((lakeR - 2f) * 2f, 3f, (lakeR - 2f) * 2f) },
+        });
+        lake.AddChild(blocker);
+
+        // P1c 先例挂载：Area3D 父 + LakeZone 物理帧逐批（深水冲岸走 PlayerMover 真源）
+        var zoneArea = new Area3D { Name = "LakeZoneArea", Position = new Vector3(0, 0.9f, 0) };
+        zoneArea.AddChild(new CollisionShape3D
+        {
+            Shape = new CylinderShape3D { Radius = lakeR, Height = 3f },
+        });
+        var lakeZone = new World.LakeZone { Name = "LakeZoneNode" };
+        lakeZone.Configure(new Vector3(-6, 0, -102), lakeR);
+        zoneArea.AddChild(lakeZone);
+        lake.AddChild(zoneArea);
+
+        BuiltCount += 3 + rimSegments * 2 + rocks.Length + 10 + 6 * 3 + 3 + 3;
+    }
+
+    /// <summary>单位球按缩放落位（对应源仓 GeometryKit.Sphere 的 scale 语义）。</summary>
+    private static MeshInstance3D SpherePart(string name, Vector3 pos, Vector3 scale,
+        StandardMaterial3D mat)
+    {
+        return new MeshInstance3D
+        {
+            Name = name,
+            Mesh = UnitSphere,
+            Position = pos,
+            Scale = scale,
+            MaterialOverride = mat,
+        };
     }
 
     /// <summary>
