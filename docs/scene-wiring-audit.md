@@ -63,12 +63,17 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
 - 批 1（8 组）：ErrandManager / SocialEvents / Duty / Curfew / Money / Academic / Diary / Info
 - 批 2（12 组）：Phone / Recreation / CanteenWindow / NamedNpc / QuestManager / Inventory /
   DialoguePanel / DialogueAsset / PlayerBed / ExternalBed / Washroom / Ending
-- 批 3（22 组）：SurfaceTextures / WindowGlow / FacadeDetails / OutdoorProps / ContentVolume /
+- 批 3（23 组）：SurfaceTextures / WindowGlow / FacadeDetails / OutdoorProps / ContentVolume /
   RoadClearance / DoorClearance / ItemIcons / MainMenuLayout / Lighting / IndoorGuardClearance /
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
-  BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo
+  BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=83 na=16 failures=0`（2026-11-04 屋顶薄板批后；此前 82/16，54/20）。
+当前基线：`checks=89 na=16 failures=0 groups=43/43`（2026-11-04 水面批后；此前 83/16（屋顶薄板批后）、82/16、54/20）。
+
+水面批（AUD-701~706，源仓 `CampusBuilder.cs:307-417`）：湖心 (-6,-102)、`LakeRadius=13`；水面 r=14/顶 0.35、
+驳岸 r=15.6、16 段石圈、3 汀步/10 散石/6×3 芦苇/3 级台阶全部无碰撞；阻挡盒 22×3×22 与湖心同心；
+LakeZone 以 Area3D r=13 挂载。主路北端由 -102 收到 -87（岸前 1m）——AUD-451 随之由「长度≥100」改为
+「南端接南门、北端收在湖岸前（长度≥85）」，非放宽：原 100m 是未搬湖时的代理值，现按源仓 `:98-100` 收岸关系断言。
 
 ## 郊外带帧时基线（2026-11-04，GUI 窗口模式，vsync 关闭）
 

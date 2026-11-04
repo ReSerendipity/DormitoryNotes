@@ -42,7 +42,7 @@ namespace DormitoryNotes.Audit
             _spike = GetParent<CampusSpike>();
             RunAll();
             GD.Print($"SCENE_AUDIT_PASS checks={_pass} na={_na} failures={_fail} " +
-                     $"groups={_groups}/42 unimplemented={42 - _groups}");
+                     $"groups={_groups}/43 unimplemented={43 - _groups}");
             GetTree().Quit(_fail > 0 ? 1 : 0);
         }
 
@@ -95,7 +95,8 @@ namespace DormitoryNotes.Audit
             AuditFogParticles();
             AuditOutsideRing();
             AuditPlazaTerrazzo();
-            _groups = 42;
+            AuditLake();
+            _groups = 43;
         }
 
         // ──────────────────────────────────────────────
@@ -475,8 +476,11 @@ namespace DormitoryNotes.Audit
         private void AuditRoadClearance()
         {
             MeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MeshInstance3D;
-            Check(road?.Mesh is BoxMesh box && box.Size.Z >= 100f, "AUD-451",
-                "主干道贯通南北（长度≥100m）");
+            // 源仓 CampusBuilder.cs:98-100「校门 → 湖南岸广场」：主路南端接校门、北端收在湖岸前，
+            // 故长度上限＝校门到岸前（89m）；AUD-704 另核北端与水面南缘的 1m 间距。
+            Check(road?.Mesh is BoxMesh box && box.Size.Z >= 85f
+                  && Mathf.Abs(road.Position.Z + box.Size.Z / 2f - 2f) < 0.01f, "AUD-451",
+                $"主干道贯通南门→湖岸（南端 z=+2，长度 {(road?.Mesh as BoxMesh)?.Size.Z ?? 0f:F0}m ≥85）");
 
             // 教学楼前步道（源仓 Path_Teaching，5m 宽×0.08 厚、无碰撞）
             MeshInstance3D? path = FindNodeByName(_spike, "Path_Teaching") as MeshInstance3D;
@@ -628,6 +632,79 @@ namespace DormitoryNotes.Audit
                 "分层顶面抬升（内盘 > 压边环 > 散水，无 Z-fighting）");
             Check(CountCollidersUnderPrefixes(_spike, "Plaza") == 0, "AUD-614",
                 "广场铺装零碰撞（碰撞唯一真源仍为 Ground）");
+        }
+
+        private void AuditLake()
+        {
+            // AUD-7xx（方案 A，源仓 CampusBuilder.cs:307-417）：水面/驳岸/阻挡与主路收岸。
+            Node3D? lake = FindNodeByName(_spike, "Lake") as Node3D;
+            Check(lake != null && lake.Position.IsEqualApprox(new Vector3(-6, 0, -102)),
+                "AUD-701",
+                $"湖体节点唯一、湖心=(-6,-102)（实={(lake == null ? "无" : lake.Position.ToString())}）");
+
+            int waterCount = CountByPrefix(_spike, "WaterSurface");
+            MeshInstance3D? water = FindNodeByName(_spike, "WaterSurface") as MeshInstance3D;
+            bool waterOk = waterCount == 1 && water?.Mesh is CylinderMesh wm
+                && Mathf.IsEqualApprox(wm.Height, 0.1f)
+                && Mathf.IsEqualApprox(wm.TopRadius, 14f)
+                && Mathf.IsEqualApprox(water!.GlobalPosition.Y + wm.Height / 2f, 0.35f);
+            Check(waterOk, "AUD-702",
+                $"水面唯一、r=14、高 0.1、顶面 y=0.35（实={waterCount}）");
+
+            float clearance = -1f;
+            MeshInstance3D? apron = FindNodeByName(_spike, "ShoreApron") as MeshInstance3D;
+            MeshInstance3D? dormShell = FindNodeByName(_spike, "DormitoryBuilding") as MeshInstance3D;
+            if (lake != null && apron?.Mesh is CylinderMesh am && dormShell != null)
+            {
+                // 宿舍楼体无旋转/缩放：网格局部 AABB + 全局平移即世界足迹（x∈[6,26]、z∈[-91,-79]）
+                Aabb box = dormShell.GetAabb();
+                Vector3 min = dormShell.GlobalPosition + box.Position;
+                Vector3 max = min + box.Size;
+                Vector2 center = new(lake.GlobalPosition.X, lake.GlobalPosition.Z);
+                Vector2 nearest = new(
+                    Mathf.Clamp(center.X, min.X, max.X), Mathf.Clamp(center.Y, min.Z, max.Z));
+                clearance = center.DistanceTo(nearest) - am.TopRadius;
+            }
+            Check(clearance >= 0.3f, "AUD-703",
+                $"驳岸 r=15.6 与宿舍楼体净空≥0.3m（实={clearance:F2}m）");
+
+            MeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MeshInstance3D;
+            bool roadOk = false;
+            float roadNorth = 0f, waterSouth = 0f;
+            if (road?.Mesh is BoxMesh rm && water?.Mesh is CylinderMesh wm2 && lake != null)
+            {
+                roadNorth = road.GlobalPosition.Z - rm.Size.Z / 2f;
+                waterSouth = lake.GlobalPosition.Z + wm2.TopRadius;
+                roadOk = roadNorth > waterSouth && roadNorth - waterSouth <= 2f;
+            }
+            Check(roadOk, "AUD-704",
+                $"主路北端收在岸前（路端 {roadNorth:F1} / 水面南缘 {waterSouth:F1}）");
+
+            StaticBody3D? blocker = FindNodeByName(_spike, "LakeWaterZone") as StaticBody3D;
+            BoxShape3D? blockerShape = null;
+            if (blocker != null && blocker.GetChildCount() == 1
+                && blocker.GetChild(0) is CollisionShape3D cs && cs.Shape is BoxShape3D bs)
+                blockerShape = bs;
+            Check(blocker != null && blockerShape != null
+                  && blocker.GlobalPosition.IsEqualApprox(new Vector3(-6, 0.9f, -102))
+                  && blockerShape.Size.IsEqualApprox(new Vector3(22, 3, 22)),
+                "AUD-705", "阻挡盒 22×3×22 与湖心同心且无网格（世界 (-6,0.9,-102)）");
+
+            Area3D? zone = FindNodeByName(_spike, "LakeZoneArea") as Area3D;
+            bool zoneOk = zone != null && FindByType<World.LakeZone>(zone) != null
+                && zone.GlobalPosition.IsEqualApprox(new Vector3(-6, 0.9f, -102));
+            bool zoneShapeOk = false;
+            if (zone != null)
+            {
+                foreach (Node child in zone.GetChildren())
+                {
+                    if (child is CollisionShape3D zc && zc.Shape is CylinderShape3D cy
+                        && Mathf.IsEqualApprox(cy.Radius, 13f))
+                        zoneShapeOk = true;
+                }
+            }
+            Check(zoneOk && zoneShapeOk, "AUD-706",
+                "LakeZone 已挂载（Area3D r=13 + 物理帧组件，冲岸走 PlayerMover）");
         }
 
         private static int CountCollidersUnderPrefixes(Node root, params string[] prefixes)

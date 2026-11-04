@@ -83,6 +83,35 @@ namespace DormitoryNotes.Spike
             await Wait(0.4f);
             SaveShot("guardroom-inside.png");
 
+            // 8) 湖南岸远看：主路尽头收在岸前、湖面与南岸台阶
+            camera.Position = new Vector3(0, 2.4f, -76);
+            camera.LookAt(new Vector3(-6, 0.5f, -100));
+            await Wait(0.4f);
+            SaveShot("lake-far.png");
+
+            // 9) 近水驳岸与汀步：湿痕带 / 石圈 / 三级入水台阶
+            camera.Position = new Vector3(-1.0f, 1.25f, -83.5f);
+            camera.LookAt(new Vector3(-6, 0.32f, -88.6f));
+            await Wait(0.4f);
+            SaveShot("lake-shore-steps.png");
+
+            // 10) 湖心阻挡边界：站在岸前读可达边界（实体盒 + LakeZone 入区半径）
+            camera.Position = new Vector3(-6, 1.4f, -85.5f);
+            camera.LookAt(new Vector3(-6, 0.7f, -92));
+            await Wait(0.4f);
+            SaveShot("lake-block-boundary.png");
+            var lake = GetTree().Root.FindChild("Lake", true, false) as Node3D;
+            var blocker = GetTree().Root.FindChild("LakeWaterZone", true, false) as Node3D;
+            var zone = GetTree().Root.FindChild("LakeZoneArea", true, false) as Node3D;
+            if (lake != null && blocker != null && zone != null)
+            {
+                GD.Print($"LAKE_BOUNDARY_READOUT center={lake.GlobalPosition} " +
+                         $"blocker_south_z={blocker.GlobalPosition.Z + 11f:F1} " +
+                         $"zone_edge_z={zone.GlobalPosition.Z + 13f:F1} " +
+                         $"nearest_stand_z≈{zone.GlobalPosition.Z + 13.35f:F1}" +
+                         "（入区即被 LakeZone 冲回岸，无玩家模拟，按几何实算）");
+            }
+
             camera.QueueFree();
             GetTree().Quit(0);
         }
