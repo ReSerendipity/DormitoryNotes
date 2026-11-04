@@ -107,9 +107,9 @@ namespace DormitoryNotes.Spike
             {
                 GD.Print($"LAKE_BOUNDARY_READOUT center={lake.GlobalPosition} " +
                          $"blocker_south_z={blocker.GlobalPosition.Z + 11f:F1} " +
-                         $"zone_edge_z={zone.GlobalPosition.Z + 13f:F1} " +
-                         $"nearest_stand_z≈{zone.GlobalPosition.Z + 13.35f:F1}" +
-                         "（入区即被 LakeZone 冲回岸，无玩家模拟，按几何实算）");
+                         $"zone_edge_z={zone.GlobalPosition.Z + 11f:F1} " +
+                         $"nearest_stand_z≈{zone.GlobalPosition.Z + 11.35f:F1}" +
+                         "（区域边=实体盒面：两读数应重合，差≤0.3m；入区即被 LakeZone 冲回岸）");
             }
 
             camera.QueueFree();

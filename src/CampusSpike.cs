@@ -1360,14 +1360,16 @@ public partial class CampusSpike : Node3D
         });
         lake.AddChild(blocker);
 
-        // P1c 先例挂载：Area3D 父 + LakeZone 物理帧逐批（深水冲岸走 PlayerMover 真源）
+        // P1c 先例挂载：Area3D 父 + LakeZone 物理帧逐批（深水冲岸走 PlayerMover 真源）。
+        // 区域半径 = 实体盒半宽 11（=LakeRadius-2），区域边与盒面重合：玩家到盒面即被挡住，
+        // 不会提前 2m 入区被冲回。
         var zoneArea = new Area3D { Name = "LakeZoneArea", Position = new Vector3(0, 0.9f, 0) };
         zoneArea.AddChild(new CollisionShape3D
         {
-            Shape = new CylinderShape3D { Radius = lakeR, Height = 3f },
+            Shape = new CylinderShape3D { Radius = lakeR - 2f, Height = 3f },
         });
         var lakeZone = new World.LakeZone { Name = "LakeZoneNode" };
-        lakeZone.Configure(new Vector3(-6, 0, -102), lakeR);
+        lakeZone.Configure(new Vector3(-6, 0, -102), lakeR - 2f);
         zoneArea.AddChild(lakeZone);
         lake.AddChild(zoneArea);
 
