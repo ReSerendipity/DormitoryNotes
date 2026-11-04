@@ -368,7 +368,45 @@ namespace DormitoryNotes.Audit
 
         private void AuditFacadeDetails()
         {
-            Na("AUD-421", "立面细节（窗框/空调架）", "spike 立面为简模（Building 盒体），无 Unity 细件");
+            // AUD-421 转真判据（场景几何复刻批）：spike 3 栋楼体的立面细件按 Unity
+            // CampusBuilder.BuildFacadeTrim 数值/命名落位后，逐件判存在与计数；
+            // 计数按 spike 楼体数（3）派生，不是把 Unity 6 栋的 24/25/36 硬套到 3 栋。
+            Check(CountByPrefix(_spike, "Parapet_") == 12, "AUD-421",
+                $"女儿墙 12 段（3 栋×4 边，实={CountByPrefix(_spike, "Parapet_")}）");
+            Check(CountByPrefix(_spike, "ParapetCap_") == 12, "AUD-422",
+                $"压顶 12 段（3 栋×4 边，实={CountByPrefix(_spike, "ParapetCap_")}）");
+            Check(CountByPrefix(_spike, "PlinthBand_") == 14, "AUD-423",
+                $"勒脚 14 段（教学/宿舍 5+5 拆门洞、食堂 4，实={CountByPrefix(_spike, "PlinthBand_")}）");
+            Check(CountByPrefix(_spike, "DrainPipe_") == 6, "AUD-424",
+                $"雨水管 6 根（3 栋×2，实={CountByPrefix(_spike, "DrainPipe_")}）");
+            Check(CountByPrefix(_spike, "RoofTank") == 9, "AUD-425",
+                $"屋顶水箱 9 件（源仓单座件数，实={CountByPrefix(_spike, "RoofTank")}）");
+            Check(CountByPrefix(_spike, "RoofAntenna_") == 4, "AUD-426",
+                $"屋顶天线 4 件（立杆+三横杆，实={CountByPrefix(_spike, "RoofAntenna_")}）");
+            Check(CountByPrefix(_spike, "DoorCanopy_") == 3 && CountByPrefix(_spike, "PorchLintel_") == 2,
+                "AUD-427", "宿舍雨棚 3 件 + 两处门头压梁 2 件");
+
+            // 楼名匾：板+字都在树，且字面与楼体对应（不是空匾）
+            var plaqueTexts = new Dictionary<string, string>
+            {
+                { "Teach", "教学楼" }, { "Canteen", "食堂" }, { "Dorm", "宿舍楼" },
+            };
+            bool plaqueOk = true;
+            foreach (var pair in plaqueTexts)
+            {
+                Node? board = FindNodeByName(_spike, "NamePlaque_" + pair.Key);
+                Label3D? label = FindNodeByName(_spike, "PlaqueText_" + pair.Key) as Label3D;
+                if (board == null || label == null || string.IsNullOrWhiteSpace(label.Text)
+                    || label.Text != pair.Value)
+                    plaqueOk = false;
+            }
+            Check(plaqueOk, "AUD-428", "楼名匾 3 块：板+字齐、字面与楼体对应");
+
+            // 源仓硬约束：立面细件全部无碰撞（不给门洞/檐口塞挡路者）
+            Check(CountCollidersUnderPrefixes(_spike,
+                "Parapet_", "ParapetCap_", "PlinthBand_", "DrainPipe_", "RoofTank",
+                "RoofAntenna_", "DoorCanopy_", "PorchLintel_", "NamePlaque_") == 0,
+                "AUD-429", "立面细件零碰撞");
         }
 
         private void AuditOutdoorProps()
@@ -378,7 +416,30 @@ namespace DormitoryNotes.Audit
                   && FindNodeByName(_spike, "SouthGate_Beam") != null, "AUD-431", "南门三件齐（门柱×2+横梁）");
             Check(CountMatching(_spike, "Lamp_", "_Head") == 4, "AUD-432",
                 $"主干道路灯 4 盏（实={CountMatching(_spike, "Lamp_", "_Head")}）");
+
+            // 门卫室（源仓 PropBuilder.BuildGateHardware 直译 + 可进入门洞改造）
+            MeshInstance3D? shell = FindNodeByName(_spike, "GuardRoom_Shell") as MeshInstance3D;
+            StaticBody3D? shellBody = FindNodeByName(_spike, "GuardRoom_Collider") as StaticBody3D;
+            CollisionShape3D? shellShape = shellBody == null ? null : FindByType<CollisionShape3D>(shellBody);
+            Check(shell?.Mesh is ArrayMesh && shellShape?.Shape is ConcavePolygonShape3D, "AUD-433",
+                "门卫室壳体在树（ArrayMesh + ConcavePolygon 碰撞，可进入）");
+
+            // 门洞净空：壳体三角面不得落在 0.9×2.0 开口体素内（几何判据，不是名字判据）
+            bool apertureClear = false;
+            if (shell?.Mesh is ArrayMesh shellMesh)
+            {
+                Vector3[] faces = shellMesh.GetFaces();
+                apertureClear = faces.Length > 0;
+                foreach (Vector3 v in faces)
+                {
+                    if (v.X > 0.551f && v.X < 1.449f && v.Y > 0.001f && v.Y < 1.999f
+                        && v.Z > -1.499f && v.Z < -1.301f)
+                        apertureClear = false;
+                }
+            }
+            Check(apertureClear, "AUD-434", "门卫室门洞净空（0.9×2.0 开口体素内无墙面三角形）");
         }
+
 
         private void AuditContentVolume()
         {
@@ -392,6 +453,16 @@ namespace DormitoryNotes.Audit
             MeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MeshInstance3D;
             Check(road?.Mesh is BoxMesh box && box.Size.Z >= 100f, "AUD-451",
                 "主干道贯通南北（长度≥100m）");
+
+            // 教学楼前步道（源仓 Path_Teaching，5m 宽×0.08 厚、无碰撞）
+            MeshInstance3D? path = FindNodeByName(_spike, "Path_Teaching") as MeshInstance3D;
+            Check(path?.Mesh is BoxMesh pathBox
+                  && Mathf.Abs(pathBox.Size.X - 20f) < 0.01f
+                  && Mathf.Abs(pathBox.Size.Z - 4f) < 0.01f
+                  && Mathf.Abs(path.Position.Z + 52f) < 0.01f, "AUD-452",
+                "教学楼前步道在树（20×4m @ z=-52，贴楼正面）");
+            Check(CountCollidersUnderPrefixes(_spike, "Path_") == 0, "AUD-453",
+                "步道装饰件零碰撞");
         }
 
         private void AuditDoorClearance()
@@ -452,7 +523,18 @@ namespace DormitoryNotes.Audit
 
         private void AuditUtilityPoles()
         {
-            Na("AUD-561", "墙外电线杆", "spike 无墙外电线杆（P0 自定布局简化）");
+            // AUD-561 转真判据（场景几何复刻批）：源仓 PropBuilder.BuildUtilityPoles 数值直译
+            Check(CountByPrefix(_spike, "UtilityPole_") == 6, "AUD-561",
+                $"墙外电线杆 6 根（实={CountByPrefix(_spike, "UtilityPole_")}）");
+            MeshInstance3D? first = FindNodeByName(_spike, "UtilityPole_0") as MeshInstance3D;
+            Check(first != null && first.Position.DistanceTo(new Vector3(-68f, 3.5f, -45f)) < 0.01f,
+                "AUD-562", "首杆位置钉在源仓映射点 (-68, 3.5, -45)");
+            Check(CountByPrefix(_spike, "UtilityArm_") == 6
+                  && CountByPrefix(_spike, "UtilityIso_") == 18
+                  && CountByPrefix(_spike, "UtilityWire_") == 10, "AUD-563",
+                "横担 6 / 绝缘子 18 / 电线 10 段（源仓件数）");
+            Check(CountCollidersUnderPrefixes(_spike, "Utility") == 0, "AUD-564",
+                "电线杆全件零碰撞（源仓 E3 红线：不造穿墙隐形墙）");
         }
 
         private void AuditBakedChineseFont()
@@ -475,12 +557,75 @@ namespace DormitoryNotes.Audit
 
         private void AuditOutsideRing()
         {
-            Na("AUD-601", "墙外环带（土带/围挡）", "spike 无墙外环带构件（P0 自定布局简化）");
+            // AUD-601 转真判据（场景几何复刻批）：源仓 BuildOutsideRing 计数/种子直译
+            Check(CountByPrefix(_spike, "Tread_") == 4, "AUD-601",
+                $"踩踏土路 4 条（实={CountByPrefix(_spike, "Tread_")}）");
+            Check(CountByPrefix(_spike, "Apron_") == 4, "AUD-602",
+                $"墙根散水 4 条（实={CountByPrefix(_spike, "Apron_")}）");
+            Check(CountByPrefix(_spike, "Weed_") == 120, "AUD-603",
+                $"墙外杂草 120 簇（源仓种子 20261027，实={CountByPrefix(_spike, "Weed_")}）");
+            Check(CountByPrefix(_spike, "Blade_") == 360, "AUD-604",
+                $"草叶 360 瓣（120 簇×3，实={CountByPrefix(_spike, "Blade_")}）");
+            Check(CountByPrefix(_spike, "Pebble_") == 60, "AUD-605",
+                $"碎石 60 粒（实={CountByPrefix(_spike, "Pebble_")}）");
+            Check(CountCollidersUnderPrefixes(_spike,
+                "Tread_", "Apron_", "Weed_", "Blade_", "Pebble_") == 0, "AUD-606",
+                "升级件（土路/散水/杂草/碎石）零碰撞");
+
+            bool bandsOk = true;
+            foreach (string side in new[] { "S", "N", "W", "E" })
+            {
+                Node? band = FindNodeByName(_spike, "Outside_" + side);
+                CollisionShape3D? shape = band == null ? null : FindByType<CollisionShape3D>(band);
+                if (!(band is StaticBody3D) || shape?.Shape is not BoxShape3D)
+                    bandsOk = false;
+            }
+            Check(bandsOk, "AUD-607", "土带 4 条本体保留碰撞（翻墙后站立面）");
         }
 
         private void AuditPlazaTerrazzo()
         {
-            Na("AUD-611", "广场水磨石分层", "spike 无广场分层铺装（P0 自定布局简化）");
+            // AUD-611 转真判据（场景几何复刻批）：源仓 V07 三层环盘尺寸直译
+            MeshInstance3D? apron = FindNodeByName(_spike, "PlazaApron") as MeshInstance3D;
+            MeshInstance3D? ring = FindNodeByName(_spike, "PlazaRing") as MeshInstance3D;
+            MeshInstance3D? inner = FindNodeByName(_spike, "PlazaTerrazzoInner") as MeshInstance3D;
+            bool meshesOk = apron?.Mesh is CylinderMesh && ring?.Mesh is CylinderMesh
+                            && inner?.Mesh is CylinderMesh;
+            Check(meshesOk, "AUD-611", "广场三层环盘在树且均为 CylinderMesh");
+
+            float dApron = 0f, dRing = 0f, dInner = 0f;
+            if (apron?.Mesh is CylinderMesh apronMesh) dApron = apronMesh.TopRadius * 2f;
+            if (ring?.Mesh is CylinderMesh ringMesh) dRing = ringMesh.TopRadius * 2f;
+            if (inner?.Mesh is CylinderMesh innerMesh) dInner = innerMesh.TopRadius * 2f;
+            Check(meshesOk && dInner < dRing && dRing < dApron, "AUD-612",
+                $"分层直径递增（内{dInner:F1} < 环{dRing:F1} < 外{dApron:F1}）");
+            Check(meshesOk && inner!.Position.Y > ring!.Position.Y
+                  && ring.Position.Y > apron!.Position.Y, "AUD-613",
+                "分层顶面抬升（内盘 > 压边环 > 散水，无 Z-fighting）");
+            Check(CountCollidersUnderPrefixes(_spike, "Plaza") == 0, "AUD-614",
+                "广场铺装零碰撞（碰撞唯一真源仍为 Ground）");
+        }
+
+        private static int CountCollidersUnderPrefixes(Node root, params string[] prefixes)
+        {
+            int count = 0;
+            foreach (Node child in root.GetChildren())
+            {
+                string name = child.Name.ToString();
+                bool matched = false;
+                foreach (string prefix in prefixes)
+                {
+                    if (name.StartsWith(prefix))
+                    {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (matched && (child is CollisionShape3D || child is StaticBody3D))
+                    count++;
+                count += CountCollidersUnderPrefixes(child, prefixes);
+            }
+            return count;
         }
 
         private static int CountMatching(Node root, string prefix, string suffix)

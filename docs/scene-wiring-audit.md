@@ -48,8 +48,10 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
 - **未迁移系统**：记 `NA(skipped)`，不算失败（例：spike 未摆电话亭/活动点/床位）。
 - **Unity 专属资产**（TMP 字体、GPUFog、PostFx Volume Profile、StaticBatching、
   `.meta` 导入规格）：采用「Godot 等价判据 + 显式 NA」，不引资源、不做 1:1 复刻。
-- **P0 自定布局简化**（教学步道、墙外环带、广场水磨石、立面细件）：记 NA 并注明
-  「spike 无该构件」，等场景复刻后再转 PASS/FAIL。
+- **P0 自定布局简化**：已由「场景几何复刻批（2026-11-04）」按 Unity 源仓数值补齐并转为
+  真判据：立面细件（AUD-421~429）、墙外环带（AUD-601~607）、墙外电线杆（AUD-561~564）、
+  广场水磨石分层（AUD-611~614）；另按源仓补了门卫室（AUD-433/434）与教学楼前步道
+  （AUD-452/453），落在既有 OutdoorProps / RoadClearance 组内。
 
 ## 铁律
 
@@ -66,4 +68,4 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo
 
-当前基线：`checks=54 na=20 failures=0`。
+当前基线：`checks=82 na=16 failures=0`（2026-11-04 几何复刻批后；此前 54/20）。

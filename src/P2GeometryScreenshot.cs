@@ -1,0 +1,99 @@
+using System.Threading.Tasks;
+using Godot;
+
+namespace DormitoryNotes.Spike
+{
+    /// <summary>
+    /// 场景几何复刻批实拍验收：窗口模式真实渲染，一拍一件新构件
+    /// （立面细件 / 墙外环带+电线杆 / 广场分层 / 门卫室内外 / 教学楼前步道）。
+    /// 触发：`godot --path <repo> -- --p2g-shot`（--p2w-shot/--p1f-shot 同款门控先例）。
+    /// 纪律：只读取景，不改几何、不改昼夜曲线。
+    /// </summary>
+    public partial class P2GeometryScreenshot : Node
+    {
+        private const string ShotDir = "C:\\Users\\user\\TODO\\reports\\scene-geometry-batch";
+
+        public static bool IsRequested()
+        {
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg == "--p2g-shot")
+                    return true;
+            }
+            return false;
+        }
+
+        public override void _Ready()
+        {
+            _ = Run();
+        }
+
+        private async Task Run()
+        {
+            System.IO.Directory.CreateDirectory(ShotDir);
+
+            var camera = new Camera3D { Name = "P2gShotCamera", Current = true };
+            AddChild(camera);
+
+            // 1) 教学楼立面细件：门头压梁 + 楼名匾 + 勒脚 + 女儿墙
+            camera.Position = new Vector3(-14, 2.2f, -44.5f);
+            camera.LookAt(new Vector3(-14, 4.6f, -54));
+            await Wait(0.4f);
+            SaveShot("facade-teaching.png");
+
+            // 2) 宿舍立面细件：门头雨棚 + 楼名匾 + 女儿墙/压顶
+            camera.Position = new Vector3(16, 2.4f, -64);
+            camera.LookAt(new Vector3(16, 5.6f, -79));
+            await Wait(0.4f);
+            SaveShot("facade-dorm.png");
+
+            // 3) 墙外环带 + 电线杆（西带）：土带/踩踏路/杂草/碎石与六杆天际线
+            camera.Position = new Vector3(-53, 4.5f, -20);
+            camera.LookAt(new Vector3(-68, 2.6f, -45));
+            await Wait(0.4f);
+            SaveShot("outside-ring-poles.png");
+
+            // 4) 广场三层环盘：散水 / 压边环 / 内盘（俯视读出层序）
+            camera.Position = new Vector3(16, 7.5f, -53);
+            camera.LookAt(new Vector3(16, 0.1f, -70));
+            await Wait(0.4f);
+            SaveShot("plaza-terrazzo.png");
+
+            // 5) 教学楼前步道：贴门前横铺
+            camera.Position = new Vector3(-14, 2.6f, -42);
+            camera.LookAt(new Vector3(-14, 0.2f, -53));
+            await Wait(0.4f);
+            SaveShot("path-teaching.png");
+
+            // 6) 门卫室外景：北面门洞（敞开门扇在外侧）
+            camera.Position = new Vector3(12, 2.3f, -10.5f);
+            camera.LookAt(new Vector3(12.4f, 1.3f, -4.4f));
+            await Wait(0.4f);
+            SaveShot("guardroom-outside.png");
+
+            // 7) 门卫室内景：从室内看门洞（可进入空间的内侧读感）
+            camera.Position = new Vector3(11.4f, 1.65f, -2.0f);
+            camera.LookAt(new Vector3(13.0f, 1.1f, -4.55f));
+            await Wait(0.4f);
+            SaveShot("guardroom-inside.png");
+
+            camera.QueueFree();
+            GetTree().Quit(0);
+        }
+
+        private async Task Wait(float seconds)
+        {
+            await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        }
+
+        private void SaveShot(string fileName)
+        {
+            string path = System.IO.Path.Combine(ShotDir, fileName);
+            var image = GetViewport().GetTexture().GetImage();
+            Error err = image.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"P2G_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
+                : $"P2G_SHOT_FAILED {err}");
+        }
+    }
+}
