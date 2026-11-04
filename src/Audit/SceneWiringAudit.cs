@@ -478,6 +478,10 @@ namespace DormitoryNotes.Audit
             MeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MeshInstance3D;
             // 源仓 CampusBuilder.cs:98-100「校门 → 湖南岸广场」：主路南端接校门、北端收在湖岸前，
             // 故长度上限＝校门到岸前（89m）；AUD-704 另核北端与水面南缘的 1m 间距。
+            // 口径变更（用户 2026-11-04 拍板）：原判据为「长度≥100m」，该值是**未搬湖时的代理值**
+            // （湖未落到 -102 前路可一路贯通）；搬湖后改为按真实收岸关系核对——南端接南门 z=+2、
+            // 北端收在湖岸前（≥85m），并由 AUD-704 校验北端与水面南缘的真实间距。
+            // 不是放宽阈值：判据换成源仓真实几何关系，长度数字随之由 104→89。
             Check(road?.Mesh is BoxMesh box && box.Size.Z >= 85f
                   && Mathf.Abs(road.Position.Z + box.Size.Z / 2f - 2f) < 0.01f, "AUD-451",
                 $"主干道贯通南门→湖岸（南端 z=+2，长度 {(road?.Mesh as BoxMesh)?.Size.Z ?? 0f:F0}m ≥85）");
@@ -699,12 +703,12 @@ namespace DormitoryNotes.Audit
                 foreach (Node child in zone.GetChildren())
                 {
                     if (child is CollisionShape3D zc && zc.Shape is CylinderShape3D cy
-                        && Mathf.IsEqualApprox(cy.Radius, 13f))
+                        && Mathf.IsEqualApprox(cy.Radius, 11f))
                         zoneShapeOk = true;
                 }
             }
             Check(zoneOk && zoneShapeOk, "AUD-706",
-                "LakeZone 已挂载（Area3D r=13 + 物理帧组件，冲岸走 PlayerMover）");
+                "LakeZone 已挂载（Area3D r=11 = 实体盒半宽，区域边=盒面；冲岸走 PlayerMover）");
         }
 
         private static int CountCollidersUnderPrefixes(Node root, params string[] prefixes)
