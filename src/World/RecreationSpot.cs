@@ -27,6 +27,9 @@ namespace DormitoryNotes.World
         /// <summary>活动种类（审计用它核对 kind 集合完整且不重复）。</summary>
         public RecreationKind Kind => _kind;
 
+        /// <summary>活动点 id（审计核对与源仓逐字一致；串 id 会串「每处每日一次」记账）。</summary>
+        public string SpotId => _spotId;
+
         public override void _EnterTree()
         {
             EventBus.Subscribe<DayChangedEvent>(OnDayChanged);

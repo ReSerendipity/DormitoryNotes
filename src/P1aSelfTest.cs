@@ -67,6 +67,7 @@ public partial class P1aSelfTest : Node
         await TestP2SocialWiring();
         await TestP2ItemSources();
         await TestScenePropsPhoneBooth();
+        await TestScenePropsRecreationSpots();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -3506,6 +3507,121 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null,
             "场景件电话亭段清理后 GameManager.Instance 置空");
+    }
+
+    /// <summary>
+    /// 场景件摆位批·活动点×4（AUD-212）：四件逐件落位/kind/id/提示/招牌对账；
+    /// 「可触发」用真实物理射线命中每处立柱，「时段门控 + 每处每日一次」用真实
+    /// GameManager/TimeManager 直驱两轮 Interact：非自由时段拒绝 → 自由时段成功
+    /// → 同日第二次拒绝。源仓 id 串台会串记账，故 id 逐字断言。
+    /// </summary>
+    private async Task TestScenePropsRecreationSpots()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        _propPrompts.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Subscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+
+        string[] names = { "Rec_Basketball", "Rec_Running", "Rec_Reading", "Rec_Store" };
+        Vector3[] positions =
+        {
+            new(23, 0, -34), new(6, 0, -18), new(-22, 0, -51.5f), new(9, 0, -73.1f),
+        };
+        string[] ids = { "rec_basketball", "rec_running", "rec_reading", "rec_store" };
+        string[] prompts = { "打篮球", "绕操场跑步", "在图书馆门前看书", "去小卖部买零食" };
+        string[] signs = { "篮球架", "跑道起点", "图书馆门前石桌", "小卖部窗口" };
+
+        bool posOk = true, metaOk = true, textOk = true;
+        for (int i = 0; i < names.Length; i++)
+        {
+            var spot = GetNodeOrNull<World.RecreationSpot>($"../Campus/SceneProps/{names[i]}");
+            if (spot == null)
+            {
+                posOk = metaOk = textOk = false;
+                continue;
+            }
+            posOk &= spot.GlobalPosition.DistanceTo(positions[i]) < 0.01f;
+            metaOk &= spot.Kind == (RecreationKind)i && spot.SpotId == ids[i];
+            textOk &= spot.PromptText == prompts[i]
+                      && spot.GetNodeOrNull<Label3D>("SpotSign")?.Text == signs[i];
+        }
+        Check(posOk, "场景件活动点 ×4 逐件落位与提案一致（23,-34 / 6,-18 / -22,-51.5 / 9,-73.1）");
+        Check(metaOk, "场景件活动点 ×4 kind 完整不重复 + spotId 与源仓逐字一致");
+        Check(textOk, "场景件活动点 ×4 提示文案 + 招牌文字源仓逐字");
+
+        await WaitP1b(0.1f);
+        PhysicsDirectSpaceState3D space = GetViewport().World3D.DirectSpaceState;
+        bool hitOk = true;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            // 从柱心正上方 3m 垂直向下：命中唯一碰撞柱（0.3×2.0×0.3）
+            hitOk &= HitsBody(space, new Vector3(positions[i].X, 3f, positions[i].Z), "SpotPost");
+        }
+        Check(hitOk, "场景件活动点 ×4 立柱均可被真实射线命中（可交互前提）");
+
+        // —— 时段门控 + 每日一次：真实 GameManager/TimeManager ——
+        var game = new GameManager { Name = "RecGameManager" };
+        var time = new TimeManager { Name = "RecTimeManager" };
+        AddChild(time);
+        AddChild(game);
+        game.StartNewGame();
+
+        var probe = new Node3D { Name = "RecProbe", Position = new Vector3(23, 1.7f, -32.2f) };
+        var probeCam = new Camera3D { Name = "ProbeCamera" };
+        probe.AddChild(probeCam);
+        var interaction = new Player.InteractionSystem { Name = "ProbeInteraction", SelfTestDrive = true };
+        probe.AddChild(interaction);
+        AddChild(probe);
+        await WaitP1b(0.2f);
+        Check(interaction.HasTarget
+              && interaction.CurrentTarget == GetNodeOrNull<Node3D>("../Campus/SceneProps/Rec_Basketball"),
+            "场景件活动点交互射线命中篮球点（亭前 1.8m，2.5m 内）");
+
+        // 10:00 上课时段：拒绝并说明时段
+        time.RestoreTime(600);
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 1
+              && _p2wNotices[^1].Message == "现在不是课外活动时间——放学了再来（17:30-18:30）。",
+            "场景件活动点时段门控：非自由时段拒绝并说明");
+
+        // 17:30 自由时段：成功（理智/压抑增益 + 30 分钟）
+        time.RestoreTime(1050);
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 2
+              && _p2wNotices[^1].Message.Contains("打了会儿篮球")
+              && _p2wNotices[^1].Message.Contains("理智 +"),
+            "场景件活动点自由时段成功（篮球档通知，理智增益）");
+
+        // 同日第二次：每处每日一次拒绝
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 3
+              && _p2wNotices[^1].Message == "这地方今天已经来过了，明天再来吧。",
+            "场景件活动点每日一次门控：同日第二次拒绝");
+
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Unsubscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+        probe.QueueFree();
+        game.QueueFree();
+        time.QueueFree();
+        _p2wNotices.Clear();
+        _propPrompts.Clear();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "场景件活动点段清理后 GameManager.Instance 置空");
+    }
+
+    /// <summary>从 origin 向下打 5m 射线，命中体名称为 expected 则通过。</summary>
+    private static bool HitsBody(PhysicsDirectSpaceState3D space, Vector3 origin, string expected)
+    {
+        var query = PhysicsRayQueryParameters3D.Create(origin, origin + Vector3.Down * 5f);
+        var hit = space.IntersectRay(query);
+        if (hit.Count == 0)
+            return false;
+        var collider = hit["collider"].As<GodotObject>() as Node;
+        return collider?.Name == expected;
     }
 
     /// <summary>

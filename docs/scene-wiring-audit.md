@@ -68,7 +68,13 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=99 na=13 failures=0 groups=43/43`（2026-11-06 场景件摆位批·电话亭；此前 94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=104 na=12 failures=0 groups=43/43`（2026-11-06 场景件摆位批·活动点×4；此前 99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+场景件摆位批·活动点×4（AUD-212~216）：`Campus/SceneProps/Rec_Basketball|Running|Reading|Store` 按提案落位
+(23,-34)/(6,-18)/(-22,-51.5)/(9,-73.1)；kind 集合完整不重复、spotId 与源仓逐字一致（串 id 会串「每处每日一次」记账）、
+提示与招牌源仓逐字。源仓活动点只有招牌、无碰撞，而 Godot 交互是相机水平射线，故每处立 0.3×2.0×0.3 命中柱——
+提案建议的 1.2m 顶低于相机眼高 1.7m，射线会越过，交互永远打不中，这里按功能必需抬到 2.0m（判据随之钉 2.0m）。
+NA 13→12、PASS 99→104。实拍 `reports/scene-props-batch/rec-*.png`。
 
 场景件摆位批·电话亭（AUD-203~207）：原 NA「spike 未摆电话亭」已不成立——`Campus/SceneProps/PhoneBooth`
 按提案锚点映射落在 (17,0,-73.1) yaw0（宿舍门锚 Δx=+1 / Δz=−5.4）；壳体碰撞 0.9×2.2×0.9
