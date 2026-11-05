@@ -68,7 +68,13 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=94 na=14 failures=0 groups=43/43`（2026-11-05 物品图标批；此前 91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=99 na=13 failures=0 groups=43/43`（2026-11-06 场景件摆位批·电话亭；此前 94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+场景件摆位批·电话亭（AUD-203~207）：原 NA「spike 未摆电话亭」已不成立——`Campus/SceneProps/PhoneBooth`
+按提案锚点映射落在 (17,0,-73.1) yaw0（宿舍门锚 Δx=+1 / Δz=−5.4）；壳体碰撞 0.9×2.2×0.9
+（源仓唯一碰撞体）、招牌「公共电话」、提示「给家里打个电话」均为源仓逐字。另把提案唯一冲突点
+（与 `HelpSource_MailParcel` (20,-73.5) 净空 3.00m > 交互半径 2.5m）转成实测判据。
+原判据未被放宽：NA 14→13、PASS 94→99。实拍见 `reports/scene-props-batch/`（仓外证据目录）。
 
 物品图标批（D8-a，AUD-471/472/473）：原 NA「未引图标资源」改为 Unity `ItemIcons.cs` 同款
 程序化路线——12 件目录物品在库内挂 64×64 `ImageTexture`（纯代码、零资源、不落盘）；

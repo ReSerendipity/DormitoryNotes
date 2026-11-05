@@ -1,0 +1,74 @@
+using System.Threading.Tasks;
+using Godot;
+
+namespace DormitoryNotes.Spike
+{
+    /// <summary>
+    /// 场景件摆位批实拍验收：窗口模式真实渲染，一拍一件新摆件（每件至少一张；
+    /// 逐件提交时按落地进度追加机位）。首件＝电话亭（AUD-203）。
+    /// 触发：`godot --path <repo> -- --p2p-shot`（--p2g-shot/--p2w-shot 同款门控先例）。
+    /// 纪律：只读取景，不改几何、不改摆位。
+    /// </summary>
+    public partial class P2ScenePropsScreenshot : Node
+    {
+        private const string ShotDir = "C:\\Users\\user\\TODO\\reports\\scene-props-batch";
+
+        public static bool IsRequested()
+        {
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg == "--p2p-shot")
+                    return true;
+            }
+            return false;
+        }
+
+        public override void _Ready()
+        {
+            _ = Run();
+        }
+
+        private async Task Run()
+        {
+            System.IO.Directory.CreateDirectory(ShotDir);
+
+            var camera = new Camera3D { Name = "P2pShotCamera", Current = true };
+            AddChild(camera);
+
+            // 1) 电话亭：宿舍门前广场东侧，同景可读它与包裹柱/三室友/宿舍门的相对关系
+            //    机位抬高到 3.4m，保证 2.5m 高的招牌不被画幅上缘裁掉
+            camera.Position = new Vector3(10.5f, 3.4f, -66.0f);
+            camera.LookAt(new Vector3(17f, 1.5f, -73.1f));
+            await Wait(0.4f);
+            SaveShot("phone-booth-context.png");
+
+            // 2) 电话亭近景：东南向侧拍，壳体 + 招牌「公共电话」不与宿舍楼招牌叠字
+            camera.Position = new Vector3(19.0f, 2.0f, -70.5f);
+            camera.LookAt(new Vector3(17.2f, 1.4f, -73.1f));
+            await Wait(0.4f);
+            SaveShot("phone-booth-closeup.png");
+
+            Node3D? booth = GetTree().Root.FindChild("PhoneBooth", true, false) as Node3D;
+            if (booth != null)
+                GD.Print($"SCENE_PROPS_READOUT PhoneBooth pos={booth.GlobalPosition}");
+
+            camera.QueueFree();
+            GetTree().Quit(0);
+        }
+
+        private async Task Wait(float seconds)
+        {
+            await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        }
+
+        private void SaveShot(string fileName)
+        {
+            string path = System.IO.Path.Combine(ShotDir, fileName);
+            var image = GetViewport().GetTexture().GetImage();
+            Error err = image.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"SCENE_PROPS_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
+                : $"SCENE_PROPS_SHOT_FAILED {err}");
+        }
+    }
+}
