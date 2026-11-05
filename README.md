@@ -23,11 +23,42 @@
 
 ## 运行
 
+### 构建口径（D11，2026-11-05 实测钉死）
+
+本机环境事实：
+
+- 系统级 `C:\Program Files\dotnet` 只有 8.0.28 运行时、**没有 SDK**；裸跑 `dotnet` 报
+  `No .NET SDKs were found`。
+- per-user SDK **10.0.403** 在 `%USERPROFILE%\.dotnet`（dotnet-install 脚本安装），必须设
+  `DOTNET_ROOT` 才会被 MSBuild 与 GodotTools 发现。
+- **SDK 8 未安装且按用户决定不下载**；本仓不宣称「已支持 SDK 8」。
+
+正式构建路径（唯一验证口径，实测 0 警告 0 错误）：
+
+```powershell
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 ```
-# 构建（Godot 驱动 MSBuild，保证 GodotSharp 路径解析正确）
+
+为什么用 csproj 而不是 slnx：`DormitoryNotesGodot.slnx` 当前是空 `<Solution>`（未登记任何项目），
+`dotnet build DormitoryNotesGodot.slnx` 会报 warning `找不到可还原的项目!` 并只做空构建；
+项目真源是 `DormitoryNotesGodot.csproj`。
+
+备选路径（原 Godot 驱动构建，保留为「需 SDK 8 环境」的兼容备选，不作为本机验证口径）：
+
+```powershell
 godot --headless --path . --import
 godot --headless --path . --build-solutions
+```
 
+本机未设 `DOTNET_ROOT` 时跑 `--build-solutions` 会在 GodotTools 内报
+`Could not load file or assembly 'Microsoft.Build.Framework, Version=15.1.0.0'`（实测退出码 1）；
+设好 `DOTNET_ROOT` 后可执行，但 headless 编辑器会驻留，需追加 `--quit` 才退出。
+
+### 自检与运行
+
+```
 # headless 自检（判定口径：必须看到 SPIKE_PASS 且 waypoints=5/5 才算通过；
 # 退出码 0 不足以判定——配额被引擎掐断时退出码同样是 0）
 # P1a 起自检还含 P1A_PASS（Core 纯逻辑断言：EventBus/TimeRules），同样必须出现
