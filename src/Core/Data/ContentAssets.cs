@@ -8,6 +8,13 @@ namespace DormitoryNotes.Core.Data
     /// （按 path 寻址）；Godot 本批采用数据等价路线（.tres 需 Resource 继承 + [GlobalClass]，
     /// 会把纯逻辑内容测试挤出引擎外 xUnit 宿主，且 SDK 8 环境未就绪无法验证类注册——
     /// 取舍见批次报告），故资产=库内实例，Unity 资产 path 逐字保留作登记键。
+    ///
+    /// D8-b 复核（2026-11-05）：该结论仍成立，且已拿到实测证据——在 xUnit 宿主内构造
+    /// `new Godot.Resource()` 会直接崩溃（0xC0000005），栈顶为
+    /// `Godot.Resource..cctor() → godotsharp_string_new_with_utf16_chars`（native 未初始化）。
+    /// 因此 27 件真源若改为 Resource 子类，ContentAssetsTests/Dialogue/NPC 等纯逻辑用例
+    /// 全部无法运行。不采用「并行 Resource 镜像」方案（会造成双真源漂移）：.tres 如确有
+    /// 需要，只能作为引擎内导出的派生产物，不能替代 POCO 真源。
     /// </summary>
     public class ContentLibrary
     {
