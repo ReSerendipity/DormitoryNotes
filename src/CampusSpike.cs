@@ -39,6 +39,8 @@ public partial class CampusSpike : Node3D
         var contentErrors = new List<string>();
         var library = new ContentLibrary();
         ContentAssets.EnsureAll(library, contentErrors);
+        // D8-a：12 件物品挂程序化图标（纯代码、零资源；无图物品仍走面板首字回退）
+        UI.ItemIconFactory.Apply(library);
         Library = library;
         foreach (string error in contentErrors)
             GD.PrintErr($"[P2Scene] {error}");

@@ -2877,6 +2877,17 @@ public partial class P1aSelfTest : Node
               && library.SocialEventCatalog.Count == 120,
             "P2 场景库三目录在位（跑腿 6 / 物品 12 / 事件 120）");
 
+        // D8-a：12 件物品全部挂 64×64 程序化图标（引擎内 ImageTexture，非资源文件）
+        int iconCount = 0;
+        if (library != null)
+        {
+            foreach (Core.Data.ItemData item in library.ItemCatalog.Items)
+                if (item.Icon != null && item.Icon.GetWidth() == UI.ItemIconFactory.Size
+                    && item.Icon.GetHeight() == UI.ItemIconFactory.Size)
+                    iconCount++;
+        }
+        Check(iconCount == 12, $"P2 物品目录 12 件全部挂 64×64 程序化图标（实={iconCount}）");
+
         var group = GetNodeOrNull<Node3D>("../Campus/NamedStudents");
         Check(group != null, "P2 命名 NPC 组 NamedStudents 在树");
         if (group == null)
@@ -2982,10 +2993,16 @@ public partial class P1aSelfTest : Node
         var panels = GetNode<Godot.CanvasLayer>("PanelsCanvas");
         UI.InventoryPanel invPanel = UI.HudCanvasBuilder.BuildInventoryPanel(panels);
         invPanel.DebugOpen();
+        // 判据更新（D8-a）：原断言「首字回退「电」」是图标未生成阶段的占位口径；
+        // F-0010 AC1 要求有图优先、无图才回退，12 件目录物品现均有程序化图标，
+        // 故本处改判「图标可见 + 回退隐藏」。无图回退路径仍由 P1e 段（本地无图
+        // 物品 invBattery）继续锁定，未放宽。
         Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Name").Text == "电池"
               && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Count").Text == "×2"
-              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Fallback").Text == "电",
-            "P2w 背包面板读目录：Slot_0=电池×2、首字回退「电」");
+              && GetNode<TextureRect>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Icon").Visible
+              && GetNode<TextureRect>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Icon").Texture != null
+              && !GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_0/Fallback").Visible,
+            "P2w 背包面板读目录：Slot_0=电池×2、程序化图标可见且首字回退让位");
         invPanel.DebugClose();
 
         // 扣减通道（跑腿交付用）
