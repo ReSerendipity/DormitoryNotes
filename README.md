@@ -52,8 +52,10 @@ godot --headless --path . --import
 godot --headless --path . --build-solutions
 ```
 
-本机未设 `DOTNET_ROOT` 时跑 `--build-solutions` 会在 GodotTools 内报
-`Could not load file or assembly 'Microsoft.Build.Framework, Version=15.1.0.0'`（实测退出码 1）；
+本机未设 `DOTNET_ROOT` 时跑 `--build-solutions` 会先报
+`ERROR: .NET Sdk not found. The required version is '8.0.28'.`，随后报
+`ERROR: System.IO.FileNotFoundException: Could not load file or assembly 'Microsoft.Build, Version=15.1.0.0'`
+（实测退出码 1；系统只有 8.0.28 运行时、没有 SDK）。
 设好 `DOTNET_ROOT` 后可执行，但 headless 编辑器会驻留，需追加 `--quit` 才退出。
 
 ### 自检与运行
