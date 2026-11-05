@@ -68,6 +68,7 @@ public partial class P1aSelfTest : Node
         await TestP2ItemSources();
         await TestScenePropsPhoneBooth();
         await TestScenePropsRecreationSpots();
+        await TestScenePropsCanteenWindow();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -3611,6 +3612,144 @@ public partial class P1aSelfTest : Node
         _propPrompts.Clear();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "场景件活动点段清理后 GameManager.Instance 置空");
+    }
+
+    /// <summary>
+    /// 场景件摆位批·食堂打饭窗口（AUD-221）：落位/组朝向/提示/招牌/独立命中体/与早餐取物点
+    /// 8.00m 分工对账；「可交互」用真实相机射线命中独立命中体；「三餐时段门控 + 每餐每日一次
+    /// + 饭卡扣款 + 排队/用餐耗时」用真实 GameManager/TimeManager/MoneySystem 直驱三轮 Interact：
+    /// 非饭点拒绝 → 午饭菜点成功 → 同日第二次拒绝 → 自由时段（晚餐）成功。
+    /// </summary>
+    private async Task TestScenePropsCanteenWindow()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        _propPrompts.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Subscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+
+        var window = GetNodeOrNull<World.CanteenWindow>("../Campus/SceneProps/CanteenWindow");
+        Check(window != null, "场景件「CanteenWindow」节点在树（Campus/SceneProps）");
+        if (window == null)
+        {
+            EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+            EventBus.Unsubscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+            return;
+        }
+
+        Check(window.GlobalPosition.DistanceTo(new Vector3(11.2f, 0, -49)) < 0.01f,
+            "场景件「CanteenWindow」落位提案坐标 (11.2,0,-49)（食堂中心锚 Δx=−6.7/Δz=+4）");
+        Check(Mathf.Abs(Mathf.Wrap(window.RotationDegrees.Y, -180f, 180f)) < 0.01f,
+            "场景件「CanteenWindow」组朝向 yaw0（贴西墙，与早餐窗同一口径）");
+        Check(window.PromptText == "在食堂打饭",
+            "场景件「CanteenWindow」提示「在食堂打饭」（源仓逐字）");
+
+        Label3D? sign = window.GetNodeOrNull<Label3D>("WindowSign");
+        Check(sign != null && sign.Text == "食堂打饭"
+              && Mathf.Abs(Mathf.Wrap(sign.RotationDegrees.Y, -180f, 180f) + 90f) < 0.01f,
+            "场景件「CanteenWindow」招牌「食堂打饭」yaw−90（朝西/主干道）");
+
+        StaticBody3D? body = window.GetNodeOrNull<StaticBody3D>("WindowBody");
+        CollisionShape3D? shape = body?.GetNodeOrNull<CollisionShape3D>("BodyShape");
+        Check(shape?.Shape is BoxShape3D box
+              && box.Size.IsEqualApprox(new Vector3(0.3f, 1.8f, 1f)),
+            "场景件「CanteenWindow」独立命中体 0.3×1.8×1.0（Frame 保持无碰撞）");
+
+        Node3D? breakfast = GetNodeOrNull<Node3D>("../Campus/ErrandSources/ErrandSource_CanteenWindow");
+        Check(breakfast != null
+              && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - 8f) < 0.01f,
+            $"场景件「CanteenWindow」与早餐取物点净空 " +
+            $"{(breakfast == null ? -1f : window.GlobalPosition.DistanceTo(breakfast.GlobalPosition)):F2}m" +
+            "（8.00m 两窗分工：早餐=取物、三餐=吃饭）");
+
+        // —— 运行栈：真实 GameManager + TimeManager + MoneySystem ——
+        var game = new GameManager { Name = "CanteenGameManager" };
+        var time = new TimeManager { Name = "CanteenTimeManager" };
+        var money = new MoneySystem { Name = "CanteenMoney" };
+        AddChild(time);
+        AddChild(game);
+        AddChild(money);
+        game.StartNewGame();
+        money.DebugSetBalance(100);
+        MealState.LastBreakfastDay = -1;
+        MealState.LastLunchDay = -1;
+        MealState.LastDinnerDay = -1;
+
+        // —— 真实物理射线：站在窗口前（眼高 1.7m、朝 +x）命中独立命中体 ——
+        var probe = new Node3D
+        {
+            Name = "CanteenProbe",
+            Position = new Vector3(9.3f, 1.7f, -49),
+            RotationDegrees = new Vector3(0, -90, 0),
+        };
+        var probeCam = new Camera3D { Name = "ProbeCamera" };
+        probe.AddChild(probeCam);
+        var interaction = new Player.InteractionSystem { Name = "ProbeInteraction", SelfTestDrive = true };
+        probe.AddChild(interaction);
+        AddChild(probe);
+        await WaitP1b(0.25f);
+        Check(interaction.HasTarget && interaction.CurrentTarget == window,
+            "场景件「CanteenWindow」交互射线命中并父链上溯（1.3m，2.5m 内）");
+        Check(_propPrompts.Count > 0 && _propPrompts[^1].Visible
+              && _propPrompts[^1].Text == "[E] 在食堂打饭",
+            "场景件「CanteenWindow」命中发 HUD 提示「[E] 在食堂打饭」");
+
+        // 10:00 上课：非饭点拒绝并说明
+        time.RestoreTime(600);
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 1
+              && _p2wNotices[^1].Message == "食堂这会儿没开饭——饭点（早 / 午 / 晚）才营业。",
+            "场景件「CanteenWindow」三餐时段门控：非饭点拒绝并说明");
+
+        // 12:00 午餐：成功（饭卡扣款 + 排队 8 + 用餐 15 分钟 + 当日菜单结算）
+        time.RestoreTime(720);
+        int balanceBefore = money.Balance;
+        int timeBefore = time.CurrentTime;
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        int lunchPrice = MoneyRules.MealPrice(MealType.Lunch);
+        Check(_p2wNotices.Count == 2
+              && _p2wNotices[^1].Message.Contains("在食堂吃了午饭")
+              && _p2wNotices[^1].Message.Contains("吃饱了，精神好些"),
+            "场景件「CanteenWindow」午饭菜点成功（当日菜单结算通知）");
+        Check(money.Balance == balanceBefore - lunchPrice,
+            $"场景件「CanteenWindow」饭卡扣款午餐价 {lunchPrice} 元（{balanceBefore}→{money.Balance}）");
+        Check(time.CurrentTime
+              == timeBefore + GameConstants.CanteenQueueMinutes + GameConstants.MealEatMinutes,
+            $"场景件「CanteenWindow」排队+用餐耗时 " +
+            $"{GameConstants.CanteenQueueMinutes}+{GameConstants.MealEatMinutes} 分钟");
+
+        // 同日第二次午餐：每餐每日一次拒绝
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 3
+              && _p2wNotices[^1].Message == "这顿饭吃过了，别撑着。",
+            "场景件「CanteenWindow」每餐每日一次门控：同日第二次午餐拒绝");
+
+        // 17:30 自由时段映射晚餐：同一窗口、不同餐次，可再吃
+        time.RestoreTime(1050);
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 4
+              && _p2wNotices[^1].Message.Contains("在食堂吃了晚饭"),
+            "场景件「CanteenWindow」自由时段映射晚餐：同一窗口不同餐次可再吃");
+
+        // —— 清理 ——
+        MealState.LastBreakfastDay = -1;
+        MealState.LastLunchDay = -1;
+        MealState.LastDinnerDay = -1;
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Unsubscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+        probe.QueueFree();
+        game.QueueFree();
+        time.QueueFree();
+        money.QueueFree();
+        _p2wNotices.Clear();
+        _propPrompts.Clear();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "场景件食堂窗口段清理后 GameManager.Instance 置空");
+        Check(MoneySystem.Instance == null, "场景件食堂窗口段清理后 MoneySystem.Instance 置空");
     }
 
     /// <summary>从 origin 向下打 5m 射线，命中体名称为 expected 则通过。</summary>

@@ -494,6 +494,7 @@ public partial class CampusSpike : Node3D
 
         BuildPhoneBooth(group);
         BuildRecreationSpots(group);
+        BuildCanteenWindow(group);
     }
 
     /// <summary>
@@ -605,6 +606,81 @@ public partial class CampusSpike : Node3D
         booth.AddChild(sign);
 
         group.AddChild(booth);
+        BuiltCount++;
+    }
+
+    /// <summary>
+    /// 食堂打饭窗口（AUD-221；源仓 PropBuilder.BuildCanteenDining L805-848 直译）。
+    /// 源仓：组 (35.3,0,30) yaw0，Frame 0.6×1.8×1.6（hasCollider:false）/ Counter
+    /// 0.4×0.12×2（无碰撞）/ 招牌「食堂打饭」@ (−0.3,2.15,0) yaw −90 / 洞口背板 + 两侧衬板 /
+    /// 台面两饭盆（直径0.5×高0.18）+ 一汤桶（直径0.56×高0.36）/ 组件 World.CanteenWindow，
+    /// 提示「在食堂打饭」。
+    /// 提案落位：(11.2,0,-49)（食堂中心锚 Δx=−6.7/Δz=+4；与既有早餐取物点 (11.2,-41)
+    /// 正好 8m，保持源仓「z=30 与 z=22 差 8m」的两窗分工：早餐=取物、三餐=吃饭）。
+    /// 组朝向沿用既有早餐窗同一贴墙口径 yaw0（西墙面 x=11 沿 z 走向；若按提案字面
+    /// 组 yaw −90，窗框会垂直于墙、插入楼体 0.8m 且招牌朝南——朝向 −90 实为招牌朝向）。
+    /// 源仓 Frame 无碰撞，Godot 相机射线交互必需命中体 → 另挂独立 StaticBody3D
+    /// 「WindowBody」（0.3×1.8×1.0，贴西墙面外 0.1m），不并入 Frame。
+    /// </summary>
+    private void BuildCanteenWindow(Node3D group)
+    {
+        var window = new World.CanteenWindow { Name = "CanteenWindow" };
+        window.Position = new Vector3(11.2f, 0, -49);
+        window.SetPromptText("在食堂打饭");
+
+        var frameMat = GeometryKit.Solid("CanteenDiningFrame", new Color(0.42f, 0.45f, 0.5f));
+        var trayMat = GeometryKit.Solid("CanteenDiningTray", new Color(0.72f, 0.7f, 0.64f));
+        var darkMat = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+
+        // 独立命中体：窗框西面外侧 0.1m（x 全局 10.6~10.9），不与楼体碰撞体(x≥11)重叠
+        var body = new StaticBody3D
+        {
+            Name = "WindowBody",
+            Position = new Vector3(-0.45f, 0.9f, 0),
+        };
+        body.AddChild(new CollisionShape3D
+        {
+            Name = "BodyShape",
+            Shape = new BoxShape3D { Size = new Vector3(0.3f, 1.8f, 1f) },
+        });
+        window.AddChild(body);
+
+        // 窗框 / 台面（源仓两件均无碰撞）
+        window.AddChild(GeometryKit.Box("Frame", new Vector3(0.6f, 1.8f, 1.6f),
+            new Vector3(0, 0.9f, 0), frameMat));
+        window.AddChild(GeometryKit.Box("Counter", new Vector3(0.4f, 0.12f, 2f),
+            new Vector3(-0.35f, 0.95f, 0), trayMat));
+
+        // 洞口背板 + 两侧衬板（源仓 M5·V16/V17 同款；均无碰撞）
+        window.AddChild(GeometryKit.Box("SvcWin_Open_B", new Vector3(0.02f, 1.1f, 1.05f),
+            new Vector3(-0.32f, 1.15f, 0), darkMat));
+        window.AddChild(GeometryKit.Box("SvcWin_Jamb_B_L", new Vector3(0.02f, 1.3f, 0.16f),
+            new Vector3(-0.32f, 1.15f, -0.65f), frameMat));
+        window.AddChild(GeometryKit.Box("SvcWin_Jamb_B_R", new Vector3(0.02f, 1.3f, 0.16f),
+            new Vector3(-0.32f, 1.15f, 0.65f), frameMat));
+
+        // 台面三件（源仓 Cylinder 参数序为 直径→高，Godot 为 高→直径，已换算）
+        window.AddChild(GeometryKit.Cylinder("SvcWin_Basin_1", 0.18f, 0.5f,
+            new Vector3(-0.35f, 1.101f, -0.5f), trayMat));
+        window.AddChild(GeometryKit.Cylinder("SvcWin_Basin_2", 0.18f, 0.5f,
+            new Vector3(-0.35f, 1.101f, 0.05f), trayMat));
+        window.AddChild(GeometryKit.Cylinder("SvcWin_SoupBarrel", 0.36f, 0.56f,
+            new Vector3(-0.35f, 1.192f, 0.6f), trayMat));
+
+        // 招牌（无碰撞）：源仓 characterSize 0.2 → 世界字高 0.2m（40×0.005），朝向 −90（朝西/主干道）
+        var sign = new Label3D
+        {
+            Name = "WindowSign",
+            Text = "食堂打饭",
+            Position = new Vector3(-0.3f, 2.15f, 0),
+            RotationDegrees = new Vector3(0, -90, 0),
+            FontSize = 40,
+            PixelSize = 0.005f,
+            Modulate = new Color(0.94f, 0.92f, 0.86f),
+        };
+        window.AddChild(sign);
+
+        group.AddChild(window);
         BuiltCount++;
     }
 
