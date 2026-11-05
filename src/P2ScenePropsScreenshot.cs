@@ -48,12 +48,27 @@ namespace DormitoryNotes.Spike
             await Wait(0.4f);
             SaveShot("phone-booth-closeup.png");
 
+            // 3~6) 活动点 ×4：每处一张（招牌可读 + 立柱/坐标关系）
+            await RenderAt(camera, "rec-basketball.png", new Vector3(23, 2.5f, -28.5f), new Vector3(23, 1.2f, -34));
+            await RenderAt(camera, "rec-running.png", new Vector3(6, 2.5f, -12.5f), new Vector3(6, 1.2f, -18));
+            await RenderAt(camera, "rec-reading.png", new Vector3(-22, 2.5f, -46), new Vector3(-22, 1.2f, -51.5f));
+            await RenderAt(camera, "rec-store.png", new Vector3(9, 2.5f, -67.6f), new Vector3(9, 1.2f, -73.1f));
+
             Node3D? booth = GetTree().Root.FindChild("PhoneBooth", true, false) as Node3D;
             if (booth != null)
                 GD.Print($"SCENE_PROPS_READOUT PhoneBooth pos={booth.GlobalPosition}");
 
             camera.QueueFree();
             GetTree().Quit(0);
+        }
+
+        /// <summary>机位就位 → 等两帧真实渲染 → 存图（同景多张时复用同一相机）。</summary>
+        private async Task RenderAt(Camera3D camera, string fileName, Vector3 from, Vector3 at)
+        {
+            camera.Position = from;
+            camera.LookAt(at);
+            await Wait(0.15f);
+            SaveShot(fileName);
         }
 
         private async Task Wait(float seconds)

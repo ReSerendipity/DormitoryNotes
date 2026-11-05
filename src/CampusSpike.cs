@@ -493,6 +493,72 @@ public partial class CampusSpike : Node3D
         campus.AddChild(group);
 
         BuildPhoneBooth(group);
+        BuildRecreationSpots(group);
+    }
+
+    /// <summary>
+    /// 课外减压活动点 ×4（源仓 PropBuilder.BuildRecreationSpots L877-907）：每处一个
+    /// 招牌 + World.RecreationSpot，Configure(kind, spotId) 的 id 与源仓逐字一致
+    /// （串 id 会让「每处每日一次」记账串台）。源仓只有招牌、无碰撞；Godot 射线交互
+    /// 必需命中体，故每处立一根 0.3×2.0×0.3 的实体立柱。
+    ///
+    /// 提案坐标：篮球 (23,0,-34)（操场锚 +17/+4）/ 跑步 (6,0,-18)（+0/−12）/
+    /// 小卖部 (9,0,-73.1)（宿舍门锚 −7/−5.4，与电话亭 8m 对望）/
+    /// 阅读 (−22,0,−51.5)（spike 无图书馆，换语义到教学楼前步道西端，待用户确认）。
+    /// 注：提案建议立柱 0.3×1.2×0.3，但相机眼高 1.7m 的水平射线会越过 1.2m 顶，
+    /// 交互永远打不中；按功能必需抬到 2.0m（见 docs/scene-wiring-audit.md 注记）。
+    /// </summary>
+    private void BuildRecreationSpots(Node3D group)
+    {
+        var postMat = GeometryKit.Solid("RecSpotPost", new Color(0.32f, 0.28f, 0.22f));
+
+        (string name, RecreationKind kind, string id, string prompt, string sign, Vector3 pos)[] spots =
+        {
+            ("Rec_Basketball", RecreationKind.Basketball, "rec_basketball",
+                "打篮球", "篮球架", new Vector3(23, 0, -34)),
+            ("Rec_Running", RecreationKind.Running, "rec_running",
+                "绕操场跑步", "跑道起点", new Vector3(6, 0, -18)),
+            ("Rec_Reading", RecreationKind.Reading, "rec_reading",
+                "在图书馆门前看书", "图书馆门前石桌", new Vector3(-22, 0, -51.5f)),
+            ("Rec_Store", RecreationKind.Store, "rec_store",
+                "去小卖部买零食", "小卖部窗口", new Vector3(9, 0, -73.1f)),
+        };
+
+        foreach ((string name, RecreationKind kind, string id, string prompt, string sign, Vector3 pos) in spots)
+        {
+            var spot = new World.RecreationSpot { Name = name, Position = pos };
+            spot.Configure(kind, id);
+            spot.SetPromptText(prompt);
+
+            var post = new StaticBody3D { Name = "SpotPost", Position = new Vector3(0, 1f, 0) };
+            post.AddChild(new CollisionShape3D
+            {
+                Name = "PostShape",
+                Shape = new BoxShape3D { Size = new Vector3(0.3f, 2f, 0.3f) },
+            });
+            post.AddChild(new MeshInstance3D
+            {
+                Name = "PostMesh",
+                Mesh = new BoxMesh { Size = new Vector3(0.3f, 2f, 0.3f) },
+                MaterialOverride = postMat,
+            });
+            spot.AddChild(post);
+
+            // 招牌（无碰撞）：源仓 fontSize 1.0 / characterSize 0.14 → 世界字高 0.14m
+            var label = new Label3D
+            {
+                Name = "SpotSign",
+                Text = sign,
+                Position = new Vector3(0, 2.2f, 0.4f),
+                FontSize = 28,
+                PixelSize = 0.005f,
+                Modulate = new Color(0.94f, 0.92f, 0.86f),
+            };
+            spot.AddChild(label);
+
+            group.AddChild(spot);
+            BuiltCount++;
+        }
     }
 
     /// <summary>

@@ -288,7 +288,44 @@ namespace DormitoryNotes.Audit
         {
             Check(RecreationRules.SanityFor(RecreationKind.Basketball) > 0f, "AUD-211",
                 "活动理智增益非零（源仓值钉）");
-            Na("AUD-212", "活动点实例", "spike 场景未摆活动点（系统规则已迁）");
+            // AUD-212 转真判据（场景件摆位批·活动点×4）：源仓 AuditRecreation 的两条语义
+            // （恰好 4 个 RecreationSpot、kind 集合完整不重复）+ id 逐字对齐（串 id 会串
+            // 每日记账）；再补摆位钉/提示/招牌/命中柱。命中柱 0.3×2.0×0.3 见
+            // CampusSpike.BuildRecreationSpots 注记（提案 1.2m 顶低于相机眼高 1.7m）。
+            string[] names = { "Rec_Basketball", "Rec_Running", "Rec_Reading", "Rec_Store" };
+            Vector3[] positions =
+            {
+                new(23, 0, -34), new(6, 0, -18), new(-22, 0, -51.5f), new(9, 0, -73.1f),
+            };
+            string[] ids = { "rec_basketball", "rec_running", "rec_reading", "rec_store" };
+            string[] prompts = { "打篮球", "绕操场跑步", "在图书馆门前看书", "去小卖部买零食" };
+            string[] signs = { "篮球架", "跑道起点", "图书馆门前石桌", "小卖部窗口" };
+
+            bool present = true, kindsOk = true, posOk = true, textOk = true, bodyOk = true;
+            for (int i = 0; i < names.Length; i++)
+            {
+                World.RecreationSpot? spot = FindNodeByName(_spike, names[i]) as World.RecreationSpot;
+                if (spot == null)
+                {
+                    present = false;
+                    continue;
+                }
+                kindsOk &= spot.Kind == (RecreationKind)i && spot.SpotId == ids[i];
+                posOk &= spot.GlobalPosition.DistanceTo(positions[i]) < 0.01f;
+                textOk &= spot.PromptText == prompts[i]
+                          && spot.GetNodeOrNull<Label3D>("SpotSign")?.Text == signs[i];
+                StaticBody3D? post = spot.GetNodeOrNull<StaticBody3D>("SpotPost");
+                CollisionShape3D? shape = post?.GetNodeOrNull<CollisionShape3D>("PostShape");
+                bodyOk &= shape?.Shape is BoxShape3D box
+                          && box.Size.IsEqualApprox(new Vector3(0.3f, 2f, 0.3f));
+            }
+
+            Check(CountByType<World.RecreationSpot>(_spike) == 4 && present, "AUD-212",
+                $"RecreationSpot 恰好 4 个（实={CountByType<World.RecreationSpot>(_spike)}）");
+            Check(kindsOk, "AUD-213", "四件 kind 完整不重复且 spotId 与源仓逐字一致");
+            Check(posOk, "AUD-214", "四件摆位钉（23,-34 / 6,-18 / -22,-51.5 / 9,-73.1）");
+            Check(textOk, "AUD-215", "四件提示文案 + 招牌文字源仓逐字");
+            Check(bodyOk, "AUD-216", "四件射线命中柱 0.3×2.0×0.3（功能必需抬到眼高）");
         }
 
         private void AuditCanteenWindow()
