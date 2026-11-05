@@ -305,7 +305,33 @@ namespace DormitoryNotes.Audit
 
         private void AuditDialoguePanel()
         {
-            Na("AUD-261", "对话面板实例", "spike 无对话 UI 面板（P1e headless 断言已覆盖）");
+            // 原 NA 理由「spike 无对话 UI 面板」已不成立：审计模式与 GUI 共用
+            // MountRuntimeSystems → HudCanvasBuilder.Build 会把 DialoguePanel 建在
+            // PanelsCanvas 下（P1e 第 13 批直译件）。NA→真判据：判实例在树、建造器
+            // 接线齐备、几何钉与默认隐藏，不改 P1e 断言口径。
+            UI.DialoguePanel? panel = FindByType<UI.DialoguePanel>(_spike);
+            Control? host = FindNodeByName(_spike, "DialoguePanel") as Control;
+            Control? box = host?.GetNodeOrNull<Control>("Box");
+            bool childrenOk = false;
+            bool geometryOk = false;
+            if (box != null)
+            {
+                childrenOk = box.GetNodeOrNull<Label>("Speaker") != null
+                             && box.GetNodeOrNull<Label>("Body") != null
+                             && box.GetNodeOrNull<Label>("Hint") != null;
+                for (int i = 0; i < 4; i++)
+                    childrenOk &= box.GetNodeOrNull<RichTextLabel>("Choice_" + i) != null;
+
+                // 源仓 CreateDialoguePanel 几何：Box 1120×270、底缘上 86（HudTheme 底中锚）
+                geometryOk = Mathf.IsEqualApprox(box.AnchorTop, 1f)
+                             && Mathf.IsEqualApprox(box.OffsetBottom, -86f)
+                             && Mathf.IsEqualApprox(box.OffsetRight - box.OffsetLeft, 1120f)
+                             && Mathf.IsEqualApprox(box.OffsetBottom - box.OffsetTop, 270f);
+            }
+            Check(panel != null && host != null && childrenOk, "AUD-261",
+                "对话面板实例在树且建造器接线齐备（宿主+说话人/正文/提示+4 行选项）");
+            Check(geometryOk && box != null && !box.Visible, "AUD-262",
+                "对话框几何钉（1120×270、底上 86）且默认隐藏");
         }
 
         private void AuditDialogueAsset()

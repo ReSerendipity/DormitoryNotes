@@ -68,7 +68,12 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=89 na=16 failures=0 groups=43/43`（2026-11-04 水面批后；此前 83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=91 na=15 failures=0 groups=43/43`（2026-11-05 对话面板 NA→真判据；此前 89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+对话面板批（AUD-261/262）：原 NA 理由「spike 无对话 UI 面板」已不成立——审计模式与 GUI
+共用 `MountRuntimeSystems → HudCanvasBuilder.Build`，`DialoguePanel` 在 `PanelsCanvas` 下真实存在。
+改为真判据：实例在树 + 建造器接线齐备（说话人/正文/提示/4 行选项）、Box 几何钉
+（1120×270、底上 86）且默认隐藏。原判据未被放宽；NA 16→15、PASS 89→91。
 
 水面批（AUD-701~706，源仓 `CampusBuilder.cs:307-417`）：湖心 (-6,-102)、`LakeRadius=13`；水面 r=14/顶 0.35、
 驳岸 r=15.6、16 段石圈、3 汀步/10 散石/6×3 芦苇/3 级台阶全部无碰撞；阻挡盒 22×3×22 与湖心同心；
