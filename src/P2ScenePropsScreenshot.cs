@@ -5,7 +5,8 @@ namespace DormitoryNotes.Spike
 {
     /// <summary>
     /// 场景件摆位批实拍验收：窗口模式真实渲染，一拍一件新摆件（每件至少一张；
-    /// 逐件提交时按落地进度追加机位）。首件＝电话亭（AUD-203）。
+    /// 逐件提交时按落地进度追加机位）。已拍：电话亭（AUD-203）/ 活动点×4（AUD-212）/
+    /// 食堂打饭窗口（AUD-221）。
     /// 触发：`godot --path <repo> -- --p2p-shot`（--p2g-shot/--p2w-shot 同款门控先例）。
     /// 纪律：只读取景，不改几何、不改摆位。
     /// </summary>
@@ -54,9 +55,17 @@ namespace DormitoryNotes.Spike
             await RenderAt(camera, "rec-reading.png", new Vector3(-22, 2.5f, -46), new Vector3(-22, 1.2f, -51.5f));
             await RenderAt(camera, "rec-store.png", new Vector3(9, 2.5f, -67.6f), new Vector3(9, 1.2f, -73.1f));
 
+            // 7) 食堂打饭窗口近景（AUD-221）：招牌 + 台面三件 + 独立命中体贴窗面
+            await RenderAt(camera, "canteen-window.png", new Vector3(8.6f, 2.2f, -46.5f), new Vector3(11.2f, 1.3f, -49));
+            // 8) 两窗分工：同一西墙上的早餐取物点 (z=-41) 与打饭窗 (z=-49)，8m 分离
+            await RenderAt(camera, "canteen-two-windows.png", new Vector3(5.0f, 3.6f, -45.0f), new Vector3(11.2f, 1.3f, -45.0f));
+
             Node3D? booth = GetTree().Root.FindChild("PhoneBooth", true, false) as Node3D;
             if (booth != null)
                 GD.Print($"SCENE_PROPS_READOUT PhoneBooth pos={booth.GlobalPosition}");
+            Node3D? canteen = GetTree().Root.FindChild("CanteenWindow", true, false) as Node3D;
+            if (canteen != null)
+                GD.Print($"SCENE_PROPS_READOUT CanteenWindow pos={canteen.GlobalPosition}");
 
             camera.QueueFree();
             GetTree().Quit(0);

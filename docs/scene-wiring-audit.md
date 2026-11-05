@@ -68,7 +68,16 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=104 na=12 failures=0 groups=43/43`（2026-11-06 场景件摆位批·活动点×4；此前 99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=109 na=11 failures=0 groups=43/43`（2026-11-06 场景件摆位批·食堂打饭窗口；此前 104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+场景件摆位批·食堂打饭窗口（AUD-221~225）：原 NA「spike 用 ErrandItemSource 等价取物点，无 CanteenWindow 实例」
+已不成立——`Campus/SceneProps/CanteenWindow` 按提案落在 (11.2,0,-49)（食堂中心锚 Δx=−6.7/Δz=+4），
+与既有早餐取物点 `ErrandSources/ErrandSource_CanteenWindow` (11.2,-41) 净空 8.00m，保持源仓「早餐=取物、
+三餐=吃饭」两窗分工。组朝向取 yaw0（贴食堂西墙；提案写的 yaw−90 实为招牌朝向，若按字面落到组上，
+窗框会垂直于墙、插入楼体 0.8m 且招牌朝南）。源仓 Frame 无碰撞，Godot 相机射线交互必需命中体，
+故另挂独立 StaticBody3D「WindowBody」1.0×1.8×0.3（全局 x 10.6~10.9，贴窗面外、不与楼体碰撞体 x≥11 重叠），
+Frame/台面/衬板/两饭盆一汤桶/招牌全部按源仓尺寸直译且无碰撞。原判据未被放宽：NA 12→11、PASS 104→109。
+实拍 `reports/scene-props-batch/canteen-window.png` 与 `canteen-two-windows.png`（仓外证据目录）。
 
 场景件摆位批·活动点×4（AUD-212~216）：`Campus/SceneProps/Rec_Basketball|Running|Reading|Store` 按提案落位
 (23,-34)/(6,-18)/(-22,-51.5)/(9,-73.1)；kind 集合完整不重复、spotId 与源仓逐字一致（串 id 会串「每处每日一次」记账）、

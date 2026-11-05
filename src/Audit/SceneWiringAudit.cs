@@ -330,7 +330,33 @@ namespace DormitoryNotes.Audit
 
         private void AuditCanteenWindow()
         {
-            Na("AUD-221", "食堂窗口构件", "spike 用 ErrandItemSource 等价取物点，无 CanteenWindow 实例");
+            // 原 NA 理由「spike 用 ErrandItemSource 等价取物点，无 CanteenWindow 实例」已不成立：
+            // 打饭窗已按提案落位（(11.2,-49)），与早餐取物点 (11.2,-41) 保持源仓 8m 两窗分工。
+            Node3D? node = FindNodeByName(_spike, "CanteenWindow") as Node3D;
+            World.CanteenWindow? window = node as World.CanteenWindow;
+            Check(CountByType<World.CanteenWindow>(_spike) == 1 && window != null, "AUD-221",
+                $"CanteenWindow 恰好 1 个（实={CountByType<World.CanteenWindow>(_spike)}）");
+
+            Check(window != null
+                  && window.GlobalPosition.DistanceTo(new Vector3(11.2f, 0, -49)) < 0.01f
+                  && Mathf.Abs(Mathf.Wrap(window.RotationDegrees.Y, -180f, 180f)) < 0.01f,
+                "AUD-222", "CanteenWindow 摆位钉 (11.2,0,-49) yaw0（贴食堂西墙口径）");
+
+            Label3D? sign = node?.GetNodeOrNull<Label3D>("WindowSign");
+            Check(window?.PromptText == "在食堂打饭" && sign?.Text == "食堂打饭"
+                  && Mathf.Abs(Mathf.Wrap(sign!.RotationDegrees.Y, -180f, 180f) + 90f) < 0.01f,
+                "AUD-223", "提示「在食堂打饭」+ 招牌「食堂打饭」yaw−90（源仓逐字）");
+
+            StaticBody3D? body = node?.GetNodeOrNull<StaticBody3D>("WindowBody");
+            CollisionShape3D? shape = body?.GetNodeOrNull<CollisionShape3D>("BodyShape");
+            Check(shape?.Shape is BoxShape3D box
+                  && box.Size.IsEqualApprox(new Vector3(0.3f, 1.8f, 1f)),
+                "AUD-224", "独立射线命中体 1.0×1.8×0.3（贴窗面外，Frame 保持无碰撞）");
+
+            Node3D? breakfast = FindNodeByName(_spike, "ErrandSource_CanteenWindow") as Node3D;
+            Check(window != null && breakfast != null
+                  && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - 8f) < 0.01f,
+                "AUD-225", "与早餐取物点净空 8.00m（两窗分工，交互半径不重叠）");
         }
 
         private void AuditNamedNpc()
