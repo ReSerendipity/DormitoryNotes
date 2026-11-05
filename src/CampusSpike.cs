@@ -85,6 +85,11 @@ public partial class CampusSpike : Node3D
             // 场景几何复刻批：新构件逐件实拍（--p2g-shot 门控，同款先例）
             AddChild(new P2GeometryScreenshot());
         }
+        else if (P2ScenePropsScreenshot.IsRequested())
+        {
+            // 场景件摆位批：摆件逐件实拍（--p2p-shot 门控，同款先例）
+            AddChild(new P2ScenePropsScreenshot());
+        }
         else if (P3GuiEvidence.IsRequested())
         {
             // 第三轮 GUI 证据链：完整运行栈 + 真实输入路径（--p3-evidence 门控）
@@ -291,6 +296,10 @@ public partial class CampusSpike : Node3D
         // P2 场景接线·取物点块：六处 ErrandItemSource 按 Unity PropBuilder 数据映射落位
         BuildErrandSources(campus);
 
+        // 场景件摆位批（2026-11-05 提案逐件落地）：电话亭 / 活动点×4 / 食堂窗口 / 道具组
+        // （高危三件——玩家床/外部床覆层/盥洗台——依赖宿舍 2F 室内，不在本批）
+        BuildSceneProps(campus);
+
         // 场景几何复刻批（P0 简化构件）：
         // 立面细件 AUD-421 / 墙外环带 AUD-601 / 墙外电线杆 AUD-561 /
         // 广场分层 AUD-611 / 门卫室（源仓 PropBuilder.BuildGateHardware）/ 教学楼前步道
@@ -466,6 +475,70 @@ public partial class CampusSpike : Node3D
         node.AddChild(cap);
 
         group.AddChild(node);
+        BuiltCount++;
+    }
+
+    // ──────────────────────────────────────────────
+    // 场景件摆位批（2026-11-05 提案逐件落地）
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 场景件摆位组。摆位坐标全部来自 reports/scene-props-placement-proposal-2026-11-05.md
+    /// （Unity PropBuilder 源仓数据 + 锚点映射 + 楼宽夹紧），本批只做「摆进场景 +
+    /// 挂到运行栈 + 触发体接线」，不引资源、不改美术数值。
+    /// </summary>
+    private void BuildSceneProps(Node3D campus)
+    {
+        var group = new Node3D { Name = "SceneProps" };
+        campus.AddChild(group);
+
+        BuildPhoneBooth(group);
+    }
+
+    /// <summary>
+    /// 公共电话（AUD-203；源仓 PropBuilder.BuildPhone 直译）。
+    /// 源仓：组 (3,0,37.6) yaw0，Shell 0.9×2.2×0.9 @ 局部 (0,1.1,0)（唯一碰撞体），
+    /// 招牌「公共电话」@ (0,2.5,0.46)，组件 World.PhoneBooth，提示「给家里打个电话」。
+    /// 提案落位：宿舍门锚 (16,-78.5) 的局部系 Δx=+1、Δz=−5.4（门前 5.4m、东偏 1m）
+    /// → (17,0,-73.1)，在广场水磨石内盘（装饰层无碰撞），距包裹柱 (20,-73.5) 3.0m
+    /// （>交互半径 2.5m）。
+    /// </summary>
+    private void BuildPhoneBooth(Node3D group)
+    {
+        var booth = new World.PhoneBooth { Name = "PhoneBooth" };
+        booth.Position = new Vector3(17, 0, -73.1f);
+        booth.SetPromptText("给家里打个电话");
+
+        var shellMat = GeometryKit.Solid("PhoneBoothShell", new Color(0.3f, 0.42f, 0.38f));
+        var shell = new StaticBody3D { Name = "Shell" }; // 壳体即碰撞体（源仓唯一碰撞）
+        shell.Position = new Vector3(0, 1.1f, 0);
+        shell.AddChild(new CollisionShape3D
+        {
+            Name = "ShellCollider",
+            Shape = new BoxShape3D { Size = new Vector3(0.9f, 2.2f, 0.9f) },
+        });
+        shell.AddChild(new MeshInstance3D
+        {
+            Name = "ShellMesh",
+            Mesh = new BoxMesh { Size = new Vector3(0.9f, 2.2f, 0.9f) },
+            MaterialOverride = shellMat,
+        });
+        booth.AddChild(shell);
+
+        // 招牌（无碰撞）：源仓 fontSize 1.0 / characterSize 0.16 → 世界字高 0.16m
+        // （FontSize×PixelSize=32×0.005），4 字总宽 0.64m < 亭宽 0.9m
+        var sign = new Label3D
+        {
+            Name = "PhoneSign",
+            Text = "公共电话",
+            Position = new Vector3(0, 2.5f, 0.46f),
+            FontSize = 32,
+            PixelSize = 0.005f,
+            Modulate = new Color(0.94f, 0.92f, 0.86f),
+        };
+        booth.AddChild(sign);
+
+        group.AddChild(booth);
         BuiltCount++;
     }
 

@@ -66,6 +66,7 @@ public partial class P1aSelfTest : Node
         await TestP2ErrandWiring();
         await TestP2SocialWiring();
         await TestP2ItemSources();
+        await TestScenePropsPhoneBooth();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -3051,6 +3052,11 @@ public partial class P1aSelfTest : Node
     private void HandleP2wNotices(Core.Events.NoticeEvent e) => _p2wNotices.Add(e);
     private void HandleP2wChoiceOffers(Core.Events.DialogueChoiceOfferEvent e) => _p2wChoiceOffers.Add(e);
 
+    // ── 场景件摆位批：交互提示捕获（电话亭段用；后续件沿用同一列表）──
+    private readonly List<Core.Events.InteractionPromptChangedEvent> _propPrompts = new();
+
+    private void HandlePropPrompts(Core.Events.InteractionPromptChangedEvent e) => _propPrompts.Add(e);
+
     private void ClearP2wErrandCaptures()
     {
         _p2wQuestStarted.Clear();
@@ -3402,6 +3408,104 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null && Core.ErrandManager.Instance == null
               && Player.InventorySystem.Instance == null && Core.ItemCarrier.Current == null,
             "P2 取物点段清理后各 Instance 置空/ItemCarrier 摘除");
+    }
+
+    /// <summary>
+    /// 场景件摆位批（AUD-203 电话亭）：场景实例端到端对账——节点/坐标/朝向/提示/
+    /// 命中体走真实场景节点；「可触发」用真实物理射线（InteractionSystem 的同一
+    /// IntersectRay 口径）命中壳体并沿父链上溯到 PhoneBooth，E 沿直驱触发 Interact；
+    /// 每日一次的拒绝语义在真实 GameManager/事件总线上验两次调用。
+    /// 注：headless 无 GUI 物理帧外的输入分发，故走 InteractionSystem 的 SelfTestDrive
+    /// 直驱口（与 P1b 交互段同一口径），射线与父链命中仍是引擎真实物理查询。
+    /// </summary>
+    private async Task TestScenePropsPhoneBooth()
+    {
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        _propPrompts.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Subscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+
+        var booth = GetNodeOrNull<World.PhoneBooth>("../Campus/SceneProps/PhoneBooth");
+        Check(booth != null, "场景件「PhoneBooth」节点在树（Campus/SceneProps）");
+        if (booth == null)
+        {
+            EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+            EventBus.Unsubscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+            return;
+        }
+
+        Check(booth.GlobalPosition.DistanceTo(new Vector3(17, 0, -73.1f)) < 0.01f,
+            "场景件「PhoneBooth」落位提案坐标 (17,0,-73.1)（宿舍门锚 Δx=+1/Δz=−5.4）");
+        Check(Mathf.Abs(Mathf.Wrap(booth.RotationDegrees.Y, -180f, 180f)) < 0.01f,
+            "场景件「PhoneBooth」朝向 yaw0（源仓组 yaw0）");
+        Check(booth.PromptText == "给家里打个电话",
+            "场景件「PhoneBooth」提示「给家里打个电话」（源仓逐字）");
+
+        StaticBody3D? shell = booth.GetNodeOrNull<StaticBody3D>("Shell");
+        CollisionShape3D? shape = shell?.GetNodeOrNull<CollisionShape3D>("ShellCollider");
+        Check(shape?.Shape is BoxShape3D box
+              && box.Size.IsEqualApprox(new Vector3(0.9f, 2.2f, 0.9f)),
+            "场景件「PhoneBooth」壳体碰撞 0.9×2.2×0.9（射线命中体）");
+        Check(booth.GetNodeOrNull<Label3D>("PhoneSign")?.Text == "公共电话",
+            "场景件「PhoneBooth」招牌「公共电话」");
+
+        // 提案唯一冲突点实测：包裹柱 (20,-73.5) 与亭心 3.0m > 交互半径 2.5m
+        Node3D? parcel = GetNodeOrNull<Node3D>("../Campus/T5bErrandSources/HelpSource_MailParcel");
+        Check(parcel != null
+              && parcel.GlobalPosition.DistanceTo(booth.GlobalPosition) > 2.5f,
+            $"场景件「PhoneBooth」与包裹柱净空 {parcel?.GlobalPosition.DistanceTo(booth.GlobalPosition):F2}m > 2.5m");
+
+        // —— 运行栈前提：GameManager Playing（InteractionSystem 帧驱动门控）——
+        var game = new GameManager { Name = "PropGameManager" };
+        AddChild(game);
+        game.StartNewGame();
+        World.PhoneBooth.LastCallDay = -1; // 静态日判重复位（测试确定性）
+
+        // —— 真实物理射线：站在亭前（眼高 1.7m、朝 -z），2.5m 内命中壳体 ——
+        var probe = new Node3D { Name = "PropProbe", Position = new Vector3(17, 1.7f, -71.5f) };
+        var probeCam = new Camera3D { Name = "ProbeCamera" };
+        probe.AddChild(probeCam);
+        var interaction = new Player.InteractionSystem { Name = "ProbeInteraction", SelfTestDrive = true };
+        probe.AddChild(interaction);
+        AddChild(probe);
+        await WaitP1b(0.25f);
+        Check(interaction.HasTarget && interaction.CurrentTarget == booth,
+            "场景件「PhoneBooth」交互射线命中并父链上溯（1.15m，2.5m 内）");
+        Check(_propPrompts.Count > 0 && _propPrompts[^1].Visible
+              && _propPrompts[^1].Text == "[E] 给家里打个电话",
+            "场景件「PhoneBooth」命中发 HUD 提示「[E] 给家里打个电话」");
+
+        // 第一次 E 沿：真实 Interact → 平常关心档（无考试历史）理智 +1
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(World.PhoneBooth.LastCallDay == game.CurrentDay,
+            "场景件「PhoneBooth」首次拨打记当日");
+        Check(_p2wNotices.Count == 1
+              && _p2wNotices[^1].Message.Contains("理智 +")
+              && _p2wNotices[^1].Message.Contains("刚开学没多久"),
+            "场景件「PhoneBooth」无考试历史走平常关心档（理智 +1 通知）");
+
+        // 同日第二次：拒绝并说明（不 SetEnabled(false)，提示仍可交互）
+        interaction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
+        Check(_p2wNotices.Count == 2
+              && _p2wNotices[^1].Message == "今天已经给家里打过了，妈说长途贵。",
+            "场景件「PhoneBooth」每日一次门控：同日第二次拒绝并说明");
+        Check(World.PhoneBooth.LastCallDay == game.CurrentDay,
+            "场景件「PhoneBooth」拒绝后当日记账不变");
+
+        // —— 清理 ——
+        World.PhoneBooth.LastCallDay = -1;
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.Unsubscribe<Core.Events.InteractionPromptChangedEvent>(HandlePropPrompts);
+        probe.QueueFree();
+        game.QueueFree();
+        _p2wNotices.Clear();
+        _propPrompts.Clear();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null,
+            "场景件电话亭段清理后 GameManager.Instance 置空");
     }
 
     /// <summary>

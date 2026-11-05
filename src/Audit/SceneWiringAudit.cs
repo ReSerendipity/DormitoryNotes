@@ -260,7 +260,28 @@ namespace DormitoryNotes.Audit
                 "电话三档结算数值非零（源仓值钉）");
             Check(PhoneRules.AlreadyCalled(3, 3) && !PhoneRules.AlreadyCalled(2, 3), "AUD-202",
                 "同日重复拨打拦截");
-            Na("AUD-203", "电话亭实例", "spike 场景未摆电话亭（系统规则已迁）");
+
+            // AUD-203 转真判据（场景件摆位批·电话亭）：源仓 AuditPhone 的两条语义
+            // （PhoneBooth 恰好 1 个 + 提示文案已设）落到场景实例上；另按提案补摆位钉、
+            // 射线命中体尺寸与招牌文字，判据只增不放宽。
+            World.PhoneBooth? booth = FindByType<World.PhoneBooth>(_spike);
+            Check(CountByType<World.PhoneBooth>(_spike) == 1 && booth != null, "AUD-203",
+                "PhoneBooth 恰好 1 个");
+            if (booth != null)
+            {
+                Check(!string.IsNullOrEmpty(booth.PromptText), "AUD-204",
+                    "公共电话提示文案已设");
+                Check(booth.GlobalPosition.DistanceTo(new Vector3(17, 0, -73.1f)) < 0.01f
+                      && Mathf.Abs(Mathf.Wrap(booth.RotationDegrees.Y, -180f, 180f)) < 0.01f,
+                    "AUD-205", "电话亭摆位钉 (17,0,-73.1) yaw0（提案锚点映射）");
+                StaticBody3D? shell = booth.GetNodeOrNull<StaticBody3D>("Shell");
+                CollisionShape3D? shape = shell?.GetNodeOrNull<CollisionShape3D>("ShellCollider");
+                Check(shape?.Shape is BoxShape3D box
+                      && box.Size.IsEqualApprox(new Vector3(0.9f, 2.2f, 0.9f)),
+                    "AUD-206", "电话亭壳体碰撞 0.9×2.2×0.9（交互射线命中体）");
+                Check(booth.GetNodeOrNull<Label3D>("PhoneSign")?.Text == "公共电话", "AUD-207",
+                    "电话亭招牌「公共电话」");
+            }
         }
 
         private void AuditRecreation()
