@@ -531,7 +531,28 @@ namespace DormitoryNotes.Audit
 
         private void AuditItemIcons()
         {
-            Na("AUD-471", "物品图标集", "未引图标资源（候拍板）；物品以文字名呈现");
+            // 原 NA 理由「未引图标资源（候拍板）」已不成立：D8-a 走 Unity ItemIcons.cs
+            // 同款程序化路线（纯代码、零资源），12 件目录物品在库内均挂上 ImageTexture。
+            int painted = 0, withIcon = 0;
+            foreach (Core.Data.ItemData item in _spike.Library.ItemCatalog.Items)
+            {
+                if (item == null || string.IsNullOrEmpty(item.ItemId))
+                    continue;
+                if (UI.ItemIconFactory.HasPainter(item.ItemId))
+                {
+                    painted++;
+                    if (item.Icon != null)
+                        withIcon++;
+                }
+            }
+            Check(painted == 12 && withIcon == 12, "AUD-471",
+                $"物品图标程序化集 12 件全部挂图（画笔={painted} 有图={withIcon}）");
+            Check(UI.ItemIconFactory.Get("battery") != null
+                  && UI.ItemIconFactory.Get("battery")!.GetWidth() == UI.ItemIconFactory.Size
+                  && UI.ItemIconFactory.Get("battery")!.GetHeight() == UI.ItemIconFactory.Size,
+                "AUD-472", "图标纹理 64×64（源仓 Size 钉）");
+            Check(UI.ItemIconFactory.Get("__no_such_item__") == null, "AUD-473",
+                "未知 id 无画笔返回 null（面板首字回退路径保留）");
         }
 
         private void AuditMainMenuLayout()

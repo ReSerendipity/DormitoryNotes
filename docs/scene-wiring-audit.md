@@ -68,7 +68,11 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=91 na=15 failures=0 groups=43/43`（2026-11-05 对话面板 NA→真判据；此前 89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=94 na=14 failures=0 groups=43/43`（2026-11-05 物品图标批；此前 91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+物品图标批（D8-a，AUD-471/472/473）：原 NA「未引图标资源」改为 Unity `ItemIcons.cs` 同款
+程序化路线——12 件目录物品在库内挂 64×64 `ImageTexture`（纯代码、零资源、不落盘）；
+另判「未知 id 无画笔返回 null」锁定面板首字回退路径。原判据未被放宽：NA 15→14、PASS 91→94。
 
 对话面板批（AUD-261/262）：原 NA 理由「spike 无对话 UI 面板」已不成立——审计模式与 GUI
 共用 `MountRuntimeSystems → HudCanvasBuilder.Build`，`DialoguePanel` 在 `PanelsCanvas` 下真实存在。
