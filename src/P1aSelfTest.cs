@@ -2339,6 +2339,8 @@ public partial class P1aSelfTest : Node
         Check(!settingsBox.Visible && !settings.IsOpen, "P1e 设置面板默认隐藏");
         settings.Open();
         Check(settingsBox.Visible && settings.IsOpen, "P1e 设置面板打开");
+        Check(GetNode<ColorRect>("PanelsCanvas/SettingsPanel/Box/Background").Color.A == 1f,
+            "P1e 设置面板底板不透明（模态遮住下层暂停文字，试玩缺陷 5）");
         Check(GetNode<Label>("PanelsCanvas/SettingsPanel/Box/VolumeLabel").Text == "音量调节：后续版本"
               && GetNode<Label>("PanelsCanvas/SettingsPanel/Box/QualityLabel").Text == "画质档：后续版本",
             "P1e 灰置文案与判据同源");
@@ -2404,6 +2406,8 @@ public partial class P1aSelfTest : Node
 
         var saveBox = GetNode<Control>("PanelsCanvas/SavePanel/Box");
         Check(!saveBox.Visible, "P1e 存读面板默认隐藏");
+        Check(GetNode<ColorRect>("PanelsCanvas/SavePanel/Box/Background").Color.A == 1f,
+            "P1e 存读档面板底板不透明（模态遮住下层暂停文字，试玩缺陷 5）");
         var saveSys = new SaveSystem { Name = "P1eHudSaveSystem" };
         AddChild(saveSys); // SavePanel.Refresh 按 SaveSystem.Instance 判定存入口可用性
         savePanel.Open(allowSave: false);
