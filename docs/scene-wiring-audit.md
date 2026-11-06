@@ -68,12 +68,42 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=149 na=6 failures=0 groups=43/43`（2026-11-06 阶段 7 AUD-541 判据改写；
-此前 148/7（阶段 6 AUD-582 文案修正）、148/7（宿舍 2F 室内批·阶段 3 修正（八条定案落地））、
+当前基线：`checks=150 na=6 failures=0 groups=43/43`（2026-11-06 阶段 8 AUD-401 拆分转真；
+此前 149/6（阶段 7 AUD-541 判据改写）、148/7（阶段 6 AUD-582 文案修正）、
+148/7（宿舍 2F 室内批·阶段 3 修正（八条定案落地））、
 142/7（阶段 5 AUD-501 文案修正）、142/7（阶段 4 走廊语义区与走廊灯）、135/8（阶段 3 水房与盥洗台）、
 130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、
 104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、
 83/16（屋顶薄板批后）、82/16、54/20）。
+
+阶段 8（AUD-401 拆分：程序化 11 张转真 / CC0 6 张保持 NA）：源仓 `Editor/SurfaceTextures.cs`
+把表面贴图分两账——11 张程序化 Def（固定种子、512×512、`MetresPerTile`）与 6 张 CC0 外链
+（Tiles038/Asphalt009/Concrete030/Bark004/brown_mud_03/PaintedMetal003）。原 spike NA
+「纯色材质、无纹理资产」只对后者成立，故拆分：
+
+- **AUD-401（转真，程序化 11 张）**：新增 `src/SurfaceTextures.cs`，11 个 Def 与源仓同序同名
+  （Terrazzo/Plaster/GreenPaint/Cement/Wood/IronPaint/Water/Grass/Asphalt/WindowGlass/Dirt），
+  画法（Fbm/回绕 splat/固定种子）直迁；**运行期生成 `ImageTexture`（512²）并缓存，不落盘、
+  不进 res://、零外部资源**——仓库零 png 的惯例不破，也无需拍板落盘问题。`GeometryKit.Textured`
+  把贴图挂进共享材质（`AlbedoColor` 取白、tint≈1；`Uv1Scale` 按材质换算平铺次数）。
+  11 个挂点：Ground←Grass、MainRoad←Asphalt、PlazaTerrazzo←Terrazzo、DormWall2F←Plaster、
+  PathCement←Cement、CabWood←Wood、LampPost←IronPaint、LakeWater←Water、OutsideDirt←Dirt、
+  DoorDark←WindowGlass（1×1，整扇铺一层竖向渐变）、DormRail←GreenPaint。
+  判据逐项判真：11 张已生成且 512²、非纯色（抽样逐点比对）、11/11 材质的 `AlbedoTexture`
+  与缓存纹理引用相等且 `Uv1Scale` 有效、且每个材质至少被 Campus 内一个 `MeshInstance3D` 使用。
+  **负向探针实测**：把 `LampPost` 退回 `GeometryKit.Solid(...)` 后，审计立即
+  `SCENE_AUDIT_FAIL AUD-401 …（生成 10/11，覆盖 10/11，未生成 1 张：T_IronPaint）`、`failures=1`；
+  纯色占位贴图同样会因 `IsNonFlat` 为假判红。
+- **AUD-402（保持 NA，CC0 6 张）**：文案写明「需下载 6 张 CC0 贴图（ambientCG
+  Tiles038/Asphalt009/Concrete030/Bark004/PaintedMetal003、Poly Haven brown_mud_03），
+  待网络条件允许；本轮不引资源」，不假装通过。
+
+**UV 口径**：Godot 基元 UV 是每面 0..1，本轮用材质级 `Uv1Scale`（逐材质，不是源仓的米制烘焙
+逐网格 UV）；米制 BoxUV 族仍列为 P1 非目标，未借道逐实例材质克隆（AUD-541 保持通过）。
+
+**零退化**：贴图只改材质参数、不新增节点，`WGlow` 计数仍 4（AUD-411/412 原判据有效，无失效）；
+AUD-541 应合批集合仍 830 件、违规 0；走点 5/5、101.3m、on_floor=True；`P1A_PASS checks=891`；
+`dotnet test` 524 全绿。NA：401 转 PASS、新增 402 NA，总数 7→6 未增。
 
 阶段 7（AUD-541 判据改写为 Godot 等价口径；NA 7→6）：Unity 原判据是
 `SceneSetupTool.ShouldBeStaticBatched` 双向零违规（`missed==0 && mislabeled==0`），
