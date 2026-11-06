@@ -70,6 +70,7 @@ public partial class P1aSelfTest : Node
         await TestScenePropsRecreationSpots();
         await TestScenePropsCanteenWindow();
         await TestScenePropsOutdoorProps();
+        await TestDormStairsTo2F();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -3845,6 +3846,106 @@ public partial class P1aSelfTest : Node
         foreach (Node child in root.GetChildren())
             count += CountInteractables(child);
         return count;
+    }
+
+    /// <summary>统计子树内名字以 prefix 开头的节点数（结构件计数对账用）。</summary>
+    private static int CountByPrefix(Node? root, string prefix)
+    {
+        if (root == null)
+            return 0;
+        int count = root.Name.ToString().StartsWith(prefix, System.StringComparison.Ordinal) ? 1 : 0;
+        foreach (Node child in root.GetChildren())
+            count += CountByPrefix(child, prefix);
+        return count;
+    }
+
+    /// <summary>
+    /// 宿舍 2F 批次·阶段 1（楼体与通行）：不是断言节点存在，而是用真实
+    /// `CharacterBody3D` + `MoveAndSlide` 在物理帧里从 1F 门厅走到 2F 走廊。
+    /// 路径：门厅 (8.0,0.9,-80.8) → 隔墙门洞 (8.0,-83.3) → 前室东行上 11 级楼梯
+    /// → 2F 走廊 (20.5,-83.0)。楼梯碰撞是与踏步鼻线重合的 41.6° 斜面（默认 FloorMaxAngle 45°）。
+    /// </summary>
+    private async Task TestDormStairsTo2F()
+    {
+        Node3D? slabE = GetNodeOrNull<Node3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_E_Body");
+        Node3D? ramp = GetNodeOrNull<Node3D>("../Campus/Dorm2F_Interior/Dorm2F_Stair/Dorm2F_StairRamp");
+        Check(slabE != null && ramp != null,
+            "宿舍 2F 阶段 1：2F 楼板与楼梯斜面碰撞体在树");
+
+        int steps = CountByPrefix(GetNodeOrNull<Node3D>("../Campus/Dorm2F_Interior/Dorm2F_Stair"), "Step_");
+        Check(steps == 11, $"宿舍 2F 阶段 1：直跑楼梯 11 级可见踏步（第 12 级＝楼板边缘，实={steps}）");
+
+        var walker = new StairWalker
+        {
+            Name = "Dorm2F_Walker",
+            Position = new Vector3(8.0f, 0.9f, -80.8f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(8.0f, 0, -83.3f),   // 穿过 1F 隔墙 1.2×2.4 门洞进前室
+                new Vector3(12.9f, 0, -83.3f),  // 沿 +x 上 11 级楼梯到 2F 板面
+                new Vector3(14.5f, 0, -83.0f),  // 2F 走廊起段
+                new Vector3(20.5f, 0, -83.0f),  // 走廊东行（203 门前）
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "DormWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        Vector3 start = walker.GlobalPosition;
+
+        for (int i = 0; i < 48 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+
+        Vector3 end = walker.GlobalPosition;
+        GD.Print($"DORM2F_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
+                 $"end=({end.X:F2},{end.Y:F2},{end.Z:F2}) max_y={walker.MaxY:F2} " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+
+        Check(!walker.Fell, "宿舍 2F 阶段 1：通行过程未掉落（全程 y>=-2）");
+        Check(walker.Index >= walker.Waypoints.Length,
+            $"宿舍 2F 阶段 1：真实物理帧走完 4 段路径（实到 {walker.Index}/4）");
+        Check(walker.MaxY > 3.5f,
+            $"宿舍 2F 阶段 1：确实走上 2F（最高脚底≈{walker.MaxY:F2}m，2F 板面 y=3.0）");
+        Check(Mathf.Abs(end.X - 20.5f) < 0.45f && Mathf.Abs(end.Z + 83f) < 0.45f
+              && Mathf.Abs(end.Y - 3.85f) < 0.3f,
+            $"宿舍 2F 阶段 1：终点落在 2F 走廊 (20.5,-83.0)，实测 ({end.X:F2},{end.Y:F2},{end.Z:F2})");
+
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+    }
+
+    /// <summary>物理帧驱动的最小行走体（真实 CharacterBody3D + MoveAndSlide，非坐标插值）。</summary>
+    private sealed partial class StairWalker : CharacterBody3D
+    {
+        public Vector3[] Waypoints = System.Array.Empty<Vector3>();
+        public int Index;
+        public float Speed = 2.0f;
+        public float MaxY;
+        public bool Fell;
+
+        public override void _PhysicsProcess(double delta)
+        {
+            MaxY = Mathf.Max(MaxY, GlobalPosition.Y);
+            if (GlobalPosition.Y < -2f)
+                Fell = true;
+            if (Index >= Waypoints.Length)
+            {
+                Velocity = Vector3.Zero;
+                MoveAndSlide();
+                return;
+            }
+
+            Vector3 target = Waypoints[Index];
+            Vector3 flat = new(target.X - GlobalPosition.X, 0, target.Z - GlobalPosition.Z);
+            if (flat.Length() < 0.3f)
+                Index++;
+            Vector3 dir = flat.Length() > 0.001f ? flat.Normalized() : Vector3.Zero;
+            Velocity = dir * Speed + new Vector3(0, Velocity.Y - 9.8f * (float)delta, 0);
+            MoveAndSlide();
+        }
     }
 
     /// <summary>
