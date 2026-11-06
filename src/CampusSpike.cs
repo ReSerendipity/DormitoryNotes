@@ -1007,13 +1007,16 @@ public partial class CampusSpike : Node3D
         fog.ProcessMaterial = process;
 
         // 粒子外观：unshaded 半透明白色 billboard 面（GPUFog Textureless shader 的
-        // Godot 承载——alpha=0.38 取自源材质 _Float0；噪声/软粒子候资产批）
+        // Godot 承载——alpha=0.38 取自源材质 _Float0）。复测缺陷 2：纯白 QuadMesh 在白天
+        // 读成硬边灰白方块（甚至悬空块），此处补一张 64² 程序化径向 alpha sprite，把
+        // 方块收成柔边雾团；仍是零外部资源（运行期 ImageTexture，不落盘）。
         var quad = new QuadMesh { Size = new Vector2(1f, 1f) };
         var surfMat = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             AlbedoColor = new Color(1f, 1f, 1f, 0.38f),
+            AlbedoTexture = FogSprite(),
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
         };
         quad.Material = surfMat;
@@ -1021,6 +1024,36 @@ public partial class CampusSpike : Node3D
 
         campus.AddChild(fog);
         BuiltCount++;
+    }
+
+    /// <summary>雾 sprite 的单例缓存（64² RGBA，中心 alpha 1 → 边缘 0）。</summary>
+    private static ImageTexture? _fogSprite;
+
+    /// <summary>
+    /// 程序化径向软边 sprite（零资源文件，与 SurfaceTextures 同一「运行期生成」路线，
+    /// 但独立于 AUD-401 的 11 张贴图目录，不改该判据）。源仓 GPUFog 的噪声/软粒子在
+    /// Godot 无对应项，用软 alpha 边承载观感，避免再出现硬边灰白方块。
+    /// </summary>
+    private static ImageTexture FogSprite()
+    {
+        if (_fogSprite != null)
+            return _fogSprite;
+
+        const int n = 64;
+        var image = Image.CreateEmpty(n, n, false, Image.Format.Rgba8);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float dx = (x + 0.5f) / n * 2f - 1f;
+            float dy = (y + 0.5f) / n * 2f - 1f;
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            float a = Mathf.Clamp(1f - d, 0f, 1f);
+            a *= a; // 二次缓出：边缘更软，中心仍保持源仓 0.38 的可见度
+            image.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+        }
+
+        _fogSprite = ImageTexture.CreateFromImage(image);
+        return _fogSprite;
     }
 
     /// <summary>
