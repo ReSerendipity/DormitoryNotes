@@ -68,7 +68,17 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=109 na=11 failures=0 groups=43/43`（2026-11-06 场景件摆位批·食堂打饭窗口；此前 104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=115 na=11 failures=0 groups=43/43`（2026-11-06 场景件摆位批·室外道具组；此前 109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+场景件摆位批·室外道具组（AUD-522~527）：`Campus/SceneProps` 下新增长椅 6（`Bench_0..5`）、
+垃圾桶 5（`TrashCan_0..4`）、旗杆 1（`Flagpole`），全部按 PropBuilder L414-533 的件数/尺寸直译；
+每张椅/每只桶/旗杆各只有 1 个碰撞体（`SeatBody`/`TrashBody`/`FlagPoleBody`），其余件零碰撞。
+**唯一落位偏离**：长椅 #3 按提案 `(-10,0,-46)` 实测压住 `(0,-30)→(-14,-52)` 走点连线，
+`walked` 从 101.2m 涨到 339.6m（5→3 个走点）；西移 2m 到 `(-12,0,-46)` 后恢复 5/5、101.3m。
+AUD-521 的源仓语义是**室内细节件**（楼梯扶手/踢脚线/被褥/床头柜/门套/水房墙裙），本件保持 NA 并在
+文案里写明依赖 2F 批次，不拿室外道具冒充；新增 AUD-522~527 六条真判据（件数/首件落位/旗杆尺寸/碰撞体数），
+既有判据一条未放宽。NA 11→11、PASS 109→115、built 832→844。实拍 `reports/scene-props-batch/props-bench-lakeside.png`、
+`props-bench-path.png`、`props-flagpole.png`（仓外证据目录）。
 
 场景件摆位批·食堂打饭窗口（AUD-221~225）：原 NA「spike 用 ErrandItemSource 等价取物点，无 CanteenWindow 实例」
 已不成立——`Campus/SceneProps/CanteenWindow` 按提案落在 (11.2,0,-49)（食堂中心锚 Δx=−6.7/Δz=+4），

@@ -69,6 +69,7 @@ public partial class P1aSelfTest : Node
         await TestScenePropsPhoneBooth();
         await TestScenePropsRecreationSpots();
         await TestScenePropsCanteenWindow();
+        await TestScenePropsOutdoorProps();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -3761,6 +3762,89 @@ public partial class P1aSelfTest : Node
             return false;
         var collider = hit["collider"].As<GodotObject>() as Node;
         return collider?.Name == expected;
+    }
+
+    /// <summary>
+    /// 场景件摆位批·室外道具组（长椅 6 / 垃圾桶 5 / 旗杆 1）：纯摆件、无交互脚本，
+    /// 故「可触发」不适用——改为真实物理射线验证唯一碰撞体（坐面/桶身/杆体）确实
+    /// 可被引擎查询命中；摆位逐件对账提案坐标与朝向（长椅 #3 按走点冲突西移 2m 至
+    /// `(-12,0,-46)`，其余按提案原样）。源仓 AUD-521 的语义是室内细节件
+    /// （见 SceneWiringAudit.AuditProps 注记），本段不冒充它。
+    /// </summary>
+    private async Task TestScenePropsOutdoorProps()
+    {
+        (Vector3 pos, float yaw)[] benches =
+        {
+            (new Vector3(-6, 0, -86), 180f), (new Vector3(2, 0, -86), 180f),
+            (new Vector3(-12, 0, -46), 90f), (new Vector3(5, 0, -20), 270f),
+            (new Vector3(12, 0, -70), 90f), (new Vector3(8, 0, -36), 90f),
+        };
+        Vector3[] cans =
+        {
+            new(3.5f, 0, -2), new(-3.5f, 0, -2), new(12.5f, 0, -72),
+            new(4.5f, 0, -46), new(-24, 0, -50),
+        };
+
+        bool benchesOk = true, cansOk = true;
+        for (int i = 0; i < benches.Length; i++)
+        {
+            Node3D? bench = GetNodeOrNull<Node3D>($"../Campus/SceneProps/Bench_{i}");
+            if (bench == null
+                || bench.GlobalPosition.DistanceTo(benches[i].pos) > 0.01f
+                || Mathf.Abs(Mathf.Wrap(bench.RotationDegrees.Y - benches[i].yaw, -180f, 180f)) > 0.01f)
+                benchesOk = false;
+        }
+        for (int i = 0; i < cans.Length; i++)
+        {
+            Node3D? can = GetNodeOrNull<Node3D>($"../Campus/SceneProps/TrashCan_{i}");
+            if (can == null || can.GlobalPosition.DistanceTo(cans[i]) > 0.01f)
+                cansOk = false;
+        }
+        Check(benchesOk, "场景件长椅 ×6 逐张落位/朝向与提案一致（#3 西移 2m 避走点）");
+        Check(cansOk, "场景件垃圾桶 ×5 逐只落位与提案一致");
+
+        Node3D? flagpole = GetNodeOrNull<Node3D>("../Campus/SceneProps/Flagpole");
+        CylinderMesh? poleMesh = flagpole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
+        Check(flagpole != null
+              && flagpole.GlobalPosition.DistanceTo(new Vector3(-13, 0, -24)) < 0.01f
+              && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
+            "场景件旗杆落位 (-13,0,-24)，杆 r0.16×h11");
+
+        // 真实物理射线（引擎 DirectSpaceState；纯摆件无交互脚本，验碰撞体在物理空间可命中）
+        await WaitP1b(0.1f);
+        PhysicsDirectSpaceState3D space = GetViewport().World3D.DirectSpaceState;
+        Check(HitsBody(space, new Vector3(-6, 3, -86), "SeatBody"),
+            "场景件长椅坐面碰撞体可被射线命中（站立面）");
+        Check(HitsBody(space, new Vector3(12.5f, 3, -72), "TrashBody"),
+            "场景件垃圾桶身碰撞体可被射线命中");
+        Check(HitsBody(space, new Vector3(-13, 12.5f, -24), "FlagPoleBody"),
+            "场景件旗杆碰撞体可被射线命中（杆顶 y11 起算，非从杆内起射）");
+
+        // 纯摆件零交互语义：12 个摆件子树里不得挂 InteractableObject（否则会抢焦点）
+        string[] propNames =
+        {
+            "Bench_0", "Bench_1", "Bench_2", "Bench_3", "Bench_4", "Bench_5",
+            "TrashCan_0", "TrashCan_1", "TrashCan_2", "TrashCan_3", "TrashCan_4",
+            "Flagpole",
+        };
+        int propInteractables = 0;
+        foreach (string name in propNames)
+        {
+            Node3D? prop = GetNodeOrNull<Node3D>($"../Campus/SceneProps/{name}");
+            if (prop != null)
+                propInteractables += CountInteractables(prop);
+        }
+        Check(propInteractables == 0,
+            $"场景件道具组不挂交互脚本（12 个摆件子树交互件计数={propInteractables}）");
+    }
+
+    /// <summary>统计子树内 InteractableObject 节点数（道具组零交互对账用）。</summary>
+    private static int CountInteractables(Node root)
+    {
+        int count = root is InteractableObject ? 1 : 0;
+        foreach (Node child in root.GetChildren())
+            count += CountInteractables(child);
+        return count;
     }
 
     /// <summary>

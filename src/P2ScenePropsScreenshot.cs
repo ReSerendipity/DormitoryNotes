@@ -60,12 +60,20 @@ namespace DormitoryNotes.Spike
             // 8) 两窗分工：同一西墙上的早餐取物点 (z=-41) 与打饭窗 (z=-49)，8m 分离
             await RenderAt(camera, "canteen-two-windows.png", new Vector3(5.0f, 3.6f, -45.0f), new Vector3(11.2f, 1.3f, -45.0f));
 
+            // 9~11) 室外道具组：湖岸长椅 / 步道长椅（#3 西移 2m 后）/ 旗杆
+            await RenderAt(camera, "props-bench-lakeside.png", new Vector3(-10f, 2.4f, -80f), new Vector3(-6f, 0.8f, -86f));
+            await RenderAt(camera, "props-bench-path.png", new Vector3(-16.5f, 2.2f, -42f), new Vector3(-12f, 0.8f, -46f));
+            await RenderAt(camera, "props-flagpole.png", new Vector3(-7f, 3.2f, -18f), new Vector3(-13f, 5.5f, -24f));
+
             Node3D? booth = GetTree().Root.FindChild("PhoneBooth", true, false) as Node3D;
             if (booth != null)
                 GD.Print($"SCENE_PROPS_READOUT PhoneBooth pos={booth.GlobalPosition}");
             Node3D? canteen = GetTree().Root.FindChild("CanteenWindow", true, false) as Node3D;
             if (canteen != null)
                 GD.Print($"SCENE_PROPS_READOUT CanteenWindow pos={canteen.GlobalPosition}");
+            Node3D? bench = GetTree().Root.FindChild("Bench_2", true, false) as Node3D;
+            if (bench != null)
+                GD.Print($"SCENE_PROPS_READOUT Bench_2 pos={bench.GlobalPosition}");
 
             camera.QueueFree();
             GetTree().Quit(0);
