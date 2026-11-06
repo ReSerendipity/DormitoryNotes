@@ -1795,8 +1795,10 @@ public partial class CampusSpike : Node3D
         campus.AddChild(lake);
 
         StandardMaterial3D stone = GeometryKit.Solid("LakeShore", new Color(0.4f, 0.4f, 0.42f));
+        // 源仓 TexturedTiled(LakeWater, tint=(0.95,0.98,1), Water, tiles=7) 直译；
+        // 水面不加法线/透明/反射（源仓就没有，见 :337）
         StandardMaterial3D water = GeometryKit.Textured("LakeWater", SurfaceTextures.Water,
-            new Vector3(7, 7, 1));
+            new Vector3(7, 7, 1), new Color(0.95f, 0.98f, 1f));
         StandardMaterial3D rock = GeometryKit.Solid("LakeRock", new Color(0.32f, 0.32f, 0.34f));
         StandardMaterial3D wet = GeometryKit.Solid("ShoreWet", new Color("9a938a"));
         StandardMaterial3D reed = GeometryKit.Solid("ReedGreen", new Color(0.3f, 0.36f, 0.22f));

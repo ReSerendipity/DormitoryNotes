@@ -101,6 +101,9 @@ namespace DormitoryNotes.Spike
             await Wait(0.6f);
             await RenderAt(camera, "dorm2f-corridor-lights-day.png",
                 new Vector3(24.6f, 4.0f, -83.0f), new Vector3(10.8f, 4.7f, -83.0f));
+            // P5 水面批：湖面昼景（南岸向湖心看，见水面/驳岸石圈/芦苇）
+            await RenderAt(camera, "p5-water-day-2026-11-07.png",
+                new Vector3(-6f, 2.6f, -84f), new Vector3(-6f, 0.3f, -98f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 day " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
@@ -110,6 +113,8 @@ namespace DormitoryNotes.Spike
             await Wait(0.6f);
             await RenderAt(camera, "dorm2f-corridor-lights-night.png",
                 new Vector3(24.6f, 4.0f, -83.0f), new Vector3(10.8f, 4.7f, -83.0f));
+            await RenderAt(camera, "p5-water-night-2026-11-07.png",
+                new Vector3(-6f, 2.6f, -84f), new Vector3(-6f, 0.3f, -98f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 night " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +

@@ -2826,6 +2826,24 @@ public partial class P1aSelfTest : Node
                   > AtmosphereState.BaselineAmbientColor.R,
             "P1f 压抑环境光色：朝深渊拉（红分量升高）");
 
+        // P5 水面批：源仓 E1 的 UV 慢漂移（0.012 贴图块/秒、x=0.35y）。旧实现只查
+        // surface material 而材质实际挂在 MaterialOverride，滚动从未生效；改读
+        // MaterialOverride（共享实例）后必须真实推进，且不脱离共享材质身份。
+        var waterSurface = GetNode<MeshInstance3D>("../Campus/Lake/WaterSurface");
+        var waterMat = waterSurface.MaterialOverride as StandardMaterial3D;
+        Vector3 waterBefore = waterMat?.Uv1Offset ?? Vector3.Zero;
+        await WaitP1b(0.2f);
+        Vector3 waterAfter = waterMat?.Uv1Offset ?? Vector3.Zero;
+        float waterDy = waterAfter.Y - waterBefore.Y;
+        float waterDx = waterAfter.X - waterBefore.X;
+        Check(waterMat != null && waterDy > 0.0005f
+              && Mathf.IsEqualApprox(waterDx / Mathf.Max(waterDy, 0.0001f), 0.35f, 0.08f),
+            $"P5 水面 UV 漂移：y={waterDy:F5} x/y={waterDx / Mathf.Max(waterDy, 0.0001f):F3}（源仓 0.012/s）");
+        Check(waterMat != null
+              && Mathf.IsEqualApprox(waterMat.AlbedoColor.R, 0.95f, 0.01f)
+              && Mathf.IsEqualApprox(waterMat.AlbedoColor.G, 0.98f, 0.01f),
+            "P5 水面 tint：源仓 (0.95,0.98,1) 直译（无额外法线/透明/反射）");
+
         // —— 清理 ——
         EventBus.ClearAll();
         AtmosphereState.Reset();
