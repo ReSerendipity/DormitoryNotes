@@ -23,8 +23,8 @@ namespace DormitoryNotes.World
     ///   VolumetricFogEnabled 显式关闭，避免与指数雾叠成双份
     /// - RenderSettings.ambientLight → Environment.AmbientLightColor（AmbientSource.Color 模式）
     /// - RenderSettings.ambientIntensity → Environment.AmbientLightEnergy
-    /// - 水面 UV 滚动（E1）→ StandardMaterial3D.Uv1Offset（材质运行期克隆，
-    ///   Godot Duplicate() 独占实例等价 Unity new Material(sharedMaterial)，不改资产）
+    /// - 水面 UV 滚动（E1）→ StandardMaterial3D.Uv1Offset（直接写 GeometryKit 的共享
+    ///   运行期材质；Godot 侧无资产文件可脏写，若 Duplicate 反而脱离 AUD-541 共享身份）
     /// </summary>
     public partial class EnvironmentManager : Node
     {
@@ -71,9 +71,14 @@ namespace DormitoryNotes.World
         }
 
         /// <summary>
-        /// 找到水面渲染器并**克隆**一份独占材质给它（E1 湖面动效的驱动对象）。
+        /// 找到水面渲染器并取得其材质（E1 湖面动效的驱动对象）。
         /// 找不到或材质没贴图（spike 场景无水面）就安静放弃——滚动动画是锦上添花，
         /// 不值得为此打 Error 刷屏（源仓同语义）。
+        /// 注意：GeometryKit 把材质挂在 MaterialOverride（不是 surface material），
+        /// 旧实现只查 SurfaceGetMaterial 导致滚动从未生效（且即使挂 surface 也会被
+        /// MaterialOverride 遮住）。这里直接写**共享**材质实例：Godot 材质是运行期
+        /// 缓存对象、无资产回写风险；若 Duplicate 并挂回 MaterialOverride 反而会让
+        /// AUD-541 的"共享材质身份"判据失败。
         /// </summary>
         private void SetupWaterSurface()
         {
@@ -84,18 +89,12 @@ namespace DormitoryNotes.World
             if (_waterMesh == null)
                 return;
 
-            if (_waterMesh.Mesh.SurfaceGetMaterial(0) is StandardMaterial3D shared
-                && shared.AlbedoTexture != null)
-            {
-                // Unity new Material(water.sharedMaterial) → Godot Duplicate() 独占实例：
-                // 运行期偏移只写自己，不回写资产（天空盒脏写同一坑的源仓注释）
-                _waterMaterial = (StandardMaterial3D)shared.Duplicate();
-                _waterMesh.Mesh.SurfaceSetMaterial(0, _waterMaterial);
-            }
-            else
-            {
+            _waterMaterial = _waterMesh.MaterialOverride as StandardMaterial3D;
+            if (_waterMaterial == null)
+                _waterMaterial = _waterMesh.Mesh.SurfaceGetMaterial(0) as StandardMaterial3D;
+
+            if (_waterMaterial == null || _waterMaterial.AlbedoTexture == null)
                 _waterMesh = null; // 材质没贴图（旧场景没重跑 Setup）——安静放弃
-            }
         }
 
         private MeshInstance3D? FindWaterMeshRecursive(Node node)
