@@ -254,8 +254,11 @@ namespace DormitoryNotes.World
             else if (minute < _dawnEnd)
             {
                 // 晨间过渡 05:00→07:00：太阳抬升、浓雾逐步消散至白天基线
+                // 缺陷 6（2026-11-07）：线性满档会让低角度晨光把立面冲成米白，
+                // 改为平方缓升（07:00 t=1 仍连续到白天 1.0）；正午/夜间曲线不动，
+                // D6 Bloom 保持原参数（不清 Bloom、不改夜间档）。
                 float t = Mathf.InverseLerp(_dawnTime, _dawnEnd, minute);
-                sunStrength = Mathf.Lerp(0.05f, 1f, t);
+                sunStrength = Mathf.Lerp(0.05f, 1f, t * t);
                 fogDensity = Mathf.Lerp(_nightFogDensity, _dayFogDensity, t);
                 streetlightsOn = minute < _dawnEnd - 30;
                 fogColor = _nightFogColor.Lerp(_dayFogColor, t);
