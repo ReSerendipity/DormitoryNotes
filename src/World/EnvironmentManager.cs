@@ -11,10 +11,16 @@ namespace DormitoryNotes.World
     /// 每帧平滑插值，事件到达时刷新目标值。
     ///
     /// Godot 渲染写回对应表（P1c 第 9 批注记的「环境呈现接线候 P1f」在此落地）：
-    /// - RenderSettings.fog=true → Environment.VolumetricFogEnabled
-    /// - RenderSettings.fogDensity → Environment.VolumetricFogDensity（直写直译；
-    ///   Unity 指数雾与 Godot 体积雾量制不同，观感强度对齐候 P5 视觉等价批，不臆造换算系数）
-    /// - RenderSettings.fogColor → Environment.VolumetricFogAlbedo（体积雾反照率承载雾色）
+    /// - RenderSettings.fog=true → Environment.FogEnabled
+    /// - RenderSettings.fogDensity → Environment.FogDensity（P5 雾口径批：源仓用
+    ///   Unity 内置**指数雾**（RenderSettings.fog + fogDensity，无高度雾）；Godot 的
+    ///   对应物是同为指数消光的非体积雾 `FogMode.Exponential`，两者消光都按
+    ///   exp(-density·距离) 计量、density 同为 1/m 消光系数，0.005/0.013 可 1:1 直写，
+    ///   无换算系数。此前写进体积雾（VolumetricFog*）是量制不同且带灯光散射的另一套雾）
+    /// - RenderSettings.fogColor → Environment.FogLightColor；源仓内置雾不影响天空盒，
+    ///   故 FogSkyAffect=0（天空仍由 BackgroundColor 承载）
+    /// - 源仓无高度雾/体积雾/灯光散射：FogHeight/FogHeightDensity 保持默认 0，
+    ///   VolumetricFogEnabled 显式关闭，避免与指数雾叠成双份
     /// - RenderSettings.ambientLight → Environment.AmbientLightColor（AmbientSource.Color 模式）
     /// - RenderSettings.ambientIntensity → Environment.AmbientLightEnergy
     /// - 水面 UV 滚动（E1）→ StandardMaterial3D.Uv1Offset（材质运行期克隆，
@@ -144,12 +150,21 @@ namespace DormitoryNotes.World
 
             var env = _worldEnv.Environment;
             float fogDensity = AtmosphereState.TotalFog;
-            env.VolumetricFogEnabled = true;
-            env.VolumetricFogDensity = Mathf.Lerp(
-                env.VolumetricFogDensity, fogDensity, (float)delta * 2f);
+            // 源仓 RenderSettings.fog（Unity 内置指数雾）→ Godot 非体积指数雾：
+            // 同为 exp(-density·距离) 消光、density 同为 1/m，直接 1:1 写回。
+            // FogMode 不在此逐帧写：Godot 4.7 的 FogMode setter 会把 FogDensity 重置为
+            // 1.0（实测），而新建 Environment 的默认模式本就是 Exponential（源仓同档），
+            // 故只在 P1a 断言里守住模式，不重复赋值。
+            env.FogEnabled = true;
+            env.FogDensity = Mathf.Lerp(
+                env.FogDensity, fogDensity, (float)delta * 2f);
+            // 源仓内置雾不作用于天空盒：SkyAffect 置 0，天空仍由 BackgroundColor 承载；
+            // 体积雾在源仓无对应物，显式关闭避免双份雾叠加。
+            env.FogSkyAffect = 0f;
+            env.VolumetricFogEnabled = false;
             // 雾色/环境光的"正常"端从昼夜基线取（美术 B 期）：
             // 夜里是蓝黑而不是恒定灰白，压抑值仍朝深渊色拉
-            env.VolumetricFogAlbedo = AtmosphereState.BaselineFogColor.Lerp(
+            env.FogLightColor = AtmosphereState.BaselineFogColor.Lerp(
                 _abyssFogColor, _currentPressureRatio);
 
             env.AmbientLightColor = AtmosphereState.BaselineAmbientColor.Lerp(

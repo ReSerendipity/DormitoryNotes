@@ -2737,9 +2737,9 @@ public partial class P1aSelfTest : Node
 
         // 时段推进后强制 tier/写回立即刷一拍：推进 1 分钟触发 TimeChangedEvent →
         // DayNightLighting.Refresh（比等 0.2s 节流快且不受走点自检退出后的停帧影响）
-        // 等待只用 2 物理帧（EnvironmentManager._Process 写回一拍即见方向）
-        // ——本段总等待压到 ~0.1s，避免把 P1aSelfTest 拖过走点自检的 15.6s 退出点
-        float noonFogStart = worldEnv.Environment.VolumetricFogDensity;
+        // 时段切换后等 2 物理帧（EnvironmentManager._Process 写回一拍即见方向）；
+        // 压抑段需 0.3s 累积（见下），本段总等待 ~0.4s，仍远低于 P1a 夹具上限
+        float noonFogStart = worldEnv.Environment.FogDensity;
 
         // —— 白昼 12:00：太阳顶点/雾最淡/灯全灭/窗光灭 ——
         clock.AdvanceMinutes(720 - clock.CurrentTime);
@@ -2756,10 +2756,13 @@ public partial class P1aSelfTest : Node
             "P1f 白昼天空：分档色淡蓝直译+曝光倍率 1.15");
         Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.005f, 0.0005f),
             "P1f 白昼基线雾直写 0.005（AtmosphereState 真源，无插值）");
-        Check(worldEnv.Environment.VolumetricFogEnabled
-              && worldEnv.Environment.VolumetricFogDensity > 0.004f
-              && worldEnv.Environment.VolumetricFogDensity < noonFogStart + 0.001f,
-            "P1f 白昼雾：体积雾开启+密度向 0.005 方向收敛（基线无附加 TotalFog=基线）");
+        Check(worldEnv.Environment.FogEnabled
+              && worldEnv.Environment.FogMode == Godot.Environment.FogModeEnum.Exponential
+              && worldEnv.Environment.FogDensity > 0.004f
+              && worldEnv.Environment.FogDensity < noonFogStart + 0.001f,
+            $"P1f 白昼雾：指数雾开启+密度向 0.005 方向收敛（源仓 RenderSettings.fog 直译；" +
+            $"density={worldEnv.Environment.FogDensity:F4} start={noonFogStart:F4} " +
+            $"target={AtmosphereState.TotalFog:F4} bonus={AtmosphereState.PressureFogBonus:F4}）");
         Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.62f, 0.02f)
               && Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightEnergy, 1f, 0.02f),
             "P1f 白昼环境光：昼夜基线色+常规能量 1");
@@ -2769,7 +2772,7 @@ public partial class P1aSelfTest : Node
             "P1f 白昼窗光灭（E1 黄昏起亮口径）");
 
         // —— 深夜 23:00：太阳熄/夜空/路灯亮/走廊灯亮/宿舍窗亮教学楼窗灭 ——
-        float nightFogStart = worldEnv.Environment.VolumetricFogDensity;
+        float nightFogStart = worldEnv.Environment.FogDensity;
         clock.AdvanceMinutes(1380 - 720);
         await WaitFrames(2);
         Check(sun.LightEnergy == 0f
@@ -2782,8 +2785,8 @@ public partial class P1aSelfTest : Node
             "P1f 深夜环境光：夜不熄灯到伸手不见五指（nightAmbient 0.13）");
         Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.013f, 0.0005f)
               && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.013f, 0.0005f)
-              && worldEnv.Environment.VolumetricFogEnabled,
-            "P1f 深夜雾：基线/TotalFog 直写 0.013+体积雾开启（写回通路白昼段已证）");
+              && worldEnv.Environment.FogEnabled,
+            "P1f 深夜雾：基线/TotalFog 直写 0.013+指数雾开启（写回通路白昼段已证）");
         Check(Mathf.IsEqualApprox(corridor.LightEnergy, 0.85f, 0.01f),
             "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
         Check(!wGlowTeach.Visible && wGlowDorm.Visible,
@@ -2801,13 +2804,15 @@ public partial class P1aSelfTest : Node
 
         // —— 压抑深渊插值：雾附加+雾色/环境光朝深渊拉 ——
         EventBus.Publish(new PressureValueChangedEvent(50f, 80f));
-        await WaitFrames(2);
+        // 指数雾从夜基线 0.013 向 0.117 平滑收敛（delta*2）：待 0.3s 让写回拍数累积到
+        // 阈值以上（headless 单帧 delta 远小于 60fps 真机，2 帧不足；阈值本身不动）
+        await WaitP1b(0.3f);
         Check(Mathf.IsEqualApprox(AtmosphereState.PressureFogBonus, 0.104f, 0.005f)
               && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.117f, 0.005f),
             "P1f 压抑雾附加：80/100 → Lerp(0,0.13,0.8)=0.104 直写，TotalFog=0.117");
-        Check(worldEnv.Environment.VolumetricFogDensity > 0.015f,
+        Check(worldEnv.Environment.FogDensity > 0.015f,
             "P1f 压抑总雾渲染：向 0.117 方向收敛（delta*2 平滑起步）");
-        Check(worldEnv.Environment.VolumetricFogAlbedo.R
+        Check(worldEnv.Environment.FogLightColor.R
                   > AtmosphereState.BaselineFogColor.R,
             "P1f 压抑雾色：从夜基线朝深渊红拉");
         Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightEnergy, 0.44f, 0.02f),
