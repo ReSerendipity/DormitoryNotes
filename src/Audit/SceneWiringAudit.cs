@@ -146,6 +146,16 @@ namespace DormitoryNotes.Audit
             return count;
         }
 
+        private static void CollectByType<T>(Node root, System.Collections.Generic.List<T> into) where T : Node
+        {
+            foreach (Node child in root.GetChildren())
+            {
+                if (child is T match)
+                    into.Add(match);
+                CollectByType(child, into);
+            }
+        }
+
         // ──────────────────────────────────────────────
         // 批 1 组实现（内容真源 = ContentLibrary；接线真源 = 运行期挂树系统）
         // ──────────────────────────────────────────────
@@ -433,10 +443,39 @@ namespace DormitoryNotes.Audit
 
         private void AuditPlayerBed()
         {
-            Na("AUD-281", "玩家床位实例", "spike 未摆床位（DormBed 已迁，P4 批 40 以 headless 覆盖）");
+            // 阶段 2 起 AUD-281 转真判据：床位/床边站位/提示/语义区已按提案落位，
+            // 原 NA 理由「spike 未摆床位」不再成立。AUD-282~286（阶段 1 结构判据）原样保留。
+            Player.DormBed? bed = FindByType<Player.DormBed>(_spike);
+            int bedCount = CountByType<Player.DormBed>(_spike);
+            Check(bedCount == 1 && bed != null, "AUD-281",
+                $"DormBed 恰好 1 张（实={bedCount}）");
+
+            Check(bed != null && bed.PromptText == "上床睡觉", "AUD-281",
+                "床位交互提示「上床睡觉」（源仓逐字）");
+
+            Node3D? wake = bed?.WakeSpot;
+            Check(wake != null
+                  && wake.GlobalPosition.DistanceTo(new Vector3(22.58f, 3.05f, -87.02f)) < 0.01f
+                  && Mathf.Abs(Mathf.Wrap(wake.RotationDegrees.Y - 90f, -180f, 180f)) < 0.01f,
+                "AUD-281", "床边站位 (22.58,3.05,-87.02) yaw90（提案坐标）");
+
+            Node3D? bedAnchor = null;
+            bool anchorOk = SpawnAnchors.TryGet(SpawnAnchors.BedKey, out bedAnchor);
+            Check(anchorOk && bedAnchor == wake, "AUD-281",
+                "SpawnAnchors.BedKey 解析到同一床边站位");
+
+            Check(bed != null
+                  && bed.GlobalPosition.DistanceTo(new Vector3(21.30f, 3.41f, -87.02f)) < 0.01f
+                  && IsUnder(bed, "宿舍楼_F2_RoomL0"), "AUD-281",
+                "床体 (21.30,3.41,-87.02) 且挂在 203 房（宿舍楼_F2_RoomL0）下");
+
+            World.AreaVolume? roomVolume = FindNodeByName(_spike, "Dorm2FRoom203Volume") as World.AreaVolume;
+            Check(roomVolume != null && roomVolume.Kind == AreaKind.DormitoryRoom
+                  && roomVolume.FloorIndex == 1 && roomVolume.BuildingName == "宿舍楼",
+                "AUD-281", "203 语义区 DormitoryRoom / floor=1 / 宿舍楼");
 
             // 宿舍 2F 室内批次·阶段 1（楼体与通行）：AUD-282~286 为本批新增结构判据，
-            // 既有判据一条未放宽。AUD-281 保持 NA（床在阶段 2 才落位），NA 计数本件不降（11→11）。
+            // 既有判据一条未放宽。
             var interior = FindNodeByName(_spike, "Dorm2F_Interior");
             string[] slabNames = { "Dorm2F_Slab_N", "Dorm2F_Slab_S", "Dorm2F_Slab_W", "Dorm2F_Slab_E" };
             bool slabsOk = interior != null && CountByPrefix(interior, "Dorm2F_Slab_") == 8; // 4 视觉 + 4 碰撞
@@ -521,7 +560,22 @@ namespace DormitoryNotes.Audit
 
         private void AuditExternalBed()
         {
-            Na("AUD-291", "外部床位组", "spike 无宿舍内床位布局（Unity 专属摆位，引擎差异）");
+            // 阶段 2 起 AUD-291 转真判据：外部床覆层已随 203 房落位，源仓口径为
+            // 「有 Renderer、零 Collider、无 C1Pilot_Bed 残留」。
+            Node3D? ext = FindNodeByName(_spike, "ExtBed_Kenney") as Node3D;
+            int renderers = ext == null ? 0 : CountByType<MeshInstance3D>(ext);
+            int colliders = ext == null ? 0 : CountCollisionObjects(ext);
+            Check(ext != null && renderers >= 2, "AUD-291",
+                $"外部床覆层 ExtBed_Kenney 在树且可视件≥2（实={renderers}）");
+            Check(ext != null && colliders == 0, "AUD-291",
+                $"床覆层零碰撞（实={colliders}，源仓剥 collider 口径）");
+            Check(ext != null
+                  && ext.GlobalPosition.DistanceTo(new Vector3(21.23f, 3.00f, -87.02f)) < 0.01f
+                  && Mathf.Abs(Mathf.Wrap(ext.RotationDegrees.Y - 180f, -180f, 180f)) < 0.01f
+                  && ext.Scale.DistanceTo(new Vector3(0.95f, 1f, 1.95f)) < 0.001f,
+                "AUD-291", "床覆层摆位 (21.23,3.00,-87.02) yaw180 scale(0.95,1,1.95)");
+            Check(FindNodeByName(_spike, "C1Pilot_Bed") == null, "AUD-291",
+                "无 C1Pilot_Bed 残留（源仓同判据）");
         }
 
         private void AuditWashroom()
@@ -661,7 +715,15 @@ namespace DormitoryNotes.Audit
 
         private void AuditContentVolume()
         {
-            Check(CountByType<World.AreaVolume>(_spike) == 2, "AUD-441", "区域体积 2 个（宿舍/教学一层门厅）");
+            // 判据口径变更（宿舍 2F 阶段 2）：原「区域体积 == 2」是**只搬 1F 门厅时**的计数代理值；
+            // 阶段 2 按提案新增 203 寝室语义区（DormitoryRoom/floor=1），总数变 3 属真实几何增长，
+            // 原计数判据失效。改为按语义逐项核对，既保留 1F 两条判据，也不把 2F 新增区当噪声。
+            var volumes = new System.Collections.Generic.List<World.AreaVolume>();
+            CollectByType(_spike, volumes);
+            int hall = volumes.FindAll(v => v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0).Count;
+            int teaching = volumes.FindAll(v => v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0).Count;
+            Check(hall == 1 && teaching == 1 && volumes.Count == 3, "AUD-441",
+                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 寝室1（实={volumes.Count}）");
             Check(FindNodeByName(_spike, "DormitoryDoor") != null, "AUD-442", "宿舍门锚点存在");
             Check(CountByType<AreaRegistry>(_spike) == 1, "AUD-443", "AreaRegistry 恰好 1 个");
         }
@@ -1001,6 +1063,32 @@ namespace DormitoryNotes.Audit
                 count += CountByPrefix(child, prefix);
             }
             return count;
+        }
+
+        /// <summary>递归统计碰撞件（StaticBody3D / CollisionShape3D），用于「零碰撞」判据。</summary>
+        private static int CountCollisionObjects(Node root)
+        {
+            int count = 0;
+            foreach (Node child in root.GetChildren())
+            {
+                if (child is StaticBody3D || child is CollisionShape3D || child is CollisionObject3D)
+                    count++;
+                count += CountCollisionObjects(child);
+            }
+            return count;
+        }
+
+        /// <summary>节点是否位于指定名字的祖先之下（含自身上级链）。</summary>
+        private static bool IsUnder(Node node, string ancestorName)
+        {
+            Node? cursor = node.GetParent();
+            while (cursor != null)
+            {
+                if (cursor.Name.ToString() == ancestorName)
+                    return true;
+                cursor = cursor.GetParent();
+            }
+            return false;
         }
 
         private static Node? FindNodeByName(Node root, string name)

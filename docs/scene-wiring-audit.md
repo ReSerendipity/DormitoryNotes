@@ -68,7 +68,18 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=120 na=11 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 1 楼体与通行；此前 115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=130 na=9 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 2 203 房与床位；此前 120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+宿舍 2F 室内批·阶段 2（203 房与床位，AUD-281/291 转真判据）：`Campus/Dorm2F_Interior/宿舍楼_F2_RoomL0`
+按提案房壳 5.3×3.4（x∈[20.55,25.85]、z∈[-88.1,-84.7]）、门洞 1.0×2.1（中心 x=23.2）+ 门套 4 件 + 东/西/北三面踢脚线
+（`_SkirtA` 一件/间口径）；床位 (21.30,3.41,-87.02)、床边站位 (22.58,3.05,-87.02) yaw90 登记 `SpawnAnchors.BedKey`，
+外部床覆层 (21.23,3.00,-87.02) yaw180 scale(0.95,1,1.95) **零碰撞**、床头柜 (21.30,3.225,-85.75) yaw90；
+新语义区 `Area_Dorm2F_Room203`（DormitoryRoom / floor=1）。房壳净空实测（真实物理帧）：2F 走廊 (23.20,-83.0)
+→ 穿 1.0×2.1 门洞 → 房心 (23.20,-86.4)，`waypoints=2/2`、`on floor y=3.85`、`fell=False`。
+**AUD-441 口径变更**：原「区域体积 == 2」是只搬 1F 门厅时的计数代理值，阶段 2 新增寝室语义区后总数真实变为 3，
+该计数判据失效；改为按语义逐项核对（1F 宿舍门厅 / 1F 教学楼门厅各 1 + 2F 寝室 1），不是放宽。
+NA 11→9、PASS 120→130；headless `P1A_PASS checks=855→868`，`SPIKE_PASS` 5/5、101.3m、on_floor=True 零退化。
+实拍 `reports/scene-props-batch/dorm2f-room203-bed.png`（1920×1080 窗口渲染）。
 
 宿舍 2F 室内批·阶段 1（楼体与通行，AUD-282~286）：`Campus/Dorm2F_Interior` 新建 1F 隔墙门洞
 （1.2×2.4、洞 x∈[7.4,8.6]、中心 8.0）+ 楼梯前室两墙 + 2F 楼板 4 块（板面 y=3.0、厚 0.2，
