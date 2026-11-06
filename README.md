@@ -88,6 +88,7 @@ godot --path .
   决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
 - 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
 - 下一步：P5 视觉批（路灯灯位与数量、雾密度与颜色、水面、建筑内部置景）。
+  四项均涉及 AUD 判据更新或布点决策，已登记 [D14](reports/open-decisions-2026-11-04.md) 待拍板，未动代码。
 
 ## 纪律
 
