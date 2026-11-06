@@ -15,6 +15,11 @@
 | headless 自检 | `SPIKE_PASS built=871 waypoints=5/5 walked=101.3m time=15.6s on_floor=True`；`P1A_PASS checks=922` |
 | 场景审计 | `SCENE_AUDIT_PASS checks=150 na=6 failures=0 groups=43/43 unimplemented=0` |
 
+复核（HEAD `41a0432`，其后仅 docs 变更，同日实测）：四条基线数值一致——Rebuild 0 警 0 错、
+`dotnet test tests/DormitoryNotesGodot.Tests.csproj` 526/526、`SPIKE_PASS built=871 waypoints=5/5
+walked=101.3m on_floor=True` + `P1A_PASS checks=922`、`--audit checks=150 na=6 failures=0 groups=43/43`。
+单测命令显式指定 tests 项目：裸跑 `dotnet test` 会用空 slnx 空构建并以 0 退出，存在假绿风险。
+
 判据只增不减：P1A 断言 906 → 922（新增 16 条，全部为运行时角色存档/旧档/边界/全屏/底板断言）；
 审计 NA 保持 6（AUD-571 字体、AUD-582 三档后处理等既有 NA），failures 保持 0。
 

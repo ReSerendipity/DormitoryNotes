@@ -45,6 +45,13 @@ dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 `dotnet build DormitoryNotesGodot.slnx` 会报 warning `找不到可还原的项目!` 并只做空构建；
 项目真源是 `DormitoryNotesGodot.csproj`。
 
+单元测试必须显式指定 tests 项目（同一原因：裸跑 `dotnet test` 会走空 slnx，只打印
+`找不到可还原的项目!` 后以退出码 0 结束，0 个测试也会「看起来通过」）：
+
+```powershell
+dotnet test tests/DormitoryNotesGodot.Tests.csproj
+```
+
 备选路径（原 Godot 驱动构建，保留为「需 SDK 8 环境」的兼容备选，不作为本机验证口径）：
 
 ```powershell
