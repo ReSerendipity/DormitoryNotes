@@ -8,7 +8,7 @@
 |---|---|---|
 | D1 | 门厅/室内照明是否补灯位 | **已实施（2026-11-04，源仓直译）** |
 | D2 | 按钮 selected 持久态是否需要 | 未决 |
-| D3 | 对话是否加「告辞」/Esc 退出 | 未决 |
+| D3 | 对话是否加「告辞」/Esc 退出 | **已实施：加「告辞」按钮，走 EndDialogue；不加 Esc** |
 | D4 | 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率 | **已决：维持 1:1（实测够用，不做早餐特例）** |
 | D5 | 理智归零是否要加强制后果 | **已决：维持源仓（仅结局结算）** |
 | D6 | Bloom / 路灯灯位 / 雾参数是否按 P5 渲染档补齐 | 未决 |
@@ -38,8 +38,14 @@
 
 - **是什么**：对话目前只能按源仓流程走到结束/选项，未提供「告辞」按钮或 Esc 直接退出。
 - **为什么需要拍板**：源仓没有这两个入口，加上属于**新增设计**；Esc 还会与暂停面板的 Esc 路径冲突，需要定优先级。
-- **现状（未做）**：未加按钮、未加 Esc 退出；会话结束方式保持源仓。
-- **若拍板新增**：改 `src/NPC/DialogueSystem.cs`（退出态与回调）、`src/UI/DialoguePanel.cs`（告辞按钮/文案）、`src/FirstPersonController.cs`（Esc 事件分流）；并补对话退出断言与 GUI 证据。
+- **定案（2026-11-06，已实施）**：在对话面板右上角加「告辞」按钮，点击调用
+  `DialogueSystem.RequestFarewell()`，内部只走 `EndDialogue()` 正常收尾（与脚本走完/选项结束同一出口），
+  不改 `_Process` 推进逻辑、不另开旁路。**不加 Esc 退出**，不动 `PausePanel` 的 `ui_cancel` 优先级。
+  - UI：`HudCanvasBuilder.BuildDialoguePanel` 新增 `FarewellButton`（96×30，右上角）；全屏宿主
+    `DialoguePanel` 保持 `MouseFilter=Ignore`，面板 `Box` 改为 `Stop`，按钮默认 `Stop`，保证点击可命中且不穿透。
+  - 断言：`P1aSelfTest` P2i 真实鼠标链路新增 7 条——对话开始态、按钮可命中（`GuiGetHoveredControl`）、
+    按钮文案、点击后退出+面板隐藏+回 Playing+玩家操作恢复、`CurrentNpcId` 复位、可再次开启、二次告辞。
+  - GUI 证据：`C:\Users\user\TODO\reports\scene-props-batch\d3-dialogue-farewell-2026-11-06.png`（不入库）。
 
 ## D4 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率
 

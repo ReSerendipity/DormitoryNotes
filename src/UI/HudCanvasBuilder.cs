@@ -193,7 +193,8 @@ namespace DormitoryNotes.UI
 
             var box = new Control { Name = "Box" };
             HudTheme.PlaceBottomCenter(box, 86f, 1120f, 270f);
-            box.MouseFilter = Control.MouseFilterEnum.Ignore;
+            // D3：面板 Box 保持 STOP，按钮才能在同一层拿到点击；宿主仍为 Ignore。
+            box.MouseFilter = Control.MouseFilterEnum.Stop;
             host.AddChild(box);
 
             var bg = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.78f));
@@ -234,9 +235,13 @@ namespace DormitoryNotes.UI
             hint.Text = "[E] 继续";
             box.AddChild(hint);
 
+            // D3 告辞：右上角，不压正文/选项；点击走 DialogueSystem.RequestFarewell → EndDialogue
+            Button farewell = PanelFactory.MakeTopLeftButton(box, "FarewellButton", "告辞",
+                996f, 10f, 96f, 30f);
+
             var panel = new DialoguePanel { Name = "DialoguePanelNode" };
             host.AddChild(panel);
-            panel.Bind(box, speaker, body, hint, choiceLabels);
+            panel.Bind(box, speaker, body, hint, choiceLabels, farewell);
 
             // 源仓建造段末行 box.SetActive(false) 的直译：默认隐藏（Bind 后设，
             // 因 Godot _Ready 早于 Bind 跑、Awake 的隐藏不生效——时序差异注记）
