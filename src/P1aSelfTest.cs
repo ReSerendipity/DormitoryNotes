@@ -2247,11 +2247,44 @@ public partial class P1aSelfTest : Node
             "P1e 灰置文案与判据同源");
         var muteButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/MuteButton");
         Check(muteButton.Text == "静音：关", "P1e 静音初始关（按钮文本即 Label 等价）");
+        Check(!UI.PanelFactory.IsSelected(muteButton), "D2 静音初始未选中");
+        var fullscreenButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/FullscreenButton");
+        Check(UI.PanelFactory.IsSelected(fullscreenButton)
+              == (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen),
+            "D2 全屏选中态按当前窗口模式重算");
+
         bool muteEvent = false;
         EventBus.Subscribe<AudioMuteToggledEvent>(e => muteEvent = e.Muted);
         muteButton.EmitSignal(Button.SignalName.Pressed);
+        var selectedBg = (StyleBoxFlat)muteButton.GetThemeStylebox("normal");
         Check(muteButton.Text == "静音：开" && muteEvent,
             "P1e 静音切换：按钮文本+AudioMuteToggledEvent(true)");
+        Check(UI.PanelFactory.IsSelected(muteButton) && selectedBg.BgColor.R < 1f,
+            "D2 静音开：按钮呈现 selected 态（底色取源仓 highlighted 乘法值）");
+
+        muteButton.EmitSignal(Button.SignalName.Pressed);
+        var normalBg = (StyleBoxFlat)muteButton.GetThemeStylebox("normal");
+        Check(muteButton.Text == "静音：关" && !muteEvent,
+            "D2 静音再切关：文本+AudioMuteToggledEvent(false)");
+        Check(!UI.PanelFactory.IsSelected(muteButton) && normalBg.BgColor.R == 1f,
+            "D2 再切关恢复常态（normal 底色回到 1×baseAlpha）");
+
+        muteButton.EmitSignal(Button.SignalName.Pressed); // 再开，验证重开面板按设置重算
+        settings.Close();
+        settings.Open();
+        Check(UI.PanelFactory.IsSelected(muteButton) && muteButton.Text == "静音：开",
+            "D2 重开设置面板按当前设置重算选中态");
+
+        // 模拟按钮实例残留旧态：重开时 Refresh 应再次按 _muted 覆盖，而不是沿用实例状态
+        UI.PanelFactory.SetSelected(muteButton, false);
+        settings.Close();
+        settings.Open();
+        Check(UI.PanelFactory.IsSelected(muteButton),
+            "D2 重开不被按钮实例旧态覆盖（设置值为准）");
+
+        muteButton.EmitSignal(Button.SignalName.Pressed); // 复原为关
+        Check(!UI.PanelFactory.IsSelected(muteButton) && muteButton.Text == "静音：关",
+            "D2 测试收尾复原静音关");
         settings.Close();
         Check(!settingsBox.Visible && !settings.IsOpen, "P1e 设置面板关闭");
 
