@@ -1662,6 +1662,18 @@ public partial class CampusSpike : Node3D
         });
         campus.AddChild(body);
         BuiltCount += 1;
+
+        // D14（P5 视觉批）：在隐形墙前补"可见的理由"——中性土坎收边。
+        // 源仓没有"世界外沿"对应物（其南墙在校园边缘 + 外侧 10m 土带），此处不搬围墙、
+        // 不造建筑，只用既有 OutsideDirt 共享材质做一道 0.75m 土坎 + 坎后土台（零碰撞，
+        // 阻挡仍由上面的 SouthBoundary 判定体承担）；玩家撞到判定体时眼前是土坎而非空气墙。
+        StandardMaterial3D edgeDirt = GeometryKit.Textured("OutsideDirt", SurfaceTextures.Dirt,
+            new Vector3(20, 20, 1));
+        campus.AddChild(GeometryKit.Box("SouthEdgeShelf", new Vector3(152f, 0.06f, 3f),
+            new Vector3(0f, -0.1f, 52.5f), edgeDirt));
+        campus.AddChild(GeometryKit.Box("SouthEdgeBerm", new Vector3(152f, 0.75f, 2f),
+            new Vector3(0f, 0.3f, 52.2f), edgeDirt));
+        BuiltCount += 2;
     }
 
     private void AddBand(Node3D parent, string name, Vector3 pos, Vector3 size, StandardMaterial3D mat)

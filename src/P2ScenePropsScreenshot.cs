@@ -110,6 +110,9 @@ namespace DormitoryNotes.Spike
             // 水房门牌（源仓 InteriorKit L713-718）：走廊侧向门内看
             await RenderAt(camera, "p5-interior-washroom-sign-day-2026-11-07.png",
                 new Vector3(23.05f, 4.35f, -84.2f), new Vector3(23.05f, 4.44f, -82.8f));
+            // P5/D14：南端边界处昼景（隐形墙前的中性土坎收边）
+            await RenderAt(camera, "p5-south-edge-day-2026-11-07.png",
+                new Vector3(0f, 1.7f, 48f), new Vector3(0f, 0.6f, 54f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 day " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
@@ -123,6 +126,8 @@ namespace DormitoryNotes.Spike
                 new Vector3(-6f, 2.6f, -84f), new Vector3(-6f, 0.3f, -98f));
             await RenderAt(camera, "p5-interior-washroom-night-2026-11-07.png",
                 new Vector3(24.9f, 4.7f, -82.3f), new Vector3(21.0f, 3.8f, -80.0f));
+            await RenderAt(camera, "p5-south-edge-night-2026-11-07.png",
+                new Vector3(0f, 1.7f, 48f), new Vector3(0f, 0.6f, 54f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 night " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
