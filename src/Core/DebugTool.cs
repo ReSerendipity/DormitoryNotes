@@ -85,7 +85,10 @@ namespace DormitoryNotes.Core
             }
 
             if (KeyEdge(Key.F12)) DebugToggleOverlay();
-            if (KeyEdge(Key.B)) DebugTogglePerf();
+            // B 有两个源仓用途（性能读数开关 / 床位传送），但键沿每帧只能读一次：
+            // 此前同一个帧连调两次 KeyEdge(Key.B)，第二次恒为 false（试玩缺陷 4）。
+            bool bedKeyEdge = KeyEdge(Key.B);
+            if (bedKeyEdge) DebugTogglePerf();
             if (KeyEdge(Key.Pageup)) DebugPressureUp();
             if (KeyEdge(Key.Pagedown)) DebugPressureDown();
             if (KeyEdge(Key.Home)) DebugSanityDown();
@@ -99,8 +102,8 @@ namespace DormitoryNotes.Core
             if (KeyEdge(Key.G)) DebugAdvancePeriod();
             if (KeyEdge(Key.F6)) DebugJumpToLightsOut();
             if (KeyEdge(Key.N)) DebugTeleportToMainRoad();
-            // B 的源仓第二用途：床位传送（与性能读数开关同键，源仓如此）
-            if (KeyEdge(Key.B)) DebugTeleportToBed();
+            // B 的源仓第二用途：床位传送（与性能读数开关同键，源仓如此；共用同一键沿）
+            if (bedKeyEdge) DebugTeleportToBed();
             if (KeyEdge(Key.T)) DebugToggleAudioMute();
             if (KeyEdge(Key.F10)) DebugForceSocialEvent();
             if (KeyEdge(Key.Y)) DebugAddDirt35();
