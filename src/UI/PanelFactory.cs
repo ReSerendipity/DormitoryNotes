@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace DormitoryNotes.UI
@@ -27,6 +28,9 @@ namespace DormitoryNotes.UI
 
         /// <summary>Unity ColorBlock.fadeDuration（秒，Button 出厂默认）。</summary>
         public const float TintFadeDuration = 0.1f;
+
+        /// <summary>D2：按按钮实例索引的渲染态缓存；选择本身仍由调用方按当前设置重算。</summary>
+        private static readonly Dictionary<ulong, TintState> States = new();
 
         /// <summary>源仓 CreateCenteredButton 直译：父级中心锚偏移（源仓 y 正向上，
         /// Godot 中心锚 offset 正向下——内部取反承载，截图实证后修正）。</summary>
@@ -161,11 +165,14 @@ namespace DormitoryNotes.UI
         /// 四态 ColorTint（源仓 Button 默认 ColorBlock 的 Godot 等价）。
         /// Unity 侧 Image 底色 1,1,1,base 被 CanvasRenderer 颜色相乘，
         /// 这里直接把乘积写进各态 StyleBox 的 BgColor；文字色不参与变色（源仓 targetGraphic 只有 Image）。
+        /// D2：selected 为第五态，底色沿用源仓 selected=highlighted 的 0.9607843 乘法值；
+        /// selected+hover 时底色保持 selected，只把字体色抬到纯白，避免 hover 把整钮带亮。
         /// </summary>
         private static void ApplyColorTint(Button button, float baseAlpha)
         {
             var state = new TintState
             {
+                BaseAlpha = baseAlpha,
                 NormalColor = new Color(1f, 1f, 1f, baseAlpha),
                 HighlightColor = new Color(TintHighlighted.R, TintHighlighted.G, TintHighlighted.B, baseAlpha),
                 PressedColor = new Color(TintPressed.R, TintPressed.G, TintPressed.B, baseAlpha),
@@ -187,18 +194,15 @@ namespace DormitoryNotes.UI
             // 一档），于是同一按钮的「文本像素」悬停会变亮 ≈8.7%（整钮均摊 ≈2.3%）——
             // 这正是第三轮 B5 里「菜单变亮、暂停变暗」方向相反的来源：停的是底色（-4% 乘法），
             // 亮的是文字（与底色明暗无关，浅底深底都会亮）。六档全部钉回 TextColor。
-            foreach (string slot in new[]
-                     {
-                         "font_color", "font_hover_color", "font_pressed_color",
-                         "font_hover_pressed_color", "font_focus_color", "font_disabled_color",
-                     })
-            {
-                button.AddThemeColorOverride(slot, HudTheme.TextColor);
-            }
+            ApplyFontColors(button, state);
 
             // 源仓 Button 四态无描边（selected 与 highlighted 同为 0.9607843，只靠底色表达）；
             // Godot 的 focus 默认额外画一圈 outline，点击后常驻会再次把按钮量成「变亮」，故置空。
             button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+
+            ulong id = button.GetInstanceId();
+            States[id] = state;
+            button.TreeExiting += () => States.Remove(id);
 
             button.MouseEntered += () =>
             {
@@ -214,6 +218,51 @@ namespace DormitoryNotes.UI
             button.ButtonUp += () => Fade(button, state,
                 state.Hovered ? state.Highlight : state.Normal,
                 state.Hovered ? state.HighlightColor : state.NormalColor);
+        }
+
+        /// <summary>
+        /// D2：开关型按钮的选中态。由调用方按当前设置值重算（不把选择写进存档）。
+        /// selected 底色 = 源仓 selectedColor（0.9607843）× baseAlpha；hover 仅字体变纯白。
+        /// </summary>
+        public static void SetSelected(Button button, bool selected)
+        {
+            if (!States.TryGetValue(button.GetInstanceId(), out TintState? state))
+                return;
+
+            if (state.Selected == selected)
+            {
+                ApplyFontColors(button, state);
+                return;
+            }
+
+            state.Selected = selected;
+            Color selectedColor = new(TintHighlighted.R, TintHighlighted.G, TintHighlighted.B, state.BaseAlpha);
+            state.NormalColor = selected ? selectedColor : new Color(1f, 1f, 1f, state.BaseAlpha);
+            state.HighlightColor = new Color(TintHighlighted.R, TintHighlighted.G, TintHighlighted.B, state.BaseAlpha);
+            if (state.Fade != null && state.Fade.IsValid())
+                state.Fade.Kill();
+            state.Normal.BgColor = state.NormalColor;
+            state.Highlight.BgColor = state.HighlightColor;
+            state.LastColor = state.Hovered ? state.HighlightColor : state.NormalColor;
+            ApplyFontColors(button, state);
+        }
+
+        public static bool IsSelected(Button button) =>
+            States.TryGetValue(button.GetInstanceId(), out TintState? state) && state.Selected;
+
+        private static void ApplyFontColors(Button button, TintState state)
+        {
+            // 常态六档钉回 TextColor（源仓文字不参与 ColorTint）。
+            // selected+hover 只允许悬停字体升到纯白，底色仍由 Highlight 的 selected 值决定。
+            Color hover = state.Selected ? new Color(1f, 1f, 1f, 1f) : HudTheme.TextColor;
+            foreach (string slot in new[]
+                     {
+                         "font_color", "font_hover_color", "font_pressed_color",
+                         "font_hover_pressed_color", "font_focus_color", "font_disabled_color",
+                     })
+            {
+                button.AddThemeColorOverride(slot, slot.Contains("hover") ? hover : HudTheme.TextColor);
+            }
         }
 
         private static StyleBoxFlat MakeTintStyle(Color bg) => new()
@@ -250,6 +299,8 @@ namespace DormitoryNotes.UI
             public Color LastColor;
             public Tween? Fade;
             public bool Hovered;
+            public bool Selected;
+            public float BaseAlpha;
         }
     }
 }

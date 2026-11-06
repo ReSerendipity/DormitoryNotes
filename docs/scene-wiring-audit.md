@@ -403,3 +403,19 @@ AUD-451 口径（用户 2026-11-04 拍板确认）：原判据为「主路长度
 - **headless 断言**：`P1aSelfTest` P2i 真实鼠标链路新增 7 条（开始态、可命中、文案、退出+面板隐藏+
   回 Playing+输入恢复、`CurrentNpcId` 复位、可再次开启、二次告辞）；`P1A_PASS checks` 891 → 898。
 - **GUI 证据**：`C:\Users\user\TODO\reports\scene-props-batch\d3-dialogue-farewell-2026-11-06.png`（不入库）。
+
+## 按钮 selected 第五态（D2，2026-11-06）
+
+- **范围**：只有开关型按钮（设置面板静音、全屏）在「开」时呈现 selected；普通一次性按钮不启用。
+- **样式口径**：仍走 `PanelFactory`。`TintState` 增 `Selected` 与 `BaseAlpha`；selected 底色 =
+  源仓 selectedColor 乘法值（与 highlighted 同为 `0.9607843`）× `baseAlpha`，与 normal 的 `1×baseAlpha`
+  差异约 4%，不另造配色。selected+hover 时底色保持 selected，仅 `font_hover_color` 抬到纯白，
+  避免 hover 把整钮带亮（B5 旧坑）。
+- **状态来源**：`SettingsPanel.Refresh()` 每次按 `_muted` 与 `DisplayServer.WindowGetMode()` 重算，
+  `PanelFactory.SetSelected` 只承载渲染；选择不记在按钮实例上，也不进存档。
+- **不持久化**：未改 `SaveData`、未升 `CurrentSaveVersion`、无 v10→v11 迁移。
+- **headless 断言**：`P1aSelfTest` P1e 段新增 8 条——初始未选中、全屏按窗口模式重算、切开关后
+  `IsSelected` 与 normal 底色为乘法值、再切关恢复 `1×baseAlpha`、重开面板按当前设置重算、
+  人为写入按钮旧态后重开仍以设置值为准、测试收尾复原关；`P1A_PASS checks` 898 → 906。
+- **基线**：Rebuild 0 警 0 错；`dotnet test` 524 全绿；headless `SPIKE_PASS waypoints=5/5
+  walked=101.3m on_floor=True`；`--audit checks=150 na=6 failures=0 groups=43/43`。

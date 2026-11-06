@@ -150,12 +150,18 @@ namespace DormitoryNotes.UI
         private void Refresh()
         {
             if (_muteButton != null)
+            {
                 _muteButton.Text = _muted ? "静音：开" : "静音：关";
+                PanelFactory.SetSelected(_muteButton, _muted);
+            }
 
             if (_fullscreenButton != null)
-                _fullscreenButton.Text = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen
-                    ? "全屏：开"
-                    : "全屏：关（窗口）";
+            {
+                bool fullscreen = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
+                _fullscreenButton.Text = fullscreen ? "全屏：开" : "全屏：关（窗口）";
+                // D2：每次打开/刷新都按当前设置值重算，不依赖按钮实例记住的状态。
+                PanelFactory.SetSelected(_fullscreenButton, fullscreen);
+            }
 
             if (_volumeLabel != null)
                 _volumeLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.35f));

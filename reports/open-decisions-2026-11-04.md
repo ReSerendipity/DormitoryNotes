@@ -7,7 +7,7 @@
 | 编号 | 决策点 | 状态 |
 |---|---|---|
 | D1 | 门厅/室内照明是否补灯位 | **已实施（2026-11-04，源仓直译）** |
-| D2 | 按钮 selected 持久态是否需要 | 未决 |
+| D2 | 按钮 selected 持久态是否需要 | **已实施（2026-11-06，仅视觉态：开关型按钮第五态，不入存档、不升 `CurrentSaveVersion`）** |
 | D3 | 对话是否加「告辞」/Esc 退出 | **已实施：加「告辞」按钮，走 EndDialogue；不加 Esc** |
 | D4 | 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率 | **已决：维持 1:1（实测够用，不做早餐特例）** |
 | D5 | 理智归零是否要加强制后果 | **已决：维持源仓（仅结局结算）** |
@@ -31,8 +31,12 @@
 
 - **是什么**：按钮当前只有 normal / hover / pressed 反馈；`selected` 状态不保留，点击后不呈现「已选中」。
 - **为什么需要拍板**：只有开关型/多选型按钮（设置项、难度、页签）才需要 selected 持久态；普通一次性按钮加了反而会产生「按完一直亮」的误解。源仓 ColorBlock 的 selected 色存在，但本轮按 B5 只钉住字体色与 hover 方向。
-- **现状（未做）**：未实现 selected 持久态，也未写入存档。
-- **若拍板需要**：改 `src/UI/PanelFactory.cs`（按钮四态与 selected 样式）、`src/UI/SettingsPanel.cs`（开关型按钮状态回填）、`src/Core/Data/SaveData.cs`（若需跨启动保留）；并补 GUI 命中/像素断言。
+- **定案（2026-11-06，只做 UI 视觉态）**：开关型按钮（设置面板的静音、全屏）在「开」时呈现 selected 第五态，与 normal/hover/pressed/disabled 并列；**不写入存档、不升 `CurrentSaveVersion`、不做 v10→v11 迁移**。
+- **现状（已实施，2026-11-06）**：
+  - `src/UI/PanelFactory.cs`：`TintState` 增 `Selected`，新增 `SetSelected` / `IsSelected`；selected 底色取源仓 selectedColor（与 highlighted 同为 `0.9607843`）× `baseAlpha`，不另造配色；selected 与 hover 同时成立时底色保持 selected，hover 只把字体色抬到纯白（不整钮带亮）；`SetSelected` 直接写 StyleBox 并 kill 旧 Tween，保证同帧可读。
+  - `src/UI/SettingsPanel.cs`：`Refresh()` 按 `_muted` 与 `DisplayServer.WindowGetMode()` 每次重算，选择不记在按钮实例上。
+  - `src/P1aSelfTest.cs`：新增 8 条断言（初始未选中、选中底色为乘法值、切回关恢复 `1×baseAlpha`、重开按当前设置重算、重开不被实例旧态覆盖等）；`P1A_PASS checks 898→906`。
+  - 未改 `src/Core/Data/SaveData.cs`，无存档字段变化。
 
 ## D3 对话是否加「告辞」/Esc 退出
 
