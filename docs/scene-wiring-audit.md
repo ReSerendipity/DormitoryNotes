@@ -68,7 +68,17 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=142 na=7 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 4 走廊语义区与走廊灯；此前 135/8（阶段 3 水房与盥洗台）、130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=142 na=7 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 4 走廊语义区与走廊灯；阶段 5 仅 AUD-501 文案修正，计数不变。此前 135/8（阶段 3 水房与盥洗台）、130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+宿舍 2F 室内批·阶段 5（AUD-501 文案修正，**非转真**）：原 NA 文案「室内查寝追逐净空（spike 无查寝追逐区）」
+是描述偏差——源仓 `SceneWiringAudit.cs` L1515-1549 的 `AuditIndoorGuardClearance` 判的是
+**室内门卫巡逻路径净空**：每名 `SecurityGuardNPC.IsIndoorGuard` 的每个 waypoint 必须落在某条
+`TeachingBuildingCorridor` 语义体积的 XZ 足迹内（走廊宽 2.4m、容胶囊直径 1.0m；只判 XZ，
+waypoint 贴楼板面竖向必在体积内），并要求室内门卫恰好 6 名（三栋教学楼 ×2 层）。
+新文案：「6 名室内门卫 waypoint 须落在教学楼走廊体积 XZ 内（源仓 L1515-1549）」。
+为何仍是 NA：spike 尚无 6 名室内门卫实例（场景只有门卫室 `GuardRoom` 几何），也没有
+`TeachingBuildingCorridor` 体积可判；本批只修文案，不搬门卫、不新增几何、不为降 NA 假装通过。
+计数不变（`checks=142 na=7`），四条基线照跑、无几何改动。
 
 宿舍 2F 室内批·阶段 4（走廊语义区 + 走廊灯 ×2；AUD-441 扩口径、AUD-495 新增、AUD-521 转真）：
 `Campus/Area_Dorm2F_Corridor` 语义区 Position (16,4.5,-83)、盒 18×3×2 → x∈[7,25]、z∈[-84,-82]、y∈[3,6]，
