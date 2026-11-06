@@ -81,11 +81,11 @@ godot --path .
 ### 交付前验收（2026-11-07）
 
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（本机产物不入库；GUI 手操 112 张截图）。
-- 基线（HEAD `c41ba09`）：Rebuild 0 警 0 错；`dotnet test` 526/526；headless
+- 基线（HEAD `76cc55b`）：Rebuild 0 警 0 错；`dotnet test` 526/526；headless
   `SPIKE_PASS built=871 waypoints=5/5 walked=101.3m on_floor=True` + `P1A_PASS checks=922`；
   `--audit checks=150 na=6 failures=0 groups=43/43`。
-- 缺陷：1/2/3/4/5/8 已修并单条提交；6（清晨过曝/Bloom）与 7（贴墙纯色）按纪律暂缓，
-  登记 [D12/D13](reports/open-decisions-2026-11-04.md)。
+- 缺陷：1/2/3/4/5/6/8 已修并单条提交；7（贴墙纯色）复核为源仓语义一致、不修。
+  决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
 - 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
 - 下一步：P5 视觉批（路灯灯位与数量、雾密度与颜色、水面、建筑内部置景）。
 
