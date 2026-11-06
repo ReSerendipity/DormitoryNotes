@@ -1,5 +1,6 @@
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
 using DormitoryNotes.Player;
 
@@ -11,7 +12,7 @@ namespace DormitoryNotes.Spike;
 /// 第三轮 B1：运行时角色此前只有走/跑/跳，蹲伏只存在于未挂载的 PlayerController（P1b 迁移件）；
 /// 此处按源仓 HandleCrouch 逐值补齐（1.5 速度 / 0.9 蹲高 / 过渡 10 / 视点下降 0.8）。
 /// </summary>
-public partial class FirstPersonController : CharacterBody3D
+public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarget
 {
     [Export] public float WalkSpeed { get; set; } = 4.0f;
     [Export] public float SprintSpeed { get; set; } = 6.5f;
@@ -73,10 +74,52 @@ public partial class FirstPersonController : CharacterBody3D
         }
     }
 
+    public override void _EnterTree()
+    {
+        // 交付前验收缺陷 1：运行时角色是 spike 的 FirstPersonController（未挂 P1b 的
+        // PlayerController），此前存档事件无人填写 PlayerPosition，读档自然回不到存档点。
+        // 此处按 PlayerController 同一口径补齐 Collect/ApplySave 订阅。
+        EventBus.Subscribe<CollectSaveEvent>(OnCollectSave);
+        EventBus.Subscribe<ApplySaveEvent>(OnApplySave);
+    }
+
     public override void _ExitTree()
     {
+        EventBus.Unsubscribe<CollectSaveEvent>(OnCollectSave);
+        EventBus.Unsubscribe<ApplySaveEvent>(OnApplySave);
+
         SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, this);
         EventBus.Publish(new PlayerPostureChangedEvent(false));
+    }
+
+    private void OnCollectSave(CollectSaveEvent e)
+    {
+        if (e.Data == null)
+            return;
+
+        // 与 PlayerController.OnCollectSave 同口径（ADR-0004）
+        e.Data.CurrentScene = GetTree()?.CurrentScene?.Name.ToString();
+        e.Data.PlayerPosition = SerializableVector3.FromVector3(GlobalPosition);
+        e.Data.PlayerRotationY = RotationDegrees.Y;
+    }
+
+    private void OnApplySave(ApplySaveEvent e)
+    {
+        if (e.Data != null)
+            ApplySave(e.Data.PlayerPosition.ToVector3(), e.Data.PlayerRotationY);
+    }
+
+    /// <summary>
+    /// 读档/睡醒复位：位置与朝向走 PlayerMover.Teleport（与 PlayerController.ApplySave 同源），
+    /// 并把内部视角状态同步到目标朝向，避免下一次鼠标移动把视角拽回旧值。
+    /// </summary>
+    public void ApplySave(Vector3 position, float rotationY)
+    {
+        PlayerMover.Teleport(this, position, rotationY);
+        _yaw = Mathf.DegToRad(rotationY);
+        _pitch = 0f;
+        _camera.Rotation = Vector3.Zero;
+        Velocity = Vector3.Zero;
     }
 
     public override void _UnhandledInput(InputEvent e)

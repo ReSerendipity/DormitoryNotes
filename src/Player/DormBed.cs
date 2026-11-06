@@ -82,7 +82,9 @@ namespace DormitoryNotes.Player
             if (_wakeSpot == null || interactor == null)
                 return;
 
-            if (interactor is PlayerController player)
+            // 交付前验收缺陷 1 同源补齐：运行时角色为 FirstPersonController，
+            // 此前只认 P1b 的 PlayerController，导致床边 E 静默无效。按能力接口判定。
+            if (interactor is ISaveTeleportTarget player)
                 player.ApplySave(_wakeSpot.GlobalPosition, _wakeSpot.RotationDegrees.Y);
         }
     }

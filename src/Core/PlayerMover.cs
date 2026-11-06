@@ -3,6 +3,16 @@ using Godot;
 namespace DormitoryNotes.Core
 {
     /// <summary>
+    /// 支持「读档/睡醒复位」的玩家角色接口。PlayerController（P1b 迁移件）与运行时
+    /// FirstPersonController（spike 角色）都实现本接口，交互物只按能力判定，
+    /// 避免 Player 层反向引用 Spike 层。
+    /// </summary>
+    public interface ISaveTeleportTarget
+    {
+        void ApplySave(Vector3 position, float rotationY);
+    }
+
+    /// <summary>
     /// 玩家瞬移工具。直接改 transform.position 会与 CharacterController 缓存的
     /// 碰撞/着地状态打架（表现为卡进墙体或落地判定失效），
     /// 必须先禁用组件、挪完再恢复——项目内翻墙落点、湖区冲回岸边、读档复位
