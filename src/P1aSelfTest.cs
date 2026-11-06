@@ -4364,6 +4364,43 @@ public partial class P1aSelfTest : Node
         game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "宿舍 2F 阶段 3：盥洗夹具已清理（单例复位）");
+
+        // 区域语义实触发（复测缺陷 1）：玩家站进各体积后，AreaRegistry 栈顶必须是该体积。
+        // 旧 1F 门厅体积 y∈[0,5] 越过 2F 楼板、与 2F 水房在 3D 上重叠——从 2F 走廊横向进水房
+        // 会"再次进入"门厅（AreaStack 按最后进入压顶），水房因此被判成 DormitoryHall。
+        // 门厅按源仓 FloorHeight 压到 y∈[0,3] 后两者不再重叠；此处对 1F/2F 四处各判其类。
+        Node3D? player = GetNodeOrNull<Node3D>("../Player");
+        if (player != null)
+        {
+            Vector3 playerBefore = player.GlobalPosition;
+            await AssertAreaAt(player, new Vector3(16f, 1f, -80.6f),
+                AreaKind.DormitoryHall, 0, "区域回归：1F 门厅原位仍判 DormitoryHall / floor=0");
+            await AssertAreaAt(player, new Vector3(23.05f, 4.0f, -81.0f),
+                AreaKind.DormitoryShared, 1, "区域回归：2F 水房中心判 DormitoryShared / floor=1（1F 门厅不再越层压顶）");
+            await AssertAreaAt(player, new Vector3(23.2f, 4.0f, -86.4f),
+                AreaKind.DormitoryRoom, 1, "区域回归：203 房中心判 DormitoryRoom / floor=1");
+            await AssertAreaAt(player, new Vector3(16f, 4.0f, -83.0f),
+                AreaKind.DormitoryCorridor, 1, "区域回归：2F 走廊中心判 DormitoryCorridor / floor=1");
+            player.GlobalPosition = playerBefore;
+            await WaitP1b(0.2f);
+        }
+        else
+        {
+            Check(false, "区域回归：场景玩家节点在树（AreaVolume 触发身份）");
+        }
+    }
+
+    /// <summary>
+    /// 让真实场景玩家瞬移到指定点，等一个 Area3D 触发帧后断言 AreaRegistry 栈顶。
+    /// 用场景玩家而非测试行走体：AreaVolume.IsPlayer 认 SpawnAnchors.PlayerKey 的登记身份。
+    /// </summary>
+    private async Task AssertAreaAt(Node3D player, Vector3 position, AreaKind kind, int floor, string label)
+    {
+        player.GlobalPosition = position;
+        await WaitP1b(0.3f);
+        Core.AreaRegistry? registry = Core.AreaRegistry.Instance;
+        Check(registry != null && registry.CurrentKind == kind && registry.CurrentFloor == floor,
+            $"{label}（实={registry?.CurrentKind.ToString() ?? "无实例"}/floor={registry?.CurrentFloor ?? -1}）");
     }
 
     /// <summary>物理帧驱动的最小行走体（真实 CharacterBody3D + MoveAndSlide，非坐标插值）。</summary>

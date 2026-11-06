@@ -1075,14 +1075,19 @@ public partial class CampusSpike : Node3D
         campus.AddChild(dormZoneArea);
 
         // 宿舍楼门厅（AreaVolume A 期语义区）
-        // 源仓 InteriorKit.BuildDormHall：门厅贴楼内侧，进深 HallDepth=3.2m，宽=BW-2*WallThickness-0.2
+        // 源仓 InteriorKit.BuildDormHall：门厅贴楼内侧，进深 HallDepth=3.2m，宽=BW-2*WallThickness-0.2，
+        // **高度=FloorHeight(3.0)、中心 y=FloorHeight*0.5(1.5)**（InteriorKit.cs:514-517）。
         // （P1f 场景摆放批误取了 (10,5,6) 居中于 (16,2.5,-78)，导致 z=-79 墙面外的 4m 仍判门厅）。
-        // 楼体 z∈[-91,-79]、x∈[6,26] → 门厅 z∈[-82.2,-79]、x∈[6.35,25.65]。
+        // 本批复测修正：竖直方向同样按源仓取 3.0m——旧值 y∈[0,5] 越过 2F 楼板，
+        // 与 Area_Dorm2F_WaterRoom（y∈[3,6]、z∈[-82.7,-79.3]）在 3D 上重叠；
+        // 玩家从 2F 走廊横向进水房时会"再次进入"1F 门厅体积，AreaStack 按最后进入取栈顶，
+        // 于是水房被 1F 门厅顶掉（复测：水房内 DEBUG 仍显示 DormitoryHall）。压到 y∈[0,3] 后不再重叠。
+        // 楼体 z∈[-91,-79]、x∈[6,26] → 门厅 z∈[-82.2,-79]、x∈[6.35,25.65]、y∈[0,3]。
         var dormHallArea = new Area3D { Name = "Area_Dorm1F_Hall" };
-        dormHallArea.Position = new Vector3(16, 2.5f, -80.6f);
+        dormHallArea.Position = new Vector3(16, 1.5f, -80.6f);
         dormHallArea.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(19.3f, 5, 3.2f) },
+            Shape = new BoxShape3D { Size = new Vector3(19.3f, 3f, 3.2f) },
         });
         var dormHall = new World.AreaVolume { Name = "DormHallVolume" };
         dormHallArea.AddChild(dormHall);
@@ -1130,12 +1135,14 @@ public partial class CampusSpike : Node3D
         campus.AddChild(dormCorridorArea);
 
         // 教学楼门厅（同一 P1f 批的外扩取值，同步按源仓几何归位）
+        // 高度口径与宿舍门厅同批修正：源仓 BuildTeachingHall 亦取 FloorHeight(3.0)
+        // （InteriorKit.cs:553-556），竖直压到 y∈[0,3]，避免同样的跨层重叠。
         // 楼体 z∈[-66,-54]、x∈[-26,-2] → 门厅 z∈[-57.2,-54]、x∈[-25.65,-2.35]。
         var teachHallArea = new Area3D { Name = "Area_Teach1F_Hall" };
-        teachHallArea.Position = new Vector3(-14, 2.5f, -55.6f);
+        teachHallArea.Position = new Vector3(-14, 1.5f, -55.6f);
         teachHallArea.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(23.3f, 5, 3.2f) },
+            Shape = new BoxShape3D { Size = new Vector3(23.3f, 3f, 3.2f) },
         });
         var teachHall = new World.AreaVolume { Name = "TeachHallVolume" };
         teachHallArea.AddChild(teachHall);
