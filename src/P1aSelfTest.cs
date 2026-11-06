@@ -4976,6 +4976,41 @@ public partial class P1aSelfTest : Node
               && !GetNode<Control>("PanelsCanvas/PausePanel/Box").Visible,
             "P2i 真实点击暂停面板「继续游戏」→ 回 Playing");
 
+        // —— D3 对话「告辞」按钮（真实鼠标点击，与脚本走完/选项结束同一 EndDialogue 出口）——
+        var dialogueSys = new NPC.DialogueSystem { Name = "P2iDialogue" };
+        AddChild(dialogueSys);
+        var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
+        var dlgBox = GetNode<Control>("PanelsCanvas/DialoguePanel/Box");
+        Button farewell = GetNode<Button>("PanelsCanvas/DialoguePanel/Box/FarewellButton");
+        dialogueSys.StartDialogue(dlgNpc);
+        Check(game.CurrentState == GameState.Dialogue && dialogueSys.IsActive && dlgBox.Visible,
+            "P2i-3 对话开始：Dialogue 态 + 面板显示 + DialogueSystem 活跃");
+
+        PushMouseMove(farewell.GetGlobalRect().GetCenter());
+        await WaitP1b(0.05f);
+        Control? farewellHovered = GetViewport().GuiGetHoveredControl();
+        Check(farewellHovered != null && farewellHovered.Name == "FarewellButton",
+            $"P2i-3 告辞按钮可命中：GuiGetHoveredControl={farewellHovered?.Name}（应 FarewellButton）");
+        Check(farewell.Text == "告辞", "P2i-3 告辞按钮文案");
+
+        ClickControl(farewell);
+        await WaitP1b(0.05f);
+        Check(!dialogueSys.IsActive && !dlgBox.Visible && game.CurrentState == GameState.Playing
+              && Core.GameFlowRules.PlayerInputEnabled(game.CurrentState),
+            "P2i-3 点击「告辞」→ 对话结束、面板隐藏、回 Playing、玩家操作恢复");
+        Check(dialogueSys.CurrentNpcId == string.Empty,
+            "P2i-3 告辞后 DialogueSystem 状态复位（CurrentNpcId 空）");
+
+        dialogueSys.StartDialogue(dlgNpc);
+        Check(dialogueSys.IsActive && dlgBox.Visible && game.CurrentState == GameState.Dialogue,
+            "P2i-3 告辞后可再次开启对话");
+        ClickControl(farewell);
+        await WaitP1b(0.05f);
+        Check(!dialogueSys.IsActive && !dlgBox.Visible && game.CurrentState == GameState.Playing,
+            "P2i-3 二次告辞同样走正常收尾");
+        dialogueSys.QueueFree();
+        await WaitP1b(0.05f);
+
         // —— P2i-2 暂停态输入路径（B-1 回归；真实输入链、不直接调方法）——
         // Playing 起点光标为捕获态；暂停必须解除捕获，否则真实指针落在窗口中心，
         // 悬停/点击/焦点全部落空（本轮 B-1 的实机现象）。

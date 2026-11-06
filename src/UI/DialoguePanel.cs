@@ -22,6 +22,7 @@ namespace DormitoryNotes.UI
         private Label? _bodyText;
         private Label? _hintText;
         private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[4];
+        private Button? _farewellButton;
 
         public override void _Ready()
         {
@@ -46,7 +47,8 @@ namespace DormitoryNotes.UI
         }
 
         /// <summary>建造器接线（源仓 SerializedObject 写引用的等价）。</summary>
-        public void Bind(Control panelRoot, Label speaker, Label body, Label hint, RichTextLabel?[] choices)
+        public void Bind(Control panelRoot, Label speaker, Label body, Label hint,
+            RichTextLabel?[] choices, Button farewell)
         {
             _panelRoot = panelRoot;
             _speakerText = speaker;
@@ -54,6 +56,14 @@ namespace DormitoryNotes.UI
             _hintText = hint;
             for (int i = 0; i < _choiceTexts.Length && i < choices.Length; i++)
                 _choiceTexts[i] = choices[i];
+
+            _farewellButton = farewell;
+            _farewellButton.Pressed += OnFarewellPressed;
+        }
+
+        private void OnFarewellPressed()
+        {
+            NPC.DialogueSystem.Instance?.RequestFarewell();
         }
 
         private void OnStarted(DialogueStartedEvent e)

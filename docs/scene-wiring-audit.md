@@ -391,3 +391,15 @@ AUD-451 口径（用户 2026-11-04 拍板确认）：原判据为「主路长度
 - **D10 课代表残差（保持现状）**：`NPC_ClassRep` 保持 `(-14, 0.85, -44.5)` / yaw270。
   13.8m 右向残差对应 Unity「一号楼与二号楼门之间」的水平分量；spike 无二号楼、无该段步道，
   该分量按 0 落位，属压缩布局的已知残差。不硬补几何、不挪位。
+
+## 对话「告辞」按钮（D3，2026-11-06）
+
+- **出口**：`HudCanvasBuilder.BuildDialoguePanel` 在面板右上角建 `FarewellButton`（96×30，文案「告辞」）；
+  `DialoguePanel` 绑定后点击调 `DialogueSystem.RequestFarewell()`，内部仅走 `EndDialogue()`，
+  与脚本走完/选项结束同一收尾（记录已见、清脚本/选项、发 `DialogueEndedEvent`、回 `Playing`）。
+- **不改 Esc**：不加 Esc 退出，不动 `PausePanel` 的 `ui_cancel` 优先级。
+- **命中层级**：全屏宿主 `DialoguePanel` 保持 `MouseFilter=Ignore`；面板 `Box` 由 `Ignore` 改 `Stop`
+  （按钮默认 `Stop`），保证 z 序可点击、不穿透。
+- **headless 断言**：`P1aSelfTest` P2i 真实鼠标链路新增 7 条（开始态、可命中、文案、退出+面板隐藏+
+  回 Playing+输入恢复、`CurrentNpcId` 复位、可再次开启、二次告辞）；`P1A_PASS checks` 891 → 898。
+- **GUI 证据**：`C:\Users\user\TODO\reports\scene-props-batch\d3-dialogue-farewell-2026-11-06.png`（不入库）。

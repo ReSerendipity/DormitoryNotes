@@ -435,6 +435,15 @@ namespace DormitoryNotes.NPC
             return null;
         }
 
+        /// <summary>对话中主动告辞：与脚本走完/选项结束同一收尾出口。</summary>
+        public void RequestFarewell()
+        {
+            if (!IsActive)
+                return;
+
+            EndDialogue();
+        }
+
         private void EndDialogue()
         {
             string npcId = CurrentNpcId;
