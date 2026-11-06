@@ -2418,6 +2418,33 @@ public partial class CampusSpike : Node3D
             new Vector3(0.04f, 1.5f, zS - zN - 0.3f),
             new Vector3(x1 - 0.02f, floorY + 0.75f, cz), tileMat));
 
+        // 门洞侧（走廊侧）墙裙：跳过 1.8m 开口，只贴左右墙垛内表面（高 1.5 定稿）
+        float openL = cx - doorW / 2f, openR = cx + doorW / 2f;
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_Front_L",
+            new Vector3(openL - x0, 1.5f, 0.04f),
+            new Vector3((x0 + openL) / 2f, floorY + 0.75f, zN + 0.02f), tileMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_Front_R",
+            new Vector3(x1 - openR, 1.5f, 0.04f),
+            new Vector3((openR + x1) / 2f, floorY + 0.75f, zN + 0.02f), tileMat));
+
+        // 门套 4 件（照 203 口径：横件宽 +0.16、侧件 0.08、小件 0.05、深 0.12）；
+        // 纯视觉件零碰撞，侧件内表面正好落在开口边界，不缩净宽/净高。
+        var trimMat = GeometryKit.Solid("DormDoorTrim", new Color("8a6a4e"));
+        float trimZ = zN - wallT / 2f; // 走廊侧墙面（与 203 门套同口径）
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_0",
+            new Vector3(doorW + 0.16f, 0.08f, 0.12f),
+            new Vector3(cx, floorY + doorH + 0.04f, trimZ), trimMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_1",
+            new Vector3(0.08f, doorH, 0.12f),
+            new Vector3(cx - doorW / 2f - 0.04f, floorY + doorH / 2f, trimZ), trimMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_2",
+            new Vector3(0.08f, doorH, 0.12f),
+            new Vector3(cx + doorW / 2f + 0.04f, floorY + doorH / 2f, trimZ), trimMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_3",
+            new Vector3(0.05f, 0.08f, 0.05f),
+            new Vector3(cx + doorW / 2f - 0.1f, floorY + 1.0f, trimZ - 0.07f),
+            GeometryKit.Solid("DoorHandle", new Color("b8a06a"))));
+
         // 三台盥洗柜：x=21.75/23.05/24.35（源仓 ±1.3 间距，整组居中于房心）
         for (int i = 0; i < 3; i++)
         {
@@ -2453,7 +2480,7 @@ public partial class CampusSpike : Node3D
         tub.AddChild(tubBody);
         room.AddChild(tub);
 
-        BuiltCount += 6; // 房壳 + 墙裙 + 3 台盥洗柜 + 洗衣盆
+        BuiltCount += 12; // 房壳 + 墙裙(5) + 3 台盥洗柜 + 洗衣盆 + 门套 4 件
     }
 
     /// <summary>把轴对齐盒的 6 个面写成三角形（外法线），供门洞楼体的视觉/碰撞共用。</summary>

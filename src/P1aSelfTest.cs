@@ -4088,8 +4088,45 @@ public partial class P1aSelfTest : Node
         Check(basins == 3 && promptOk, $"宿舍 2F 阶段 3：三台盥洗柜在树且提示「洗漱」（实={basins}）");
         Check(GetNodeOrNull<World.LaundryTub>($"{roomPath}/Dorm2F_Water_LaundryTub") != null,
             "宿舍 2F 阶段 3：洗衣盆在树");
-        Check(CountByPrefix(room, "Dorm2F_Water_TileBand_") == 3,
-            "宿舍 2F 阶段 3：瓷砖墙裙 3 段（背墙 + 左右）");
+        Check(CountByPrefix(room, "Dorm2F_Water_TileBand_") == 5,
+            "宿舍 2F 阶段 3 修正：瓷砖墙裙 5 段（背墙 + 左右 + 门洞侧 2 段跳开口）");
+
+        // 门套 4 件纯视觉（子树零碰撞体），几何反算净宽/净高仍 1.8×2.4
+        int waterTrims = CountByPrefix(room, "Dorm2F_Water_DoorTrim_");
+        Check(waterTrims == 4, $"宿舍 2F 阶段 3 修正：水房门套 4 件（实={waterTrims}）");
+        Node3D? trimT = GetNodeOrNull<Node3D>($"{roomPath}/Dorm2F_Water_DoorTrim_0");
+        Node3D? trimL = GetNodeOrNull<Node3D>($"{roomPath}/Dorm2F_Water_DoorTrim_1");
+        Node3D? trimR = GetNodeOrNull<Node3D>($"{roomPath}/Dorm2F_Water_DoorTrim_2");
+        float clearW = (trimL != null && trimR != null)
+            ? (trimR.GlobalPosition.X - 0.04f) - (trimL.GlobalPosition.X + 0.04f) : 0f;
+        float clearH = trimT != null ? (trimT.GlobalPosition.Y - 0.04f) - 3.0f : 0f;
+        Check(trimL != null && trimR != null && Mathf.Abs(clearW - 1.8f) < 0.01f,
+            $"宿舍 2F 阶段 3 修正：门套反算净宽 1.8m（实={clearW:F3}）");
+        Check(trimT != null && Mathf.Abs(clearH - 2.4f) < 0.01f,
+            $"宿舍 2F 阶段 3 修正：门套反算净高 2.4m（实={clearH:F3}）");
+        bool trimVisualOnly = true;
+        foreach (Node3D? t in new[] { trimT, trimL, trimR })
+        {
+            if (t is MeshInstance3D mesh)
+            {
+                foreach (Node child in mesh.GetChildren())
+                    if (child is CollisionObject3D) trimVisualOnly = false;
+            }
+            else trimVisualOnly = false;
+        }
+        Check(trimVisualOnly, "宿舍 2F 阶段 3 修正：门套子树碰撞体 0（纯视觉件）");
+
+        MeshInstance3D? frontL = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_Water_TileBand_Front_L");
+        MeshInstance3D? frontR = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_Water_TileBand_Front_R");
+        float openLx = 23.05f - 0.9f, openRx = 23.05f + 0.9f;
+        bool frontOk = false;
+        if (frontL != null && frontR != null && frontL.Mesh != null && frontR.Mesh != null)
+        {
+            frontOk = frontL.GlobalPosition.X + frontL.Mesh.GetAabb().Size.X / 2f <= openLx + 0.001f
+                      && frontR.GlobalPosition.X - frontR.Mesh.GetAabb().Size.X / 2f >= openRx - 0.001f
+                      && Mathf.Abs(frontL.Mesh.GetAabb().Size.Y - 1.5f) < 0.01f;
+        }
+        Check(frontOk, "宿舍 2F 阶段 3 修正：门洞侧墙裙在树、跳过 1.8m 开口、高 1.5m");
 
         World.AreaVolume? volume = GetNodeOrNull<World.AreaVolume>(
             "../Campus/Area_Dorm2F_WaterRoom/Dorm2FWaterRoomVolume");
