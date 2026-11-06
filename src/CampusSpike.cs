@@ -323,6 +323,7 @@ public partial class CampusSpike : Node3D
         // 广场分层 AUD-611 / 门卫室（源仓 PropBuilder.BuildGateHardware）/ 教学楼前步道
         BuildFacadeDetails(campus);
         BuildOutsideRing(campus);
+        BuildSouthBoundary(campus);
         BuildUtilityPoles(campus);
         BuildPlazaTerrazzo(campus);
         BuildGatehouse(campus);
@@ -1590,6 +1591,29 @@ public partial class CampusSpike : Node3D
             outside.AddChild(GeometryKit.Box("Pebble_" + i, new Vector3(sx, sy, sz), pos, pebbleMat));
         }
         BuiltCount += 60;
+    }
+
+    /// <summary>
+    /// 南侧边界（交付前验收缺陷 3，阻断）：校园南缘外环土带止于 z=51，
+    /// 此前再往 +Z 就是无地面虚空（试玩可走进纯黑，只能按 N 自救）。
+    /// 与既有口径一致：土带本体保留碰撞作翻墙后站立面，此处沿其外沿补一条
+    /// 不可见 StaticBody3D 阻挡（视觉件零碰撞的相反面——判定件不引资源、不出现在画面），
+    /// 跨 x∈[-76,76] 覆盖南带全宽，高 3.2m 防止跳跃越出。
+    /// 只收南侧；东/西/北侧不在本次缺陷范围（不扩改）。
+    /// </summary>
+    private void BuildSouthBoundary(Node3D campus)
+    {
+        var body = new StaticBody3D
+        {
+            Name = "SouthBoundary",
+            Position = new Vector3(0f, 1.4f, 51f),
+        };
+        body.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(152f, 3.2f, 0.5f) },
+        });
+        campus.AddChild(body);
+        BuiltCount += 1;
     }
 
     private void AddBand(Node3D parent, string name, Vector3 pos, Vector3 size, StandardMaterial3D mat)

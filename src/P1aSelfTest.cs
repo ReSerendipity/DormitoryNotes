@@ -86,6 +86,7 @@ public partial class P1aSelfTest : Node
         await TestP4DormBed();
         await TestWiringRound();
         await TestP1gSavePlayerPosition();
+        await TestP1gSouthBoundary();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -1000,6 +1001,44 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new ApplySaveEvent(legacy!));
         Check(rt.GlobalPosition.DistanceTo(beforeLegacy) < 0.001f,
             "P1g 旧档缺字段读档保持当前位置（不传送到原点/墙里）");
+
+        rt.Free();
+        EventBus.ClearAll();
+    }
+
+    /// <summary>
+    /// 交付前验收缺陷 3（阻断）：校园南侧原无边界，沿 +Z 直行可走进纯黑虚空。
+    /// 沿南环土带外沿补不可见阻挡（CampusSpike.BuildSouthBoundary）后，
+    /// 本段用独立角色向南直行，断言被挡住、仍在世界内（不掉出地面）。
+    /// </summary>
+    private async Task TestP1gSouthBoundary()
+    {
+        EventBus.ClearAll();
+
+        var rt = new FirstPersonController { Name = "P1gSouthWalker" };
+        rt.AddChild(new Camera3D { Name = "Camera3D", Position = new Vector3(0f, 1.7f, 0f) });
+        rt.AddChild(new CollisionShape3D
+        {
+            Name = "CollisionShape3D",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f },
+        });
+        rt.Position = new Vector3(0f, 1.0f, 40f); // 南环土带内，边界前约 11m
+        AddChild(rt);
+        await WaitP1b(0.2f);
+
+        rt.LookTowards(new Vector3(0f, 0f, 1f)); // +Z（南）
+        rt.SelfTestDrive = true;
+        rt.SelfTestMoveInput = new Vector2(0f, 1f);
+        await WaitP1b(2.0f); // 跑速 6.5 → 13m，足以撞到 z=51 边界
+        rt.SelfTestDrive = false;
+        rt.SelfTestMoveInput = Vector2.Zero;
+
+        Check(rt.GlobalPosition.Z <= 51.2f,
+            "P1g 南向直行被边界挡住（z 不越过外环外沿 51m）");
+        Check(rt.GlobalPosition.Z >= 49.0f,
+            "P1g 南向直行确实走到边界（未中途卡住）");
+        Check(rt.GlobalPosition.Y > -1f && rt.IsOnFloor(),
+            "P1g 南侧边界内未掉出世界（仍在地面上）");
 
         rt.Free();
         EventBus.ClearAll();
