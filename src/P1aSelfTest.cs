@@ -2702,9 +2702,19 @@ public partial class P1aSelfTest : Node
               && Mathf.IsEqualApprox(fogProcess.ScaleMax, 3f, 0.01f),
             "P1f 雾粒子：盒发射 extents(2.5,0.5,2.5)+粒子寿命随机 0.6+尺寸 1~3（prefab 直译）");
         var fogSurf = (StandardMaterial3D)((QuadMesh)fogParticles.DrawPass1).Material!;
+        Texture2D? fogTexture = fogSurf.AlbedoTexture;
+        float fogCenterA = 0f, fogCornerA = 1f;
+        if (fogTexture != null)
+        {
+            Image fogImage = fogTexture.GetImage();
+            fogCenterA = fogImage.GetPixel(fogImage.GetWidth() / 2, fogImage.GetHeight() / 2).A;
+            fogCornerA = fogImage.GetPixel(0, 0).A;
+        }
         Check(Mathf.IsEqualApprox(fogSurf.AlbedoColor.A, 0.38f, 0.01f)
-              && fogSurf.BillboardMode == BaseMaterial3D.BillboardModeEnum.Particles,
-            "P1f 雾粒子：白×_Float0 alpha0.38+粒子 billboard（GPUFog shader 无对应注记的承载）");
+              && fogSurf.BillboardMode == BaseMaterial3D.BillboardModeEnum.Particles
+              && fogSurf.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded
+              && fogTexture != null && fogCenterA > 0.9f && fogCornerA < 0.05f,
+            $"P1f 雾粒子：白×_Float0 alpha0.38+粒子 billboard+径向软边 sprite（中心 A={fogCenterA:F2} 角 A={fogCornerA:F2}）");
 
         // 时段推进后强制 tier/写回立即刷一拍：推进 1 分钟触发 TimeChangedEvent →
         // DayNightLighting.Refresh（比等 0.2s 节流快且不受走点自检退出后的停帧影响）
