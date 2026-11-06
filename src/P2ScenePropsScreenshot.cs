@@ -104,6 +104,12 @@ namespace DormitoryNotes.Spike
             // P5 水面批：湖面昼景（南岸向湖心看，见水面/驳岸石圈/芦苇）
             await RenderAt(camera, "p5-water-day-2026-11-07.png",
                 new Vector3(-6f, 2.6f, -84f), new Vector3(-6f, 0.3f, -98f));
+            // P5 室内置景批：2F 水房内部（三台盥洗柜 + 洗衣盆 + 源仓晾衣绳）
+            await RenderAt(camera, "p5-interior-washroom-day-2026-11-07.png",
+                new Vector3(24.9f, 4.7f, -82.3f), new Vector3(21.0f, 3.8f, -80.0f));
+            // 水房门牌（源仓 InteriorKit L713-718）：走廊侧向门内看
+            await RenderAt(camera, "p5-interior-washroom-sign-day-2026-11-07.png",
+                new Vector3(23.05f, 4.35f, -84.2f), new Vector3(23.05f, 4.44f, -82.8f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 day " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
@@ -115,6 +121,8 @@ namespace DormitoryNotes.Spike
                 new Vector3(24.6f, 4.0f, -83.0f), new Vector3(10.8f, 4.7f, -83.0f));
             await RenderAt(camera, "p5-water-night-2026-11-07.png",
                 new Vector3(-6f, 2.6f, -84f), new Vector3(-6f, 0.3f, -98f));
+            await RenderAt(camera, "p5-interior-washroom-night-2026-11-07.png",
+                new Vector3(24.9f, 4.7f, -82.3f), new Vector3(21.0f, 3.8f, -80.0f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 night " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
