@@ -1098,6 +1098,20 @@ public partial class CampusSpike : Node3D
         waterVolume.Configure(Core.AreaKind.DormitoryShared, 1, "宿舍楼");
         campus.AddChild(waterArea);
 
+        // 宿舍 2F·阶段 4：走廊语义区（DormitoryCorridor / floor=1）
+        // 与阶段 1 走廊对齐：x∈[7,25]、z∈[-84,-82]、y∈[3,6]；
+        // 存档判定按 AreaKind 生效（IsInDormitorySaveZone 与楼层无关），1F 门厅语义不变。
+        var dormCorridorArea = new Area3D { Name = "Area_Dorm2F_Corridor" };
+        dormCorridorArea.Position = new Vector3(16f, 4.5f, -83f);
+        dormCorridorArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(18f, 3f, 2f) },
+        });
+        var dormCorridor = new World.AreaVolume { Name = "Dorm2FCorridorVolume" };
+        dormCorridorArea.AddChild(dormCorridor);
+        dormCorridor.Configure(Core.AreaKind.DormitoryCorridor, 1, "宿舍楼");
+        campus.AddChild(dormCorridorArea);
+
         // 教学楼门厅（同一 P1f 批的外扩取值，同步按源仓几何归位）
         // 楼体 z∈[-66,-54]、x∈[-26,-2] → 门厅 z∈[-57.2,-54]、x∈[-25.65,-2.35]。
         var teachHallArea = new Area3D { Name = "Area_Teach1F_Hall" };
@@ -1161,6 +1175,34 @@ public partial class CampusSpike : Node3D
                 LightColor = new Color(1f, 0.9f, 0.7f),
                 OmniRange = 7f,
                 LightEnergy = 0.85f, // 源仓宿舍走廊灯不在 Lamp/教学楼收集组，常量常亮
+                ShadowEnabled = false,
+            };
+            bulb.AddChild(light);
+            bulb.AddChild(GeometryKit.Box("BulbGlobe", new Vector3(0.16f, 0.22f, 0.16f),
+                new Vector3(0, -0.1f, 0), GeometryKit.Glow("InteriorBulb",
+                    new Color(1f, 0.93f, 0.72f), 1f)));
+            campus.AddChild(bulb);
+            BuiltCount++;
+        }
+
+        // 宿舍楼 F2 走廊灯 ×2（阶段 4）——源仓数值直译（同 F1 门厅灯口径）：
+        // `InteriorKit.BuildCorridorLighting` 宿舍 2F 由 `CampusBuilder.cs:943` 调用；
+        // 强度 0.85、范围 7、颜色 (1,0.9,0.7)、不投射阴影、y = 2×3.0 + 3.0 - 0.34 = 5.66、
+        // 灯泡发光体 0.16×0.22×0.16 / 自发光 (1,0.93,0.72) / 下挂 0.1。
+        // 位置适配：spike 2F 走廊沿 x 长 18m（阶段 1 实测 x∈[7,25]、z∈[-84,-82]），
+        // 按源仓同一比例 ±0.31×18 = ±5.58 沿走廊长轴布点（x=10.42/21.58、z=-83），
+        // 与 1F 门厅「沿通行长轴 ±0.31×纵深」同口径。灯名不含 Lamp/教学楼，
+        // 不进 DayNightLighting 收集组 → 保持常亮（源仓宿舍室内灯白昼不熄）。
+        for (int i = 0; i < 2; i++)
+        {
+            var bulb = new Node3D { Name = $"宿舍楼_F2_Bulb_{i:00}" };
+            bulb.Position = new Vector3(16f + (i == 0 ? -5.58f : 5.58f), 5.66f, -83f);
+            var light = new OmniLight3D
+            {
+                Name = "Light",
+                LightColor = new Color(1f, 0.9f, 0.7f),
+                OmniRange = 7f,
+                LightEnergy = 0.85f,
                 ShadowEnabled = false,
             };
             bulb.AddChild(light);
@@ -2142,11 +2184,13 @@ public partial class CampusSpike : Node3D
         BuildDormRoom203(interior);
         // ── 水房与盥洗台（阶段 3）
         BuildDormWaterRoom(interior);
+        // ── 走廊语义区与走廊灯在 BuildSceneRegistration / BuildLightingProps（阶段 4）
 
         GD.Print($"DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 " +
                  $"opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] " +
                  $"room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) " +
-                 $"water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6)");
+                 $"water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) " +
+                 $"area=DormitoryCorridor/1 bulbs=2");
     }
 
     /// <summary>

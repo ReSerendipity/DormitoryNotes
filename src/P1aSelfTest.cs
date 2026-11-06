@@ -73,6 +73,7 @@ public partial class P1aSelfTest : Node
         await TestDormStairsTo2F();
         await TestDorm2FRoom203Bed();
         await TestDorm2FWaterRoomWash();
+        await TestDorm2FCorridorLights();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -2687,6 +2688,19 @@ public partial class P1aSelfTest : Node
         float distNear = saveSys.DistanceToDormitoryDoor;
         Check(distNear > 0f && distNear < 10f,
             "P1f 门锚点登记生效：楼前门距 <10m（SpawnAnchors.DoorKey）");
+        GD.Print($"S4_SAVEZONE 1F hall kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
+                 $"zone={registry?.IsInDormitorySaveZone()} canSave={saveSys.CanManualSave()}");
+
+        // —— 宿舍 2F 走廊（阶段 4）：同一存档判定在 floor=1 生效，1F 语义不变 ——
+        spikePlayer.GlobalPosition = new Vector3(16, 3.9f, -83f);
+        await WaitP1b(0.3f);
+        Check(registry != null && registry.CurrentKind == AreaKind.DormitoryCorridor
+              && registry.CurrentFloor == 1 && registry.IsInDormitorySaveZone(),
+            $"P1f 2F 走廊语义区入栈（kind={registry?.CurrentKind}, floor={registry?.CurrentFloor}）");
+        Check(saveSys.CanManualSave(),
+            "P1f 2F 走廊可手动存档（IsInDormitorySaveZone 已覆盖 floor=1，1F 门厅判定不变）");
+        GD.Print($"S4_SAVEZONE 2F corridor kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
+                 $"zone={registry?.IsInDormitorySaveZone()} canSave={saveSys.CanManualSave()}");
 
         // —— 第三轮 B3 回归：贴墙外不得再判门厅（楼体南面 z=-79，门厅盒前沿同为 -79）——
         // P1f 摆放批曾把门厅盒 (10,5,6) 居中在 (16,2.5,-78)，z=-79..-75 这 4m 在墙体之外。
@@ -4193,6 +4207,72 @@ public partial class P1aSelfTest : Node
             Velocity = dir * Speed + new Vector3(0, Velocity.Y - 9.8f * (float)delta, 0);
             MoveAndSlide();
         }
+    }
+
+    /// <summary>
+    /// 宿舍 2F·阶段 4：走廊灯 ×2 常亮（源仓 InteriorKit.BuildCorridorLighting 数值直译）。
+    /// 用探针 DayNightLighting 重新收集整棵场景树后发布日/夜 TimeChanged，验证 2F 灯不被换值；
+    /// 灯名不含 Lamp/教学楼 是「不入收集组」的结构性保证，两条一起判。
+    /// </summary>
+    private async Task TestDorm2FCorridorLights()
+    {
+        var campus = GetNode<Node3D>("../Campus");
+        var bulbs = new Node3D?[2];
+        var lights = new OmniLight3D?[2];
+        bool ok = true;
+        for (int i = 0; i < 2; i++)
+        {
+            bulbs[i] = campus.FindChild($"宿舍楼_F2_Bulb_{i:00}", true, false) as Node3D;
+            lights[i] = bulbs[i]?.GetNodeOrNull<OmniLight3D>("Light");
+            if (bulbs[i] == null || lights[i] == null)
+            {
+                ok = false;
+                continue;
+            }
+            ok &= Mathf.Abs(lights[i]!.LightEnergy - 0.85f) < 0.001f
+                  && Mathf.Abs(lights[i]!.OmniRange - 7f) < 0.001f
+                  && Mathf.Abs(lights[i]!.LightColor.G - 0.9f) < 0.01f
+                  && !lights[i]!.ShadowEnabled
+                  && Mathf.Abs(bulbs[i]!.GlobalPosition.Y - 5.66f) < 0.01f;
+        }
+        Check(ok, "S4 2F 走廊灯 ×2：0.85/7m/(1,0.9,0.7)/y=5.66（源仓 InteriorKit 直译）");
+        Check(bulbs[0] != null && bulbs[1] != null
+              && !bulbs[0]!.Name.ToString().Contains("Lamp") && !bulbs[0]!.Name.ToString().Contains("教学楼")
+              && !bulbs[1]!.Name.ToString().Contains("Lamp") && !bulbs[1]!.Name.ToString().Contains("教学楼"),
+            "S4 2F 走廊灯命名不入 DayNight 收集组（不含 Lamp/教学楼）");
+
+        // 真昼/真夜各校验一次：DayNightLighting.Refresh 读的是 GameManager.Time.CurrentTime
+        // 而非事件载荷，故挂真时钟（RestoreTime）才会真正走昼夜曲线；太阳/环境/教学楼
+        // 走廊灯组都按时刻改值，唯独 2F 走廊灯因不入收集组保持 0.85。
+        var game = new GameManager { Name = "S4CorridorGameManager" };
+        var clock = new TimeManager { Name = "S4CorridorClock" };
+        AddChild(game);
+        AddChild(clock);
+        game.StartNewGame();
+        var probe = new World.DayNightLighting { Name = "S4DayNightProbe" };
+        campus.AddChild(probe);
+        await WaitP1b(0.1f);
+
+        if (lights[0] != null)
+        {
+            float before = lights[0]!.LightEnergy;
+            clock.RestoreTime(720); // 12:00 白天
+            await WaitP1b(0.15f);
+            Check(Mathf.Abs(lights[0]!.LightEnergy - before) < 0.001f,
+                $"S4 2F 走廊灯白天常亮：昼夜 Refresh 后仍 {lights[0]!.LightEnergy:F2}");
+            clock.RestoreTime(1350); // 22:30 夜间
+            await WaitP1b(0.15f);
+            Check(Mathf.Abs(lights[0]!.LightEnergy - before) < 0.001f,
+                $"S4 2F 走廊灯夜间常亮：昼夜 Refresh 后仍 {lights[0]!.LightEnergy:F2}");
+        }
+
+        probe.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "S4 走廊灯自检夹具已清理（单例复位）");
+        GD.Print($"S4_DORM2F_LIGHTS bulb0={bulbs[0]?.GlobalPosition} bulb1={bulbs[1]?.GlobalPosition} " +
+                 $"energy={lights[0]?.LightEnergy} range={lights[0]?.OmniRange}");
     }
 
     /// <summary>
