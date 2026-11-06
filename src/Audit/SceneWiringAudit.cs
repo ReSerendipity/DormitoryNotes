@@ -893,8 +893,10 @@ namespace DormitoryNotes.Audit
             Check(FindNodeByName(_spike, "SouthGate_PostL") != null
                   && FindNodeByName(_spike, "SouthGate_PostR") != null
                   && FindNodeByName(_spike, "SouthGate_Beam") != null, "AUD-431", "南门三件齐（门柱×2+横梁）");
-            Check(CountMatching(_spike, "Lamp_", "_Head") == 4, "AUD-432",
-                $"主干道路灯 4 盏（实={CountMatching(_spike, "Lamp_", "_Head")}）");
+            // P5 路灯口径批：源仓主干道 5×2 交错共 10 盏（PropBuilder.BuildStreetlights），
+            // spike 由自定 4 盏对齐为 10 盏；判据仍是精确计数（source 侧 4→10 非放宽）。
+            Check(CountMatching(_spike, "Lamp_", "_Head") == 10, "AUD-432",
+                $"主干道路灯 10 盏（源仓 5×2 交错，实={CountMatching(_spike, "Lamp_", "_Head")}）");
 
             // 门卫室（源仓 PropBuilder.BuildGateHardware 直译 + 可进入门洞改造）
             MeshInstance3D? shell = FindNodeByName(_spike, "GuardRoom_Shell") as MeshInstance3D;
