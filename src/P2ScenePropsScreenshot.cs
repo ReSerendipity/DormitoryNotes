@@ -69,6 +69,17 @@ namespace DormitoryNotes.Spike
             await RenderAt(camera, "dorm2f-corridor.png", new Vector3(24.2f, 4.4f, -83.0f), new Vector3(10.5f, 2.4f, -83.3f));
             // 阶段 2：203 房内看床/床头柜/外部床覆层（窗口真实渲染）
             await RenderAt(camera, "dorm2f-room203-bed.png", new Vector3(25.0f, 4.5f, -85.25f), new Vector3(21.4f, 3.45f, -87.1f));
+            // 阶段 3：水房内看三台盥洗柜 + 洗衣盆 + 三段瓷砖墙裙
+            await RenderAt(camera, "dorm2f-washroom.png", new Vector3(20.75f, 4.35f, -82.45f), new Vector3(23.4f, 3.45f, -79.8f));
+            // 阶段 3：从走廊侧门洞直看水房（门洞 1.8×2.4 朝走廊）
+            await RenderAt(camera, "dorm2f-washroom-door.png", new Vector3(23.05f, 4.15f, -83.4f), new Vector3(23.05f, 3.45f, -79.8f));
+
+            Node3D? wash0 = GetTree().Root.FindChild("Dorm2F_Water_Cabinet_0", true, false) as Node3D;
+            if (wash0 != null)
+                GD.Print($"SCENE_PROPS_READOUT Dorm2F_Water_Cabinet_0 pos={wash0.GlobalPosition}");
+            Node3D? tubNode = GetTree().Root.FindChild("Dorm2F_Water_LaundryTub", true, false) as Node3D;
+            if (tubNode != null)
+                GD.Print($"SCENE_PROPS_READOUT Dorm2F_Water_LaundryTub pos={tubNode.GlobalPosition}");
 
             Node3D? bedNode = GetTree().Root.FindChild("DormBed", true, false) as Node3D;
             if (bedNode != null)

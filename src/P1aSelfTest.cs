@@ -72,6 +72,7 @@ public partial class P1aSelfTest : Node
         await TestScenePropsOutdoorProps();
         await TestDormStairsTo2F();
         await TestDorm2FRoom203Bed();
+        await TestDorm2FWaterRoomWash();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -4049,6 +4050,120 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null, "宿舍 2F 阶段 2：床位睡眠夹具已清理（单例复位）");
     }
 
+    /// <summary>
+    /// 宿舍 2F 批次·阶段 3（水房与盥洗台）：3 台盥洗柜/洗衣盆/3 段墙裙落位、
+    /// 水房真实可入、三台共享记账（同时段重复洗漱互斥）。
+    /// </summary>
+    private async Task TestDorm2FWaterRoomWash()
+    {
+        const string roomPath = "../Campus/Dorm2F_Interior/宿舍楼_F2_WaterRoom";
+        Node3D? room = GetNodeOrNull<Node3D>(roomPath);
+        Check(room != null, "宿舍 2F 阶段 3：水房节点在树");
+
+        int basins = 0;
+        bool promptOk = true;
+        for (int i = 0; i < 3; i++)
+        {
+            World.Washbasin? b = GetNodeOrNull<World.Washbasin>($"{roomPath}/Dorm2F_Water_Cabinet_{i}");
+            if (b != null)
+            {
+                basins++;
+                promptOk &= b.PromptText == "洗漱";
+            }
+        }
+        Check(basins == 3 && promptOk, $"宿舍 2F 阶段 3：三台盥洗柜在树且提示「洗漱」（实={basins}）");
+        Check(GetNodeOrNull<World.LaundryTub>($"{roomPath}/Dorm2F_Water_LaundryTub") != null,
+            "宿舍 2F 阶段 3：洗衣盆在树");
+        Check(CountByPrefix(room, "Dorm2F_Water_TileBand_") == 3,
+            "宿舍 2F 阶段 3：瓷砖墙裙 3 段（背墙 + 左右）");
+
+        World.AreaVolume? volume = GetNodeOrNull<World.AreaVolume>(
+            "../Campus/Area_Dorm2F_WaterRoom/Dorm2FWaterRoomVolume");
+        Check(volume != null && volume.Kind == AreaKind.DormitoryShared && volume.FloorIndex == 1,
+            "宿舍 2F 阶段 3：水房语义区 DormitoryShared / floor=1");
+
+        // 真实物理入场：2F 走廊 (23.05,-83.0) → 穿 1.8×2.4 常开门洞 → 水房心 (23.05,-81.0)
+        var walker = new StairWalker
+        {
+            Name = "Dorm2F_WaterWalker",
+            Position = new Vector3(23.05f, 3.9f, -83.0f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(23.05f, 0, -82.0f),
+                new Vector3(23.05f, 0, -81.0f),
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "Dorm2FWaterWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        for (int i = 0; i < 28 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+        Vector3 walkEnd = walker.GlobalPosition;
+        GD.Print($"DORM2F_WATER_WALK end=({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2}) " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+        Check(!walker.Fell && walker.Index >= walker.Waypoints.Length
+              && Mathf.Abs(walkEnd.X - 23.05f) < 0.45f && Mathf.Abs(walkEnd.Z + 81.0f) < 0.45f,
+            $"宿舍 2F 阶段 3：真实物理穿门入水房，实测 ({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2})");
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+
+        // 三台共享记账（源仓口径：多台不各自独立计数）
+        int priorDawnDay = WashState.LastDawnWashDay;
+        int priorDutyDay = WashState.LastDutyWashDay;
+        GameManager? priorGame = GameManager.Instance;
+        if (priorGame != null)
+            priorGame.QueueFree();
+        await WaitP1b(0.05f);
+        var game = new GameManager { Name = "D2FWaterGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "D2FWaterClock" };
+        AddChild(clock);
+        game.StartNewGame();
+        var stranger = new Node3D { Name = "D2FWaterInteractor" };
+        AddChild(stranger);
+
+        var basin0 = GetNodeOrNull<World.Washbasin>($"{roomPath}/Dorm2F_Water_Cabinet_0");
+        var basin1 = GetNodeOrNull<World.Washbasin>($"{roomPath}/Dorm2F_Water_Cabinet_1");
+        var basin2 = GetNodeOrNull<World.Washbasin>($"{roomPath}/Dorm2F_Water_Cabinet_2");
+
+        clock.RestoreTime(GameConstants.DayStartTime + 1); // 05:31 Dawn（05:30-06:00）
+        WashState.LastDawnWashDay = 0;
+        WashState.LastDutyWashDay = 0;
+        int t0 = clock.CurrentTime;
+        basin0?.Interact(stranger);
+        Check(WashState.LastDawnWashDay == game.CurrentDay
+              && clock.CurrentTime == t0 + GameConstants.WashMinutesDawn,
+            "宿舍 2F 阶段 3：1 号台清晨洗漱成功并推进 8 分钟");
+        int t1 = clock.CurrentTime;
+        basin1?.Interact(stranger);
+        basin2?.Interact(stranger);
+        Check(clock.CurrentTime == t1,
+            "宿舍 2F 阶段 3：2/3 号台同时段重复洗漱被共享记账拒绝（三台一体）");
+
+        clock.RestoreTime(1290); // 21:30 DormitoryDuty
+        int t2 = clock.CurrentTime;
+        basin2?.Interact(stranger);
+        Check(WashState.LastDutyWashDay == game.CurrentDay
+              && clock.CurrentTime == t2 + GameConstants.WashMinutesDuty,
+            "宿舍 2F 阶段 3：3 号台内务时段洗漱成功并推进 5 分钟");
+        int t3 = clock.CurrentTime;
+        basin0?.Interact(stranger);
+        Check(clock.CurrentTime == t3,
+            "宿舍 2F 阶段 3：内务时段换台再洗同样被共享记账拒绝");
+
+        WashState.LastDawnWashDay = priorDawnDay;
+        WashState.LastDutyWashDay = priorDutyDay;
+        stranger.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "宿舍 2F 阶段 3：盥洗夹具已清理（单例复位）");
+    }
+
     /// <summary>物理帧驱动的最小行走体（真实 CharacterBody3D + MoveAndSlide，非坐标插值）。</summary>
     private sealed partial class StairWalker : CharacterBody3D
     {
@@ -4762,6 +4877,8 @@ public partial class P1aSelfTest : Node
         System.IO.Directory.CreateDirectory(modalSaveRoot);
         var modalSave = new Core.SaveSystem { Name = "P2iModalSave" };
         AddChild(modalSave);
+        // _Ready 会把根目录重置为 user://；等它跑完再重定向，否则会读真实存档
+        await WaitP1b(0.05f);
         modalSave.DebugSetRootDir(modalSaveRoot);
 
         Node3D? priorDoor = null;

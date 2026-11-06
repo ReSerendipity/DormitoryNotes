@@ -68,7 +68,22 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=130 na=9 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 2 203 房与床位；此前 120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=135 na=8 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 3 水房与盥洗台；此前 130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+宿舍 2F 室内批·阶段 3（水房与盥洗台，AUD-301 转真判据）：`Campus/Dorm2F_Interior/宿舍楼_F2_WaterRoom`
+房壳 5.3×3.0×3.4（x∈[20.4,25.7]、z∈[-82.7,-79.3]）、走廊侧 1.8×2.4 常开门洞（中心 x=23.05，
+源仓 `InteriorKit.cs` L691-711 的 openWidth 1.8 / DoorHeight 2.4）；三台 `World.Washbasin`
+（x=21.75/23.05/24.35、y=3.375、z=-79.6，源仓 farZ 距前墙内表面 0.05m），柜体 1.1×0.75×0.5（唯一碰撞）、
+台面 1.2×0.06×0.6、盆 Box 0.6×0.06×0.3、水嘴 ⌀0.05×0.16；洗衣盆 ⌀0.92×0.42 于 (25.05,3.21,-79.6)；
+三段瓷砖墙裙 1.5×0.04（背墙 + 左/右）；语义区 `Area_Dorm2F_WaterRoom`（DormitoryShared / floor=1）。
+真实物理入场：2F 走廊 (23.05,-83.0) → 穿 1.8×2.4 门洞 → 房心 (23.05,-81.0)，`waypoints=2/2`、`on floor y=3.85`、`fell=False`。
+**必要修正（均已写进代码注释）**：① 提案台面 z=-79.2 会嵌入楼体前墙（内表面 -79.3），按源仓 farZ 改为 -79.6；
+三台 x 由提案 22.2/23.5/24.8 整组西移 0.45m 至 21.75/23.05/24.35，使房壳 5.3 宽刚好落在东墙内表面 25.7 内；
+② 水房建在 1F 门厅正上方，`BuildingWithDoor` 的 1F 门厅尽头隔墙原为全高实体，横穿水房内部并在门洞后挡住走点；
+给 `BuildingWithDoor` 增加可选 2F 开口（仅宿舍楼传 x∈[20.3,25.8]，教学楼调用不带此参数、行为逐面不变），
+1F 段（0..3.0m）按原门洞构造逐面复刻，1F 门厅判定不变。
+NA 9→8、PASS 130→135；headless `P1A_PASS checks=868→879`，`SPIKE_PASS` 5/5、101.3m、on_floor=True 零退化。
+实拍 `reports/scene-props-batch/dorm2f-washroom.png` 与 `dorm2f-washroom-door.png`（1920×1080 窗口渲染）。
 
 宿舍 2F 室内批·阶段 2（203 房与床位，AUD-281/291 转真判据）：`Campus/Dorm2F_Interior/宿舍楼_F2_RoomL0`
 按提案房壳 5.3×3.4（x∈[20.55,25.85]、z∈[-88.1,-84.7]）、门洞 1.0×2.1（中心 x=23.2）+ 门套 4 件 + 东/西/北三面踢脚线

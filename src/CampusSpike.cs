@@ -271,7 +271,8 @@ public partial class CampusSpike : Node3D
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.Solid("BuildingCanteen", new Color("a8b8c8")));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
-            GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")), hallDoorCenterX: 8.0f);
+            GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")), hallDoorCenterX: 8.0f,
+            hallUpperOpenX: new Vector2(20.3f, 25.8f));
         BuildDormInterior(campus);
 
         // 主干道路灯 ×4（对应 Unity 仓 PropBuilder 路灯 + LampGlow 发光语义）
@@ -1083,6 +1084,19 @@ public partial class CampusSpike : Node3D
         dormRoomArea.AddChild(dormRoom);
         dormRoom.Configure(Core.AreaKind.DormitoryRoom, 1, "宿舍楼");
         campus.AddChild(dormRoomArea);
+
+        // 宿舍 2F·阶段 3：水房语义区（DormitoryShared / floor=1）
+        // 与房壳内空对齐：x∈[20.4,25.7]、z∈[-82.7,-79.3]、y∈[3,6]。
+        var waterArea = new Area3D { Name = "Area_Dorm2F_WaterRoom" };
+        waterArea.Position = new Vector3(23.05f, 4.5f, -81.0f);
+        waterArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(5.3f, 3f, 3.4f) },
+        });
+        var waterVolume = new World.AreaVolume { Name = "Dorm2FWaterRoomVolume" };
+        waterArea.AddChild(waterVolume);
+        waterVolume.Configure(Core.AreaKind.DormitoryShared, 1, "宿舍楼");
+        campus.AddChild(waterArea);
 
         // 教学楼门厅（同一 P1f 批的外扩取值，同步按源仓几何归位）
         // 楼体 z∈[-66,-54]、x∈[-26,-2] → 门厅 z∈[-57.2,-54]、x∈[-25.65,-2.35]。
@@ -1905,7 +1919,8 @@ public partial class CampusSpike : Node3D
     /// 双面渲染（CullMode=Disabled）让门厅内壁可见——这也是源仓内壁可见的同一观感来源。
     /// </summary>
     private void BuildingWithDoor(Node3D parent, string name, Vector3 size, Vector3 basePos,
-        StandardMaterial3D mat, float hallDepth = 3.2f, float hallDoorCenterX = float.NaN)
+        StandardMaterial3D mat, float hallDepth = 3.2f, float hallDoorCenterX = float.NaN,
+        Vector2? hallUpperOpenX = null)
     {
         Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
         float x0 = center.X - size.X / 2f, x1 = center.X + size.X / 2f;
@@ -1947,15 +1962,41 @@ public partial class CampusSpike : Node3D
             const float hallDoorHalf = 0.6f;   // 门洞 1.2 宽
             const float hallDoorHeight = 2.4f; // 源仓 DoorHeight
             float d0 = hallDoorCenterX - hallDoorHalf, d1 = hallDoorCenterX + hallDoorHalf;
-            AddBoxTris(tris, normals,
-                new Vector3(x0, y0, zFront - hallDepth - wall),
-                new Vector3(d0, y1, zFront - hallDepth));
-            AddBoxTris(tris, normals,
-                new Vector3(d1, y0, zFront - hallDepth - wall),
-                new Vector3(x1, y1, zFront - hallDepth));
-            AddBoxTris(tris, normals,
-                new Vector3(d0, hallDoorHeight, zFront - hallDepth - wall),
-                new Vector3(d1, y1, zFront - hallDepth));
+            if (hallUpperOpenX is Vector2 upper)
+            {
+                // 宿舍 2F（阶段 3）：门厅隔墙是 1F 的过渡墙，源仓室内隔墙逐层建；
+                // 2F 水房正建在门厅上方，隔墙在 2F 层必须给水房净空，否则门洞后立刻撞墙。
+                // 1F 段（y0..3.0）逐面复刻原门洞构造，1F 门厅行为不变。
+                float upperY = y0 + 3.0f; // 宿舍 2F 楼板面（阶段 1）
+                AddBoxTris(tris, normals,
+                    new Vector3(x0, y0, zFront - hallDepth - wall),
+                    new Vector3(d0, hallDoorHeight, zFront - hallDepth));
+                AddBoxTris(tris, normals,
+                    new Vector3(d1, y0, zFront - hallDepth - wall),
+                    new Vector3(x1, hallDoorHeight, zFront - hallDepth));
+                AddBoxTris(tris, normals,
+                    new Vector3(x0, hallDoorHeight, zFront - hallDepth - wall),
+                    new Vector3(x1, upperY, zFront - hallDepth));
+                // 2F 以上仅在 hallUpperOpenX 区间开洞，其余保留作走廊南侧边界
+                AddBoxTris(tris, normals,
+                    new Vector3(x0, upperY, zFront - hallDepth - wall),
+                    new Vector3(upper.X, y1, zFront - hallDepth));
+                AddBoxTris(tris, normals,
+                    new Vector3(upper.Y, upperY, zFront - hallDepth - wall),
+                    new Vector3(x1, y1, zFront - hallDepth));
+            }
+            else
+            {
+                AddBoxTris(tris, normals,
+                    new Vector3(x0, y0, zFront - hallDepth - wall),
+                    new Vector3(d0, y1, zFront - hallDepth));
+                AddBoxTris(tris, normals,
+                    new Vector3(d1, y0, zFront - hallDepth - wall),
+                    new Vector3(x1, y1, zFront - hallDepth));
+                AddBoxTris(tris, normals,
+                    new Vector3(d0, hallDoorHeight, zFront - hallDepth - wall),
+                    new Vector3(d1, y1, zFront - hallDepth));
+            }
         }
 
         var shellMat = (StandardMaterial3D)mat.Duplicate();
@@ -2099,10 +2140,13 @@ public partial class CampusSpike : Node3D
 
         // ── 203 寝室（阶段 2）：房壳 5.3×3.4、1.0×2.1 门洞、床与外部床覆层
         BuildDormRoom203(interior);
+        // ── 水房与盥洗台（阶段 3）
+        BuildDormWaterRoom(interior);
 
         GD.Print($"DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 " +
                  $"opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] " +
-                 $"room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02)");
+                 $"room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) " +
+                 $"water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6)");
     }
 
     /// <summary>
@@ -2257,6 +2301,115 @@ public partial class CampusSpike : Node3D
         room.AddChild(stand);
 
         BuiltCount += 6; // 房壳 + 床 + 外部床覆层 + 床头柜 + 门套 + 踢脚线
+    }
+
+    /// <summary>
+    /// 宿舍 2F·阶段 3（水房与盥洗台）。
+    /// 房壳 5.3×3.0×3.4：内空 x∈[20.4,25.7]（5.3）、z∈[-82.7,-79.3]（3.4，南侧以楼体前墙为界）、
+    /// 走廊侧墙 z=-82.75 开 1.8×2.4 常开门洞（源仓 InteriorKit L691-711：openWidth 1.8、DoorHeight 2.4）。
+    /// 水房建在 1F 门厅正上方：`BuildingWithDoor` 给宿舍楼的 2F 开口（x∈[20.3,25.8]）
+    /// 让 1F 门厅尽头隔墙不再横穿水房内部（源仓室内隔墙逐层建，隔墙只属 1F）。
+    /// 三台盥洗柜 + 洗衣盆 + 三段瓷砖墙裙尺寸照 Unity `InteriorKit.cs:714-770` 直译：
+    /// 柜 1.1×0.75×0.5、台面 1.2×0.06×0.6、盆 Box 0.6×0.06×0.3、水嘴 ⌀0.05×0.16；
+    /// 洗衣盆 直径 0.92×高 0.42；墙裙 高 1.5×厚 0.04（背墙 5.1 宽，左右各 3.1 深）。
+    /// 台面中心 z=-79.6（源仓 farZ=房心−走廊侧 1.4m，距前墙内表面 0.05m）。
+    /// 无贴图资源：瓷砖墙裙用纯色材质（源仓纹理在 spike 无对应资产，按「不引资源」纪律）。
+    /// </summary>
+    private void BuildDormWaterRoom(Node3D interior)
+    {
+        var wallMat = GeometryKit.Solid("DormWall2F", new Color("d7d1c4"));
+        var tileMat = GeometryKit.Solid("WashTile", new Color("e0e0dc"));
+        var ceramicMat = GeometryKit.Solid("WashCeramic", new Color("f2f2ee"));
+        var steelMat = GeometryKit.Solid("WashSteel", new Color("9aa0a6"));
+        var tubMat = GeometryKit.Solid("LaundryTubMat", new Color("8f9aa3"));
+
+        var room = new Node3D { Name = "宿舍楼_F2_WaterRoom" };
+        interior.AddChild(room);
+
+        const float floorY = 3.0f, roomH = 3.0f;
+        const float x0 = 20.4f, x1 = 25.7f;     // 内空 5.3
+        const float zN = -82.7f, zS = -79.3f;   // 内空 3.4（zS = 楼体前墙内表面）
+        const float cx = (x0 + x1) / 2f;        // 23.05
+        const float cz = (zN + zS) / 2f;        // -81.0
+        const float farZ = -79.6f;              // 源仓 farZ
+        const float doorW = 1.8f, doorH = 2.4f, wallT = 0.1f; // 源仓 InteriorKit L691-711：1.8 常开门洞、DoorHeight 2.4
+        float wallY = floorY + roomH / 2f;
+
+        // 西侧墙（其余三面由楼体墙承当）
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_WA", new Vector3(wallT, roomH, zS - zN),
+            new Vector3(x0 - wallT / 2f, wallY, cz), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WA_Body",
+            new Vector3(wallT, roomH, zS - zN), new Vector3(x0 - wallT / 2f, wallY, cz)));
+
+        // 走廊侧墙：1.8×2.4 门洞（中心 x=cx；源仓 InteriorKit L691-711）
+        float pierY = floorY + doorH / 2f;
+        float p0W = (cx - doorW / 2f) - (x0 - wallT);
+        float p1W = x1 - (cx + doorW / 2f);
+        float p0X = ((x0 - wallT) + (cx - doorW / 2f)) / 2f;
+        float p1X = ((cx + doorW / 2f) + x1) / 2f;
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_WS_P0", new Vector3(p0W, doorH, wallT),
+            new Vector3(p0X, pierY, zN - wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WS_P0_Body", new Vector3(p0W, doorH, wallT),
+            new Vector3(p0X, pierY, zN - wallT / 2f)));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_WS_P1", new Vector3(p1W, doorH, wallT),
+            new Vector3(p1X, pierY, zN - wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WS_P1_Body", new Vector3(p1W, doorH, wallT),
+            new Vector3(p1X, pierY, zN - wallT / 2f)));
+        float lintelH = roomH - doorH;
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_WS_Lintel",
+            new Vector3(x1 - (x0 - wallT), lintelH, wallT),
+            new Vector3((x0 - wallT + x1) / 2f, floorY + doorH + lintelH / 2f, zN - wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WS_Lintel_Body",
+            new Vector3(x1 - (x0 - wallT), lintelH, wallT),
+            new Vector3((x0 - wallT + x1) / 2f, floorY + doorH + lintelH / 2f, zN - wallT / 2f)));
+
+        // 三段瓷砖墙裙（源仓 `_TileBand_` 口径：背墙 + 左右各一）
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_Back",
+            new Vector3(x1 - x0 - 0.2f, 1.5f, 0.04f),
+            new Vector3(cx, floorY + 0.75f, zS + 0.02f), tileMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_L",
+            new Vector3(0.04f, 1.5f, zS - zN - 0.3f),
+            new Vector3(x0 + 0.02f, floorY + 0.75f, cz), tileMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_R",
+            new Vector3(0.04f, 1.5f, zS - zN - 0.3f),
+            new Vector3(x1 - 0.02f, floorY + 0.75f, cz), tileMat));
+
+        // 三台盥洗柜：x=21.75/23.05/24.35（源仓 ±1.3 间距，整组居中于房心）
+        for (int i = 0; i < 3; i++)
+        {
+            float bx = cx + (i - 1) * 1.3f;
+            var basin = new World.Washbasin { Name = $"Dorm2F_Water_Cabinet_{i}" };
+            basin.Position = new Vector3(bx, floorY + 0.375f, farZ);
+            basin.SetPromptText("洗漱");
+            basin.AddChild(GeometryKit.Box("CabinetBody", new Vector3(1.1f, 0.75f, 0.5f),
+                Vector3.Zero, ceramicMat));
+            basin.AddChild(GeometryKit.Box("CabinetCounter", new Vector3(1.2f, 0.06f, 0.6f),
+                new Vector3(0, 0.435f, 0), ceramicMat));
+            basin.AddChild(GeometryKit.Box("CabinetBowl", new Vector3(0.6f, 0.06f, 0.3f),
+                new Vector3(0, 0.47f, 0), steelMat));
+            basin.AddChild(GeometryKit.Cylinder("CabinetTap", 0.16f, 0.05f,
+                new Vector3(0, 0.575f, 0.18f), steelMat));
+            basin.AddChild(GeometryKit.StaticBox("CabinetBody_Body", new Vector3(1.1f, 0.75f, 0.5f),
+                Vector3.Zero));
+            room.AddChild(basin);
+        }
+
+        // 洗衣盆：源仓 Cylinder(直径 0.92, 高 0.42)，中心 (房心+2.0, floor+0.21, farZ)
+        var tub = new World.LaundryTub { Name = "Dorm2F_Water_LaundryTub" };
+        tub.Position = new Vector3(cx + 2.0f, floorY + 0.21f, farZ);
+        tub.SetPromptText("手洗衣服、晾晒");
+        tub.AddChild(GeometryKit.Cylinder("TubBody", 0.42f, 0.92f, Vector3.Zero, tubMat));
+        var tubBody = new StaticBody3D { Name = "TubBody_Body" };
+        var tubShape = new CollisionShape3D
+        {
+            Name = "TubBody_Shape",
+            Shape = new CylinderShape3D { Radius = 0.46f, Height = 0.42f },
+        };
+        tubBody.AddChild(tubShape);
+        tub.AddChild(tubBody);
+        room.AddChild(tub);
+
+        BuiltCount += 6; // 房壳 + 墙裙 + 3 台盥洗柜 + 洗衣盆
     }
 
     /// <summary>把轴对齐盒的 6 个面写成三角形（外法线），供门洞楼体的视觉/碰撞共用。</summary>
