@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using Godot;
 using System.Collections.Generic;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
 using DormitoryNotes.UI;
 
@@ -35,6 +36,20 @@ public partial class P1aSelfTest
             "接线 FirstPersonController._Ready 登记 SpawnAnchors.PlayerKey");
         Check(SpawnAnchors.ResolvePlayerTransform() == temp,
             "接线 玩家解析走登记表（AreaVolume/DormitoryZone/SaveSystem 同一真源）");
+
+        // 交付前验收缺陷 1 回归：运行时角色必须参与存档收集与读档复位。
+        // 此前运行时是 FirstPersonController（未挂 PlayerController），
+        // CollectSave 无人写 PlayerPosition，存档里恒为 (0,0,0)。
+        var saveProbe = new SaveData();
+        EventBus.Publish(new CollectSaveEvent(saveProbe));
+        Check(saveProbe.PlayerPosition.ToVector3().DistanceTo(temp.GlobalPosition) < 0.01f
+              && Mathf.IsEqualApprox(saveProbe.PlayerRotationY, temp.RotationDegrees.Y),
+            "接线 运行时角色 CollectSave 写入实时坐标/朝向（缺陷 1 回归）");
+        temp.ApplySave(new Vector3(3f, 1f, 5f), 90f);
+        Check(temp.Position.DistanceTo(new Vector3(3f, 1f, 5f)) < 0.01f
+              && Mathf.IsEqualApprox(temp.RotationDegrees.Y, 90f),
+            "接线 运行时角色 ApplySave 复位坐标/朝向（缺陷 1 回归）");
+
         RemoveChild(temp);
         temp.Free();
         Check(!SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _),

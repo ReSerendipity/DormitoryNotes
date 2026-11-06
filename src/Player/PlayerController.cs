@@ -31,7 +31,7 @@ namespace DormitoryNotes.Player
     ///   PlayerController(CharacterBody3D 根) ⊃ CollisionShape3D / Camera3D /
     ///   PlayerStats / Flashlight / InteractionSystem。
     /// </summary>
-    public partial class PlayerController : CharacterBody3D
+    public partial class PlayerController : CharacterBody3D, ISaveTeleportTarget
     {
         [ExportGroup("移动")]
         [Export] private float _walkSpeed = 3f;
