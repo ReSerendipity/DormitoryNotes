@@ -495,6 +495,9 @@ public partial class CampusSpike : Node3D
         BuildPhoneBooth(group);
         BuildRecreationSpots(group);
         BuildCanteenWindow(group);
+        BuildBenches(group);
+        BuildTrashCans(group);
+        BuildFlagpole(group);
     }
 
     /// <summary>
@@ -681,6 +684,148 @@ public partial class CampusSpike : Node3D
         window.AddChild(sign);
 
         group.AddChild(window);
+        BuiltCount++;
+    }
+
+    /// <summary>
+    /// 长椅 ×6（源仓 PropBuilder.BuildBenches L414-470 数值直译；落点按提案 §6 职责重选，
+    /// 非逐点映射——环湖/操场几何 spike 未迁）。Seat 1.8×0.06×0.5 @ y0.42 是唯一碰撞
+    /// （坐面顶 0.50 由 4 条板条构成），靠背/扶手/铁架零碰撞。
+    /// 第 3 张按实测走点冲突西移 2m：`(-10,0,-46)` → `(-12,0,-46)`（原落点压在
+    /// `(0,-30)→(-14,-52)` 走点连线上，walked 339.6m；西移后 101.3m、5/5）。
+    /// </summary>
+    private void BuildBenches(Node3D group)
+    {
+        var wood = GeometryKit.Solid("BenchWood", new Color(0.45f, 0.34f, 0.24f));
+        var metal = GeometryKit.Solid("BenchMetal", new Color(0.92f, 0.93f, 0.95f));
+
+        (Vector3 pos, float yaw)[] placements =
+        {
+            (new Vector3(-6, 0, -86), 180f),   // 湖岸南侧，面向湖
+            (new Vector3(2, 0, -86), 180f),    // 同上，避让宿舍楼 x≥6
+            (new Vector3(-12, 0, -46), 90f),   // 教学楼前步道东侧（原 -10 挡走点，西移 2m）
+            (new Vector3(5, 0, -20), 270f),    // 主路东侧、路灯之间
+            (new Vector3(12, 0, -70), 90f),    // 宿舍前广场西缘
+            (new Vector3(8, 0, -36), 90f),     // 食堂前空地
+        };
+
+        float[] slatZ = { -0.165f, -0.055f, 0.055f, 0.165f };
+        for (int i = 0; i < placements.Length; i++)
+        {
+            var bench = new Node3D { Name = $"Bench_{i}", Position = placements[i].pos };
+            bench.RotationDegrees = new Vector3(0, placements[i].yaw, 0);
+
+            bench.AddChild(GeometryKit.Box("Seat", new Vector3(1.8f, 0.06f, 0.5f),
+                new Vector3(0, 0.42f, 0), wood));
+            bench.AddChild(GeometryKit.StaticBox("SeatBody", new Vector3(1.8f, 0.06f, 0.5f),
+                new Vector3(0, 0.42f, 0)));
+
+            for (int s = 0; s < 4; s++)
+            {
+                bench.AddChild(GeometryKit.Box($"BenchSlat_{s}", new Vector3(1.78f, 0.05f, 0.1f),
+                    new Vector3(0, 0.475f, slatZ[s]), wood));
+            }
+
+            bench.AddChild(GeometryKit.Box("Backrest", new Vector3(1.8f, 0.1f, 0.06f),
+                new Vector3(0, 0.92f, -0.22f), wood));
+            bench.AddChild(GeometryKit.Box("BackSlat_Low", new Vector3(1.8f, 0.1f, 0.06f),
+                new Vector3(0, 0.72f, -0.22f), wood));
+
+            bench.AddChild(GeometryKit.Box("LegL", new Vector3(0.08f, 0.4f, 0.4f),
+                new Vector3(-0.75f, 0.2f, 0), metal));
+            bench.AddChild(GeometryKit.Box("LegR", new Vector3(0.08f, 0.4f, 0.4f),
+                new Vector3(0.75f, 0.2f, 0), metal));
+            bench.AddChild(GeometryKit.Box("BenchArm_L", new Vector3(0.08f, 0.06f, 0.55f),
+                new Vector3(-0.86f, 0.6f, 0), metal));
+            bench.AddChild(GeometryKit.Box("BenchArm_R", new Vector3(0.08f, 0.06f, 0.55f),
+                new Vector3(0.86f, 0.6f, 0), metal));
+
+            group.AddChild(bench);
+            BuiltCount++;
+        }
+    }
+
+    /// <summary>
+    /// 垃圾桶 ×5（源仓 PropBuilder.BuildTrashCans L472-501 数值直译）。Body 0.46×0.86×0.46
+    /// 是唯一碰撞，盖/箍/投口零碰撞。
+    /// </summary>
+    private void BuildTrashCans(Node3D group)
+    {
+        var canMat = GeometryKit.Solid("TrashCan", new Color(0.25f, 0.3f, 0.28f));
+        var bandMat = GeometryKit.Solid("TrashBand", new Color(0.25f, 0.26f, 0.28f));
+
+        Vector3[] positions =
+        {
+            new(3.5f, 0, -2), new(-3.5f, 0, -2), new(12.5f, 0, -72),
+            new(4.5f, 0, -46), new(-24, 0, -50),
+        };
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            var can = new Node3D { Name = $"TrashCan_{i}", Position = positions[i] };
+            can.AddChild(GeometryKit.Box("Body", new Vector3(0.46f, 0.86f, 0.46f),
+                new Vector3(0, 0.43f, 0), canMat));
+            can.AddChild(GeometryKit.StaticBox("TrashBody", new Vector3(0.46f, 0.86f, 0.46f),
+                new Vector3(0, 0.43f, 0)));
+            can.AddChild(GeometryKit.Box("Lid", new Vector3(0.5f, 0.06f, 0.5f),
+                new Vector3(0, 0.89f, 0), canMat));
+            can.AddChild(GeometryKit.Box("CanBand_Low", new Vector3(0.5f, 0.05f, 0.5f),
+                new Vector3(0, 0.16f, 0), bandMat));
+            can.AddChild(GeometryKit.Box("CanBand_High", new Vector3(0.5f, 0.05f, 0.5f),
+                new Vector3(0, 0.66f, 0), bandMat));
+            can.AddChild(GeometryKit.Box("CanSlot", new Vector3(0.22f, 0.03f, 0.07f),
+                new Vector3(0, 0.925f, 0.1f), bandMat));
+
+            group.AddChild(can);
+            BuiltCount++;
+        }
+    }
+
+    /// <summary>
+    /// 旗杆 ×1（源仓 PropBuilder.BuildFlagpole L503-533 数值直译）。Pole r0.16×h11
+    /// 是唯一碰撞（含杆顶球/旗绳/7 片旗布全零碰撞）。
+    /// </summary>
+    private void BuildFlagpole(Node3D group)
+    {
+        var poleMat = GeometryKit.Solid("FlagPole", new Color(0.75f, 0.76f, 0.78f));
+        var baseMat = GeometryKit.Solid("FlagBase", new Color(0.55f, 0.55f, 0.52f));
+        var flagRed = GeometryKit.Solid("FlagRed", new Color(0.7f, 0.12f, 0.12f));
+
+        var pole = new Node3D { Name = "Flagpole", Position = new Vector3(-13, 0, -24) };
+
+        pole.AddChild(GeometryKit.Cylinder("Pole", 11f, 0.32f, new Vector3(0, 5.5f, 0), poleMat));
+        var body = new StaticBody3D { Name = "FlagPoleBody", Position = new Vector3(0, 5.5f, 0) };
+        body.AddChild(new CollisionShape3D
+        {
+            Name = "FlagPoleShape",
+            Shape = new CylinderShape3D { Radius = 0.16f, Height = 11f },
+        });
+        pole.AddChild(body);
+        pole.AddChild(GeometryKit.Box("Base", new Vector3(1.4f, 0.3f, 1.4f),
+            new Vector3(0, 0.15f, 0), baseMat));
+
+        float[] segYaw = { 2f, 5f, 9f, 6f, -2f, -8f, -5f };
+        float[] segZ = { 0.00f, 0.04f, 0.09f, 0.11f, 0.08f, 0.00f, -0.08f };
+        for (int i = 0; i < 7; i++)
+        {
+            var seg = GeometryKit.Box($"FlagSeg_{i + 1}", new Vector3(0.32f, 1.3f, 0.03f),
+                new Vector3(0.17f + 0.31f * i, 10f, segZ[i]), flagRed);
+            seg.RotationDegrees = new Vector3(0, segYaw[i], 0);
+            pole.AddChild(seg);
+        }
+
+        var ball = new MeshInstance3D
+        {
+            Name = "FlagBall",
+            Mesh = new SphereMesh { Radius = 0.12f, Height = 0.24f },
+            Position = new Vector3(0, 11.1f, 0),
+            MaterialOverride = poleMat,
+        };
+        pole.AddChild(ball);
+        pole.AddChild(GeometryKit.Cylinder("FlagRope", 10.9f, 0.04f,
+            new Vector3(-0.11f, 5.45f, 0), poleMat));
+
+        group.AddChild(pole);
         BuiltCount++;
     }
 

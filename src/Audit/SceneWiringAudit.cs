@@ -665,7 +665,38 @@ namespace DormitoryNotes.Audit
 
         private void AuditProps()
         {
-            Na("AUD-521", "道具组", "spike 无 Unity PropBuilder 道具组（床/柜/挂件）");
+            // 口径校正（场景件摆位批）：源仓 AuditProps（Unity L1660-1688）实际覆盖的是
+            // **室内细节件**（楼梯扶手/寝室踢脚线/被褥/床头柜/门套/水房墙裙），依赖宿舍
+            // 2F 室内批次；AUD-521 因此保持 NA，不拿室外的长椅/垃圾桶/旗杆冒充它的语义。
+            // 室外道具源仓没有审计判据，按 PropBuilder L414-533 的件数/尺寸/碰撞口径
+            // 新增 AUD-522~527；既有判据一条未放宽。NA 计数本件不降（11→11）。
+            Na("AUD-521", "室内道具组", "楼梯扶手/踢脚线/被褥/床头柜/门套/墙裙——依赖宿舍 2F 室内批次");
+
+            Check(CountByPrefix(_spike, "Bench_") == 6, "AUD-522",
+                $"长椅 6 张（源仓 6，实={CountByPrefix(_spike, "Bench_")}）");
+            Node3D? bench0 = FindNodeByName(_spike, "Bench_0") as Node3D;
+            Check(bench0 != null
+                  && bench0.GlobalPosition.DistanceTo(new Vector3(-6, 0, -86)) < 0.01f
+                  && Mathf.Abs(Mathf.Wrap(bench0.RotationDegrees.Y - 180f, -180f, 180f)) < 0.01f,
+                "AUD-523", "首椅落位 (-6,0,-86) yaw180（湖岸南侧面向湖）");
+
+            Check(CountByPrefix(_spike, "TrashCan_") == 5, "AUD-524",
+                $"垃圾桶 5 只（源仓 5，实={CountByPrefix(_spike, "TrashCan_")}）");
+            Node3D? can0 = FindNodeByName(_spike, "TrashCan_0") as Node3D;
+            Check(can0 != null && can0.GlobalPosition.DistanceTo(new Vector3(3.5f, 0, -2)) < 0.01f,
+                "AUD-525", "首桶落位 (3.5,0,-2)（校门内东）");
+
+            Node3D? pole = FindNodeByName(_spike, "Flagpole") as Node3D;
+            CylinderMesh? poleMesh = pole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
+            Check(pole != null
+                  && pole.GlobalPosition.DistanceTo(new Vector3(-13, 0, -24)) < 0.01f
+                  && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
+                "AUD-526", "旗杆落位 (-13,0,-24)，杆 r0.16×h11（源仓尺寸）");
+
+            Check(CountCollidersUnderPrefixes(_spike, "SeatBody") == 6
+                  && CountCollidersUnderPrefixes(_spike, "TrashBody") == 5
+                  && CountCollidersUnderPrefixes(_spike, "FlagPoleBody") == 1,
+                "AUD-527", "唯一碰撞体：坐面 6 / 桶身 5 / 杆体 1（其余件零碰撞）");
         }
 
         private void AuditStreetlights()
