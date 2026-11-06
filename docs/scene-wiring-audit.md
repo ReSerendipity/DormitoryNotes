@@ -18,7 +18,7 @@ godot --headless --path <repo> --quit-after 30000 -- --audit
 
 ```
 SCENE_AUDIT_NA   AUD-203 电话亭实例（…）        # 显式不适用，计入 na，不算失败
-SCENE_AUDIT_FAIL AUD-432 主干道路灯 4 盏         # 失败，计 failures
+SCENE_AUDIT_FAIL AUD-432 主干道路灯 10 盏        # 失败，计 failures
 SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 unimplemented=<差>
 ```
 

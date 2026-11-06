@@ -291,12 +291,20 @@ public partial class CampusSpike : Node3D
             hallUpperOpenX: new Vector2(20.3f, 25.8f));
         BuildDormInterior(campus);
 
-        // 主干道路灯 ×4（对应 Unity 仓 PropBuilder 路灯 + LampGlow 发光语义）
-        for (int i = 0; i < 4; i++)
+        // 主干道路灯 ×10（P5 路灯口径批）：源仓 PropBuilder.BuildStreetlights 主干道
+        // 5×2 交错（西 x=-6.5 z=-46+11i；东 x=+6.5 z=-40.5+11i，灯头/点光朝路心偏 1.15）。
+        // spike 主路与源仓几何不同（宽 6 vs 9、长 89 vs 62、校门 z=0 vs -55），按两处
+        // 共用锚点（校门/北路端）线性映射：x 按路宽缩 6/9；z 把源仓 -55→0、+7→-87，
+        // 间距 11m 与交错 5.5m 随比例拉伸——不另定新参数。
+        const float xScale = 6f / 9f;
+        const float zScale = 89f / 62f;
+        const float srcGateZ = -55f;
+        for (int i = 0; i < 5; i++)
         {
-            float z = -15 - 10 * i;
-            float x = (i % 2 == 0) ? -4 : 4;
-            Lamp(campus, $"Lamp_{i:00}", new Vector3(x, 0, z));
+            float westZ = -((-46f + 11f * i) - srcGateZ) * zScale;
+            float eastZ = -((-40.5f + 11f * i) - srcGateZ) * zScale;
+            Lamp(campus, $"Lamp_{(i * 2):00}", new Vector3(-6.5f * xScale, 0, westZ), 1f);
+            Lamp(campus, $"Lamp_{(i * 2 + 1):00}", new Vector3(6.5f * xScale, 0, eastZ), -1f);
         }
 
         // P1f A 块：昼夜光照渲染写回的可见灯件（路灯点光/教学楼走廊灯/夜景窗光覆盖片）
@@ -2594,22 +2602,32 @@ public partial class CampusSpike : Node3D
              new Vector3(max.X, max.Y, min.Z), new Vector3(min.X, max.Y, min.Z), Vector3.Forward);
     }
 
-    private void Lamp(Node3D parent, string name, Vector3 basePos)
+    /// <summary>
+    /// 单盏路灯（源仓 PropBuilder.BuildStreetlight 直译关键量）：
+    /// 杆高 4.2（源仓柱 4m）、灯头/点光朝路心偏（源仓 1.15 按路宽比 2/3 缩到 0.767）、
+    /// 点光 range=9、色 (1,0.88,0.68)、无阴影（Unity 点光默认 shadowType=None）；
+    /// 白天 Intensity=0，夜间由 DayNightLighting 按距离分层写回（峰值 1.2，源仓同值）。
+    /// </summary>
+    private void Lamp(Node3D parent, string name, Vector3 basePos, float faceSign)
     {
         parent.AddChild(GeometryKit.Cylinder(name + "_Post", 4.2f, 0.25f, basePos + new Vector3(0, 2.1f, 0),
             GeometryKit.Textured("LampPost", SurfaceTextures.IronPaint, new Vector3(1, 3, 1))));
-        var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f), basePos + new Vector3(0, 4.35f, 0),
-            GeometryKit.Glow("LampGlow", new Color("ffd9a0"), 2.0f));
+        // 源仓灯头中心朝路心偏 0.6，按 2/3 缩到 0.4；发光色取源仓 LampGlow (1,0.93,0.75)
+        Vector3 headOffset = new Vector3(faceSign * 0.4f, 0, 0);
+        var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f),
+            basePos + new Vector3(0, 4.35f, 0) + headOffset,
+            GeometryKit.Glow("LampGlow", new Color("ffedbf"), 2.0f));
         parent.AddChild(head);
 
         // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）
         var light = new OmniLight3D
         {
             Name = "Light",
-            LightColor = new Color("ffd9a0"), // 灯头发光同色（spike 场景自定件）
-            OmniRange = 14f,                   // spike 场景自定照距（非 Unity 直译；观感候 P5）
+            Position = new Vector3(faceSign * 0.3667f, -0.15f, 0), // 1.15×2/3 − 灯头 0.4 = 0.367
+            LightColor = new Color("ffe0ad"), // 源仓 light.color (1,0.88,0.68)
+            OmniRange = 9f,                    // 源仓 light.range
             LightEnergy = 0f,                  // 昼夜开关与距离分层由 DayNightLighting 写回
-            ShadowEnabled = false,
+            ShadowEnabled = false,             // 源仓点光默认无阴影
         };
         head.AddChild(light);
         BuiltCount += 3;

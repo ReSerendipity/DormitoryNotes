@@ -2796,11 +2796,16 @@ public partial class P1aSelfTest : Node
         spikePlayer.GlobalPosition = new Vector3(-4f, 1f, -15f);
         clock.AdvanceMinutes(1); // 23:01：仍深夜档，tier 用新位置刷
         Check(lamp0.LightEnergy > 1f, "P1f 路灯分层：玩家贴灯圈内满强度 1.2");
-        spikePlayer.GlobalPosition = new Vector3(0f, 1f, 4f); // 南门（距灯 ~19m 衰减区）
+        spikePlayer.GlobalPosition = new Vector3(0f, 1f, 4f); // 南门（距灯 ~17m 衰减区）
         clock.AdvanceMinutes(1); // 23:02
         Check(lamp0.LightEnergy > 0f && lamp0.LightEnergy < 1.2f
               && lamp3.LightEnergy < lamp0.LightEnergy,
             "P1f 路灯分层：中距衰减、更远更暗（SmoothStep 平滑）");
+        Check(lamp0.OmniRange == 9f && !lamp0.ShadowEnabled
+              && Mathf.IsEqualApprox(lamp0.LightColor.R, 1f, 0.01f)
+              && Mathf.IsEqualApprox(lamp0.LightColor.G, 0.88f, 0.01f)
+              && Mathf.IsEqualApprox(lamp0.LightColor.B, 0.68f, 0.01f),
+            "P5 路灯口径：源仓 range=9/暖白 (1,0.88,0.68)/无阴影");
 
         // —— 压抑深渊插值：雾附加+雾色/环境光朝深渊拉 ——
         EventBus.Publish(new PressureValueChangedEvent(50f, 80f));
