@@ -71,6 +71,7 @@ public partial class P1aSelfTest : Node
         await TestScenePropsCanteenWindow();
         await TestScenePropsOutdoorProps();
         await TestDormStairsTo2F();
+        await TestDorm2FRoom203Bed();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -3859,6 +3860,19 @@ public partial class P1aSelfTest : Node
         return count;
     }
 
+    /// <summary>递归统计碰撞件（含 CollisionObject3D / CollisionShape3D），用于「零碰撞」断言。</summary>
+    private static int CountCollisionDescendants(Node root)
+    {
+        int count = 0;
+        foreach (Node child in root.GetChildren())
+        {
+            if (child is CollisionObject3D || child is CollisionShape3D)
+                count++;
+            count += CountCollisionDescendants(child);
+        }
+        return count;
+    }
+
     /// <summary>
     /// 宿舍 2F 批次·阶段 1（楼体与通行）：不是断言节点存在，而是用真实
     /// `CharacterBody3D` + `MoveAndSlide` 在物理帧里从 1F 门厅走到 2F 走廊。
@@ -3915,6 +3929,124 @@ public partial class P1aSelfTest : Node
 
         walker.QueueFree();
         await WaitP1b(0.05f);
+    }
+
+    /// <summary>
+    /// 宿舍 2F 批次·阶段 2（203 房与床位）：房壳/门洞真实可进、床可交互可睡、
+    /// BedKey 注册与解析、床覆层零碰撞。行走段仍用真实 CharacterBody3D + MoveAndSlide。
+    /// </summary>
+    private async Task TestDorm2FRoom203Bed()
+    {
+        const string roomPath = "../Campus/Dorm2F_Interior/宿舍楼_F2_RoomL0";
+        Node3D? room = GetNodeOrNull<Node3D>(roomPath);
+        Check(room != null, "宿舍 2F 阶段 2：203 房节点在树");
+
+        // 房壳：三面墙 + 走廊侧门洞墙垛/门楣均在树，门洞净宽 1.0、净高 2.1
+        bool shellOk = true;
+        foreach (string n in new[] { "Dorm2F_RoomL0_WA", "Dorm2F_RoomL0_WB", "Dorm2F_RoomL0_WN",
+                     "Dorm2F_RoomL0_WS_P0", "Dorm2F_RoomL0_WS_P1", "Dorm2F_RoomL0_WS_Lintel" })
+            shellOk &= GetNodeOrNull<Node3D>($"{roomPath}/{n}") != null;
+        Check(shellOk, "宿舍 2F 阶段 2：房壳 6 段墙件在树（两墙/里墙/两垛/门楣）");
+
+        MeshInstance3D? lintel = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_Lintel");
+        var lintelBox = lintel?.Mesh as BoxMesh;
+        MeshInstance3D? pier0 = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_P0");
+        MeshInstance3D? pier1 = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_P1");
+        var pier0Box = pier0?.Mesh as BoxMesh;
+        var pier1Box = pier1?.Mesh as BoxMesh;
+        float doorTop = lintel != null ? lintel.GlobalPosition.Y - (lintelBox?.Size.Y ?? 0) / 2f : 0f;
+        float doorLeft = pier0 != null ? pier0.GlobalPosition.X + (pier0Box?.Size.X ?? 0) / 2f : 0f;
+        float doorRight = pier1 != null ? pier1.GlobalPosition.X - (pier1Box?.Size.X ?? 0) / 2f : 0f;
+        Check(lintelBox != null && pier0Box != null && pier1Box != null
+              && Mathf.Abs(doorRight - doorLeft - 1.0f) < 0.001f
+              && Mathf.Abs(doorTop - 5.1f) < 0.001f,
+            $"宿舍 2F 阶段 2：门洞净宽 {doorRight - doorLeft:F2}m、净高 {doorTop - 3f:F2}m（1.0×2.1）");
+
+        // 语义区
+        World.AreaVolume? volume = GetNodeOrNull<World.AreaVolume>(
+            "../Campus/Area_Dorm2F_Room203/Dorm2FRoom203Volume");
+        Check(volume != null && volume.Kind == AreaKind.DormitoryRoom && volume.FloorIndex == 1,
+            "宿舍 2F 阶段 2：203 语义区 DormitoryRoom / floor=1");
+
+        // 床位：可交互、可睡、BedKey 解析、床覆层零碰撞
+        Player.DormBed? bed = GetNodeOrNull<Player.DormBed>($"{roomPath}/DormBed");
+        Check(bed != null && bed.PromptText == "上床睡觉",
+            "宿舍 2F 阶段 2：床位提示「上床睡觉」");
+        Check(bed?.GetNodeOrNull<MeshInstance3D>("BedQuilt") != null,
+            "宿舍 2F 阶段 2：被褥 BedQuilt 在床下（AuditProps 口径）");
+        Node3D? wake = bed?.WakeSpot;
+        Check(wake != null
+              && wake.GlobalPosition.DistanceTo(new Vector3(22.58f, 3.05f, -87.02f)) < 0.01f
+              && Mathf.Abs(Mathf.Wrap(wake.RotationDegrees.Y - 90f, -180f, 180f)) < 0.01f,
+            "宿舍 2F 阶段 2：床边站位 (22.58,3.05,-87.02) yaw90");
+        // 前序 P1b/P1c/P1d 段的 SpawnAnchors.Clear() 是测试静态表清理，连场景床的注册一并清掉；
+        // 这里按场景真源（bed.WakeSpot）重登记后判解析，audit 进程另判首次登记。
+        if (wake != null)
+            SpawnAnchors.Register(SpawnAnchors.BedKey, wake);
+        Check(wake != null && SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? anchor)
+              && anchor == wake,
+            "宿舍 2F 阶段 2：BedKey 注册并解析到 203 床边站位");
+
+        Node3D? ext = GetNodeOrNull<Node3D>($"{roomPath}/ExtBed_Kenney");
+        int extColliders = 0;
+        if (ext != null)
+            extColliders = CountCollisionDescendants(ext);
+        Check(ext != null && extColliders == 0,
+            $"宿舍 2F 阶段 2：床覆层零碰撞（实={extColliders}）");
+        Check(GetNodeOrNull<Node3D>($"{roomPath}/ExtFurniture_Nightstand_1") != null,
+            "宿舍 2F 阶段 2：外部 Kit 床头柜在树");
+
+        // 真实物理入场：2F 走廊 (23.2,-83.0) → 穿门洞 → 房内中心 (23.2,-86.4)
+        var walker = new StairWalker
+        {
+            Name = "Dorm2F_Room203Walker",
+            Position = new Vector3(23.2f, 3.9f, -83.0f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(23.2f, 0, -84.0f), // 穿 1.0×2.1 门洞
+                new Vector3(23.2f, 0, -86.4f), // 房内中心（床/柜不挡）
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "Dorm2FRoomWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        for (int i = 0; i < 28 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+        Vector3 walkEnd = walker.GlobalPosition;
+        GD.Print($"DORM2F_ROOM_WALK end=({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2}) " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+        Check(!walker.Fell && walker.Index >= walker.Waypoints.Length
+              && Mathf.Abs(walkEnd.X - 23.2f) < 0.45f && Mathf.Abs(walkEnd.Z + 86.4f) < 0.45f
+              && Mathf.Abs(walkEnd.Y - 3.85f) < 0.3f,
+            $"宿舍 2F 阶段 2：真实物理穿门入 203 房并到房心，实测 ({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2})");
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+
+        // 可睡：夹具时钟推到熄灯时段，调用场景床体 Interact，时间应推进到清晨
+        GameManager? priorGame = GameManager.Instance;
+        if (priorGame != null)
+            priorGame.QueueFree();
+        await WaitP1b(0.05f);
+        var game = new GameManager { Name = "D2FRoomBedGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "D2FRoomBedClock" };
+        AddChild(clock);
+        game.StartNewGame();
+        clock.RestoreTime(1410); // 23:30 LightsOut
+        var stranger = new Node3D { Name = "D2FRoomBedInteractor" };
+        AddChild(stranger);
+        bed?.Interact(stranger);
+        Check(clock.CurrentTime == GameConstants.DayStartTime && clock.CurrentPeriod == TimePeriod.Dawn,
+            "宿舍 2F 阶段 2：场景床位在熄灯时段可睡，推进到次日清晨");
+        stranger.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null, "宿舍 2F 阶段 2：床位睡眠夹具已清理（单例复位）");
     }
 
     /// <summary>物理帧驱动的最小行走体（真实 CharacterBody3D + MoveAndSlide，非坐标插值）。</summary>

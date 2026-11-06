@@ -67,6 +67,15 @@ namespace DormitoryNotes.Spike
             // 宿舍 2F 室内批·阶段 1：1F 前室看楼梯 / 2F 走廊
             await RenderAt(camera, "dorm2f-stair.png", new Vector3(7.6f, 1.7f, -83.3f), new Vector3(12.4f, 2.1f, -83.3f));
             await RenderAt(camera, "dorm2f-corridor.png", new Vector3(24.2f, 4.4f, -83.0f), new Vector3(10.5f, 2.4f, -83.3f));
+            // 阶段 2：203 房内看床/床头柜/外部床覆层（窗口真实渲染）
+            await RenderAt(camera, "dorm2f-room203-bed.png", new Vector3(25.0f, 4.5f, -85.25f), new Vector3(21.4f, 3.45f, -87.1f));
+
+            Node3D? bedNode = GetTree().Root.FindChild("DormBed", true, false) as Node3D;
+            if (bedNode != null)
+                GD.Print($"SCENE_PROPS_READOUT DormBed pos={bedNode.GlobalPosition}");
+            Node3D? extBed = GetTree().Root.FindChild("ExtBed_Kenney", true, false) as Node3D;
+            if (extBed != null)
+                GD.Print($"SCENE_PROPS_READOUT ExtBed_Kenney pos={extBed.GlobalPosition}");
 
             Node3D? booth = GetTree().Root.FindChild("PhoneBooth", true, false) as Node3D;
             if (booth != null)

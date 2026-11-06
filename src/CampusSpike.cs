@@ -1071,6 +1071,19 @@ public partial class CampusSpike : Node3D
         dormHall.Configure(Core.AreaKind.DormitoryHall, 0, "宿舍楼");
         campus.AddChild(dormHallArea);
 
+        // 宿舍 2F·阶段 2：203 寝室语义区（DormitoryRoom / floor=1）
+        // 与房壳内空严格对齐：x∈[20.55,25.85]、z∈[-88.1,-84.7]、y∈[3,6]。
+        var dormRoomArea = new Area3D { Name = "Area_Dorm2F_Room203" };
+        dormRoomArea.Position = new Vector3(23.2f, 4.5f, -86.4f);
+        dormRoomArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(5.3f, 3f, 3.4f) },
+        });
+        var dormRoom = new World.AreaVolume { Name = "Dorm2FRoom203Volume" };
+        dormRoomArea.AddChild(dormRoom);
+        dormRoom.Configure(Core.AreaKind.DormitoryRoom, 1, "宿舍楼");
+        campus.AddChild(dormRoomArea);
+
         // 教学楼门厅（同一 P1f 批的外扩取值，同步按源仓几何归位）
         // 楼体 z∈[-66,-54]、x∈[-26,-2] → 门厅 z∈[-57.2,-54]、x∈[-25.65,-2.35]。
         var teachHallArea = new Area3D { Name = "Area_Teach1F_Hall" };
@@ -2084,8 +2097,166 @@ public partial class CampusSpike : Node3D
         }
         BuiltCount += 3; // 楼梯本体 + 双栏板
 
+        // ── 203 寝室（阶段 2）：房壳 5.3×3.4、1.0×2.1 门洞、床与外部床覆层
+        BuildDormRoom203(interior);
+
         GD.Print($"DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 " +
-                 $"opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82]");
+                 $"opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] " +
+                 $"room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02)");
+    }
+
+    /// <summary>
+    /// 宿舍 2F·阶段 2（203 房与床位）。
+    /// 房壳数值按提案（`reports/scene-props-placement-proposal-2026-11-05.md`）：
+    /// 内空 5.3×3.4（x∈[20.55,25.85]、z∈[-88.1,-84.7]）、门洞 1.0×2.1（中心 x=23.2）。
+    /// 床位/床头柜/外部床覆层坐标逐项照提案：
+    /// 床 (21.30,3.41,-87.02)、床边站位 (22.58,3.05,-87.02) yaw90、
+    /// 床头柜 (21.30,3.225,-85.75) yaw90、外部床 (21.23,3.00,-87.02) yaw180 scale(0.95,1,1.95)。
+    /// 床覆层（ExtBed_Kenney）**零碰撞**——源仓同样剥掉全部 collider，只作视觉覆层。
+    /// 床体内部构造照 Unity `CampusBuilder.cs:1086-1206`：床框 0.95×0.08×1.95、
+    /// 四条腿 0.06×0.37×0.06、床垫 0.85×0.15×1.85、被褥 0.91×0.12×1.17、枕头 0.55×0.08×0.35。
+    /// </summary>
+    private void BuildDormRoom203(Node3D interior)
+    {
+        var wallMat = GeometryKit.Solid("DormWall2F", new Color("d7d1c4"));
+        var trimMat = GeometryKit.Solid("DormDoorTrim", new Color("8a6a4e"));
+        var ironMat = GeometryKit.Solid("BedIron", new Color("4a4d52"));
+        var linenMat = GeometryKit.Solid("BedLinen", new Color("eae4d6"));
+        var quiltMat = GeometryKit.Solid("BedQuiltMat", new Color("5d7a8c"));
+        var woodMat = GeometryKit.Solid("ExtBedWood", new Color("7a5a3c"));
+
+        var room = new Node3D { Name = "宿舍楼_F2_RoomL0" };
+        interior.AddChild(room);
+
+        const float cx = 23.2f, cz = -86.4f, floorY = 3.0f, roomH = 3.0f;
+        const float roomW = 5.3f, roomD = 3.4f, wallT = 0.1f;
+        const float doorW = 1.0f, doorH = 2.1f;
+        float x0 = cx - roomW / 2f, x1 = cx + roomW / 2f;
+        float zN = cz - roomD / 2f, zS = cz + roomD / 2f;
+        float wallY = floorY + roomH / 2f;
+
+        // 两侧墙（内表面 = 房间边界）
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WA", new Vector3(wallT, roomH, roomD),
+            new Vector3(x0 - wallT / 2f, wallY, cz), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WA_Body", new Vector3(wallT, roomH, roomD),
+            new Vector3(x0 - wallT / 2f, wallY, cz)));
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WB", new Vector3(wallT, roomH, roomD),
+            new Vector3(x1 + wallT / 2f, wallY, cz), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WB_Body", new Vector3(wallT, roomH, roomD),
+            new Vector3(x1 + wallT / 2f, wallY, cz)));
+
+        // 里墙（房间北侧，床头顶墙）
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WN", new Vector3(roomW + wallT * 2f, roomH, wallT),
+            new Vector3(cx, wallY, zN - wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WN_Body",
+            new Vector3(roomW + wallT * 2f, roomH, wallT), new Vector3(cx, wallY, zN - wallT / 2f)));
+
+        // 走廊侧墙：1.0×2.1 门洞（中心 x=cx），两侧墙垛 + 门楣
+        float pierY = floorY + doorH / 2f;
+        float pW0 = (doorW == 0f) ? 0f : (cx - doorW / 2f) - (x0 - wallT);
+        float pW1 = (x1 + wallT) - (cx + doorW / 2f);
+        float pier0X = (x0 - wallT + (cx - doorW / 2f)) / 2f;
+        float pier1X = ((cx + doorW / 2f) + x1 + wallT) / 2f;
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WS_P0", new Vector3(pW0, doorH, wallT),
+            new Vector3(pier0X, pierY, zS + wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WS_P0_Body", new Vector3(pW0, doorH, wallT),
+            new Vector3(pier0X, pierY, zS + wallT / 2f)));
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WS_P1", new Vector3(pW1, doorH, wallT),
+            new Vector3(pier1X, pierY, zS + wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WS_P1_Body", new Vector3(pW1, doorH, wallT),
+            new Vector3(pier1X, pierY, zS + wallT / 2f)));
+        float lintelH = roomH - doorH;
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WS_Lintel",
+            new Vector3(roomW + wallT * 2f, lintelH, wallT),
+            new Vector3(cx, floorY + doorH + lintelH / 2f, zS + wallT / 2f), wallMat));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WS_Lintel_Body",
+            new Vector3(roomW + wallT * 2f, lintelH, wallT),
+            new Vector3(cx, floorY + doorH + lintelH / 2f, zS + wallT / 2f)));
+
+        // 门套 4 件（源仓 AuditProps 口径：楣/柱×2/把手；视觉件零碰撞，不缩门洞净宽）
+        float trimZ = zS + wallT / 2f;
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_DoorTrim_0", new Vector3(doorW + 0.16f, 0.08f, 0.12f),
+            new Vector3(cx, floorY + doorH + 0.04f, trimZ), trimMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_DoorTrim_1", new Vector3(0.08f, doorH, 0.12f),
+            new Vector3(cx - doorW / 2f - 0.04f, floorY + doorH / 2f, trimZ), trimMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_DoorTrim_2", new Vector3(0.08f, doorH, 0.12f),
+            new Vector3(cx + doorW / 2f + 0.04f, floorY + doorH / 2f, trimZ), trimMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_DoorTrim_3", new Vector3(0.05f, 0.08f, 0.05f),
+            new Vector3(cx + doorW / 2f - 0.1f, floorY + 1.0f, trimZ + 0.07f),
+            GeometryKit.Solid("DoorHandle", new Color("b8a06a"))));
+
+        // 踢脚线（源仓 `_SkirtA` 一件/间：三面墙贴地 0.08 高、0.02 厚）
+        var skirt = new Node3D { Name = "Dorm2F_RoomL0_SkirtA" };
+        room.AddChild(skirt);
+        skirt.AddChild(GeometryKit.Box("SkirtN", new Vector3(roomW - 0.04f, 0.08f, 0.02f),
+            new Vector3(cx, floorY + 0.04f, zN + 0.01f), trimMat));
+        skirt.AddChild(GeometryKit.Box("SkirtW", new Vector3(0.02f, 0.08f, roomD - 0.04f),
+            new Vector3(x0 + 0.01f, floorY + 0.04f, cz), trimMat));
+        skirt.AddChild(GeometryKit.Box("SkirtE", new Vector3(0.02f, 0.08f, roomD - 0.04f),
+            new Vector3(x1 - 0.01f, floorY + 0.04f, cz), trimMat));
+
+        // ── 玩家床（交互体）：床心 (21.30,3.41,-87.02)，床边站位 (22.58,3.05,-87.02) yaw90
+        var bed = new DormBed { Name = "DormBed", Position = new Vector3(21.30f, 3.41f, -87.02f) };
+        bed.AddChild(GeometryKit.Box("BedFrame", new Vector3(0.95f, 0.08f, 1.95f),
+            Vector3.Zero, ironMat));
+        bed.AddChild(GeometryKit.StaticBox("BedFrame_Body", new Vector3(0.95f, 0.08f, 1.95f),
+            Vector3.Zero));
+        for (int sx = 0; sx < 2; sx++)
+            for (int sz = 0; sz < 2; sz++)
+                bed.AddChild(GeometryKit.Box($"BedLeg_{sx * 2 + sz}", new Vector3(0.06f, 0.37f, 0.06f),
+                    new Vector3(sx == 0 ? -0.40f : 0.40f, -0.225f, sz == 0 ? -0.90f : 0.90f),
+                    ironMat));
+        // 床垫：框顶 y=3.45，垫 0.15 厚 → 中心 3.525（局部 +0.115）
+        bed.AddChild(GeometryKit.Box("BedMattress", new Vector3(0.85f, 0.15f, 1.85f),
+            new Vector3(0, 0.115f, 0), linenMat));
+        bed.AddChild(GeometryKit.StaticBox("BedMattress_Body", new Vector3(0.85f, 0.15f, 1.85f),
+            new Vector3(0, 0.115f, 0)));
+        // 被褥：源仓中心 y=floor+0.45+0.21=3.66（局部 +0.25），铺在床尾侧
+        bed.AddChild(GeometryKit.Box("BedQuilt", new Vector3(0.91f, 0.12f, 1.17f),
+            new Vector3(0, 0.25f, 0.32f), quiltMat));
+        bed.AddChild(GeometryKit.Box("BedPillow", new Vector3(0.55f, 0.08f, 0.35f),
+            new Vector3(0, 0.23f, -0.725f), linenMat));
+        var wake = new Node3D
+        {
+            Name = "BedWakeSpot",
+            Position = new Vector3(1.28f, -0.36f, 0f),
+            RotationDegrees = new Vector3(0, 90f, 0),
+        };
+        bed.AddChild(wake);
+        bed.SetPromptText("上床睡觉");
+        room.AddChild(bed);
+        bed.Configure(wake);
+
+        // ── 外部床覆层（Kenney 视觉件，零碰撞）：(21.23,3.00,-87.02) yaw180 scale(0.95,1,1.95)
+        var ext = new Node3D
+        {
+            Name = "ExtBed_Kenney",
+            Position = new Vector3(21.23f, 3.00f, -87.02f),
+            RotationDegrees = new Vector3(0, 180f, 0),
+            Scale = new Vector3(0.95f, 1f, 1.95f),
+        };
+        ext.AddChild(GeometryKit.Box("KenneyBase", new Vector3(0.88f, 0.10f, 0.94f),
+            new Vector3(0, 0.05f, 0), woodMat));
+        ext.AddChild(GeometryKit.Box("KenneyMattress", new Vector3(0.84f, 0.16f, 0.90f),
+            new Vector3(0, 0.18f, 0), linenMat));
+        ext.AddChild(GeometryKit.Box("KenneyPillow", new Vector3(0.50f, 0.08f, 0.22f),
+            new Vector3(0, 0.30f, -0.32f), GeometryKit.Solid("ExtBedPillow", new Color("d8d3c6"))));
+        room.AddChild(ext);
+
+        // ── 外部 Kit 床头柜（(21.30,3.225,-85.75) yaw90；源仓剥碰撞）
+        var stand = new Node3D
+        {
+            Name = "ExtFurniture_Nightstand_1",
+            Position = new Vector3(21.30f, 3.225f, -85.75f),
+            RotationDegrees = new Vector3(0, 90f, 0),
+        };
+        stand.AddChild(GeometryKit.Box("NightstandBody", new Vector3(0.45f, 0.45f, 0.38f),
+            Vector3.Zero, woodMat));
+        stand.AddChild(GeometryKit.Box("NightstandDrawer", new Vector3(0.36f, 0.16f, 0.02f),
+            new Vector3(0, -0.06f, 0.20f), GeometryKit.Solid("NightstandDrawerMat", new Color("5c4532"))));
+        room.AddChild(stand);
+
+        BuiltCount += 6; // 房壳 + 床 + 外部床覆层 + 床头柜 + 门套 + 踢脚线
     }
 
     /// <summary>把轴对齐盒的 6 个面写成三角形（外法线），供门洞楼体的视觉/碰撞共用。</summary>
