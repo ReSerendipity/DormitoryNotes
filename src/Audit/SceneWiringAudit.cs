@@ -594,8 +594,59 @@ namespace DormitoryNotes.Audit
             Check(shared == 1, "AUD-301",
                 $"水房共享语义区 DormitoryShared/floor=1 恰好 1（实={shared}）");
 
-            Check(CountByPrefix(_spike, "Dorm2F_Water_TileBand_") == 3, "AUD-301",
-                "瓷砖墙裙 3 段（背墙 + 左右）");
+            // 阶段 3 修正（八条定案 2/7）：门套 4 件纯视觉零碰撞；门洞侧墙裙跳过开口。
+            int trims = CountByPrefix(_spike, "Dorm2F_Water_DoorTrim_");
+            Check(trims == 4, "AUD-301", $"水房门套 4 件（实={trims}）");
+
+            Node3D? trimT = FindNodeByName(_spike, "Dorm2F_Water_DoorTrim_0") as Node3D;
+            Node3D? trimL = FindNodeByName(_spike, "Dorm2F_Water_DoorTrim_1") as Node3D;
+            Node3D? trimR = FindNodeByName(_spike, "Dorm2F_Water_DoorTrim_2") as Node3D;
+            int trimColliders = 0;
+            foreach (Node3D? t in new[] { trimT, trimL, trimR })
+                if (t != null) trimColliders += CountByType<CollisionObject3D>(t);
+            Check(trimColliders == 0, "AUD-301", $"门套子树碰撞体 0（实={trimColliders}）");
+
+            // 几何反算净宽/净高：侧件内表面在开口边界、横件下表面在 2.4 高度
+            float clearW = (trimL != null && trimR != null)
+                ? (trimR.GlobalPosition.X - 0.04f) - (trimL.GlobalPosition.X + 0.04f)
+                : 0f;
+            float clearH = trimT != null ? (trimT.GlobalPosition.Y - 0.04f) - 3.0f : 0f;
+            Check(trimL != null && trimR != null && Mathf.Abs(clearW - 1.8f) < 0.01f,
+                "AUD-301", $"门套反算净宽 1.8m（实={clearW:F3}）");
+            Check(trimT != null && Mathf.Abs(clearH - 2.4f) < 0.01f,
+                "AUD-301", $"门套反算净高 2.4m（实={clearH:F3}）");
+
+            int bands = CountByPrefix(_spike, "Dorm2F_Water_TileBand_");
+            Check(bands == 5, "AUD-301",
+                $"瓷砖墙裙 5 段（背墙 + 左右 + 门洞侧 2 段，实={bands}）");
+
+            string[] bandNames =
+            {
+                "Dorm2F_Water_TileBand_Back", "Dorm2F_Water_TileBand_L",
+                "Dorm2F_Water_TileBand_R", "Dorm2F_Water_TileBand_Front_L",
+                "Dorm2F_Water_TileBand_Front_R",
+            };
+            bool bandHeightOk = true;
+            foreach (string name in bandNames)
+            {
+                MeshInstance3D? m = FindNodeByName(_spike, name) as MeshInstance3D;
+                if (m == null || m.Mesh == null || Mathf.Abs(m.Mesh.GetAabb().Size.Y - 1.5f) > 0.01f)
+                    bandHeightOk = false;
+            }
+            Check(bandHeightOk, "AUD-301", "五段墙裙高度均 1.5m（AABB 反算）");
+
+            MeshInstance3D? frontL = FindNodeByName(_spike, "Dorm2F_Water_TileBand_Front_L") as MeshInstance3D;
+            MeshInstance3D? frontR = FindNodeByName(_spike, "Dorm2F_Water_TileBand_Front_R") as MeshInstance3D;
+            float openLx = (trimL?.GlobalPosition.X ?? 22.15f) + 0.04f;
+            float openRx = (trimR?.GlobalPosition.X ?? 23.95f) - 0.04f;
+            float frontLRight = (frontL?.Mesh != null)
+                ? frontL.GlobalPosition.X + frontL.Mesh.GetAabb().Size.X / 2f : 1e9f;
+            float frontRLeft = (frontR?.Mesh != null)
+                ? frontR.GlobalPosition.X - frontR.Mesh.GetAabb().Size.X / 2f : -1e9f;
+            Check(frontL != null && frontR != null && frontLRight <= openLx + 0.001f
+                  && frontRLeft >= openRx - 0.001f,
+                "AUD-301",
+                $"门洞侧墙裙跳过开口（L 右缘 {frontLRight:F3} ≤ {openLx:F2}，R 左缘 {frontRLeft:F3} ≥ {openRx:F2}）");
         }
 
         private void AuditEnding()
@@ -869,7 +920,7 @@ namespace DormitoryNotes.Audit
             // **室内细节件**（楼梯扶手/寝室踢脚线/被褥/床头柜/门套/水房墙裙），此前依赖
             // 宿舍 2F 室内批次而保持 NA；本批 203 房与水房落地后按实际件数核对：
             // 扶手 2 段（源仓≥1）、踢脚线 1 组三面、被褥==1、床头柜==1、
-            // 203 门套 4 件/间、水房墙裙 3 段。既有判据一条未放宽。
+            // 203 门套 4 件/间、水房墙裙 5 段（含门洞侧 2 段）。既有判据一条未放宽。
             Node3D? rail0 = FindNodeByName(_spike, "Dorm2F_Rail_0") as Node3D;
             Node3D? rail1 = FindNodeByName(_spike, "Dorm2F_Rail_1") as Node3D;
             Check(rail0 != null && rail1 != null, "AUD-521",
@@ -885,7 +936,8 @@ namespace DormitoryNotes.Audit
             int trims = CountByPrefix(_spike, "Dorm2F_RoomL0_DoorTrim_");
             Check(trims == 4, "AUD-521", $"203 门套 4 件/间（实={trims}）");
             int tileBands = CountByPrefix(_spike, "Dorm2F_Water_TileBand_");
-            Check(tileBands == 3, "AUD-521", $"水房瓷砖墙裙 3 段（实={tileBands}）");
+            Check(tileBands == 5, "AUD-521",
+                $"水房瓷砖墙裙 5 段（背墙 1 + 左右 2 + 门洞侧 2，实={tileBands}）");
 
             Check(CountByPrefix(_spike, "Bench_") == 6, "AUD-522",
                 $"长椅 6 张（源仓 6，实={CountByPrefix(_spike, "Bench_")}）");

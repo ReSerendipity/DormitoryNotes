@@ -73,6 +73,8 @@ namespace DormitoryNotes.Spike
             await RenderAt(camera, "dorm2f-washroom.png", new Vector3(20.75f, 4.35f, -82.45f), new Vector3(23.4f, 3.45f, -79.8f));
             // 阶段 3：从走廊侧门洞直看水房（门洞 1.8×2.4 朝走廊）
             await RenderAt(camera, "dorm2f-washroom-door.png", new Vector3(23.05f, 4.15f, -83.4f), new Vector3(23.05f, 3.45f, -79.8f));
+            // 阶段 3 修正：房内沿 +x 看——右侧三台盥洗柜 + 洗衣盆，左侧门洞侧墙裙与门套（跳开口）
+            await RenderAt(camera, "dorm2f-washroom-trim-skirt.png", new Vector3(20.7f, 4.6f, -81.0f), new Vector3(25.2f, 3.65f, -81.0f));
 
             // 阶段 4：2F 走廊灯 ×2 —— 白天/夜间各一张，画面里两盏灯泡常亮，
             // 并打印两盏灯的 LightEnergy/OmniRange 证明未被 DayNightLighting 改写
