@@ -74,6 +74,17 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
 104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、
 83/16（屋顶薄板批后）、82/16、54/20）。
 
+阶段 6（AUD-582 文案修正，**非转真**）：原 NA 文案「Godot 无 Unity PostFx Volume Profile；
+Earth/Glow 参数由 Environment 直设」与实现不符——Godot 侧**没有** Earth/Glow 这组参数，也**没有**
+三档权重；实际是 `World/EnvironmentManager.cs` L145-158 对**单一** `Environment` 按压抑值
+连续插值雾密度（`VolumetricFogDensity`）、雾色（`VolumetricFogAlbedo`，正常端取昼夜基线）与
+环境光（`AmbientLightColor`/`AmbientLightEnergy`）。新文案改写成实现真相 + 源仓语义：
+源仓（Unity `SceneWiringAudit.cs` L1861-1913）判的是 3 个 PostFx Profile 资产
+（PP_Daily/PP_Suppressed/PP_Horror）、PlayerCamera 挂 PostProcessLayer 且 volumeLayer 覆盖
+Default、3 个 isGlobal Volume 一一对应且起点权重全零（weight 唯一写入者＝PostFxMoodDriver）、
+Driver 三 Volume 引用已接线。本件只改文案，不移植后处理、不动实现；三档后处理**是否移植归入
+D6 渲染档，未决**。NA 条数与 PASS 计数均不变（`checks=148 na=7 failures=0`）。
+
 宿舍 2F 室内批·阶段 3 修正（八条定案落地，源仓优先、只补纯视觉件；不影响看板 NA）：
 1. **空带**：203 房南面（内空 z=−84.7）与水房北面（内空 z=−82.7）之间两条 0.7m 带
    z∈[−84.7,−84]、[−82,−82.7] 属墙厚与门垛占据的空间，玩家不可达，**不并入走廊语义区**
