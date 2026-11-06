@@ -1007,7 +1007,19 @@ namespace DormitoryNotes.Audit
         {
             WorldEnvironment? env = FindByType<WorldEnvironment>(_spike);
             Check(env?.Environment != null, "AUD-581", "后处理环境已挂（Environment 非空）");
-            Na("AUD-582", "三档后处理 Profile", "Godot 无 Unity PostFx Volume Profile；Earth/Glow 参数由 Environment 直设");
+            // 源仓语义（Unity SceneWiringAudit.cs L1861-1913）：3 个 PostFx Profile 资产
+            // （PP_Daily/PP_Suppressed/PP_Horror）、PlayerCamera 挂 PostProcessLayer 且
+            // volumeLayer 覆盖 Default、3 个 isGlobal Volume 对应三档且起点权重全零
+            // （weight 唯一写入者＝PostFxMoodDriver）、Driver 三 Volume 引用已接线。
+            // Godot 实现不是「Earth/Glow 参数直设」：没有三档 Volume/Profile，也没有
+            // Earth/Glow 这组参数；实际是 EnvironmentManager 对单一 Environment 按
+            // 压抑值连续插值雾密度/雾色/环境光（L145-158），三档后处理是否移植归入
+            // D6 渲染档，未决。
+            Na("AUD-582", "三档后处理 Profile",
+                "Godot 无 Unity PostFx Volume/Profile/PostProcessLayer；实现为 EnvironmentManager " +
+                "对单一 Environment 按压抑值连续插值雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重；" +
+                "源仓语义＝3 Profile（PP_Daily/Suppressed/Horror）+ 3 个全局 Volume + 起点权重全零 + " +
+                "PostFxMoodDriver 三引用；三档后处理是否移植归入 D6 渲染档，未决");
         }
 
         private void AuditFogParticles()
