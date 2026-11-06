@@ -234,8 +234,24 @@ public partial class CampusSpike : Node3D
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new Color("b8c4d4"),
                 AmbientLightEnergy = 1.0f,
+
+                // D6（2026-11-06）：只补 Bloom。阈值 1.2 卡在普通受光表面之上，
+                // 只让自发光进光晕（窗光 energy 3、灯头 energy 2）；强度和 bloom 压低，
+                // 避免白天窗面与夜间灯头糊成一片白。雾/灯位不动。
+                GlowEnabled = true,
+                GlowNormalized = true,
+                GlowIntensity = 0.5f,
+                GlowStrength = 1.0f,
+                GlowBloom = 0.03f,
+                GlowHdrThreshold = 1.2f,
+                GlowHdrScale = 2.0f,
+                GlowHdrLuminanceCap = 8.0f,
             },
         };
+        // 显式只开 2..5 号 mip 层级（其余置 0）：normalized 下四层均分，
+        // 扩散柔和不出现单层硬边。
+        for (int level = 1; level <= 6; level++) // MAX_GLOW_LEVELS=7 → 合法索引 0..6
+            worldEnv.Environment.SetGlowLevel(level, level is >= 2 and <= 5 ? 1f : 0f);
         AddChild(worldEnv);
         BuiltCount++;
     }
