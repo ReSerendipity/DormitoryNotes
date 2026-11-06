@@ -661,9 +661,150 @@ namespace DormitoryNotes.Audit
         // 批 3 组实现（几何/资源/UI/观感；能在 spike 判真伪的才 PASS，其余显式 NA）
         // ──────────────────────────────────────────────
 
+        /// <summary>
+        /// AUD-401 程序化那半（拆分自原「表面纹理集」NA）：源仓 11 张 Def（含 512 规格、
+        /// MetresPerTile 与固定种子画法）逐张在运行期生成 ImageTexture（不落盘、零资源），
+        /// 且 11/11 挂到 GeometryKit 共享材质（AlbedoTexture 引用一致、Uv1Scale 有效），
+        /// 并至少被 Campus 内一个 MeshInstance3D 使用。纯色占位/未挂图/挂了但没人用都会判红。
+        /// CC0 外链那半另立 AUD-402 显式 NA（需网络，不假装通过）。
+        /// </summary>
         private void AuditSurfaceTextures()
         {
-            Na("AUD-401", "表面纹理集", "spike 用纯色材质（GeometryKit），不引美术资源纪律下无纹理资产");
+            int generated = 0;
+            int bad = 0;
+            int notGenerated = 0;
+            string firstNotGenerated = string.Empty;
+            string firstBad = string.Empty;
+            foreach (SurfaceTextures.Def def in SurfaceTextures.All)
+            {
+                if (!SurfaceTextures.IsGenerated(def))
+                {
+                    notGenerated++;
+                    if (firstNotGenerated.Length == 0)
+                    {
+                        firstNotGenerated = def.Name;
+                    }
+                    continue;
+                }
+
+                bool ok = SurfaceTextures.IsNonFlat(def);
+                if (ok)
+                {
+                    ImageTexture tex = SurfaceTextures.Get(def);
+                    ok = tex.GetWidth() == SurfaceTextures.Size && tex.GetHeight() == SurfaceTextures.Size;
+                }
+
+                if (ok)
+                {
+                    generated++;
+                }
+                else
+                {
+                    bad++;
+                    if (firstBad.Length == 0)
+                    {
+                        firstBad = def.Name;
+                    }
+                }
+            }
+
+            var used = new List<Material>();
+            Node? campus = FindNodeByName(_spike, "Campus");
+            if (campus != null)
+            {
+                CollectUsedMaterials(campus, used);
+            }
+
+            int covered = 0;
+            string firstMissing = string.Empty;
+            foreach (SurfaceTextures.Def def in SurfaceTextures.All)
+            {
+                if (!SurfaceTextures.IsGenerated(def))
+                {
+                    continue;
+                }
+
+                bool mounted = false;
+                foreach (var pair in GeometryKit.TexturedMaterials)
+                {
+                    if (pair.Value != def)
+                    {
+                        continue;
+                    }
+
+                    StandardMaterial3D? mat = GeometryKit.GetCached(pair.Key);
+                    if (mat == null
+                        || mat.AlbedoTexture != SurfaceTextures.Get(def)
+                        || mat.Uv1Scale.X <= 0f
+                        || mat.Uv1Scale.Y <= 0f
+                        || !used.Contains(mat))
+                    {
+                        continue;
+                    }
+
+                    mounted = true;
+                    break;
+                }
+
+                if (mounted)
+                {
+                    covered++;
+                }
+                else if (firstMissing.Length == 0)
+                {
+                    firstMissing = def.Name;
+                }
+            }
+
+            Check(SurfaceTextures.All.Count == 11 && generated == 11 && bad == 0 && covered == 11,
+                "AUD-401",
+                $"11 张程序化表面贴图运行期生成（512²、非纯色）且全部挂共享材质、被 Campus 网格使用" +
+                $"（生成 {generated}/11，覆盖 {covered}/11" +
+                $"{(notGenerated > 0 ? $"，未生成 {notGenerated} 张：" + firstNotGenerated : string.Empty)}" +
+                $"{(firstBad.Length > 0 ? "，坏图：" + firstBad : string.Empty)}" +
+                $"{(firstMissing.Length > 0 ? "，未挂：" + firstMissing : string.Empty)}）");
+
+            // CC0 外链那半：源仓 6 张（Tiles038/Asphalt009/Concrete030/Bark004/brown_mud_03/
+            // PaintedMetal003）。本轮不下载、不引资源，保持显式 NA，不假装通过。
+            Na("AUD-402", "CC0 外链贴图集",
+                "需下载 6 张 CC0 贴图（ambientCG Tiles038/Asphalt009/Concrete030/Bark004/" +
+                "PaintedMetal003、Poly Haven brown_mud_03），待网络条件允许；本轮不引资源");
+        }
+
+        /// <summary>收集子树内所有 MeshInstance3D 的有效材质（引用去重）。</summary>
+        private static void CollectUsedMaterials(Node node, List<Material> into)
+        {
+            if (node is MeshInstance3D mesh)
+            {
+                if (mesh.MaterialOverride != null)
+                {
+                    AddUniqueMaterial(into, mesh.MaterialOverride);
+                }
+                else if (mesh.Mesh != null)
+                {
+                    int surfaces = mesh.Mesh.GetSurfaceCount();
+                    for (int i = 0; i < surfaces; i++)
+                    {
+                        if (mesh.Mesh.SurfaceGetMaterial(i) is Material surfaceMat)
+                        {
+                            AddUniqueMaterial(into, surfaceMat);
+                        }
+                    }
+                }
+            }
+
+            foreach (Node child in node.GetChildren())
+            {
+                CollectUsedMaterials(child, into);
+            }
+        }
+
+        private static void AddUniqueMaterial(List<Material> list, Material mat)
+        {
+            if (!list.Contains(mat))
+            {
+                list.Add(mat);
+            }
         }
 
         private void AuditWindowGlow()

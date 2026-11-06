@@ -249,11 +249,11 @@ public partial class CampusSpike : Node3D
 
         // 地表与主干道
         Slab(campus, "Ground", new Vector3(120, 0.2f, 170), new Vector3(0, -0.1f, -50),
-            GeometryKit.Solid("Ground", new Color("7a8568")));
+            GeometryKit.Textured("Ground", SurfaceTextures.Grass, new Vector3(48, 68, 1)));
         // 主路北端收在湖岸前 1m（源仓 CampusBuilder.cs:99-100 终点 z=7、水面南缘 8）：
         // spike 湖心 z=-102、水面 r=14 → 南缘 -88，路端收到 -87（长度 104→89）。
         Slab(campus, "MainRoad", new Vector3(6, 0.06f, 89), new Vector3(0, 0.03f, -42.5f),
-            GeometryKit.Solid("MainRoad", new Color("565d66")));
+            GeometryKit.Textured("MainRoad", SurfaceTextures.Asphalt, new Vector3(2, 29, 1)));
 
         // 南门（门柱×2 + 横梁）
         Pillar(campus, "SouthGate_PostL", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(-5, 1.6f, 0),
@@ -371,7 +371,7 @@ public partial class CampusSpike : Node3D
         counter.MaterialOverride = tray;
         window.AddChild(counter);
 
-        var dark = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        var dark = GeometryKit.Textured("DoorDark", SurfaceTextures.WindowGlass, new Vector3(1, 1, 1));
         var open = new MeshInstance3D { Name = "SvcWin_Open_A" }; // "洞口"深色背板
         open.Mesh = new BoxMesh { Size = new Vector3(0.02f, 1.1f, 1.4f) };
         open.Position = new Vector3(-0.17f, 1.15f, 0);
@@ -464,7 +464,7 @@ public partial class CampusSpike : Node3D
         post.AddChild(postMesh);
         node.AddChild(post);
 
-        var cab = GeometryKit.Solid("CabWood", new Color(0.45f, 0.32f, 0.2f));
+        var cab = GeometryKit.Textured("CabWood", SurfaceTextures.Wood, new Vector3(2, 2, 1));
         var skirt = new MeshInstance3D { Name = "Cab_Skirt" }; // 下裙板（无碰撞）
         skirt.Mesh = new BoxMesh { Size = new Vector3(0.55f, 1.0f, 0.55f) };
         skirt.Position = new Vector3(0, 0.5f, 0);
@@ -635,7 +635,7 @@ public partial class CampusSpike : Node3D
 
         var frameMat = GeometryKit.Solid("CanteenDiningFrame", new Color(0.42f, 0.45f, 0.5f));
         var trayMat = GeometryKit.Solid("CanteenDiningTray", new Color(0.72f, 0.7f, 0.64f));
-        var darkMat = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        var darkMat = GeometryKit.Textured("DoorDark", SurfaceTextures.WindowGlass, new Vector3(1, 1, 1));
 
         // 独立命中体：窗框西面外侧 0.1m（x 全局 10.6~10.9），不与楼体碰撞体(x≥11)重叠
         var body = new StaticBody3D
@@ -1471,7 +1471,8 @@ public partial class CampusSpike : Node3D
         float spanX = (xMax - xMin) + band * 2f;
         float depth = zMax - zMin;
 
-        StandardMaterial3D dirt = GeometryKit.Solid("OutsideDirt", new Color(0.28f, 0.26f, 0.22f));
+        StandardMaterial3D dirt = GeometryKit.Textured("OutsideDirt", SurfaceTextures.Dirt,
+            new Vector3(20, 20, 1));
         StandardMaterial3D tread = GeometryKit.Solid("OutsideTread", new Color(0.36f, 0.33f, 0.28f));
         StandardMaterial3D apron = GeometryKit.Solid("OutsideApron", new Color(0.70f, 0.70f, 0.68f));
         StandardMaterial3D weedA = GeometryKit.Solid("BushLeafDark", new Color(0.16f, 0.215f, 0.142f));
@@ -1669,7 +1670,8 @@ public partial class CampusSpike : Node3D
         var plaza = new Node3D { Name = "PlazaTerrazzo" };
         campus.AddChild(plaza);
 
-        StandardMaterial3D terrazzo = GeometryKit.Solid("PlazaTerrazzo", new Color(0.72f, 0.70f, 0.66f));
+        StandardMaterial3D terrazzo = GeometryKit.Textured("PlazaTerrazzo", SurfaceTextures.Terrazzo,
+            new Vector3(6, 6, 1));
         StandardMaterial3D ringMat = GeometryKit.Solid("PlazaRing", new Color(0.55f, 0.54f, 0.51f));
         StandardMaterial3D apronMat = GeometryKit.Solid("PlazaApron", new Color(0.62f, 0.62f, 0.60f));
 
@@ -1705,7 +1707,8 @@ public partial class CampusSpike : Node3D
         campus.AddChild(lake);
 
         StandardMaterial3D stone = GeometryKit.Solid("LakeShore", new Color(0.4f, 0.4f, 0.42f));
-        StandardMaterial3D water = GeometryKit.Solid("LakeWater", new Color("8fb4c6"));
+        StandardMaterial3D water = GeometryKit.Textured("LakeWater", SurfaceTextures.Water,
+            new Vector3(7, 7, 1));
         StandardMaterial3D rock = GeometryKit.Solid("LakeRock", new Color(0.32f, 0.32f, 0.34f));
         StandardMaterial3D wet = GeometryKit.Solid("ShoreWet", new Color("9a938a"));
         StandardMaterial3D reed = GeometryKit.Solid("ReedGreen", new Color(0.3f, 0.36f, 0.22f));
@@ -1843,7 +1846,7 @@ public partial class CampusSpike : Node3D
 
         StandardMaterial3D wallMat = GeometryKit.Solid("GuardWall", new Color(0.66f, 0.66f, 0.62f));
         StandardMaterial3D roofMat = GeometryKit.Solid("GuardRoof", new Color(0.34f, 0.17f, 0.12f));
-        StandardMaterial3D grilleMat = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        StandardMaterial3D grilleMat = GeometryKit.Textured("DoorDark", SurfaceTextures.WindowGlass, new Vector3(1, 1, 1));
 
         // 壳体三角面（局部坐标）：外壳 4.0×2.6×3.0、墙厚 0.2、北墙门洞 0.9×2.0
         const float x0 = -2f, x1 = 2f, z0 = -1.5f, z1 = 1.5f;
@@ -1917,7 +1920,7 @@ public partial class CampusSpike : Node3D
     {
         campus.AddChild(GeometryKit.Box("Path_Teaching", new Vector3(20f, 0.08f, 4f),
             new Vector3(-14f, -0.01f, -52f),
-            GeometryKit.Solid("PathCement", new Color(0.68f, 0.69f, 0.68f))));
+            GeometryKit.Textured("PathCement", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
         BuiltCount++;
     }
 
@@ -2090,7 +2093,7 @@ public partial class CampusSpike : Node3D
     {
         var floorMat = GeometryKit.Solid("DormFloor", new Color("9a948c"));
         var stairMat = GeometryKit.Solid("DormStair", new Color("8d8781"));
-        var railMat = GeometryKit.Solid("DormRail", new Color("5b5650"));
+        var railMat = GeometryKit.Textured("DormRail", SurfaceTextures.GreenPaint, new Vector3(2, 2, 1));
 
         var interior = new Node3D { Name = "Dorm2F_Interior" };
         parent.AddChild(interior);
@@ -2206,7 +2209,7 @@ public partial class CampusSpike : Node3D
     /// </summary>
     private void BuildDormRoom203(Node3D interior)
     {
-        var wallMat = GeometryKit.Solid("DormWall2F", new Color("d7d1c4"));
+        var wallMat = GeometryKit.Textured("DormWall2F", SurfaceTextures.Plaster, new Vector3(2, 2, 1));
         var trimMat = GeometryKit.Solid("DormDoorTrim", new Color("8a6a4e"));
         var ironMat = GeometryKit.Solid("BedIron", new Color("4a4d52"));
         var linenMat = GeometryKit.Solid("BedLinen", new Color("eae4d6"));
@@ -2361,7 +2364,7 @@ public partial class CampusSpike : Node3D
     /// </summary>
     private void BuildDormWaterRoom(Node3D interior)
     {
-        var wallMat = GeometryKit.Solid("DormWall2F", new Color("d7d1c4"));
+        var wallMat = GeometryKit.Textured("DormWall2F", SurfaceTextures.Plaster, new Vector3(2, 2, 1));
         var tileMat = GeometryKit.Solid("WashTile", new Color("e0e0dc"));
         var ceramicMat = GeometryKit.Solid("WashCeramic", new Color("f2f2ee"));
         var steelMat = GeometryKit.Solid("WashSteel", new Color("9aa0a6"));
@@ -2514,7 +2517,7 @@ public partial class CampusSpike : Node3D
     private void Lamp(Node3D parent, string name, Vector3 basePos)
     {
         parent.AddChild(GeometryKit.Cylinder(name + "_Post", 4.2f, 0.25f, basePos + new Vector3(0, 2.1f, 0),
-            GeometryKit.Solid("LampPost", new Color("3c4048"))));
+            GeometryKit.Textured("LampPost", SurfaceTextures.IronPaint, new Vector3(1, 3, 1))));
         var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f), basePos + new Vector3(0, 4.35f, 0),
             GeometryKit.Glow("LampGlow", new Color("ffd9a0"), 2.0f));
         parent.AddChild(head);

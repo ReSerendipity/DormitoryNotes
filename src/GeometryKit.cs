@@ -6,11 +6,14 @@ namespace DormitoryNotes.Spike;
 /// <summary>
 /// 纯色基元工厂 —— Unity 仓 GeometryKit 的 Godot spike 移植子集。
 /// 语义保留：Solid(name,color) 按名复用（单一真源）、基元即建即用、米制尺寸。
-/// 非目标：BoxUV 贴图族、Textured 变体（候 P1 正式移植）。
+/// Textured(name, def, uvScale) 为 AUD-401 程序化贴图路线（运行期 ImageTexture，零资源文件）。
+/// 非目标：BoxUV 贴图族（米制烘焙 UV）仍候 P1 正式移植；当前用材质级 Uv1Scale 平铺。
 /// </summary>
 public static class GeometryKit
 {
     private static readonly Dictionary<string, StandardMaterial3D> SolidCache = new();
+
+    private static readonly Dictionary<string, SurfaceTextures.Def> TexturedCatalog = new();
 
     /// <summary>按名复用的纯色材质（对应 Unity 仓 GeometryKit.Solid 单一真源语义）。</summary>
     public static StandardMaterial3D Solid(string name, Color color)
@@ -62,6 +65,39 @@ public static class GeometryKit
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 程序化贴图材质（AUD-401 程序化那半）：运行期 ImageTexture + 按名共享缓存。
+    /// 源仓口径：贴图承载颜色、tint 近 1（E1 color×texture 相乘红线）；Uv1Scale 放大
+    /// 0..1 基元 UV，按“一块贴图 = MetresPerTile 米”换算平铺次数（逐材质，非逐网格）。
+    /// </summary>
+    public static StandardMaterial3D Textured(string name, SurfaceTextures.Def def, Vector3 uvScale,
+        Color? tint = null)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = tint ?? Colors.White,
+            AlbedoTexture = SurfaceTextures.Get(def),
+            Uv1Scale = uvScale,
+        };
+        SolidCache[name] = mat;
+        TexturedCatalog[name] = def;
+        return mat;
+    }
+
+    /// <summary>已挂程序化贴图的材质 → Def（审计按此对账 11 张全覆盖）。</summary>
+    public static IReadOnlyDictionary<string, SurfaceTextures.Def> TexturedMaterials => TexturedCatalog;
+
+    /// <summary>按名取缓存材质（审计核对 AlbedoTexture/Uv1Scale 用；未建立返回 null）。</summary>
+    public static StandardMaterial3D? GetCached(string name)
+    {
+        return SolidCache.TryGetValue(name, out var mat) ? mat : null;
     }
 
     /// <summary>发光材质（对应 Unity 仓 _EmissionColor/_EMISSION 语义，LampGlow 族）。</summary>
