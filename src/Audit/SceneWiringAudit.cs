@@ -580,7 +580,22 @@ namespace DormitoryNotes.Audit
 
         private void AuditWashroom()
         {
-            Na("AUD-301", "盥洗构件", "spike 无洗手台/水龙头构件（引擎差异，P1c headless 覆盖行为）");
+            // 阶段 3 起 AUD-301 转真判据：源仓口径为「3 台盥洗柜 + 1 个共享语义区 + 洗衣盆 + DirtSystem」。
+            // 三台不是各自独立计数——WashState 按（时段, 天）共享记账，headless 另测三台互斥。
+            int basins = CountByType<World.Washbasin>(_spike);
+            Check(basins == 3, "AUD-301", $"盥洗柜 3 台（实={basins}）");
+            Check(CountByType<World.LaundryTub>(_spike) == 1, "AUD-301", "洗衣盆 1 个");
+            Check(CountByType<DirtSystem>(_spike) >= 1, "AUD-301", "DirtSystem 在树（洗衣接线）");
+
+            var volumes = new System.Collections.Generic.List<World.AreaVolume>();
+            CollectByType(_spike, volumes);
+            int shared = volumes.FindAll(v => v.Kind == AreaKind.DormitoryShared
+                                              && v.FloorIndex == 1).Count;
+            Check(shared == 1, "AUD-301",
+                $"水房共享语义区 DormitoryShared/floor=1 恰好 1（实={shared}）");
+
+            Check(CountByPrefix(_spike, "Dorm2F_Water_TileBand_") == 3, "AUD-301",
+                "瓷砖墙裙 3 段（背墙 + 左右）");
         }
 
         private void AuditEnding()
@@ -722,8 +737,14 @@ namespace DormitoryNotes.Audit
             CollectByType(_spike, volumes);
             int hall = volumes.FindAll(v => v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0).Count;
             int teaching = volumes.FindAll(v => v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0).Count;
-            Check(hall == 1 && teaching == 1 && volumes.Count == 3, "AUD-441",
-                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 寝室1（实={volumes.Count}）");
+            bool Known(World.AreaVolume v) =>
+                (v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0)
+                || (v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0)
+                || (v.Kind == AreaKind.DormitoryRoom && v.FloorIndex == 1)
+                || (v.Kind == AreaKind.DormitoryShared && v.FloorIndex == 1);
+            int unexpected = volumes.FindAll(v => !Known(v)).Count;
+            Check(hall == 1 && teaching == 1 && unexpected == 0, "AUD-441",
+                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1，2F 寝室/水房各按阶段判真（总={volumes.Count}，未识别={unexpected}）");
             Check(FindNodeByName(_spike, "DormitoryDoor") != null, "AUD-442", "宿舍门锚点存在");
             Check(CountByType<AreaRegistry>(_spike) == 1, "AUD-443", "AreaRegistry 恰好 1 个");
         }
