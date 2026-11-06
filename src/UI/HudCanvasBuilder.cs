@@ -248,7 +248,7 @@ namespace DormitoryNotes.UI
             box.Visible = false;
         }
 
-        /// <summary>设置面板（源仓 CreateSettingsPanel 段逐值直译）：Box 760×620 黑 96%。</summary>
+        /// <summary>设置面板（源仓 CreateSettingsPanel 段逐值直译）：Box 760×620。</summary>
         public static SettingsPanel BuildSettingsPanel(CanvasLayer panels)
         {
             var host = new Control { Name = "SettingsPanel" };
@@ -258,7 +258,10 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
-            Control box = MakeBox(host, "Box", 760f, 620f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
+            // 缺陷 5：设置/存读档是叠在暂停层上的模态面板，源仓 96% 底板会让下层的
+            // 「暂停」大字透出成重影（试玩 60/61/64、36/93）。模态底板改为不透明以遮住下层；
+            // z 序仍由 EnsureSourcePanelOrder 归位（Pause 在下、模态在上），不另建层级。
+            Control box = MakeBox(host, "Box", 760f, 620f, new Color(0.04f, 0.04f, 0.05f, 1f));
 
             PanelFactory.MakeCenteredLabel(box, "Title", "设置", 40, 0f, 240f, 600f, 60f);
 
@@ -284,7 +287,7 @@ namespace DormitoryNotes.UI
             return settings;
         }
 
-        /// <summary>存读档面板（源仓 CreateSavePanel 段逐值直译）：Box 1200×760 黑 96%。</summary>
+        /// <summary>存读档面板（源仓 CreateSavePanel 段逐值直译）：Box 1200×760。</summary>
         public static SavePanel BuildSavePanel(CanvasLayer panels)
         {
             var host = new Control { Name = "SavePanel" };
@@ -292,7 +295,8 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
 
-            Control box = MakeBox(host, "Box", 1200f, 760f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
+            // 缺陷 5：同 SettingsPanel——模态底板不透明，遮住下层暂停菜单文字。
+            Control box = MakeBox(host, "Box", 1200f, 760f, new Color(0.04f, 0.04f, 0.05f, 1f));
 
             PanelFactory.MakeCenteredLabel(box, "Title", "存读档", 40, 0f, 300f, 600f, 60f);
 
