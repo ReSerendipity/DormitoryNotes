@@ -13,6 +13,12 @@ public partial class SpikeSelfTest : Node
     private const float ReachRadius = 1.2f;
     private const float MinWalkedMeters = 40f;
 
+    // P1a 等待上限（夹具超时，不是判据阈值）：实测 SPIKE_PASS → P1A_PASS 约 31.9s
+    // （2026-11-07，checks=906；测量方式见 README），取 3.76 倍留整 120s。
+    // 只是防 async void 吞异常导致进程永久挂起的保险；P1a 是否通过仍由
+    // P1A_PASS/P1A_FAIL 与断言数决定，本上限不参与任何通过/失败判定。
+    private const float P1aWaitLimitSec = 120f;
+
     private CampusSpike _main = null!;
     private FirstPersonController _player = null!;
     private int _wp;
@@ -35,10 +41,10 @@ public partial class SpikeSelfTest : Node
         {
             // P1f 修正：走点 PASS 后等 P1aSelfTest 断言链打印完再退——并行赛跑中
             // 本处的 Quit 曾把未完成的 P1a 链拦腰截断（12.8s/15.6s 贴边实证）。
-            // 保险上限 30s：P1a 异常中断（async void 吞异常）也不永久挂起，
+            // 保险上限 P1aWaitLimitSec：P1a 异常中断（async void 吞异常）也不永久挂起，
             // 缺失的 P1A_PASS 由验证链输出核查兜底
             _waitP1a += (float)delta;
-            if (P1aSelfTest.Completed || _waitP1a > 30f)
+            if (P1aSelfTest.Completed || _waitP1a > P1aWaitLimitSec)
             {
                 GetTree().Quit(0);
             }

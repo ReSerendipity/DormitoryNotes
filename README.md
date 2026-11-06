@@ -67,6 +67,12 @@ godot --headless --path . --build-solutions
 godot --headless --path . --quit-after 30000
 # 配额依据：自检 DeadlineSec=45s，实测 headless 物理 ~235fps，30000 帧 ≈ 128s ≈ 2.8×deadline；
 # 配额必须大于 deadline 对应帧数，保证退出由自检自决（PASS=0 / FAIL=1）而非引擎掐断
+#
+# P1a 等待上限（SpikeSelfTest.P1aWaitLimitSec=120s）：实测 SPIKE_PASS → P1A_PASS 约 31.9s
+# （2026-11-07，checks=906；轮询 stdout 打时间戳测得，见 reports/_p1a_timing.log），取 3.76 倍
+# 留整 120s。旧值 30s 曾截断链尾（实测 50.67s > 18.76s+30s）。它是夹具保险，不是判据阈值：
+# 通过/失败仍由 SPIKE_PASS、P1A_PASS 与 checks 决定；超时只会缺 P1A_PASS 由验证链判失败，
+# 不会把失败变成通过。
 
 # Play（GUI）
 godot --path .
