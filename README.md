@@ -5,9 +5,10 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前阶段：P0 spike（2026-11-01 拍板开工）
+## 当前阶段：P0 spike 收口（P5 视觉批完成，2026-11-07）
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
+当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线在 HEAD `6f17101` 全绿。
 
 **P0 范围（spike 级，非还原级）**：
 
@@ -20,6 +21,16 @@
 
 - .NET SDK（dotnet-install 脚本装在 `~/.dotnet`）
 - Godot .NET 版（mono zip 解压在 `TODO/tools/godot-<版本>/`，版本锁定后回写计划 §3）
+
+**迁移进度（截至 2026-11-07）**：
+
+- 已落地系统：P1a 核心骨架 → P1b 玩家层 → P1c 世界层 → P1d NPC 层 → P1e UI 层 → P1f 呈现/生产摆放
+  → P2 内容管线 + 场景接线 → P4 测试移植/阻塞补齐（先于 P3 落地）→ P3 审计链 42/42 组。
+- 宿舍 2F 室内五阶段：楼体与通行 → 203 房/床位 → 水房/盥洗台 → 走廊语义区/走廊灯 → AUD-501 文案修正。
+- P5 视觉批：雾、主干道路灯 10 盏、水面、建筑内部置景、南端边界收边（五项均已单条提交并推送）。
+- 当前读数：Rebuild 0 警 0 错、`dotnet test` 526/526、headless `SPIKE_PASS built=896
+  waypoints=5/5 walked=101.3m` + `P1A_PASS checks=937`、`--audit checks=150 na=6 failures=0 groups=43/43`。
+- 逐项收口读数与 6 条 NA 归属见 [交付前验收报告](reports/acceptance-2026-11-07.md)。
 
 ## 运行
 
@@ -87,15 +98,17 @@ godot --path .
 
 ### 交付前验收（2026-11-07）
 
-- 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（本机产物不入库；GUI 手操 112 张截图）。
-- 基线（HEAD `76cc55b`）：Rebuild 0 警 0 错；`dotnet test` 526/526；headless
-  `SPIKE_PASS built=871 waypoints=5/5 walked=101.3m on_floor=True` + `P1A_PASS checks=922`；
+- 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
+  `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
+- 基线（HEAD `6f17101`）：Rebuild 0 警 0 错；`dotnet test` 526/526；headless
+  `SPIKE_PASS built=896 waypoints=5/5 walked=101.3m on_floor=True` + `P1A_PASS checks=937`；
   `--audit checks=150 na=6 failures=0 groups=43/43`。
-- 缺陷：1/2/3/4/5/6/8 已修并单条提交；7（贴墙纯色）复核为源仓语义一致、不修。
-  决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
+- P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、水面 UV 漂移 + tint
+  （`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。
+- 缺陷：首轮 8 条 + 复测 6 条已按严重度处理；7（贴墙纯色）复核为源仓语义一致、不修；
+  旧档槽 3 偶发极远坐标登记 D15 待观察。决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
 - 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
-- 下一步：P5 视觉批（路灯灯位与数量、雾密度与颜色、水面、建筑内部置景）。
-  四项均涉及 AUD 判据更新或布点决策，已登记 [D14](reports/open-decisions-2026-11-04.md) 待拍板，未动代码。
+- 下一步：待拍板项收口（D11 SDK 8、D15 观察、场景摆件剩余三条、11 盏无几何路灯）。
 
 ## 纪律
 

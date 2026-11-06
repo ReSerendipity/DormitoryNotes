@@ -1,70 +1,191 @@
 # 交付前验收报告（2026-11-07）
 
 - **对象**：DormitoryNotes-Godot（Godot 4.7.2 mono + C#，P0 spike）
-- **验收起点**：`837644f`（试玩报告基于此 HEAD）
-- **验收收口**：`76cc55b`
+- **验收 HEAD**：`6f17101`（`feat(boundary): D14 南端隐形墙前补中性土坎收边`；工作树干净）
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
-- **试玩证据**：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`（112 张）
+- **试玩证据**：
+  - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
+  - 复测：`C:\Users\user\TODO\reports\playtest-2026-11-07\report-retest.md` + `shots-retest/`
+- **P5 视觉批证据**：`C:\Users\user\TODO\reports\scene-props-batch\p5-*-2026-11-07.png`（不入库）
 
-## 一、四条基线（HEAD 76cc55b，2026-11-07 实测）
+## 一、迁移完成度
 
-| 基线 | 结果 |
-| --- | --- |
-| Rebuild | 0 个警告 / 0 个错误 |
-| `dotnet test` | 526 通过 / 0 失败 / 0 跳过 |
-| headless 自检 | `SPIKE_PASS built=871 waypoints=5/5 walked=101.3m time=15.6s on_floor=True`；`P1A_PASS checks=922` |
-| 场景审计 | `SCENE_AUDIT_PASS checks=150 na=6 failures=0 groups=43/43 unimplemented=0` |
+| 阶段 | 内容 | 收口读数（当时提交原文） | 状态 |
+| --- | --- | --- | --- |
+| P1a 核心骨架 | 数据/规则直迁、存档系统、事件总线、主循环、运行栈骨架、headless 自检 | xUnit 86、headless 57 | 已实施 |
+| P1b 玩家层 | `PlayerController` / `LocomotionRules` / `StaminaCalculator` / 手电筒 / 交互射线 / 边界碰撞 | 129/129 · 264 · `waypoints=5` | 已实施并经追溯确认 |
+| P1c 世界层 | 区域体积、宿舍/教学楼/湖/门、昼夜时间接线、8 个可交互件、存档接线 | 211/211 · 323 · `waypoints=5` | 已实施并经追溯确认 |
+| P1d NPC 层 | `StudentNPC` 六态、巡逻、保安、人口导演、禁足、对话系统、怪物 AI | 239/239 · 356 · `waypoints=5` | 已实施并经追溯确认 |
+| P1e UI 层 | HUD 六件 + HUDManager、对话/设置/存档/背包/结局/主菜单/暂停面板 | 322/322 · 467 · `waypoints=5` | 已实施并经追溯确认 |
+| P1f 呈现/生产摆放 | 昼夜四路渲染写回、灯件生产摆放、门锚点/区域体积/存档半径、雾粒子重做、音频三件 | 354/354 · 506 · `built=41` | 已实施并经追溯确认 |
+| P2 内容管线 + 场景接线 | 27 项内容资产物化、幂等 upsert、六名命名 NPC、物品目录/背包、跑腿/社交、六处取物点、20 条情报 | 477/477 · 718 · `built 41→47→53` | 已实施并经追溯确认 |
+| P4 测试移植/阻塞补齐 | 552 个 Unity 扩展用例对账；`SleepRules` + `DormBed` 直迁清零 19 条阻塞测试 | 477→520 · 718→738 · `built=53` | 已实施并经追溯确认 |
+| P3 审计链 | Godot headless 等价审计链 42/42 组 | `checks=54 / na=20 / failures=0` · `groups=42/42` | 已实施并经追溯确认 |
 
-复核（HEAD `41a0432`，其后仅 docs 变更，同日实测）：四条基线数值一致——Rebuild 0 警 0 错、
-`dotnet test tests/DormitoryNotesGodot.Tests.csproj` 526/526、`SPIKE_PASS built=871 waypoints=5/5
-walked=101.3m on_floor=True` + `P1A_PASS checks=922`、`--audit checks=150 na=6 failures=0 groups=43/43`。
-单测命令显式指定 tests 项目：裸跑 `dotnet test` 会用空 slnx 空构建并以 0 退出，存在假绿风险。
+宿舍 2F 室内批（五阶段，全部单条提交）：
 
-判据只增不减：P1A 断言 906 → 922（新增 16 条，全部为运行时角色存档/旧档/边界/全屏/底板断言）；
-审计 NA 保持 6（AUD-571 字体、AUD-582 三档后处理等既有 NA），failures 保持 0。
+| 阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| 阶段 1 | 楼体与通行（1F 门厅→楼梯→2F 走廊） | 已落地 |
+| 阶段 2 | 203 房、玩家床、外部床覆层（零碰撞）、AUD-281/291 转真 | 已落地 |
+| 阶段 3 | 水房、三台盥洗柜、门套/墙裙，AUD-301 转真 | 已落地 |
+| 阶段 4 | `Area_Dorm2F_Corridor` 语义区 + 2 盏常亮走廊灯，AUD-441/495/521 | 已落地 |
+| 阶段 5 | AUD-501 NA 文案按源仓语义修正（非转真） | 已落地 |
 
-## 二、试玩缺陷处理
+P5 视觉批（本次收口）：
+
+| 项 | 提交 | 结论 |
+| --- | --- | --- |
+| 雾与 Unity 口径对齐 | `b6f11a2` | 体积雾关闭，改回非体积指数雾；density/color 1:1 直写 |
+| 路灯灯位与数量 | `ae18760` | 主干道 4→10 盏交错（x=±4.333、11m 间距按比例映射）；range 9、色温 (1,0.88,0.68)、无阴影 |
+| 水面 | `fa69898` | UV 漂移接线到共享 `MaterialOverride`；补源仓 tint `(0.95,0.98,1)` |
+| 建筑内部置景 | `b6dc54b` | 水房补晾衣绳 4 件 + 「水房」门牌；公共区其余对照后不补 |
+| 南端边界外侧过渡（D14） | `6f17101` | 隐形墙外补 0.75m 中性土坎 + 土台（零碰撞），撞墙不再是无理由空气墙 |
+
+## 二、四条基线（HEAD `6f17101`，2026-11-07 实测原文）
+
+### 1. 全量重建
+
+```text
+DormitoryNotesGodot -> C:\Users\user\TODO\DormitoryNotes-Godot\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+```
+
+### 2. 单元测试（显式 tests 项目）
+
+```text
+已通过! - 失败:     0，通过:   526，已跳过:     0，总计:   526，持续时间: 137 ms - DormitoryNotesGodot.Tests.dll (net8.0)
+```
+
+### 3. headless 自检
+
+```text
+SPIKE_PASS built=896 waypoints=5 walked=101.3m time=15.6s final_pos=(15.3280945, 0.850943, -77.07007) on_floor=True
+P1A_PASS checks=937
+```
+
+### 4. 场景接线审计
+
+```text
+SCENE_AUDIT_PASS checks=150 na=6 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：P1a 断言 `922 → 937`（+15，含复测修复 4 项的断言与 P5 新增的雾/路灯/水面/南端收边断言），
+审计 `checks` 保持 150、`na` 保持 6、`failures` 保持 0；`SPIKE_PASS` 走点 5/5、101.3m、`on_floor=True` 零退化。
+
+## 三、审计 `checks/na/failures/groups` 与 6 条 NA 归属
+
+- `checks=150`（PASS 计数，不含 NA）
+- `na=6`
+- `failures=0`
+- `groups=43/43`
+- `unimplemented=0`
+
+| NA | 归属组 | 原因（审计原文） |
+| --- | --- | --- |
+| AUD-402 | SurfaceTextures | CC0 外链贴图集（需下载 6 张 CC0 贴图：ambientCG Tiles038/Asphalt009/Concrete030/Bark004/PaintedMetal003、Poly Haven brown_mud_03，待网络条件允许；本轮不引资源） |
+| AUD-501 | IndoorGuardClearance | 室内门卫巡逻净空（6 名室内门卫 waypoint 须落在教学楼走廊体积 XZ 内（源仓 L1515-1549）；spike 未摆入门卫，保持 NA） |
+| AUD-512 | Audio | 音频素材槽（素材槽空（不引音频资源纪律），静音/增益逻辑照常） |
+| AUD-551 | AssetImport | 资源导入规格（Godot 无 .meta 导入规格；纹理/模型资产尚未引入（不引资源纪律）） |
+| AUD-571 | BakedChineseFont | 烘焙中文字体（Godot 用默认字体渲染；无 TMP 烘焙字体资产（引擎差异）） |
+| AUD-582 | PostFx | 三档后处理 Profile（Godot 无 Unity PostFx Volume/Profile/PostProcessLayer；实现为 EnvironmentManager 对单一 Environment 按压抑值连续插值雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重；源仓语义＝3 Profile（PP_Daily/Suppressed/Horror）+ 3 个全局 Volume + 起点权重全零 + PostFxMoodDriver 三引用；三档后处理是否移植归入 D6 渲染档，未决） |
+
+## 四、已修缺陷清单（2026-11-07 首轮试玩 8 条 + 复测 6 条，按严重度）
+
+> 2026-11-04 r4 轮已在 P1a 收口前处理，见 [p1a-closeout-2026-11-02.md](p1a-closeout-2026-11-02.md) §3。
+
+### 高（影响主流程）
 
 | # | 缺陷 | 结论 | 提交 |
 | --- | --- | --- | --- |
-| 1 | 读档不还原玩家坐标 | 已修 | `ef2e598`（运行时角色接存档/读档复位 + 2 条回归断言）；`202580a`（旧档缺坐标时保持当前位置 + 单测） |
-| 2 | 首次切全屏不缩放（1280×720 画在左上） | 已修 | `155a154`（切模式后强制窗口尺寸同步 + 3 条断言） |
-| 3 | 校园南侧无边界，可走进虚空 | 已修 | `5e85f9c`（南带外沿不可见 StaticBody3D，P1g 断言） |
-| 4 | 调试键 B（床位传送）失效 | 已修 | `08fc767`（同帧只取一次键沿，性能开关与床位传送共用） |
-| 5 | 设置/存读档面板透出暂停文字 | 已修 | `c41ba09`（两面板底板改不透明，源仓 96% 语义的可见性修正） |
-| 6 | 清晨直射光过曝、Bloom 偏强 | 已修 | `76cc55b`（05:00–07:00 太阳强度改 `t²` 缓升，07:00 连续白天 1.0；06:00 立面均亮 58.6→52.4，D6 Bloom 原样） |
-| 7 | 贴墙整屏纯色 | **不修（复核）** | 见 D13；源仓 capsule radius / 近裁剪 / FOV 语义一致，属正常贴墙观感，未改相机与碰撞 |
-| 8 | DEBUG 覆盖层与任务弹窗叠字 | 已修 | `2e16100`（覆盖层 y=110 → 230，弹窗底缘 208 之后；仅调试显示） |
+| 1 | 读档不还原玩家坐标（两槽复现） | 已修：运行时角色接存档/读档复位 + 2 条回归断言；旧档缺坐标保持当前位置 | `ef2e598`、`202580a` |
+| 2 | 首次切全屏不缩放（1280×720 画在左上） | 已修：切模式后强制窗口尺寸同步 + 3 条断言 | `155a154` |
+| 3 | 校园南侧无边界，可走进纯黑虚空 | 已修：南带外沿不可见 `StaticBody3D` + P1g 断言；本轮再补土坎可见收边 | `5e85f9c`、`6f17101` |
 
-## 三、主缺陷 1 根因（值得记录）
+### 中
 
-运行时角色是 spike 的 `FirstPersonController`，P1b 迁出的 `PlayerController` 并未挂载。
-`FirstPersonController` 此前没有订阅 `CollectSaveEvent` / `ApplySaveEvent`，导致：
+| # | 缺陷 | 结论 | 提交 |
+| --- | --- | --- | --- |
+| 4 | 设置/存读档面板透出暂停文字 | 已修：两面板底板改不透明 | `c41ba09` |
+| 5 | 调试键 B（床位传送）失效 | 已修：同帧只取一次键沿 | `08fc767` |
+| 6 | 清晨直射光过曝、Bloom 偏强 | 已修：05:00–07:00 太阳强度改 `t²` 缓升，D6 Bloom 原样 | `76cc55b` |
+| 7 | 2F 水房语义区未生效（HUD 仍显示 DormitoryHall） | 已修：1F 门厅体积按源仓 `FloorHeight` 压到 3.0m，不再越层压顶 2F | `8f2101e` |
+| 8 | 多处灰白块状体 | 已修：定位为地面雾粒子纯白 billboard，改径向软边 sprite | `109b268` |
 
-- 存档里 `PlayerPosition` 恒为 `(0,0,0)`（实测 save_2/save_3 的 JSON）；
-- 读档无任何节点接收 `ApplySaveEvent`，人自然留在原地；
-- 床位交互只认 `PlayerController` 类型，同一根因下「床边 E」也静默无效。
+### 低 / 观察
 
-修法：运行时角色按 `PlayerController` 同口径补订阅；睡醒复位改按 `ISaveTeleportTarget`
-能力接口判定（不引入 Player→Spike 反向依赖）。旧档（无坐标）由 `202580a` 保持当前位置，
-v10 schema 不升版本。
+| # | 缺陷 | 结论 | 提交 |
+| --- | --- | --- | --- |
+| 9 | DEBUG 覆盖层与任务弹窗叠字 | 已修：覆盖层 y=110→230 | `2e16100` |
+| 10 | HUD 分辨率读数不跟随窗口 | 已修：逐帧读取根窗口真实尺寸 | `11e1fb9` |
+| 11 | 自动存档 toast 时间标签错误 | 已修：显示时取当前游戏时间并就地刷新 | `f461906` |
+| 12 | 南端外侧景观简陋 | 已修（P5/D14）：中性土坎 + 土台收边 | `5333783`、`6f17101` |
+| 13 | 旧档槽 3 一次极远坐标/纯黑 | **未改代码**：连续读 20 次未复现，登记 D15 待观察 | `ce952b0` |
+| 14 | 贴墙整屏纯色 | **不修（复核）**：源仓 capsule radius / 近裁剪 / FOV 语义一致，属正常观感 | 见 D13，无代码改动 |
 
-## 四、未验证项（下一轮 GUI 复测清单）
+## 五、P5 视觉批改前/改后肉眼差别与证据
 
-| 项 | 本轮状态 | 复测建议 |
-| --- | --- | --- |
-| 睡觉到次日 | 未验证 | 缺陷 4 已修，`B` 可直达床位；在床上按 E，核对「次日 + 体力/宿舍分」 |
-| 早餐时段食堂取餐 | 部分（只到达 07:00，未对准窗口） | 用已修好的存档（位置会被还原）定时读档，先对准窗口再 E |
-| 上教学楼内部 | 部分（整屏纯色，无法判断贴墙/穿模） | 与缺陷 7 的受控贴墙复测合并做 |
-| 宿舍 2F 走廊/203/水房 | 无有效视觉证据 | `B` 到床位后走 2F，补 203 房与三台盥洗柜截图 |
-| 回到宿舍收尾 | 未验证 | 同「早餐」路径，验证存档位置还原后的返程 |
+| 项 | 改前 | 改后 | 截图（`reports/scene-props-batch/`） |
+| --- | --- | --- | --- |
+| 雾 | Godot 体积雾（density 0.013、随压抑值拉深渊色），带灯光散射 | 非体积指数雾，昼 0.005 / 夜 0.013、压抑 +0.13；白天远景略更干净，夜间无灯柱散射 | `p5-fog-before/after-day/night-2026-11-07.png` |
+| 路灯 | 4 盏（x=±4，z=-15/-25/-35/-45），range=14，光池大而暖 | 10 盏（x=±4.333，5×2 交错，11m 间距按 89/62 比例映射），range=9、峰值 1.2、无阴影；夜间灯杆更密、单灯光池更小更克制 | `p5-lamps-before/after-day/night-2026-11-07.png` |
+| 水面 | 漂移从未生效（材质挂在 `MaterialOverride`，旧代码只查 surface material） | 漂移接线到共享实例（dy>0.0005、dx/dy≈0.35 由断言证明）；补 tint `(0.95,0.98,1)`；静帧肉眼几乎无差 | `p5-water-before/after-day/night-2026-11-07.png` |
+| 室内 | 水房洗衣盆后无晾衣绳、门洞上方无门牌 | 晾衣绳 4 件 + 布 + 「水房」门牌（FontSize 48/PixelSize 0.004 ≈0.19m）；走廊侧可正读 | `p5-interior-washroom-before/day/night-2026-11-07.png`、`p5-interior-washroom-sign-day-2026-11-07.png` |
+| 南端 | 撞无形墙，墙外只有裸地面/夜色 | 隐形墙外 0.75m 土坎 + 土台（零碰撞），白天可见连续地表收边，夜间只留暗色轮廓 | `p5-south-edge-before/day/night-2026-11-07.png` |
 
-## 五、下一步
+## 六、已知偏离与待拍板项
 
-1. **backlog 2 已完成**：`SpikeSelfTest.P1aWaitLimitSec` 30 → 120s，依据实测 31.9s × 3.76
-   （README「自检与运行」写明数值来源）；只改夹具超时，未改任何判据（`2f9b0b9`）。
-2. **backlog 3 即本报告** + README 验收段 + 待拍板 D12/D13（D12 已由 `76cc55b` 结案、
-   D13 复核为源仓语义一致不修，记录保留）。
-3. **backlog 4（P5 视觉批）**：路灯灯位与数量、雾密度与颜色、水面、建筑内部置景。
-   四项均需改审计判据或既有拍板值（路灯 AUD-432、雾 D6、水面 AUD-701~706、室内布点），
-   已登记 [D14](open-decisions-2026-11-04.md) 待拍板；本轮未动任何场景/材质/光照代码。
+- **D11（受阻）**：per-user SDK 10.0.403 可构建；系统只有 8.0.28 运行时、无 SDK 8；按用户决定不下载 SDK 8。
+  `.tres` 落盘继续挂 D11 之后（D8）。
+- **D14（已实施 + 观察项）**：雾/主干道路灯/水面/室内四项已落地。剩余观察项：
+  源仓全表 21 盏中，环湖 4、操场/停车场 4、宿舍/教学楼前 3 共 11 盏在 spike 无对应几何（不发明布点）；
+  水面源仓本身无法线/透明/反射，Godot 侧同样只做 tint + UV 漂移；
+  水房洗衣盆与第三台盥洗柜 0.36m 叠压为源仓同口径，已知偏离但一致。
+- **D15（待观察）**：旧档槽 3 一次极远坐标/纯黑，连续读档 20 次未复现；再出现时保留 `save_3.json`、DEBUG 整屏与前后位置/物理日志。
+- **场景摆件剩余三条（对照后确认无源仓直译依据，未实施，待拍板）**：
+  1. 教学楼内部家具/走廊内景：spike 教学楼为实心 Box，只有 1F 3.2m 门厅，无走廊/2F 体积可落；
+  2. 宿舍公共区座椅/室内公告：源仓 `InteriorKit` 公共区只有走廊灯与门槛石，无座椅/公告件；
+  3. 水房外其他细节件：源仓水房可直译件（晾衣绳/门牌）已补，无其他件可搬。
+- **D6（已实施）**：2026-11-06 只补 Bloom；2026-11-07 P5 补齐雾/灯位/水面/室内，未改 Bloom 参数。
+- **D10（保持现状）**：课代表右向 13.8m 残差属 spike 压缩布局缺二号楼/步道的已知残差，不硬补。
+- **D13（不修）**：贴墙整屏纯色复核为源仓语义一致，不改相机/碰撞。
+
+## 七、启动方式（本机口径）
+
+```powershell
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+
+# 构建（唯一验证口径；slx 为空，必须用 csproj）
+& "$env:USERPROFILE\.dotnet\dotnet.exe" build DormitoryNotesGodot.csproj -t:Rebuild
+
+# 单元测试（必须显式 tests 项目，裸跑 dotnet test 会走空 slnx 假绿）
+& "$env:USERPROFILE\.dotnet\dotnet.exe" test tests\DormitoryNotesGodot.Tests.csproj
+
+# headless 自检（必须看到 SPIKE_PASS 5/5 且出现 P1A_PASS；退出码 0 不足以判定）
+godot --headless --path . --quit-after 30000
+
+# 场景接线审计
+godot --headless --path . --quit-after 30000 -- --audit
+
+# GUI Play
+godot --path .
+```
+
+Godot 可执行文件：`C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`。
+
+## 八、当前已知限制
+
+1. **构建**：`DormitoryNotesGodot.slnx` 是空 `<Solution>`，`dotnet build/test` 必须显式指向 csproj/tests 项目；否则会出现「找不到可还原的项目」并假绿。
+2. **SDK**：本机无 SDK 8；`godot --build-solutions` 需设 `DOTNET_ROOT`，且 headless 编辑器会驻留，需追加 `--quit`。
+3. **资源纪律**：零外部美术/音频资源；6 条 NA 中 4 条（AUD-402/512/551/571）由此而来。
+4. **水面**：无法线/透明/反射（源仓亦无），只有 tint + UV 漂移；静帧不可辨，动画由断言证明。
+5. **路灯**：只对齐源仓主干道 10 盏；其余 11 盏因 spike 无环湖广场/操场/停车场几何未落。
+6. **室内**：教学楼无室内几何，只有 1F 门厅；宿舍 2F 仅 203 房、水房与走廊。
+7. **雾**：Godot 与 Unity 同为指数雾 `exp(-density·d)`、density 同为 1/m，0.005/0.013 可 1:1；源仓无高度雾、无体积雾。
+8. **D15**：旧档槽 3 偶发极远坐标为未复现观察项。
+9. **试玩覆盖缺口**：早餐时段实际取餐、1F 门厅→楼梯→2F 走廊完整步行、告辞按钮运行时回归未覆盖（注入转向稳定性所限，非代码判定）。
+10. **D13**：贴墙时整屏纯色属源仓语义一致的正常观感，未改。
