@@ -400,10 +400,28 @@ namespace DormitoryNotes.Core
         private static SaveData? Read(string path)
         {
             string json = File.ReadAllText(path);
+            return DeserializeSaveData(json);
+        }
+
+        /// <summary>
+        /// 反序列化存档 JSON，并标记玩家坐标字段是否真实存在。
+        /// 旧档/手写档缺 PlayerPosition 时 STJ 给默认 (0,0,0)——直接还原会把玩家
+        /// 传送到原点或墙里；用字段存在性判定，缺失时读档保持当前位置。
+        /// 存档 schema 未变（HasPlayerPosition 为 [JsonIgnore]），无需升版本。
+        /// </summary>
+        public static SaveData? DeserializeSaveData(string json)
+        {
             if (string.IsNullOrEmpty(json))
                 return null;
 
-            return JsonSerializer.Deserialize<SaveData>(json, SaveJsonOptions);
+            SaveData? data = JsonSerializer.Deserialize<SaveData>(json, SaveJsonOptions);
+            if (data == null)
+                return null;
+
+            using JsonDocument doc = JsonDocument.Parse(json);
+            data.HasPlayerPosition = doc.RootElement.TryGetProperty(
+                nameof(SaveData.PlayerPosition), out _);
+            return data;
         }
 
         /// <summary>

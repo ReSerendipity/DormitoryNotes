@@ -149,5 +149,36 @@ namespace DormitoryNotesGodot.Tests
                 new JsonSerializerOptions { IncludeFields = false });
             Assert.DoesNotContain("SaveVersion", json);
         }
+
+        [Fact]
+        public void DeserializeSaveData_MissingPlayerPosition_KeepsFlagOff()
+        {
+            // 旧档/手写档缺 PlayerPosition：STJ 给默认 (0,0,0)，但标记必须为 false，
+            // 读档才不会把玩家传送到原点或墙里（交付前验收缺陷 1 的旧档兼容）。
+            SaveData data = SaveSystem.DeserializeSaveData(@"{""SaveVersion"":10}")!;
+
+            Assert.False(data.HasPlayerPosition);
+            Assert.Equal(0f, data.PlayerPosition.X);
+            Assert.Equal(0f, data.PlayerPosition.Y);
+            Assert.Equal(0f, data.PlayerPosition.Z);
+        }
+
+        [Fact]
+        public void DeserializeSaveData_PresentPlayerPosition_AllowsRestore()
+        {
+            var source = new SaveData
+            {
+                PlayerPosition = new SerializableVector3(1.5f, 0.9f, -30.25f),
+                PlayerRotationY = 180f,
+            };
+            string json = JsonSerializer.Serialize(source, SaveSystem.SaveJsonOptions);
+            SaveData back = SaveSystem.DeserializeSaveData(json)!;
+
+            Assert.True(back.HasPlayerPosition);
+            Assert.Equal(1.5f, back.PlayerPosition.X);
+            Assert.Equal(0.9f, back.PlayerPosition.Y);
+            Assert.Equal(-30.25f, back.PlayerPosition.Z);
+            Assert.Equal(180f, back.PlayerRotationY);
+        }
     }
 }

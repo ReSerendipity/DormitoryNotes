@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
 using DormitoryNotes.Core;
@@ -84,6 +85,7 @@ public partial class P1aSelfTest : Node
         TestP4FakeQuest();
         await TestP4DormBed();
         await TestWiringRound();
+        await TestP1gSavePlayerPosition();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -945,6 +947,62 @@ public partial class P1aSelfTest : Node
         public override void OnFocusEnter() => FocusEnterCount++;
         public override void OnFocusExit() => FocusExitCount++;
         public override void Interact(Node interactor) => InteractCount++;
+    }
+
+    /// <summary>
+    /// 交付前验收缺陷 1（阻断）：运行时角色是 spike 的 FirstPersonController，
+    /// 此前未订阅 Collect/ApplySave，读档只还原时间/任务/数值而人留在原地。
+    /// 本段用独立实例验证三条闭环：新档写坐标 → 移动 → 读档回存档点；
+    /// 旧档缺 PlayerPosition 字段时保持当前位置（不传送到原点/墙里）。
+    /// 放链尾并先 ClearAll，避免与前面各段的单例/事件残留互扰（不碰场景走点角色）。
+    /// </summary>
+    private async Task TestP1gSavePlayerPosition()
+    {
+        EventBus.ClearAll();
+
+        var rt = new FirstPersonController { Name = "P1gSavePlayer" };
+        rt.AddChild(new Camera3D { Name = "Camera3D", Position = new Vector3(0f, 1.7f, 0f) });
+        rt.AddChild(new CollisionShape3D
+        {
+            Name = "CollisionShape3D",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f },
+        });
+        AddChild(rt);
+        await WaitP1b(0.2f);
+
+        // —— 1) 新档：CollectSave 写当前坐标并标记字段有效 ——
+        var data = new SaveData();
+        rt.GlobalPosition = rt.GlobalPosition + new Vector3(1.5f, 0f, 2f);
+        EventBus.Publish(new CollectSaveEvent(data));
+        Check(data.HasPlayerPosition, "P1g 运行时 CollectSave 标记玩家坐标有效");
+        Check(data.PlayerPosition.ToVector3().DistanceTo(rt.GlobalPosition) < 0.01f,
+            "P1g 运行时 CollectSave 写玩家位置");
+
+        // —— 2) 存档→移动→读档：坐标回存档点（容差 0.05m）——
+        Vector3 saved = rt.GlobalPosition;
+        rt.GlobalPosition = saved + new Vector3(-8f, 0f, 5f);
+        EventBus.Publish(new ApplySaveEvent(data));
+        Check(rt.GlobalPosition.DistanceTo(saved) < 0.05f,
+            "P1g 读档回存档点（移动后坐标被还原，容差 0.05m）");
+
+        // —— 3) 新档 JSON 往返：PlayerPosition 字段存在 → 可还原 ——
+        string json = JsonSerializer.Serialize(data, SaveSystem.SaveJsonOptions);
+        SaveData? round = SaveSystem.DeserializeSaveData(json);
+        Check(round != null && round.HasPlayerPosition
+              && round.PlayerPosition.ToVector3().DistanceTo(saved) < 0.01f,
+            "P1g 新档 JSON 含 PlayerPosition → 反序列化标记可还原且坐标一致");
+
+        // —— 4) 旧档兼容：JSON 缺 PlayerPosition → 标记不可还原，读档不动玩家 ——
+        SaveData? legacy = SaveSystem.DeserializeSaveData("{\"SaveVersion\":10}");
+        Check(legacy != null && !legacy.HasPlayerPosition,
+            "P1g 旧档缺 PlayerPosition 字段 → 标记不可还原");
+        Vector3 beforeLegacy = rt.GlobalPosition;
+        EventBus.Publish(new ApplySaveEvent(legacy!));
+        Check(rt.GlobalPosition.DistanceTo(beforeLegacy) < 0.001f,
+            "P1g 旧档缺字段读档保持当前位置（不传送到原点/墙里）");
+
+        rt.Free();
+        EventBus.ClearAll();
     }
 
     private void TestP1bAnchors()

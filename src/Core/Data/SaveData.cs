@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using Godot;
 
 namespace DormitoryNotes.Core.Data
@@ -102,6 +103,14 @@ namespace DormitoryNotes.Core.Data
         public string? CurrentScene;
         public SerializableVector3 PlayerPosition;
         public float PlayerRotationY;
+
+        /// <summary>
+        /// 本档是否真的含玩家坐标（不序列化）。JSON 缺 PlayerPosition 字段时 STJ 会给出
+        /// 默认 (0,0,0)；读档若照单全收会把玩家传送到原点/墙里。只有字段真实存在才还原，
+        /// 缺失时保持当前位置（旧档兼容，见 SaveSystem.DeserializeSaveData）。
+        /// </summary>
+        [JsonIgnore]
+        public bool HasPlayerPosition;
 
         // 手电（电量与开关是玩家即时状态，不存则读档后满电复活）
         public float BatteryValue;
