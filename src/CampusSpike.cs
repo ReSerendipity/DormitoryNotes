@@ -1861,8 +1861,8 @@ public partial class CampusSpike : Node3D
         AddBoxTris(tris, normals, new Vector3(x1 - wall, 0f, z0 + wall), new Vector3(x1, top, z1 - wall));
         AddBoxTris(tris, normals, new Vector3(x0, 0f, z0 + wall), new Vector3(x0 + wall, top, z1 - wall));
 
-        var shellMat = (StandardMaterial3D)wallMat.Duplicate();
-        shellMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        // 双面材质按名缓存一次（不逐实例克隆；AUD-541 静态几何共享材质判据）
+        var shellMat = GeometryKit.DoubleSided("GuardRoomShell", wallMat);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         for (int i = 0; i < tris.Count; i++)
@@ -2041,8 +2041,8 @@ public partial class CampusSpike : Node3D
             }
         }
 
-        var shellMat = (StandardMaterial3D)mat.Duplicate();
-        shellMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        // 双面材质按楼体名缓存一次（不逐实例克隆；AUD-541 静态几何共享材质判据）
+        var shellMat = GeometryKit.DoubleSided(name + "Shell", mat);
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         for (int i = 0; i < tris.Count; i++)

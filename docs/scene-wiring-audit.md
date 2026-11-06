@@ -68,11 +68,56 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=148 na=7 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 3 修正（八条定案落地）；
-此前 142/7（阶段 5 AUD-501 文案修正）、142/7（阶段 4 走廊语义区与走廊灯）、135/8（阶段 3 水房与盥洗台）、
+当前基线：`checks=149 na=6 failures=0 groups=43/43`（2026-11-06 阶段 7 AUD-541 判据改写；
+此前 148/7（阶段 6 AUD-582 文案修正）、148/7（宿舍 2F 室内批·阶段 3 修正（八条定案落地））、
+142/7（阶段 5 AUD-501 文案修正）、142/7（阶段 4 走廊语义区与走廊灯）、135/8（阶段 3 水房与盥洗台）、
 130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、
 104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、
 83/16（屋顶薄板批后）、82/16、54/20）。
+
+阶段 7（AUD-541 判据改写为 Godot 等价口径；NA 7→6）：Unity 原判据是
+`SceneSetupTool.ShouldBeStaticBatched` 双向零违规（`missed==0 && mislabeled==0`），
+它依赖编辑器专属的 `StaticEditorFlags.BatchingStatic`（`GameObjectUtility.GetStaticEditorFlags`）
+与逐节点批处理状态。**Godot 没有 `BatchingStatic` 标记，也不暴露逐节点批处理状态**，照搬该判据
+只能退化成计数代理（例如「静态件数 == N」），无法真判错，故**不适用**；这里不是默默替换，
+而是改用 Godot 能判真伪、且与合批直接相关的单一不变量。
+
+### 「应合批集合」边界（本判据的定义与理由）
+
+- **范围**：`Campus` 子树（静态场景本体）内的全部 `MeshInstance3D`；运行时系统节点
+  （`DelusionSystem` 的臆想黑影/假门等）不在 `Campus` 下，天然不属于静态场景。
+- **排除**：Unity `ShouldBeStaticBatched` 同名跳过名单
+  （`NPC` / `BlackFigure` / `Serenity` / `ErrandSource` / `Battery` / `Pickup` / `Notebook` /
+  `WGlow` / `Player`）——运行时挪动、拾取消隐、按昼夜开关的渲染件本就不该参与静态合批；
+  命中名单的节点连同整棵子树排除。粒子渲染件（`GpuParticles3D` 的 DrawPass）不是
+  `MeshInstance3D`，也不在集合内。
+- **为什么这样定**：Godot 侧唯一能稳定判真伪的合批前提是「同网格 + 同材质实例」；
+  只要静态几何全部挂 `GeometryKit` 缓存中的**共享材质实例**，同网格同材质的件就具备
+  被引擎合批的条件。任何逐实例材质克隆都会破坏这个前提，而且能用引用身份当场判红。
+
+### 判据内容
+
+对集合内每个 `MeshInstance3D` 取**有效材质**：`MaterialOverride` 优先；未设置时逐面取
+`Mesh.SurfaceGetMaterial(i)`。每个有效材质都必须与 `GeometryKit.SolidCache` 中的实例
+**引用相等**（`GeometryKit.IsSharedMaterial`）。空材质、`new StandardMaterial3D`、
+`Duplicate()` 出来的副本一律计违规。
+
+**可被违反的具体路径**（实测负向探针已验证判红）：把任一静态件（例：`MainRoad`）的材质从
+`GeometryKit.Solid(...)` 改成 `new StandardMaterial3D { AlbedoColor = ... }`，审计立即输出
+`SCENE_AUDIT_FAIL AUD-541 …（非共享/逐实例克隆 1 件，例：MainRoad）`、`failures=1`；
+用 `shared.Duplicate()` 或 `Mesh.SurfaceSetMaterial(0, 克隆)` 同样判红。
+
+### 为满足判据做的最小实现调整（零观感变化）
+
+原来两处凹壳双面材质用 `(StandardMaterial3D)mat.Duplicate()` **逐件克隆**
+（`BuildingWithDoor` 三个楼体壳、门卫室 `GuardRoom_Shell`）：改为
+`GeometryKit.DoubleSided(name, source)`——复制**一次**后按名入 `SolidCache`，后续复用同一实例。
+胶囊/门洞内壁的双面观感不变（`CullMode=Disabled` 保留），但材质身份变成共享缓存件。
+水面未改：`WaterSurface` 的有效材质是 `GeometryKit.Solid("LakeWater")`（`MaterialOverride`），
+`EnvironmentManager` 的独占材质分支只在 `Mesh.SurfaceGetMaterial(0)` 有贴图时触发，spike 不触发。
+
+集合实测 830 件静态 `MeshInstance3D`，违规 0；`checks=148→149`、`na=7→6`、`failures=0`。
+四条基线照跑；`SPIKE_PASS` 5/5、101.3m、on_floor=True 与 `P1A_PASS checks=891` 零退化。
 
 阶段 6（AUD-582 文案修正，**非转真**）：原 NA 文案「Godot 无 Unity PostFx Volume Profile；
 Earth/Glow 参数由 Environment 直设」与实现不符——Godot 侧**没有** Earth/Glow 这组参数，也**没有**

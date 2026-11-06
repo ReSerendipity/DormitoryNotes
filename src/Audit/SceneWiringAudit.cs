@@ -972,9 +972,119 @@ namespace DormitoryNotes.Audit
                 $"点光≥6 盏（路灯 4 + 走廊灯 2，实={CountByType<OmniLight3D>(_spike)}）");
         }
 
+        // Unity 侧 ShouldBeStaticBatched 的同名跳过名单（SceneSetupTool.cs L192-196）：
+        // 运行时挪动/拾取消隐/按昼夜开关的渲染件不参与静态合批。Godot 无 BatchingStatic
+        // 标记，名单照旧用来划定「应合批集合」的边界。
+        private static readonly string[] BatchingSkipNameParts =
+        {
+            "NPC", "BlackFigure", "Serenity", "ErrandSource", "Battery", "Pickup",
+            "Notebook", "WGlow", "Player",
+        };
+
+        /// <summary>
+        /// AUD-541 Godot 等价判据（docs/scene-wiring-audit.md「应合批集合」一节）：
+        /// 静态几何全部使用 GeometryKit 缓存中的共享材质，无逐实例克隆。
+        /// 扫 Campus 子树（静态场景）内所有 MeshInstance3D，排除 Unity 同名跳过名单；
+        /// 有效材质取 MaterialOverride（无则逐面取 Mesh.SurfaceGetMaterial），按引用身份
+        /// 比对 SolidCache——`new StandardMaterial3D` 或 `Duplicate()` 出来的副本都会判红。
+        /// </summary>
         private void AuditStaticBatching()
         {
-            Na("AUD-541", "静态合批", "Godot 无 Unity StaticBatching 标记；GeometryKit 以共享材质替代");
+            var set = new List<MeshInstance3D>();
+            Node? campus = FindNodeByName(_spike, "Campus");
+            if (campus != null)
+            {
+                CollectBatchSet(campus, campus, set);
+            }
+
+            int bad = 0;
+            string firstBad = string.Empty;
+            foreach (MeshInstance3D mesh in set)
+            {
+                if (UsesSharedGeometryMaterial(mesh))
+                {
+                    continue;
+                }
+
+                bad++;
+                if (firstBad.Length == 0)
+                {
+                    firstBad = mesh.Name.ToString();
+                }
+            }
+
+            Check(set.Count > 0 && bad == 0, "AUD-541",
+                $"应合批集合 {set.Count} 件静态 MeshInstance 全部使用 GeometryKit 共享材质" +
+                $"（非共享/逐实例克隆 {bad} 件{(firstBad.Length > 0 ? "，例：" + firstBad : string.Empty)}）");
+        }
+
+        /// <summary>递归收集应合批集合；命中 Unity 跳过名单的节点连同整棵子树排除。</summary>
+        private static void CollectBatchSet(Node node, Node root, List<MeshInstance3D> into)
+        {
+            foreach (Node child in node.GetChildren())
+            {
+                bool skip = false;
+                for (Node? n = child; n != null && n != root; n = n.GetParent())
+                {
+                    string name = n.Name.ToString();
+                    foreach (string part in BatchingSkipNameParts)
+                    {
+                        if (name.Contains(part))
+                        {
+                            skip = true;
+                            break;
+                        }
+                    }
+
+                    if (skip)
+                    {
+                        break;
+                    }
+                }
+
+                if (skip)
+                {
+                    continue;
+                }
+
+                if (child is MeshInstance3D mesh)
+                {
+                    into.Add(mesh);
+                }
+
+                CollectBatchSet(child, root, into);
+            }
+        }
+
+        /// <summary>有效材质是否全部是 GeometryKit 缓存实例（含 Mesh 逐面材质）。</summary>
+        private static bool UsesSharedGeometryMaterial(MeshInstance3D mesh)
+        {
+            if (mesh.MaterialOverride != null)
+            {
+                return GeometryKit.IsSharedMaterial(mesh.MaterialOverride);
+            }
+
+            Mesh? data = mesh.Mesh;
+            if (data == null)
+            {
+                return false;
+            }
+
+            int surfaces = data.GetSurfaceCount();
+            if (surfaces == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < surfaces; i++)
+            {
+                if (!GeometryKit.IsSharedMaterial(data.SurfaceGetMaterial(i)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void AuditAssetImport()
