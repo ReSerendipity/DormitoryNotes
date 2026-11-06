@@ -271,7 +271,8 @@ public partial class CampusSpike : Node3D
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.Solid("BuildingCanteen", new Color("a8b8c8")));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
-            GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")));
+            GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")), hallDoorCenterX: 8.0f);
+        BuildDormInterior(campus);
 
         // 主干道路灯 ×4（对应 Unity 仓 PropBuilder 路灯 + LampGlow 发光语义）
         for (int i = 0; i < 4; i++)
@@ -1891,7 +1892,7 @@ public partial class CampusSpike : Node3D
     /// 双面渲染（CullMode=Disabled）让门厅内壁可见——这也是源仓内壁可见的同一观感来源。
     /// </summary>
     private void BuildingWithDoor(Node3D parent, string name, Vector3 size, Vector3 basePos,
-        StandardMaterial3D mat, float hallDepth = 3.2f)
+        StandardMaterial3D mat, float hallDepth = 3.2f, float hallDoorCenterX = float.NaN)
     {
         Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
         float x0 = center.X - size.X / 2f, x1 = center.X + size.X / 2f;
@@ -1920,9 +1921,29 @@ public partial class CampusSpike : Node3D
         AddBoxTris(tris, normals, new Vector3(x0, y1 - wall, zBack), new Vector3(x1, y1, zFront));
 
         // 门厅尽头内隔墙（与 AreaVolume 的 3.2m 进深严格对齐）
-        AddBoxTris(tris, normals,
-            new Vector3(x0, y0, zFront - hallDepth - wall),
-            new Vector3(x1, y1, zFront - hallDepth));
+        // 宿舍 2F 批次（阶段 1）：hallDoorCenterX 给值时在隔墙上开 1.2×2.4 门洞，
+        // 通向楼梯前室；不给值（教学楼）保持原单段隔墙，既有行为不变。
+        if (float.IsNaN(hallDoorCenterX))
+        {
+            AddBoxTris(tris, normals,
+                new Vector3(x0, y0, zFront - hallDepth - wall),
+                new Vector3(x1, y1, zFront - hallDepth));
+        }
+        else
+        {
+            const float hallDoorHalf = 0.6f;   // 门洞 1.2 宽
+            const float hallDoorHeight = 2.4f; // 源仓 DoorHeight
+            float d0 = hallDoorCenterX - hallDoorHalf, d1 = hallDoorCenterX + hallDoorHalf;
+            AddBoxTris(tris, normals,
+                new Vector3(x0, y0, zFront - hallDepth - wall),
+                new Vector3(d0, y1, zFront - hallDepth));
+            AddBoxTris(tris, normals,
+                new Vector3(d1, y0, zFront - hallDepth - wall),
+                new Vector3(x1, y1, zFront - hallDepth));
+            AddBoxTris(tris, normals,
+                new Vector3(d0, hallDoorHeight, zFront - hallDepth - wall),
+                new Vector3(d1, y1, zFront - hallDepth));
+        }
 
         var shellMat = (StandardMaterial3D)mat.Duplicate();
         shellMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
@@ -1954,6 +1975,117 @@ public partial class CampusSpike : Node3D
         parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
             GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
         BuiltCount += 3;
+    }
+
+    /// <summary>
+    /// 宿舍 2F 室内·阶段 1（楼体与通行）：1F 门厅隔墙开门（门洞 x∈[7.4,8.6]，开在楼梯脚以西）
+    /// → 1.5m 深楼梯前室 → 11 级直跑楼梯（第 12 级＝2F 楼板边缘，
+    /// rise 0.25 / run 0.28 / 宽 1.2）→ 2F 楼板（楼梯井 1.4×3.08）→ 2F 走廊
+    /// （z∈[-84,-82]，与提案一致）。
+    /// 门洞不能开在楼梯东侧栏板正前方（栏板旋转后端部伸到 x≈8.93，开门即被挡），
+    /// 故门洞中心取 8.0：进门后向南进前室、再折向东进梯，全程避开栏板端部。
+    /// 楼板按内墙面满铺（x∈[6.3,25.7]、z∈[-90.7,-79.3]）：提案的 7..25 / -90..-80
+    /// 会在西/东墙内侧各留 0.7m、南侧留 0.7m 无碰撞缝隙，玩家能从 2F 掉进 1F，
+    /// 属功能必需扩边（非美术数值），已在审计文档写明。
+    /// 楼梯可见踏步零碰撞，碰撞由一块与踏步鼻线重合的斜面承担（41.6°＜默认 45°），
+    /// 避免逐级 0.25 直台阶对 CharacterBody3D 的卡阻。
+    /// </summary>
+    private void BuildDormInterior(Node3D parent)
+    {
+        var floorMat = GeometryKit.Solid("DormFloor", new Color("9a948c"));
+        var stairMat = GeometryKit.Solid("DormStair", new Color("8d8781"));
+        var railMat = GeometryKit.Solid("DormRail", new Color("5b5650"));
+
+        var interior = new Node3D { Name = "Dorm2F_Interior" };
+        parent.AddChild(interior);
+
+        // ── 2F 楼板：四块围出 1.4×3.08 的楼梯井（x∈[9.6,12.68]、z∈[-84,-82.6]）
+        const float slabTop = 3.0f, slabThick = 0.2f, slabY = slabTop - slabThick / 2f;
+        (string name, Vector3 size, Vector3 pos)[] slabs =
+        {
+            ("Dorm2F_Slab_N", new Vector3(19.4f, slabThick, 6.7f), new Vector3(16, slabY, -87.35f)),
+            ("Dorm2F_Slab_S", new Vector3(19.4f, slabThick, 3.3f), new Vector3(16, slabY, -80.95f)),
+            ("Dorm2F_Slab_W", new Vector3(3.3f, slabThick, 1.4f), new Vector3(7.95f, slabY, -83.3f)),
+            ("Dorm2F_Slab_E", new Vector3(13.02f, slabThick, 1.4f), new Vector3(19.19f, slabY, -83.3f)),
+        };
+        foreach (var (name, size, pos) in slabs)
+        {
+            interior.AddChild(GeometryKit.Box(name, size, pos, floorMat));
+            interior.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
+        }
+        BuiltCount++;
+
+        // ── 1F 楼梯前室（门厅隔墙后 1.5m 深，正对隔墙门洞 x 7.4~8.6）
+        interior.AddChild(GeometryKit.Box("Dorm1F_Vestibule_N", new Vector3(6.9f, 2.8f, 0.2f),
+            new Vector3(9.75f, 1.4f, -84.1f), floorMat));
+        interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_N_Body",
+            new Vector3(6.9f, 2.8f, 0.2f), new Vector3(9.75f, 1.4f, -84.1f)));
+        interior.AddChild(GeometryKit.Box("Dorm1F_Vestibule_E", new Vector3(0.2f, 2.8f, 1.5f),
+            new Vector3(13.3f, 1.4f, -83.25f), floorMat));
+        interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_E_Body",
+            new Vector3(0.2f, 2.8f, 1.5f), new Vector3(13.3f, 1.4f, -83.25f)));
+        BuiltCount += 2;
+
+        // ── 直跑楼梯：11 级可见踏步（第 12 级由 2F 楼板边缘充当）
+        var stair = new Node3D { Name = "Dorm2F_Stair" };
+        interior.AddChild(stair);
+        const float stepRun = 0.28f, stepRise = 0.25f, stairX0 = 9.6f, stairZ = -83.3f,
+            stairWidth = 1.2f;
+        for (int i = 1; i <= 11; i++)
+        {
+            float h = stepRise * i;
+            stair.AddChild(GeometryKit.Box($"Step_{i}", new Vector3(stepRun, h, stairWidth),
+                new Vector3(stairX0 + (i - 0.5f) * stepRun, h / 2f, stairZ), stairMat));
+        }
+
+        // 斜面碰撞：踏步鼻线 (9.6,0.25)→(12.68,3.0)，向前接 0.3m 落地引坡
+        const float rampX0 = 9.3f, rampX1 = 12.68f, rampY0 = 0f, rampY1 = 3.0f;
+        float rampDx = rampX1 - rampX0, rampDy = rampY1 - rampY0;
+        float rampLen = Mathf.Sqrt(rampDx * rampDx + rampDy * rampDy);
+        float rampAngle = Mathf.RadToDeg(Mathf.Atan2(rampDy, rampDx));
+        float sin = rampDy / rampLen, cos = rampDx / rampLen;
+        var rampRot = new Vector3(0, 0, rampAngle);
+        var rampCenter = new Vector3((rampX0 + rampX1) / 2f + sin * 0.1f,
+            (rampY0 + rampY1) / 2f - cos * 0.1f, stairZ);
+        var rampBody = GeometryKit.StaticBox("Dorm2F_StairRamp",
+            new Vector3(rampLen, 0.2f, stairWidth), rampCenter);
+        rampBody.RotationDegrees = rampRot;
+        stair.AddChild(rampBody);
+        var rampVis = GeometryKit.Box("StairRampVis",
+            new Vector3(rampLen, 0.2f, stairWidth), rampCenter, stairMat);
+        rampVis.RotationDegrees = rampRot;
+        rampVis.Visible = false; // 仅碰撞面，踏步本身已给视觉
+        stair.AddChild(rampVis);
+
+        // 双侧栏板（沿斜面，0.06 厚 × 1.0 高，立于踏步边缘）
+        // 只覆盖踏步段（9.6,0.25 → 12.68,3.0）：若从斜面引坡底 (9.3,0) 起，
+        // 旋转后的栏板左上角会伸到 x≈8.3，正好横在隔墙 1.2m 门洞通道上，
+        // 玩家一进门就被挡（实测走点停在 z=-82.32）。
+        const float railX0 = stairX0, railX1 = rampX1;
+        float railY0 = stepRise, railY1 = rampY1;
+        float railDx = railX1 - railX0, railDy = railY1 - railY0;
+        float railLen = Mathf.Sqrt(railDx * railDx + railDy * railDy);
+        float railAngle = Mathf.RadToDeg(Mathf.Atan2(railDy, railDx));
+        float railSin = railDy / railLen, railCos = railDx / railLen;
+        var railRot = new Vector3(0, 0, railAngle);
+        for (int side = 0; side < 2; side++)
+        {
+            float z = stairZ + (side == 0 ? -0.6f : 0.6f);
+            var railCenter = new Vector3((railX0 + railX1) / 2f - 0.5f * railSin,
+                (railY0 + railY1) / 2f + 0.5f * railCos, z);
+            var railVis = GeometryKit.Box($"Dorm2F_Rail_{side}", new Vector3(railLen, 1.0f, 0.06f),
+                railCenter, railMat);
+            railVis.RotationDegrees = railRot;
+            stair.AddChild(railVis);
+            var railBody = GeometryKit.StaticBox($"Dorm2F_Rail_{side}_Body",
+                new Vector3(railLen, 1.0f, 0.06f), railCenter);
+            railBody.RotationDegrees = railRot;
+            stair.AddChild(railBody);
+        }
+        BuiltCount += 3; // 楼梯本体 + 双栏板
+
+        GD.Print($"DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 " +
+                 $"opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82]");
     }
 
     /// <summary>把轴对齐盒的 6 个面写成三角形（外法线），供门洞楼体的视觉/碰撞共用。</summary>

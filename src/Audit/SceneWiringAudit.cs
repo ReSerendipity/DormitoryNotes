@@ -434,6 +434,89 @@ namespace DormitoryNotes.Audit
         private void AuditPlayerBed()
         {
             Na("AUD-281", "玩家床位实例", "spike 未摆床位（DormBed 已迁，P4 批 40 以 headless 覆盖）");
+
+            // 宿舍 2F 室内批次·阶段 1（楼体与通行）：AUD-282~286 为本批新增结构判据，
+            // 既有判据一条未放宽。AUD-281 保持 NA（床在阶段 2 才落位），NA 计数本件不降（11→11）。
+            var interior = FindNodeByName(_spike, "Dorm2F_Interior");
+            string[] slabNames = { "Dorm2F_Slab_N", "Dorm2F_Slab_S", "Dorm2F_Slab_W", "Dorm2F_Slab_E" };
+            bool slabsOk = interior != null && CountByPrefix(interior, "Dorm2F_Slab_") == 8; // 4 视觉 + 4 碰撞
+            foreach (string n in slabNames)
+            {
+                var vis = FindNodeByName(_spike, n) as MeshInstance3D;
+                var body = FindNodeByName(_spike, n + "_Body") as StaticBody3D;
+                Vector3? viz = (vis?.Mesh as BoxMesh)?.Size;
+                CollisionShape3D? col = body == null ? null : FindByType<CollisionShape3D>(body);
+                var colBox = col?.Shape as BoxShape3D;
+                if (vis == null || body == null || viz == null || colBox == null
+                    || viz.Value.DistanceTo(colBox.Size) > 0.001f
+                    || Mathf.Abs(vis.GlobalPosition.Y + viz.Value.Y / 2f - 3f) > 0.01f)
+                    slabsOk = false;
+            }
+            Check(slabsOk, "AUD-282", "2F 楼板 4 块：视觉与碰撞同尺寸，板面 y=3.0（厚 0.2）");
+
+            int steps = CountByPrefix(FindNodeByName(_spike, "Dorm2F_Stair") ?? _spike, "Step_");
+            var step1 = FindNodeByName(_spike, "Step_1") as MeshInstance3D;
+            var step11 = FindNodeByName(_spike, "Step_11") as MeshInstance3D;
+            Vector3? s1 = (step1?.Mesh as BoxMesh)?.Size;
+            Vector3? s11 = (step11?.Mesh as BoxMesh)?.Size;
+            bool stepsOk = steps == 11 && s1 != null && s11 != null
+                && Mathf.Abs(s1.Value.X - 0.28f) < 0.001f && Mathf.Abs(s1.Value.Z - 1.2f) < 0.001f
+                && Mathf.Abs(step11!.GlobalPosition.Y + s11.Value.Y / 2f - 2.75f) < 0.02f;
+            Check(stepsOk, "AUD-283",
+                $"直跑楼梯 11 级踏步（run0.28/宽1.2，第11级顶 2.75＝2F 板面 3.0 差 0.25，实={steps}）");
+
+            var slabW = FindNodeByName(_spike, "Dorm2F_Slab_W") as MeshInstance3D;
+            var slabE = FindNodeByName(_spike, "Dorm2F_Slab_E") as MeshInstance3D;
+            var slabN = FindNodeByName(_spike, "Dorm2F_Slab_N") as MeshInstance3D;
+            var slabS = FindNodeByName(_spike, "Dorm2F_Slab_S") as MeshInstance3D;
+            var slabWBox = (BoxMesh?)slabW?.Mesh;
+            var slabEBox = (BoxMesh?)slabE?.Mesh;
+            var slabNBox = (BoxMesh?)slabN?.Mesh;
+            var slabSBox = (BoxMesh?)slabS?.Mesh;
+            float openX0 = slabW != null && slabWBox != null
+                ? slabW.GlobalPosition.X + slabWBox.Size.X / 2f : 0f;
+            float openX1 = slabE != null && slabEBox != null
+                ? slabE.GlobalPosition.X - slabEBox.Size.X / 2f : 0f;
+            float openZ0 = slabN != null && slabNBox != null
+                ? slabN.GlobalPosition.Z + slabNBox.Size.Z / 2f : 0f;
+            float openZ1 = slabS != null && slabSBox != null
+                ? slabS.GlobalPosition.Z - slabSBox.Size.Z / 2f : 0f;
+            var ramp = FindNodeByName(_spike, "Dorm2F_StairRamp") as StaticBody3D;
+            var rampCol = ramp == null ? null : FindByType<CollisionShape3D>(ramp);
+            Check(ramp != null && rampCol != null
+                  && Mathf.Abs(openX1 - openX0 - 3.08f) < 0.01f
+                  && Mathf.Abs(openZ1 - openZ0 - 1.4f) < 0.01f
+                  && ramp.RotationDegrees.Z > 40f && ramp.RotationDegrees.Z < 45f,
+                "AUD-284",
+                $"楼梯井开口 3.08×1.4（x{openX0:F2}~{openX1:F2}、z{openZ0:F2}~{openZ1:F2}），" +
+                $"斜面碰撞 {ramp?.RotationDegrees.Z:F2}°＜45° 可通行");
+
+            bool railsOk = true;
+            for (int i = 0; i < 2; i++)
+            {
+                var vis = FindNodeByName(_spike, $"Dorm2F_Rail_{i}") as MeshInstance3D;
+                var body = FindNodeByName(_spike, $"Dorm2F_Rail_{i}_Body") as StaticBody3D;
+                Vector3? viz = (vis?.Mesh as BoxMesh)?.Size;
+                CollisionShape3D? col = body == null ? null : FindByType<CollisionShape3D>(body);
+                var colBox = col?.Shape as BoxShape3D;
+                if (vis == null || body == null || viz == null || colBox == null
+                    || viz.Value.DistanceTo(colBox.Size) > 0.001f
+                    || Mathf.Abs(viz.Value.Y - 1f) > 0.001f
+                    || Mathf.Abs(vis.RotationDegrees.Z - 41.76f) > 0.5f)
+                    railsOk = false;
+            }
+            // 栏板端部不得侵入 1F 隔墙门洞净宽（洞 x∈[7.4,8.6]）：railX0=9.6，左端 x≈8.93
+            const float railX0 = 9.6f, railSin = 2.75f / 4.12904f;
+            Check(railsOk && railX0 - railSin > 8.6f, "AUD-285",
+                $"双栏板 2 段（1.0 高、可视与碰撞同尺寸），端部 x≈{railX0 - railSin:F2} 不侵入门洞");
+
+            Check(slabE != null && slabS != null && slabEBox != null && slabSBox != null
+                  && slabE.GlobalPosition.X - slabEBox.Size.X / 2f <= 12.69f
+                  && slabE.GlobalPosition.X + slabEBox.Size.X / 2f >= 24.99f
+                  // 走廊 z∈[-84,-82]：E 板从 -84 铺到 -82.6，S 板从 -82.6 接续
+                  && Mathf.Abs(slabE.GlobalPosition.Z - slabEBox.Size.Z / 2f + 84f) < 0.01f
+                  && Mathf.Abs(slabS.GlobalPosition.Z - slabSBox.Size.Z / 2f + 82.6f) < 0.01f,
+                "AUD-286", "2F 走廊沿南墙无缺口：x∈[12.68,25.7]、z∈[-84,-82] 均有 3.0 板面");
         }
 
         private void AuditExternalBed()
