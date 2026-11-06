@@ -9,13 +9,13 @@
 | D1 | 门厅/室内照明是否补灯位 | **已实施（2026-11-04，源仓直译）** |
 | D2 | 按钮 selected 持久态是否需要 | 未决 |
 | D3 | 对话是否加「告辞」/Esc 退出 | 未决 |
-| D4 | 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率 | 未决 |
-| D5 | 理智归零是否要加强制后果 | 未决 |
+| D4 | 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率 | **已决：维持 1:1（实测够用，不做早餐特例）** |
+| D5 | 理智归零是否要加强制后果 | **已决：维持源仓（仅结局结算）** |
 | D6 | Bloom / 路灯灯位 / 雾参数是否按 P5 渲染档补齐 | 未决 |
 | D7 | NPC「同区域换朝向换人」是否改摆位 | **已决：保持源仓语义，不改代码、不挪赵磊** |
-| D8 | 光辉/图标资产、`.tres` 落盘、情报余量 | 未决 |
+| D8 | 光辉/图标资产、`.tres` 落盘、情报余量 | **已决：维持现状（运行期物化/代码图标/情报 20 条；`.tres` 挂 D11 后）** |
 | D9 | `EndingContent` 四轨占位文案审改 | **已实施（2026-11-04，初稿待用户审改措辞）** |
-| D10 | 课代表摆位右向 13.8m 残差 | 未决 |
+| D10 | 课代表摆位右向 13.8m 残差 | **已决：保持现状，不硬补** |
 | D11 | SDK 8 构建口径 | 未决 |
 
 ---
@@ -45,15 +45,23 @@
 
 - **是什么**：当前 `1 真实秒 = 1 游戏分钟`，早餐时段 07:00–07:30 对应 **30 真实秒**。
 - **为什么需要拍板**：30 秒是否够玩家走到食堂并完成早餐，属于节奏/难度取向；改倍率会同时影响上课、宵禁、跑腿等所有时段。
-- **现状（未做）**：`_realSecondsPerGameMinute = 1` 未改，时段划分未改。
-- **若拍板延长**：优先改 `src/Core/TimeManager.cs`（倍率）或 `src/Core/TimeRules.cs`（早餐时段边界）；同步 `tests/` 的时间相关用例与 `src/P1aSelfTest.cs` 时段断言。若只延长早餐，则需在 `TimeRules` 做特例，影响面更小。
+- **实测（2026-11-06，headless walker，临时测量件验后删除、未入库）**：
+  - 路线：宿舍门厅内 `(16,0,-80.5)` → 出宿舍南门 `(16,0,-75)` → 食堂西南侧步道 `(9.6,0,-60)` → 食堂打饭窗口西侧站位 `(9.6,0,-49)`。
+  - 按默认步行速度（4.0m/s）实测：**31.4m / 7.9s**，均速 3.98m/s，终点 `(9.64,0,-50.18)`，距 `CanteenWindow (11.2,-49)` 约 1.96m（在 2.5m 交互半径内），`on_floor=True`。
+  - 延长同一路线到早餐取物窗口 `ErrandSource_CanteenWindow (11.2,-41)` 实测：**39.4m / 9.9s**，均速 3.99m/s，终点距窗口约 1.97m。
+- **定案（2026-11-06，维持 1:1）**：30 真实秒足够从宿舍门厅走到食堂窗口（步行余量约 20 秒）。打饭交互按 `CanteenQueueMinutes(8) + MealEatMinutes(15) = 23` 游戏分钟推进，07:xx 到达并在窗口开启时开始交互后，用餐可跨过 07:30 边界正常结算（时段门控在交互开始时判定，窗口结束后无追加惩罚），因此不触发「早餐特例」。若要求「到窗口 + 整餐吃完」全部落在 07:00–07:30 内，7.9+23≈30.9 秒会擦边多约 0.9 秒，但这不属于失败路径。**不改 `_realSecondsPerGameMinute`、不改 `TimeRules` 早餐边界。**
+- **若日后反悔**：优先改 `src/Core/TimeManager.cs`（倍率）或 `src/Core/TimeRules.cs`（早餐时段边界）；同步 `tests/` 的时间相关用例与 `src/P1aSelfTest.cs` 时段断言。若只延长早餐，则需在 `TimeRules` 做特例，影响面更小。
 
 ## D5 理智归零是否要加强制后果
 
 - **是什么**：当前理智归零只在结局结算体现，没有中途强制后果（强制回房/扣行动/直接结局等）。
 - **为什么需要拍板**：源仓没有中途强制后果；新增会改变核心循环与难度，属于设计决策。
-- **现状（未做）**：维持源仓语义，仅在结局结算。
-- **若拍板加强**：改 `src/Core/SanityManager.cs`（归零触发）、`src/Core/EndingRules.cs` / `src/Core/EndingFlowRules.cs`（结局分支）、`src/Core/GameManager.cs`（状态迁移）、`src/UI/EndingPanel.cs`（呈现）；并补归零链路断言。
+- **代码核对（2026-11-06）**：
+  - `SanityManager.Drain` 归零只是 `Mathf.Max(0f, _sanity - amount)`，`ApplySave` 夹在 `0.._maxSanity`；全仓无 `Sanity == 0 / <= 0` 触发强制结局、强制回房或扣行动的分支。
+  - 归零与低理智只发事件：`SanityChangedEvent` 供 `StatsBar` 显示、`EndingPanel` 记录谷值；`SanityTierChangedEvent` 供 `DelusionSystem`（Breaking 档妄念）与 `MonsterAI` 响应；`_sanity < LowSanityThreshold(40)` 时 `Pressure.NotifyLowSanityDay`。这些是表现/压力联动，不是强制后果。
+  - 结局结算在 `EndingPanel` 期末出分时调用 `EndingRules.Resolve`：`pressureMax >= CollapsePressureLine(90) || sanityMin <= CollapseSanityLine(10)` 判 `E1_Collapse`。计数口径与 `EndingContent.BasisText` 的「压抑峰值/理智谷值/崩溃线」文案一致。
+- **定案（2026-11-06，维持源仓）**：不加中途强制后果，保持「理智归零只在结局结算按谷值 ≤10 或压抑峰值 ≥90 判 E1」。不改 `SanityManager` / `EndingRules` / `GameManager`。
+- **若日后反悔**：改 `src/Core/SanityManager.cs`（归零触发）、`src/Core/EndingRules.cs` / `src/Core/EndingFlowRules.cs`（结局分支）、`src/Core/GameManager.cs`（状态迁移）、`src/UI/EndingPanel.cs`（呈现）；并补归零链路断言。
 
 ## D6 Bloom / 路灯灯位 / 雾参数是否按 P5 渲染档补齐
 
@@ -73,8 +81,13 @@
 
 - **是什么**：UI 图标/光辉资产仍未导入；内容资产目前是运行时物化，尚未生成 `.tres` 落盘；情报已直迁 20 条，是否还有扩展余量未定。
 - **为什么需要拍板**：图标/光辉涉及美术资源与版权；`.tres` 落盘依赖 SDK 8 口径；情报扩展涉及内容量。
-- **现状（未做）**：未引资源、未下载；`.tres` 未落盘；情报保持 20 条。
-- **若拍板推进**：改 `src/Core/Data/ContentAssets.cs`、`src/Core/Data/ContentPipeline.cs`（`.tres` 写出）、`src/UI/PanelFactory.cs` / `src/UI/InventoryPanel.cs`（图标）、`src/Core/InfoCatalog.cs` / `src/Core/Data/InfoDef.cs`（情报扩展）；依赖 D11。
+- **代码核对（2026-11-06）**：
+  - 内容资产为运行期物化：`CampusSpike._Ready` 调 `ContentAssets.EnsureAll(library, errors)` 建 27 件内容库，`ContentPipeline` 无 `ResourceSaver`/`.tres` 写出，仅注释提到「`.tres` 批次落盘沿用同一份登记」。
+  - 物品图标为纯代码生成：`ItemIconFactory.Apply(library)` 给 12 件目录物品挂 64×64 `ImageTexture`，零资源、不落盘；未知 id 返回 `null` 走面板首字回退。
+  - 情报固定 20 条：`InfoCatalog.All.Length == 20`（AUD-171 直接钉条数）。
+  - 不引外部美术/音频资源；光辉仍走昼夜环境光与既有点光件，不新增 Bloom/glow 资产。
+- **定案（2026-11-06，维持现状）**：内容资产继续运行期物化、图标继续纯代码 64×64、情报保持 20 条；`.tres` 落盘明确挂到 D11（SDK 8 构建口径）之后再评估；本轮不引资源、不下载、不改 `ContentPipeline`。
+- **若日后推进**：改 `src/Core/Data/ContentAssets.cs`、`src/Core/Data/ContentPipeline.cs`（`.tres` 写出）、`src/UI/PanelFactory.cs` / `src/UI/InventoryPanel.cs`（图标）、`src/Core/InfoCatalog.cs` / `src/Core/Data/InfoDef.cs`（情报扩展）；依赖 D11。
 
 ## D9 `EndingContent` 四轨占位文案审改
 
@@ -88,8 +101,9 @@
 
 - **是什么**：P2 直迁后课代表相对源仓摆位存在约 13.8m 的右向坐标残差（其余命名 NPC 已按 Unity 数据落位）。
 - **为什么需要拍板**：修正会移动场景 NPC，属于摆位/关卡设计；也可能是 Unity 场景层级换算的已知差异。
-- **现状（未做）**：保持现状，未挪位。
-- **若拍板修正**：改 `src/CampusSpike.cs`（课代表摆位）、`src/Core/SpawnAnchors.cs`（锚点数据）、`src/P1aSelfTest.Wiring.cs`（摆位断言）。
+- **现状核对（2026-11-06）**：`NPC_ClassRep` 落在 `(-14, 0.85, -44.5)`、yaw `270`。源仓 Unity 值为 `ClassRep(-28.5, 0.85, 24) yaw90`（教学楼一门前步道），按「语义锚 + 局部系偏移 + yaw=360−yaw_unity」映射到 spike 教学楼门前中轴线。13.8m 右向残差对应 Unity「一号楼与二号楼门之间」的水平分量；spike 场景只有三栋楼（教学/食堂/宿舍），**没有二号楼、也没有该段步道**，因此该分量按 0 落位，属场景压缩布局的已知残差，不是坐标算错。
+- **定案（2026-11-06，保持现状）**：不硬补二号楼或虚构步道、不挪课代表；保持 `(-14, 0.85, -44.5)` / yaw270。改摆位或补几何都会偏离「P0 压缩自定布局 + 不发明布点」纪律。
+- **若日后反悔**：改 `src/CampusSpike.cs`（课代表摆位）、`src/Core/SpawnAnchors.cs`（锚点数据）、`src/P1aSelfTest.Wiring.cs`（摆位断言）。
 
 ## D11 SDK 8 构建口径
 
