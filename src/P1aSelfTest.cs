@@ -2291,6 +2291,25 @@ public partial class P1aSelfTest : Node
         Check(GetNoticePanelAlpha() < 0.05f,
             "P1e 通知条按源仓 3.5s 停留后淡出归零（背景+文案同根，不再跨时段常驻）");
 
+        // 复测缺陷 5：自动存档 toast 的标签在「显示时」按当前游戏时间格式化；跨天快进后
+        // 新自动存档就地刷新旧条，不把 12:30 的旧文案排队重播（截图 140 的 23:31 → 12:30）。
+        clock.RestoreTime(12 * 60 + 30);
+        EventBus.Publish(new SaveCompletedEvent("auto", true, game.CurrentDay, clock.CurrentTime));
+        string autoToast = $"已自动存档（第{game.CurrentDay}天 {TimeRules.FormatTime(clock.CurrentTime)}）";
+        Check(noticeLabel != null && noticeLabel.Text == autoToast,
+            $"复测缺陷 5：自动存档 toast 显示当前时刻（实={noticeLabel?.Text}）");
+        await WaitP1b(0.1f);
+        Check(GetNoticePanelAlpha() > 0.05f, "复测缺陷 5：自动存档 toast 已淡入可见");
+        game.AdvanceDay();
+        clock.RestoreTime(23 * 60 + 31);
+        EventBus.Publish(new SaveCompletedEvent("auto", true, game.CurrentDay, clock.CurrentTime));
+        autoToast = $"已自动存档（第{game.CurrentDay}天 {TimeRules.FormatTime(clock.CurrentTime)}）";
+        Check(noticeLabel != null && noticeLabel.Text == autoToast,
+            $"复测缺陷 5：跨天快进后新自动存档就地刷新为当前时间（实={noticeLabel?.Text}）");
+        await WaitP1b(4.1f);
+        Check(GetNoticePanelAlpha() < 0.05f,
+            "复测缺陷 5：旧时点自动存档文案不再排队重播（一条即止）");
+
         // —— HUDManager 状态门 ——
         game.ChangeState(GameState.MainMenu);
         Check(!hud.Visible, "P1e GameState 切 MainMenu：HUD 整层隐藏");

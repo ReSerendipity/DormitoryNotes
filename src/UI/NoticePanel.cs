@@ -30,8 +30,10 @@ namespace DormitoryNotes.UI
         /// <summary>队列积压超过此数直接丢弃最旧消息，防止事件风暴刷屏。</summary>
         [Export] private int _maxQueue = 5;
 
-        private readonly Queue<string> _queue = new();
+        private readonly Queue<(string Text, bool AutoSave, int Day, int Time)> _queue = new();
         private bool _displaying;
+        /// <summary>当前正在显示的条目是否为自动存档（用于就地刷新，不重复排队）。</summary>
+        private bool _displayingAutoSave;
 
         public override void _Ready()
         {
@@ -50,6 +52,7 @@ namespace DormitoryNotes.UI
             EventBus.Subscribe<PunishmentBlockedEvent>(OnPunishmentBlocked);
             EventBus.Subscribe<NoticeEvent>(OnNotice);
             EventBus.Subscribe<ItemPickedUpEvent>(OnItemPickedUp);
+            EventBus.Subscribe<SaveCompletedEvent>(OnSaveCompleted);
         }
 
         public override void _ExitTree()
@@ -58,6 +61,7 @@ namespace DormitoryNotes.UI
             EventBus.Unsubscribe<PunishmentBlockedEvent>(OnPunishmentBlocked);
             EventBus.Unsubscribe<NoticeEvent>(OnNotice);
             EventBus.Unsubscribe<ItemPickedUpEvent>(OnItemPickedUp);
+            EventBus.Unsubscribe<SaveCompletedEvent>(OnSaveCompleted);
         }
 
         public void Bind(Label noticeText, Control? fadeRoot = null)
@@ -88,18 +92,69 @@ namespace DormitoryNotes.UI
             Enqueue(e.Message);
         }
 
+        /// <summary>
+        /// 自动存档 toast（复测缺陷 5）：文案不在写档时定格，而是「显示时」按当前游戏时间
+        /// 格式化；若已有自动存档条正在显示则就地刷新、不再排队。这样 F6 一次跨过多小时
+        /// 时不会先播出 12:30 的旧条，标签也不会停在存档瞬间的旧时刻。
+        /// （手动存档仍走 NoticeEvent 文案，见 SaveSystem.SaveToSlot。）
+        /// </summary>
+        private void OnSaveCompleted(SaveCompletedEvent e)
+        {
+            if (!e.IsAuto)
+                return;
+
+            string text = FormatAutoSaveNow(e.Day, e.Time);
+            if (_displayingAutoSave)
+            {
+                if (_noticeText != null)
+                    _noticeText.Text = text;
+
+                return;
+            }
+
+            if (HasPendingAutoSave())
+                return;
+
+            EnqueueInternal(string.Empty, autoSave: true, e.Day, e.Time);
+        }
+
+        /// <summary>显示时取当前游戏时间；取不到 GameManager 时退回事件载荷。</summary>
+        private static string FormatAutoSaveNow(int fallbackDay, int fallbackTime)
+        {
+            GameManager? gm = GameManager.Instance;
+            int day = gm?.CurrentDay ?? fallbackDay;
+            int time = gm?.Time?.CurrentTime ?? fallbackTime;
+            return $"已自动存档（第{day}天 {TimeRules.FormatTime(time)}）";
+        }
+
         private void Enqueue(string message)
         {
             if (string.IsNullOrEmpty(message))
                 return;
 
+            EnqueueInternal(message, autoSave: false, 0, 0);
+        }
+
+        private void EnqueueInternal(string message, bool autoSave, int day, int time)
+        {
             while (_queue.Count >= _maxQueue)
                 _queue.Dequeue();
 
-            _queue.Enqueue(message);
+            _queue.Enqueue((message, autoSave, day, time));
 
             if (!_displaying)
                 _ = DrainQueue();
+        }
+
+        private bool HasPendingAutoSave()
+        {
+            foreach ((string _, bool autoSave, int _, int _) in _queue)
+            {
+                if (autoSave)
+                    return true;
+            }
+
+            return false;
         }
 
         private async System.Threading.Tasks.Task DrainQueue()
@@ -108,14 +163,20 @@ namespace DormitoryNotes.UI
 
             while (_queue.Count > 0)
             {
+                (string text, bool autoSave, int day, int time) = _queue.Dequeue();
+                _displayingAutoSave = autoSave;
+                if (autoSave)
+                    text = FormatAutoSaveNow(day, time);
+
                 if (_noticeText != null)
-                    _noticeText.Text = _queue.Dequeue();
+                    _noticeText.Text = text;
 
                 await FadeTo(1f, _fadeInDuration);
                 await ToSignal(GetTree().CreateTimer(_visibleDuration), SceneTreeTimer.SignalName.Timeout);
                 await FadeTo(0f, _fadeOutDuration);
             }
 
+            _displayingAutoSave = false;
             _displaying = false;
         }
 

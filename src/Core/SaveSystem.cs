@@ -291,10 +291,10 @@ namespace DormitoryNotes.Core
 
             EventBus.Publish(new SaveCompletedEvent(slotName, auto, data.CurrentDay, data.CurrentTime));
             _autoSlotSummary = null; // 概要已过期，下次读取时重算
-            EventBus.Publish(new NoticeEvent(
-                auto
-                    ? $"已自动存档（第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)}）"
-                    : $"已存入「{slotName}」号槽（第{data.CurrentDay}天）"));
+            // 自动存档 toast 由 NoticePanel 订阅 SaveCompletedEvent 后在「显示时」按当前游戏时间
+            // 格式化并就地刷新（复测缺陷 5）；此处保留手动存档文案。
+            if (!auto)
+                EventBus.Publish(new NoticeEvent($"已存入「{slotName}」号槽（第{data.CurrentDay}天）"));
             return true;
         }
 
