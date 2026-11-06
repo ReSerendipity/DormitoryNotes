@@ -101,11 +101,13 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         e.Data.CurrentScene = GetTree()?.CurrentScene?.Name.ToString();
         e.Data.PlayerPosition = SerializableVector3.FromVector3(GlobalPosition);
         e.Data.PlayerRotationY = RotationDegrees.Y;
+        e.Data.HasPlayerPosition = true;
     }
 
     private void OnApplySave(ApplySaveEvent e)
     {
-        if (e.Data != null)
+        // 旧档缺 PlayerPosition 时保持当前位置（不传送到默认 (0,0,0)）
+        if (e.Data != null && e.Data.HasPlayerPosition)
             ApplySave(e.Data.PlayerPosition.ToVector3(), e.Data.PlayerRotationY);
     }
 
