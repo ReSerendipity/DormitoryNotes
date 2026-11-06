@@ -419,3 +419,19 @@ AUD-451 口径（用户 2026-11-04 拍板确认）：原判据为「主路长度
   人为写入按钮旧态后重开仍以设置值为准、测试收尾复原关；`P1A_PASS checks` 898 → 906。
 - **基线**：Rebuild 0 警 0 错；`dotnet test` 524 全绿；headless `SPIKE_PASS waypoints=5/5
   walked=101.3m on_floor=True`；`--audit checks=150 na=6 failures=0 groups=43/43`。
+
+## Bloom（D6，2026-11-06，仅补 Bloom）
+
+- **实现位置**：`src/CampusSpike.cs` `BuildEnvironment` 的运行期 `Environment`（未改 `project.godot`）。
+- **参数**：`GlowEnabled=true`、`GlowNormalized=true`、`GlowIntensity=0.5`、`GlowStrength=1.0`、
+  `GlowBloom=0.03`、`GlowHdrThreshold=1.2`、`GlowHdrScale=2.0`、`GlowHdrLuminanceCap=8.0`；
+  `SetGlowLevel` 只开 2..5（`MAX_GLOW_LEVELS=7`，合法索引 0..6），其余置 0。
+  HDR 阈值 1.2 高于普通受光表面，只让自发光进光晕（窗光 `WindowGlow` energy 3、灯头 `LampGlow` energy 2）。
+- **未动**：路灯灯位数量/位置、雾密度/雾色、`EnvironmentManager` 插值、`DayNightLighting` 曲线；
+  AUD-411 `WGlow` 计数仍 4、AUD-541 应合批集合仍 830 件零违规、材质共享实例不变。
+- **证据**（不入库）：`C:\Users\user\TODO\reports\scene-props-batch\d6-bloom-on-day-2026-11-06.png`、
+  `d6-bloom-on-night-2026-11-06.png`，同日同机 Bloom 关闭对照 `d6-bloom-off-day-2026-11-06.png`、
+  `d6-bloom-off-night-2026-11-06.png`（夜间灯头/窗光出现柔和光晕；白天窗面与夜间灯头均未过曝，
+  路面/门洞可读性与关闭时一致）。
+- **基线**：Rebuild 0 警 0 错；`dotnet test` 524 全绿；headless `SPIKE_PASS waypoints=5/5
+  walked=101.3m on_floor=True`、`P1A_PASS checks=906`；`--audit checks=150 na=6 failures=0 groups=43/43`。

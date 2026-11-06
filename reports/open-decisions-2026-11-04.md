@@ -11,7 +11,7 @@
 | D3 | 对话是否加「告辞」/Esc 退出 | **已实施：加「告辞」按钮，走 EndDialogue；不加 Esc** |
 | D4 | 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率 | **已决：维持 1:1（实测够用，不做早餐特例）** |
 | D5 | 理智归零是否要加强制后果 | **已决：维持源仓（仅结局结算）** |
-| D6 | Bloom / 路灯灯位 / 雾参数是否按 P5 渲染档补齐 | 未决 |
+| D6 | Bloom / 路灯灯位 / 雾参数是否按 P5 渲染档补齐 | **部分实施（2026-11-06，仅补 Bloom；灯位/雾不动，其余留 P5 与 AUD-582 评审）** |
 | D7 | NPC「同区域换朝向换人」是否改摆位 | **已决：保持源仓语义，不改代码、不挪赵磊** |
 | D8 | 光辉/图标资产、`.tres` 落盘、情报余量 | **已决：维持现状（运行期物化/代码图标/情报 20 条；`.tres` 挂 D11 后）** |
 | D9 | `EndingContent` 四轨占位文案审改 | **已实施（2026-11-04，初稿待用户审改措辞）** |
@@ -77,8 +77,14 @@
 
 - **是什么**：Bloom、路灯灯位数量与雾浓度目前是 P1f 的可运行档，不是 P5 的最终渲染档。
 - **为什么需要拍板**：属于观感/性能取舍（Bloom 强度、灯位数量、雾密度会同时影响夜间可读性与帧率）。
-- **现状（未做）**：未按 P5 数值精修，未改 `project.godot` 的 glow/fog 参数。
-- **若拍板补齐**：改 `src/World/EnvironmentManager.cs`、`src/World/DayNightLighting.cs`、`src/CampusSpike.cs`（灯件与雾粒子）、`project.godot`（环境 glow/fog）；同步 `src/P1fLightingScreenshot.cs` 证据与像素断言。
+- **定案（2026-11-06，本轮只补 Bloom）**：只开 glow + 自发光阈值，**路灯灯位数量/位置与雾参数一律不动**；三档后处理 Profile 的完整移植留给 P5 与 AUD-582 那次评审。
+- **现状（已实施，2026-11-06）**：在 `src/CampusSpike.cs` 的 `BuildEnvironment` 运行期 `Environment` 上开启 Bloom（不走 `project.godot` 键）：
+  `GlowEnabled=true`、`GlowNormalized=true`、`GlowIntensity=0.5`、`GlowStrength=1.0`、`GlowBloom=0.03`、
+  `GlowHdrThreshold=1.2`、`GlowHdrScale=2.0`、`GlowHdrLuminanceCap=8.0`，mip 层级只开 2..5（normalized 均分）。
+  阈值卡在普通受光表面之上，只让自发光（窗光 energy 3、灯头 energy 2）进光晕；白天窗面/夜间灯头均未过曝。
+- **证据**：`C:\Users\user\TODO\reports\scene-props-batch\d6-bloom-on-{day,night}-2026-11-06.png` 与
+  `d6-bloom-off-{day,night}-2026-11-06.png`（同日同机对照，不入库）。
+- **未动**：路灯灯位/数量、雾密度/雾色、`EnvironmentManager` 的雾与环境光插值、`project.godot`。
 
 ## D7 NPC「同区域换朝向换人」是否改摆位
 
