@@ -844,7 +844,17 @@ namespace DormitoryNotes.Audit
 
         private void AuditIndoorGuardClearance()
         {
-            Na("AUD-501", "室内查寝追逐净空", "spike 无查寝追逐区（P1d headless 已覆盖行为判定）");
+            // 口径校正（阶段 5，纯文案）：源仓 SceneWiringAudit.cs L1515-1549 的
+            // AuditIndoorGuardClearance 判的是**室内门卫巡逻路径净空**——每名
+            // SecurityGuardNPC.IsIndoorGuard 的每个 waypoint 必须落在某条
+            // TeachingBuildingCorridor 语义体积的 XZ 足迹内（走廊宽 2.4m，容胶囊直径 1.0m；
+            // 只判 XZ，waypoint 贴楼板面竖向必在体积内），并要求室内门卫恰好 6 名
+            //（三栋教学楼 ×2 层）。此前写的「室内查寝追逐净空」是描述偏差，不是源仓语义。
+            // spike 尚未摆入 6 名室内门卫（场景只有门卫室 GuardRoom 几何），也没有
+            // TeachingBuildingCorridor 体积可判，故保持 NA；本件只修文案，不搬门卫、
+            // 不新增几何、不为降 NA 假装通过。
+            Na("AUD-501", "室内门卫巡逻净空",
+                "6 名室内门卫 waypoint 须落在教学楼走廊体积 XZ 内（源仓 L1515-1549）；spike 未摆入门卫，保持 NA");
         }
 
         private void AuditAudio()
