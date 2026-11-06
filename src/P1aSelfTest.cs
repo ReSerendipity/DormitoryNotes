@@ -2350,6 +2350,23 @@ public partial class P1aSelfTest : Node
               == (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen),
             "D2 全屏选中态按当前窗口模式重算");
 
+        // 缺陷 2 回归：headless DisplayServer 不建模真实窗口（WindowSetMode 会变成
+        // Minimized/(0,0)），故按实拍尺寸模拟连续两次切换，走与按钮同一同步函数：
+        // 首次 3120×2082 引擎尺寸 vs 切换前 1280×720 陈旧窗口 → 必须同步；
+        // 第二次尺寸已一致 → 不得重复改动（幂等）；headless (0,0) → 不得回写。
+        Window fsWin = GetWindow();
+        Vector2I beforeFs = fsWin.Size;
+        Check(UI.SettingsPanel.SyncWindowSizeToEngine(fsWin, new Vector2I(3120, 2082))
+              && fsWin.Size == new Vector2I(3120, 2082),
+            "P1e 首次全屏切换：陈旧窗口尺寸同步到引擎实际尺寸（可视区不再停在 1280×720）");
+        Check(!UI.SettingsPanel.SyncWindowSizeToEngine(fsWin, fsWin.Size)
+              && fsWin.Size == new Vector2I(3120, 2082),
+            "P1e 连续第二次切换：尺寸已一致不再改动（两次切换后可视区尺寸正确）");
+        Check(!UI.SettingsPanel.SyncWindowSizeToEngine(fsWin, new Vector2I(0, 0))
+              && fsWin.Size == new Vector2I(3120, 2082),
+            "P1e 引擎无有效尺寸（headless）时不回写，避免窗口压成零尺寸");
+        fsWin.Size = beforeFs;
+
         bool muteEvent = false;
         EventBus.Subscribe<AudioMuteToggledEvent>(e => muteEvent = e.Muted);
         muteButton.EmitSignal(Button.SignalName.Pressed);

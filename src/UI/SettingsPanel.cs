@@ -137,14 +137,40 @@ namespace DormitoryNotes.UI
             Refresh();
         }
 
-        private void OnFullscreenClicked()
+        private async void OnFullscreenClicked()
         {
             // Screen.fullScreen 是引擎自带 API，不新建设置系统（DisplayServer 等价）
-            if (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen)
-                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            else
-                DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+            bool toFullscreen = DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen;
+            DisplayServer.WindowSetMode(toFullscreen
+                ? DisplayServer.WindowMode.Fullscreen
+                : DisplayServer.WindowMode.Windowed);
             Refresh();
+
+            // 交付前验收缺陷 2：首次切全屏时 WindowSetMode 与 Viewport 尺寸同步跨帧，
+            // 引擎窗口已放大而画面仍按旧尺寸（1280×720）画在左上角，再切一次才恢复。
+            // 等一帧后把引擎实际窗口尺寸回写，强制 Viewport/content scale 重算；
+            // 两次切换走同一路径（切回窗口同样同步），不再依赖“再切一次”的副作用。
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            SyncWindowSizeToEngine(GetWindow(), DisplayServer.WindowGetSize());
+            Refresh();
+        }
+
+        /// <summary>
+        /// 窗口模式切换后的尺寸同步（缺陷 2）。WindowSetMode 后引擎窗口可能已放大，
+        /// 而 Window.Size（进而 Viewport/content scale）仍停在旧尺寸；只在引擎给出
+        /// 有效尺寸且与当前 Window.Size 不一致时回写。headless 的 (0,0) 不回写，
+        /// 避免把窗口压成非法尺寸；尺寸已一致时不重复改动（连续两次切换幂等）。
+        /// </summary>
+        public static bool SyncWindowSizeToEngine(Window win, Vector2I engineSize)
+        {
+            if (win == null || !GodotObject.IsInstanceValid(win))
+                return false;
+            if (engineSize.X <= 0 || engineSize.Y <= 0)
+                return false;
+            if (win.Size == engineSize)
+                return false;
+            win.Size = engineSize;
+            return true;
         }
 
         private void Refresh()
