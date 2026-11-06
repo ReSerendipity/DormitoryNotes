@@ -737,14 +737,16 @@ namespace DormitoryNotes.Audit
             CollectByType(_spike, volumes);
             int hall = volumes.FindAll(v => v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0).Count;
             int teaching = volumes.FindAll(v => v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0).Count;
+            int corridor = volumes.FindAll(v => v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1).Count;
             bool Known(World.AreaVolume v) =>
                 (v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.DormitoryRoom && v.FloorIndex == 1)
-                || (v.Kind == AreaKind.DormitoryShared && v.FloorIndex == 1);
+                || (v.Kind == AreaKind.DormitoryShared && v.FloorIndex == 1)
+                || (v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1);
             int unexpected = volumes.FindAll(v => !Known(v)).Count;
-            Check(hall == 1 && teaching == 1 && unexpected == 0, "AUD-441",
-                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1，2F 寝室/水房各按阶段判真（总={volumes.Count}，未识别={unexpected}）");
+            Check(hall == 1 && teaching == 1 && corridor == 1 && unexpected == 0, "AUD-441",
+                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 走廊1 + 2F 寝室/水房（总={volumes.Count}，未识别={unexpected}）");
             Check(FindNodeByName(_spike, "DormitoryDoor") != null, "AUD-442", "宿舍门锚点存在");
             Check(CountByType<AreaRegistry>(_spike) == 1, "AUD-443", "AreaRegistry 恰好 1 个");
         }
@@ -816,6 +818,28 @@ namespace DormitoryNotes.Audit
             Check(CountByType<DirectionalLight3D>(_spike) == 1, "AUD-492", "主方向光 1 盏");
             Check(CountByType<WorldEnvironment>(_spike) == 1, "AUD-493", "WorldEnvironment 1 个");
             Check(CountByPrefix(_spike, "教学楼_走廊灯_") == 2, "AUD-494", "教学楼走廊灯 2 盏");
+
+            // 阶段 4：宿舍 2F 走廊灯 ×2（源仓 InteriorKit.BuildCorridorLighting 数值直译）。
+            // 灯名刻意不含 Lamp / 教学楼：DayNightLighting 只按这两个关键字收集，
+            // 故与 1F 门厅灯同口径保持常亮（源仓宿舍室内灯白昼不熄）。
+            bool dorm2fBulbs = true;
+            for (int i = 0; i < 2; i++)
+            {
+                Node3D? b = FindNodeByName(_spike, $"宿舍楼_F2_Bulb_{i:00}") as Node3D;
+                OmniLight3D? l = b?.GetNodeOrNull<OmniLight3D>("Light");
+                if (b == null || l == null
+                    || Mathf.Abs(l.LightEnergy - 0.85f) > 0.001f
+                    || Mathf.Abs(l.OmniRange - 7f) > 0.001f
+                    || Mathf.Abs(l.LightColor.R - 1f) > 0.01f
+                    || Mathf.Abs(l.LightColor.G - 0.9f) > 0.01f
+                    || Mathf.Abs(l.LightColor.B - 0.7f) > 0.01f
+                    || l.ShadowEnabled
+                    || Mathf.Abs(b.GlobalPosition.Y - 5.66f) > 0.01f
+                    || b.Name.ToString().Contains("Lamp") || b.Name.ToString().Contains("教学楼"))
+                    dorm2fBulbs = false;
+            }
+            Check(dorm2fBulbs, "AUD-495",
+                "宿舍 2F 走廊灯 2 盏常亮：0.85/7m/(1,0.9,0.7)/y=5.66，名称不入 DayNight 收集组");
         }
 
         private void AuditIndoorGuardClearance()
@@ -831,12 +855,27 @@ namespace DormitoryNotes.Audit
 
         private void AuditProps()
         {
-            // 口径校正（场景件摆位批）：源仓 AuditProps（Unity L1660-1688）实际覆盖的是
-            // **室内细节件**（楼梯扶手/寝室踢脚线/被褥/床头柜/门套/水房墙裙），依赖宿舍
-            // 2F 室内批次；AUD-521 因此保持 NA，不拿室外的长椅/垃圾桶/旗杆冒充它的语义。
-            // 室外道具源仓没有审计判据，按 PropBuilder L414-533 的件数/尺寸/碰撞口径
-            // 新增 AUD-522~527；既有判据一条未放宽。NA 计数本件不降（11→11）。
-            Na("AUD-521", "室内道具组", "楼梯扶手/踢脚线/被褥/床头柜/门套/墙裙——依赖宿舍 2F 室内批次");
+            // 阶段 4：AUD-521 由 NA 转真。源仓 AuditProps（Unity L1660-1688）覆盖的是
+            // **室内细节件**（楼梯扶手/寝室踢脚线/被褥/床头柜/门套/水房墙裙），此前依赖
+            // 宿舍 2F 室内批次而保持 NA；本批 203 房与水房落地后按实际件数核对：
+            // 扶手 2 段（源仓≥1）、踢脚线 1 组三面、被褥==1、床头柜==1、
+            // 203 门套 4 件/间、水房墙裙 3 段。既有判据一条未放宽。
+            Node3D? rail0 = FindNodeByName(_spike, "Dorm2F_Rail_0") as Node3D;
+            Node3D? rail1 = FindNodeByName(_spike, "Dorm2F_Rail_1") as Node3D;
+            Check(rail0 != null && rail1 != null, "AUD-521",
+                "宿舍 2F 楼梯扶手 2 段（源仓≥1）");
+            Node3D? skirt = FindNodeByName(_spike, "Dorm2F_RoomL0_SkirtA") as Node3D;
+            int skirtParts = skirt == null ? 0 : CountByType<MeshInstance3D>(skirt);
+            Check(skirtParts == 3, "AUD-521",
+                $"203 房踢脚线 1 组三面（实={skirtParts} 件）");
+            int quilts = CountByPrefix(_spike, "BedQuilt");
+            Check(quilts == 1, "AUD-521", $"被褥 1 件（实={quilts}）");
+            int nightstands = CountByPrefix(_spike, "ExtFurniture_Nightstand_");
+            Check(nightstands == 1, "AUD-521", $"床头柜 1 件（实={nightstands}）");
+            int trims = CountByPrefix(_spike, "Dorm2F_RoomL0_DoorTrim_");
+            Check(trims == 4, "AUD-521", $"203 门套 4 件/间（实={trims}）");
+            int tileBands = CountByPrefix(_spike, "Dorm2F_Water_TileBand_");
+            Check(tileBands == 3, "AUD-521", $"水房瓷砖墙裙 3 段（实={tileBands}）");
 
             Check(CountByPrefix(_spike, "Bench_") == 6, "AUD-522",
                 $"长椅 6 张（源仓 6，实={CountByPrefix(_spike, "Bench_")}）");

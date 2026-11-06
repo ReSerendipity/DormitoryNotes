@@ -74,6 +74,45 @@ namespace DormitoryNotes.Spike
             // 阶段 3：从走廊侧门洞直看水房（门洞 1.8×2.4 朝走廊）
             await RenderAt(camera, "dorm2f-washroom-door.png", new Vector3(23.05f, 4.15f, -83.4f), new Vector3(23.05f, 3.45f, -79.8f));
 
+            // 阶段 4：2F 走廊灯 ×2 —— 白天/夜间各一张，画面里两盏灯泡常亮，
+            // 并打印两盏灯的 LightEnergy/OmniRange 证明未被 DayNightLighting 改写
+            // （源仓宿舍室内灯白昼不熄）。
+            // --p2p-shot 分支本身不装运行栈（无 GameManager/TimeManager/DayNight），
+            // 故此段按 P1f 实拍先例现场挂最小昼夜栈，让 RestoreTime 真正驱动
+            // DayNightLighting.Refresh（太阳/背景/雾/环境光随时刻写回）；
+            // 挂栈发生在先前机位之后，已拍图片不受影响。
+            var game = new Core.GameManager { Name = "P2pShotGameManager" };
+            var clock = new Core.TimeManager { Name = "P2pShotClock" };
+            AddChild(game);
+            AddChild(clock);
+            game.StartNewGame();
+            AddChild(new World.DayNightLighting { Name = "P2pShotLighting" });
+            AddChild(new World.EnvironmentManager { Name = "P2pShotEnvironment" });
+            await Wait(0.5f);
+
+            Node3D? f2bulb0 = GetTree().Root.FindChild("宿舍楼_F2_Bulb_00", true, false) as Node3D;
+            Node3D? f2bulb1 = GetTree().Root.FindChild("宿舍楼_F2_Bulb_01", true, false) as Node3D;
+            OmniLight3D? f2light0 = f2bulb0?.GetNodeOrNull<OmniLight3D>("Light");
+            OmniLight3D? f2light1 = f2bulb1?.GetNodeOrNull<OmniLight3D>("Light");
+
+            clock.RestoreTime(720); // 12:00 白天
+            await Wait(0.6f);
+            await RenderAt(camera, "dorm2f-corridor-lights-day.png",
+                new Vector3(24.6f, 4.0f, -83.0f), new Vector3(10.8f, 4.7f, -83.0f));
+            if (f2light0 != null && f2light1 != null)
+                GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 day " +
+                         $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
+                         $"range={f2light0.OmniRange}/{f2light1.OmniRange}");
+
+            clock.RestoreTime(1350); // 22:30 夜间
+            await Wait(0.6f);
+            await RenderAt(camera, "dorm2f-corridor-lights-night.png",
+                new Vector3(24.6f, 4.0f, -83.0f), new Vector3(10.8f, 4.7f, -83.0f));
+            if (f2light0 != null && f2light1 != null)
+                GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 night " +
+                         $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
+                         $"range={f2light0.OmniRange}/{f2light1.OmniRange}");
+
             Node3D? wash0 = GetTree().Root.FindChild("Dorm2F_Water_Cabinet_0", true, false) as Node3D;
             if (wash0 != null)
                 GD.Print($"SCENE_PROPS_READOUT Dorm2F_Water_Cabinet_0 pos={wash0.GlobalPosition}");

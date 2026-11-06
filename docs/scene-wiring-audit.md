@@ -68,7 +68,29 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=135 na=8 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 3 水房与盥洗台；此前 130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+当前基线：`checks=142 na=7 failures=0 groups=43/43`（2026-11-06 宿舍 2F 室内批·阶段 4 走廊语义区与走廊灯；此前 135/8（阶段 3 水房与盥洗台）、130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、104/12（活动点×4）、99/13（电话亭）、94/14（物品图标批后）、91/15（对话面板批后）、89/16（水面批后）、83/16（屋顶薄板批后）、82/16、54/20）。
+
+宿舍 2F 室内批·阶段 4（走廊语义区 + 走廊灯 ×2；AUD-441 扩口径、AUD-495 新增、AUD-521 转真）：
+`Campus/Area_Dorm2F_Corridor` 语义区 Position (16,4.5,-83)、盒 18×3×2 → x∈[7,25]、z∈[-84,-82]、y∈[3,6]，
+`AreaVolume.Configure(DormitoryCorridor, 1, "宿舍楼")`，与阶段 1 走廊几何重合。`AreaRegistry.IsInDormitorySaveZone`
+按 AreaKind 判定、与楼层无关，故 2F 走廊进入宿舍手动存档区，1F 门厅语义不变——实测
+`S4_SAVEZONE 1F hall kind=DormitoryHall floor=0 zone=True canSave=True` /
+`S4_SAVEZONE 2F corridor kind=DormitoryCorridor floor=1 zone=True canSave=True`。
+2F 走廊灯 ×2 `Campus/宿舍楼_F2_Bulb_00/01`：源仓 `InteriorKit.BuildCorridorLighting`（宿舍 2F 由
+`CampusBuilder.cs:943` 调用）数值直译——`OmniLight3D` energy 0.85、range 7、颜色 (1,0.9,0.7)、不投射阴影，
+y = 2×3.0 + 3.0 − 0.34 = 5.66；灯泡发光体 0.16×0.22×0.16、自发光 (1,0.93,0.72)、相对灯体下挂 0.1。
+位置适配：spike 2F 走廊沿 x 长 18m（源仓门厅纵深按 ±0.31 比例布点），取 ±0.31×18 = ±5.58
+→ x=10.42/21.58、z=-83（y 与 1F 门厅灯同口径不随走廊高变）。灯名不含 Lamp/教学楼，
+`DayNightLighting` 只按这两个关键字收集，故与 1F 门厅灯同口径常亮（源仓宿舍室内灯白昼不熄）；
+实测 12:00 与 22:30 两次真实 `Refresh`（探针收集整树 + 真时钟 RestoreTime）后两盏灯仍
+energy 0.85/0.85、range 7/7。AUD-441 白名单纳入 DormitoryCorridor/floor=1 且该计数进 Check
+（1F 宿舍门厅 1 + 1F 教学楼门厅 1 + 2F 走廊 1）；新增 AUD-495 核两盏灯数值/命名/高度；
+**AUD-521 由 NA 转 6 条真判据**（203 房与水房落地后按实际件数核对）：楼梯扶手 2 段（源仓≥1）、
+203 踢脚线 1 组三面、被褥 1 件、床头柜 1 件、203 门套 4 件/间、水房瓷砖墙裙 3 段；既有判据一条未放宽。
+NA 8→7、PASS 135→142；headless `P1A_PASS checks=879→886`，`SPIKE_PASS` 5/5、101.3m、on_floor=True
+零退化；`DORM2F_WALK 4/4`、`DORM2F_ROOM_WALK 2/2`、`DORM2F_WATER_WALK 2/2` 全部保持。
+实拍 `reports/scene-props-batch/dorm2f-corridor-lights-day.png` / `dorm2f-corridor-lights-night.png`
+（1920×1080 窗口渲染；两盏灯白天/夜间均亮，日/夜背景与环境光差异明显）。
 
 宿舍 2F 室内批·阶段 3（水房与盥洗台，AUD-301 转真判据）：`Campus/Dorm2F_Interior/宿舍楼_F2_WaterRoom`
 房壳 5.3×3.0×3.4（x∈[20.4,25.7]、z∈[-82.7,-79.3]）、走廊侧 1.8×2.4 常开门洞（中心 x=23.05，
