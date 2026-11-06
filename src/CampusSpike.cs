@@ -2573,7 +2573,32 @@ public partial class CampusSpike : Node3D
         tub.AddChild(tubBody);
         room.AddChild(tub);
 
-        BuiltCount += 12; // 房壳 + 墙裙(5) + 3 台盥洗柜 + 洗衣盆 + 门套 4 件
+        // 晾衣绳（源仓 InteriorKit L765-781，阶段 3 漏掉的可见件）：
+        // 两根立柱 x=房心−2.1、z=房心/房心+1.1，绳 y=floor+1.55，布 0.5×0.6×0.02
+        var lineMat = steelMat;
+        room.AddChild(GeometryKit.Cylinder("Dorm2F_Water_LinePost_L", 1.6f, 0.06f,
+            new Vector3(cx - 2.1f, floorY + 0.8f, cz), lineMat));
+        room.AddChild(GeometryKit.Cylinder("Dorm2F_Water_LinePost_R", 1.6f, 0.06f,
+            new Vector3(cx - 2.1f, floorY + 0.8f, cz + 1.1f), lineMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_LineRope",
+            new Vector3(0.03f, 0.03f, 1.2f), new Vector3(cx - 2.1f, floorY + 1.55f, cz + 0.55f), lineMat));
+        room.AddChild(GeometryKit.Box("Dorm2F_Water_LineCloth",
+            new Vector3(0.5f, 0.6f, 0.02f), new Vector3(cx - 2.1f, floorY + 1.15f, cz + 0.55f), ceramicMat));
+
+        // 水房门牌（源仓 InteriorKit L713-718：`水房`、字号 0.42、暖白、贴走廊侧墙面朝外）
+        var waterSign = new Label3D
+        {
+            Name = "Dorm2F_Water_Sign",
+            Text = "水房",
+            Position = new Vector3(cx, floorY + doorH / 2f + 0.24f, zN - wallT / 2f - 0.12f),
+            RotationDegrees = new Vector3(0, 180, 0),
+            FontSize = 48,
+            PixelSize = 0.004f, // ≈0.19m 字高（源仓 characterSize 0.14，门宽 1.2 可辨）
+            Modulate = new Color(0.9f, 0.88f, 0.8f),
+        };
+        room.AddChild(waterSign);
+
+        BuiltCount += 17; // 房壳 + 墙裙(5) + 3 台盥洗柜 + 洗衣盆 + 门套 4 件 + 晾衣绳 4 + 门牌 1
     }
 
     /// <summary>把轴对齐盒的 6 个面写成三角形（外法线），供门洞楼体的视觉/碰撞共用。</summary>
