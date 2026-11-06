@@ -152,7 +152,7 @@ AUD-541 应合批集合仍 830 件、违规 0；走点 5/5、101.3m、on_floor=T
 阶段 6（AUD-582 文案修正，**非转真**）：原 NA 文案「Godot 无 Unity PostFx Volume Profile；
 Earth/Glow 参数由 Environment 直设」与实现不符——Godot 侧**没有** Earth/Glow 这组参数，也**没有**
 三档权重；实际是 `World/EnvironmentManager.cs` L145-158 对**单一** `Environment` 按压抑值
-连续插值雾密度（`VolumetricFogDensity`）、雾色（`VolumetricFogAlbedo`，正常端取昼夜基线）与
+连续插值非体积指数雾密度（`FogDensity`，源仓 RenderSettings.fog 直译）、雾色（`FogLightColor`，正常端取昼夜基线）与
 环境光（`AmbientLightColor`/`AmbientLightEnergy`）。新文案改写成实现真相 + 源仓语义：
 源仓（Unity `SceneWiringAudit.cs` L1861-1913）判的是 3 个 PostFx Profile 资产
 （PP_Daily/PP_Suppressed/PP_Horror）、PlayerCamera 挂 PostProcessLayer 且 volumeLayer 覆盖
