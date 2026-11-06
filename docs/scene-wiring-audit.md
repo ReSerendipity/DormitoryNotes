@@ -370,3 +370,24 @@ AUD-451 口径（用户 2026-11-04 拍板确认）：原判据为「主路长度
 3. 唯一一致的减项是草叶顶点量（150×12672 面 ≈ 976k prims，隐藏省约 0.9 ms），但草已自动
    实例化（150 件仅 16 draws），降面数属美术参数，按当前纪律不动。
 4. **无可优化空间，不改代码**；本节仅记录基线。
+
+## 决策收口（2026-11-06）：D4 / D5 / D8 / D10
+
+用户拍板：四项「保持源仓」，不改玩法、不放宽判据。完整记录见
+[open-decisions-2026-11-04.md](../reports/open-decisions-2026-11-04.md)。
+
+- **D4 早餐 30 秒（维持 1:1）**：headless walker 实测（默认步行 4.0m/s，临时测量件验后删除、未入库）——
+  宿舍门厅 `(16,0,-80.5)` → 食堂打饭窗口 `(11.2,-49)` 西侧站位 **31.4m / 7.9s**
+  （终点距窗口 1.96m，在 2.5m 交互半径内）；继续到早餐取物窗口 `(11.2,-41)` **39.4m / 9.9s**。
+  30 真实秒足够走到窗口；打饭按 8+15 游戏分钟推进，到窗后开始交互即可跨过 07:30 正常结算，
+  故不做早餐特例。未改 `TimeManager._realSecondsPerGameMinute`，未改 `TimeRules` 早餐边界。
+- **D5 理智归零（维持源仓）**：`SanityManager.Drain` 归零只做 `Mathf.Max(0f, ...)` 并发
+  `SanityChangedEvent` / `SanityTierChangedEvent`；中途没有强制回房、扣行动或直接结局分支。
+  `EndingRules.Resolve` 只在结局结算按 `pressureMax >= 90 || sanityMin <= 10` 判 `E1_Collapse`，
+  与 `EndingContent.BasisText` 文案一致。未改 `SanityManager` / `EndingRules` / `GameManager`。
+- **D8 资产口径（维持现状）**：内容资产运行期物化（`ContentAssets.EnsureAll`，27 件）；
+  物品图标纯代码生成 64×64 `ImageTexture`（12 件，不落盘）；情报固定 20 条（AUD-171）；
+  `.tres` 落盘明确挂到 D11（SDK 8 构建口径）之后；不引外部美术资源。未改 `ContentPipeline`。
+- **D10 课代表残差（保持现状）**：`NPC_ClassRep` 保持 `(-14, 0.85, -44.5)` / yaw270。
+  13.8m 右向残差对应 Unity「一号楼与二号楼门之间」的水平分量；spike 无二号楼、无该段步道，
+  该分量按 0 落位，属压缩布局的已知残差。不硬补几何、不挪位。
