@@ -1039,6 +1039,10 @@ public partial class P1aSelfTest : Node
             "P1g 南向直行确实走到边界（未中途卡住）");
         Check(rt.GlobalPosition.Y > -1f && rt.IsOnFloor(),
             "P1g 南侧边界内未掉出世界（仍在地面上）");
+        // P5/D14：判定体前必须有可见收边（土坎），撞墙不再是无理由的空气墙
+        var berm = GetNodeOrNull<MeshInstance3D>("../Campus/SouthEdgeBerm");
+        Check(berm != null && berm.Position.Z > 51f && berm.GetAabb().Size.Y <= 1f,
+            "P5/D14 南端可见收边：土坎在边界外沿之外且不高于 1m（中性地形过渡）");
 
         rt.Free();
         EventBus.ClearAll();
