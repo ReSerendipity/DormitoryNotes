@@ -51,10 +51,12 @@ namespace DormitoryNotes.Core
             _overlayLayer = new CanvasLayer { Name = "DebugOverlay", Layer = 100 };
             AddChild(_overlayLayer);
 
+            // 交付前验收缺陷 8：原 y=110 起排会压住左上任务弹窗（顶缘下 130，高 78）。
+            // 下移到任务弹窗底缘（208）之后，两栏错行互不遮挡。
             _overlayLabel = new Label
             {
                 Name = "DebugOverlayText",
-                Position = new Vector2(10, 110),
+                Position = new Vector2(10, 230),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             _overlayLabel.AddThemeFontSizeOverride("font_size", 13);
