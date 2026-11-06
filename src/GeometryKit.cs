@@ -25,6 +25,45 @@ public static class GeometryKit
         return mat;
     }
 
+    /// <summary>
+    /// 缓存内的双面材质变体：由源材质复制**一次**后按名入缓存，之后所有调用返回同一实例
+    /// （不是逐实例克隆；凹壳/内壁可见件与 AUD-541「静态几何共享材质」判据同口径）。
+    /// </summary>
+    public static StandardMaterial3D DoubleSided(string name, StandardMaterial3D source)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = (StandardMaterial3D)source.Duplicate();
+        mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        SolidCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
+    /// 是否为 SolidCache 中的共享实例（AUD-541 判据：静态几何不得挂逐实例材质克隆）。
+    /// 按引用相等判断；Duplicate() 出来的副本即便字段全同也返回 false。
+    /// </summary>
+    public static bool IsSharedMaterial(Material? mat)
+    {
+        if (mat == null)
+        {
+            return false;
+        }
+
+        foreach (var cached in SolidCache.Values)
+        {
+            if (cached == mat)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>发光材质（对应 Unity 仓 _EmissionColor/_EMISSION 语义，LampGlow 族）。</summary>
     public static StandardMaterial3D Glow(string name, Color color, float energy = 1.0f)
     {
