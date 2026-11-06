@@ -302,9 +302,14 @@ namespace DormitoryNotes.Core
             {
                 _perfLabel.Visible = _showPerf;
                 if (_showPerf)
+                {
+                    // 复测缺陷 4：原用 ScreenGetUsableRect 读的是显示器分辨率，全屏切回窗口后
+                    // 仍显示 3120×2080。源仓 Screen.width/height 的 Godot 等价是当前根窗口
+                    // （视口）尺寸；每帧取真值，窗口尺寸变化后下一帧即跟随。
+                    Vector2I windowSize = GetWindow().Size;
                     _perfLabel.Text = $"FPS {_fpsAvg:F0}  frame {_frameMsAvg:F1} ms  " +
-                                       $"{(int)DisplayServer.ScreenGetUsableRect().Size.X}x" +
-                                       $"{(int)DisplayServer.ScreenGetUsableRect().Size.Y}";
+                                       $"{windowSize.X}x{windowSize.Y}";
+                }
             }
         }
 

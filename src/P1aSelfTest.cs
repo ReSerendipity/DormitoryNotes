@@ -5087,6 +5087,26 @@ public partial class P1aSelfTest : Node
               && overlay.Contains("Info    2/20 条"),
             "P2t 读数面板文本：各系统读数行齐全（含情报 2/20 条，DescribeOverlay 与渲染共用真源）");
 
+        // 复测缺陷 4：分辨率读数必须跟随当前窗口，不得停在旧值/显示器可用区。
+        // headless DisplayServer 不建模真实窗口，但根 Window.Size 可读写（P1e 同款已验证）。
+        Window perfWin = GetWindow();
+        Vector2I perfWinBefore = perfWin.Size;
+        Label perfLabel = debug.GetNode<Label>("DebugOverlay/DebugPerfText");
+        debug.DebugTogglePerf();
+        await WaitP1b(0.1f);
+        Check(perfLabel.Visible, "P2t 性能读数（B）：叠加层已显示");
+        perfWin.Size = new Vector2I(1280, 720);
+        await WaitP1b(0.1f);
+        Check(perfLabel.Text.EndsWith("1280x720"),
+            $"复测缺陷 4：窗口 1280×720 时 DEBUG 分辨率读数跟随（实={perfLabel.Text}）");
+        perfWin.Size = new Vector2I(3120, 2080);
+        await WaitP1b(0.1f);
+        Check(perfLabel.Text.EndsWith("3120x2080"),
+            $"复测缺陷 4：窗口切到 3120×2080 后读数同步（实={perfLabel.Text}）");
+        perfWin.Size = perfWinBefore;
+        debug.DebugTogglePerf();
+        await WaitP1b(0.1f);
+
         // —— 清理 ——
         EventBus.ClearAll();
         _p2wNotices.Clear();
