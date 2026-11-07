@@ -298,3 +298,58 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 2. **#2** 雾显隐按节点名含 `ExtFog` 收集；未来新增其他命名的地面雾不受控。
 3. **#3** 合并灯头为近似实现：夜间是整个灯头发光，而非源仓独立小 Glow 盒；受限于不引贴图资源。
 4. **#4** `Priority = 体积反比` 是 spike 扩展（源仓为最后进入）；极端同体积或三层嵌套时仍需复核排序。
+
+## 十一、定点复验修复（2026-11-07 第四轮，1 条）
+
+> 起始 HEAD `ef79fc7`；一条一提交、一条一推送，跑满四条基线。完成 HEAD `dc169e9`。
+
+| # | 现象 | 根因 | 改法 | 断言 | 提交 |
+| --- | --- | --- | --- | --- | --- |
+| 6 | 站在 `DormitoryHall` 内低头，地面显示室外草地/地形，没有室内地板面（仅视觉，不影响区域与存档） | `BuildingWithDoor` 只建壳（侧墙/顶/门洞），1F 站立面由 `Ground`（草地顶 y=0）承担；源仓 `InteriorKit.BuildFloor` 每层另铺一块满铺楼板（0.1m 厚、面层 `T_Terrazzo`、tint 0.92/0.90/0.86、源仓 `hasCollider:true`） | 新增 `BuildGroundFloorInterior`：补 `Dorm1F_Floor`（x∈[6.3,25.7]、z∈[-90.7,-79.3]，与 2F 楼板同 footprint）与 `Teach1F_Floor`（教学楼门厅同类漏底）；材质 `GeometryKit.Textured` 共享缓存 `T_Terrazzo`；**只补可见面、零碰撞**（站立面已由 Ground 承担，避免门洞/楼梯引坡多出 0.10m 台阶）；板顶 0.01（草地顶 +1cm）防共面 z-fighting | 1F 地板节点在位且板顶 y=0.01；覆盖门厅 (16,-80.7)、前室 (9.75,-83.2)、教学楼门厅 (-14,-55.6)；零碰撞体；材质入 `Dorm1FFloor` 共享缓存且 = `T_Terrazzo`；2F 走廊/203/水房楼板面 y=3.0 均在位 | `dc169e9` |
+
+### 十一-1、四条基线（HEAD `dc169e9` 实测原文）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+```
+
+```text
+已通过! - 失败:     0，通过:   529，已跳过:     0，总计:   529 - DormitoryNotesGodot.Tests.dll (net8.0)
+```
+
+```text
+SPIKE_PASS built=931 waypoints=5 walked=101.3m time=15.6s final_pos=(15.327993, 0.85084164, -77.06992) on_floor=True
+DORM2F_WALK start=(8.00,0.90,-80.80) end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=976
+```
+
+```text
+SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：P1a `964 → 976`（+12，1F 地板/覆盖/零碰撞/共享材质 + 2F 三处楼板复验），单测保持 529/529，审计保持 151/na=6/failures=0/groups 43/43；走点 `SPIKE 5/5`、`DORM2F_WALK 4/4`、`ROOM_WALK 2/2`、`WATER_WALK 2/2` 零退化。
+
+### 十一-2、实拍证据
+
+`godot --path . -- --p2g-shot`（窗口真实渲染 1920×1080，本机产物不入库）：
+
+- 门厅低头（主证据）：`C:\Users\user\TODO\reports\scene-geometry-batch\dorm1f-hall-floor.png`
+- 楼梯前室：`...\dorm1f-vestibule-floor.png`
+- 2F 走廊 / 203 / 水房：`...\dorm2f-corridor-floor.png`、`...\dorm2f-room203-floor.png`、`...\dorm2f-waterroom-floor.png`
+- 教学楼门厅：`...\teach1f-hall-floor.png`
+
+### 十一-3、跳过项与口径说明
+
+- **碰撞取舍**：源仓楼板 `hasCollider:true`，但 spike 的 1F 走位碰撞已由 `Ground` 承担；按用户口径「走位碰撞若已由地形承担，不要新增会与既有走点冲突的碰撞体」，本次不加碰撞，并用断言钉死「零碰撞体」。属有意偏差，走点四项零退化。
+- **教学楼**：不在用户点名清单，但与宿舍同属 `BuildingWithDoor` 只建壳的漏底位置，按「同类位置有就一并补」一并补。
+- **2F 材质**：2F 四块楼板沿用 spike 既有 `Solid("DormFloor", 9a948c)`；本轮只补 1F 漏底，未改 2F 材质，故 1F 水磨石与 2F 灰板存在色差，属既有口径。
+
+### 十一-4、剩余风险
+
+1. 1F 板顶 0.01 与站立面 0 有 1cm 高差；第一人称无碰撞时可接受，若未来给 1F 地板加碰撞需复核门洞/楼梯引坡台阶。
+2. 教学楼 1F 地板按整个内墙 footprint 满铺，后续若在室内加深色地面材质/踢脚，需要再对齐一次。
+3. `P2GeometryScreenshot` 新增 6 个低头机位，仅 `--p2g-shot` 门控；默认 GUI/headless 路径零影响。
