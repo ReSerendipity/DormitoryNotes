@@ -898,6 +898,10 @@ namespace DormitoryNotes.Audit
             // 判据仍是精确计数（10→21 为补件对齐，非放宽）。
             Check(CountMatching(_spike, "Lamp_", "_Head") == 21, "AUD-432",
                 $"路灯可见件 21 盏（源仓 5×2+4+4+3，实={CountMatching(_spike, "Lamp_", "_Head")}）");
+            // 源仓 Post Cylinder hasCollider:true：21 盏灯杆各一根细圆柱碰撞（r=0.125，贴杆不挡走道）。
+            int postBodies = CountCylinderBodies(_spike, "Lamp_", "_PostBody");
+            Check(postBodies == 21, "AUD-615",
+                $"路灯灯杆碰撞 21 根（源仓 Post hasCollider:true，实={postBodies}）");
 
             // 门卫室（源仓 PropBuilder.BuildGateHardware 直译 + 可进入门洞改造）
             MeshInstance3D? shell = FindNodeByName(_spike, "GuardRoom_Shell") as MeshInstance3D;
@@ -1437,6 +1441,22 @@ namespace DormitoryNotes.Audit
                 if (name.StartsWith(prefix) && name.EndsWith(suffix))
                     count++;
                 count += CountMatching(child, prefix, suffix);
+            }
+            return count;
+        }
+
+        /// <summary>按名筛选带 CylinderShape3D 的 StaticBody3D（灯杆细圆柱碰撞口径）。</summary>
+        private int CountCylinderBodies(Node root, string prefix, string suffix)
+        {
+            int count = 0;
+            foreach (Node child in root.GetChildren())
+            {
+                string name = child.Name.ToString();
+                if (name.StartsWith(prefix) && name.EndsWith(suffix)
+                    && child is StaticBody3D body
+                    && FindByType<CollisionShape3D>(body)?.Shape is CylinderShape3D)
+                    count++;
+                count += CountCylinderBodies(child, prefix, suffix);
             }
             return count;
         }

@@ -2688,6 +2688,19 @@ public partial class CampusSpike : Node3D
     {
         parent.AddChild(GeometryKit.Cylinder(name + "_Post", 4.2f, 0.25f, basePos + new Vector3(0, 2.1f, 0),
             GeometryKit.Textured("LampPost", SurfaceTextures.IronPaint, new Vector3(1, 3, 1))));
+        // 源仓 BuildStreetlight 的 Post Cylinder hasCollider:true（∅0.18×4m）；
+        // spike 同款细圆柱碰撞，半径 0.125 与杆几何同径，贴杆不挡走道。
+        var postBody = new StaticBody3D
+        {
+            Name = name + "_PostBody",
+            Position = basePos + new Vector3(0, 2.1f, 0),
+        };
+        postBody.AddChild(new CollisionShape3D
+        {
+            Name = "PostShape",
+            Shape = new CylinderShape3D { Height = 4.2f, Radius = 0.125f },
+        });
+        parent.AddChild(postBody);
         // 源仓灯头中心朝路心偏 0.6，按 2/3 缩到 0.4；发光色取源仓 LampGlow (1,0.93,0.75)
         Vector3 headOffset = new Vector3(faceSign * 0.4f, 0, 0);
         var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f),
