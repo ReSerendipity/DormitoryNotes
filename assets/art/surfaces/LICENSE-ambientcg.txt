@@ -1,0 +1,67 @@
+CC0 素材留痕（OSS-04 第一批）
+================================
+
+源站：ambientCG（https://ambientcg.com）
+许可：CC0 1.0 Universal（公有领域奉献）
+      https://docs.ambientcg.com/license/
+      可商用、可再分发、无需署名。
+
+资产：Tiles 038
+资产页：https://ambientcg.com/view?id=Tiles038
+入库文件：AC_Tiles038_Diffuse.jpg（2048×1024 漫反射/Color，905703 字节）
+用途：DormitoryNotes 水房瓷砖墙裙试点（M5 OSS-04 阶段 2）
+说明：本批只接 Diffuse；Normal/Roughness 等 PBR 通道留待后续批次。
+      文件取自 ambientCG 官方面板 2048 宽 surface-preview（Color）图，
+      完整 2K 下载包（Tiles038_2K-JPG.zip）当次 CDN 多次传输中断，未纳入。
+
+
+CC0 素材留痕（OSS-04 第二批）
+================================
+
+源站：ambientCG（https://ambientcg.com）
+许可：CC0 1.0 Universal（公有领域奉献）
+      https://docs.ambientcg.com/license/
+      可商用、可再分发、无需署名。
+
+资产：Asphalt 009
+资产页：https://ambientcg.com/view?id=Asphalt009
+入库文件：AC_Asphalt009_Diffuse.jpg（2048×2048 漫反射/Color，3107052 字节）
+来源包：https://ambientcg.com/get?file=Asphalt009_2K-JPG.zip
+        （包内 Asphalt009_2K-JPG_Color.jpg，仅取 Diffuse）
+用途：DormitoryNotes 操场跑道/主干道沥青面（M5 OSS-04 第二批）
+
+资产：Concrete 030
+资产页：https://ambientcg.com/view?id=Concrete030
+入库文件：AC_Concrete030_Diffuse.jpg（2048×2048 漫反射/Color，3535485 字节）
+来源包：https://ambientcg.com/get?file=Concrete030_2K-JPG.zip
+        （包内 Concrete030_2K-JPG_Color.jpg，仅取 Diffuse）
+用途：DormitoryNotes 步道/支路水泥面（M5 OSS-04 第二批）
+
+说明：本批只接 Diffuse；Normal/Roughness 等 PBR 通道留待后续批次。
+
+
+CC0 素材留痕（M5·MAT-03 第三批）
+================================
+
+源站：ambientCG（https://ambientcg.com）
+许可：CC0 1.0 Universal（公有领域奉献）
+      https://docs.ambientcg.com/license/
+      可商用、可再分发、无需署名。
+
+资产：Bark 004
+资产页：https://ambientcg.com/view?id=Bark004
+入库文件：AC_Bark004_Diffuse.jpg（2048×2048 漫反射/Color，5686988 字节）
+来源包：https://ambientcg.com/get?file=Bark004_2K-JPG.zip
+        （包内 Bark004_2K-JPG_Color.jpg，仅取 Diffuse）
+用途：DormitoryNotes 树干薄壳贴图（M5 MAT-03，圆柱归一化 UV 的降级方案）
+
+资产：Painted Metal 003
+资产页：https://ambientcg.com/view?id=PaintedMetal003
+入库文件：AC_PaintedMetal003_Diffuse.jpg（2048×2048 漫反射/Color，5385729 字节）
+来源包：https://ambientcg.com/get?file=PaintedMetal003_2K-JPG.zip
+        （包内 PaintedMetal003_2K-JPG_Color.jpg，仅取 Diffuse）
+用途：DormitoryNotes 路灯杆壳/横臂/灯头与长椅铸铁架（M5 MAT-03）
+
+说明：本批只接 Diffuse；Normal/Roughness 等 PBR 通道留待后续批次。
+      ambientCG 直链模板本批对 Bark004/PaintedMetal003 返回 404，
+      按工单备选走官方 2K-JPG zip 包取 Color。

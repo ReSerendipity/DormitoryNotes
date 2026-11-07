@@ -273,15 +273,28 @@ public partial class CampusSpike : Node3D
         // 主路北端收在湖岸前 1m（源仓 CampusBuilder.cs:99-100 终点 z=7、水面南缘 8）：
         // spike 湖心 z=-102、水面 r=14 → 南缘 -88，路端收到 -87（长度 104→89）。
         Slab(campus, "MainRoad", new Vector3(6, 0.06f, 89), new Vector3(0, 0.03f, -42.5f),
-            GeometryKit.Textured("MainRoad", SurfaceTextures.Asphalt, new Vector3(2, 29, 1)));
+            GeometryKit.TexturedAsset("MainRoad", Cc0SurfaceTextures.Asphalt009,
+                new Vector3(6f / 3f, 89f / 3f, 1f), new Color(0.98f, 0.98f, 1f)));
 
-        // 南门（门柱×2 + 横梁）
+        // D16：主干道按源仓改用 CC0 Asphalt009。源仓 4 个停车场（-22,-44 / -52,-14 /
+        // 22,-44 / 52,-14）在 spike 未建几何；保留西侧最近一处（源 -52,-14 线性映射到
+        // -34.7,-58.8）的 10×7m 停车坪，承载程序化 T_Asphalt，保证 AUD-401 的 11 张贴图
+        // 仍全部有真实 Mesh 使用（不是空挂材质）。
+        Slab(campus, "ParkingPad", new Vector3(10, 0.06f, 7), new Vector3(-34.7f, 0.03f, -58.8f),
+            GeometryKit.Textured("ParkingAsphalt", SurfaceTextures.Asphalt,
+                new Vector3(10f / 3f, 7f / 3f, 1f)));
+
+        // 南门（门柱×2 + 横梁）——D16：源仓 Concrete030 用于步道/支路 Box（4m×4m）；
+        // spike 无独立步道 Box，按同属水泥构件的南门柱/横梁就近挂接，平铺口径保持 4m。
+        StandardMaterial3D gateConcrete = GeometryKit.TexturedAsset("GateConcrete",
+            Cc0SurfaceTextures.Concrete030, new Vector3(2.7f, 0.8f, 0.2f),
+            new Color(0.96f, 0.97f, 1f));
         Pillar(campus, "SouthGate_PostL", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(-5, 1.6f, 0),
-            GeometryKit.Solid("GateConcrete", new Color("9a9a94")));
+            gateConcrete);
         Pillar(campus, "SouthGate_PostR", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(5, 1.6f, 0),
-            GeometryKit.Solid("GateConcrete", new Color("9a9a94")));
+            gateConcrete);
         Slab(campus, "SouthGate_Beam", new Vector3(10.8f, 0.6f, 0.8f), new Vector3(0, 3.5f, 0),
-            GeometryKit.Solid("GateConcrete", new Color("9a9a94")));
+            gateConcrete);
 
         // 教学楼（西）+ 食堂（东）+ 宿舍楼（东北）
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
@@ -370,6 +383,9 @@ public partial class CampusSpike : Node3D
         BuildGatehouse(campus);
         BuildTeachingPath(campus);
         BuildLake(campus);
+        // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
+        // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
+        BuildLegacyBarkTree(campus);
     }
 
     // ──────────────────────────────────────────────
@@ -1870,7 +1886,10 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D water = GeometryKit.Textured("LakeWater", SurfaceTextures.Water,
             new Vector3(7, 7, 1), new Color(0.95f, 0.98f, 1f));
         StandardMaterial3D rock = GeometryKit.Solid("LakeRock", new Color(0.32f, 0.32f, 0.34f));
-        StandardMaterial3D wet = GeometryKit.Solid("ShoreWet", new Color("9a938a"));
+        StandardMaterial3D wet = GeometryKit.TexturedAsset("ShoreWet",
+            Cc0SurfaceTextures.BrownMud03,
+            new Vector3(5.6f / 2f, 0.22f / 0.35f, 0.03f / 2f),
+            new Color(0.9f, 0.91f, 0.93f));
         StandardMaterial3D reed = GeometryKit.Solid("ReedGreen", new Color(0.3f, 0.36f, 0.22f));
         StandardMaterial3D stair = GeometryKit.Solid("LakeStair", new Color(0.48f, 0.48f, 0.45f));
 
@@ -1983,6 +2002,39 @@ public partial class CampusSpike : Node3D
             Scale = scale,
             MaterialOverride = mat,
         };
+    }
+
+    /// <summary>
+    /// D16：源仓 PropBuilder.BuildTree（旧版，M5 后作为回滚路径保留）的单棵直译。
+    /// 坐标取源仓位置表第 5 项 (-35,0,3)；树干圆柱 0.3×2.2 带碰撞，外覆 0.34×0.34×2.2
+    /// 薄 Box 壳承载 Bark004（圆柱归一化 UV 不能走米制贴图，源仓同款壳方案），
+    /// 四层压扁叶冠用源仓同尺寸/同侧冠参数。纯装饰，不新增交互。
+    /// </summary>
+    private void BuildLegacyBarkTree(Node3D campus)
+    {
+        var tree = new Node3D { Name = "Tree_Legacy_Bark004", Position = new Vector3(-35f, 0, 3f) };
+        campus.AddChild(tree);
+
+        var trunkMat = GeometryKit.Solid("TreeTrunk", new Color(0.32f, 0.24f, 0.17f));
+        // 源仓 TexturedFromAsset metresAcross=1.5；Godot Box 用归一化 UV，按 0.34×2.2 壳换算。
+        var barkMat = GeometryKit.TexturedAsset("TreeBark", Cc0SurfaceTextures.Bark004,
+            new Vector3(0.34f / 1.5f, 2.2f / 1.5f, 0.34f / 1.5f),
+            new Color(0.96f, 0.95f, 0.93f));
+        var leafMat = GeometryKit.Solid("TreeLeafDark", new Color(0.16f, 0.215f, 0.15f));
+
+        tree.AddChild(GeometryKit.Cylinder("Trunk", 2.2f, 0.3f, new Vector3(0, 1.1f, 0), trunkMat));
+        tree.AddChild(GeometryKit.StaticBox("TrunkBody", new Vector3(0.3f, 2.2f, 0.3f),
+            new Vector3(0, 1.1f, 0)));
+        tree.AddChild(GeometryKit.Box("TrunkBark", new Vector3(0.34f, 2.2f, 0.34f),
+            new Vector3(0, 1.1f, 0), barkMat));
+        tree.AddChild(GeometryKit.Sphere("Leaf_Low", new Vector3(2.4f, 1.55f, 2.4f),
+            new Vector3(0, 2.5f, 0), leafMat));
+        tree.AddChild(GeometryKit.Sphere("Leaf_Mid", new Vector3(1.8f, 1.2f, 1.8f),
+            new Vector3(0.3f, 3.4f, -0.2f), leafMat));
+        tree.AddChild(GeometryKit.Sphere("Leaf_Top", new Vector3(1.3f, 0.9f, 1.3f),
+            new Vector3(-0.2f, 4.1f, 0.2f), leafMat));
+        tree.AddChild(GeometryKit.Sphere("Leaf_Side", new Vector3(1.2f, 0.85f, 1.2f),
+            new Vector3(-1.1f, 3.0f, -0.7f), leafMat));
     }
 
     /// <summary>
@@ -2561,7 +2613,10 @@ public partial class CampusSpike : Node3D
     private void BuildDormWaterRoom(Node3D interior)
     {
         var wallMat = GeometryKit.Textured("DormWall2F", SurfaceTextures.Plaster, new Vector3(2, 2, 1));
-        var tileMat = GeometryKit.Solid("WashTile", new Color("e0e0dc"));
+        // D16：源仓水房墙裙＝ambientCG Tiles038（2048×1024，2m×1m 一铺，横纵分开换算）。
+        // 五个 Box 墙裙共用同一共享材质；Uv1Scale 按背墙 5.1×1.5 的代表尺寸取 2.55×1.5。
+        var tileMat = GeometryKit.TexturedAsset("WashTile", Cc0SurfaceTextures.Tiles038,
+            new Vector3(2.55f, 1.5f, 1f), Colors.White);
         var ceramicMat = GeometryKit.Solid("WashCeramic", new Color("f2f2ee"));
         var steelMat = GeometryKit.Solid("WashSteel", new Color("9aa0a6"));
         var tubMat = GeometryKit.Solid("LaundryTubMat", new Color("8f9aa3"));
@@ -2762,10 +2817,11 @@ public partial class CampusSpike : Node3D
         Vector3 headOffset = new Vector3(faceSign * 0.4f, 0, 0);
         var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f),
             basePos + new Vector3(0, 4.35f, 0) + headOffset,
-            // 源仓灯头底材 PaintedMetal（基色 0.92/0.93/0.95），暖光由独立 Glow 盒承载；
-            // 终版复验 #3：底色与自发光色分离，白昼熄灯后不再露出米黄底（不引贴图资源）。
-            GeometryKit.GlowWithBase("LampGlow", new Color(0.92f, 0.93f, 0.95f),
-                new Color("ffedbf"), 2.0f));
+            // D16：源仓灯头/杆壳/横臂为 PaintedMetal003（2m×2m 一铺）；spike 灯头 Box
+            // 0.5×0.3×0.5 承载贴图，暖光仍由独立 Emission 表达（底色/自发光分离不变）。
+            GeometryKit.TexturedGlow("LampGlow", Cc0SurfaceTextures.PaintedMetal003,
+                new Color(0.92f, 0.93f, 0.95f), new Color("ffedbf"),
+                new Vector3(0.25f, 0.15f, 0.25f), 2.0f));
         parent.AddChild(head);
 
         // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）

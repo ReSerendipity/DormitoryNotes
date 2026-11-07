@@ -1,0 +1,39 @@
+# CC0 磁盘贴图来源与使用边界（D16）
+
+本目录 `assets/art/surfaces/` 的 6 张 JPG 不是外部下载，而是**从自家 Unity 源仓
+`C:\Users\user\TODO\Unity\DormitoryNotes\Assets\Art\Textures\Surfaces\` 原样复制**。
+复制时逐文件核对「字节数 + SHA256」一致（见下表）；Godot 侧由 `--import` 生成
+`.import` 配置，运行期 `GD.Load` 只读导入结果，不落盘、不改源仓。
+
+## 为什么这是一次有边界的破例
+
+项目纪律是「不引外部美术/音频资源」。D16 放行的是**自家源仓里已经合法入库的 CC0
+资产**，不是允许以后随便从网上找图：
+
+- 允许：从 `C:\Users\user\TODO\Unity`（只读参考源）复制已存在的 CC0 文件，保留许可留痕。
+- 不允许：下载新图、从第三方站点/素材包引入未入库文件、修改源仓原图。
+- 新资产仍需单独拍板；本文件只覆盖下列 6 张，AUD-402 的哈希清单是硬边界。
+
+## 清单
+
+| 文件 | 字节 | SHA256 | 资产页 | 许可 | 挂接材质 / 口径 |
+| --- | ---: | --- | --- | --- | --- |
+| `AC_Asphalt009_Diffuse.jpg` | 3,107,052 | `BC0CAB5FD263059DACB7A435D98B400CF3FF53250EE42EDE3A8837F68181EECC` | https://ambientcg.com/view?id=Asphalt009 | CC0 1.0 | `MainRoad` 主干道，3m×3m 一铺（源仓 AsphaltRoad 同口径）；程序化 `T_Asphalt` 保留在 `ParkingPad` 停车坪，保 AUD-401 11/11 |
+| `AC_Concrete030_Diffuse.jpg` | 3,535,485 | `DBD2447513AED53BC2DD3335274312EE5B545066DD1C7320AE3526A86FC806A1` | https://ambientcg.com/view?id=Concrete030 | CC0 1.0 | `GateConcrete` 南门柱/横梁，4m×4m 一铺。源仓用于步道/支路 Box；spike 无独立步道 Box，就近挂同属水泥构件的门架（推导，见下） |
+| `AC_Tiles038_Diffuse.jpg` | 905,703 | `E7FB75BE6B72586B31EFF330D80A7F4E0EB312A324606EC633A2E83BD3C44091` | https://ambientcg.com/view?id=Tiles038 | CC0 1.0 | `WashTile` 2F 水房墙裙，2m×1m 一铺（源仓同口径；5 个 Box 共用共享材质，Uv1Scale 按背墙代表尺寸） |
+| `AC_Bark004_Diffuse.jpg` | 5,686,988 | `0F58EE777450FD5A709FA2CD1046E8A224C6EFD60E221507F2E61D0AA1E3C682` | https://ambientcg.com/view?id=Bark004 | CC0 1.0 | `TreeBark` 树干薄壳，1.5m×1.5m 一铺；落一棵源仓旧版 `BuildTree` 位置表第 5 项 (-35,0,3) 的直译树 |
+| `AC_brown_mud_03_Diffuse.jpg` | 2,133,326 | `57A87DAE26769677578AB53B8829FE9B1E4DFEC1AE1726F2942CE99FC73F400B` | https://polyhaven.com/a/brown_mud_03 | CC0 | `ShoreWet` 湖岸湿痕带，2m×0.35m 一铺（源仓同口径） |
+| `AC_PaintedMetal003_Diffuse.jpg` | 5,385,729 | `3348B8B6DBEAF53E386BCE4B7368DFA94DE9F528D62A6FBD4854A8C302C7973D` | https://ambientcg.com/view?id=PaintedMetal003 | CC0 1.0 | `LampGlow` 灯头 Box，2m×2m 一铺；暖光由独立 Emission 表达，白昼熄灯后露出金属底材 |
+
+许可全文与来源包链接见同目录 `LICENSE-ambientcg.txt`、`LICENSE-polyhaven.txt`。
+6 张图均只接 Diffuse/Color 通道；Normal/Roughness 等 PBR 通道未引入。
+
+## 材质共享与审计
+
+- 6 张图统一走 `GeometryKit.TexturedAsset` / `TexturedGlow`，进入同一 `SolidCache`；
+  不逐实例克隆材质，AUD-541 应合批判据保持零违规。
+- AUD-402 判据（非“文件存在”）：①文件在盘 ②字节数 ③SHA256 ④导入后像素尺寸
+  ⑤共享材质 `AlbedoTexture` 指向该资源 ⑥该材质至少被一个 `MeshInstance3D` 使用。
+  任一不满足即 FAIL；期望值硬编码在 `src/Cc0SurfaceTextures.cs`。
+- AUD-401 保持 11 张程序化贴图全部生成且被真实 Mesh 使用；`T_Asphalt` 的保留挂载点
+  是源仓既有停车场之一（`ParkingPad`），不是空挂材质。
