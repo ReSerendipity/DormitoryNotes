@@ -2810,6 +2810,11 @@ public partial class P1aSelfTest : Node
             "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
         Check(lampGlowMat.EmissionEnabled,
             "P1f 深夜路灯：灯头 Emission 开启（与白昼关闭成对）");
+        Check(!((StandardMaterial3D)GetNode<MeshInstance3D>("../Campus/Lamp_06_Head")
+                    .MaterialOverride!).EmissionEnabled
+              && !((StandardMaterial3D)GetNode<MeshInstance3D>("../Campus/Lamp_17_Head")
+                    .MaterialOverride!).EmissionEnabled,
+            "P5 坏灯：深夜仍不发光（LightOff 精确名不被收集，源仓 broken 态同口径）");
         Check(fogParticles.Visible,
             "P1f 深夜贴地雾贴片恢复可见（与白昼隐藏成对）");
         Check(!wGlowTeach.Visible && wGlowDorm.Visible,
@@ -2849,13 +2854,31 @@ public partial class P1aSelfTest : Node
             (20, -14f - 2.5f, -44.5f + 2f),
         };
         int lampHeadCount = 0;
+        int litLampHeadCount = 0;
         foreach (Node child in GetNode<Node3D>("../Campus").GetChildren())
         {
             string n = child.Name.ToString();
-            if (n.StartsWith("Lamp_") && n.EndsWith("_Head")) lampHeadCount++;
+            if (!n.StartsWith("Lamp_") || !n.EndsWith("_Head"))
+                continue;
+            lampHeadCount++;
+            if (child.GetNodeOrNull<OmniLight3D>("Light") != null)
+                litLampHeadCount++;
         }
         Check(lampHeadCount == 21,
             "P5 路灯可见件：全表 21 处灯头（10 主干道+4 环湖+4 操场/停车场+3 宿舍/教学楼前）");
+        // P5 坏灯态：源仓手挑 2 盏坏灯（主干道西段 i=3、停车场侧 (52,-14)）——发光片换死灰、
+        // 灯子物体改名 LightOff（精确名收集不到，夜里真不亮）；19 盏正常灯有点光。
+        MeshInstance3D? deadLamp6 = GetNodeOrNull<MeshInstance3D>("../Campus/Lamp_06_Head");
+        MeshInstance3D? deadLamp17 = GetNodeOrNull<MeshInstance3D>("../Campus/Lamp_17_Head");
+        StandardMaterial3D? deadLampMat = deadLamp6?.MaterialOverride as StandardMaterial3D;
+        Check(litLampHeadCount == 19 && deadLamp6 != null && deadLamp17 != null
+              && deadLamp6.GetNodeOrNull<OmniLight3D>("Light") == null
+              && deadLamp17.GetNodeOrNull<OmniLight3D>("Light") == null
+              && deadLamp6.GetNodeOrNull<OmniLight3D>("LightOff") != null
+              && deadLamp17.GetNodeOrNull<OmniLight3D>("LightOff") != null
+              && deadLampMat != null && !deadLampMat.EmissionEnabled
+              && GeometryKit.IsSharedMaterial(deadLampMat),
+            $"P5 坏灯：19 盏有点光/2 盏只挂 LightOff（Lamp_06/Lamp_17）+灯头无自发光（实={litLampHeadCount}/19）");
         foreach (var (index, x, z) in extraLamps)
         {
             MeshInstance3D? post = GetNodeOrNull<MeshInstance3D>($"../Campus/Lamp_{index:00}_Post");

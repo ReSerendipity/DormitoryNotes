@@ -237,7 +237,10 @@ namespace DormitoryNotes.World
             {
                 if (child is Node n)
                 {
-                    if (n is Light3D light && n.Name.ToString().Contains(childLightName))
+                    // 源仓用 transform.Find("Light") 的**精确子物体名**匹配：
+                    // 坏灯子物体名 "LightOff" 因此不会被收集、夜里真不亮。
+                    // Godot 侧同步为精确名（此前 Contains 会把 LightOff 也当路灯收进来）。
+                    if (n is Light3D light && n.Name.ToString() == childLightName)
                         found.Add(light);
                     else
                         CollectChildLights(n, childLightName, found);

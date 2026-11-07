@@ -321,7 +321,10 @@ public partial class CampusSpike : Node3D
         {
             float westZ = -((-46f + 11f * i) - srcGateZ) * zScale;
             float eastZ = -((-40.5f + 11f * i) - srcGateZ) * zScale;
-            Lamp(campus, $"Lamp_{(i * 2):00}", new Vector3(-6.5f * xScale, 0, westZ), 1f);
+            // 源仓 BuildStreetlight 手挑 2 盏坏灯（西段 i=3 + 停车场侧）：坏灯只灭灯子物体、
+            // 发光片换死灰，杆/灯头/横臂几何与碰撞照旧（P5 补齐坏灯态，判据见 AUD-616）。
+            Lamp(campus, $"Lamp_{(i * 2):00}", new Vector3(-6.5f * xScale, 0, westZ), 1f,
+                broken: i == 3);
             Lamp(campus, $"Lamp_{(i * 2 + 1):00}", new Vector3(6.5f * xScale, 0, eastZ), -1f);
         }
 
@@ -332,7 +335,8 @@ public partial class CampusSpike : Node3D
         //    （(16,-70)、r=9，BuildPlazaTerrazzo 已登记的替位），同比例 9/21；
         //    源仓 +z=北 / spike -z=北，故 z 相对量取反。源仓坐标按 (x,z) 写在调用旁。
         // ② 操场/停车场 4：沿用主干道同一线性映射（x 6/9、z 以校门 -55→0 拉伸 89/62），
-        //    落点均为建筑外空地（已避开教学楼/食堂/宿舍footprint）。
+        //    落点均为建筑外空地（已避开教学楼/食堂/宿舍footprint）；停车场侧 (52,-14)
+        //    为源仓第二盏坏灯（`Lamp_17`），按源仓 broken 态落位。
         // ③ 宿舍/教学楼前 3：按源仓相对门位偏移直落——宿舍门源仓 (2,43) ↔ spike (16,-78.5)、
         //    课代表位源仓 (-28.5,24) ↔ spike (-14,-44.5)；偏移 (-10,-2)/(+10,-2)/(-2.5,-2)
         //    落 spike 南向局部系（源仓南=spike +z）。
@@ -346,7 +350,8 @@ public partial class CampusSpike : Node3D
         Lamp(campus, "Lamp_14", new Vector3(-22f * xScale, 0, -(-44f - srcGateZ) * zScale), 1f);
         Lamp(campus, "Lamp_15", new Vector3(-52f * xScale, 0, -(-14f - srcGateZ) * zScale), 1f);
         Lamp(campus, "Lamp_16", new Vector3(22f * xScale, 0, -(-44f - srcGateZ) * zScale), -1f);
-        Lamp(campus, "Lamp_17", new Vector3(52f * xScale, 0, -(-14f - srcGateZ) * zScale), -1f);
+        Lamp(campus, "Lamp_17", new Vector3(52f * xScale, 0, -(-14f - srcGateZ) * zScale), -1f,
+            broken: true);
         // 宿舍前 ×2（源 (-8,41)/(12,41)，宿舍门 (2,43)）
         Lamp(campus, "Lamp_18", new Vector3(16 - 10f, 0, -78.5f + 2f), 1f);
         Lamp(campus, "Lamp_19", new Vector3(16 + 10f, 0, -78.5f + 2f), -1f);
@@ -2796,7 +2801,8 @@ public partial class CampusSpike : Node3D
     /// 点光 range=9、色 (1,0.88,0.68)、无阴影（Unity 点光默认 shadowType=None）；
     /// 白天 Intensity=0，夜间由 DayNightLighting 按距离分层写回（峰值 1.2，源仓同值）。
     /// </summary>
-    private void Lamp(Node3D parent, string name, Vector3 basePos, float faceSign)
+    private void Lamp(Node3D parent, string name, Vector3 basePos, float faceSign,
+        bool broken = false)
     {
         parent.AddChild(GeometryKit.Cylinder(name + "_Post", 4.2f, 0.25f, basePos + new Vector3(0, 2.1f, 0),
             GeometryKit.Textured("LampPost", SurfaceTextures.IronPaint, new Vector3(1, 3, 1))));
@@ -2819,15 +2825,23 @@ public partial class CampusSpike : Node3D
             basePos + new Vector3(0, 4.35f, 0) + headOffset,
             // D16：源仓灯头/杆壳/横臂为 PaintedMetal003（2m×2m 一铺）；spike 灯头 Box
             // 0.5×0.3×0.5 承载贴图，暖光仍由独立 Emission 表达（底色/自发光分离不变）。
-            GeometryKit.TexturedGlow("LampGlow", Cc0SurfaceTextures.PaintedMetal003,
-                new Color(0.92f, 0.93f, 0.95f), new Color("ffedbf"),
-                new Vector3(0.25f, 0.15f, 0.25f), 2.0f));
+            // 坏灯（源仓 broken）不发光：灯头仍是 PaintedMetal 底材，但无 Emission——源仓把
+            // 发光片换死灰、灯子物体改名 LightOff；spike 合并灯头/发光片，以「有底材无自发光」
+            // 表达同一语义（共享缓存，AUD-541 不破）。
+            broken
+                ? GeometryKit.TexturedAsset("LampHeadDead", Cc0SurfaceTextures.PaintedMetal003,
+                    new Vector3(0.25f, 0.15f, 0.25f), new Color(0.92f, 0.93f, 0.95f))
+                : GeometryKit.TexturedGlow("LampGlow", Cc0SurfaceTextures.PaintedMetal003,
+                    new Color(0.92f, 0.93f, 0.95f), new Color("ffedbf"),
+                    new Vector3(0.25f, 0.15f, 0.25f), 2.0f));
         parent.AddChild(head);
 
-        // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）
+        // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）。
+        // 坏灯按源仓改名 "LightOff"：Unity 侧 transform.Find("Light") 精确名找不到它，
+        // 夜里真不亮；Godot 收集同步改为精确名匹配（见 DayNightLighting.CollectChildLights）。
         var light = new OmniLight3D
         {
-            Name = "Light",
+            Name = broken ? "LightOff" : "Light",
             Position = new Vector3(faceSign * 0.3667f, -0.15f, 0), // 1.15×2/3 − 灯头 0.4 = 0.367
             LightColor = new Color("ffe0ad"), // 源仓 light.color (1,0.88,0.68)
             OmniRange = 9f,                    // 源仓 light.range
