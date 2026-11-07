@@ -119,6 +119,30 @@ public static class GeometryKit
         return mat;
     }
 
+    /// <summary>
+    /// 发光材质（底色与自发光色分离）：白昼灭 Emission 时露出中性底材，夜间恢复暖光。
+    /// 终版复验 #3：源仓 BuildStreetlight 灯头是 PaintedMetal（基色 0.92/0.93/0.95），
+    /// 独立 Glow 盒承载暖光；spike 无该贴图资源，以同基色中性底 + 暖 Emission 合并近似。
+    /// </summary>
+    public static StandardMaterial3D GlowWithBase(string name, Color baseColor, Color glowColor,
+        float energy = 1.0f)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = baseColor,
+            EmissionEnabled = true,
+            Emission = glowColor,
+            EmissionEnergyMultiplier = energy,
+        };
+        SolidCache[name] = mat;
+        return mat;
+    }
+
     /// <summary>纯色盒基元（对应 GeometryKit.Box）。size=全尺寸（米制）。</summary>
     public static MeshInstance3D Box(string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
     {
