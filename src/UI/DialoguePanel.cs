@@ -24,6 +24,13 @@ namespace DormitoryNotes.UI
         private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[4];
         private Button? _farewellButton;
 
+        /// <summary>
+        /// 对话期间光标是否已解除捕获（与 PausePanel.CursorReleased 同语义位）：
+        /// 面板含鼠标按钮，捕获态下指针事件落在窗口中心，第一次点击必然落空。
+        /// headless 的 DisplayServer 忽略 MouseMode 赋值，断言语义位而非读回。
+        /// </summary>
+        public bool CursorReleased { get; private set; }
+
         public override void _Ready()
         {
             if (_panelRoot != null)
@@ -70,6 +77,11 @@ namespace DormitoryNotes.UI
         {
             if (_panelRoot != null)
                 _panelRoot.Visible = true;
+
+            // 对话面板带「告辞」鼠标按钮：与 PausePanel 同口径解除捕获，
+            // 否则捕获态下第一次点击落在窗口中心、按钮不触发（需再点一次）。
+            CursorReleased = true;
+            Input.MouseMode = Input.MouseModeEnum.Visible;
 
             if (_speakerText != null)
                 _speakerText.Text = e.NpcName;
@@ -121,6 +133,10 @@ namespace DormitoryNotes.UI
         {
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+
+            // 收尾统一回到 Playing（EndDialogue 固定出口），恢复第一人称捕获。
+            CursorReleased = false;
+            Input.MouseMode = Input.MouseModeEnum.Captured;
 
             ClearChoices();
         }
