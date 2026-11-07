@@ -28,8 +28,8 @@
   → P2 内容管线 + 场景接线 → P4 测试移植/阻塞补齐（先于 P3 落地）→ P3 审计链 42/42 组。
 - 宿舍 2F 室内五阶段：楼体与通行 → 203 房/床位 → 水房/盥洗台 → 走廊语义区/走廊灯 → AUD-501 文案修正。
 - P5 视觉批：雾、主干道路灯 10 盏、其余 11 盏可见件、水面、建筑内部置景、南端边界收边（六项均已单条提交并推送）。
-- 当前读数（定点复验后 HEAD `8c90ca7`）：Rebuild 0 警 0 错、`dotnet test` 529/529、headless
-  `SPIKE_PASS built=929 waypoints=5/5 walked=101.3m` + `DORM2F_WALK 4/4` + `P1A_PASS checks=964`、
+- 当前读数（定点复验后 HEAD `dc169e9`）：Rebuild 0 警 0 错、`dotnet test` 529/529、headless
+  `SPIKE_PASS built=931 waypoints=5/5 walked=101.3m` + `DORM2F_WALK 4/4` + `P1A_PASS checks=976`、
   `--audit checks=151 na=6 failures=0 groups=43/43`。
 - 逐项收口读数与 6 条 NA 归属见 [交付前验收报告](reports/acceptance-2026-11-07.md)。
 
@@ -101,8 +101,8 @@ godot --path .
 
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
   `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
-- 基线（定点复验后 HEAD `8c90ca7`）：Rebuild 0 警 0 错；`dotnet test` 529/529；headless
-  `SPIKE_PASS built=929 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=964`；
+- 基线（定点复验后 HEAD `dc169e9`）：Rebuild 0 警 0 错；`dotnet test` 529/529；headless
+  `SPIKE_PASS built=931 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=976`；
   `--audit checks=151 na=6 failures=0 groups=43/43`。
 - P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、其余 11 盏可见件（`33fdce9`）、
   水面 UV 漂移 + tint（`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。
