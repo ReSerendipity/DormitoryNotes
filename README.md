@@ -127,6 +127,40 @@ godot --headless --path . --export-release "Windows Desktop" "builds/windows/Dor
 
 验收口径：双击 exe 应起窗口并进主菜单；新开局后至少能移动一步。若 exe 缺失 data 目录会启动失败，属正常 .NET 导出结构。
 
+### 轻量分发：PCK + 本机编辑器（D20，2026-11-08，无需导出模板）
+
+`--export-pack` 不需要平台导出模板，只产出资源包；再用本机已有的 Godot 4.7.2 .NET 编辑器以
+`--main-pack` 加载即可运行。适合「本机已有编辑器、只想双击开玩」的场景。
+
+```powershell
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+godot --headless --path . --export-pack "Windows Desktop" "builds/windows/DormitoryNotes.pck"
+```
+
+.NET 项目单独 pck 会因找不到程序集而启动失败；实测需把本机编译产物按下列结构放在 pck 旁（`builds/` 已被忽略）：
+
+```text
+builds/windows/
+  DormitoryNotes.pck                 # 33,854,876 字节 ≈ 32.3MB
+  .godot/mono/temp/bin/Debug/        # 复制自仓库同名目录，8,134,792 字节 ≈ 7.8MB
+    DormitoryNotesGodot.dll
+    DormitoryNotesGodot.deps.json
+    DormitoryNotesGodot.runtimeconfig.json
+    GodotSharp.dll
+    GodotSharpEditor.dll
+    DormitoryNotesGodot.pdb
+  启动游戏.bat                        # 双击入口，约 1KB
+```
+
+`启动游戏.bat` 以相对路径找本机编辑器，缺省回落到本机安装路径；可用 `GODOT_EXE` 覆盖。产物合计约 40MB，
+相比 1.12GB 的导出模板包小得多。已实测：主菜单（新开局/继续/读档/设置/退出）→ 新开局 → 按 W 走动，
+时间由 05:33 推进到 06:25。
+
+局限：**目标机器必须已装同版本 Godot 4.7.2 .NET 编辑器**（当前窗口标题带 `(DEBUG)`，不是独立发行版）；
+要真正做到「换机器双击即玩」，仍需安装与编辑器同版本的导出模板后走上一节的 `--export-release`。
+
+
 
 ### 交付前验收（2026-11-07）
 
