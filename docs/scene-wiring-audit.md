@@ -68,8 +68,9 @@ SCENE_AUDIT_PASS checks=<pass> na=<na> failures=<fail> groups=<已落地>/42 uni
   Audio / Props / Streetlights / StaticBatching / AssetImport / UtilityPoles /
   BakedChineseFont / PostFx / FogParticles / OutsideRing / PlazaTerrazzo / Lake
 
-当前基线：`checks=150 na=6 failures=0 groups=43/43`（2026-11-06 阶段 8 AUD-401 拆分转真；
-此前 149/6（阶段 7 AUD-541 判据改写）、148/7（阶段 6 AUD-582 文案修正）、
+当前基线：`checks=157 na=2 failures=0 groups=43/43`（2026-11-08 AUD-616 路灯坏灯态 +1；
+此前 156/2（AUD-551/AUD-552 转真，见验收报告 §十六）、150/6（2026-11-06 阶段 8 AUD-401 拆分转真）、
+149/6（阶段 7 AUD-541 判据改写）、148/7（阶段 6 AUD-582 文案修正）、
 148/7（宿舍 2F 室内批·阶段 3 修正（八条定案落地））、
 142/7（阶段 5 AUD-501 文案修正）、142/7（阶段 4 走廊语义区与走廊灯）、135/8（阶段 3 水房与盥洗台）、
 130/9（阶段 2 203 房与床位）、120/11（阶段 1 楼体与通行）、115/11（室外道具组）、109/11（食堂窗口）、

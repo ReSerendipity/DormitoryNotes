@@ -954,6 +954,35 @@ namespace DormitoryNotes.Audit
             Check(postBodies == 21, "AUD-615",
                 $"路灯灯杆碰撞 21 根（源仓 Post hasCollider:true，实={postBodies}）");
 
+            // P5 坏灯态（源仓 PropBuilder.BuildStreetlights 手挑 2 盏坏灯：主干道西段 i=3、
+            // 停车场侧 (52,-14)）。源仓 broken＝发光片换死灰（无 Emission）+ 灯子物体改名
+            // LightOff（transform.Find("Light") 精确名找不到 → 夜里真不亮）；杆/灯头/碰撞守恒。
+            // 判据精确到盏：19 盏有 "Light" 点光、2 盏只有 "LightOff" 且灯头材质无自发光；
+            // 任何一盏漏复刻、坏灯又亮、或坏灯材质被切成发光，都会 FAIL。
+            int litLampHeads = 0;
+            int deadLampHeads = 0;
+            string deadNames = string.Empty;
+            var lampHeads = new List<MeshInstance3D>();
+            CollectLampHeads(_spike, lampHeads);
+            foreach (MeshInstance3D head in lampHeads)
+            {
+                bool hasLit = head.GetNodeOrNull<OmniLight3D>("Light") != null;
+                bool hasOff = head.GetNodeOrNull<OmniLight3D>("LightOff") != null;
+                bool deadMat = head.MaterialOverride is StandardMaterial3D mat
+                               && !mat.EmissionEnabled && GeometryKit.IsSharedMaterial(mat);
+                if (hasLit && !hasOff)
+                    litLampHeads++;
+                else if (!hasLit && hasOff && deadMat)
+                {
+                    deadLampHeads++;
+                    deadNames += (deadNames.Length == 0 ? string.Empty : ",") + head.Name;
+                }
+            }
+            Check(litLampHeads == 19 && deadLampHeads == 2
+                  && deadNames == "Lamp_06_Head,Lamp_17_Head", "AUD-616",
+                  $"路灯坏灯态 19 亮/2 坏（源仓 broken：Lamp_06/Lamp_17 只挂 LightOff 且灯头无发光；"
+                  + $"实={litLampHeads}/{deadLampHeads} 坏灯={deadNames}）");
+
             // 门卫室（源仓 PropBuilder.BuildGateHardware 直译 + 可进入门洞改造）
             MeshInstance3D? shell = FindNodeByName(_spike, "GuardRoom_Shell") as MeshInstance3D;
             StaticBody3D? shellBody = FindNodeByName(_spike, "GuardRoom_Collider") as StaticBody3D;
@@ -1805,6 +1834,19 @@ namespace DormitoryNotes.Audit
                 count += CountMatching(child, prefix, suffix);
             }
             return count;
+        }
+
+        /// <summary>递归收集 `Lamp_*_Head` 灯头（坏灯态判据用，含 Campus 子树）。</summary>
+        private static void CollectLampHeads(Node root, List<MeshInstance3D> found)
+        {
+            foreach (Node child in root.GetChildren())
+            {
+                string name = child.Name.ToString();
+                if (name.StartsWith("Lamp_") && name.EndsWith("_Head")
+                    && child is MeshInstance3D head)
+                    found.Add(head);
+                CollectLampHeads(child, found);
+            }
         }
 
         /// <summary>按名筛选带 CylinderShape3D 的 StaticBody3D（灯杆细圆柱碰撞口径）。</summary>

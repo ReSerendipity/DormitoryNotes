@@ -5,6 +5,7 @@
 - **终版补验后 HEAD**：`d9cd664`（7 条补验修复见 §九，代码最后一条）
 - **定点复验后 HEAD**：`8c90ca7`（5 条定点复验见 §十，代码最后一条）
 - **AUD-551 转真后 HEAD**：`b0fbd63`（见 §十六；审计 `checks=156 na=2 failures=0 groups=43/43`）
+- **P5 坏灯补齐后**（见 §十七）：审计 `checks=157 na=2 failures=0 groups=43/43`、P1a `983`
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
 - **试玩证据**：
   - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
@@ -149,8 +150,8 @@ SCENE_AUDIT_PASS checks=150 na=6 failures=0 groups=43/43 unimplemented=0
   主干道 10（`ae18760`）+ 环湖 4/操场停车 4/宿舍教学前 3（`33fdce9`）。落位映射：
   环湖按宿舍前广场 (16,-70) r9 / 源仓环湖广场 r21 同比例（源仓 +z=北 → spike -z=北，z 取反）；
   操场/停车场沿用主干道线性映射（x 6/9、z 以校门 -55→0 拉伸 89/62）；
-  宿舍/教学楼前按门位相对偏移直落。留观察：源仓有 2 盏坏灯（主干道西段 i=3、停车场侧），
-  spike 未复刻坏灯态（沿用既有「全部点亮」口径，未改光照参数）。
+  宿舍/教学楼前按门位相对偏移直落。源仓 2 盏坏灯（主干道西段 i=3、停车场侧）已于
+  2026-11-08 补齐坏灯态（§十七）：只灭灯子物体、灯头无自发光，杆/灯头/碰撞不变。
   水面源仓本身无法线/透明/反射，Godot 侧同样只做 tint + UV 漂移；
   水房洗衣盆与第三台盥洗柜 0.36m 叠压为源仓同口径，已知偏离但一致。
 - **D15（待观察）**：旧档槽 3 一次极远坐标/纯黑，连续读档 20 次未复现；再出现时保留 `save_3.json`、DEBUG 整屏与前后位置/物理日志。
@@ -191,9 +192,9 @@ Godot 可执行文件：`C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-
 
 1. **构建**：`DormitoryNotesGodot.slnx` 是空 `<Solution>`，`dotnet build/test` 必须显式指向 csproj/tests 项目；否则会出现「找不到可还原的项目」并假绿。
 2. **SDK**：本机无 SDK 8；`godot --build-solutions` 需设 `DOTNET_ROOT`，且 headless 编辑器会驻留，需追加 `--quit`。
-3. **资源纪律**：零外部美术/音频资源；6 条 NA 中 4 条（AUD-402/512/551/571）由此而来。
+3. **资源纪律**：零外部美术/音频资源；历史 6 条 NA 中 4 条（AUD-402/512/551/571）曾受此约束，均已转真。
 4. **水面**：无法线/透明/反射（源仓亦无），只有 tint + UV 漂移；静帧不可辨，动画由断言证明。
-5. **路灯**：源仓 21 盏已全部可见（10 主干道 + 11 补件）；但环湖/操场/停车场的落位是语义锚替位（广场 r9、线性映射、门位偏移），非源仓坐标逐点原样；源仓 2 盏坏灯未复刻。
+5. **路灯**：源仓 21 盏已全部可见（10 主干道 + 11 补件）；但环湖/操场/停车场的落位是语义锚替位（广场 r9、线性映射、门位偏移），非源仓坐标逐点原样；源仓 2 盏坏灯已复刻坏灯态（§十七，AUD-616）。
 6. **室内**：教学楼无室内几何，只有 1F 门厅；宿舍 2F 仅 203 房、水房与走廊。
 7. **雾**：Godot 与 Unity 同为指数雾 `exp(-density·d)`、density 同为 1/m，0.005/0.013 可 1:1；源仓无高度雾、无体积雾。
 8. **D15**：旧档槽 3 偶发极远坐标为未复现观察项。
@@ -653,4 +654,48 @@ NA 只剩 AUD-501/AUD-582 两条已定案不做）；单测 529/529、P1a 981、
    y=2.35 落在 2F 楼面（y=3.0）之下，实际拍的是 1F 门厅水磨石地面，D16 那张「水房墙裙证据」
    名不副实。改为房内看西侧墙裙（无家具遮挡）后重拍，砖缝清晰，也顺带证明开 mipmap 后贴图
    显示正常。该改动只影响取证截图，不参与试玩、走点、审计。
+
+## 十七、P5 坏灯态补齐（2026-11-08）
+
+### 十七-1、依据与口径
+
+- 源仓 `Assets/Scripts/Editor/PropBuilder.cs:37-66`（`BuildStreetlights`）在 21 盏路灯中手挑
+  **2 盏坏灯**（`broken` 于 `:46`/`:60`）：主干道西段 `i=3`（源仓 `(-6.5,-13)`）与停车场侧
+  `(52,-14)`；单盏实现在 `:77-130`。
+- 源仓 broken 做法：发光片换死灰 `(0.32,0.30,0.26)` 且无自发光；灯子物体改名为
+  `LightOff`——`DayNightLighting` 用 `transform.Find("Light")` **精确名**查找，因此坏灯
+  永不被收集、夜里真不亮；灯杆/灯头/横臂几何与灯杆碰撞完全照旧。
+- spike 对应关系：`Lamp_06`＝主干道西段 `i=3`，`Lamp_17`＝停车场侧；其余 19 盏保持亮灯态。
+
+### 十七-2、实现（不改玩法、不引资源、不放宽判据）
+
+1. `CampusSpike.Lamp(..., broken)`：坏灯灯头改用共享材质 `LampHeadDead`（同一张
+   `PaintedMetal003` CC0 贴图、无 Emission）；点光子物体改名 `LightOff`。
+2. `DayNightLighting.CollectChildLights` 收集口径由「名字含 `Light`」改为**精确名 `Light`**，
+   与源仓 `transform.Find("Light")` 对齐；此前 `Contains` 会误收 `LightOff`。
+3. 已知合并偏差（既有）：spike 把「灯头金属件 + 发光片」合并为一个 Box，故坏灯以
+   「有底材无自发光」表达；源仓是「金属灯头 + 独立死灰发光片」。几何、碰撞、亮灭结果一致，
+   不新增资源、不改走点与玩法。
+
+### 十七-3、判据（可判错，只增不减）
+
+- `AUD-616`：递归收集 21 个 `Lamp_*_Head`，要求 **19 盏**只有 `Light`、**2 盏**只有
+  `LightOff` 且灯头材质无自发光并命中共享缓存；坏灯名必须精确为
+  `Lamp_06_Head,Lamp_17_Head`。漏一盏、坏灯漏 `LightOff`、坏灯灯头带自发光都会 FAIL。
+- P1a 新增 2 条（`981 → 983`）：白天结构（19 盏有点光 / 2 盏只挂 `LightOff` + 共享无发光
+  材质）与深夜行为（坏灯灯头 Emission 仍关闭，与正常灯开启成对）。
+
+### 十七-4、四条基线（实测原文）
+
+```text
+Rebuild：已成功生成，0 个警告，0 个错误
+dotnet test：529/529 通过
+SPIKE_PASS built=933 waypoints=5/5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK 4/4、DORM2F_ROOM_WALK 2/2、DORM2F_WATER_WALK 2/2，均 fell=False
+P1A_PASS checks=983
+SCENE_AUDIT_PASS checks=157 na=2 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：审计 `156 → 157`（+AUD-616），P1a `981 → 983`，NA 仍为 AUD-501/582 两条
+已定案不做；走点距离 `≈101.4m`、`on_floor=True` 与上一轮逐字一致。
 
