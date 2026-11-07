@@ -36,11 +36,18 @@ namespace DormitoryNotes.World
         [Export] private string _buildingName = "";
 
         private Area3D? _area;
+        private int _priority;
 
-        // IArea：Core 侧只通过这三个读数认识区域，不认识本类型（§12.2）
+        // IArea：Core 侧只通过这些读数认识区域，不认识本类型（§12.2）
         public AreaKind Kind => _kind;
         public int FloorIndex => _floorIndex;
         public string BuildingName => _buildingName;
+
+        /// <summary>
+        /// 重叠优先级（终版复验 #4）：按首个碰撞形状的 AABB 体积反比推算，
+        /// 体积越小越具体（门厅的大盒 > 楼梯前室的小盒）。体积相同按进入顺序。
+        /// </summary>
+        public int Priority => _priority;
 
         /// <summary>
         /// 程序化配置。编辑器阶段直接赋值也行。
@@ -55,10 +62,52 @@ namespace DormitoryNotes.World
         public override void _Ready()
         {
             _area = GetParent() as Area3D;
+            _priority = ComputePriority(_area);
             if (_area != null)
             {
                 _area.BodyEntered += OnBodyEntered;
                 _area.BodyExited += OnBodyExited;
+            }
+        }
+
+        /// <summary>
+        /// 体积反比优先级：1e6 / 体积，钳到 1..999999；无碰撞形状返回 0（按进入顺序）。
+        /// 只用首个 CollisionShape3D（spike 的区域体积都是单盒）。
+        /// </summary>
+        private static int ComputePriority(Area3D? area)
+        {
+            if (area == null)
+                return 0;
+
+            foreach (Node child in area.GetChildren())
+            {
+                if (child is CollisionShape3D cs && cs.Shape != null)
+                {
+                    float volume = ShapeVolume(cs.Shape);
+                    if (volume > 0.001f)
+                    {
+                        return Mathf.Clamp(Mathf.RoundToInt(1_000_000f / volume), 1, 999_999);
+                    }
+                }
+            }
+
+            return 0;
+        }
+
+        private static float ShapeVolume(Shape3D shape)
+        {
+            switch (shape)
+            {
+                case BoxShape3D box:
+                    return box.Size.X * box.Size.Y * box.Size.Z;
+                case CylinderShape3D cyl:
+                    return Mathf.Pi * cyl.Radius * cyl.Radius * cyl.Height;
+                case SphereShape3D sphere:
+                    return 4f / 3f * Mathf.Pi * sphere.Radius * sphere.Radius * sphere.Radius;
+                case CapsuleShape3D capsule:
+                    return Mathf.Pi * capsule.Radius * capsule.Radius * capsule.Height;
+                default:
+                    return 0f;
             }
         }
 

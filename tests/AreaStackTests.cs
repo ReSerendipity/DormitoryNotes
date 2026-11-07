@@ -12,16 +12,19 @@ namespace DormitoryNotesGodot.Tests
         /// <summary>最小 IArea 测试替身（身份语义用引用相等，无需字段）。AreaKind.Outside 兜底。</summary>
         private sealed class TestArea : IArea
         {
-            public TestArea(AreaKind kind = AreaKind.DormitoryHall, int floor = 0, string building = "测试楼")
+            public TestArea(AreaKind kind = AreaKind.DormitoryHall, int floor = 0,
+                string building = "测试楼", int priority = 0)
             {
                 Kind = kind;
                 FloorIndex = floor;
                 BuildingName = building;
+                Priority = priority;
             }
 
             public AreaKind Kind { get; }
             public int FloorIndex { get; }
             public string BuildingName { get; }
+            public int Priority { get; }
         }
 
         [Fact]
@@ -60,6 +63,43 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(2, stack.Count);
             Assert.Same(a, stack.Top);
             Assert.True(stack.Contains(b));
+        }
+
+        [Fact]
+        public void Top_HigherPriorityWins_EvenIfEnteredFirst()
+        {
+            // 终版复验 #4：门厅（大体积、低优先级）后进入，也不能压住
+            // 已在栈内的小体积楼梯前室（高优先级）
+            var stack = new AreaStack();
+            var stairwell = new TestArea(AreaKind.DormitoryStairwell, 0, "宿舍楼", priority: 27777);
+            var hall = new TestArea(AreaKind.DormitoryHall, 0, "宿舍楼", priority: 5405);
+            stack.Push(stairwell);
+            stack.Push(hall);
+            Assert.Same(stairwell, stack.Top);
+        }
+
+        [Fact]
+        public void Top_HigherPriorityRemoved_FallsBackToLowerPriority()
+        {
+            var stack = new AreaStack();
+            var stairwell = new TestArea(AreaKind.DormitoryStairwell, 0, "宿舍楼", priority: 27777);
+            var hall = new TestArea(AreaKind.DormitoryHall, 0, "宿舍楼", priority: 5405);
+            stack.Push(stairwell);
+            stack.Push(hall);
+            Assert.True(stack.Remove(stairwell));
+            Assert.Same(hall, stack.Top);
+        }
+
+        [Fact]
+        public void Top_EqualPriority_StillLastEnteredWins()
+        {
+            // 无 Priority（测试替身默认 0）保持源仓「最后进入」语义
+            var stack = new AreaStack();
+            var a = new TestArea(AreaKind.DormitoryHall);
+            var b = new TestArea(AreaKind.DormitoryCorridor);
+            stack.Push(a);
+            stack.Push(b);
+            Assert.Same(b, stack.Top);
         }
 
         [Fact]

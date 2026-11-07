@@ -19,13 +19,25 @@ namespace DormitoryNotes.Core
 
         /// <summary>所属建筑的可读名，供 UI 与调试面板显示。</summary>
         string BuildingName { get; }
+
+        /// <summary>
+        /// 重叠时的语义优先级：数值越大越具体。0 = 默认（只按进入顺序）。
+        /// 终版复验 #4：门厅（大体积）与楼梯前室（小体积）同时包含玩家时，
+        /// 让更小/更内层的体积胜出；不靠删/缩门厅体积给前室腾位置。
+        /// 实现方（World/AreaVolume）按体积自动换算，测试替身可显式指定。
+        /// </summary>
+        int Priority { get; }
     }
 
     /// <summary>
     /// 活动区域栈（纯逻辑，xUnit 直测——tests/AreaStackTests.cs）。
     ///
     /// 语义：玩家站在两个区域的重叠处（门厅 ⊂ 楼内、走廊 ⊂ 层内）时，
-    /// **最后进入的那个是当前区域**——它总是语义上更细的一层，所以取栈顶。
+    /// **最后进入的那个是当前区域**——它通常语义上更细，所以取栈顶。
+    /// 终版复验 #4：仅靠进入顺序在相邻体积边界会误判（先撞门厅、后撞小体积，
+    /// 玩家退回半步后门厅又成栈顶）。故 Top 改为「Priority 最大者优先，
+    /// 同优先级再取最后进入」：Priority 由 AreaVolume 按 AABB 体积反比推算，
+    /// 小体积/更内层胜出；无 Priority 的替身（0）保持源仓最后进入语义。
     /// 中途离开非栈顶区域时保持其余元素的相对顺序不变。
     ///
     /// 之所以不直接在 AreaRegistry 里写栈：那要 Node 生命周期才能测；
@@ -37,8 +49,24 @@ namespace DormitoryNotes.Core
 
         public int Count => _items.Count;
 
-        /// <summary>栈顶（当前区域）；空栈返回 null。</summary>
-        public IArea? Top => _items.Count > 0 ? _items[_items.Count - 1] : null;
+        /// <summary>
+        /// 当前区域；空栈返回 null。重叠时取 Priority 最大者（同优先级取最后进入），
+        /// 保证门厅与小体积前室同时包含玩家时，更具体的前室胜出。
+        /// </summary>
+        public IArea? Top
+        {
+            get
+            {
+                IArea? best = null;
+                for (int i = 0; i < _items.Count; i++)
+                {
+                    if (best == null || _items[i].Priority >= best.Priority)
+                        best = _items[i];
+                }
+
+                return best;
+            }
+        }
 
         /// <summary>
         /// 入栈。已在栈内时先摘掉旧的再压顶，保证同一区域不会重复存在——
