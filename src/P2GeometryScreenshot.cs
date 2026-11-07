@@ -124,9 +124,9 @@ namespace DormitoryNotes.Spike
             await Wait(0.3f);
             SaveShot("dorm1f-vestibule-floor.png");
 
-            // 13) 2F 走廊低头：既有四块楼板面（无漏底）
-            camera.Position = new Vector3(16, 4.65f, -82.2f);
-            camera.LookAt(new Vector3(16, 3.01f, -83.4f));
+            // 13) 2F 走廊低头：与 1F 门厅同俯角（视高 1.65、前视 1.7m），便于并置比对水磨石口径
+            camera.Position = new Vector3(16, 4.65f, -82.5f);
+            camera.LookAt(new Vector3(16, 3.01f, -84.2f));
             await Wait(0.3f);
             SaveShot("dorm2f-corridor-floor.png");
 

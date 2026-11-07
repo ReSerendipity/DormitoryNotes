@@ -2263,9 +2263,15 @@ public partial class CampusSpike : Node3D
             ("Dorm2F_Slab_W", new Vector3(3.3f, slabThick, 1.4f), new Vector3(7.95f, slabY, -83.3f)),
             ("Dorm2F_Slab_E", new Vector3(13.02f, slabThick, 1.4f), new Vector3(19.19f, slabY, -83.3f)),
         };
+        // 2F 楼板面：与 1F 统一到同一水磨石口径（T_Terrazzo + tint 0.92/0.90/0.86）。
+        // 终版复验 #8：只换材质，不改板厚/标高/碰撞；按每块板自身 XZ 尺寸给 2m/砖 UV，
+        // 材质仍走 GeometryKit.Textured 共享缓存（AUD-541 应合批集合）。
+        var slabTint = new Color(0.92f, 0.90f, 0.86f);
         foreach (var (name, size, pos) in slabs)
         {
-            interior.AddChild(GeometryKit.Box(name, size, pos, floorMat));
+            var slabMat = GeometryKit.Textured(name + "_Mat", SurfaceTextures.Terrazzo,
+                new Vector3(size.X / 2f, size.Z / 2f, 1), slabTint);
+            interior.AddChild(GeometryKit.Box(name, size, pos, slabMat));
             interior.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
         }
         BuiltCount++;

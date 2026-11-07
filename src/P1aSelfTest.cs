@@ -4323,16 +4323,38 @@ public partial class P1aSelfTest : Node
               && GeometryKit.TexturedMaterials["Dorm1FFloor"] == SurfaceTextures.Terrazzo,
             "复验#6 1F 地板材质入 GeometryKit.Textured 共享缓存（T_Terrazzo，AUD-541 应合批判据）");
 
-        // 2F：走廊 / 203 / 水房各自楼板面（既有四块楼板，只需确认无漏底）
+        // 2F：走廊 / 203 / 水房各自楼板面（既有四块楼板，只换水磨石材质、几何与碰撞不动）
         var slabE = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_E");
         var slabN = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_N");
         var slabS = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_S");
-        Check(FloorCovers(slabE, 16f, -83.0f) && Mathf.Abs(FloorTop(slabE) - 3.0f) < 0.03f,
-            "复验#6 2F 走廊 (16,-83.0) 有楼板面 y=3.0");
-        Check(FloorCovers(slabN, 23.2f, -86.4f) && Mathf.Abs(FloorTop(slabN) - 3.0f) < 0.03f,
-            "复验#6 2F 203 房 (23.2,-86.4) 有楼板面 y=3.0");
-        Check(FloorCovers(slabS, 23.0f, -81.5f) && Mathf.Abs(FloorTop(slabS) - 3.0f) < 0.03f,
-            "复验#6 2F 水房 (23,-81.5) 有楼板面 y=3.0");
+        var slabW = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_W");
+        Check(FloorCovers(slabE, 16f, -83.0f) && Mathf.Abs(FloorTop(slabE) - 3.0f) < 0.03f
+              && IsTerrazzoFloor(slabE, "Dorm2F_Slab_E_Mat"),
+            "复验#7 2F 走廊 (16,-83.0) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabN, 23.2f, -86.4f) && Mathf.Abs(FloorTop(slabN) - 3.0f) < 0.03f
+              && IsTerrazzoFloor(slabN, "Dorm2F_Slab_N_Mat"),
+            "复验#7 2F 203 房 (23.2,-86.4) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabS, 23.0f, -81.5f) && Mathf.Abs(FloorTop(slabS) - 3.0f) < 0.03f
+              && IsTerrazzoFloor(slabS, "Dorm2F_Slab_S_Mat"),
+            "复验#7 2F 水房 (23,-81.5) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabW, 8.0f, -83.2f) && Mathf.Abs(FloorTop(slabW) - 3.0f) < 0.03f
+              && IsTerrazzoFloor(slabW, "Dorm2F_Slab_W_Mat"),
+            "复验#7 2F 走廊西段 (8.0,-83.2) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+    }
+
+    /// <summary>2F 楼板面材质：GeometryKit.Textured 共享缓存、T_Terrazzo、与 1F 同 tint。</summary>
+    private static bool IsTerrazzoFloor(MeshInstance3D? mesh, string matName)
+    {
+        if (mesh?.MaterialOverride is not StandardMaterial3D mat)
+            return false;
+        if (!GeometryKit.IsSharedMaterial(mat))
+            return false;
+        if (!GeometryKit.TexturedMaterials.TryGetValue(matName, out var def)
+            || def != SurfaceTextures.Terrazzo)
+            return false;
+        return Mathf.IsEqualApprox(mat.AlbedoColor.R, 0.92f, 0.01f)
+            && Mathf.IsEqualApprox(mat.AlbedoColor.G, 0.90f, 0.01f)
+            && Mathf.IsEqualApprox(mat.AlbedoColor.B, 0.86f, 0.01f);
     }
 
     private static float FloorTop(MeshInstance3D? floor)
