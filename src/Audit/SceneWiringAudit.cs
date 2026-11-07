@@ -765,10 +765,12 @@ namespace DormitoryNotes.Audit
                 $"{(firstMissing.Length > 0 ? "，未挂：" + firstMissing : string.Empty)}）");
 
             // CC0 外链那半：源仓 6 张（Tiles038/Asphalt009/Concrete030/Bark004/brown_mud_03/
-            // PaintedMetal003）。本轮不下载、不引资源，保持显式 NA，不假装通过。
+            // PaintedMetal003）。源仓 Unity 盘上已有原图（Assets/Art/Textures/Surfaces/
+            // AC_*_Diffuse.jpg），本轮不搬运、不下载、不引外部美术，保持显式 NA。
             Na("AUD-402", "CC0 外链贴图集",
-                "需下载 6 张 CC0 贴图（ambientCG Tiles038/Asphalt009/Concrete030/Bark004/" +
-                "PaintedMetal003、Poly Haven brown_mud_03），待网络条件允许；本轮不引资源");
+                "6 张 CC0 原图已在 Unity 源仓落盘（Assets/Art/Textures/Surfaces，无需下载），" +
+                "但本仓纪律不引外部美术，复制进 Godot 即破线；是否允许从源仓搬运这 6 张 CC0 " +
+                "原图待 D16 拍板。当前同类用途由 AUD-401 程序化贴图覆盖，不假装通过");
         }
 
         /// <summary>收集子树内所有 MeshInstance3D 的有效材质（引用去重）。</summary>
@@ -1055,11 +1057,14 @@ namespace DormitoryNotes.Audit
             // TeachingBuildingCorridor 语义体积的 XZ 足迹内（走廊宽 2.4m，容胶囊直径 1.0m；
             // 只判 XZ，waypoint 贴楼板面竖向必在体积内），并要求室内门卫恰好 6 名
             //（三栋教学楼 ×2 层）。此前写的「室内查寝追逐净空」是描述偏差，不是源仓语义。
-            // spike 尚未摆入 6 名室内门卫（场景只有门卫室 GuardRoom 几何），也没有
-            // TeachingBuildingCorridor 体积可判，故保持 NA；本件只修文案，不搬门卫、
-            // 不新增几何、不为降 NA 假装通过。
+            // spike 只有 1 栋教学楼（1F 门厅，无走廊/2F 体积），也没有
+            // TeachingBuildingCorridor 语义体积，室内门卫为 0 名；源仓要求 6 名来自
+            // 三栋教学楼 ×2 层。转真须先把场景扩到源仓楼栋/楼层规模并建走廊体积
+            //（D17），不是摆几个门卫就能等价，故保持 NA；本件只修文案，不搬门卫。
             Na("AUD-501", "室内门卫巡逻净空",
-                "6 名室内门卫 waypoint 须落在教学楼走廊体积 XZ 内（源仓 L1515-1549）；spike 未摆入门卫，保持 NA");
+                "源仓要求 6 名室内门卫（3 栋教学楼×2 层），每人 waypoint 必须落在 " +
+                "TeachingBuildingCorridor 体积 XZ 内；spike 仅 1 栋教学楼、无走廊体积、0 名室内门卫。" +
+                "缺的是场景规模（两栋楼+两层走廊体积），需先过 D17，保持 NA");
         }
 
         private void AuditAudio()
@@ -1309,7 +1314,14 @@ namespace DormitoryNotes.Audit
 
         private void AuditAssetImport()
         {
-            Na("AUD-551", "资源导入规格", "Godot 无 .meta 导入规格；纹理/模型资产尚未引入（不引资源纪律）");
+            // 源仓 AssetHealthAudit 判的是导入资产的 .meta ImportSpec（mipmap/压缩/sRGB）
+            // 与材质资产异常。Godot 无 .meta；本仓当前 0 个导入纹理/模型（表面全部
+            // SurfaceTextures 程序化、图标纯代码），等价规格对象不存在。引入导入资产后
+            // 才按 `.import` 参数落判据；本轮不引资源，保持 NA。
+            Na("AUD-551", "资源导入规格",
+                "源仓判据依赖 .meta ImportSpec（mipmap/压缩/sRGB）与导入材质异常；" +
+                "Godot 无 .meta，且本仓当前 0 个导入纹理/模型（表面全程序化、图标纯代码），" +
+                "无判定对象。待引入导入资产后再按 .import 参数落判据，保持 NA");
         }
 
         private void AuditUtilityPoles()
@@ -1429,10 +1441,11 @@ namespace DormitoryNotes.Audit
             // 压抑值连续插值雾密度/雾色/环境光（L145-158），三档后处理是否移植归入
             // D6 渲染档，未决。
             Na("AUD-582", "三档后处理 Profile",
-                "Godot 无 Unity PostFx Volume/Profile/PostProcessLayer；实现为 EnvironmentManager " +
-                "对单一 Environment 按压抑值连续插值雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重；" +
-                "源仓语义＝3 Profile（PP_Daily/Suppressed/Horror）+ 3 个全局 Volume + 起点权重全零 + " +
-                "PostFxMoodDriver 三引用；三档后处理是否移植归入 D6 渲染档，未决");
+                "源仓＝3 个 PostFx Profile（PP_Daily/Suppressed/Horror）+ 3 个全局 Volume + " +
+                "起点权重全零 + PostFxMoodDriver 三引用；Godot 无 PostFx Volume/Profile/" +
+                "PostProcessLayer，实际是 EnvironmentManager 对单一 Environment 按压抑值连续插值" +
+                "雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重。移植＝改 D6 已验收渲染口径" +
+                "与压抑表现，待 D18/D6 拍板，保持 NA");
         }
 
         private void AuditFogParticles()
