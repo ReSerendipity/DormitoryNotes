@@ -290,6 +290,7 @@ public partial class CampusSpike : Node3D
             GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")), hallDoorCenterX: 8.0f,
             hallUpperOpenX: new Vector2(20.3f, 25.8f));
         BuildDormInterior(campus);
+        BuildGroundFloorInterior(campus);
 
         // 主干道路灯 ×10（P5 路灯口径批）：源仓 PropBuilder.BuildStreetlights 主干道
         // 5×2 交错（西 x=-6.5 z=-46+11i；东 x=+6.5 z=-40.5+11i，灯头/点光朝路心偏 1.15）。
@@ -2349,6 +2350,36 @@ public partial class CampusSpike : Node3D
                  $"room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) " +
                  $"water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) " +
                  $"area=DormitoryCorridor/1 bulbs=2");
+    }
+
+    /// <summary>
+    /// 1F 室内可见地板（终版复验 #6）：源仓 `InteriorKit.BuildFloor` 为每层铺一块满铺楼板
+    /// （0.1m 厚、面层 `T_Terrazzo`、tint 0.92/0.90/0.86、源仓 `hasCollider:true`）。
+    /// spike 的 1F 站立面已由 `Ground`（顶 y=0）承担，故这里**只补可见地板面、不加碰撞体**：
+    /// 再叠一层 0.10m 高的楼板碰撞会让门洞与楼梯引坡各多出一道台阶，与既有 DORM2F_WALK 冲突。
+    /// 板顶取 0.01（草地顶 +1cm）避免与 Ground 共面 z-fighting；2F 楼板面沿用既有 3.0 口径。
+    /// 宿舍/教学楼同属 `BuildingWithDoor` 只建壳的漏底位置，一并补；材质走 `GeometryKit.Textured`
+    /// 共享缓存（AUD-541 应合批集合；`T_Terrazzo` 已由广场砖覆盖，不新增贴图）。
+    /// </summary>
+    private void BuildGroundFloorInterior(Node3D campus)
+    {
+        const float slabThick = 0.1f, slabTop = 0.01f;
+        float slabY = slabTop - slabThick / 2f;
+        var floorTint = new Color(0.92f, 0.90f, 0.86f);
+
+        // 宿舍楼 1F：内墙面满铺 x∈[6.3,25.7]、z∈[-90.7,-79.3]（与 2F 楼板同 footprint）
+        campus.AddChild(GeometryKit.Box("Dorm1F_Floor", new Vector3(19.4f, slabThick, 11.4f),
+            new Vector3(16f, slabY, -85f),
+            GeometryKit.Textured("Dorm1FFloor", SurfaceTextures.Terrazzo,
+                new Vector3(9.7f, 5.7f, 1), floorTint)));
+
+        // 教学楼 1F：同类漏底（同样只建壳），内墙面满铺 x∈[-25.7,-2.3]、z∈[-65.7,-54.3]
+        campus.AddChild(GeometryKit.Box("Teach1F_Floor", new Vector3(23.4f, slabThick, 11.4f),
+            new Vector3(-14f, slabY, -60f),
+            GeometryKit.Textured("Teach1FFloor", SurfaceTextures.Terrazzo,
+                new Vector3(11.7f, 5.7f, 1), floorTint)));
+
+        BuiltCount += 2;
     }
 
     /// <summary>

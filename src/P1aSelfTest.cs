@@ -76,6 +76,7 @@ public partial class P1aSelfTest : Node
         await TestDorm2FRoom203Bed();
         await TestDorm2FWaterRoomWash();
         await TestDorm2FCorridorLights();
+        TestInteriorFloorCoverage();
         await TestP2GuiStack();
         await TestP2Curfew();
         await TestP2Darkness();
@@ -4278,6 +4279,75 @@ public partial class P1aSelfTest : Node
             count += CountCollisionDescendants(child);
         }
         return count;
+    }
+
+    /// <summary>
+    /// 终版复验 #6：1F 室内可见地板。源仓 `InteriorKit.BuildFloor` 每层满铺水磨石楼板；
+    /// spike 1F 此前只有 `Ground` 草地顶面，门厅/前室低头见草。这里核对 1F 地板节点、
+    /// 板面高度、覆盖范围、共享材质与零碰撞，并确认 2F 走廊/203/水房各自楼板面仍在位。
+    /// </summary>
+    private void TestInteriorFloorCoverage()
+    {
+        var dormFloor = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm1F_Floor");
+        var teachFloor = GetNodeOrNull<MeshInstance3D>("../Campus/Teach1F_Floor");
+        float dormTop = FloorTop(dormFloor);
+        float teachTop = FloorTop(teachFloor);
+
+        Check(dormFloor != null && dormFloor.Mesh is BoxMesh,
+            "复验#6 宿舍 1F 地板节点在位（Dorm1F_Floor，BoxMesh）");
+        Check(teachFloor != null && teachFloor.Mesh is BoxMesh,
+            "复验#6 教学楼 1F 地板节点在位（Teach1F_Floor，同类漏底一并补）");
+
+        Check(!float.IsNaN(dormTop) && dormTop >= 0f && dormTop <= 0.02f,
+            $"复验#6 宿舍 1F 板面 y=0.01（草地顶+1cm 防共面，实={dormTop:F3}）");
+        Check(!float.IsNaN(teachTop) && teachTop >= 0f && teachTop <= 0.02f,
+            $"复验#6 教学楼 1F 板面 y=0.01（实={teachTop:F3}）");
+
+        Check(FloorCovers(dormFloor, 16f, -80.7f),
+            "复验#6 1F 门厅 (16,-80.7) 位于地板面内");
+        Check(FloorCovers(dormFloor, 9.75f, -83.2f),
+            "复验#6 1F 楼梯前室 (9.75,-83.2) 位于地板面内");
+        Check(FloorCovers(teachFloor, -14f, -55.6f),
+            "复验#6 教学楼门厅 (-14,-55.6) 位于地板面内");
+
+        Check(dormFloor != null && CountCollisionDescendants(dormFloor) == 0
+              && GetNodeOrNull<Node3D>("../Campus/Dorm1F_Floor_Collider") == null
+              && GetNodeOrNull<Node3D>("../Campus/Dorm1F_Floor_Body") == null,
+            "复验#6 1F 地板仅视觉面、零碰撞体（站立面仍由 Ground 承担，不压门洞/楼梯引坡）");
+
+        var dormMat = dormFloor?.MaterialOverride;
+        Check(dormMat != null
+              && GeometryKit.IsSharedMaterial(dormMat)
+              && GeometryKit.TexturedMaterials.ContainsKey("Dorm1FFloor")
+              && GeometryKit.TexturedMaterials["Dorm1FFloor"] == SurfaceTextures.Terrazzo,
+            "复验#6 1F 地板材质入 GeometryKit.Textured 共享缓存（T_Terrazzo，AUD-541 应合批判据）");
+
+        // 2F：走廊 / 203 / 水房各自楼板面（既有四块楼板，只需确认无漏底）
+        var slabE = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_E");
+        var slabN = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_N");
+        var slabS = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_S");
+        Check(FloorCovers(slabE, 16f, -83.0f) && Mathf.Abs(FloorTop(slabE) - 3.0f) < 0.03f,
+            "复验#6 2F 走廊 (16,-83.0) 有楼板面 y=3.0");
+        Check(FloorCovers(slabN, 23.2f, -86.4f) && Mathf.Abs(FloorTop(slabN) - 3.0f) < 0.03f,
+            "复验#6 2F 203 房 (23.2,-86.4) 有楼板面 y=3.0");
+        Check(FloorCovers(slabS, 23.0f, -81.5f) && Mathf.Abs(FloorTop(slabS) - 3.0f) < 0.03f,
+            "复验#6 2F 水房 (23,-81.5) 有楼板面 y=3.0");
+    }
+
+    private static float FloorTop(MeshInstance3D? floor)
+    {
+        if (floor?.Mesh is not BoxMesh box)
+            return float.NaN;
+        return floor.GlobalPosition.Y + box.Size.Y / 2f;
+    }
+
+    private static bool FloorCovers(MeshInstance3D? floor, float x, float z)
+    {
+        if (floor?.Mesh is not BoxMesh box)
+            return false;
+        Vector3 c = floor.GlobalPosition;
+        return Mathf.Abs(x - c.X) <= box.Size.X / 2f + 0.01f
+            && Mathf.Abs(z - c.Z) <= box.Size.Z / 2f + 0.01f;
     }
 
     /// <summary>
