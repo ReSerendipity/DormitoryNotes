@@ -3579,7 +3579,7 @@ public partial class P1aSelfTest : Node
         };
         Vector3[] positions =
         {
-            new(11.2f, 0, -41), new(11.2f, 0, -35), new(-4.5f, 0, -46.2f),
+            new(10.8f, 0, -41), new(11.2f, 0, -35), new(-4.5f, 0, -46.2f),
             new(-4.5f, 0, -32.2f), new(-4.5f, 0, -24.2f), new(20, 0, -73.5f)
         };
         string[] prompts =
@@ -3636,6 +3636,37 @@ public partial class P1aSelfTest : Node
         game.StartNewGame();
         Check(clock.CurrentPeriod == TimePeriod.Dawn, "P2 取物点段：时钟在 Dawn");
 
+        // —— 早餐窗口可交互回归（终版补验 #1）——
+        // 根因：窗口命中体曾整体落在食堂实心碰撞箱(x≥11)内，交互射线先命中楼体，
+        // 窗口无提示、早餐任务线卡 0/1。修法=窗口按源仓贴墙口径移到墙外 5cm。
+        // 断言口径与 InteractionSystem 相同：真实物理射线 + 沿父链上溯取物点。
+        var breakfastProbe = new Node3D
+        {
+            Name = "BreakfastProbe",
+            Position = new Vector3(9.3f, 1.7f, -41), // 窗框西面外 1.35m（2.5m 半径内）
+            RotationDegrees = new Vector3(0, -90, 0), // 相机 −Z 前向旋转为 +x（朝食堂西墙）
+        };
+        var breakfastCam = new Camera3D { Name = "ProbeCamera" };
+        breakfastProbe.AddChild(breakfastCam);
+        var breakfastInteraction = new Player.InteractionSystem
+        {
+            Name = "BreakfastProbeInteraction",
+            SelfTestDrive = true,
+        };
+        breakfastProbe.AddChild(breakfastInteraction);
+        AddChild(breakfastProbe);
+        await WaitP1b(0.25f);
+
+        var ray = PhysicsRayQueryParameters3D.Create(
+            breakfastCam.GlobalPosition, breakfastCam.GlobalPosition + Vector3.Right * 2.5f, 0xFFFFFFFF);
+        ray.CollideWithAreas = false; // 与 InteractionSystem 注记①同口径
+        var hit = breakfastCam.GetWorld3D().DirectSpaceState.IntersectRay(ray);
+        var firstHit = hit.Count > 0 ? (StaticBody3D)hit["collider"] : null;
+        Check(firstHit != null && firstHit.Name == "Frame" && firstHit.GetParent() == sources[0],
+            "P2 早餐窗口：窗口前射线首个命中 Frame（不是食堂楼体碰撞箱）");
+        Check(breakfastInteraction.HasTarget && breakfastInteraction.CurrentTarget == sources[0],
+            "P2 早餐窗口：InteractionSystem 锁定取物点（E 提示可达）");
+
         // 值日表柱（Dawn 开放）：场景取物入包
         sources[4]!.Interact(this);
         Check(Core.ItemCarrier.Count("duty_roster") == 1
@@ -3654,10 +3685,12 @@ public partial class P1aSelfTest : Node
             "P2 接单 errand_breakfast（Dawn 窗口内）");
         clock.AdvanceMinutes(90); // 05:30 → 07:00（Breakfast 起点，含端点）
         Check(clock.CurrentPeriod == TimePeriod.Breakfast, "P2 时钟推进到 Breakfast");
-        sources[0]!.Interact(this);
+        // 真实 E 沿（InteractionSystem 帧驱动）拿餐：窗口可达时任务才能从 0/1 推进
+        breakfastInteraction.SelfTestInteractEdge = true;
+        await WaitP1b(0.12f);
         Check(Core.ItemCarrier.Count("canteen_breakfast") == 1
               && inventory.Slots[1].Item!.DisplayName == "一份早餐",
-            "P2 场景取物：开窗后早餐进包（真实场景源补货，非测试注入）");
+            "P2 场景取物：开窗后 E 交互早餐进包（任务 0/1 可推进，非测试注物）");
         Check(board.TryDeliver("errand_breakfast", "roommate_a")
               && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
             "P2 场景取物交付整链：窗口取的早餐交进周远手里（结单）");
@@ -3665,6 +3698,7 @@ public partial class P1aSelfTest : Node
         // —— 清理 ——
         EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
         EventBus.ClearAll();
+        breakfastProbe.QueueFree();
         board.QueueFree();
         inventory.QueueFree();
         sanity.QueueFree();
@@ -3921,11 +3955,13 @@ public partial class P1aSelfTest : Node
             "场景件「CanteenWindow」独立命中体 0.3×1.8×1.0（Frame 保持无碰撞）");
 
         Node3D? breakfast = GetNodeOrNull<Node3D>("../Campus/ErrandSources/ErrandSource_CanteenWindow");
+        // 早餐窗按源仓贴墙口径落 x=10.8（Frame 在墙外 5cm），与打饭窗 (11.2,-49)
+        // 平面净空 = √(8²+0.4²) ≈ 8.01m（z 向仍 8m 两窗分工）。
         Check(breakfast != null
-              && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - 8f) < 0.01f,
+              && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - 8.01f) < 0.01f,
             $"场景件「CanteenWindow」与早餐取物点净空 " +
             $"{(breakfast == null ? -1f : window.GlobalPosition.DistanceTo(breakfast.GlobalPosition)):F2}m" +
-            "（8.00m 两窗分工：早餐=取物、三餐=吃饭）");
+            "（z 向 8m 两窗分工：早餐=取物、三餐=吃饭）");
 
         // —— 运行栈：真实 GameManager + TimeManager + MoneySystem ——
         var game = new GameManager { Name = "CanteenGameManager" };
