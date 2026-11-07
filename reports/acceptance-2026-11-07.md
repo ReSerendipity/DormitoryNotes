@@ -440,3 +440,61 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 - **非用餐类任务未动**：本轮范围是“按时段切换的用餐任务文案”；`Dawn`（起床洗漱）、`DormitoryDuty`（洗澡/洗衣）、`DormStudy`（自习/上床）等文案中的叙事动作不在本条范围，判据仍为各自到达点，后续若要求“叙事动作也必须判定”需另开玩法决策。
 - **晚餐不是任务**：`CanteenWindow` 在 FreeTime 映射 Dinner 并实际扣费/记餐次，提示「在食堂吃了晚饭」与结算一致；若未来给晚餐加时段任务，需按同一“到达/食用”口径先定判据再写文案。
 - 午餐与早餐共用同一描述，任务面板同时段只显示一个，无歧义；周末周测文案独立。
+
+## 十四、剩余 6 条 NA 与观感项收口（2026-11-07 第七轮）
+
+> 起始 HEAD `823a5eb`；两条转真各一提交、各一推送，NA 文案与文档单独提交。
+> 转真完成 HEAD `7aaf754`；本轮不新增、不删除任何外部资源。
+
+### 十四-1、逐条判定
+
+| NA | 判定 | 依据与落点 |
+| --- | --- | --- |
+| AUD-402 CC0 外链贴图 | **保留 NA（待 D16）** | 6 张 CC0 原图已在 Unity 源仓 `Assets/Art/Textures/Surfaces/AC_*_Diffuse.jpg` 落盘、**无需下载**；但本仓纪律「不引外部美术」，复制进 Godot 即破线。同类表面由 AUD-401 程序化贴图覆盖。卡点＝是否允许从源仓搬运已落盘 CC0 原图（D16）。 |
+| AUD-501 室内门卫巡逻净空 | **保留 NA（待 D17）** | 源仓要求 6 名室内门卫（3 栋教学楼×2 层），每名 waypoint 落在 `TeachingBuildingCorridor` 体积 XZ 内。spike 仅 1 栋教学楼（1F 门厅）、无走廊/2F 语义体积、0 名室内门卫；只补门卫会假过，缺的是场景规模。卡点＝是否扩建两栋教学楼+两层走廊体积（D17）。 |
+| AUD-512 音频素材槽 | **转真（`3159cb8`）** | 源仓 8 槽（AmbDay/AmbNight/Confirm/Notify/Quest/Pickup/Heartbeat/Whisper）由 `ProceduralSounds` 固定种子算法生成。Godot 改为运行期内存合成 `AudioStreamWav`（16bit/44.1kHz/单声道，8s 环境声 Forward 循环，1ms 淡入淡出+循环交叉淡化），不落盘、不引音频资源。 |
+| AUD-551 资源导入规格 | **保留 NA** | 源仓判据依赖 `.meta` ImportSpec（mipmap/压缩/sRGB）与导入材质异常；Godot 无 `.meta`，且本仓当前 0 个导入纹理/模型（表面全程序化、图标纯代码），无判定对象。待引入导入资产后再按 `.import` 参数落判据。 |
+| AUD-571 烘焙中文字体 | **转真（`7aaf754`）** | 源仓 TMP 烘焙字体在 Godot 无对应物；按已拍板#3 走 `SystemFont` 系统黑体（零资源，补 Noto/Source Han/WenQuanYi 回退名）。判据改为**渲染覆盖**：UI（Label/RichTextLabel/Button）+ 内容库（物品/跑腿/社交事件/对话/NPC）全部非 ASCII 字符必须被该字体渲染，缺一个字即 FAIL。 |
+| AUD-582 三档后处理 Profile | **保留 NA（待 D18/D6）** | 源仓＝3 个 PostFx Profile + 3 个全局 Volume + PostFxMoodDriver 三引用；Godot 无 PostFx Volume/Profile/PostProcessLayer，实为 `EnvironmentManager` 对单一 Environment 连续插值雾/环境光。移植会改 D6 已验收渲染口径与压抑表现，属玩法/观感取舍。 |
+
+### 十四-2、转真判据（可判错）
+
+- **AUD-512**（`src/World/ProceduralAudio.cs` + `AudioManager.GetClip` + `SceneWiringAudit.AuditAudio`）：
+  逐槽核对 ①槽非空；②类型 `AudioStreamWav`；③16bit / 44100Hz / 单声道；④`Data.Length == ceil(Seconds*44100)*2`；
+  ⑤环境声 `Forward + LoopBegin=0 + LoopEnd=整段`；⑥峰值 ≥0.02（全零静音必须失败）；⑦8 个槽对象互异（防止一处生成后全槽复用）。
+  任一槽名写错、算法返回静音、长度/循环不符、全部引用同一流，都会 FAIL。
+- **AUD-571**（`SceneWiringAudit.AuditBakedChineseFont`）：`HudTheme.CreateUiFont()` 的字体必须 `HasChar`
+  UI 与内容库的全部非 ASCII 字符；字体名全错、系统无 CJK 字体、回退链断掉、某处文案引入未覆盖字符，都会 FAIL。
+  覆盖字符集当前由运行期 UI 节点与 `ContentLibrary` 实际内容汇总，不是固定白名单。
+
+### 十四-3、四条基线（HEAD `7aaf754` 实测原文）
+
+```text
+已成功生成。 0 个警告 0 个错误
+已通过! - 失败: 0，通过: 529，已跳过: 0，总计: 529
+SPIKE_PASS built=931 waypoints=5 walked=101.3m final_pos=(15.327993, 0.85084164, -77.06992) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=981
+SCENE_AUDIT_PASS checks=153 na=4 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：审计 `151/na=6 → 153/na=4`（AUD-512、AUD-571 各 +1 checks，NA 各 −1）；单测保持 529/529；
+P1a 保持 981；走点 `SPIKE 5/5`、`DORM2F_WALK 4/4`、`ROOM_WALK 2/2`、`WATER_WALK 2/2` 零退化；AUD-541 应合批零违规未动。
+
+### 十四-4、观感项（只做源仓有直译依据的）
+
+| 项 | 源仓核对 | 结论 |
+| --- | --- | --- |
+| 教学楼内部置景 | `InteriorKit.BuildClassroom` 注释明确「C 期只做实室内骨架……教室内家具与上课交互留待后续打磨」；走廊/门厅只有墙、门、门牌、门槛，无固定摆件 | **源仓亦无**；spike 不自行设计 |
+| 宿舍公共区家具 | 公共区可直译件为水房 3 组洗手台（柜体/台面/龙头）+ 洗衣盆/晾衣绳/门牌，已迁移；`BuildDormHall` 只有区域体积 + 门槛石，无座椅/公告件 | **源仓无更多家具**；不再补 |
+| 南端外侧景观 | 源仓 `BuildOutsideRing` 仅有四边土带 + 踩踏路/散水/杂草/碎石，已由 AUD-601~606 钉住；源仓无「世界外沿」建筑/围墙对应物 | **无剩余依据**；保持现状（早前 `6f17101` 土坎/土台已落地） |
+
+### 十四-5、待拍板与剩余风险
+
+- D16（AUD-402 是否搬运源仓 CC0 原图）、D17（AUD-501 是否扩建三栋教学楼×2 层）、D18（AUD-582 三档后处理是否移植）
+  已写入 [待拍板清单](open-decisions-2026-11-04.md)；未拍板前三条 NA 文案与实现真相一致。
+- AUD-571 依赖运行机安装 CJK 字体：Windows 基线（SimHei/雅黑）通过；若部署机无任何 CJK 字体，AUD-571 会 FAIL——
+  这是真实的“中文渲染不可用”失败，不是误报。字体名单已补 Noto/Source Han/WenQuanYi 以覆盖常见 Linux 发行版。
+- AUD-512 为运行期合成：8 个流常驻约 1.4MB、首次 `_Ready` 合成耗时在毫秒级；不写文件、不读文件。

@@ -17,6 +17,9 @@
 | D9 | `EndingContent` 四轨占位文案审改 | **已实施（2026-11-04，初稿待用户审改措辞）** |
 | D10 | 课代表摆位右向 13.8m 残差 | **已决：保持现状，不硬补** |
 | D11 | SDK 8 构建口径 | 未决 |
+| D16 | AUD-402：是否允许从 Unity 源仓搬运 6 张 CC0 原图 | 未决 |
+| D17 | AUD-501：是否扩建到三栋教学楼×2 层并建走廊语义体积 | 未决 |
+| D18 | AUD-582：三档后处理 Profile 是否移植（继承 D6） | 未决 |
 
 ---
 
@@ -221,6 +224,44 @@ P5「雾密度与颜色」若指观感调优，须给目标值并说明与 D6 �
 - **南端外侧景观（已实施 `6f17101`）**：南边界已生效（`5e85f9c`）；边界外补 0.75m 中性土坎 +
   土台（零碰撞），隐形墙保留，玩家撞墙时眼前是土坎而非空气墙。未搬围墙、未造建筑（源仓无
   「世界外沿」对应物）。复测所指散落灰白块经 `109b268` 软边雾粒子修复后不再成块。
+
+## D16 AUD-402：是否允许从 Unity 源仓搬运 6 张 CC0 原图（未决）
+
+- **是什么**：AUD-402 要求 6 张 CC0 表面贴图（ambientCG Tiles038/Asphalt009/Concrete030/
+  Bark004/PaintedMetal003、Poly Haven brown_mud_03）参与表面材质。原图已在 Unity 源仓
+  `Assets/Art/Textures/Surfaces/AC_*_Diffuse.jpg` 落盘，**不需要下载**。
+- **卡点**：本仓纪律「不引外部美术资源」；把这 6 张 jpg 复制进 Godot 即属引入外部美术，
+  与纪律直接冲突。纯代码程序化只能覆盖同类用途（AUD-401），无法逐像素复刻这 6 张原图。
+- **现状**：AUD-402 保持 NA；同类表面用 `SurfaceTextures` 程序化贴图，不假装通过。
+- **需要拍板**：是否破例允许从源仓直接搬运这 6 张 CC0 原图（许可证为 CC0，无版权风险）；
+  若允许，落地路径为复制到 `assets/art/surfaces/` + 在 `GeometryKit` 材质目录登记 +
+  将 AUD-402 改为逐文件在盘/哈希判据。
+- **若维持不引**：AUD-402 永久保留 NA，文案与本实现一致。
+
+## D17 AUD-501：是否扩建到三栋教学楼×2 层并建走廊语义体积（未决）
+
+- **是什么**：源仓 `AuditIndoorGuardClearance` 要求 6 名室内门卫（3 栋教学楼×2 层），
+  每名门卫的 waypoint 必须落在 `TeachingBuildingCorridor` 体积的 XZ 足迹内。
+- **卡点**：spike 只有 1 栋教学楼（1F 门厅，无走廊/2F 体积），室内门卫 0 名。只补门卫
+  会假过——缺的是「两栋教学楼 + 两层走廊语义体积」这一场景规模，补建会显著改动场景
+  走点、性能与既有布局拍板（P0 压缩自定布局）。
+- **现状**：AUD-501 保持 NA，文案已写明缺的场景件。
+- **需要拍板**：是否把场景扩到源仓楼栋规模并建走廊体积；若不做，AUD-501 保留 NA，
+  不搬空门卫凑数。
+- **若批准**：改 `CampusSpike`（两栋教学楼 shell + 走廊/2F）+ `SpawnAnchors`（6 名门卫
+  waypoint）+ `SceneWiringAudit.AuditIndoorGuardClearance`（体积包含判据），并重跑
+  走点/2F 三段走位/AUD-541 应合批基线。
+
+## D18 AUD-582：三档后处理 Profile 是否移植（未决，继承 D6）
+
+- **是什么**：源仓是 3 个 PostFx Profile（PP_Daily/PP_Suppressed/PP_Horror）+ 3 个全局
+  Volume + `PostFxMoodDriver` 三引用，起点权重全零。
+- **卡点**：Godot 无 Unity PostFx Volume/Profile/PostProcessLayer，也没有 Earth/Glow 这组
+  参数；当前实现是 `EnvironmentManager` 对单一 Environment 按压抑值连续插值雾密度/雾色/
+  环境光。移植三档后处理等于改 D6 已验收的渲染口径与压抑表现，属玩法/观感取舍。
+- **现状**：AUD-582 保持 NA；AUD-581（Environment 已挂）已 PASS。
+- **需要拍板**：是否要 1:1 三档 Profile（需新增 Godot 后处理资源与权重驱动），还是保持
+  当前连续插值并永久 NA。若保持，建议把 NA 文案固定为当前口径。
 
 ## D15 旧档槽 3 偶发极远坐标（2026-11-07 复测，待观察，未改代码）
 
