@@ -119,6 +119,26 @@ namespace DormitoryNotes.World
             if (sfxWhisper != null) _sfxWhisper = sfxWhisper;
         }
 
+        /// <summary>
+        /// 按槽位 id 取当前绑定的素材（审计/诊断读口；播放路径仍走私有字段，
+        /// 不在这里做任何播放语义）。
+        /// </summary>
+        public AudioStream? GetClip(string id)
+        {
+            return id switch
+            {
+                "AmbDay" => _ambDay,
+                "AmbNight" => _ambNight,
+                "SfxConfirm" => _sfxConfirm,
+                "SfxNotify" => _sfxNotify,
+                "SfxQuest" => _sfxQuest,
+                "SfxPickup" => _sfxPickup,
+                "SfxHeartbeat" => _sfxHeartbeat,
+                "SfxWhisper" => _sfxWhisper,
+                _ => null,
+            };
+        }
+
         private void OnPeriodChanged(TimePeriodChangedEvent e) => ApplyAmbientForNow(immediate: false);
 
         private void OnStageChanged(PressureStageChangedEvent e)
