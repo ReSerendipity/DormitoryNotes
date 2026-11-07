@@ -4,6 +4,7 @@
 - **验收 HEAD**：`33fdce9`（`feat(props): 补齐源仓 21 盏路灯中缺失的 11 盏可见灯柱/灯头`；代码最后一条，其后仅文档提交 `e9e25da`＋本报告）
 - **终版补验后 HEAD**：`d9cd664`（7 条补验修复见 §九，代码最后一条）
 - **定点复验后 HEAD**：`8c90ca7`（5 条定点复验见 §十，代码最后一条）
+- **AUD-551 转真后 HEAD**：`b0fbd63`（见 §十六；审计 `checks=156 na=2 failures=0 groups=43/43`）
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
 - **试玩证据**：
   - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
@@ -568,3 +569,81 @@ SCENE_AUDIT_PASS checks=154 na=3 failures=0 groups=43/43 unimplemented=0
 - [cc0-road-gate.png](file:///C:/Users/user/TODO/reports/scene-geometry-batch/cc0-road-gate.png)：南门 + 主干道，可见 Asphalt009 与 Concrete030 实贴。
 - [cc0-washroom-tile.png](file:///C:/Users/user/TODO/reports/scene-geometry-batch/cc0-washroom-tile.png)：2F 水房墙裙 Tiles038。
 - 生成方式：`godot --path . -- --p2g-shot`（真实 GUI 渲染，非 headless）。
+
+## 十六、AUD-551 转真与导入规格冻结（2026-11-07 第九轮）
+
+> 起始 HEAD `8fc0742`（工作树干净）；一条一提交、一条一推送，跑满四条基线。
+
+### 十六-1、为什么现在能转真
+
+§十五 D16 落地后，本仓已有 6 个真实导入对象（`assets/art/surfaces/AC_*.jpg` +
+入库的 `.import`），原 NA 的前提「Godot 无 .meta、0 个导入纹理/模型、无判定对象」
+不再成立。源仓判据对应 `AssetHealthAudit.ExternalSurfaceSpecOk`（`.meta`：
+Default/sRGB/Repeat/2048，另加 `enableMipMap=1`）与 `CountMaterialAnomalies == 0`。
+本轮只动 `.import` 参数与审计，不下载任何资源、不改源仓、不改源图。
+
+### 十六-2、改前核对到的三处规格缺口
+
+| 项 | 源仓 `.meta` | 改前 `.import` | 改法 |
+| --- | --- | --- | --- |
+| mipmap | `enableMipMap: 1` | `mipmaps/generate=false`（远景/掠射无 mip 链，易闪烁） | 6 张改 `true`，`--import` 重建 `.ctex` |
+| 尺寸上限 | `maxTextureSize: 2048` | `process/size_limit=0`（无上限，换图不会自动收敛） | 6 张改 `2048`（现有 2048/1024 图实际尺寸不变） |
+| 规格稳定性 | 固定 ImportSpec | `detect_3d/compress_to=1`（GUI 编辑器可按 3D 用法自动改成 VRAM 压缩） | 6 张改 `0` 冻结；`compress/mode` 保持 `0`（无损） |
+
+### 十六-3、转真判据（可判错，逐张 6/6）
+
+- **AUD-551**（`SceneWiringAudit.ImportSpecOk`，真源 `Cc0SurfaceTextures.ImportSizeLimit`）：
+  逐张核对 ①`.import` 在盘且可解析；②`importer="texture"` / `type="CompressedTexture2D"`；
+  ③`[remap] path` 指向的 `.ctex` 在盘（真的走导入产物，不是裸 JPG）；
+  ④`compress/normal_map=0` 且 `compress/channel_pack=0`（颜色贴图语义）；
+  ⑤`mipmaps/generate=true`；⑥`process/size_limit=2048` 且导入尺寸 ≤2048；
+  ⑦`compress/mode=0` 且 `detect_3d/compress_to=0`（规格冻结）。
+  缺 `.import`、导入器被换、mip 被关、上限被改、编辑器把规格改成 VRAM 压缩，都会 FAIL。
+- **AUD-552**（`SceneWiringAudit.ImportMaterialOk`，对应源仓 `CountMaterialAnomalies`）：
+  逐张核对 ①共享材质存在；②`AlbedoTexture == 该导入纹理`；③`TextureRepeat=true`
+  （源仓 wrapU/V=Repeat）；④`NormalTexture`/`OrmTexture` 为空（颜色贴图不得进线性槽，
+  否则等价源仓 `sRGBTexture=0`）；⑤材质是 `SolidCache` 共享实例（非逐实例克隆）。
+  材质挂错纹理、wrap 被改 Clamp、颜色图被当法线图用、材质被克隆，都会 FAIL。
+
+### 十六-4、负向验证（证明判据不是恒真）
+
+| 注入的漂移 | 审计输出 | 退出码 |
+| --- | --- | --- |
+| 临时把 `AC_Tiles038_Diffuse.jpg.import` 的 `mipmaps/generate` 改回 `false` | `SCENE_AUDIT_FAIL AUD-551 … 合规 5/6，首违：AC_Tiles038_Diffuse.jpg：mipmap 未生成（源仓 enableMipMap=1）` | 1 |
+| 临时把 `GeometryKit.TexturedAsset` 材质 `TextureRepeat=false` | `SCENE_AUDIT_FAIL AUD-552 … 合规 1/6，首违：MainRoad：wrap 不是 Repeat` | 1 |
+
+两处注入均已回滚（最终 diff 不含这两行），回滚后复跑 156/na=2/failures=0。
+
+### 十六-5、四条基线（代码 HEAD `b0fbd63`，实测原文）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+
+已通过! - 失败:     0，通过:   529，已跳过:     0，总计:   529
+
+SPIKE_PASS built=933 waypoints=5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=981
+
+SCENE_AUDIT_PASS checks=156 na=2 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：审计 `154/na=3 → 156/na=2`（AUD-551 NA 转真 +1 checks，新增 AUD-552 材质账 +1 checks，
+NA 只剩 AUD-501/AUD-582 两条已定案不做）；单测 529/529、P1a 981、`SPIKE 5/5 ≈101.4m on_floor=True`、
+2F 三段走位 `4/4`、`2/2`、`2/2` 全部零退化（`built=933` 不变）。
+
+### 十六-6、有意偏差与剩余风险
+
+1. **压缩口径**：源仓为平台自动 DXT，Godot 侧冻结无损 `compress/mode=0` + `detect_3d/compress_to=0`。
+   理由：规格账与 AUD-402 的哈希/尺寸账要可复现，且 spike 无平台压缩档位需求。这是唯一偏差，已写入
+   [docs/cc0-surfaces.md](../docs/cc0-surfaces.md)。
+2. **mipmap 开启后**：6 张 `.ctex` 体积约 +1/3（落在 `.godot/`，不入库）；远景与掠射角的纹理
+   闪烁应改善，属源仓口径回归而非新观感设计。
+3. **判定对象范围**：程序化 11 张贴图（运行期 `ImageTexture`）与物品图标（纯代码）在 Godot 不落盘，
+   没有 `.import` 可判；AUD-551/552 只对真实导入对象（当前 6 张）生效，不另立 NA 稀释。
+4. **`.import` 属源文件**：若换机/换引擎小版本触发 `.import` 重写，AUD-551 会先红，需按本节口径复核再提交。
+
