@@ -2721,12 +2721,13 @@ public partial class P1aSelfTest : Node
             "P1f 雾粒子：发射中+并发 70（10/s×平均寿命7）+系统寿命 10s（prefab 直译）");
         var fogProcess = (ParticleProcessMaterial)fogParticles.ProcessMaterial!;
         Check(fogProcess.EmissionShape == ParticleProcessMaterial.EmissionShapeEnum.Box
-              && fogProcess.EmissionBoxExtents.IsEqualApprox(new Vector3(2.5f, 0.5f, 2.5f))
+              && fogProcess.EmissionBoxExtents.IsEqualApprox(new Vector3(2.5f, 0.05f, 2.5f))
               && Mathf.IsEqualApprox(fogProcess.LifetimeRandomness, 0.6f, 0.01f)
               && Mathf.IsEqualApprox(fogProcess.ScaleMin, 1f, 0.01f)
               && Mathf.IsEqualApprox(fogProcess.ScaleMax, 3f, 0.01f),
-            "P1f 雾粒子：盒发射 extents(2.5,0.5,2.5)+粒子寿命随机 0.6+尺寸 1~3（prefab 直译）");
-        var fogSurf = (StandardMaterial3D)((QuadMesh)fogParticles.DrawPass1).Material!;
+            "P1f 雾粒子：盒发射 extents(2.5,0.05,2.5)+粒子寿命随机 0.6+尺寸 1~3；"
+            + "竖直半尺寸贴地（终版补验 #5：原 0.5 让光斑悬空）");
+        var fogSurf = (StandardMaterial3D)((PlaneMesh)fogParticles.DrawPass1).Material!;
         Texture2D? fogTexture = fogSurf.AlbedoTexture;
         float fogCenterA = 0f, fogCornerA = 1f;
         if (fogTexture != null)
@@ -2736,10 +2737,12 @@ public partial class P1aSelfTest : Node
             fogCornerA = fogImage.GetPixel(0, 0).A;
         }
         Check(Mathf.IsEqualApprox(fogSurf.AlbedoColor.A, 0.38f, 0.01f)
-              && fogSurf.BillboardMode == BaseMaterial3D.BillboardModeEnum.Particles
+              && fogSurf.BillboardMode == BaseMaterial3D.BillboardModeEnum.Disabled
               && fogSurf.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded
-              && fogTexture != null && fogCenterA > 0.9f && fogCornerA < 0.05f,
-            $"P1f 雾粒子：白×_Float0 alpha0.38+粒子 billboard+径向软边 sprite（中心 A={fogCenterA:F2} 角 A={fogCornerA:F2}）");
+              && fogTexture != null && fogCenterA > 0.9f && fogCornerA < 0.05f
+              && ((PlaneMesh)fogParticles.DrawPass1).Orientation == PlaneMesh.OrientationEnum.Y,
+            $"P1f 雾粒子：白×_Float0 alpha0.38+FaceY 贴地面片（非 billboard）+径向软边 sprite"
+            + $"（中心 A={fogCenterA:F2} 角 A={fogCornerA:F2}）");
 
         // 时段推进后强制 tier/写回立即刷一拍：推进 1 分钟触发 TimeChangedEvent →
         // DayNightLighting.Refresh（比等 0.2s 节流快且不受走点自检退出后的停帧影响）

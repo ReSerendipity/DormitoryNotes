@@ -1026,14 +1026,16 @@ public partial class CampusSpike : Node3D
             Lifetime = 10f,
             Preprocess = 10f, // 源 prewarm：挂树即满场（截图无需等动画热身）
             Emitting = true,
-            Position = new Vector3(6f, 0.25f, -30f), // spike 自定：主干道东侧空地
+            Position = new Vector3(6f, 0.06f, -30f), // spike 自定：主干道东侧空地（贴地）
             Scale = new Vector3(10f, 1f, 8f),        // spike 自定铺展（源仓操场 28,1,20）
         };
 
         var process = new ParticleProcessMaterial
         {
             EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box,
-            EmissionBoxExtents = new Vector3(2.5f, 0.5f, 2.5f), // 源盒 5×1×5 的半尺寸
+            // 源盒 5×1×5 的半尺寸；竖直 1m 盒让相机朝向 billboard 悬在半空，
+            // 终版补验 #5 改成贴地：竖直半尺寸收到 0.05，粒子中心只离地 0.01~0.11m。
+            EmissionBoxExtents = new Vector3(2.5f, 0.05f, 2.5f),
             Direction = new Vector3(0f, 1f, 0f),
             Spread = 180f,          // startSpeed=0：方向无驱动意义，全域均匀即可
             InitialVelocityMin = 0f,
@@ -1045,18 +1047,22 @@ public partial class CampusSpike : Node3D
         };
         fog.ProcessMaterial = process;
 
-        // 粒子外观：unshaded 半透明白色 billboard 面（GPUFog Textureless shader 的
+        // 粒子外观：unshaded 半透明白色贴地面片（GPUFog Textureless shader 的
         // Godot 承载——alpha=0.38 取自源材质 _Float0）。复测缺陷 2：纯白 QuadMesh 在白天
-        // 读成硬边灰白方块（甚至悬空块），此处补一张 64² 程序化径向 alpha sprite，把
-        // 方块收成柔边雾团；仍是零外部资源（运行期 ImageTexture，不落盘）。
-        var quad = new QuadMesh { Size = new Vector2(1f, 1f) };
+        // 读成硬边灰白方块；此处用径向 alpha sprite 收成柔边雾团。终版补验 #5：不再用
+        // billboard（相机朝向的竖片会悬空成白色圆斑），改成 FaceY 水平面片贴地。
+        var quad = new PlaneMesh
+        {
+            Size = new Vector2(1f, 1f),
+            Orientation = PlaneMesh.OrientationEnum.Y, // Face +Y，水平铺地
+        };
         var surfMat = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             AlbedoColor = new Color(1f, 1f, 1f, 0.38f),
             AlbedoTexture = FogSprite(),
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Particles,
+            BillboardMode = BaseMaterial3D.BillboardModeEnum.Disabled,
         };
         quad.Material = surfMat;
         fog.DrawPass1 = quad;
