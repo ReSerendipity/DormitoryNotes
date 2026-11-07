@@ -2780,6 +2780,8 @@ public partial class P1aSelfTest : Node
             "P1f 白昼灯：路灯×2/走廊灯全灭（昼夜开关）");
         Check(!lampGlowMat.EmissionEnabled && lamp0Head.Visible,
             "P1f 白昼路灯：灯头 Emission 关闭但几何保留（Glow 不再白天常亮）");
+        Check(!fogParticles.Visible,
+            "P1f 白昼贴地雾贴片隐藏（终版复验 #2：白色圆斑与灯头同一昼夜开关，非只关 Emission）");
         Check(!wGlowTeach.Visible && !wGlowDorm.Visible,
             "P1f 白昼窗光灭（E1 黄昏起亮口径）");
 
@@ -2803,6 +2805,8 @@ public partial class P1aSelfTest : Node
             "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
         Check(lampGlowMat.EmissionEnabled,
             "P1f 深夜路灯：灯头 Emission 开启（与白昼关闭成对）");
+        Check(fogParticles.Visible,
+            "P1f 深夜贴地雾贴片恢复可见（与白昼隐藏成对）");
         Check(!wGlowTeach.Visible && wGlowDorm.Visible,
             "P1f 深夜窗光分档：教学楼 22:30 灭 / 宿舍 23:30 前亮（E1 灵魂断言）");
         // 路灯距离分层（M5·B3 A案-1）：传送后推进 1 分钟强制 tier 立即刷

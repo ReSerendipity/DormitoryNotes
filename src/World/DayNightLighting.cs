@@ -93,6 +93,14 @@ namespace DormitoryNotes.World
         /// 发光盒，故白昼需显式关 Emission（保留灯杆/灯头几何），夜间恢复。
         /// </summary>
         private StandardMaterial3D? _lampGlowMaterial;
+
+        /// <summary>
+        /// 贴地雾贴片（spike BuildFogParticles 的 ExtFog_Ground_Campus）。终版复验 #2：
+        /// 白昼草地上的白色模糊圆斑不是灯头（Emission 已关），是这块雾粒子。
+        /// 源仓 ground fog 常开、无昼夜控制；spike 把它摆在主干道路灯旁，按用户口径
+        /// 与灯头共用昼夜开关（观感修正，非源仓直译）。
+        /// </summary>
+        private List<GpuParticles3D> _groundFog = new();
         private float _tierTimer;
 
         private DirectionalLight3D? _sun;
@@ -110,6 +118,7 @@ namespace DormitoryNotes.World
             CollectStreetlights();
             CollectCorridorLights();
             CollectWindowGlow();
+            CollectGroundFog();
             Refresh();
         }
 
@@ -163,6 +172,30 @@ namespace DormitoryNotes.World
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// 贴地雾贴片收集（终版复验 #2）：节点名含 ExtFog 的 GpuParticles3D。
+        /// 与灯头共用昼夜开关——白昼隐藏（不然草地上留一块白色模糊圆斑），夜间恢复。
+        /// </summary>
+        private void CollectGroundFog()
+        {
+            _groundFog = new List<GpuParticles3D>();
+            CollectGroundFogRecursive(GetTree().Root);
+        }
+
+        private void CollectGroundFogRecursive(Node node)
+        {
+            if (node is GpuParticles3D fog && node.Name.ToString().Contains("ExtFog"))
+            {
+                _groundFog.Add(fog);
+            }
+
+            foreach (var child in node.GetChildren())
+            {
+                if (child is Node n)
+                    CollectGroundFogRecursive(n);
+            }
         }
 
         /// <summary>
@@ -402,6 +435,9 @@ namespace DormitoryNotes.World
             // 灯头发光随昼夜开关（灯杆/灯头几何保留；材质全灯共享，一处即全灯）。
             if (_lampGlowMaterial != null)
                 _lampGlowMaterial.EmissionEnabled = on;
+            // 贴地雾贴片同开关（终版复验 #2：白昼草地白色圆斑随灯一起隐藏）。
+            foreach (GpuParticles3D fog in _groundFog)
+                fog.Visible = on;
             ApplyStreetlightTiers();
         }
 
