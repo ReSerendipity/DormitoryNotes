@@ -2,6 +2,7 @@
 
 - **对象**：DormitoryNotes-Godot（Godot 4.7.2 mono + C#，P0 spike）
 - **验收 HEAD**：`33fdce9`（`feat(props): 补齐源仓 21 盏路灯中缺失的 11 盏可见灯柱/灯头`；代码最后一条，其后仅文档提交 `e9e25da`＋本报告）
+- **终版补验后 HEAD**：`d9cd664`（7 条补验修复见 §九，代码最后一条）
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
 - **试玩证据**：
   - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
@@ -196,3 +197,55 @@ Godot 可执行文件：`C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-
 8. **D15**：旧档槽 3 偶发极远坐标为未复现观察项。
 9. **试玩覆盖缺口**：早餐时段实际取餐、1F 门厅→楼梯→2F 走廊完整步行、告辞按钮运行时回归未覆盖（注入转向稳定性所限，非代码判定）。
 10. **D13**：贴墙时整屏纯色属源仓语义一致的正常观感，未改。
+
+## 九、终版补验修复（2026-11-07 第二轮，7 条）
+
+> 起始 HEAD `7907bce`；一条一提交、一条一推送，每条跑满四条基线。全部完成 HEAD `d9cd664`。
+
+| # | 现象 | 根因 | 改法 | 断言 | 提交 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 早餐窗口按 E 无提示，任务停在 0/1，07:33 自动转上课 | 早餐 `Frame` 交互体 x 11.05..11.35 完全落在食堂实心 `Building()` 碰撞箱 x≥11 内，交互射线先命中墙 | 按源仓 (35.3,0,22)「墙外表面留 5cm 缝」口径，组落 x=10.8，Frame 占 10.65..10.95，整体在碰撞箱外 | 窗口前真实射线首个命中 `Frame` 且父节点=取物点；`InteractionSystem` 锁定目标；E 沿沿能推进任务；打饭窗 (9.25,-49.65) 净空断言保持 | `8425db9` |
+| 2 | `LightsOut` 后 1.5–2h 理智 100→0/Breaking，无提示/惩罚/晕倒 | 查源仓：`DarknessDrain` 0.45/s×darkness、5s tick、仅未 shelter 掉；`SanityManager` clamp 0 只有分档/事件；`CurfewSystem` 无理智后果 | **不改代码**：源仓本身即「掉光但无后果」，与 spike 一致，非缺陷；D5「理智归零不中途结束」保持 | 无（源仓对照结论） | 无 |
+| 3 | 告辞首次点击无效，第二次才关闭 | 对话打开未释放鼠标捕获，首击落在捕获态中心而未命中按钮 | `OnStarted` 释放光标捕获、`OnEnded` 回捕，与 `PausePanel` 同口径（headless 以 `CursorReleased` 语义位断言） | 打开即释放、收尾回捕；既有「二次告辞」断言保留，单次点击关闭 | `66f37d7` |
+| 4 | 05:32/08:19/12:47 路灯灯头常亮 | 灯头共享 `LampGlow` 材质全天 `EmissionEnabled`；`DayNightLighting` 只写 `Light` 强度，不控发光盒 | 收集 `LampGlow` 共享材质，`ApplyStreetlights` 同步切换 `EmissionEnabled` | 白昼 Emission 关且灯头几何仍可见；深夜 Emission 开 | `6a106fe` |
+| 5 | 夜拍近地面悬空白色模糊圆斑 | 地面雾粒子 billboard + 竖直 1m 发射盒，片元浮在地面之上 | 改 `PlaneMesh` +Y 水平面片、竖直 `EmissionBoxExtents` 0.05、落点 y=0.06 | `BillboardMode=Disabled`、`Orientation=Y`、extents (2.5,0.05,2.5)；近景夜拍 before/after 留档 | `aa2d116` |
+| 6 | 灯杆可穿过、无碰撞 | 源仓 `BuildStreetlight` 的 `Post` Cylinder **hasCollider:true**（∅0.18×4m） | 补 21 根 `CylinderShape3D`（r0.125×h4.2，与杆几何同径，不挡走道） | AUD-615 计数 21；走点仍 5/5、101.3m、`on_floor=True` | `7c3a36a` |
+| 7 | 1F 楼梯前室位置标签显示 `Outside` | 前室（x 6.35..13.2、z −84..−82.5）此前不在任何语义卷内 | 按源仓 `InteriorKit.BuildStairwell`（stairwellKind+fromFloorIndex）补 `DormitoryStairwell/floor=0`，竖直压到 y∈[0,3] 不与 2F 重叠 | 站立判定入栈、`IsInDormitorySaveZone`、可手动存档；AUD-441 已知区含前室且恰好 1 个、未识别=0 | `d9cd664` |
+
+### 九-1、四条基线（HEAD `d9cd664` 实测原文）
+
+```text
+DormitoryNotesGodot -> ...\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+```
+
+```text
+已通过! - 失败:     0，通过:   526，已跳过:     0，总计:   526，持续时间: 188 ms - DormitoryNotesGodot.Tests.dll (net8.0)
+```
+
+```text
+SPIKE_PASS built=929 waypoints=5 walked=101.3m time=15.6s final_pos=(15.327993, 0.85084164, -77.06992) on_floor=True
+S4_SAVEZONE 1F stair kind=DormitoryStairwell floor=0 zone=True canSave=True
+P1A_PASS checks=957
+```
+
+```text
+SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：P1a 断言 `949 → 951 → 953 → 955 → 957`（逐条新增），审计 `checks 150 → 151`（新增 AUD-615 灯杆碰撞），`na` 保持 6、`failures` 保持 0、`groups` 保持 43/43；走点零退化。
+
+### 九-2、跳过项
+
+- **#2 夜间室外理智耗尽**：与源仓一致（掉光但无晕倒/强制回房/提示/中途结束），非缺陷，不新增代码，不新增待拍板项。
+
+### 九-3、剩余风险
+
+1. **#1** 早餐窗口断言用固定探针位（9.3,1.7,-41，朝 +X），若后续再移动窗口/楼体，需同步更新探针与净空断言。
+2. **#4** 共享发光材质按节点名含 `Lamp` 收集；未来新增非 `Lamp` 命名的发光件不受昼夜控制，需扩收集规则。
+3. **#5** 贴地面片从极低贴地视角仍可能出现薄片侧视边，属观感残余，未引入透明遮罩。
+4. **#6** 灯杆碰撞半径与几何同径（0.125），贴杆走位余量小；实测走点未受阻。
+5. **#7** 前室语义区按压高 y∈[0,3]；若未来 2F 在该 XZ 增加落地区，需复核体积重叠。
