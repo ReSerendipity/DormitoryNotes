@@ -155,8 +155,10 @@ namespace DormitoryNotes.Spike
             SaveShot("cc0-road-gate.png");
 
             // 18) D16 贴图落地证据：2F 水房墙裙（CC0 Tiles038）
-            camera.Position = new Vector3(23, 2.35f, -80.4f);
-            camera.LookAt(new Vector3(23, 1.0f, -82.6f));
+            // 机位须在 2F 楼面（y=3.0）之上；原机位 y=2.35 落在 1F 门厅，拍到的是 1F 水磨石地面，
+            // 与文件名/验收报告所称「2F 水房墙裙」不符。改为房内看西侧墙裙（无家具遮挡）。
+            camera.Position = new Vector3(22.3f, 4.3f, -81.0f);
+            camera.LookAt(new Vector3(20.45f, 3.6f, -81.0f));
             await Wait(0.35f);
             SaveShot("cc0-washroom-tile.png");
 
