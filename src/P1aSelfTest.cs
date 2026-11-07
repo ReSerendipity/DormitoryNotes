@@ -2811,6 +2811,41 @@ public partial class P1aSelfTest : Node
               && Mathf.IsEqualApprox(lamp0.LightColor.B, 0.68f, 0.01f),
             "P5 路灯口径：源仓 range=9/暖白 (1,0.88,0.68)/无阴影");
 
+        // P5 路灯补件：源仓 BuildStreetlights 全表 21 盏（10 主干道 + 4 环湖 + 4 操场/停车场
+        // + 3 宿舍/教学楼前）。同一 Lamp() 几何/点光；环湖按宿舍前广场 (16,-70) r9 / 源仓
+        // 环湖广场 r21 同比例，操场/停车场沿用主干道线性映射，宿舍/教学楼前按门位相对偏移。
+        const float plazaScale = 9f / 21f;
+        (int Index, float X, float Z)[] extraLamps =
+        {
+            (10, 16f - 14f * plazaScale, -70f + 10f * plazaScale),
+            (11, 16f + 14f * plazaScale, -70f + 8f * plazaScale),
+            (12, 16f - 13f * plazaScale, -70f - 10f * plazaScale),
+            (13, 16f + 13f * plazaScale, -70f - 11f * plazaScale),
+            (14, -22f * 6f / 9f, -(-44f + 55f) * 89f / 62f),
+            (15, -52f * 6f / 9f, -(-14f + 55f) * 89f / 62f),
+            (16, 22f * 6f / 9f, -(-44f + 55f) * 89f / 62f),
+            (17, 52f * 6f / 9f, -(-14f + 55f) * 89f / 62f),
+            (18, 16f - 10f, -78.5f + 2f),
+            (19, 16f + 10f, -78.5f + 2f),
+            (20, -14f - 2.5f, -44.5f + 2f),
+        };
+        int lampHeadCount = 0;
+        foreach (Node child in GetNode<Node3D>("../Campus").GetChildren())
+        {
+            string n = child.Name.ToString();
+            if (n.StartsWith("Lamp_") && n.EndsWith("_Head")) lampHeadCount++;
+        }
+        Check(lampHeadCount == 21,
+            "P5 路灯可见件：全表 21 处灯头（10 主干道+4 环湖+4 操场/停车场+3 宿舍/教学楼前）");
+        foreach (var (index, x, z) in extraLamps)
+        {
+            MeshInstance3D? post = GetNodeOrNull<MeshInstance3D>($"../Campus/Lamp_{index:00}_Post");
+            Check(post != null
+                  && Mathf.Abs(post.Position.X - x) < 0.01f
+                  && Mathf.Abs(post.Position.Z - z) < 0.01f,
+                $"P5 路灯补件 Lamp_{index:00} 落位 ({x:F2},{z:F2})（源仓映射一致）");
+        }
+
         // —— 压抑深渊插值：雾附加+雾色/环境光朝深渊拉 ——
         EventBus.Publish(new PressureValueChangedEvent(50f, 80f));
         // 指数雾从夜基线 0.013 向 0.117 平滑收敛（delta*2）：待 0.3s 让写回拍数累积到

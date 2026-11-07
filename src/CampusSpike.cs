@@ -307,6 +307,34 @@ public partial class CampusSpike : Node3D
             Lamp(campus, $"Lamp_{(i * 2 + 1):00}", new Vector3(6.5f * xScale, 0, eastZ), -1f);
         }
 
+        // 其余 11 盏（源仓 PropBuilder.BuildStreetlights 全表 21 盏：4 环湖 + 4 操场/停车场
+        // + 3 宿舍/教学楼前）。源仓 21 盏全部走同一个 BuildStreetlight（同款杆/灯头/点光），
+        // 故直接复用上面同一 Lamp() 几何与光照参数，不另造型号。坐标按各簇源仓语义锚映射：
+        // ① 环湖 4：源仓环湖广场（圆盘 r=21、圆心 (0,22)）→ spike 宿舍前广场
+        //    （(16,-70)、r=9，BuildPlazaTerrazzo 已登记的替位），同比例 9/21；
+        //    源仓 +z=北 / spike -z=北，故 z 相对量取反。源仓坐标按 (x,z) 写在调用旁。
+        // ② 操场/停车场 4：沿用主干道同一线性映射（x 6/9、z 以校门 -55→0 拉伸 89/62），
+        //    落点均为建筑外空地（已避开教学楼/食堂/宿舍footprint）。
+        // ③ 宿舍/教学楼前 3：按源仓相对门位偏移直落——宿舍门源仓 (2,43) ↔ spike (16,-78.5)、
+        //    课代表位源仓 (-28.5,24) ↔ spike (-14,-44.5)；偏移 (-10,-2)/(+10,-2)/(-2.5,-2)
+        //    落 spike 南向局部系（源仓南=spike +z）。
+        const float plazaScale = 9f / 21f;
+        // 环湖（源 (-14,12) / (14,14) / (-13,32) / (13,33)，广场圆心 (0,22)）
+        Lamp(campus, "Lamp_10", new Vector3(16 - 14f * plazaScale, 0, -70 + 10f * plazaScale), 1f);
+        Lamp(campus, "Lamp_11", new Vector3(16 + 14f * plazaScale, 0, -70 + 8f * plazaScale), -1f);
+        Lamp(campus, "Lamp_12", new Vector3(16 - 13f * plazaScale, 0, -70 - 10f * plazaScale), 1f);
+        Lamp(campus, "Lamp_13", new Vector3(16 + 13f * plazaScale, 0, -70 - 11f * plazaScale), -1f);
+        // 操场/停车场（源 (-22,-44) / (-52,-14) / (22,-44) / (52,-14)）
+        Lamp(campus, "Lamp_14", new Vector3(-22f * xScale, 0, -(-44f - srcGateZ) * zScale), 1f);
+        Lamp(campus, "Lamp_15", new Vector3(-52f * xScale, 0, -(-14f - srcGateZ) * zScale), 1f);
+        Lamp(campus, "Lamp_16", new Vector3(22f * xScale, 0, -(-44f - srcGateZ) * zScale), -1f);
+        Lamp(campus, "Lamp_17", new Vector3(52f * xScale, 0, -(-14f - srcGateZ) * zScale), -1f);
+        // 宿舍前 ×2（源 (-8,41)/(12,41)，宿舍门 (2,43)）
+        Lamp(campus, "Lamp_18", new Vector3(16 - 10f, 0, -78.5f + 2f), 1f);
+        Lamp(campus, "Lamp_19", new Vector3(16 + 10f, 0, -78.5f + 2f), -1f);
+        // 教学楼前 ×1（源 (-31,22)，课代表位 (-28.5,24)）
+        Lamp(campus, "Lamp_20", new Vector3(-14 - 2.5f, 0, -44.5f + 2f), 1f);
+
         // P1f A 块：昼夜光照渲染写回的可见灯件（路灯点光/教学楼走廊灯/夜景窗光覆盖片）
         BuildLightingProps(campus);
 

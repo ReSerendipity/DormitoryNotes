@@ -113,6 +113,12 @@ namespace DormitoryNotes.Spike
             // P5/D14：南端边界处昼景（隐形墙前的中性土坎收边）
             await RenderAt(camera, "p5-south-edge-day-2026-11-07.png",
                 new Vector3(0f, 1.7f, 48f), new Vector3(0f, 0.6f, 54f));
+            // P5 路灯补件：宿舍前广场（环湖 4 盏替位 + 宿舍门前 2 盏）昼景
+            await RenderAt(camera, "p5-extra-lamps-day-2026-11-07.png",
+                new Vector3(16f, 2.2f, -57f), new Vector3(16f, 1.2f, -75f));
+            // P5 路灯补件：南门内向北看（操场/停车场 4 盏 + 主干道）昼景
+            await RenderAt(camera, "p5-extra-lamps-south-day-2026-11-07.png",
+                new Vector3(0f, 2.0f, 6f), new Vector3(0f, 1.2f, -50f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 day " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
@@ -128,6 +134,10 @@ namespace DormitoryNotes.Spike
                 new Vector3(24.9f, 4.7f, -82.3f), new Vector3(21.0f, 3.8f, -80.0f));
             await RenderAt(camera, "p5-south-edge-night-2026-11-07.png",
                 new Vector3(0f, 1.7f, 48f), new Vector3(0f, 0.6f, 54f));
+            await RenderAt(camera, "p5-extra-lamps-night-2026-11-07.png",
+                new Vector3(16f, 2.2f, -57f), new Vector3(16f, 1.2f, -75f));
+            await RenderAt(camera, "p5-extra-lamps-south-night-2026-11-07.png",
+                new Vector3(0f, 2.0f, 6f), new Vector3(0f, 1.2f, -50f));
             if (f2light0 != null && f2light1 != null)
                 GD.Print($"SCENE_PROPS_READOUT 宿舍楼_F2_Bulb_00/01 night " +
                          $"energy={f2light0.LightEnergy}/{f2light1.LightEnergy} " +
