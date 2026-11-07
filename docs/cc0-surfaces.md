@@ -37,3 +37,24 @@
   任一不满足即 FAIL；期望值硬编码在 `src/Cc0SurfaceTextures.cs`。
 - AUD-401 保持 11 张程序化贴图全部生成且被真实 Mesh 使用；`T_Asphalt` 的保留挂载点
   是源仓既有停车场之一（`ParkingPad`），不是空挂材质。
+
+## 导入规格（AUD-551/AUD-552）
+
+源仓 `AssetHealthAudit.ExternalSurfaceSpecOk` 的口径是 `.meta`
+`textureType=Default / sRGBTexture=1 / wrapMode=Repeat / maxTextureSize=2048`，
+另加 `enableMipMap=1`；Godot 无 `.meta`，等价物落在 `.import` 参数与材质两侧：
+
+| 源仓 .meta | Godot 落点 | AUD |
+| --- | --- | --- |
+| textureType=Default | `[remap] importer="texture"`、`type="CompressedTexture2D"`、`compress/normal_map=0`、`compress/channel_pack=0` | 551 |
+| sRGBTexture=1 | 材质以 `AlbedoTexture` 引用（颜色槽），未挂 `NormalTexture`/`OrmTexture` | 552 |
+| wrapMode=Repeat（wrapU/V=0） | 材质 `TextureRepeat=true` | 552 |
+| maxTextureSize=2048 | `process/size_limit=2048` 且导入尺寸 ≤2048 | 551 |
+| enableMipMap=1 | `mipmaps/generate=true` | 551 |
+| 导入产物 | `[remap] path` 指向的 `.ctex` 必须在盘 | 551 |
+| 材质资产异常=0 | 材质存在、指向导入资源、是 `SolidCache` 共享实例（非逐实例克隆） | 552 |
+
+**唯一有意偏差：压缩**。源仓为平台自动 DXT；Godot 侧冻结 `compress/mode=0`（无损）
+并置 `detect_3d/compress_to=0`，避免编辑器按 3D 用法自动改写规格，让规格账与哈希账都
+可复现。这不是放宽判据——任一参数漂移都会让 AUD-551/552 变红（已做负向验证）。
+

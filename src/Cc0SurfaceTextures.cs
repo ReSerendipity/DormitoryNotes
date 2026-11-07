@@ -80,9 +80,24 @@ public static class Cc0SurfaceTextures
         Asphalt009, Concrete030, Tiles038, Bark004, BrownMud03, PaintedMetal003,
     };
 
+    /// <summary>
+    /// 导入规格真源（AUD-551 单一口径）——源仓 `AssetHealthAudit.ExternalSurfaceSpecOk`
+    /// 的 Godot 等价物。源仓 `.meta` 实测：textureType=Default、sRGBTexture=1、
+    /// wrapU/V=Repeat、maxTextureSize=2048、enableMipMap=1。
+    /// Godot 侧落点：颜色贴图（normal/channel_pack=0）、mipmaps/generate=true、
+    /// process/size_limit=2048；wrap 与 sRGB 由材质侧（TextureRepeat / AlbedoTexture
+    /// 颜色槽）承担。压缩是唯一有意偏差：源仓为平台自动 DXT，Godot 冻结
+    /// compress/mode=0（无损）+ detect_3d/compress_to=0，保证规格账可复现、
+    /// 不被编辑器按 3D 用法自动改写。
+    /// </summary>
+    public const int ImportSizeLimit = 2048;
+
     private static readonly Dictionary<string, Texture2D> Cache = new();
 
     public static string ResPath(Def def) => "res://assets/art/surfaces/" + def.FileName;
+
+    /// <summary>导入规格文件路径（`.import` 与源图同目录，随仓库入库）。</summary>
+    public static string ImportPath(Def def) => ResPath(def) + ".import";
 
     /// <summary>加载导入后的 Texture2D（按文件名缓存）；缺文件返回 null，由 AUD-402 判 FAIL。</summary>
     public static Texture2D? Get(Def def)
