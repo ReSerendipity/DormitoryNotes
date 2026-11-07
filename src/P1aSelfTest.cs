@@ -2947,6 +2947,17 @@ public partial class P1aSelfTest : Node
         GD.Print($"S4_SAVEZONE 1F hall kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
                  $"zone={registry?.IsInDormitorySaveZone()} canSave={saveSys.CanManualSave()}");
 
+        // —— 终版补验 #7：1F 楼梯前室（y≈1）应判室内，不落 Outside ——
+        spikePlayer.GlobalPosition = new Vector3(8, 1, -83.2f);
+        await WaitP1b(0.3f);
+        Check(registry != null && registry.CurrentKind == AreaKind.DormitoryStairwell
+              && registry.CurrentFloor == 0 && registry.IsInDormitorySaveZone(),
+            $"P1f 1F 楼梯前室语义区入栈（kind={registry?.CurrentKind}, floor={registry?.CurrentFloor}，不再 Outdoor）");
+        Check(saveSys.CanManualSave(),
+            "P1f 楼梯前室可手动存档（IsInDormitorySaveZone 覆盖 DormitoryStairwell）");
+        GD.Print($"S4_SAVEZONE 1F stair kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
+                 $"zone={registry?.IsInDormitorySaveZone()} canSave={saveSys.CanManualSave()}");
+
         // —— 宿舍 2F 走廊（阶段 4）：同一存档判定在 floor=1 生效，1F 语义不变 ——
         spikePlayer.GlobalPosition = new Vector3(16, 3.9f, -83f);
         await WaitP1b(0.3f);

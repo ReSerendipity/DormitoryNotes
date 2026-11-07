@@ -937,15 +937,21 @@ namespace DormitoryNotes.Audit
             int hall = volumes.FindAll(v => v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0).Count;
             int teaching = volumes.FindAll(v => v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0).Count;
             int corridor = volumes.FindAll(v => v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1).Count;
+            // 终版补验 #7：1F 楼梯前室此前无任何语义卷（位置标签误判 Outdoor）。按源仓
+            // InteriorKit.BuildStairwell（stairwellKind + fromFloorIndex）补 DormitoryStairwell/floor=0，
+            // 故 Known 集合增加该区，并要求恰好 1 个——不是放宽：未识别区仍必须为 0。
+            int stairwell = volumes.FindAll(
+                v => v.Kind == AreaKind.DormitoryStairwell && v.FloorIndex == 0).Count;
             bool Known(World.AreaVolume v) =>
                 (v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.DormitoryRoom && v.FloorIndex == 1)
                 || (v.Kind == AreaKind.DormitoryShared && v.FloorIndex == 1)
-                || (v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1);
+                || (v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1)
+                || (v.Kind == AreaKind.DormitoryStairwell && v.FloorIndex == 0);
             int unexpected = volumes.FindAll(v => !Known(v)).Count;
-            Check(hall == 1 && teaching == 1 && corridor == 1 && unexpected == 0, "AUD-441",
-                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 走廊1 + 2F 寝室/水房（总={volumes.Count}，未识别={unexpected}）");
+            Check(hall == 1 && teaching == 1 && corridor == 1 && stairwell == 1 && unexpected == 0, "AUD-441",
+                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 走廊1 + 2F 寝室/水房 + 1F 楼梯前室1（总={volumes.Count}，未识别={unexpected}）");
             Check(FindNodeByName(_spike, "DormitoryDoor") != null, "AUD-442", "宿舍门锚点存在");
             Check(CountByType<AreaRegistry>(_spike) == 1, "AUD-443", "AreaRegistry 恰好 1 个");
         }

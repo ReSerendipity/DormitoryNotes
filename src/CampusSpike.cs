@@ -1172,6 +1172,22 @@ public partial class CampusSpike : Node3D
         dormHall.Configure(Core.AreaKind.DormitoryHall, 0, "宿舍楼");
         campus.AddChild(dormHallArea);
 
+        // 宿舍 1F 楼梯前室 + 梯段语义区（DormitoryStairwell / floor=0）
+        // 源仓 InteriorKit.BuildStairwell 以 stairwellKind + fromFloorIndex 建卷；spike
+        // 前室在门厅隔墙以南、楼梯坡道底端以西，此前不在任何语义卷内 → 位置标签误判 Outdoor。
+        // 内空 x∈[6.35,13.2]、z∈[-84.0,-82.25]；竖直压到 y∈[0,3]，与 2F 走廊 y∈[3,6]
+        // 不重叠（延续既有跨层压高口径），存档判定按 AreaKind 生效。
+        var dormStairArea = new Area3D { Name = "Area_Dorm1F_Stairwell" };
+        dormStairArea.Position = new Vector3(9.775f, 1.5f, -83.125f);
+        dormStairArea.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(6.85f, 3f, 1.75f) },
+        });
+        var dormStair = new World.AreaVolume { Name = "Dorm1FStairwellVolume" };
+        dormStairArea.AddChild(dormStair);
+        dormStair.Configure(Core.AreaKind.DormitoryStairwell, 0, "宿舍楼");
+        campus.AddChild(dormStairArea);
+
         // 宿舍 2F·阶段 2：203 寝室语义区（DormitoryRoom / floor=1）
         // 与房壳内空严格对齐：x∈[20.55,25.85]、z∈[-88.1,-84.7]、y∈[3,6]。
         var dormRoomArea = new Area3D { Name = "Area_Dorm2F_Room203" };
