@@ -98,6 +98,34 @@ godot --headless --path . --quit-after 30000
 godot --path .
 ```
 
+### 导出 Windows 可执行版本（D19，2026-11-07）
+
+前置：安装与编辑器**同版本同渠道**的导出模板 `4.7.2.stable.mono`。模板到手前，导出会报：
+`Cannot export project ... export_templates/4.7.2.stable.mono/windows_release_x86_64.exe`（本机当前即是此状态）。
+
+安装方式（二选一）：
+
+- 编辑器菜单 `Editor → Manage Export Templates → Download and Install`（推荐，自动落到 `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`）。
+- 手动安装：把 `Godot_v4.7.2-stable_mono_export_templates.tpz` 解压出的 `templates/` 内文件放进
+  `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`（须含 `windows_debug_x86_64.exe`、`windows_release_x86_64.exe`）。
+
+模板就位后，一条命令导出（预设已入库：`export_presets.cfg`，Windows Desktop / x86_64 / .NET）：
+
+```powershell
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+godot --headless --path . --import
+godot --headless --path . --export-release "Windows Desktop" "builds/windows/DormitoryNotes.exe"
+```
+
+产物位置 `builds/windows/`（`.gitignore` 已忽略，不入库）：
+
+- `DormitoryNotes.exe`（启用 `binary_format/embed_pck=true`，主包内嵌，单文件可双击）；
+- `data_DormitoryNotes_windows_x86_64/`（.NET 程序集与依赖，必须与 exe 同目录存放）。
+
+验收口径：双击 exe 应起窗口并进主菜单；新开局后至少能移动一步。若 exe 缺失 data 目录会启动失败，属正常 .NET 导出结构。
+
+
 ### 交付前验收（2026-11-07）
 
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
