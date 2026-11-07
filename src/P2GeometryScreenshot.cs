@@ -112,6 +112,42 @@ namespace DormitoryNotes.Spike
                          "（区域边=实体盒面：两读数应重合，差≤0.3m；入区即被 LakeZone 冲回岸）");
             }
 
+            // 11) 宿舍 1F 门厅低头视角（终版复验 #6）：地面应是水磨石室内地板面，不是草地
+            camera.Position = new Vector3(16, 1.65f, -80.6f);
+            camera.LookAt(new Vector3(16, 0.01f, -82.3f));
+            await Wait(0.4f);
+            SaveShot("dorm1f-hall-floor.png");
+
+            // 12) 宿舍 1F 楼梯前室低头：同一块 1F 地板面延伸到前室
+            camera.Position = new Vector3(9.75f, 1.65f, -83.0f);
+            camera.LookAt(new Vector3(10.4f, 0.01f, -83.35f));
+            await Wait(0.3f);
+            SaveShot("dorm1f-vestibule-floor.png");
+
+            // 13) 2F 走廊低头：既有四块楼板面（无漏底）
+            camera.Position = new Vector3(16, 4.65f, -82.2f);
+            camera.LookAt(new Vector3(16, 3.01f, -83.4f));
+            await Wait(0.3f);
+            SaveShot("dorm2f-corridor-floor.png");
+
+            // 14) 203 房低头：既有楼板面
+            camera.Position = new Vector3(23.2f, 4.65f, -85.6f);
+            camera.LookAt(new Vector3(23.2f, 3.01f, -87.3f));
+            await Wait(0.3f);
+            SaveShot("dorm2f-room203-floor.png");
+
+            // 15) 水房低头：既有楼板面
+            camera.Position = new Vector3(23, 4.65f, -80.0f);
+            camera.LookAt(new Vector3(23, 3.01f, -81.3f));
+            await Wait(0.3f);
+            SaveShot("dorm2f-waterroom-floor.png");
+
+            // 16) 教学楼 1F 门厅低头：同类漏底一并补（同一 1F 水磨石面）
+            camera.Position = new Vector3(-14, 1.65f, -54.8f);
+            camera.LookAt(new Vector3(-14, 0.01f, -56.4f));
+            await Wait(0.3f);
+            SaveShot("teach1f-hall-floor.png");
+
             camera.QueueFree();
             GetTree().Quit(0);
         }
