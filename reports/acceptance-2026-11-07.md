@@ -353,3 +353,52 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 1. 1F 板顶 0.01 与站立面 0 有 1cm 高差；第一人称无碰撞时可接受，若未来给 1F 地板加碰撞需复核门洞/楼梯引坡台阶。
 2. 教学楼 1F 地板按整个内墙 footprint 满铺，后续若在室内加深色地面材质/踢脚，需要再对齐一次。
 3. `P2GeometryScreenshot` 新增 6 个低头机位，仅 `--p2g-shot` 门控；默认 GUI/headless 路径零影响。
+
+## 十二、一致性收尾（2026-11-07 第五轮，2 条）
+
+> 起始 HEAD `9fa26ac`；两条各一提交、各一推送，每条跑满四条基线。完成 HEAD `1136d4e`。
+
+| # | 现象 | 根因 | 改法 | 断言 | 提交 |
+| --- | --- | --- | --- | --- | --- |
+| 7 | 早餐任务文案「前往食堂吃早餐 (0/1)」承诺了“吃”，但源仓判据是抵达「食堂入口」2.5m，取餐与食用都不结算，文案与判据脱节 | 源仓 `QuestManager` 完成条件只对 `_canteenDoor` 做半径判定；原描述沿用了带进食语义的说法 | 仅改字符串为「前往食堂 (0/1)」，不改判据、不改交互距离、不改 `QuestManager` 逻辑。全链检查：HUD toast 走 `QuestPanel.Show(Title, Description)` 已随之更新；目标提示 `DistanceIndicator` 只显示 TargetName「食堂入口」，无需改；完成提示为 `{Title} 已完成`（任务目标），无同句 | 07:00 下发断言同检 `Description == "前往食堂 (0/1)"`、`TargetName == "食堂入口"`、且描述不含“吃”；07:30 切课程后仍只下发 1 次且完成不回退 | `011e13b` |
+| 8 | 1F 新补地板是 `T_Terrazzo` + tint 0.92/0.90/0.86，2F 走廊/203/水房仍是既有灰板 `Solid(DormFloor, 9a948c)`，上下楼色差明显 | 上轮只补 1F 漏底，2F 四块楼板沿用旧 `floorMat` | 四块 2F 楼板面改用 `GeometryKit.Textured` 共享缓存（每块按自身 XZ 尺寸给 2m/砖 UV），def=`T_Terrazzo`、tint 同 1F；只换材质，板厚 0.2、板面 y=3.0、`StaticBox` 碰撞与楼层高度均未动；1F 前室墙体仍用既有 `Solid(DormFloor)` | 走廊/203/水房/西段四块板：覆盖与板面 y=3.0 不变，且 `IsSharedMaterial`、缓存 def=`T_Terrazzo`、Albedo=0.92/0.90/0.86；AUD-541 应合批 0 非共享 | `1136d4e` |
+
+### 十二-1、四条基线（任务 7，HEAD `011e13b`）
+
+```text
+已成功生成。 0 个警告 0 个错误
+已通过! - 失败: 0，通过: 529，已跳过: 0，总计: 529
+SPIKE_PASS built=931 waypoints=5 walked=101.3m final_pos=(15.327993, 0.85084164, -77.06992) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.16) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK 2/2  DORM2F_WATER_WALK 2/2
+P1A_PASS checks=976
+SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43
+```
+
+### 十二-2、四条基线（任务 8，HEAD `1136d4e`）
+
+```text
+已成功生成。 0 个警告 0 个错误
+已通过! - 失败: 0，通过: 529，已跳过: 0，总计: 529
+SPIKE_PASS built=931 waypoints=5 walked=101.3m final_pos=(15.327993, 0.85084164, -77.06992) on_floor=True
+DORM2F_WALK start=(8.00,0.90,-80.80) end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=977
+SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：P1a `976 → 977`（2F 四块板材质断言由 3 扩到 4，文案断言改为同检描述/目标名/不含“吃”）；单测 529/529、审计 151/na=6/failures=0/groups 43/43 不变；走点 `SPIKE 5/5`、`DORM2F_WALK 4/4`、`ROOM_WALK 2/2`、`WATER_WALK 2/2` 零退化。
+
+### 十二-3、实拍并置证据
+
+`godot --path . -- --p2g-shot`（窗口真实渲染 1920×1080，本机产物不入库）：
+
+- 并置图（左 1F 门厅 / 右 2F 走廊，同视高 1.65m、同俯角）：`C:\Users\user\TODO\reports\scene-geometry-batch\floor-1f-vs-2f.png`
+- 单张：`...\dorm1f-hall-floor.png`、`...\dorm2f-corridor-floor.png`
+
+### 十二-4、跳过项与剩余风险
+
+- **午餐文案未动**：用户本轮只点名早餐任务；午餐仍是「前往食堂吃午餐 (0/1)」，属于同一类“文案含进食语义”但不在本条范围，留待下一批决定是否一并改。
+- **2F 灯光色温差异**：材质已统一，1F 门厅暖光与 2F 走廊冷光会让同一水磨石呈轻微色温差；这是光照口径而非材质脱节。
+- **UV 按板独立**：四块 2F 板各自 2m/砖 UV（材质实例按板名分开缓存），视觉密度一致；后续若要求严格单实例合批，可再合并 UV。
