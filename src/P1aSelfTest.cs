@@ -3772,9 +3772,10 @@ public partial class P1aSelfTest : Node
         AddChild(questManager);
         await WaitP1b(0.4f);
 
-        Check(qStarted.Exists(e => e.Description == "前往食堂吃早餐 (0/1)"
-                                  && e.TargetName == "食堂入口"),
-            "复验#1 07:00 下发早餐任务，目标=食堂入口（源仓 _canteenDoor）");
+        Check(qStarted.Exists(e => e.Description == "前往食堂 (0/1)"
+                                  && e.TargetName == "食堂入口"
+                                  && !e.Description.Contains("吃")),
+            "复验#1 07:00 下发早餐任务：文案「前往食堂 (0/1)」与到达食堂入口判据一致（不含吃/取餐承诺）");
         Check(qProgressed.Exists(e => e.TargetName == "食堂入口")
               && qCompleted.Count == 0,
             "复验#1 早餐窗口取餐位（距入口 4.0m>2.5m）不结算——源仓语义非取餐即完成");
@@ -3790,7 +3791,7 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.3f);
         Check(qCompleted.Count == completedBefore
               && !qCleared.Exists(e => !e.Completed)
-              && qStarted.FindAll(e => e.Description == "前往食堂吃早餐 (0/1)").Count == 1,
+              && qStarted.FindAll(e => e.Description == "前往食堂 (0/1)").Count == 1,
             "复验#1 07:30 切上午课程后早餐完成不被回退（无 completed=false 清任务）");
 
         EventBus.Unsubscribe<QuestStartedEvent>(OnQStarted);
