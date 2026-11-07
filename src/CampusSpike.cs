@@ -396,7 +396,10 @@ public partial class CampusSpike : Node3D
         campus.AddChild(sources);
 
         var window = new Player.ErrandItemSource { Name = "ErrandSource_CanteenWindow" };
-        window.Position = new Vector3(11.2f, 0, -41);
+        // 源仓 Unity 组 (35.3,0,22)：Frame 0.3 厚占 x 35.15..35.45，食堂墙外表面 35.5
+        // （5cm 缝，整体在墙外）。spike 食堂西墙面 x=11 → 组落 x=10.8，Frame 占
+        // 10.65..10.95，命中体在实心楼体碰撞箱(x≥11)之外，交互射线才能先命中 Frame。
+        window.Position = new Vector3(10.8f, 0, -41);
         window.Configure(library.ItemById("canteen_breakfast")!, 1,
             Core.Data.ContentAssets.ErrandBreakfastId);
         window.SetPromptText("从窗口要一份早餐");
