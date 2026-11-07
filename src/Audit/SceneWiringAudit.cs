@@ -1065,7 +1065,73 @@ namespace DormitoryNotes.Audit
         private void AuditAudio()
         {
             Check(CountByType<World.AudioManager>(_spike) == 1, "AUD-511", "AudioManager 恰好 1 个");
-            Na("AUD-512", "音频素材槽", "素材槽空（不引音频资源纪律），静音/增益逻辑照常");
+
+            // AUD-512 转真（F-0012）：源仓 8 个音频槽（2 环境底噪 + 6 SFX）由
+            // ProceduralSounds 固定种子算法生成。Godot 侧改为运行期内存合成
+            // AudioStreamWav（不落盘、不引资源）。判据逐槽可判错：槽必须非空、
+            // 必须是 16bit/44.1k/单声道、字节长度等于 def.Seconds 对应采样数、
+            // 环境声必须 Forward 循环且 LoopEnd 覆盖整段、峰值不得为静音、
+            // 且 8 个槽不能是同一对象（防止一处生成后全槽复用冒充 8 个）。
+            World.AudioManager? audio = FindByType<World.AudioManager>(_spike);
+            int bound = 0;
+            string firstBad = string.Empty;
+            var distinct = new HashSet<AudioStream>();
+            foreach (World.ProceduralAudio.Def def in World.ProceduralAudio.All)
+            {
+                AudioStream? clip = audio?.GetClip(def.Id);
+                if (clip == null)
+                {
+                    if (firstBad.Length == 0)
+                        firstBad = def.Id + " 空槽";
+                    continue;
+                }
+
+                bound++;
+                distinct.Add(clip);
+                if (clip is not AudioStreamWav wav)
+                {
+                    if (firstBad.Length == 0)
+                        firstBad = def.Id + " 非 AudioStreamWav";
+                    continue;
+                }
+
+                int samples = Mathf.CeilToInt(def.Seconds * World.ProceduralAudio.SampleRate);
+                byte[] data = wav.Data;
+                bool shape = wav.Format == AudioStreamWav.FormatEnum.Format16Bits
+                             && wav.MixRate == World.ProceduralAudio.SampleRate
+                             && !wav.Stereo
+                             && data.Length == samples * 2
+                             && (!def.Loop
+                                 || (wav.LoopMode == AudioStreamWav.LoopModeEnum.Forward
+                                     && wav.LoopBegin == 0 && wav.LoopEnd == samples));
+                bool audible = Peak16(data) >= 0.02f;
+                if ((!shape || !audible) && firstBad.Length == 0)
+                {
+                    firstBad = def.Id + (shape ? " 静音" : " 形状/循环不符");
+                }
+            }
+
+            Check(bound == World.ProceduralAudio.All.Count
+                  && distinct.Count == World.ProceduralAudio.All.Count
+                  && firstBad.Length == 0,
+                "AUD-512",
+                $"8 个音频槽全部绑定程序化合成流（16bit/44.1k/单声道、长度/循环/非静默逐槽核对，" +
+                $"绑定 {bound}/8、互异 {distinct.Count}/8" +
+                $"{(firstBad.Length > 0 ? "，首坏：" + firstBad : string.Empty)}）");
+        }
+
+        /// <summary>16bit PCM 字节流的峰值（归一化 0..1）；全零即静音。</summary>
+        private static float Peak16(byte[] data)
+        {
+            float peak = 0f;
+            for (int i = 0; i + 1 < data.Length; i += 2)
+            {
+                short value = unchecked((short)(data[i] | (data[i + 1] << 8)));
+                float normalized = Mathf.Abs(value) / (float)short.MaxValue;
+                if (normalized > peak)
+                    peak = normalized;
+            }
+            return peak;
         }
 
         private void AuditProps()

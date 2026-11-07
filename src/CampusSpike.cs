@@ -140,7 +140,11 @@ public partial class CampusSpike : Node3D
         AddChild(new ViolationManager { Name = "ViolationManager" });
         AddChild(new PunishmentSystem { Name = "PunishmentSystem" });
         AddChild(new World.EnvironmentManager { Name = "EnvironmentManager" });
-        AddChild(new World.AudioManager { Name = "AudioManager" }); // 素材槽空：不引音频资源纪律，静音/增益照常
+        var audio = new World.AudioManager { Name = "AudioManager" };
+        AddChild(audio);
+        // F-0012 八个音频槽：源仓 ProceduralSounds 的固定种子算法在内存里合成
+        // AudioStreamWAV（16bit/44.1k/单声道，环境声带循环），不落盘、不引外部资源。
+        World.ProceduralAudio.BindAll(audio);
         var lightingNode = new World.DayNightLighting { Name = "DayNightLighting" };
         AddChild(lightingNode);
         // 直迁批（第 35 批）：黑暗侵蚀挂昼夜节点下（Unity 同物体组件的父子等价）
