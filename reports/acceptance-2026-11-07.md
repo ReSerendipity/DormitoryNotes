@@ -3,6 +3,7 @@
 - **对象**：DormitoryNotes-Godot（Godot 4.7.2 mono + C#，P0 spike）
 - **验收 HEAD**：`33fdce9`（`feat(props): 补齐源仓 21 盏路灯中缺失的 11 盏可见灯柱/灯头`；代码最后一条，其后仅文档提交 `e9e25da`＋本报告）
 - **终版补验后 HEAD**：`d9cd664`（7 条补验修复见 §九，代码最后一条）
+- **定点复验后 HEAD**：`8c90ca7`（5 条定点复验见 §十，代码最后一条）
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
 - **试玩证据**：
   - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
@@ -249,3 +250,51 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 3. **#5** 贴地面片从极低贴地视角仍可能出现薄片侧视边，属观感残余，未引入透明遮罩。
 4. **#6** 灯杆碰撞半径与几何同径（0.125），贴杆走位余量小；实测走点未受阻。
 5. **#7** 前室语义区按压高 y∈[0,3]；若未来 2F 在该 XZ 增加落地区，需复核体积重叠。
+## 十、定点复验修复（2026-11-07 第三轮，5 条）
+
+> 起始 HEAD `605db57`；一条一提交、一条一推送，每条跑满四条基线。完成 HEAD `8c90ca7`。
+
+| # | 现象 | 根因 | 改法 | 断言 | 提交 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 按 E 取到早餐、背包可见，但「前往食堂吃早餐」始终 0/1，07:37 按未完成切上午课 | 源仓 QuestManager 只对食堂入口 `_canteenDoor` 做 2.5m 半径判定（到点即完成，非取餐/食用）；早餐窗口距入口 4.0m（spike 10.8/−41 ↔ 10.5/−45，与 Unity 35.3/22 ↔ 35.45/26 同构） | 不加玩法改动；补真实 QuestManager 端到端断言，把「窗口取餐不结算、抵食堂入口完成」钉死 | 07:00 下发任务且目标=食堂入口；窗口取餐位（4.0m>2.5m）不结算；入口（≤2.5m）完成 1/1；07:30 切课后不回退重发 | `8280a1b` |
+| 2 | 07:02/07:31 草地上白色模糊圆斑仍在 | 不是灯头 Emission（已关），是 `BuildFogParticles` 的 `ExtFog_Ground_Campus` 贴地雾粒子；源仓 ground fog 常开、无昼夜控制，spike 把它摆在路灯旁 | `DayNightLighting` 收集名字含 `ExtFog` 的 `GpuParticles3D`，与灯头共用昼夜开关显隐（观感修正，非源仓直译） | 白昼 `Visible=false`、深夜 `Visible=true`（成对） | `e728061` |
+| 3 | 灯头白昼底色偏米黄 | 灯头合并用暖色 `LampGlow` 材质，Albedo 本身是米黄；源仓灯头底材 `PaintedMetal`（基色 0.92/0.93/0.95），暖光由独立 Glow 盒承载 | 新增 `GeometryKit.GlowWithBase`：中性底 + 暖 Emission，共享缓存；不引贴图资源 | 白昼 Emission 关且 Albedo=0.92/0.93/0.95；深夜 Emission 开 | `09cce79` |
+| 4 | `DormitoryStairwell` 体积已加，读数仍 `DormitoryHall` | `AreaStack` 原「最后进入」语义：在相邻体积边界，胶囊同时压住门厅与前室，门厅可能仍在栈顶 | `IArea` 增 `Priority`（`AreaVolume` 按 AABB 体积反比推算），`Top` 取 Priority 最大、同优先级仍取最后进入；门厅体积未删/未缩 | 边界 (8,1,-82.3) 判 `DormitoryStairwell/floor=0`；站门厅仍 `DormitoryHall/floor=0`；2F 走廊仍 `DormitoryCorridor/floor=1`；3 条 AreaStack 单测 | `8c90ca7` |
+| 5 | 上楼梯在台阶处被挡、9.4m 不再变化 | 手工站位/朝向导致；headless 真实物理走点复走通过 | 不改代码 | `DORM2F_WALK start=(8.00,0.90,-80.80) end=(20.28,3.85,-83.16) max_y=3.85 waypoints=4/4 fell=False` | 无 |
+
+### 十-1、四条基线（HEAD `8c90ca7` 实测原文）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+```
+
+```text
+已通过! - 失败:     0，通过:   529，已跳过:     0，总计:   529 - DormitoryNotesGodot.Tests.dll (net8.0)
+```
+
+```text
+SPIKE_PASS built=929 waypoints=5 walked=101.3m time=15.6s final_pos=(15.327993, 0.85084164, -77.06992) on_floor=True
+DORM2F_WALK start=(8.00,0.90,-80.80) end=(20.28,3.85,-83.16) max_y=3.85 waypoints=4/4 fell=False
+S4_SAVEZONE 1F stair-boundary kind=DormitoryStairwell floor=0
+P1A_PASS checks=964
+```
+
+```text
+SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：P1a `957 → 964`（+7），单测 `526 → 529`（+3 条 AreaStack 用例），审计保持 151/na=6/failures=0/groups 43/43；走点 `SPIKE 5/5`、`DORM2F_WALK 4/4` 零退化。
+
+### 十-2、跳过项
+
+- **#1 早餐任务计数**：源仓语义为「抵达食堂入口即完成」，取餐/食用不推进；spike 与源仓同构，非缺陷（仅补断言）。
+- **#5 上楼梯被挡**：headless `DORM2F_WALK 4/4` 通过，判定为手工站位/朝向卡顿，非缺陷。
+
+### 十-3、剩余风险
+
+1. **#1** 入口半径 2.5m、窗口距入口 4.0m 均照源仓；若产品上希望「取餐即完成」，属改判据，应进待拍板清单后再动。
+2. **#2** 雾显隐按节点名含 `ExtFog` 收集；未来新增其他命名的地面雾不受控。
+3. **#3** 合并灯头为近似实现：夜间是整个灯头发光，而非源仓独立小 Glow 盒；受限于不引贴图资源。
+4. **#4** `Priority = 体积反比` 是 spike 扩展（源仓为最后进入）；极端同体积或三层嵌套时仍需复核排序。
