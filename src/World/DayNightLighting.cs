@@ -87,6 +87,12 @@ namespace DormitoryNotes.World
         [Export] private float _streetlightFarCutoff = 30f;      // 圈外熄灭（中间平滑衰减）
         [Export] private float _tierInterval = 0.2f;             // 跟随玩家的节流向下界（秒）
         private bool _streetlightsOn;
+        /// <summary>
+        /// 路灯灯头发光材质（GeometryKit.Glow("LampGlow")，全部灯头共享同一实例）。
+        /// 源仓 DayNightLighting 只写 Light.intensity；spike 灯头与光晕合并为一个
+        /// 发光盒，故白昼需显式关 Emission（保留灯杆/灯头几何），夜间恢复。
+        /// </summary>
+        private StandardMaterial3D? _lampGlowMaterial;
         private float _tierTimer;
 
         private DirectionalLight3D? _sun;
@@ -137,6 +143,26 @@ namespace DormitoryNotes.World
         private void CollectStreetlights()
         {
             _streetLights = CollectLightsByName(_streetlightNameContains, _lightChildName);
+            // 灯头发光材质：取任一 L<name>_Head 的共享 Glow 实例（名字含 Lamp 且
+            // EmissionEnabled 的 MeshInstance3D；窗口光 WGlow* 不含 Lamp，不误收）。
+            _lampGlowMaterial = FindLampGlowRecursive(GetTree().Root);
+        }
+
+        private static StandardMaterial3D? FindLampGlowRecursive(Node node)
+        {
+            if (node.Name.ToString().Contains("Lamp") && node is MeshInstance3D mesh
+                && mesh.MaterialOverride is StandardMaterial3D mat && mat.EmissionEnabled)
+                return mat;
+            foreach (var child in node.GetChildren())
+            {
+                if (child is Node n)
+                {
+                    StandardMaterial3D? found = FindLampGlowRecursive(n);
+                    if (found != null)
+                        return found;
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -373,6 +399,9 @@ namespace DormitoryNotes.World
         private void ApplyStreetlights(bool on)
         {
             _streetlightsOn = on;
+            // 灯头发光随昼夜开关（灯杆/灯头几何保留；材质全灯共享，一处即全灯）。
+            if (_lampGlowMaterial != null)
+                _lampGlowMaterial.EmissionEnabled = on;
             ApplyStreetlightTiers();
         }
 
