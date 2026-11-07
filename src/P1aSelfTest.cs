@@ -7,6 +7,7 @@ using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
 using DormitoryNotes.Player;
+using DormitoryNotes.Quest;
 using DormitoryNotes.World;
 using DormitoryNotes.NPC;
 using DormitoryNotes.Pressure;
@@ -3714,6 +3715,76 @@ public partial class P1aSelfTest : Node
         Check(board.TryDeliver("errand_breakfast", "roommate_a")
               && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
             "P2 场景取物交付整链：窗口取的早餐交进周远手里（结单）");
+
+        // —— 终版复验 #1：早餐日程任务完成口径（源仓语义：到达食堂入口，非取餐/食用）——
+        // 源仓 QuestManager 只对 _canteenDoor（食堂入口）做 2.5m 半径判定；早餐窗口
+        // 与入口相距 4.0m（spike 10.8/-41 与 10.5/-45，对应 Unity 35.3/22 与 35.45/26），
+        // 因此「窗口取餐」不结算，「走到入口」才 1/1。这里用真实 QuestManager 复验，
+        // 不依赖手工站位/GUI 注入。
+        var qStarted = new List<QuestStartedEvent>();
+        var qProgressed = new List<QuestProgressedEvent>();
+        var qCompleted = new List<QuestCompletedEvent>();
+        var qCleared = new List<QuestClearedEvent>();
+        void OnQStarted(QuestStartedEvent e) => qStarted.Add(e);
+        void OnQProgressed(QuestProgressedEvent e) => qProgressed.Add(e);
+        void OnQCompleted(QuestCompletedEvent e) => qCompleted.Add(e);
+        void OnQCleared(QuestClearedEvent e) => qCleared.Add(e);
+        EventBus.Subscribe<QuestStartedEvent>(OnQStarted);
+        EventBus.Subscribe<QuestProgressedEvent>(OnQProgressed);
+        EventBus.Subscribe<QuestCompletedEvent>(OnQCompleted);
+        EventBus.Subscribe<QuestClearedEvent>(OnQCleared);
+
+        var canteenDoorAnchor = new Node3D
+        {
+            Name = "P2wCanteenDoor",
+            Position = new Vector3(10.5f, 0, -45), // 与 SceneRegistration 的食堂入口锚点同坐标
+        };
+        AddChild(canteenDoorAnchor);
+        SpawnAnchors.Register(SpawnAnchors.CanteenDoorKey, canteenDoorAnchor);
+        // 取餐位即早餐窗口前 (9.3,1.7,-41)：已在上文真实 E 取到「一份早餐」。
+        // 临时让任务管理器读探针位置；先摘掉 P1f 段登记的 spike 玩家，避免同 key 接管告警。
+        Node3D? priorPlayer = null;
+        SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out priorPlayer);
+        if (priorPlayer != null)
+            SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, priorPlayer);
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, breakfastProbe);
+        var questManager = new QuestManager { Name = "P2wQuestManager" };
+        questManager.ConfigureTargets(null, null, null, canteenDoorAnchor);
+        AddChild(questManager);
+        await WaitP1b(0.4f);
+
+        Check(qStarted.Exists(e => e.Description == "前往食堂吃早餐 (0/1)"
+                                  && e.TargetName == "食堂入口"),
+            "复验#1 07:00 下发早餐任务，目标=食堂入口（源仓 _canteenDoor）");
+        Check(qProgressed.Exists(e => e.TargetName == "食堂入口")
+              && qCompleted.Count == 0,
+            "复验#1 早餐窗口取餐位（距入口 4.0m>2.5m）不结算——源仓语义非取餐即完成");
+
+        breakfastProbe.GlobalPosition = new Vector3(10.5f, 0f, -45); // 走到食堂入口
+        await WaitP1b(0.4f);
+        Check(qCompleted.Count == 1 && qCleared.Exists(e => e.Completed)
+              && !questManager.HasActiveQuest,
+            "复验#1 抵达食堂入口（≤2.5m）早餐任务完成 1/1（源仓完成条件）");
+
+        int completedBefore = qCompleted.Count;
+        clock.AdvanceMinutes(450 - clock.CurrentTime); // 07:30 → 上午课程
+        await WaitP1b(0.3f);
+        Check(qCompleted.Count == completedBefore
+              && !qCleared.Exists(e => !e.Completed)
+              && qStarted.FindAll(e => e.Description == "前往食堂吃早餐 (0/1)").Count == 1,
+            "复验#1 07:30 切上午课程后早餐完成不被回退（无 completed=false 清任务）");
+
+        EventBus.Unsubscribe<QuestStartedEvent>(OnQStarted);
+        EventBus.Unsubscribe<QuestProgressedEvent>(OnQProgressed);
+        EventBus.Unsubscribe<QuestCompletedEvent>(OnQCompleted);
+        EventBus.Unsubscribe<QuestClearedEvent>(OnQCleared);
+        questManager.QueueFree();
+        canteenDoorAnchor.QueueFree();
+        // 还原本段前的锚点状态（P1f 段登记的 spike 玩家），避免静态表被探针悬空引用
+        SpawnAnchors.Unregister(SpawnAnchors.CanteenDoorKey, canteenDoorAnchor);
+        SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, breakfastProbe);
+        if (priorPlayer != null)
+            SpawnAnchors.Register(SpawnAnchors.PlayerKey, priorPlayer);
 
         // —— 清理 ——
         EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
