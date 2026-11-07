@@ -34,8 +34,13 @@ namespace DormitoryNotes.UI
         {
             var font = new SystemFont
             {
-                // SimHei 优先（源仓同款系统黑体），缺字体系统退雅黑/黑体，再退引擎默认
-                FontNames = new[] { "SimHei", "Microsoft YaHei", "黑体" },
+                // SimHei 优先（源仓同款系统黑体），缺字体系统退雅黑/黑体，
+                // 再退跨平台常见的开源 CJK 黑体，最后退引擎默认。
+                FontNames = new[]
+                {
+                    "SimHei", "Microsoft YaHei", "黑体",
+                    "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei",
+                },
             };
             return font;
         }

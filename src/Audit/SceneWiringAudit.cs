@@ -1330,7 +1330,90 @@ namespace DormitoryNotes.Audit
 
         private void AuditBakedChineseFont()
         {
-            Na("AUD-571", "烘焙中文字体", "Godot 用默认字体渲染；无 TMP 烘焙字体资产（引擎差异）");
+            // AUD-571 转真（拍板#3 系统字体路线）：源仓 TMP 烘焙中文字体资产在 Godot
+            // 无对应物；HudTheme.CreateUiFont() 用 SystemFont 引系统黑体，零资源。
+            // 判据改为「渲染覆盖」——UI 与内容库全部非 ASCII 字符都必须被该字体渲染，
+            // 缺一个字即 FAIL（字体名写错、系统无 CJK 字体、字体回退链断掉都会失败）。
+            Font font = UI.HudTheme.CreateUiFont();
+            var chars = new HashSet<char>();
+            CollectUiChars(_spike, chars);
+            CollectLibraryChars(_spike.Library, chars);
+
+            var missing = new List<char>();
+            foreach (char c in chars)
+            {
+                if (!font.HasChar(c))
+                    missing.Add(c);
+            }
+
+            Check(chars.Count > 0 && missing.Count == 0, "AUD-571",
+                $"系统字体覆盖 UI+内容的全部非 ASCII 字符（{chars.Count} 个字，" +
+                $"缺 {(missing.Count == 0 ? "0" : string.Join("", missing))}）");
+        }
+
+        /// <summary>收集当前场景里所有 Label/RichTextLabel/Button 的可见文案字符。</summary>
+        private static void CollectUiChars(Node node, HashSet<char> into)
+        {
+            if (node is Label label)
+                AddNonAscii(label.Text, into);
+            else if (node is RichTextLabel richText)
+                AddNonAscii(richText.Text, into);
+            else if (node is Button button)
+                AddNonAscii(button.Text, into);
+
+            foreach (Node child in node.GetChildren())
+                CollectUiChars(child, into);
+        }
+
+        /// <summary>收集内容库全部面向玩家的文案字符（物品/跑腿/社交事件/对话/NPC）。</summary>
+        private static void CollectLibraryChars(ContentLibrary library, HashSet<char> into)
+        {
+            foreach (ItemData item in library.ItemAssets.Values)
+            {
+                AddNonAscii(item.DisplayName, into);
+                AddNonAscii(item.Description, into);
+            }
+
+            foreach (ItemData item in library.ItemCatalog.Items)
+            {
+                AddNonAscii(item.DisplayName, into);
+                AddNonAscii(item.Description, into);
+            }
+
+            foreach (ErrandDef errand in library.ErrandCatalog.Errands)
+            {
+                AddNonAscii(errand.Title, into);
+                AddNonAscii(errand.Description, into);
+                AddNonAscii(errand.ExpireNotice, into);
+            }
+
+            foreach (SocialEventDef social in library.SocialEventCatalog.Events)
+                AddNonAscii(social.Notice, into);
+
+            foreach (NPCData npc in library.NpcAssets.Values)
+                AddNonAscii(npc.DisplayName, into);
+
+            foreach (DialogueData dialogue in library.DialogueAssets.Values)
+            {
+                foreach (DialogueLineData line in dialogue.Lines)
+                {
+                    AddNonAscii(line.Speaker, into);
+                    AddNonAscii(line.Text, into);
+                    foreach (DialogueChoiceData choice in line.Choices)
+                        AddNonAscii(choice.Label, into);
+                }
+            }
+        }
+
+        private static void AddNonAscii(string? text, HashSet<char> into)
+        {
+            if (text == null)
+                return;
+            foreach (char c in text)
+            {
+                if (c > 0x7F && !char.IsSurrogate(c))
+                    into.Add(c);
+            }
         }
 
         private void AuditPostFx()
