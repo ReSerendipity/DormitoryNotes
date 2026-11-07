@@ -2778,8 +2778,11 @@ public partial class P1aSelfTest : Node
             "P1f 白昼环境光：昼夜基线色+常规能量 1");
         Check(lamp0.LightEnergy == 0f && lamp3.LightEnergy == 0f && corridor.LightEnergy == 0f,
             "P1f 白昼灯：路灯×2/走廊灯全灭（昼夜开关）");
-        Check(!lampGlowMat.EmissionEnabled && lamp0Head.Visible,
-            "P1f 白昼路灯：灯头 Emission 关闭但几何保留（Glow 不再白天常亮）");
+        Check(!lampGlowMat.EmissionEnabled && lamp0Head.Visible
+              && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.R, 0.92f, 0.01f)
+              && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.G, 0.93f, 0.01f)
+              && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.B, 0.95f, 0.01f),
+            "P1f 白昼路灯：Emission 关+底材中性 0.92/0.93/0.95（对齐源仓 PaintedMetal 基色，不再米黄）");
         Check(!fogParticles.Visible,
             "P1f 白昼贴地雾贴片隐藏（终版复验 #2：白色圆斑与灯头同一昼夜开关，非只关 Emission）");
         Check(!wGlowTeach.Visible && !wGlowDorm.Visible,

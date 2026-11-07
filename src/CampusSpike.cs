@@ -2721,7 +2721,10 @@ public partial class CampusSpike : Node3D
         Vector3 headOffset = new Vector3(faceSign * 0.4f, 0, 0);
         var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f),
             basePos + new Vector3(0, 4.35f, 0) + headOffset,
-            GeometryKit.Glow("LampGlow", new Color("ffedbf"), 2.0f));
+            // 源仓灯头底材 PaintedMetal（基色 0.92/0.93/0.95），暖光由独立 Glow 盒承载；
+            // 终版复验 #3：底色与自发光色分离，白昼熄灯后不再露出米黄底（不引贴图资源）。
+            GeometryKit.GlowWithBase("LampGlow", new Color(0.92f, 0.93f, 0.95f),
+                new Color("ffedbf"), 2.0f));
         parent.AddChild(head);
 
         // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）
