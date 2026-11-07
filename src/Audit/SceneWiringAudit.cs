@@ -1362,14 +1362,161 @@ namespace DormitoryNotes.Audit
 
         private void AuditAssetImport()
         {
-            // 源仓 AssetHealthAudit 判的是导入资产的 .meta ImportSpec（mipmap/压缩/sRGB）
-            // 与材质资产异常。Godot 无 .meta；本仓当前 0 个导入纹理/模型（表面全部
-            // SurfaceTextures 程序化、图标纯代码），等价规格对象不存在。引入导入资产后
-            // 才按 `.import` 参数落判据；本轮不引资源，保持 NA。
-            Na("AUD-551", "资源导入规格",
-                "源仓判据依赖 .meta ImportSpec（mipmap/压缩/sRGB）与导入材质异常；" +
-                "Godot 无 .meta，且本仓当前 0 个导入纹理/模型（表面全程序化、图标纯代码），" +
-                "无判定对象。待引入导入资产后再按 .import 参数落判据，保持 NA");
+            // AUD-551 转真（原 NA 的前提「0 个导入纹理/模型」在 D16 后不成立）：
+            // 源仓判据 = AssetHealthAudit.ExternalSurfaceSpecOk（Default + sRGB + Repeat +
+            // maxTextureSize 2048 + enableMipMap）与 CountMaterialAnomalies == 0。
+            // Godot 无 .meta，等价物拆成两检：
+            //  AUD-551 逐张核对 .import 参数账（导入器/类型/颜色槽/mipmap/尺寸上限/
+            //          压缩冻结/导入产物在盘），任一项漂移即 FAIL；
+            //  AUD-552 逐张核对材质账（AlbedoTexture 指向导入资源、wrap=Repeat、
+            //          非法线/ORM 槽、共享缓存实例）。
+            int specOk = 0;
+            int matOk = 0;
+            string firstSpecBad = string.Empty;
+            string firstMatBad = string.Empty;
+            foreach (Spike.Cc0SurfaceTextures.Def def in Spike.Cc0SurfaceTextures.All)
+            {
+                if (ImportSpecOk(def, out string specWhy))
+                {
+                    specOk++;
+                }
+                else if (firstSpecBad.Length == 0)
+                {
+                    firstSpecBad = def.FileName + "：" + specWhy;
+                }
+
+                if (ImportMaterialOk(def, out string matWhy))
+                {
+                    matOk++;
+                }
+                else if (firstMatBad.Length == 0)
+                {
+                    firstMatBad = def.MaterialName + "：" + matWhy;
+                }
+            }
+
+            int total = Spike.Cc0SurfaceTextures.All.Count;
+            Check(specOk == total, "AUD-551",
+                $"{total} 张 CC0 磁盘贴图 .import 规格逐项核对（importer/type/颜色槽/mipmap/" +
+                $"size_limit/压缩冻结/ctex 在盘；合规 {specOk}/{total}" +
+                $"{(firstSpecBad.Length > 0 ? "，首违：" + firstSpecBad : string.Empty)}）");
+            Check(matOk == total, "AUD-552",
+                $"{total} 张 CC0 导入贴图的材质账逐张核对（AlbedoTexture 指向/wrap=Repeat/" +
+                $"非法线或 ORM 槽/共享缓存实例；合规 {matOk}/{total}" +
+                $"{(firstMatBad.Length > 0 ? "，首违：" + firstMatBad : string.Empty)}）");
+        }
+
+        /// <summary>
+        /// AUD-551 单张导入规格。真源见 <see cref="Spike.Cc0SurfaceTextures.ImportSizeLimit"/>：
+        /// 源仓 .meta 为 Default/sRGB/Repeat/2048/mipmap，Godot 侧 .import 逐项对应。
+        /// </summary>
+        private static bool ImportSpecOk(Spike.Cc0SurfaceTextures.Def def, out string why)
+        {
+            why = string.Empty;
+            string importAbs =
+                ProjectSettings.GlobalizePath(Spike.Cc0SurfaceTextures.ImportPath(def));
+            if (!System.IO.File.Exists(importAbs))
+            {
+                why = ".import 不在盘";
+                return false;
+            }
+
+            var cfg = new ConfigFile();
+            if (cfg.Load(importAbs) != Error.Ok)
+            {
+                why = ".import 解析失败";
+                return false;
+            }
+
+            if (cfg.GetValue("remap", "importer", "").AsString() != "texture"
+                || cfg.GetValue("remap", "type", "").AsString() != "CompressedTexture2D")
+            {
+                why = "导入器/资源类型不符";
+                return false;
+            }
+
+            string ctex = cfg.GetValue("remap", "path", "").AsString();
+            if (ctex.Length == 0
+                || !System.IO.File.Exists(ProjectSettings.GlobalizePath(ctex)))
+            {
+                why = "导入产物 .ctex 不在盘";
+                return false;
+            }
+
+            if (cfg.GetValue("params", "compress/normal_map", -1).AsInt32() != 0
+                || cfg.GetValue("params", "compress/channel_pack", -1).AsInt32() != 0)
+            {
+                why = "颜色槽语义被改（normal_map/channel_pack）";
+                return false;
+            }
+
+            if (!cfg.GetValue("params", "mipmaps/generate", false).AsBool())
+            {
+                why = "mipmap 未生成（源仓 enableMipMap=1）";
+                return false;
+            }
+
+            if (cfg.GetValue("params", "process/size_limit", 0).AsInt32()
+                != Spike.Cc0SurfaceTextures.ImportSizeLimit)
+            {
+                why = "size_limit 未钉在 2048（源仓 maxTextureSize=2048）";
+                return false;
+            }
+
+            if (cfg.GetValue("params", "compress/mode", -1).AsInt32() != 0
+                || cfg.GetValue("params", "detect_3d/compress_to", -1).AsInt32() != 0)
+            {
+                why = "压缩规格漂移（compress/mode 或 detect_3d）";
+                return false;
+            }
+
+            Texture2D? texture = Spike.Cc0SurfaceTextures.Get(def);
+            if (texture == null
+                || texture.GetWidth() > Spike.Cc0SurfaceTextures.ImportSizeLimit
+                || texture.GetHeight() > Spike.Cc0SurfaceTextures.ImportSizeLimit)
+            {
+                why = "导入尺寸超过 2048 上限";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// AUD-552 单张材质账（源仓 CountMaterialAnomalies 的等价物）：共享材质必须真的
+        /// 指向该导入资源，wrap 为 Repeat（源仓 wrapU/V=0），且未把颜色贴图挂进
+        /// normal/ORM 槽（否则 Godot 按线性数据处理，等价源仓 sRGBTexture=0）。
+        /// </summary>
+        private static bool ImportMaterialOk(Spike.Cc0SurfaceTextures.Def def, out string why)
+        {
+            why = string.Empty;
+            StandardMaterial3D? mat = GeometryKit.GetCached(def.MaterialName);
+            Texture2D? texture = Spike.Cc0SurfaceTextures.Get(def);
+            if (mat == null || texture == null || mat.AlbedoTexture != texture)
+            {
+                why = "材质缺失或 AlbedoTexture 未指向导入资源";
+                return false;
+            }
+
+            if (!mat.TextureRepeat)
+            {
+                why = "wrap 不是 Repeat";
+                return false;
+            }
+
+            if (mat.NormalTexture != null || mat.OrmTexture != null)
+            {
+                why = "颜色贴图被挂进 normal/ORM 槽";
+                return false;
+            }
+
+            if (!GeometryKit.IsSharedMaterial(mat))
+            {
+                why = "材质不是 SolidCache 共享实例";
+                return false;
+            }
+
+            return true;
         }
 
         private void AuditUtilityPoles()
