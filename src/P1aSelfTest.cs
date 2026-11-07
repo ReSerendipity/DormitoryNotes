@@ -1338,6 +1338,7 @@ public partial class P1aSelfTest : Node
         public AreaKind Kind { get; }
         public int FloorIndex { get; }
         public string BuildingName { get; }
+        public int Priority => 0; // 语义栈替身：不参与体积排序，保持最后进入
     }
 
     private async Task TestP1cWorld()
@@ -2965,6 +2966,16 @@ public partial class P1aSelfTest : Node
             "P1f 楼梯前室可手动存档（IsInDormitorySaveZone 覆盖 DormitoryStairwell）");
         GD.Print($"S4_SAVEZONE 1F stair kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
                  $"zone={registry?.IsInDormitorySaveZone()} canSave={saveSys.CanManualSave()}");
+
+        // —— 终版复验 #4：相邻体积边界（胶囊同时压住门厅与楼梯前室）取更小/更具体体积 ——
+        // 门厅 z∈[-82.2,-79.0]、前室 z∈[-84.0,-82.25]；胶囊半径 0.35，站在 z=-82.3 时
+        // 前沿 -81.95 同时压住门厅。按体积反比优先级（前室 27777 > 门厅 5405），应判前室。
+        spikePlayer.GlobalPosition = new Vector3(8, 1, -82.3f);
+        await WaitP1b(0.3f);
+        Check(registry != null && registry.CurrentKind == AreaKind.DormitoryStairwell
+              && registry.CurrentFloor == 0,
+            $"P1f 边界重叠取更具体体积（kind={registry?.CurrentKind}，应 Stairwell 而非 Hall）");
+        GD.Print($"S4_SAVEZONE 1F stair-boundary kind={registry?.CurrentKind} floor={registry?.CurrentFloor}");
 
         // —— 宿舍 2F 走廊（阶段 4）：同一存档判定在 floor=1 生效，1F 语义不变 ——
         spikePlayer.GlobalPosition = new Vector3(16, 3.9f, -83f);
