@@ -2703,6 +2703,8 @@ public partial class P1aSelfTest : Node
         var sun = GetNode<DirectionalLight3D>("../SunLight");
         var worldEnv = GetNode<WorldEnvironment>("../WorldEnvironment");
         OmniLight3D lamp0 = GetNode<OmniLight3D>("../Campus/Lamp_00_Head/Light");
+        MeshInstance3D lamp0Head = GetNode<MeshInstance3D>("../Campus/Lamp_00_Head");
+        StandardMaterial3D lampGlowMat = (StandardMaterial3D)lamp0Head.MaterialOverride!;
         OmniLight3D lamp3 = GetNode<OmniLight3D>("../Campus/Lamp_03_Head/Light");
         OmniLight3D corridor = GetNode<OmniLight3D>("../Campus/教学楼_走廊灯_00/Light");
         var wGlowTeach = GetNode<MeshInstance3D>("../Campus/WGlowT_0");
@@ -2772,6 +2774,8 @@ public partial class P1aSelfTest : Node
             "P1f 白昼环境光：昼夜基线色+常规能量 1");
         Check(lamp0.LightEnergy == 0f && lamp3.LightEnergy == 0f && corridor.LightEnergy == 0f,
             "P1f 白昼灯：路灯×2/走廊灯全灭（昼夜开关）");
+        Check(!lampGlowMat.EmissionEnabled && lamp0Head.Visible,
+            "P1f 白昼路灯：灯头 Emission 关闭但几何保留（Glow 不再白天常亮）");
         Check(!wGlowTeach.Visible && !wGlowDorm.Visible,
             "P1f 白昼窗光灭（E1 黄昏起亮口径）");
 
@@ -2793,6 +2797,8 @@ public partial class P1aSelfTest : Node
             "P1f 深夜雾：基线/TotalFog 直写 0.013+指数雾开启（写回通路白昼段已证）");
         Check(Mathf.IsEqualApprox(corridor.LightEnergy, 0.85f, 0.01f),
             "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
+        Check(lampGlowMat.EmissionEnabled,
+            "P1f 深夜路灯：灯头 Emission 开启（与白昼关闭成对）");
         Check(!wGlowTeach.Visible && wGlowDorm.Visible,
             "P1f 深夜窗光分档：教学楼 22:30 灭 / 宿舍 23:30 前亮（E1 灵魂断言）");
         // 路灯距离分层（M5·B3 A案-1）：传送后推进 1 分钟强制 tier 立即刷
