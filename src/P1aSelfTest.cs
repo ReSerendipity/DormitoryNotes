@@ -5322,9 +5322,12 @@ public partial class P1aSelfTest : Node
         var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
         var dlgBox = GetNode<Control>("PanelsCanvas/DialoguePanel/Box");
         Button farewell = GetNode<Button>("PanelsCanvas/DialoguePanel/Box/FarewellButton");
+        var dialoguePanel = GetNode<UI.DialoguePanel>("PanelsCanvas/DialoguePanel/DialoguePanelNode");
         dialogueSys.StartDialogue(dlgNpc);
         Check(game.CurrentState == GameState.Dialogue && dialogueSys.IsActive && dlgBox.Visible,
             "P2i-3 对话开始：Dialogue 态 + 面板显示 + DialogueSystem 活跃");
+        Check(dialoguePanel.CursorReleased,
+            "P2i-3 对话打开即解除光标捕获（告辞按钮单次点击可命中，非捕获态中心落空）");
 
         PushMouseMove(farewell.GetGlobalRect().GetCenter());
         await WaitP1b(0.05f);
@@ -5337,7 +5340,9 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.05f);
         Check(!dialogueSys.IsActive && !dlgBox.Visible && game.CurrentState == GameState.Playing
               && Core.GameFlowRules.PlayerInputEnabled(game.CurrentState),
-            "P2i-3 点击「告辞」→ 对话结束、面板隐藏、回 Playing、玩家操作恢复");
+            "P2i-3 单次点击「告辞」即关闭：对话结束、面板隐藏、回 Playing、玩家操作恢复");
+        Check(!dialoguePanel.CursorReleased,
+            "P2i-3 收尾恢复光标捕获（与 PausePanel 同口径）");
         Check(dialogueSys.CurrentNpcId == string.Empty,
             "P2i-3 告辞后 DialogueSystem 状态复位（CurrentNpcId 空）");
 
