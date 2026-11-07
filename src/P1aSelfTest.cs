@@ -3794,6 +3794,30 @@ public partial class P1aSelfTest : Node
               && qStarted.FindAll(e => e.Description == "前往食堂 (0/1)").Count == 1,
             "复验#1 07:30 切上午课程后早餐完成不被回退（无 completed=false 清任务）");
 
+        // 终版复验 #8：午餐同一判据（食堂入口 2.5m）。先离开入口避免任务一置就结算。
+        // 晚餐不是时段任务：FreeTime 不派任务，晚餐由 CanteenWindow 真实食用结算，故无文案可脱节。
+        breakfastProbe.GlobalPosition = new Vector3(15f, 0f, -60f);
+        await WaitP1b(0.3f);
+        int completedBeforeLunch = qCompleted.Count;
+        clock.AdvanceMinutes(720 - clock.CurrentTime); // 12:00 → 午餐
+        await WaitP1b(0.4f);
+        Check(qStarted.FindAll(e => e.Description == "前往食堂 (0/1)"
+                                   && e.TargetName == "食堂入口"
+                                   && !e.Description.Contains("吃")).Count == 2,
+            "复验#8 12:00 午餐任务文案「前往食堂 (0/1)」与食堂入口到达判据一致（不含吃/取餐承诺）");
+        Check(qCompleted.Count == completedBeforeLunch,
+            "复验#8 午餐未到食堂入口前不结算（距入口 15.6m>2.5m）");
+        breakfastProbe.GlobalPosition = new Vector3(10.5f, 0f, -45);
+        await WaitP1b(0.4f);
+        Check(qCompleted.Count == completedBeforeLunch + 1,
+            "复验#8 抵达食堂入口（≤2.5m）午餐任务完成 1/1");
+
+        int startedBeforeDinner = qStarted.Count;
+        clock.AdvanceMinutes(1050 - clock.CurrentTime); // 17:30 → 自由（晚餐）
+        await WaitP1b(0.4f);
+        Check(qStarted.Count == startedBeforeDinner && !questManager.HasActiveQuest,
+            "复验#8 17:30 自由时段不派发晚餐任务（无文案可脱节；晚餐由 CanteenWindow 真实食用结算）");
+
         EventBus.Unsubscribe<QuestStartedEvent>(OnQStarted);
         EventBus.Unsubscribe<QuestProgressedEvent>(OnQProgressed);
         EventBus.Unsubscribe<QuestCompletedEvent>(OnQCompleted);

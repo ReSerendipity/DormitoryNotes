@@ -140,12 +140,12 @@ namespace DormitoryNotes.Quest
                 "操场跑道", _trackCenter, _exerciseRadius);
             AddQuest(TimePeriod.MorningStudy, "任务目标", "赶在早自习前到达教室 (0/1)",
                 "教学楼入口", _classroomDoor, _reachRadius);
-            // 终版复验 #7：文案与判据对齐。源仓 QuestManager 对早餐的完成条件是抵达
-            // 「食堂入口」2.5m，取餐/食用都不结算；原「前往食堂吃早餐」会承诺“吃”，
-            // 故去掉进食语义，只保留与 TargetName「食堂入口」一致的到达表述。
+            // 终版复验 #7/#8：文案与判据对齐。源仓 QuestManager 对早/午餐的完成条件都是抵达
+            // 「食堂入口」2.5m，取餐/食用都不结算；原文案带“吃”的承诺与判据不符。
+            // 晚餐不属于时段任务（FreeTime 不派任务，晚餐由 CanteenWindow 真实食用结算）。
             AddQuest(TimePeriod.Breakfast, "任务目标", "前往食堂 (0/1)",
                 "食堂入口", _canteenDoor, _reachRadius);
-            AddQuest(TimePeriod.Lunch, "任务目标", "前往食堂吃午餐 (0/1)",
+            AddQuest(TimePeriod.Lunch, "任务目标", "前往食堂 (0/1)",
                 "食堂入口", _canteenDoor, _reachRadius);
             AddQuest(TimePeriod.NoonBreak, "任务目标", "回宿舍午休 (0/1)",
                 "宿舍入口", _dormitoryDoor, _reachRadius);
