@@ -28,11 +28,13 @@
   → P2 内容管线 + 场景接线 → P4 测试移植/阻塞补齐（先于 P3 落地）→ P3 审计链 42/42 组。
 - 宿舍 2F 室内五阶段：楼体与通行 → 203 房/床位 → 水房/盥洗台 → 走廊语义区/走廊灯 → AUD-501 文案修正。
 - P5 视觉批：雾、主干道路灯 10 盏、其余 11 盏可见件、水面、建筑内部置景、南端边界收边（六项均已单条提交并推送）。
-- 当前读数（D16 落地后 HEAD `36625c3` + 本轮提交）：Rebuild 0 警 0 错、`dotnet test` 529/529、headless
+- 当前读数（AUD-551 转真后 HEAD `b0fbd63`）：Rebuild 0 警 0 错、`dotnet test` 529/529、headless
   `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=981`、
-  `--audit checks=154 na=3 failures=0 groups=43/43`。
-- AUD-402 已由 D16 放行转真（源仓 6 张 CC0 只复制+哈希判据）；D17/D18 已决定不做并归档。
-- 逐项收口读数与剩余 3 条 NA（AUD-501/551/582，其中 501/582 已定案不做）见 [交付前验收报告](reports/acceptance-2026-11-07.md)。
+  `--audit checks=156 na=2 failures=0 groups=43/43`。
+- AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
+  后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
+  D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
+- 逐项收口读数与剩余 2 条 NA（已定案不做）见 [交付前验收报告](reports/acceptance-2026-11-07.md)。
 
 ## 运行
 
@@ -130,9 +132,9 @@ godot --headless --path . --export-release "Windows Desktop" "builds/windows/Dor
 
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
   `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
-- 基线（D16 落地后）：Rebuild 0 警 0 错；`dotnet test` 529/529；headless
+- 基线（AUD-551 转真后）：Rebuild 0 警 0 错；`dotnet test` 529/529；headless
   `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=981`；
-  `--audit checks=154 na=3 failures=0 groups=43/43`。
+  `--audit checks=156 na=2 failures=0 groups=43/43`。
 - P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、其余 11 盏可见件（`33fdce9`）、
   水面 UV 漂移 + tint（`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。
 - 缺陷：首轮 8 条 + 复测 6 条已按严重度处理；7（贴墙纯色）复核为源仓语义一致、不修；
@@ -140,7 +142,7 @@ godot --headless --path . --export-release "Windows Desktop" "builds/windows/Dor
 - 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
 - D16：源仓 6 张 CC0 贴图只复制落地（[docs/cc0-surfaces.md](docs/cc0-surfaces.md)），AUD-402 转真；
   D17/D18 已决定不做并归档（[open-decisions-2026-11-04.md](reports/open-decisions-2026-11-04.md)）。
-- 下一步：D11（SDK 8 网络受阻）、D15 旧档观察、AUD-501/582 已定案不做、AUD-551 待导入资产后落判据。
+- 下一步：D11（SDK 8 网络受阻）、D15 旧档观察、AUD-501/582 已定案不做；AUD-551 已于本轮转真（判据见验收报告 §十六）。
 
 ## 纪律
 
