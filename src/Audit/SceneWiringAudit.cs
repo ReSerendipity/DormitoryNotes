@@ -764,13 +764,62 @@ namespace DormitoryNotes.Audit
                 $"{(firstBad.Length > 0 ? "，坏图：" + firstBad : string.Empty)}" +
                 $"{(firstMissing.Length > 0 ? "，未挂：" + firstMissing : string.Empty)}）");
 
-            // CC0 外链那半：源仓 6 张（Tiles038/Asphalt009/Concrete030/Bark004/brown_mud_03/
-            // PaintedMetal003）。源仓 Unity 盘上已有原图（Assets/Art/Textures/Surfaces/
-            // AC_*_Diffuse.jpg），本轮不搬运、不下载、不引外部美术，保持显式 NA。
-            Na("AUD-402", "CC0 外链贴图集",
-                "6 张 CC0 原图已在 Unity 源仓落盘（Assets/Art/Textures/Surfaces，无需下载），" +
-                "但本仓纪律不引外部美术，复制进 Godot 即破线；是否允许从源仓搬运这 6 张 CC0 " +
-                "原图待 D16 拍板。当前同类用途由 AUD-401 程序化贴图覆盖，不假装通过");
+            // AUD-402 转真（D16 放行）：6 张 CC0 原图从自家源仓复制进
+            // assets/art/surfaces/，逐张核对 ①在盘 ②字节数 ③SHA256 ④导入后像素尺寸
+            // ⑤共享材质的 AlbedoTexture 指向该资源 ⑥该材质至少被一个 MeshInstance3D 使用。
+            // 缺一张、哈希被换、挂错材质或只建材质不用，都 FAIL——不是"文件存在"即过。
+            int filesOk = 0;
+            int materialsOk = 0;
+            int usedOk = 0;
+            string firstFileBad = string.Empty;
+            string firstMatBad = string.Empty;
+            string firstUseBad = string.Empty;
+            foreach (Spike.Cc0SurfaceTextures.Def def in Spike.Cc0SurfaceTextures.All)
+            {
+                string absPath = ProjectSettings.GlobalizePath(Spike.Cc0SurfaceTextures.ResPath(def));
+                if (!System.IO.File.Exists(absPath))
+                {
+                    if (firstFileBad.Length == 0)
+                        firstFileBad = def.FileName + " 不在盘";
+                    continue;
+                }
+
+                byte[] bytes = System.IO.File.ReadAllBytes(absPath);
+                string sha = System.Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(bytes));
+                bool fileOk = bytes.Length == def.Bytes && sha == def.Sha256;
+                if (fileOk)
+                    filesOk++;
+                else if (firstFileBad.Length == 0)
+                    firstFileBad = def.FileName + " 字节/哈希不符";
+
+                Texture2D? texture = Spike.Cc0SurfaceTextures.Get(def);
+                StandardMaterial3D? mat = GeometryKit.GetCached(def.MaterialName);
+                bool matOk = texture != null && mat != null
+                             && mat.AlbedoTexture == texture
+                             && texture.GetWidth() == def.Width
+                             && texture.GetHeight() == def.Height;
+                if (matOk)
+                    materialsOk++;
+                else if (firstMatBad.Length == 0)
+                    firstMatBad = def.MaterialName + " 未指向 " + def.FileName;
+
+                bool useOk = mat != null && used.Contains(mat);
+                if (useOk)
+                    usedOk++;
+                else if (firstUseBad.Length == 0)
+                    firstUseBad = def.MaterialName + " 无 MeshInstance3D 使用";
+            }
+
+            Check(filesOk == Spike.Cc0SurfaceTextures.All.Count
+                  && materialsOk == Spike.Cc0SurfaceTextures.All.Count
+                  && usedOk == Spike.Cc0SurfaceTextures.All.Count,
+                "AUD-402",
+                $"6 张 CC0 磁盘贴图在盘/哈希/尺寸/材质指向/实际使用逐张核对" +
+                $"（在盘 {filesOk}/6，材质 {materialsOk}/6，使用 {usedOk}/6" +
+                $"{(firstFileBad.Length > 0 ? "，首坏文件：" + firstFileBad : string.Empty)}" +
+                $"{(firstMatBad.Length > 0 ? "，首坏材质：" + firstMatBad : string.Empty)}" +
+                $"{(firstUseBad.Length > 0 ? "，未用：" + firstUseBad : string.Empty)}）");
         }
 
         /// <summary>收集子树内所有 MeshInstance3D 的有效材质（引用去重）。</summary>
@@ -1059,12 +1108,11 @@ namespace DormitoryNotes.Audit
             //（三栋教学楼 ×2 层）。此前写的「室内查寝追逐净空」是描述偏差，不是源仓语义。
             // spike 只有 1 栋教学楼（1F 门厅，无走廊/2F 体积），也没有
             // TeachingBuildingCorridor 语义体积，室内门卫为 0 名；源仓要求 6 名来自
-            // 三栋教学楼 ×2 层。转真须先把场景扩到源仓楼栋/楼层规模并建走廊体积
-            //（D17），不是摆几个门卫就能等价，故保持 NA；本件只修文案，不搬门卫。
+            // 三栋教学楼 ×2 层。D17 已决定不扩建，故永久 NA，不搬空门卫凑数。
             Na("AUD-501", "室内门卫巡逻净空",
                 "源仓要求 6 名室内门卫（3 栋教学楼×2 层），每人 waypoint 必须落在 " +
                 "TeachingBuildingCorridor 体积 XZ 内；spike 仅 1 栋教学楼、无走廊体积、0 名室内门卫。" +
-                "缺的是场景规模（两栋楼+两层走廊体积），需先过 D17，保持 NA");
+                "D17 已决定不扩建（建两栋楼只为一条 NA 不值当），本项永久 NA，不再作为待办");
         }
 
         private void AuditAudio()
@@ -1438,14 +1486,13 @@ namespace DormitoryNotes.Audit
             // （weight 唯一写入者＝PostFxMoodDriver）、Driver 三 Volume 引用已接线。
             // Godot 实现不是「Earth/Glow 参数直设」：没有三档 Volume/Profile，也没有
             // Earth/Glow 这组参数；实际是 EnvironmentManager 对单一 Environment 按
-            // 压抑值连续插值雾密度/雾色/环境光（L145-158），三档后处理是否移植归入
-            // D6 渲染档，未决。
+            // 压抑值连续插值雾密度/雾色/环境光（L145-158）。D18 已决定不移植，永久 NA。
             Na("AUD-582", "三档后处理 Profile",
                 "源仓＝3 个 PostFx Profile（PP_Daily/Suppressed/Horror）+ 3 个全局 Volume + " +
                 "起点权重全零 + PostFxMoodDriver 三引用；Godot 无 PostFx Volume/Profile/" +
                 "PostProcessLayer，实际是 EnvironmentManager 对单一 Environment 按压抑值连续插值" +
-                "雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重。移植＝改 D6 已验收渲染口径" +
-                "与压抑表现，待 D18/D6 拍板，保持 NA");
+                "雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重。D18 已决定不移植（会推翻 " +
+                "D6 渲染口径），本项永久 NA，当前连续插值口径固定");
         }
 
         private void AuditFogParticles()

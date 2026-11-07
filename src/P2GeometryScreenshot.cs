@@ -148,6 +148,18 @@ namespace DormitoryNotes.Spike
             await Wait(0.3f);
             SaveShot("teach1f-hall-floor.png");
 
+            // 17) D16 贴图落地证据：南门+主干道（CC0 Asphalt009 面层 / Concrete030 门柱）
+            camera.Position = new Vector3(7.5f, 2.4f, 7.5f);
+            camera.LookAt(new Vector3(0, 0.8f, -8));
+            await Wait(0.4f);
+            SaveShot("cc0-road-gate.png");
+
+            // 18) D16 贴图落地证据：2F 水房墙裙（CC0 Tiles038）
+            camera.Position = new Vector3(23, 2.35f, -80.4f);
+            camera.LookAt(new Vector3(23, 1.0f, -82.6f));
+            await Wait(0.35f);
+            SaveShot("cc0-washroom-tile.png");
+
             camera.QueueFree();
             GetTree().Quit(0);
         }

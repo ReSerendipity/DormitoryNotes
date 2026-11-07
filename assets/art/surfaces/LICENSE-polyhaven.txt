@@ -1,0 +1,26 @@
+CC0 素材留痕（M5·MAT-03 第三批）
+================================
+
+源站：Poly Haven（https://polyhaven.com）
+许可：CC0（公有领域奉献）
+      https://polyhaven.com/license
+
+Poly Haven 许可页原文摘录（2026-10-30 页验）：
+  All assets (HDRIs, textures and 3D models) on this site are the original
+  work of Poly Haven staff, or artists who willingly and directly
+  donate/sell their work to Poly Haven.
+  Our assets are all licensed as CC0, which is effectively Public Domain
+  even in jurisdictions that do not support the Public Domain.
+  You can use our assets for any purpose, including commercial work.
+  You do not need to give credit or attribution when using them
+  (although it is appreciated).
+  You can redistribute them, share them around, include them when sharing
+  your own work, or even in a product you sell.
+
+资产：brown_mud_03
+资产页：https://polyhaven.com/a/brown_mud_03
+入库文件：AC_brown_mud_03_Diffuse.jpg（2048×2048 漫反射/Color，2133326 字节）
+来源：https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_mud_03/brown_mud_03_diff_2k.jpg
+用途：DormitoryNotes 湖南岸驳岸湿痕带（M5 MAT-03）
+
+说明：本批只接 Diffuse；Normal/Roughness 等 PBR 通道留待后续批次。

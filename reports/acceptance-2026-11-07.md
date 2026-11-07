@@ -450,12 +450,12 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 
 | NA | 判定 | 依据与落点 |
 | --- | --- | --- |
-| AUD-402 CC0 外链贴图 | **保留 NA（待 D16）** | 6 张 CC0 原图已在 Unity 源仓 `Assets/Art/Textures/Surfaces/AC_*_Diffuse.jpg` 落盘、**无需下载**；但本仓纪律「不引外部美术」，复制进 Godot 即破线。同类表面由 AUD-401 程序化贴图覆盖。卡点＝是否允许从源仓搬运已落盘 CC0 原图（D16）。 |
-| AUD-501 室内门卫巡逻净空 | **保留 NA（待 D17）** | 源仓要求 6 名室内门卫（3 栋教学楼×2 层），每名 waypoint 落在 `TeachingBuildingCorridor` 体积 XZ 内。spike 仅 1 栋教学楼（1F 门厅）、无走廊/2F 语义体积、0 名室内门卫；只补门卫会假过，缺的是场景规模。卡点＝是否扩建两栋教学楼+两层走廊体积（D17）。 |
+| AUD-402 CC0 外链贴图 | **转真（D16 放行，本轮）** | 6 张 CC0 原图从自家 Unity 源仓复制进 `assets/art/surfaces/`，逐文件字节+SHA256 核对；Godot `--import` 后 6 张全部挂共享材质并被真实 Mesh 使用；AUD-402 逐张判在盘/哈希/尺寸/材质指向/实际使用。 |
+| AUD-501 室内门卫巡逻净空 | **保留 NA（D17 已决定不做）** | 源仓要求 6 名室内门卫（3 栋教学楼×2 层），每名 waypoint 落在 `TeachingBuildingCorridor` 体积 XZ 内。spike 仅 1 栋教学楼、无走廊/2F 语义体积、0 名室内门卫；D17 已决定不为一条 NA 扩建两栋楼，永久 NA。 |
 | AUD-512 音频素材槽 | **转真（`3159cb8`）** | 源仓 8 槽（AmbDay/AmbNight/Confirm/Notify/Quest/Pickup/Heartbeat/Whisper）由 `ProceduralSounds` 固定种子算法生成。Godot 改为运行期内存合成 `AudioStreamWav`（16bit/44.1kHz/单声道，8s 环境声 Forward 循环，1ms 淡入淡出+循环交叉淡化），不落盘、不引音频资源。 |
 | AUD-551 资源导入规格 | **保留 NA** | 源仓判据依赖 `.meta` ImportSpec（mipmap/压缩/sRGB）与导入材质异常；Godot 无 `.meta`，且本仓当前 0 个导入纹理/模型（表面全程序化、图标纯代码），无判定对象。待引入导入资产后再按 `.import` 参数落判据。 |
 | AUD-571 烘焙中文字体 | **转真（`7aaf754`）** | 源仓 TMP 烘焙字体在 Godot 无对应物；按已拍板#3 走 `SystemFont` 系统黑体（零资源，补 Noto/Source Han/WenQuanYi 回退名）。判据改为**渲染覆盖**：UI（Label/RichTextLabel/Button）+ 内容库（物品/跑腿/社交事件/对话/NPC）全部非 ASCII 字符必须被该字体渲染，缺一个字即 FAIL。 |
-| AUD-582 三档后处理 Profile | **保留 NA（待 D18/D6）** | 源仓＝3 个 PostFx Profile + 3 个全局 Volume + PostFxMoodDriver 三引用；Godot 无 PostFx Volume/Profile/PostProcessLayer，实为 `EnvironmentManager` 对单一 Environment 连续插值雾/环境光。移植会改 D6 已验收渲染口径与压抑表现，属玩法/观感取舍。 |
+| AUD-582 三档后处理 Profile | **保留 NA（D18 已决定不做）** | 源仓＝3 个 PostFx Profile + 3 个全局 Volume + PostFxMoodDriver 三引用；Godot 无 PostFx Volume/Profile/PostProcessLayer，实为 `EnvironmentManager` 对单一 Environment 连续插值雾/环境光。移植会推翻 D6 已验收渲染口径，D18 已决定不移植，永久 NA。 |
 
 ### 十四-2、转真判据（可判错）
 
@@ -493,8 +493,78 @@ P1a 保持 981；走点 `SPIKE 5/5`、`DORM2F_WALK 4/4`、`ROOM_WALK 2/2`、`WAT
 
 ### 十四-5、待拍板与剩余风险
 
-- D16（AUD-402 是否搬运源仓 CC0 原图）、D17（AUD-501 是否扩建三栋教学楼×2 层）、D18（AUD-582 三档后处理是否移植）
-  已写入 [待拍板清单](open-decisions-2026-11-04.md)；未拍板前三条 NA 文案与实现真相一致。
+- D16 已放行并落地（见 §十五）；D17（AUD-501 不扩建）、D18（AUD-582 不移植）已决定不做，
+  从待办清单移出（见 [待拍板清单](open-decisions-2026-11-04.md)）。
 - AUD-571 依赖运行机安装 CJK 字体：Windows 基线（SimHei/雅黑）通过；若部署机无任何 CJK 字体，AUD-571 会 FAIL——
   这是真实的“中文渲染不可用”失败，不是误报。字体名单已补 Noto/Source Han/WenQuanYi 以覆盖常见 Linux 发行版。
 - AUD-512 为运行期合成：8 个流常驻约 1.4MB、首次 `_Ready` 合成耗时在毫秒级；不写文件、不读文件。
+
+## 十五、D16 落地与 D17/D18 归档（2026-11-07 第八轮）
+
+> 起始 HEAD `36625c3`。D16 放行：从只读源仓 `C:\Users\user\TODO\Unity` **只复制** 6 张 CC0 贴图，
+> 不下载、不改源仓；复制后逐文件核对字节数与 SHA256。D17/D18 按拍板决定不做并归档。
+
+### 十五-1、6 张贴图落地清单
+
+| 文件（`assets/art/surfaces/`） | 字节 | SHA256（前 16 位） | 材质名 | UV 口径 |
+| --- | --- | --- | --- | --- |
+| `AC_Asphalt009_Diffuse.jpg` | 3107052 | `BC0CAB5FD263059D` | `MainRoad` | 3m×3m（源仓同口径） |
+| `AC_Concrete030_Diffuse.jpg` | 3535485 | `DBD2447513AED53B` | `GateConcrete` | 4m×4m（源仓步道/支路口径，挂南门件为推导） |
+| `AC_Tiles038_Diffuse.jpg` | 905703 | `E7FB75BE6B72586B` | `WashTile` | 2m×1m（源仓同口径） |
+| `AC_Bark004_Diffuse.jpg` | 5686988 | `0F58EE777450FD5A` | `TreeBark` | 1.5m×1.5m（源仓同口径） |
+| `AC_brown_mud_03_Diffuse.jpg` | 2133326 | `57A87DAE26769677` | `ShoreWet` | 2m×0.35m（源仓同口径） |
+| `AC_PaintedMetal003_Diffuse.jpg` | 5385729 | `3348B8B6DBEAF53E` | `LampGlow` | 2m×2m（源仓同口径） |
+
+- 完整清单、来源（ambientCG / Poly Haven）、CC0 许可与“有意破例边界”见
+  [docs/cc0-surfaces.md](../docs/cc0-surfaces.md)；两份许可原文随资产落在
+  `assets/art/surfaces/LICENSE-ambientcg.txt`、`LICENSE-polyhaven.txt`。
+- 导入：`godot --headless --path . --import` 生成 6 份 `.import`（已纳入提交），引擎可正常加载。
+- 材质全部经 `GeometryKit.TexturedAsset/TexturedGlow` 进 `SolidCache` 共享缓存，无逐实例克隆。
+
+### 十五-2、AUD-402 转真判据（逐张、可判错）
+
+对 6 个 `Cc0SurfaceTextures.Def` 逐个核对，**全部满足**才 PASS：
+
+1. 文件在盘且字节数等于锁定值；
+2. SHA256 等于锁定值（从源仓复制时的实测哈希）；
+3. `Texture2D` 可加载且 `Width/Height` 等于锁定尺寸；
+4. 共享材质存在且 `AlbedoTexture == 该纹理`；
+5. 该材质至少被一个 `MeshInstance3D` 使用。
+
+缺一张、任一哈希/尺寸不符、材质没指向该纹理、或没有任何 Mesh 使用，都会 FAIL——不是“文件存在”单一条件。
+
+### 十五-3、D17/D18 归档
+
+- **D17 不扩建**：源仓 AUD-501 要求 3 栋教学楼×2 层的 6 名室内门卫；spike 仅 1 栋、无 2F 走廊语义。
+  为一条 NA 新建两栋楼×2 层不值当，已决定不做，AUD-501 永久 NA。
+- **D18 不移植**：源仓 3 档 PostFx Profile 若移植会推翻刚验收的 D6 渲染口径，已决定不移植，AUD-582 永久 NA。
+- 两条均已从待办清单移出，AUD-501/AUD-582 的 NA 文案改为“已决定不扩建/不移植”，归档见
+  [open-decisions-2026-11-04.md](open-decisions-2026-11-04.md)。
+
+### 十五-4、四条基线（D16 后实测原文）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+
+已通过! - 失败:     0，通过:   529，已跳过:     0，总计:   529
+
+SPIKE_PASS built=933 waypoints=5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=981
+SCENE_AUDIT_PASS checks=154 na=3 failures=0 groups=43/43 unimplemented=0
+```
+
+- NA `4 → 3`（AUD-402 转真；剩 AUD-501/551/582）；checks `153 → 154`（只增）；
+  `AUD-401` 保持 11/11（程序化 `T_Asphalt` 保留在新增 `ParkingPad` 的真实 Mesh 上）、`AUD-541` 应合批零违规。
+- 走点 `5/5 ≈101.4m`、2F 三段走位 `4/4`、`2/2`、`2/2` 零退化；P1a 保持 981；单测 529/529。
+- `built=931 → 933`：新增停车坪与旧版树（`Tree_Legacy_Bark004`）相关节点。
+
+### 十五-5、GUI 证据
+
+- [cc0-road-gate.png](file:///C:/Users/user/TODO/reports/scene-geometry-batch/cc0-road-gate.png)：南门 + 主干道，可见 Asphalt009 与 Concrete030 实贴。
+- [cc0-washroom-tile.png](file:///C:/Users/user/TODO/reports/scene-geometry-batch/cc0-washroom-tile.png)：2F 水房墙裙 Tiles038。
+- 生成方式：`godot --path . -- --p2g-shot`（真实 GUI 渲染，非 headless）。

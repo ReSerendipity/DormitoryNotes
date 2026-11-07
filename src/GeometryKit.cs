@@ -15,6 +15,8 @@ public static class GeometryKit
 
     private static readonly Dictionary<string, SurfaceTextures.Def> TexturedCatalog = new();
 
+    private static readonly Dictionary<string, Cc0SurfaceTextures.Def> ExternalCatalog = new();
+
     /// <summary>按名复用的纯色材质（对应 Unity 仓 GeometryKit.Solid 单一真源语义）。</summary>
     public static StandardMaterial3D Solid(string name, Color color)
     {
@@ -94,6 +96,58 @@ public static class GeometryKit
     /// <summary>已挂程序化贴图的材质 → Def（审计按此对账 11 张全覆盖）。</summary>
     public static IReadOnlyDictionary<string, SurfaceTextures.Def> TexturedMaterials => TexturedCatalog;
 
+    /// <summary>
+    /// CC0 磁盘贴图材质（D16）：与程序化贴图同一套 SolidCache 共享语义，
+    /// 运行期 `GD.Load` 导入后的 JPG，不生成、不克隆；AUD-402 按此对账。
+    /// </summary>
+    public static StandardMaterial3D TexturedAsset(string name, Cc0SurfaceTextures.Def def,
+        Vector3 uvScale, Color tint)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = tint,
+            AlbedoTexture = Cc0SurfaceTextures.Get(def),
+            Uv1Scale = uvScale,
+        };
+        SolidCache[name] = mat;
+        ExternalCatalog[name] = def;
+        return mat;
+    }
+
+    /// <summary>
+    /// 灯头类发光材质挂 CC0 底材：白昼灭 Emission 时露出 PaintedMetal 贴图，
+    /// 夜间恢复暖光；共享缓存口径与 Solid/Textured 相同（AUD-541 不破）。
+    /// </summary>
+    public static StandardMaterial3D TexturedGlow(string name, Cc0SurfaceTextures.Def def,
+        Color baseColor, Color glowColor, Vector3 uvScale, float energy = 1f)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = baseColor,
+            AlbedoTexture = Cc0SurfaceTextures.Get(def),
+            Uv1Scale = uvScale,
+            EmissionEnabled = true,
+            Emission = glowColor,
+            EmissionEnergyMultiplier = energy,
+        };
+        SolidCache[name] = mat;
+        ExternalCatalog[name] = def;
+        return mat;
+    }
+
+    /// <summary>已挂 CC0 磁盘贴图的材质 → Def（AUD-402 逐张对账用）。</summary>
+    public static IReadOnlyDictionary<string, Cc0SurfaceTextures.Def> ExternalMaterials => ExternalCatalog;
+
     /// <summary>按名取缓存材质（审计核对 AlbedoTexture/Uv1Scale 用；未建立返回 null）。</summary>
     public static StandardMaterial3D? GetCached(string name)
     {
@@ -154,6 +208,13 @@ public static class GeometryKit
     public static MeshInstance3D Cylinder(string name, float height, float diameter, Vector3 pos, StandardMaterial3D mat)
     {
         var mesh = new CylinderMesh { Height = height, TopRadius = diameter / 2f, BottomRadius = diameter / 2f };
+        return Place(name, mesh, pos, mat);
+    }
+
+    /// <summary>椭球基元（对应 GeometryKit.Sphere 的近似：XZ 同径，Y 为全高）。</summary>
+    public static MeshInstance3D Sphere(string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
+    {
+        var mesh = new SphereMesh { Height = size.Y, Radius = size.X / 2f };
         return Place(name, mesh, pos, mat);
     }
 
