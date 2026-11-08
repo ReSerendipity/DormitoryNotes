@@ -99,7 +99,10 @@ namespace DormitoryNotes.UI
             questRoot.Size = new Vector2(380f, 78f);
             hud.AddChild(questRoot);
 
-            var questBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.62f));
+            // 试玩缺陷 4：底板 α 与源仓同值 0.62，但夜间贴墙时世界的亮暗分界线会透过
+            // 底板落成一块斜四边形压住描述行（A/B 实测：透射后仍保留 0.38× 世界对比度）。
+            // 面板层修法——提高到 0.92（世界贡献 ≤8%，不再成块），不动世界光照与玩法。
+            var questBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.92f));
             questBack.Position = Vector2.Zero;
             questBack.Size = new Vector2(380f, 78f);
             questRoot.AddChild(questBack);

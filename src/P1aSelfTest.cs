@@ -2361,6 +2361,11 @@ public partial class P1aSelfTest : Node
               && hud.GetNode<Label>("QuestPanel/QuestTitle").Text == "任务目标"
               && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "回宿舍午休 (0/1)",
             "P1e 任务弹窗 0.3s 淡入完成+标题描述");
+        // 试玩缺陷 4：底板 α 与源仓同值 0.62 时，夜间贴墙的世界亮暗分界线会透过底板
+        // 落成一块斜四边形压住描述行（A/B 实测透射后仍保留 0.38× 世界对比度）。
+        // 面板层修法=底板提到 ≥0.9，世界贡献 ≤8% 不再成块；断言防止回退到低不透明度。
+        Check(hud.GetNode<ColorRect>("QuestPanel/Background").Color.A >= 0.9f,
+            "P1e 任务面板底板不透明度 ≥0.9（世界明暗分界线不透进面板，试玩缺陷 4）");
         EventBus.Publish(new QuestClearedEvent(false));
         await WaitP1b(0.4f);
         // 时段切换（如 AfternoonClass→FreeTime 无任务）走的就是这条 QuestClearedEvent：
