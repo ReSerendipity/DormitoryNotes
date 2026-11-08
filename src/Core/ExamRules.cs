@@ -6,12 +6,11 @@ namespace DormitoryNotes.Core
     /// 考试日程与成绩纯逻辑（A1 / F-0013-A1，GDD §3.4 考试制度 + §2.5 节律表 + §10.909 数值锁定口径）。
     /// 与 DutyRules / ErrandRules 同族：确定性、零场景依赖、纯逻辑测试直接断言。
     ///
-    /// 日程（2026-10-08 拍板：照 GDD 原文）：
-    ///   周测 = 每周六（第 FirstWeeklyTestWeek 周起，§2.5"周 3 第一次周测排名公开"）
-    ///   月考 = 游戏历每月最后一天（day % DaysPerMonth == 0，与 C2 生活费的 30 天月对齐）
-    ///   期中 = 第 MidtermWeek 周周六（压力峰值，排名公布——排名联动归 A2）
-    ///   期末 = 第 FinalWeek 周周六（第 17 周留缓冲）
-    ///   同日撞车取大：Final > Midterm > Monthly > Weekly（实测 day 90 既是周六又是月末 → 月考）。
+    /// 日程（压缩试玩口径：18 周 → 8 个游戏日）：
+    ///   周测 = 第 1 周周六（day 6，07:30 起算；长学期原为第 3 周起）
+    ///   期末 = 学期最后一天（day 8，17:30 午课→自由活动时结算）
+    ///   期中/月考 = 8 天内排不下，GetExamFor 不再排（学期外 day &gt; SemesterDays 一律 None，
+    ///   防止日程越界）。Enum 里仍保留这两种 Kind 供旧存档历史记录解析。
     ///
     /// 成绩 = 当前学业分取整钳 0-100 直接定档（**无随机**——§10.909 数值口径；
     /// 学业分由时段驱动慢涨积累，见 NextGradeAfterClass / NextGradeAfterSelfStudyHalfHour）。
@@ -20,26 +19,18 @@ namespace DormitoryNotes.Core
     /// </summary>
     public static class ExamRules
     {
-        /// <summary>天号 → 考试种类。同日撞车按 Final &gt; Midterm &gt; Monthly &gt; Weekly 取大。</summary>
+        /// <summary>天号 → 考试种类。学期外（day &lt; 1 或 &gt; SemesterDays）一律 None。</summary>
         public static ExamKind GetExamFor(int day)
         {
-            if (day < 1)
+            if (day < 1 || day > GameConstants.SemesterDays)
                 return ExamKind.None;
+
+            // 期末大考 = 学期最后一天（day 8 周一，有午课时段，17:30 结算）
+            if (day == GameConstants.FinalExamDay)
+                return ExamKind.FinalExam;
 
             int week = DutyRules.WeekIndexOf(day);                        // 0 基：第 1 周 = 0
             bool saturday = ((day - 1) % GameConstants.DaysPerWeek) == (int)Weekday.Saturday;
-
-            if (saturday)
-            {
-                if (week + 1 == GameConstants.FinalWeek)
-                    return ExamKind.FinalExam;
-                if (week + 1 == GameConstants.MidtermWeek)
-                    return ExamKind.Midterm;
-            }
-
-            // 月考 = 游戏历每月最后一天（30 天月对齐 C2 生活费的"每月第一天发"节律）
-            if (day % GameConstants.DaysPerMonth == 0)
-                return ExamKind.MonthlyExam;
 
             if (saturday && week + 1 >= GameConstants.FirstWeeklyTestWeek)
                 return ExamKind.WeeklyTest;

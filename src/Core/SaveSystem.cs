@@ -389,6 +389,19 @@ namespace DormitoryNotes.Core
             }
 
             Migrate(data);
+
+            // 压缩学期（8 天）存档口径：旧长学期档（第 9 天以后）或异常天数不静默越界，
+            // 明确提示后钳到学期最后一天；后续由 RestoreProgress 按钳后的天数还原日历。
+            int rawDay = data.CurrentDay;
+            int clampedDay = GameManager.ClampDayToSemester(rawDay);
+            if (rawDay != clampedDay)
+            {
+                data.CurrentDay = clampedDay;
+                EventBus.Publish(new NoticeEvent(
+                    $"该存档位于第 {rawDay} 天，已超出当前 {GameConstants.SemesterDays} 天学期；" +
+                    $"已调整到第 {clampedDay} 天继续。"));
+            }
+
             Restore(data);
 
             EventBus.Publish(new GameLoadedEvent(data.CurrentDay, data.CurrentTime, slotName));

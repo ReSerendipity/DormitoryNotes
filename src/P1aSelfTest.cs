@@ -53,6 +53,7 @@ public partial class P1aSelfTest : Node
         TestPunishmentFlow();
         TestDutyAcademicFlow();
         TestSaveSystemFlow();
+        TestCompressedSemesterEndToEnd();
         TestLoadWeekdayHudRollback();
         await TestNewGameQuestPanelFirstFrame();
         await TestLoadClearsStaleQuestPanel();
@@ -400,21 +401,26 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
             "AdvanceDay_SeventhCall_WrapsToMondayAndIncrementsWeek");
 
-        // 用例：整学期 18 周 × 7 天
-        int totalDays = GameConstants.SemesterWeeks * GameConstants.DaysPerWeek;
-        for (int i = game.CurrentDay; i < totalDays; i++)
-            game.AdvanceDay();
-        Check(game.CurrentDay == totalDays && game.CurrentWeek == GameConstants.SemesterWeeks
-              && game.CurrentWeekday == Weekday.Sunday,
-            "AdvanceDay_ThroughFullSemester_EndsOnWeekEighteenSunday");
+        // 用例：整学期 8 个游戏日；day 8 已是最后一天，AdvanceDay 封顶不再递增
+        Check(GameConstants.SemesterDays == 8 && game.CurrentDay == 8
+              && game.CurrentWeek == 2 && game.CurrentWeekday == Weekday.Monday,
+            "压缩学期 8 天：第 8 天 = 第 2 周周一");
+        Check(!game.AdvanceDay() && game.CurrentDay == 8 && game.CurrentWeek == 2,
+            "AdvanceDay 学期末封顶：不产生第 9 天/第 3 周");
 
         // 补充抽查：RestoreProgress 换算（Unity 侧无对应用例，此为迁移侧新增钉子）
         game.RestoreProgress(0);
         Check(game.CurrentDay == 1 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 1,
             "RestoreProgress(0) 钳制到 Day1");
+        game.RestoreProgress(5);
+        Check(game.CurrentDay == 5 && game.CurrentWeekday == Weekday.Friday && game.CurrentWeek == 1,
+            "RestoreProgress(5) 日历换算 Friday/Week1");
+        game.RestoreProgress(9);
+        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
+            "RestoreProgress(9) 旧长学期档钳到 Day8（Monday/Week2）");
         game.RestoreProgress(100);
-        Check(game.CurrentDay == 100 && game.CurrentWeekday == Weekday.Tuesday && game.CurrentWeek == 15,
-            "RestoreProgress(100) 日历换算 Tuesday/Week15");
+        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
+            "RestoreProgress(100) 旧长学期档钳到 Day8（Monday/Week2）");
 
         game.Free(); // 同上：手动回收测试用 Node
     }
@@ -496,6 +502,14 @@ public partial class P1aSelfTest : Node
             "RestoreTime 时段事件链 DormitoryDuty→(EveningStudy)→MorningStudy");
         Check(_dayChangeCount == 0 && _timeChangedCount == 2,
             "RestoreTime 不跨天不发 DayChanged、每拨一次一个 TimeChanged");
+
+        // 学期最后一天跨午夜：AdvanceDay 封顶返回 false，不发第 9 天 DayChanged
+        game.RestoreProgress(8);
+        SubscribeClock();
+        clock.RestoreTime(GameConstants.MinutesPerDay - 1);
+        clock.AdvanceMinutes(1);
+        Check(clock.CurrentTime == 0 && game.CurrentDay == 8 && _dayChangeCount == 0,
+            "Day8 跨午夜封顶：仍停在第 8 天，不发 DayChanged（无日程越界）");
 
         // 清理：Free 入树节点触发 _ExitTree（GameManager 侧 EventBus.ClearAll + Instance 置空）
         clock.Free();
@@ -810,7 +824,7 @@ public partial class P1aSelfTest : Node
 
         // —— Academic：早课结课涨分 + 周测日结算幂等 + 周日挡板 + 晚自习涨分 ——
         Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart), "Academic 初始 50");
-        EventBus.Publish(new DayChangedEvent(20, Weekday.Saturday, 3)); // day20 第 3 周周六（周测日）
+        EventBus.Publish(new DayChangedEvent(6, Weekday.Saturday, 1)); // day6 第 1 周周六（压缩学期唯一周测日）
         EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.MorningClass, TimePeriod.Lunch));
         Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod),
             "早课结课 +0.2");
@@ -824,7 +838,7 @@ public partial class P1aSelfTest : Node
         Check(Mathf.IsEqualApprox(pressure.PressureValue - settleBefore, 0f),
             "周测不压（结算前后压力零增量）");
 
-        EventBus.Publish(new DayChangedEvent(21, Weekday.Sunday, 3));
+        EventBus.Publish(new DayChangedEvent(7, Weekday.Sunday, 1));
         EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
         Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod),
             "周日无午课：放学结课不涨分");
@@ -870,8 +884,10 @@ public partial class P1aSelfTest : Node
         save.DebugSetRootDir(testDir);
 
         int saves = 0; int loads = 0; int lastSavedDay = 0; int lastLoadedDay = 0;
+        var noticeTexts = new System.Collections.Generic.List<string>();
         EventBus.Subscribe<SaveCompletedEvent>(e => { saves++; lastSavedDay = e.Day; });
         EventBus.Subscribe<GameLoadedEvent>(e => { loads++; lastLoadedDay = e.Day; });
+        EventBus.Subscribe<NoticeEvent>(e => noticeTexts.Add(e.Message));
 
         // 初始状态写入自动槽：Day1/330/压力 0
         Check(save.SaveAuto(), "SaveAuto 写入成功");
@@ -916,11 +932,104 @@ public partial class P1aSelfTest : Node
         Check(save.LoadManualSlot(1), "v10 档正常可载");
         Check(loads == 2 && game.CurrentDay == 3 && clock.CurrentTime == 720, "v10 档还原进度与时钟");
 
+        // 压缩学期旧档口径：第 9 天以后（旧 18 周长学期）→ 明确提示 + 钳到第 8 天，不静默越界
+        System.IO.File.WriteAllText(
+            System.IO.Path.Combine(testDir, "save_2.json"),
+            "{\"SaveVersion\":10,\"CurrentDay\":9,\"CurrentTime\":600}");
+        noticeTexts.Clear();
+        Check(save.LoadManualSlot(2), "第9天旧档可读（钳到第8天）");
+        Check(loads == 3 && lastLoadedDay == GameConstants.SemesterDays
+              && game.CurrentDay == GameConstants.SemesterDays && clock.CurrentTime == 600,
+            "旧档越界钳制：GameLoaded/Day8 时钟照常还原");
+        Check(noticeTexts.Exists(t => t.Contains("第 9 天") && t.Contains("第 8 天")),
+            "旧档越界给出明确提示（第9天→第8天）");
+
         save.Free(); punishment.Free(); violation.Free();
         sanity.Free(); pressure.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
         try { System.IO.Directory.Delete(testDir, true); } catch (Exception) { }
         Check(GameManager.Instance == null, "SaveSystem 段清理后 Instance 置空");
+    }
+
+    // ── 压缩学期端到端：day 8 17:30 期末出分 → 结局面板自动打开并给出具体结局编号 ──
+    private void TestCompressedSemesterEndToEnd()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager { Name = "SemesterGameManager" };
+        var pressure = new PressureManager { Name = "SemesterPressure" };
+        var sanity = new SanityManager { Name = "SemesterSanity" };
+        var violation = new ViolationManager { Name = "SemesterViolation" };
+        var clock = new TimeManager { Name = "SemesterClock" };
+        var academic = new AcademicSystem { Name = "SemesterAcademic" };
+        AddChild(game); AddChild(pressure); AddChild(sanity); AddChild(violation);
+        AddChild(clock); AddChild(academic); // Academic _EnterTree 先订阅，时钟事件才有人接
+
+        var panels = new CanvasLayer { Name = "SemesterPanels" };
+        AddChild(panels);
+        UI.EndingPanel ending = UI.HudCanvasBuilder.BuildEndingPanel(panels);
+        UI.EndingPanel.ClearEndingState();
+
+        Check(GameConstants.SemesterDays == 8 && GameConstants.FinalExamDay == GameConstants.SemesterDays,
+            "学期常量：8 天，期末日 = 学期最后一天");
+        Check(ExamRules.GetExamFor(GameConstants.FinalExamDay) == ExamKind.FinalExam
+              && ExamRules.GetExamFor(GameConstants.FinalExamDay + 1) == ExamKind.None,
+            "day8 = 期末考；day9 学期外不排考（无日程越界）");
+
+        int dayChanges = 0;
+        EventBus.Subscribe<DayChangedEvent>(e => dayChanges++);
+        int ranked = 0; int lastRank = -1; int rankedDay = -1; ExamKind rankedKind = ExamKind.None;
+        EventBus.Subscribe<ExamRankedEvent>(e =>
+        {
+            ranked++; lastRank = e.Rank; rankedDay = e.Day; rankedKind = (ExamKind)e.Kind;
+        });
+
+        // 正常游玩到 day 8：前 7 天整日 1.0/天 = 57.0；day8 早课 +0.2、午课 +0.2 → 期末 57.4
+        game.RestoreProgress(GameConstants.FinalExamDay);
+        EventBus.Publish(new DayChangedEvent(GameConstants.FinalExamDay, Weekday.Monday, 2));
+        academic.DebugSetGrade(57.0f);
+
+        // 12:00 午课前的结算点不能把期末提前出分（只放行周测）
+        clock.RestoreTime(720 - 1); // 11:59 早课
+        clock.AdvanceMinutes(1);    // 12:00 → 午餐
+        Check(clock.CurrentPeriod == TimePeriod.Lunch
+              && Mathf.IsEqualApprox(academic.Grade, 57.2f)
+              && academic.HistoryCount == 0 && ranked == 0 && !ending.IsOpen,
+            "day8 12:00 只涨早课分、期末不出分（结局面板不提前打开）");
+
+        clock.RestoreTime(GameConstants.FinalExamRevealMinute - 1);
+        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2
+              && clock.CurrentPeriod == TimePeriod.AfternoonClass,
+            "day8 17:29：第 2 周周一，仍在午课");
+
+        clock.AdvanceMinutes(1); // 17:30 午课→自由活动
+        Check(clock.CurrentTime == GameConstants.FinalExamRevealMinute
+              && clock.CurrentPeriod == TimePeriod.FreeTime,
+            "day8 17:30 放学边界");
+        Check(academic.HistoryCount == 1 && academic.LastExamScore == 57
+              && ranked == 1 && rankedDay == 8 && rankedKind == ExamKind.FinalExam,
+            "期末考在 day8 17:30 结算出分（57 分，仅一次）");
+        Check(Mathf.IsEqualApprox(academic.Grade, 57.4f),
+            "期末学业分 57.4：8 天内未到第 50 天封顶（不为此改涨分口径）");
+        Check(lastRank == 24 && EndingRules.ExamRankPercent(lastRank) < 70f,
+            "正常游玩期末排名 24/41（58.5%）：E2 后 30% 线与 E4 前 30% 线均不满足");
+        Check(ending.IsOpen && ending.LastTrack == EndingTrack.E3_Ordinary
+              && GetNode<Label>("SemesterPanels/EndingPanel/Box/Title").Text == "《又是普通的一学期》",
+            "出分后结局面板自动打开并给出具体结局 E3");
+
+        // 学期末兜底：day8 跨午夜不产生第 9 天（无日程越界/时区外任务）
+        dayChanges = 0;
+        clock.RestoreTime(GameConstants.MinutesPerDay - 1);
+        clock.AdvanceMinutes(1);
+        Check(clock.CurrentTime == 0 && game.CurrentDay == GameConstants.SemesterDays && dayChanges == 0,
+            "day8 跨午夜封顶：仍停在第 8 天，不发 DayChanged");
+
+        ending.ContinueToMainMenu();
+        UI.EndingPanel.ClearEndingState();
+        ending.QueueFree();
+        panels.QueueFree();
+        academic.Free(); clock.Free(); violation.Free(); sanity.Free(); pressure.Free(); game.Free();
+        EventBus.ClearAll();
+        Check(GameManager.Instance == null, "压缩学期段清理后 Instance 置空");
     }
 
     // ── 读档跨午夜星期回退（试玩缺陷 1）──
@@ -2743,13 +2852,13 @@ public partial class P1aSelfTest : Node
         // 属后续批次，走源仓 null 回退取 0；ViolationManager 未挂→翻墙 0）
         EventBus.Publish(new PressureValueChangedEvent(10f, 66f));
         EventBus.Publish(new SanityChangedEvent(100f, 77f, 100f));
-        EventBus.Publish(new ExamRankedEvent(106, (int)ExamKind.FinalExam, 1, 0));
+        EventBus.Publish(new ExamRankedEvent(GameConstants.FinalExamDay, (int)ExamKind.FinalExam, 1, 0));
         Check(endingBox.Visible && endingPanel.LastTrack == EndingTrack.E3_Ordinary
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《又是普通的一学期》"
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("压抑峰值：66")
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("理智谷值：77"),
             "P1e 期末出分端到端：事件峰值/谷值进判定依据（66/77→E3）");
-        EventBus.Publish(new ExamRankedEvent(107, (int)ExamKind.Midterm, 5, 0));
+        EventBus.Publish(new ExamRankedEvent(GameConstants.FinalExamDay - 1, (int)ExamKind.Midterm, 5, 0));
         Check(endingPanel.LastTrack == EndingTrack.E3_Ordinary
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("压抑峰值：66"),
             "P1e 非期末出分不触发（Midterm 被 ShouldOpen 挡下，面板内容不变）");
@@ -3839,7 +3948,7 @@ public partial class P1aSelfTest : Node
         UI.EndingPanel.ClearEndingState();
         EventBus.Publish(new Core.Events.PressureValueChangedEvent(10f, 55f));
         EventBus.Publish(new Core.Events.SanityChangedEvent(100f, 88f, 100f));
-        EventBus.Publish(new Core.Events.ExamRankedEvent(200, (int)ExamKind.FinalExam, 5, 0));
+        EventBus.Publish(new Core.Events.ExamRankedEvent(GameConstants.FinalExamDay, (int)ExamKind.FinalExam, 5, 0));
         var basisText = GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text;
         Check(basisText.Contains("社交参与：2 次"),
             "P2w 结局判定依据读 Director.TriggeredCount=2（不再是 null 回退 0）");

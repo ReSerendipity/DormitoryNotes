@@ -49,14 +49,14 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
-        /// 期末周（GameConstants.FinalWeek，1 基）的日号闭区间。
-        /// 与 DutyRules.WeekIndexOf 同一 7 天/周、日号累计口径：
-        /// 第 1 周 = 第 1~7 天，第 16 周 = 第 106~112 天。
+        /// 压缩学期"期末周"的日号闭区间：学期最后 FinalWeekDays=3 天（第 6~8 天）。
+        /// 18 周长学期原为第 16 周（第 106~112 天）；8 天试玩按 7 天 × 8/18 ≈ 3 天同比缩，
+        /// 与 DutyRules.WeekIndexOf 的 7 天/周、日号累计口径不冲突（只取学期末尾窗口）。
         /// </summary>
         public static void FinalWeekDayRange(out int firstDay, out int lastDay)
         {
-            firstDay = (GameConstants.FinalWeek - 1) * GameConstants.DaysPerWeek + 1;
-            lastDay = firstDay + GameConstants.DaysPerWeek - 1;
+            lastDay = GameConstants.SemesterDays;
+            firstDay = Mathf.Max(1, lastDay - GameConstants.FinalWeekDays + 1);
         }
 
         /// <summary>

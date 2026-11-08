@@ -66,16 +66,18 @@ namespace DormitoryNotes.Core
                 EventBus.Publish(new TimePeriodChangedEvent(oldPeriod, newPeriod));
             }
 
-            // 跨天（回到 05:00 区域或午夜）
+            // 跨天（午夜 0 点）
             if (CurrentTime == 0)
             {
                 // nullable 适配：源仓为 Instance?. 后紧跟解引用（Unity 无可空注解不报警）。
                 // 运行时由 _Process 的 Instance/Playing 门禁保证非空，! 为忠实断言。
-                GameManager.Instance!.AdvanceDay();
-                EventBus.Publish(new DayChangedEvent(
-                    GameManager.Instance.CurrentDay,
-                    GameManager.Instance.CurrentWeekday,
-                    GameManager.Instance.CurrentWeek));
+                // 学期最后一天封顶：AdvanceDay 返回 false 时不发 DayChangedEvent，
+                // 避免把第 8 天当成"新的一天"重复触发日常结算。
+                if (GameManager.Instance!.AdvanceDay())
+                    EventBus.Publish(new DayChangedEvent(
+                        GameManager.Instance.CurrentDay,
+                        GameManager.Instance.CurrentWeekday,
+                        GameManager.Instance.CurrentWeek));
             }
         }
 
