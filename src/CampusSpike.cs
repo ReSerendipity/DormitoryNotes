@@ -429,7 +429,8 @@ public partial class CampusSpike : Node3D
         window.Configure(library.ItemById("canteen_breakfast")!, 1,
             Core.Data.ContentAssets.ErrandBreakfastId);
         window.SetPromptText("从窗口要一份早餐");
-        window.SetAvailablePeriods(new[] { TimePeriod.Breakfast });
+        window.SetAvailablePeriods(new[] { TimePeriod.Breakfast },
+            World.CanteenWindow.MealTailMinutes); // 与打饭窗口同口径：07:30–07:49 尾巴
         window.SetClosedNotice("窗口收了，餐盘都摞起来了。明天早起再来。");
         window.SetHideAfterCompleted(false);
 

@@ -32,6 +32,13 @@ namespace DormitoryNotes.Player
         /// <summary>只在这些时段给东西（空 = 不限时段）。食堂窗口只认饭点。</summary>
         private TimePeriod[] _availablePeriods = new TimePeriod[0];
 
+        /// <summary>
+        /// 时段结束后的营业尾巴（游戏分钟，0 = 严格按时段）。
+        /// 与 CanteenWindow.MealTailMinutes 同口径（试玩节奏口径变更）：早餐取物窗
+        /// 07:30–07:49 仍可取，07:50 起关窗并给关闭文案。
+        /// </summary>
+        private int _tailMinutes;
+
         /// <summary>不在时段内时的说明。</summary>
         private string _closedNotice = "这会儿这儿不给东西。";
 
@@ -49,9 +56,10 @@ namespace DormitoryNotes.Player
         }
 
         /// <summary>可取时段（空数组 = 不限）。给搭建工具留公开写入口。</summary>
-        public void SetAvailablePeriods(TimePeriod[] periods)
+        public void SetAvailablePeriods(TimePeriod[] periods, int tailMinutes = 0)
         {
             _availablePeriods = periods ?? new TimePeriod[0];
+            _tailMinutes = tailMinutes > 0 ? tailMinutes : 0;
         }
 
         /// <summary>不在时段内的说明文案。</summary>
@@ -116,7 +124,7 @@ namespace DormitoryNotes.Player
         }
 
         /// <summary>
-        /// 当前是否处在给东西的时段。时钟未就绪（测试或极早期）一律放行，
+        /// 当前是否处在给东西的时段（时段 + 尾巴口径）。时钟未就绪（测试或极早期）一律放行，
         /// 拿"取不到东西"当启动顺序的惩罚不值得。
         /// </summary>
         private bool IsInOpenPeriod()
@@ -128,11 +136,32 @@ namespace DormitoryNotes.Player
             if (gm == null || gm.Time == null)
                 return true;
 
-            TimePeriod current = gm.Time.CurrentPeriod;
+            TimeManager clock = gm.Time;
+            if (IsAvailablePeriod(clock.CurrentPeriod))
+                return true;
 
+            // 尾巴：时段结束后 tail 分钟内，上一时段若在开放时段内则继续给东西
+            // （与 CanteenWindow 同口径；判定与关闭文案同源，不出现"文案说开了、判定说关"）。
+            if (_tailMinutes > 0)
+            {
+                int elapsed = TimeRules.MinutesSincePeriodStart(clock.CurrentTime, gm.CurrentWeekday);
+                if (elapsed < _tailMinutes)
+                {
+                    int previousMinute = clock.CurrentTime - elapsed - 1;
+                    if (previousMinute < 0)
+                        previousMinute += GameConstants.MinutesPerDay;
+                    return IsAvailablePeriod(TimeRules.GetPeriod(previousMinute, gm.CurrentWeekday));
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsAvailablePeriod(TimePeriod period)
+        {
             for (int i = 0; i < _availablePeriods.Length; i++)
             {
-                if (_availablePeriods[i] == current)
+                if (_availablePeriods[i] == period)
                     return true;
             }
 

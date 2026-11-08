@@ -30,6 +30,28 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
+        /// 纯逻辑：给定分钟距**当前时段起点**已过多少分钟（时段起点=0）。
+        /// 只经 GetPeriod 反查边界，不在第二处抄时段表（边界表仍只维护在 GetPeriod）。
+        /// 供「时段 + 尾巴」口径使用（食堂营业尾巴 / 取物窗同口径）。
+        /// </summary>
+        public static int MinutesSincePeriodStart(int time, Weekday weekday)
+        {
+            TimePeriod current = GetPeriod(time, weekday);
+
+            for (int back = 1; back <= GameConstants.MinutesPerDay; back++)
+            {
+                int probe = time - back;
+                if (probe < 0)
+                    probe += GameConstants.MinutesPerDay;
+
+                if (GetPeriod(probe, weekday) != current)
+                    return back - 1;
+            }
+
+            return 0;
+        }
+
+        /// <summary>
         /// 根据分钟数获取对应时段。
         /// </summary>
         public static TimePeriod GetPeriod(int time)

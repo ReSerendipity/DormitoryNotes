@@ -59,6 +59,7 @@ public partial class P1aSelfTest : Node
         TestP1bAnchors();
         await TestP1bPlayer();
         await TestP1cWorld();
+        TestCanteenMealTail();
         await TestP1dNpc();
         TestP1eInventory();
         await TestP1eHud();
@@ -1057,6 +1058,84 @@ public partial class P1aSelfTest : Node
 
         hudHost.Free(); quest.Free(); anchors.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
+    }
+
+    // ── 三餐营业尾巴（试玩节奏口径变更：时段 + 20 游戏分钟，作息表不动）──
+    // 尾巴内按 E 正常取餐；超出尾巴走原「这会儿没开饭」拒绝——判定与文案同源。
+    // 07:49/12:49/18:49 分别已在早课/午休/晚自习，证明只是窗口尾巴，不是改作息。
+    private void TestCanteenMealTail()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager { Name = "P1kGame" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P1kClock" };
+        AddChild(clock);
+        var window = new World.CanteenWindow { Name = "P1kCanteen" };
+        AddChild(window);
+        var eater = new Node3D { Name = "P1kEater" };
+        AddChild(eater);
+
+        var notices = new List<Core.Events.NoticeEvent>();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(e => notices.Add(e));
+
+        // MealState 是跨用例静态账本（前面的场景用例已在第 1 天吃过早饭）——
+        // 本用例自带记账复位，结束后还原，避免污染后续用例。
+        int savedBreakfast = MealState.LastBreakfastDay;
+        int savedLunch = MealState.LastLunchDay;
+        int savedDinner = MealState.LastDinnerDay;
+        MealState.LastBreakfastDay = -1;
+        MealState.LastLunchDay = -1;
+        MealState.LastDinnerDay = -1;
+
+        // 早餐：07:49 尾巴内（07:00–07:50 营业）
+        clock.RestoreTime(469);
+        Check(clock.CurrentPeriod == TimePeriod.MorningClass, "P1k 07:49 已进入早课（尾巴期，作息表未改）");
+        notices.Clear();
+        window.Interact(eater);
+        Check(notices.Count == 1 && notices[^1].Message.Contains("在食堂吃了早饭"),
+            "P1k 早餐尾巴内 07:49 取餐成功（时段后 +20 分钟口径）");
+
+        // 早餐：07:51 超出尾巴（07:50 关窗）
+        clock.RestoreTime(471);
+        notices.Clear();
+        window.Interact(eater);
+        Check(notices.Count == 1
+              && notices[^1].Message == "食堂这会儿没开饭——饭点（早 / 午 / 晚）才营业。",
+            "P1k 早餐超出尾巴 07:51 拒绝并给饭点文案（判定与文案同源）");
+
+        // 午餐：12:49 午休尾巴内（12:00–12:50）
+        clock.RestoreTime(769);
+        Check(clock.CurrentPeriod == TimePeriod.NoonBreak, "P1k 12:49 已进入午休（尾巴期）");
+        notices.Clear();
+        window.Interact(eater);
+        Check(notices.Count == 1 && notices[^1].Message.Contains("在食堂吃了午饭"),
+            "P1k 午餐尾巴内 12:49 取餐成功");
+
+        clock.RestoreTime(771);
+        notices.Clear();
+        window.Interact(eater);
+        Check(notices.Count == 1 && notices[^1].Message.Contains("食堂这会儿没开饭"),
+            "P1k 午餐超出尾巴 12:51 拒绝并给饭点文案");
+
+        // 晚餐：18:49 晚自习尾巴内（17:30–18:50）
+        clock.RestoreTime(1129);
+        Check(clock.CurrentPeriod == TimePeriod.EveningStudy, "P1k 18:49 已进入晚自习（尾巴期）");
+        notices.Clear();
+        window.Interact(eater);
+        Check(notices.Count == 1 && notices[^1].Message.Contains("在食堂吃了晚饭"),
+            "P1k 晚餐尾巴内 18:49 取餐成功");
+
+        clock.RestoreTime(1131);
+        notices.Clear();
+        window.Interact(eater);
+        Check(notices.Count == 1 && notices[^1].Message.Contains("食堂这会儿没开饭"),
+            "P1k 晚餐超出尾巴 18:51 拒绝并给饭点文案");
+
+        EventBus.ClearAll();
+        MealState.LastBreakfastDay = savedBreakfast;
+        MealState.LastLunchDay = savedLunch;
+        MealState.LastDinnerDay = savedDinner;
+        clock.Free(); game.Free(); window.Free(); eater.Free();
     }
 
     // ── P1b Player 层（第 8 批）：同步段（锚点/瞬移/交互基类）+ 物理帧段 ──
@@ -3926,6 +4005,23 @@ public partial class P1aSelfTest : Node
         Check(board.TryDeliver("errand_breakfast", "roommate_a")
               && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
             "P2 场景取物交付整链：窗口取的早餐交进周远手里（结单）");
+
+        // 早餐跑腿取物窗与打饭窗口同口径（尾巴 +20 游戏分钟，判定与关闭文案同源）：
+        // 07:49 仍在尾巴内可取；07:51 超出尾巴给原关闭文案。任务判定/截止时段不动。
+        int breakfastCount = Core.ItemCarrier.Count("canteen_breakfast");
+        clock.RestoreTime(469); // 07:49（早课尾巴期）
+        sources[0]!.Interact(this);
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == breakfastCount + 1,
+            "P2 早餐取物窗尾巴内 07:49 仍可取（与打饭窗口 +20 分钟同口径）");
+
+        clock.RestoreTime(471); // 07:51（超出尾巴）
+        int noticeCountBeforeTail = _p2wNotices.Count;
+        sources[0]!.Interact(this);
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == breakfastCount + 1
+              && _p2wNotices.Count == noticeCountBeforeTail + 1
+              && _p2wNotices[^1].Message == "窗口收了，餐盘都摞起来了。明天早起再来。",
+            "P2 早餐取物窗超出尾巴 07:51 拒绝并给关闭文案（判定与文案同源）");
+        clock.RestoreTime(420); // 复位 07:00，后续复验仍按原时间线推进
 
         // —— 终版复验 #1：早餐日程任务完成口径（源仓语义：到达食堂入口，非取餐/食用）——
         // 源仓 QuestManager 只对 _canteenDoor（食堂入口）做 2.5m 半径判定；早餐窗口
