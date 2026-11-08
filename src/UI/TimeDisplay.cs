@@ -27,6 +27,7 @@ namespace DormitoryNotes.UI
             EventBus.Subscribe<TimePeriodChangedEvent>(OnPeriodChanged);
             EventBus.Subscribe<DayChangedEvent>(OnDayChanged);
             EventBus.Subscribe<ConfinementStateChangedEvent>(OnConfinementChanged);
+            EventBus.Subscribe<GameLoadedEvent>(OnGameLoaded);
         }
 
         public override void _ExitTree()
@@ -35,6 +36,7 @@ namespace DormitoryNotes.UI
             EventBus.Unsubscribe<TimePeriodChangedEvent>(OnPeriodChanged);
             EventBus.Unsubscribe<DayChangedEvent>(OnDayChanged);
             EventBus.Unsubscribe<ConfinementStateChangedEvent>(OnConfinementChanged);
+            EventBus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
         }
 
         public override void _Ready()
@@ -96,6 +98,20 @@ namespace DormitoryNotes.UI
         {
             if (_dayText != null)
                 _dayText.Text = $"第{e.NewWeek}周 {GetWeekdayDisplayName(e.NewWeekday)}";
+        }
+
+        /// <summary>
+        /// 读档后补刷星期行。RestoreProgress 只为防重复加压刻意不发 DayChangedEvent，
+        /// 星期行因而不会自己回退——读档完成时从 GameManager 当前值补拉一次。
+        /// 面板层修复，不改「星期由天数推导」的源仓模型。
+        /// </summary>
+        private void OnGameLoaded(GameLoadedEvent e)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null)
+                return;
+
+            OnDayChanged(new DayChangedEvent(gm.CurrentDay, gm.CurrentWeekday, gm.CurrentWeek));
         }
 
         public static string GetPeriodDisplayName(TimePeriod period) =>

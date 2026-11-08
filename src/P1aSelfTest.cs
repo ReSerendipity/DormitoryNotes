@@ -53,6 +53,7 @@ public partial class P1aSelfTest : Node
         TestPunishmentFlow();
         TestDutyAcademicFlow();
         TestSaveSystemFlow();
+        TestLoadWeekdayHudRollback();
         TestP1bAnchors();
         await TestP1bPlayer();
         await TestP1cWorld();
@@ -916,6 +917,50 @@ public partial class P1aSelfTest : Node
         EventBus.ClearAll();
         try { System.IO.Directory.Delete(testDir, true); } catch (Exception) { }
         Check(GameManager.Instance == null, "SaveSystem 段清理后 Instance 置空");
+    }
+
+    // ── 读档跨午夜星期回退（试玩缺陷 1）──
+    // TimeManager.RestoreTime 只发 TimeChanged/TimePeriodChanged；GameManager.RestoreProgress
+    // 刻意不发 DayChangedEvent（会被 PressureManager 当成新一天再涨压抑）。星期行因此停在
+    // 读档前的值。这里走真实 HUD：存 Day1 星期一 → 推进到 Day2 星期二 → 读档 → 断言面板回到星期一。
+    private void TestLoadWeekdayHudRollback()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var clock = new TimeManager();
+        var save = new SaveSystem();
+        AddChild(game); AddChild(clock); AddChild(save);
+
+        string testDir = System.IO.Path.Combine(
+            ProjectSettings.GlobalizePath("user://"), "p1g_weekday_saves");
+        System.IO.Directory.CreateDirectory(testDir);
+        save.DebugSetRootDir(testDir);
+
+        game.StartNewGame();
+        // HUD 建在独立宿主下：HudCanvasBuilder 还会往 parent 挂 PanelsCanvas（NoticePanel 等），
+        // 只 Free HUDCanvas 会把这层带订阅的面板漏在场景里污染后续用例。
+        var hudHost = new Node { Name = "P1gHudHost" };
+        AddChild(hudHost);
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(hudHost);
+        Label dayLabel = hud.GetNode<Label>("TopLeft/DayDisplay");
+        Check(dayLabel.Text == "第1周 星期一", "读档断言前置：新开局星期行=第1周 星期一");
+
+        Check(save.SaveAuto(), "读档断言：Day1 星期一存档写入");
+        // 330 → 越过 1440 午夜 → 次日 00:30（跨天由 TimeManager.AdvanceMinute 正常结算）
+        clock.AdvanceMinutes(GameConstants.MinutesPerDay - GameConstants.DayStartTime + 30);
+        Check(game.CurrentDay == 2 && game.CurrentWeekday == Weekday.Tuesday
+              && dayLabel.Text == "第1周 星期二",
+            "推进到次日：日历与星期行同步为 Day2 星期二（缺陷前置条件成立）");
+
+        Check(save.LoadAutoSlot(), "读档断言：自动档读取成功");
+        Check(game.CurrentDay == 1 && game.CurrentWeekday == Weekday.Monday,
+            "读档回滚日历：Day1 星期一（模型层）");
+        Check(dayLabel.Text == "第1周 星期一",
+            "读档后 HUD 星期行回退到存档值（存星期一→推进到星期二→读档＝星期一）");
+
+        hudHost.Free(); save.Free(); clock.Free(); game.Free();
+        EventBus.ClearAll();
+        try { System.IO.Directory.Delete(testDir, true); } catch (Exception) { }
     }
 
     // ── P1b Player 层（第 8 批）：同步段（锚点/瞬移/交互基类）+ 物理帧段 ──
