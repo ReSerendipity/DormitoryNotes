@@ -55,6 +55,7 @@ public partial class P1aSelfTest : Node
         TestSaveSystemFlow();
         TestLoadWeekdayHudRollback();
         await TestNewGameQuestPanelFirstFrame();
+        await TestLoadClearsStaleQuestPanel();
         TestP1bAnchors();
         await TestP1bPlayer();
         await TestP1cWorld();
@@ -1000,6 +1001,59 @@ public partial class P1aSelfTest : Node
               && hud.GetNode<Label>("QuestPanel/QuestTitle").Text == "任务目标"
               && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "起床洗漱，赶去早操 (0/1)",
             "新开局首帧任务面板即有标题与目标（进入 Playing 时补发当前任务槽）");
+
+        hudHost.Free(); quest.Free(); anchors.Free(); clock.Free(); game.Free();
+        EventBus.ClearAll();
+    }
+
+    // ── 读档后不残留旧任务文案（试玩缺陷 6）──
+    // 判定：源仓也只把跑腿写进 SaveData（ActiveQuests/CompletedQuests 是跑腿表），
+    // 日程任务本就由时段推导、不入档——同构设计，不新增任务存档字段。
+    // 真问题：时段未变时 TimePeriodChanged 不触发，读档前的「XX 已完成」提示留在左上面板。
+    private async Task TestLoadClearsStaleQuestPanel()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var clock = new TimeManager();
+        AddChild(game); AddChild(clock);
+
+        var anchors = new Node3D { Name = "P1jAnchors" };
+        AddChild(anchors);
+        Node3D classroom = new Node3D { Position = new Vector3(-40, 0, 20) };
+        Node3D track = new Node3D { Position = new Vector3(0, 0, 120) };
+        Node3D dorm = new Node3D { Position = new Vector3(16, 0, -79) };
+        Node3D canteen = new Node3D { Position = new Vector3(40, 0, 0) };
+        anchors.AddChild(classroom); anchors.AddChild(track);
+        anchors.AddChild(dorm); anchors.AddChild(canteen);
+
+        var quest = new Quest.QuestManager { Name = "P1jQuest" };
+        quest.ConfigureTargets(classroom, track, dorm, canteen);
+        AddChild(quest);
+
+        var hudHost = new Node { Name = "P1jHudHost" };
+        AddChild(hudHost);
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(hudHost);
+        Label title = hud.GetNode<Label>("QuestPanel/QuestTitle");
+        Label desc = hud.GetNode<Label>("QuestPanel/QuestDesc");
+
+        game.StartNewGame();
+        await WaitP1b(0.5f);
+        Check(title.Text == "任务目标" && desc.Text == "起床洗漱，赶去早操 (0/1)",
+            "缺陷 6 前置：新开局面板显示黎明任务");
+
+        // 读档前残留态：完成提示（QuestCompletedEvent → ShowCompleted：标题「… 已完成」、描述清空）
+        EventBus.Publish(new QuestCompletedEvent("任务目标"));
+        await WaitP1b(0.4f);
+        Check(desc.Text.Length == 0 && title.Text.Contains("已完成"),
+            "缺陷 6 前置：面板停在完成提示（读档前残留）");
+
+        // 读档（真实流程 SaveSystem 在 Restore 之后发 GameLoadedEvent，此处直接发布等价事件）
+        EventBus.Publish(new GameLoadedEvent(game.CurrentDay, clock.CurrentTime, "自动档"));
+        await WaitP1b(0.5f);
+        Check(EffectiveAlpha(hud.QuestPanel!) > 0.95f
+              && title.Text == "任务目标"
+              && desc.Text == "起床洗漱，赶去早操 (0/1)",
+            "读档后重播当前时段任务，不残留「已完成」提示（任务不入档为源仓同构设计）");
 
         hudHost.Free(); quest.Free(); anchors.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
