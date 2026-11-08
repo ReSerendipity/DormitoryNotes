@@ -17,6 +17,12 @@ namespace DormitoryNotes.World
     /// </summary>
     public partial class CanteenWindow : InteractableObject
     {
+        /// <summary>
+        /// 三餐营业尾巴（游戏分钟）。口径变更（试玩节奏）：时段结束后再营业 20 分钟，
+        /// 1 游戏分钟 = 1 真实秒 → 每餐多 20 秒取餐缓冲。作息表/任务判定一律不动。
+        /// </summary>
+        public const int MealTailMinutes = 20;
+
         public override void Interact(Node interactor)
         {
             GameManager? gm = GameManager.Instance;
@@ -24,7 +30,7 @@ namespace DormitoryNotes.World
             if (gm == null || time == null)
                 return;
 
-            MealType? meal = MealForPeriod(time.CurrentPeriod);
+            MealType? meal = MealForTime(time.CurrentTime, gm.CurrentWeekday);
             if (meal == null)
             {
                 EventBus.Publish(new NoticeEvent(
@@ -63,6 +69,28 @@ namespace DormitoryNotes.World
             EventBus.Publish(new NoticeEvent(
                 $"在食堂吃了{MealName(m)}：{def.Label}。" +
                 $"{TimeRules.FormatTime(time.CurrentTime)}，吃饱了，精神好些。"));
+        }
+
+        /// <summary>
+        /// 当前分钟是否在开饭窗口内（时段 + 尾巴口径，试玩节奏口径变更）：
+        /// 饭点时段全程营业；时段结束后再开 <see cref="MealTailMinutes"/> 分钟。
+        /// 尾巴外返回 null → 交互走原来的「这会儿没开饭」拒绝文案（判定与文案同源）。
+        /// </summary>
+        private static MealType? MealForTime(int minuteOfDay, Weekday weekday)
+        {
+            MealType? onPeriod = MealForPeriod(TimeRules.GetPeriod(minuteOfDay, weekday));
+            if (onPeriod != null)
+                return onPeriod;
+
+            int elapsed = TimeRules.MinutesSincePeriodStart(minuteOfDay, weekday);
+            if (elapsed >= MealTailMinutes)
+                return null;
+
+            // 尾巴：上一时段是饭点则继续营业（如 07:30–07:49 仍卖早餐）。
+            int previousMinute = minuteOfDay - elapsed - 1;
+            if (previousMinute < 0)
+                previousMinute += GameConstants.MinutesPerDay;
+            return MealForPeriod(TimeRules.GetPeriod(previousMinute, weekday));
         }
 
         private static MealType? MealForPeriod(TimePeriod period)
