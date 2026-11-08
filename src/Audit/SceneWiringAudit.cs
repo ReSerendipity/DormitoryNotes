@@ -395,6 +395,13 @@ namespace DormitoryNotes.Audit
             Player.InventorySystem? inventory = FindByType<Player.InventorySystem>(_spike);
             Check(inventory != null, "AUD-251", "玩家背包挂树");
             Check(inventory != null && inventory.Capacity == 6, "AUD-252", "背包容量 6 格（源仓值钉）");
+            // 试玩缺陷 5：源仓 SceneSetupTool:691 把 Flashlight 挂在玩家 body 上，spike 曾漏挂
+            // （F 键无响应、电量不消耗、夜间楼梯间无光）。断言挂树 + 光锥确实挂到玩家相机下。
+            Player.Flashlight? torch = FindByType<Player.Flashlight>(_spike);
+            Node? playerCamera = FindNodeByName(_spike, "Camera3D");
+            Check(torch != null, "AUD-253", "玩家手电挂树（源仓 SceneSetupTool:691）");
+            Check(playerCamera?.GetNodeOrNull<SpotLight3D>("FlashlightLight") != null,
+                "AUD-254", "手电光锥挂在玩家相机下（FlashlightLight）");
         }
 
         private void AuditDialoguePanel()
