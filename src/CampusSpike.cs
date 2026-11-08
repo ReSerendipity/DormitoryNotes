@@ -2868,6 +2868,10 @@ public partial class CampusSpike : Node3D
 
         player.AddChild(shape);
         player.AddChild(camera);
+        // 试玩缺陷 5（源仓偏离）：源仓 SceneSetupTool:691 在玩家 body 上 AddComponent<Flashlight>()，
+        // spike 漏挂——F 键无从响应、电量 100% 永不变、夜间楼梯间无光源。按源仓挂到 Player 根；
+        // 光锥由 Flashlight._Ready 从父节点找到相机后挂到 Camera3D 下（同源仓 GetComponentInChildren<Camera>）。
+        player.AddChild(new Flashlight { Name = "Flashlight" });
         player.Position = new Vector3(0, 1.0f, 4); // 南门外起步，面向 -Z
         AddChild(player);
         BuiltCount++;
