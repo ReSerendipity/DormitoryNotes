@@ -119,6 +119,7 @@ namespace DormitoryNotes.Quest
             EventBus.Subscribe<ErrandChangedEvent>(OnErrandChanged);
             EventBus.Subscribe<FakeQuestRequestedEvent>(OnFakeQuestRequested);
             EventBus.Subscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
+            EventBus.Subscribe<GameStateChangedEvent>(OnGameStateChanged);
         }
 
         public override void _ExitTree()
@@ -127,6 +128,46 @@ namespace DormitoryNotes.Quest
             EventBus.Unsubscribe<ErrandChangedEvent>(OnErrandChanged);
             EventBus.Unsubscribe<FakeQuestRequestedEvent>(OnFakeQuestRequested);
             EventBus.Unsubscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
+            EventBus.Unsubscribe<GameStateChangedEvent>(OnGameStateChanged);
+        }
+
+        /// <summary>
+        /// 进入 Playing（新开局/继续）时补发当前任务槽。
+        /// 场景搭建顺序上 QuestManager._Ready 先于 HUD 构建，首发 QuestStartedEvent 没有订阅者；
+        /// 不补发的话新开局左上任务框要等下一个时段切换才出字（试玩缺陷 3）。
+        /// </summary>
+        private void OnGameStateChanged(GameStateChangedEvent e)
+        {
+            if (e.NewState == GameState.Playing)
+                PublishDisplayed();
+        }
+
+        /// <summary>把任务槽当前那条重新广播一次；空槽发清除。</summary>
+        private void PublishDisplayed()
+        {
+            if (_errand != null)
+            {
+                EventBus.Publish(new QuestStartedEvent(_errand.Title, _errand.Description,
+                    _errand.TargetName, isFake: false));
+                return;
+            }
+
+            if (_fake != null)
+            {
+                EventBus.Publish(new QuestStartedEvent(_fake.Title, _fake.Description,
+                    _fake.TargetName, isFake: true));
+                return;
+            }
+
+            if (_active != null)
+            {
+                _progressTimer = 0f;
+                EventBus.Publish(new QuestStartedEvent(_active.Title, _active.Description,
+                    _active.TargetName, isFake: false));
+                return;
+            }
+
+            EventBus.Publish(new QuestClearedEvent(completed: false));
         }
 
         private void BuildQuestTable()

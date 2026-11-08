@@ -54,6 +54,7 @@ public partial class P1aSelfTest : Node
         TestDutyAcademicFlow();
         TestSaveSystemFlow();
         TestLoadWeekdayHudRollback();
+        await TestNewGameQuestPanelFirstFrame();
         TestP1bAnchors();
         await TestP1bPlayer();
         await TestP1cWorld();
@@ -961,6 +962,47 @@ public partial class P1aSelfTest : Node
         hudHost.Free(); save.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
         try { System.IO.Directory.Delete(testDir, true); } catch (Exception) { }
+    }
+
+    // ── 新开局首帧任务面板（试玩缺陷 3）──
+    // 场景搭建顺序：QuestManager._Ready 先发 Dawn 任务，HUD 稍后才构建——首发事件无人订阅。
+    // 断言：HUD 晚报后先复现「面板为空」，再 StartNewGame 进入 Playing，QuestManager 补发后
+    // 首帧面板即带标题与目标（不再等到 06:00 换段才出字）。
+    private async Task TestNewGameQuestPanelFirstFrame()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager();
+        var clock = new TimeManager();
+        AddChild(game); AddChild(clock);
+
+        var anchors = new Node3D { Name = "P1iAnchors" };
+        AddChild(anchors);
+        Node3D classroom = new Node3D { Position = new Vector3(-40, 0, 20) };
+        Node3D track = new Node3D { Position = new Vector3(0, 0, 120) };
+        Node3D dorm = new Node3D { Position = new Vector3(16, 0, -79) };
+        Node3D canteen = new Node3D { Position = new Vector3(40, 0, 0) };
+        anchors.AddChild(classroom); anchors.AddChild(track);
+        anchors.AddChild(dorm); anchors.AddChild(canteen);
+
+        var quest = new Quest.QuestManager { Name = "P1iQuest" };
+        quest.ConfigureTargets(classroom, track, dorm, canteen);
+        AddChild(quest); // _Ready 在此发布 Dawn 任务；此时 HUD 还不存在
+
+        var hudHost = new Node { Name = "P1iHudHost" };
+        AddChild(hudHost);
+        UI.HUDManager hud = UI.HudCanvasBuilder.Build(hudHost);
+        Check(EffectiveAlpha(hud.QuestPanel!) < 0.05f,
+            "首帧前置：HUD 晚报 Dawn 任务，面板仍透明（复现缺陷 3 的时序）");
+
+        game.StartNewGame();
+        await WaitP1b(0.5f);
+        Check(EffectiveAlpha(hud.QuestPanel!) > 0.95f
+              && hud.GetNode<Label>("QuestPanel/QuestTitle").Text == "任务目标"
+              && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "起床洗漱，赶去早操 (0/1)",
+            "新开局首帧任务面板即有标题与目标（进入 Playing 时补发当前任务槽）");
+
+        hudHost.Free(); quest.Free(); anchors.Free(); clock.Free(); game.Free();
+        EventBus.ClearAll();
     }
 
     // ── P1b Player 层（第 8 批）：同步段（锚点/瞬移/交互基类）+ 物理帧段 ──
