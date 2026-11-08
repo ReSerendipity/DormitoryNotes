@@ -102,18 +102,30 @@ godot --headless --path . --quit-after 30000
 godot --path .
 ```
 
-### 导出 Windows 可执行版本（D19，2026-11-07）
+### 导出 Windows 可执行版本（D19，2026-11-08 实测通过）
 
-前置：安装与编辑器**同版本同渠道**的导出模板 `4.7.2.stable.mono`。模板到手前，导出会报：
-`Cannot export project ... export_templates/4.7.2.stable.mono/windows_release_x86_64.exe`（本机当前即是此状态）。
+前置：安装与编辑器**同版本同渠道**的导出模板 `4.7.2.stable.mono`（编辑器
+`4.7.2.stable.mono.official.ed1daf0bf`）。模板未装时导出会报
+`... export_templates/4.7.2.stable.mono/windows_release_x86_64.exe` 缺失。
 
-安装方式（二选一）：
+模板来源与校验（走 Godot 官方 Hetzner 对象存储，避开 GitHub 直连）：
 
-- 编辑器菜单 `Editor → Manage Export Templates → Download and Install`（推荐，自动落到 `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`）。
-- 手动安装：把 `Godot_v4.7.2-stable_mono_export_templates.tpz` 解压出的 `templates/` 内文件放进
-  `%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`（须含 `windows_debug_x86_64.exe`、`windows_release_x86_64.exe`）。
+```text
+https://godot-releases.nbg1.your-objectstorage.com/4.7.2-stable/Godot_v4.7.2-stable_mono_export_templates.tpz
+SHA256 92F8681E349EF1F90891B792DA95E3B2B0BD1ED610B78018C58FEB2D87E15A9D
+大小   1,202,598,411 字节
+```
 
-模板就位后，一条命令导出（预设已入库：`export_presets.cfg`，Windows Desktop / x86_64 / .NET）：
+等价入口 `https://downloads.godotengine.org/?version=4.7.2&flavor=stable&slug=mono_export_templates.tpz&platform=templates`
+会 302 到上面那个桶地址。下载后先核哈希再安装；`.tpz` 即 zip，解压出的 `templates/` 内容放到
+`%APPDATA%\Godot\export_templates\4.7.2.stable.mono\`（`version.txt` 应为 `4.7.2.stable.mono`）。
+本机装好该目录为 27 个文件 / 约 1.86GB，含 `windows_release_x86_64.exe`、`windows_debug_x86_64.exe`。
+
+注意：Godot 导出 .NET 项目只认经典 `.sln`，仓库原有的 `DormitoryNotesGodot.slnx`（.NET 10 新格式）不被识别，
+缺 `.sln` 时会逐文件报 `This project contains C# files but no solution file was found` 且不产出 `data_*` 目录。
+因此仓库补了只含主工程的 `DormitoryNotesGodot.sln`。
+
+导出命令（预设已入库：`export_presets.cfg`，Windows Desktop / x86_64 / .NET / `embed_pck=true`）：
 
 ```powershell
 $env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
@@ -124,10 +136,15 @@ godot --headless --path . --export-release "Windows Desktop" "builds/windows/Dor
 
 产物位置 `builds/windows/`（`.gitignore` 已忽略，不入库）：
 
-- `DormitoryNotes.exe`（启用 `binary_format/embed_pck=true`，主包内嵌，单文件可双击）；
-- `data_DormitoryNotes_windows_x86_64/`（.NET 程序集与依赖，必须与 exe 同目录存放）。
+- `DormitoryNotes.exe` — 142,178,512 字节 ≈ 135.6MB（pck 已内嵌，单文件，无需外置 `.pck`）；
+- `data_DormitoryNotesGodot_windows_x86_64/` — 81,565,435 字节 ≈ 77.8MB，.NET 运行时与程序集，
+  **必须与 exe 同级**（目录名取 `project.godot` 工程名，不是 exe 名）。
+- 合计 223,743,947 字节 ≈ 213.4MB。
 
-验收口径：双击 exe 应起窗口并进主菜单；新开局后至少能移动一步。若 exe 缺失 data 目录会启动失败，属正常 .NET 导出结构。
+实测（2026-11-08）：把 exe 与 data 目录单独拷到空目录启动，窗口标题无 `(DEBUG)`；主菜单五项可点；
+新开局（覆盖自动存档确认）后按 W 走动，时间由 05:31 推进到 06:08，出现「早操」「操场跑道 35m」。
+截图 `builds/windows/shot-01-main-menu.png`、`shot-02-newgame-walk.png`（不入库）。
+若只拷 exe 而漏掉 data 目录，启动会因缺 .NET 程序集失败，属正常 .NET 导出结构。
 
 ### 轻量分发：PCK + 本机编辑器（D20，2026-11-08，无需导出模板）
 
@@ -156,11 +173,11 @@ builds/windows/
 ```
 
 `启动游戏.bat` 以相对路径找本机编辑器，缺省回落到本机安装路径；可用 `GODOT_EXE` 覆盖。产物合计约 40MB，
-相比 1.12GB 的导出模板包小得多。已实测：主菜单（新开局/继续/读档/设置/退出）→ 新开局 → 按 W 走动，
+比 D19 的 exe + data 约 213MB 小得多。已实测：主菜单（新开局/继续/读档/设置/退出）→ 新开局 → 按 W 走动，
 时间由 05:33 推进到 06:25。
 
-局限：**目标机器必须已装同版本 Godot 4.7.2 .NET 编辑器**（当前窗口标题带 `(DEBUG)`，不是独立发行版）；
-要真正做到「换机器双击即玩」，仍需安装与编辑器同版本的导出模板后走上一节的 `--export-release`。
+两条路径的取舍：D20 体积小、但**目标机器必须已装同版本 Godot 4.7.2 .NET 编辑器**（窗口标题带 `(DEBUG)`，
+不是独立发行版）；要换机器双击即玩、不依赖编辑器，走上一节 D19 的 `--export-release`（约 213MB 自带 .NET 运行时）。
 
 
 
