@@ -128,6 +128,11 @@ namespace DormitoryNotes.Core
         // ── F-0013-C 食堂打饭（三餐排队 + 用餐，GDD §3.6-C）──
         public const int CanteenQueueMinutes = 8;                  // 打饭排队耗时（高峰，游戏分钟，抄 WashMinutesDawn）
         public const int MealEatMinutes = 15;                     // 用餐时长（游戏分钟）
+        // 三餐营业尾巴（游戏分钟）：时段结束后再营业 20 分钟，1 游戏分钟 = 1 真实秒。
+        // **单源**：打饭窗口（CanteenWindow）、早餐取物窗（ErrandItemSource 接线）、
+        // 早餐跑腿截止（ErrandRules）三处共用本常量，不在各自类里重复写 20。
+        // 作息表/学分/到课率/任务文案一律不动（试玩节奏口径变更，仅影响取餐与结算缓冲）。
+        public const int MealTailMinutes = 20;
 
         // ── F-0013-B2 手洗衣服与晾晒（GDD §3.6"懒洗→侧目"）──
         public const float DirtDailyGain = 35f;                    // 每日就寝跨日的脏衣度增量

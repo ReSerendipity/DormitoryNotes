@@ -60,15 +60,36 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Theory]
-        [InlineData(TimePeriod.Dawn, false)]
-        [InlineData(TimePeriod.Breakfast, false)]
-        [InlineData(TimePeriod.MorningClass, true)]
-        [InlineData(TimePeriod.NoonBreak, true)]
-        [InlineData(TimePeriod.LightsOut, true)]
-        public void IsExpired_SameDay_AfterDeadlineOnly(TimePeriod period, bool expected)
+        [InlineData(TimePeriod.Dawn, 330, false)]
+        [InlineData(TimePeriod.Breakfast, 440, false)]
+        [InlineData(TimePeriod.MorningClass, 471, true)]
+        [InlineData(TimePeriod.NoonBreak, 760, true)]
+        [InlineData(TimePeriod.LightsOut, 1430, true)]
+        public void IsExpired_SameDay_AfterDeadlineOnly(TimePeriod period, int time, bool expected)
         {
-            // 截止 Breakfast：同日 Breakfast 内可交，其后作废
-            Assert.Equal(expected, ErrandRules.IsExpired(Canonical(), 5, 5, period));
+            // 截止 Breakfast：同日 Breakfast 内可交，其后作废（07:51 已过取物窗尾巴）
+            Assert.Equal(expected, ErrandRules.IsExpired(Canonical(), 5, 5, period, time));
+        }
+
+        [Theory]
+        [InlineData(455, false)] // 07:35 尾巴内仍可交（与取物窗同口径）
+        [InlineData(469, false)] // 07:49 尾巴末刻仍可交
+        [InlineData(470, true)]  // 07:50 尾巴结束即作废
+        [InlineData(471, true)]  // 07:51 已作废
+        public void IsExpired_BreakfastDeadline_KeepsMealTail(int time, bool expected)
+        {
+            Assert.Equal(expected,
+                ErrandRules.IsExpired(Canonical(), 5, 5, TimePeriod.MorningClass, time));
+        }
+
+        [Fact]
+        public void IsExpired_NonBreakfastDeadline_HasNoTail()
+        {
+            // 只放宽早餐：午餐截止的跑腿在换段后立刻作废（不因尾巴延迟）
+            var lunch = Canonical();
+            lunch.DeadlinePeriod = TimePeriod.Lunch;
+            Assert.False(ErrandRules.IsExpired(lunch, 5, 5, TimePeriod.Lunch, 749));
+            Assert.True(ErrandRules.IsExpired(lunch, 5, 5, TimePeriod.NoonBreak, 750));
         }
 
         [Theory]
@@ -77,7 +98,7 @@ namespace DormitoryNotesGodot.Tests
         public void IsExpired_AnyLaterDay_DropsTheErrand(TimePeriod period)
         {
             // 跨天一律作废——不靠枚举回绕
-            Assert.True(ErrandRules.IsExpired(Canonical(), 5, 6, period));
+            Assert.True(ErrandRules.IsExpired(Canonical(), 5, 6, period, 440));
         }
 
         [Theory]
@@ -85,7 +106,7 @@ namespace DormitoryNotesGodot.Tests
         [InlineData(TimePeriod.LightsOut)]
         public void IsExpired_NullDefinition_IsTrue(TimePeriod period)
         {
-            Assert.True(ErrandRules.IsExpired(null!, 5, 5, period));
+            Assert.True(ErrandRules.IsExpired(null!, 5, 5, period, 440));
         }
 
         [Fact]
