@@ -89,7 +89,7 @@ namespace DormitoryNotes.Core
             if (e.NewPeriod == TimePeriod.Lunch && e.OldPeriod == TimePeriod.MorningClass)
             {
                 AddGrade(GameConstants.GradeGainPerClassPeriod);
-                TrySettleExam();
+                TrySettleExam(atDayEnd: false);
                 return;
             }
 
@@ -100,8 +100,8 @@ namespace DormitoryNotes.Core
                 if (_currentWeekday != Weekday.Sunday)
                     AddGrade(GameConstants.GradeGainPerClassPeriod);
 
-                // 考试结算：考试日放学时（17:30）幂等结算一次
-                TrySettleExam();
+                // 考试结算：考试日放学时（17:30）幂等结算一次；期末大考只认这一班岗
+                TrySettleExam(atDayEnd: true);
             }
         }
 
@@ -115,7 +115,7 @@ namespace DormitoryNotes.Core
             return _history.Exists(r => r.Day == day);
         }
 
-        private void TrySettleExam()
+        private void TrySettleExam(bool atDayEnd)
         {
             if (!ExamRules.IsExamDay(_currentDay))
                 return;
@@ -124,6 +124,12 @@ namespace DormitoryNotes.Core
                 return;
 
             ExamKind kind = ExamRules.GetExamFor(_currentDay);
+
+            // 期末大考固定在放学 17:30（AfternoonClass→FreeTime）出分；
+            // 午课结束 12:00 的结算点只放行周测，避免期末在中午提前开结局面板。
+            if (kind == ExamKind.FinalExam && !atDayEnd)
+                return;
+
             int score = ExamRules.ExamScore(_grade);
             GradeBand band = ExamRules.GradeBandOf(score);
 
@@ -230,6 +236,14 @@ namespace DormitoryNotes.Core
             _history.Clear();
             if (e.Data.ExamHistory != null)
                 _history.AddRange(e.Data.ExamHistory);
+
+            // 读档后同步日历缓存：RestoreProgress 刻意不发 DayChangedEvent，
+            // 若不同步，day 8 读档后的 17:30 期末结算会拿旧缓存（day 1）判非考试日而漏考。
+            GameManager? gm = GameManager.Instance;
+            _currentDay = gm != null ? gm.CurrentDay : GameManager.ClampDayToSemester(e.Data.CurrentDay);
+            _currentWeekday = gm != null
+                ? gm.CurrentWeekday
+                : (Weekday)((_currentDay - 1) % GameConstants.DaysPerWeek);
         }
     }
 }

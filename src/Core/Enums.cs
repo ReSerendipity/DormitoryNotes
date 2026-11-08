@@ -68,15 +68,15 @@ namespace DormitoryNotes.Core
 
     /// <summary>
     /// 考试种类（A1 / F-0013-A1，GDD §3.4 考试制度）。
-    /// None = 非考试日；同日撞车按 Final > Midterm > Monthly > Weekly 优先级取大。
+    /// 8 天压缩学期只排周测（day 6）与期末（day 8）；MonthlyExam/Midterm 仅供旧存档历史解析。
     /// </summary>
     public enum ExamKind
     {
         None,
-        WeeklyTest,   // 周测：每周六（第 FirstWeeklyTestWeek 周起），小压力源，计入平时分
-        MonthlyExam,  // 月考：游戏历每月最后一天（30 天月），中等压力
-        Midterm,      // 期中：第 MidtermWeek 周周六，压力峰值，排名公布（排名联动归 A2）
-        FinalExam,    // 期末：第 FinalWeek 周周六，学期大考
+        WeeklyTest,   // 周测：第 1 周周六（day 6），小压力源，计入平时分
+        MonthlyExam,  // 月考：长学期遗留（8 天学期内不排）
+        Midterm,      // 期中：长学期遗留（8 天学期内不排）
+        FinalExam,    // 期末：学期最后一天（day 8 17:30），学期大考
     }
 
     /// <summary>

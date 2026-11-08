@@ -124,12 +124,15 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
-        public void FinalWeekDayRange_SixteenthWeek()
+        public void FinalWeekDayRange_CompressedToLastThreeDays()
         {
+            // 8 天学期："期末周"按 7 天 × 8/18 ≈ 3 天同比缩到第 6~8 天
             EndingRules.FinalWeekDayRange(out int first, out int last);
-            Assert.Equal((GameConstants.FinalWeek - 1) * 7 + 1, first);
-            Assert.Equal(first + 6, last);
-            Assert.Equal(7, last - first + 1);
+            Assert.Equal(GameConstants.SemesterDays - GameConstants.FinalWeekDays + 1, first);
+            Assert.Equal(GameConstants.SemesterDays, last);
+            Assert.Equal(GameConstants.FinalWeekDays, last - first + 1);
+            Assert.Equal(6, first);
+            Assert.Equal(8, last);
         }
     }
 }

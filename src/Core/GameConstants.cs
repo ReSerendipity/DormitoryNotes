@@ -10,9 +10,16 @@ namespace DormitoryNotes.Core
         public const float MaxStamina = 100f;
         public const float MaxSanity = 100f;
 
-        // 学期
-        public const int SemesterWeeks = 18;
+        // 学期（试玩压缩：18 周长学期 → 8 个游戏日）。
+        // 8 天 = 第 1 周（day 1~7）+ 第 2 周周一（day 8）；期末大考固定在学期最后一天 17:30。
+        // 8 天内学业分只会被动涨到 57.4（day 8 午课结束再 +0.2）→ 期末得分 57、排名约 24/41，
+        // 故 E2 的"成绩后 30%"与 E4 的"前 30% + 社交 60"在压缩学期内不可达（详见结局可达性报告）；
+        // 不为维持旧结局去改学业分涨幅（时段驱动、无位置门控的 1.0/天口径保持原样）。
+        public const int SemesterDays = 8;
         public const int DaysPerWeek = 7;
+        /// <summary>压缩后的"期末周"长度：按 18 周→8 天同比缩（7 天 × 8/18 ≈ 3 天），
+        /// 取学期最后 3 天（第 6~8 天），让 E2 的期末周翻墙账本仍有窗口。</summary>
+        public const int FinalWeekDays = 3;
 
         // 周结构（F-0005）：周日为半休日（上午照常上课、下午自由），校园人流量显著低于工作日
         public const float SundayAttendanceFactor = 0.5f;
@@ -168,7 +175,7 @@ namespace DormitoryNotes.Core
         // ── F-0013-C2 生活费（GDD §3.6-C 按月发 / §2.5 周日补给日 / §10.909 数值锁定口径）──
         // 2026-10-08 拍板：月 600 元，早 2 / 午 6 / 晚 5（日均≈13，月餐费≈390，结余≈210 留补给）。
         public const int MoneyAllowancePerMonth = 600;              // 月发基准额（每月第一天发）
-        public const int DaysPerMonth = 30;                         // 游戏历一个月的天数（学期 126 天 ≈ 4 个月+）
+        public const int DaysPerMonth = 30;                         // 游戏历一个月的天数（8 天试玩学期只在第 1 天发一次月钱）
         public const int MealPriceBreakfast = 2;                    // 早餐单价（元）
         public const int MealPriceLunch = 6;                        // 午餐单价（元）
         public const int MealPriceDinner = 5;                        // 晚餐单价（元）
@@ -180,9 +187,11 @@ namespace DormitoryNotes.Core
         public const float GradeScoreMax = 100f;                    // 封顶（考试定档 90+=优秀）
         public const float GradeGainPerClassPeriod = 0.2f;          // 每完整上课时段（早课/午课）+0.2
         public const float GradeGainPerSelfStudyHalfHour = 0.1f;    // 晚自习每完整 30 分钟 +0.1（每晚 6 个 = +0.6）
-        public const int FirstWeeklyTestWeek = 3;                   // 周测起始周（§2.5"周 3 第一次周测排名公开"）
-        public const int MidtermWeek = 8;                           // 期中周（GDD §3.4 压力峰值，排名公布）
-        public const int FinalWeek = 16;                            // 期末周（§3.4 第 16-17 周，17 留缓冲）
+        // 压缩试玩口径：第 1 周周六（day 6，07:30 起算）唯一一次周测；期中/月考在 8 天内排不下，
+        // 只保留学期最后一天（day 8）的期末大考——见 ExamRules 顶部日程说明。
+        public const int FirstWeeklyTestWeek = 1;                   // 周测起始周（长学期原为第 3 周）
+        public const int FinalExamDay = SemesterDays;               // 期末大考日 = 学期最后一天（day 8）
+        public const int FinalExamRevealMinute = 1050;              // 17:30 = 午课→自由活动，出分并开结局面板
 
         // ── F-0013-A2 排名公布与社交/压抑联动（GDD §3.4"排名波动直接影响社交与压抑值" / §4.3.2 学业高压节点 +3~5）──
         // 2026-10-08 拍板：班级 40 人同刻公布；大考揭晓 +4 / 排名倒退再 +3 / 周测不压；室友反应信任档位 +2/+1/-1/-3。

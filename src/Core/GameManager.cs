@@ -111,26 +111,44 @@ namespace DormitoryNotes.Core
                 ChangeState(GameState.Playing);
         }
 
-        public void AdvanceDay()
+        /// <summary>
+        /// 跨天推进。学期最后一天（day 8）后不再递增并返回 false——
+        /// 防止日程越界（不会出现第 9 天/第 3 周，也不会把学期外的考试/任务排出来）。
+        /// 正常流程下 day 8 17:30 期末结算后结局面板会切 Cutscene 锁住时钟，此处仅为兜底。
+        /// </summary>
+        public bool AdvanceDay()
         {
+            if (CurrentDay >= GameConstants.SemesterDays)
+                return false;
+
             CurrentDay++;
-            int dayOfWeek = (CurrentDay - 1) % GameConstants.DaysPerWeek;
-            CurrentWeekday = (Weekday)dayOfWeek;
-            CurrentWeek = ((CurrentDay - 1) / GameConstants.DaysPerWeek) + 1;
+            RefreshCalendar();
+            return true;
+        }
+
+        /// <summary>读档用天数钳制：旧档（第 9 天以后）钳到学期最后一天，不静默越界。</summary>
+        public static int ClampDayToSemester(int day)
+        {
+            if (day < 1)
+                return 1;
+            return day > GameConstants.SemesterDays ? GameConstants.SemesterDays : day;
         }
 
         /// <summary>
         /// 读档用：按存档天数还原日/星期/周次。
         /// 刻意不发 DayChangedEvent——那会被 PressureManager 当成新的一天而再涨一次压抑值。
+        /// 天数钳 1..SemesterDays：旧长学期档（day &gt; 8）由 SaveSystem 明确提示后落到第 8 天。
         /// </summary>
         public void RestoreProgress(int day)
         {
-            if (day < 1)
-                day = 1;
+            CurrentDay = ClampDayToSemester(day);
+            RefreshCalendar();
+        }
 
-            CurrentDay = day;
-            CurrentWeekday = (Weekday)((day - 1) % GameConstants.DaysPerWeek);
-            CurrentWeek = ((day - 1) / GameConstants.DaysPerWeek) + 1;
+        private void RefreshCalendar()
+        {
+            CurrentWeekday = (Weekday)((CurrentDay - 1) % GameConstants.DaysPerWeek);
+            CurrentWeek = ((CurrentDay - 1) / GameConstants.DaysPerWeek) + 1;
         }
 
         public override void _ExitTree()

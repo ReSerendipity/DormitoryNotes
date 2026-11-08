@@ -10,36 +10,32 @@ namespace DormitoryNotesGodot.Tests
     public class ExamRulesTests
     {
         [Fact]
-        public void GetExamFor_WeeklyTest_FromWeek3EverySaturday()
+        public void GetExamFor_WeeklyTest_OnFirstSaturdayOfCompressedSemester()
         {
-            // 第 3 周起每周六：day 20（第 3 周）、day 27（第 4 周）
-            Assert.Equal(ExamKind.WeeklyTest, ExamRules.GetExamFor(20));
-            Assert.Equal(ExamKind.WeeklyTest, ExamRules.GetExamFor(27));
-            // 第 2 周周六（day 13）尚无周测
-            Assert.Equal(ExamKind.None, ExamRules.GetExamFor(13));
+            // 8 天压缩学期：第 1 周周六 = day 6 是唯一周测日
+            Assert.Equal(ExamKind.WeeklyTest, ExamRules.GetExamFor(6));
+            Assert.Equal(ExamKind.None, ExamRules.GetExamFor(5));
         }
 
         [Fact]
-        public void GetExamFor_Monthly_OnMonthEnd()
+        public void GetExamFor_FinalExam_OnLastDay()
         {
-            // 30 天月对齐：每月最后一天
-            Assert.Equal(ExamKind.MonthlyExam, ExamRules.GetExamFor(30));
-            Assert.Equal(ExamKind.MonthlyExam, ExamRules.GetExamFor(60));
+            // 期末 = 学期最后一天 day 8（周一，17:30 结算）
+            Assert.Equal(ExamKind.FinalExam, ExamRules.GetExamFor(GameConstants.FinalExamDay));
+            Assert.Equal(ExamKind.FinalExam, ExamRules.GetExamFor(8));
         }
 
-        [Fact]
-        public void GetExamFor_Priority_MonthlyBeatsWeekly_WhenMonthEndIsSaturday()
+        [Theory]
+        [InlineData(9)]
+        [InlineData(13)]
+        [InlineData(20)]
+        [InlineData(30)]
+        [InlineData(55)]
+        [InlineData(111)]
+        public void GetExamFor_OutsideCompressedSemester_None(int day)
         {
-            // day 90 既是周六又是月末 → 月考优先于周测
-            Assert.Equal(ExamKind.MonthlyExam, ExamRules.GetExamFor(90));
-        }
-
-        [Fact]
-        public void GetExamFor_MidtermAndFinal_OnTheirWeekSaturdays()
-        {
-            // 期中第 8 周周六 = day 55；期末第 16 周周六 = day 111
-            Assert.Equal(ExamKind.Midterm, ExamRules.GetExamFor(55));
-            Assert.Equal(ExamKind.FinalExam, ExamRules.GetExamFor(111));
+            // 学期外一律不排考：旧长学期的月考/期中/期末日号不再产生日程越界
+            Assert.Equal(ExamKind.None, ExamRules.GetExamFor(day));
         }
 
         [Fact]

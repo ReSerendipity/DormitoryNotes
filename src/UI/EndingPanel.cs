@@ -135,7 +135,7 @@ namespace DormitoryNotes.UI
 
             // ACCOUNTS-01：两本运行期账本——社交（P2 场景接线·块 4 起接
             // SocialEventDirector.TriggeredCount，Director 缺席走源仓 null 回退取 0）；
-            // 翻墙取期末周（第 FinalWeek 周）日账。
+            // 翻墙取压缩学期期末周（最后 3 天，day 6~8）日账。
             int socialEventCount = NPC.SocialEventDirector.Instance != null
                 ? NPC.SocialEventDirector.Instance.TriggeredCount
                 : 0;
