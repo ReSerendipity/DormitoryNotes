@@ -120,6 +120,7 @@ namespace DormitoryNotes.Quest
             EventBus.Subscribe<FakeQuestRequestedEvent>(OnFakeQuestRequested);
             EventBus.Subscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
             EventBus.Subscribe<GameStateChangedEvent>(OnGameStateChanged);
+            EventBus.Subscribe<GameLoadedEvent>(OnGameLoaded);
         }
 
         public override void _ExitTree()
@@ -129,6 +130,39 @@ namespace DormitoryNotes.Quest
             EventBus.Unsubscribe<FakeQuestRequestedEvent>(OnFakeQuestRequested);
             EventBus.Unsubscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
             EventBus.Unsubscribe<GameStateChangedEvent>(OnGameStateChanged);
+            EventBus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
+        }
+
+        /// <summary>
+        /// 读档后按当前时段重算任务槽并重播（试玩缺陷 6）。
+        /// 判定：源仓也只把跑腿写进 SaveData（ActiveQuests/CompletedQuests），日程任务本就由
+        /// 时段推导、不入档——这是同构设计，不新增任务存档字段。真正的问题是读档不刷新面板：
+        /// 若读档前的时段未变，TimePeriodChanged 不会触发，面板会残留「XX 已完成」提示或
+        /// 读档前的旧目标。此处只做面板/文案层的重算重播，空时段则清面板。
+        /// </summary>
+        private void OnGameLoaded(GameLoadedEvent e)
+        {
+            _fake = null; // 臆想任务不入档，读档后不得残留
+
+            TimeManager? clock = GameManager.Instance?.Time;
+            if (clock == null)
+            {
+                PublishDisplayed();
+                return;
+            }
+
+            // 跑腿由 ErrandManager 走 ApplySave→ErrandChangedEvent 还原（在 GameLoadedEvent 之前），
+            // 已占槽时不抢显示，只重播它自己。
+            if (_errand != null)
+            {
+                PublishDisplayed();
+                return;
+            }
+
+            _active = null;
+            StartQuestForPeriod(clock.CurrentPeriod);
+            if (_active == null)
+                EventBus.Publish(new QuestClearedEvent(completed: false));
         }
 
         /// <summary>
