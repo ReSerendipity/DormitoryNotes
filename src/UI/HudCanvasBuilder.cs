@@ -89,9 +89,14 @@ namespace DormitoryNotes.UI
             hud.StatsBar = statsBar;
 
             // ── 任务弹窗（QuestPanel 380×78，左上、顶缘下 130px；底黑 62%）──
-            var questRoot = new Control { Name = "QuestPanel" };
+            // 源仓 QuestPanel 脚本挂在带 Image 背景 + CanvasGroup 的面板根对象上，淡入淡出即整块
+            // 面板（含底框与文字）。此处同构：QuestPanel 就是根，背景/标题/描述都是它的子节点；
+            // 早期版本另建无子节点的 QuestPanelNode 只调它自己的 modulate，背景与文字是兄弟节点，
+            // 淡出实际不生效——面板既清不掉、开局也会留一块空的黑色底框（试玩缺陷 2/3）。
+            var questRoot = new QuestPanel { Name = "QuestPanel" };
             HudTheme.PlaceTopLeft(questRoot, 15f, 130f, 380f, 78f);
             questRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            questRoot.Size = new Vector2(380f, 78f);
             hud.AddChild(questRoot);
 
             var questBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.62f));
@@ -109,11 +114,8 @@ namespace DormitoryNotes.UI
             questDesc.Size = new Vector2(356f, 38f);
             questRoot.AddChild(questDesc);
 
-            var questPanel = new QuestPanel { Name = "QuestPanelNode" };
-            questRoot.AddChild(questPanel);
-            questPanel.Size = new Vector2(380f, 78f);
-            questPanel.Bind(questTitle, questDesc);
-            hud.QuestPanel = questPanel;
+            questRoot.Bind(questTitle, questDesc);
+            hud.QuestPanel = questRoot;
 
             // ── 交互提示（屏中下 60px，320×28，15pt 居中）──
             var promptRoot = new Control { Name = "InteractionPrompt" };

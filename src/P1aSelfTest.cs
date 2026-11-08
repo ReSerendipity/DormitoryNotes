@@ -981,6 +981,22 @@ public partial class P1aSelfTest : Node
         await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
     }
 
+    /// <summary>
+    /// 有效透明度：沿父链累乘 Modulate.A（等价源仓 CanvasGroup 的层级继承）。
+    /// 面板类断言必须落在「文案/底框所在层」，只查驱动节点自身的 Modulate 会空转。
+    /// </summary>
+    private static float EffectiveAlpha(CanvasItem item)
+    {
+        float alpha = 1f;
+        Node? node = item;
+        while (node is CanvasItem canvas)
+        {
+            alpha *= canvas.Modulate.A;
+            node = canvas.GetParent();
+        }
+        return alpha;
+    }
+
     /// <summary>水平速度（蹲/跑断言用；Unity velocity.sqrMagnitude 口径的垂直分量剔除）。</summary>
     private static float P1bHorizontalSpeed(PlayerController player) =>
         new Vector2(player.Velocity.X, player.Velocity.Z).Length();
@@ -2305,7 +2321,14 @@ public partial class P1aSelfTest : Node
             "P1e 任务弹窗 0.3s 淡入完成+标题描述");
         EventBus.Publish(new QuestClearedEvent(false));
         await WaitP1b(0.4f);
-        Check(hud.QuestPanel!.Modulate.A < 0.05f, "P1e 任务清除淡出");
+        // 时段切换（如 AfternoonClass→FreeTime 无任务）走的就是这条 QuestClearedEvent：
+        // 断言必须落在文案/底框所在层的有效透明度上，否则旧结构里「只淡出空驱动节点、
+        // 兄弟 Label/背景仍可见」会假通过（试玩缺陷 2）。
+        Check(EffectiveAlpha(hud.QuestPanel!) < 0.05f
+              && EffectiveAlpha(hud.GetNode<ColorRect>("QuestPanel/Background")) < 0.05f
+              && EffectiveAlpha(hud.GetNode<Label>("QuestPanel/QuestTitle")) < 0.05f
+              && EffectiveAlpha(hud.GetNode<Label>("QuestPanel/QuestDesc")) < 0.05f,
+            "P1e 任务清除：底框+标题+描述整块不可见（无任务时段不残留上一段文案）");
 
         // —— DistanceIndicator：范围内显示/失真倍率/清除隐藏 ——
         // 显隐作用对象是源仓 CanvasGroup 的等价物——文本所在根（DistanceIndicator 容器），
