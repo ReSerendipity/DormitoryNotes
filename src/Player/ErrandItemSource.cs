@@ -34,7 +34,7 @@ namespace DormitoryNotes.Player
 
         /// <summary>
         /// 时段结束后的营业尾巴（游戏分钟，0 = 严格按时段）。
-        /// 与 CanteenWindow.MealTailMinutes 同口径（试玩节奏口径变更）：早餐取物窗
+        /// 与 GameConstants.MealTailMinutes 同口径（单源常量，试玩节奏口径变更）：早餐取物窗
         /// 07:30–07:49 仍可取，07:50 起关窗并给关闭文案。
         /// </summary>
         private int _tailMinutes;

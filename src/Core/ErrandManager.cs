@@ -186,7 +186,7 @@ namespace DormitoryNotes.Core
             if (run.Def == null || IsWrongRequester(run.Def, npcId))
                 return false;
 
-            return !ErrandRules.IsExpired(run.Def, run.AcceptedDay, _currentDay, _currentPeriod);
+            return !IsRunExpired(run.Def, run.AcceptedDay);
         }
 
         /// <summary>已接且手上物品齐了吗（面板/调试用，不是交付入口）。</summary>
@@ -243,7 +243,7 @@ namespace DormitoryNotes.Core
                 return false;
             }
 
-            if (ErrandRules.IsExpired(def, run.AcceptedDay, _currentDay, _currentPeriod))
+            if (IsRunExpired(def, run.AcceptedDay))
             {
                 DropExpired(run);
                 RefreshDisplay();
@@ -294,6 +294,19 @@ namespace DormitoryNotes.Core
         // 时段与过期
         // ──────────────────────────────────────────────
 
+        /// <summary>
+        /// 过期复检统一入口：读实时时钟（时段切换事件不携带分钟数，缓存只在接单/读档时更新，
+        /// 不足以判定早餐跑腿的尾巴）。早餐截止与取物窗同口径（+MealTailMinutes 尾巴），
+        /// 其余跑腿严格按时段判；时钟缺席（最小测试夹具）退化为按时段判。
+        /// </summary>
+        private bool IsRunExpired(ErrandDef def, int acceptedDay)
+        {
+            TimeManager? clock = GameManager.Instance?.Time;
+            return ErrandRules.IsExpired(def, acceptedDay, _currentDay,
+                clock != null ? clock.CurrentPeriod : _currentPeriod,
+                clock != null ? clock.CurrentTime : -1);
+        }
+
         private void OnPeriodChanged(TimePeriodChangedEvent e)
         {
             _currentPeriod = e.NewPeriod;
@@ -328,7 +341,7 @@ namespace DormitoryNotes.Core
             foreach (Runtime run in _accepted.Values)
             {
                 if (run.Def != null &&
-                    ErrandRules.IsExpired(run.Def, run.AcceptedDay, _currentDay, _currentPeriod))
+                    IsRunExpired(run.Def, run.AcceptedDay))
                     _scratch.Add(run);
             }
 
@@ -500,7 +513,7 @@ namespace DormitoryNotes.Core
 
                         // 过期档不复活：读档后第一件事就是把它摘掉，
                         // 否则玩家会看见一个永远交不掉的任务
-                        if (ErrandRules.IsExpired(def, saved.AcceptedDay, _currentDay, _currentPeriod))
+                        if (IsRunExpired(def, saved.AcceptedDay))
                             continue;
 
                         if (_accepted.ContainsKey(def.Id!))

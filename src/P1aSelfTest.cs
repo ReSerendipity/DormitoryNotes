@@ -72,6 +72,7 @@ public partial class P1aSelfTest : Node
         await TestP2ErrandWiring();
         await TestP2SocialWiring();
         await TestP2ItemSources();
+        await TestP2ErrandBreakfastTail();
         await TestScenePropsPhoneBooth();
         await TestScenePropsRecreationSpots();
         await TestScenePropsCanteenWindow();
@@ -4132,6 +4133,104 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null && Core.ErrandManager.Instance == null
               && Player.InventorySystem.Instance == null && Core.ItemCarrier.Current == null,
             "P2 取物点段清理后各 Instance 置空/ItemCarrier 摘除");
+    }
+
+    /// <summary>
+    /// 早餐跑腿截止与取物窗同口径（试玩节奏口径变更）：截止时段结束后 <c>MealTailMinutes</c>
+    /// 游戏分钟内（07:30–07:49）取到的早餐仍可结算；07:50 取物窗关闭即作废（07:51 拒绝结算）。
+    /// 正向链走场景取物点 + 真 ErrandManager.TryDeliver（不是只看标志位）；
+    /// 只放宽早餐跑腿，其它跑腿截止时段不动（由 ErrandRulesTests 的按时段严格判覆盖）。
+    /// </summary>
+    private async Task TestP2ErrandBreakfastTail()
+    {
+        var source = GetNodeOrNull<Player.ErrandItemSource>(
+            "../Campus/ErrandSources/ErrandSource_CanteenWindow");
+        Core.Data.ContentLibrary? library = GetParent<CampusSpike>()?.Library;
+        Check(source != null && library != null, "尾巴段前置：场景库与早餐取物窗在位");
+        if (source == null || library == null)
+            return;
+
+        EventBus.ClearAll();
+        _p2wNotices.Clear();
+        EventBus.Subscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+
+        var game = new GameManager { Name = "P2wGameManager" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "P2wClock" };
+        AddChild(clock);
+        var inventory = new Player.InventorySystem { Name = "P2wInventory" };
+        AddChild(inventory);
+        inventory.BindCatalog(library.ItemCatalog);
+        var board = new Core.ErrandManager { Name = "P2wErrand" };
+        board.BindCatalog(library.ErrandCatalog);
+        AddChild(board);
+        game.StartNewGame();
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 0, "尾巴段起点：手上无早餐");
+
+        // —— 场景 1：07:35 尾巴内取物后仍可结算（开放整链，非只查标志位）——
+        Check(board.Accept("errand_breakfast", "roommate_a"), "尾巴段 07:35 前接单成功（Dawn 窗口）");
+        clock.RestoreTime(455); // 07:35（早课时段，尾巴内）
+        source.Interact(this);
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 1
+              && inventory.Slots[0].Item!.DisplayName == "一份早餐",
+            "尾巴段 07:35 场景取物窗仍给货（与打饭窗口同源尾巴）");
+        Check(board.IsAwaitingDelivery("errand_breakfast", "roommate_a"),
+            "尾巴段 07:35 跑腿未作废（交付口仍可见）");
+        Check(board.TryDeliver("errand_breakfast", "roommate_a")
+              && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
+            "尾巴段 07:35 取到的早餐真的结算成功（TryDeliver 返回 true 并结单）");
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 0
+              && _p2wNotices[^1].Message == "跑腿办妥：帮周远带早餐 信任 +10 理智 +3",
+            "尾巴段 07:35 结算真扣物（早餐离手）且走原结算文案");
+
+        // —— 场景 2：07:49 取物 + 结算正向链真的走通 ——
+        clock.AdvanceOneDay();   // 跨天：可重复跑腿完成态清零
+        clock.RestoreTime(330);  // 次日 05:30 Dawn
+        Check(board.Accept("errand_breakfast", "roommate_a"), "尾巴段 次日 07:49 前重新接单成功");
+        clock.RestoreTime(469);  // 07:49（尾巴末刻）
+        source.Interact(this);
+        Check(Core.ItemCarrier.Count("canteen_breakfast") == 1,
+            "尾巴段 07:49 场景取物窗仍给货（尾巴末刻）");
+        Check(board.IsAwaitingDelivery("errand_breakfast", "roommate_a"),
+            "尾巴段 07:49 跑腿未作废");
+        Check(board.TryDeliver("errand_breakfast", "roommate_a")
+              && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast")
+              && Core.ItemCarrier.Count("canteen_breakfast") == 0,
+            "尾巴段 07:49 取物 + 结算正向链走通（真取物→真交付→真扣物→结单）");
+        Check(_p2wNotices[^1].Message == "跑腿办妥：帮周远带早餐 信任 +10 理智 +3",
+            "尾巴段 07:49 结算沿用原文案（信任/理智数值不变）");
+
+        // —— 场景 3：07:51 起作废且不能结算（沿用现有作废文案）——
+        clock.AdvanceOneDay();
+        clock.RestoreTime(330);
+        Check(board.Accept("errand_breakfast", "roommate_a"), "尾巴段 第三日 07:51 前重新接单成功");
+        clock.RestoreTime(450); // 07:30 换段：尾巴内不作废
+        Check(board.ActiveCount == 1
+              && board.IsAwaitingDelivery("errand_breakfast", "roommate_a"),
+            "尾巴段 07:30 换段后跑腿仍在（尾巴口径对跑腿生效）");
+        clock.RestoreTime(471); // 07:51（尾巴外）
+        Check(!board.IsAwaitingDelivery("errand_breakfast", "roommate_a"),
+            "尾巴段 07:51 跑腿作废（交付口不再可见）");
+        int noticesBeforeExpire = _p2wNotices.Count;
+        Check(!board.TryDeliver("errand_breakfast", "roommate_a")
+              && board.ActiveCount == 0,
+            "尾巴段 07:51 过期跑腿不能结算（TryDeliver 拒绝并摘单）");
+        Check(_p2wNotices.Count == noticesBeforeExpire + 1
+              && _p2wNotices[^1].Message == "食堂窗口把餐盘摞起来了，周远的早餐没等到——这趟作废。",
+            "尾巴段 07:51 沿用现有作废文案（ExpireNotice 逐字）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<Core.Events.NoticeEvent>(HandleP2wNotices);
+        EventBus.ClearAll();
+        board.QueueFree();
+        inventory.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        _p2wNotices.Clear();
+        await WaitP1b(0.1f);
+        Check(GameManager.Instance == null && Core.ErrandManager.Instance == null
+              && Player.InventorySystem.Instance == null && Core.ItemCarrier.Current == null,
+            "尾巴段清理后各 Instance 置空/ItemCarrier 摘除");
     }
 
     /// <summary>

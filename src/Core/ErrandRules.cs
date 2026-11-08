@@ -33,9 +33,15 @@ namespace DormitoryNotes.Core
         /// 已接下的跑腿在此刻是否已作废。跨天（含跨过午夜被 AdvanceToNextPeriod 推过去）一律作废：
         /// 枚举序回绕会让「今天的 LightsOut」看起来比「昨天的 Breakfast」更早，
         /// 只比大小会让过期任务在午夜后复活。
+        ///
+        /// 时段口径的唯一例外是早餐跑腿：截止 = Breakfast 的跑腿与食堂取物窗共用同一个
+        /// <see cref="GameConstants.MealTailMinutes"/> 尾巴——07:30–07:49 取到的早餐仍可交，
+        /// 07:50 尾巴结束即作废（判定与取物窗同源，不各写一个 20）。
+        /// 其它跑腿的截止时段一律不变（换段即作废）。
+        /// currentTime 为当日分钟数；负值表示没有时钟读数，退化为严格按时段判。
         /// </summary>
         public static bool IsExpired(ErrandDef def, int acceptedDay,
-            int currentDay, TimePeriod currentPeriod)
+            int currentDay, TimePeriod currentPeriod, int currentTime)
         {
             if (def == null)
                 return true;
@@ -43,7 +49,24 @@ namespace DormitoryNotes.Core
             if (currentDay != acceptedDay)
                 return true;
 
-            return (int)currentPeriod > (int)def.DeadlinePeriod;
+            if ((int)currentPeriod <= (int)def.DeadlinePeriod)
+                return false;
+
+            // 只放宽早餐跑腿；其余跑腿换段即作废，与改动前逐字等价。
+            if (def.DeadlinePeriod != TimePeriod.Breakfast || currentTime < 0)
+                return true;
+
+            Weekday weekday = (Weekday)((currentDay - 1) % GameConstants.DaysPerWeek);
+            int elapsed = TimeRules.MinutesSincePeriodStart(currentTime, weekday);
+            if (elapsed >= GameConstants.MealTailMinutes)
+                return true;
+
+            // 尾巴只在「紧邻的上一时段正是早餐」时成立（与取物窗同口径，不跨段误放）。
+            int previousMinute = currentTime - elapsed - 1;
+            if (previousMinute < 0)
+                previousMinute += GameConstants.MinutesPerDay;
+
+            return TimeRules.GetPeriod(previousMinute, weekday) != TimePeriod.Breakfast;
         }
 
         /// <summary>
