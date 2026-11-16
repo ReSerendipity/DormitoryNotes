@@ -38,6 +38,8 @@
 - 2026-11-16 二轮（验收报告 §二十）：D9 四轨文案经授权审改定稿（时间口径对齐压缩学期）；
   D22 拍板落地 `config/name="DormitoryNotes"`（窗口标题实测无 DEBUG 标记）；
   出货包重导出并实机 Play 取证 8/8（截图 `builds/windows/shot-final-*.png`，不入库）。
+- 2026-11-16：**P7 还原级升级提案立卷**（「建模简陋/剧情简陋」的解法与资产放行边界，
+  候拍板 P7-1~P7-5）：[reports/p7-restoration-proposal-2026-11-16.md](reports/p7-restoration-proposal-2026-11-16.md)。
 - 当前读数（2026-11-16 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
   `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`、
   `--audit checks=159 na=2 failures=0 groups=43/43`。
