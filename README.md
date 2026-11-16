@@ -5,7 +5,7 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前阶段：P0 spike 收口（P5 视觉批完成，2026-11-07）
+## 当前阶段：P0–P6 全队列机器侧收口（P6 打包出货 2026-11-16；30 分钟动线 Play 对照候用户）
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
@@ -32,7 +32,10 @@
   亮/坏态由 AUD-616 精确到盏（见验收报告 §十七）。
 - 2026-11-08 二轮（9 条：任务面板淡出/补发/读档重播、星期补刷、任务底板不透明度、玩家手电补挂、
   三餐营业尾巴、早餐跑腿截止放宽、学期压缩到 8 天并 day8 17:30 期末出分）已收口，清单见验收报告 §十八。
-- 当前读数（HEAD `e120c99`）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
+- 2026-11-16 P6 打包出货机器侧收口（验收报告 §十九）：`config/version="0.1.0"`（源仓 bundleVersion 直迁）、
+  图标按源仓语义走引擎默认（D21 已决不发明）、主菜单居中与源仓偏移逐值核对一致、
+  P0–P6 全队列四条基线复跑全绿；窗口标题是否改源仓 productName 候拍板（D22）。
+- 当前读数（2026-11-16 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
   `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`、
   `--audit checks=159 na=2 failures=0 groups=43/43`。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，

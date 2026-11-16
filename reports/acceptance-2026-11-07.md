@@ -759,3 +759,61 @@ NA 保持 2（AUD-501/AUD-582 已定案）；走点 `SPIKE 5/5 ≈101.4m on_floo
 2. 学期压缩涉及旧档：`day>8` 明确提示并钳到 day8，`P1a` 有旧档钳制与读档同步日历缓存的断言。
 3. 文档对齐只改读数与清单，不参与试玩、走点、审计。
 
+
+## 十九、P6 打包出货收口（2026-11-16）
+
+> P6 验收口径（迁移计划 §4）：导出预设/图标/版本号/冒烟——出货包双击可玩，主菜单居中，冒烟清单过。
+> 本轮补齐机器侧缺口并复跑四条基线；Play 对照（30 分钟动线）按收口纪律留用户。
+
+### 十九-1、版本号直迁（本轮唯一配置改动）
+
+- 源仓 `DormitoryNotes/ProjectSettings/ProjectSettings.asset:191` `bundleVersion: 0.1.0` →
+  Godot `project.godot` `[application]` `config/version="0.1.0"`（注释注明出处）。
+- `config/name="Dormitory Notes · Godot Spike"` 维持 P0 spike 自述语义不改；源仓
+  `productName=DormitoryNotes`、窗口标题是否跟随属品牌口径，登记 D22 候拍板（open-decisions）。
+- 同步修正 `project.godot` 文件头注释仓名（DormitoryNotes-Godot → DormitoryNotes，随本日仓改名）。
+
+### 十九-2、图标（源仓核对：无自定义图标，不发明）
+
+- 源仓 `ProjectSettings.asset` `m_BuildTargetIcons: []`、`m_BuildTargetPlatformIcons: []`（:341-342）——
+  Unity 出货包用引擎默认图标；`Assets/Art/Icons/` 全部是 12 件目录物品图标（非应用图标）。
+- Godot 侧同样不设 `config/icon`（仓库无 icon.svg，导出走引擎默认图标）——与源仓「引擎默认」语义等价。
+- 按「只搬语义不改设计」登记为已决定项 D21（open-decisions），不作为待办、不自行绘制。
+
+### 十九-3、P6 冒烟清单与逐项证据
+
+| # | 冒烟项 | 口径 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 导出预设 | Windows Desktop / x86_64 / .NET / `embed_pck=true` | `export_presets.cfg`（D19 入库，2026-11-08） |
+| 2 | 双击可玩 | exe+data 拷空目录启动、窗口标题无 `(DEBUG)` | D19 实测（README「导出 Windows 可执行版本」节） |
+| 3 | 主菜单五项可点 | 新开局/继续/读档/设置/退出 | D19 实测 + `shot-01-main-menu.png` |
+| 4 | 主菜单居中 | 源仓 `CreateMainMenuPanel` 中心锚直译 | `HudCanvasBuilder.cs:511-520` 五钮中心锚 y=80/12/-56/-124/-192 与源仓 `SceneSetupTool.cs:1232-1238` 偏移逐值一致；标题/副标题顶缘居中、提示底缘居中 |
+| 5 | 新开局→走动→时间推进 | 05:31→06:08 出现「早操」「操场跑道 35m」 | D19 实测；D20 路径复测 05:33→06:25 |
+| 6 | 四条基线（本轮复跑） | 全绿 | 十九-4 |
+
+### 十九-4、四条基线（2026-11-16 复跑原文，HEAD 含 version 改动）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+
+已通过! - 失败:     0，通过:   538，已跳过:     0，总计:   538，持续时间: 227 ms
+
+SPIKE_PASS built=933 waypoints=5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=1042
+
+SCENE_AUDIT_PASS checks=159 na=2 failures=0 groups=43/43 unimplemented=0
+```
+
+判据守恒：审计 159、P1a 1042、单测 538 与 §十八 读数逐字一致（`config/version` 不入任何判据口径）。
+
+### 十九-5、结论与剩余
+
+- P6 机器侧收口：导出预设/版本号/冒烟齐；图标按源仓语义定为引擎默认（D21，已决不发明）。
+- 剩余候用户：①出货包 30 分钟动线 Play 对照（收口纪律 Play 侧）；②D22 窗口标题/工程名是否改
+  源仓 `productName`；③D9 结局四轨文案措辞审改。
+- D11（SDK 8）维持未决（用户已决定不下载），不影响出货口径：D19/D20 两条分发路径均实测通过。
