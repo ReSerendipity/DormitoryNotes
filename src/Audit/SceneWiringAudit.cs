@@ -1172,15 +1172,20 @@ namespace DormitoryNotes.Audit
             // 故 Known 集合增加该区，并要求恰好 1 个——不是放宽：未识别区仍必须为 0。
             int stairwell = volumes.FindAll(
                 v => v.Kind == AreaKind.DormitoryStairwell && v.FloorIndex == 0).Count;
+            // P7 批 2 段 5（销账制）：教学楼走廊语义区 6 条（3 栋×2 层）随 AUD-501 转真
+            // 入账——Known 集合扩 TeachingBuildingCorridor（floor 0/1 各 3），未识别仍须为 0。
+            int tbCorridor = volumes.FindAll(v => v.Kind == AreaKind.TeachingBuildingCorridor).Count;
             bool Known(World.AreaVolume v) =>
                 (v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.DormitoryRoom && v.FloorIndex == 1)
                 || (v.Kind == AreaKind.DormitoryShared && v.FloorIndex == 1)
                 || (v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1)
-                || (v.Kind == AreaKind.DormitoryStairwell && v.FloorIndex == 0);
+                || (v.Kind == AreaKind.DormitoryStairwell && v.FloorIndex == 0)
+                || v.Kind == AreaKind.TeachingBuildingCorridor;
             int unexpected = volumes.FindAll(v => !Known(v)).Count;
-            Check(hall == 1 && teaching == 1 && corridor == 1 && stairwell == 1 && unexpected == 0, "AUD-441",
+            Check(hall == 1 && teaching == 1 && corridor == 1 && stairwell == 1
+                  && tbCorridor == 6 && unexpected == 0, "AUD-441",
                 $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 走廊1 + 2F 寝室/水房 + 1F 楼梯前室1（总={volumes.Count}，未识别={unexpected}）");
             Check(FindNodeByName(_spike, "DormitoryDoor") != null, "AUD-442", "宿舍门锚点存在");
             Check(CountByType<AreaRegistry>(_spike) == 1, "AUD-443", "AreaRegistry 恰好 1 个");
@@ -1279,19 +1284,72 @@ namespace DormitoryNotes.Audit
 
         private void AuditIndoorGuardClearance()
         {
-            // 口径校正（阶段 5，纯文案）：源仓 SceneWiringAudit.cs L1515-1549 的
-            // AuditIndoorGuardClearance 判的是**室内门卫巡逻路径净空**——每名
-            // SecurityGuardNPC.IsIndoorGuard 的每个 waypoint 必须落在某条
-            // TeachingBuildingCorridor 语义体积的 XZ 足迹内（走廊宽 2.4m，容胶囊直径 1.0m；
-            // 只判 XZ，waypoint 贴楼板面竖向必在体积内），并要求室内门卫恰好 6 名
-            //（三栋教学楼 ×2 层）。此前写的「室内查寝追逐净空」是描述偏差，不是源仓语义。
-            // spike 只有 1 栋教学楼（1F 门厅，无走廊/2F 体积），也没有
-            // TeachingBuildingCorridor 语义体积，室内门卫为 0 名；源仓要求 6 名来自
-            // 三栋教学楼 ×2 层。D17 已决定不扩建，故永久 NA，不搬空门卫凑数。
-            Na("AUD-501", "室内门卫巡逻净空",
-                "源仓要求 6 名室内门卫（3 栋教学楼×2 层），每人 waypoint 必须落在 " +
-                "TeachingBuildingCorridor 体积 XZ 内；spike 仅 1 栋教学楼、无走廊体积、0 名室内门卫。" +
-                "D17 已决定不扩建（建两栋楼只为一条 NA 不值当），本项永久 NA，不再作为待办");
+            // P7-2 撤销 D17、批 2 段 5 转真（2026-11-17）：源仓 SceneWiringAudit.cs
+            // L1515-1549 口径恢复——每名 SecurityGuardNPC.IsIndoorGuard 的每个 waypoint
+            // 必须落在某条 TeachingBuildingCorridor 语义体积的 XZ 足迹内（走廊宽 2.4m，
+            // 容胶囊直径 1.0m；只判 XZ，waypoint 贴楼板面竖向必在体积内），室内门卫
+            // 恰好 6 名（三栋教学楼×2 层）。NA 文案随之销账（D17 撤销记录见验收报告
+            // §二十二）；1F 门卫在门厅可达区可见、2F 门卫在实心壳内（spike 楼体口径注记）。
+            var corridors = new List<BoxShape3D>();
+            var corridorPos = new List<Vector3>();
+            CollectCorridors(_spike, corridors, corridorPos);
+            Check(corridors.Count == 6, "AUD-501a",
+                $"教学楼走廊语义体积 6 条（3 栋×2 层，实={corridors.Count}）");
+
+            var guards = new List<NPC.SecurityGuardNPC>();
+            CollectIndoorGuards(_spike, guards);
+            Check(guards.Count == 6, "AUD-501b",
+                $"室内门卫恰好 6 名（3 栋×2 层，实={guards.Count}）");
+
+            bool allIn = guards.Count == 6;
+            foreach (NPC.SecurityGuardNPC guard in guards)
+            {
+                foreach (Vector3 wp in guard.Path)
+                {
+                    bool inAny = false;
+                    for (int i = 0; i < corridors.Count; i++)
+                    {
+                        Vector3 half = corridors[i].Size / 2f;
+                        Vector3 c = corridorPos[i];
+                        if (Mathf.Abs(wp.X - c.X) <= half.X && Mathf.Abs(wp.Z - c.Z) <= half.Z)
+                        {
+                            inAny = true;
+                            break;
+                        }
+                    }
+                    if (!inAny)
+                        allIn = false;
+                }
+            }
+            Check(allIn, "AUD-501",
+                "室内门卫巡逻净空：6 名门卫全部 waypoint 落走廊语义体积 XZ 足迹内（判据转真）");
+        }
+
+        private static void CollectCorridors(Node root, List<BoxShape3D> shapes,
+            List<Vector3> positions)
+        {
+            if (root is Area3D area && area.Name.ToString().StartsWith("Area_TB")
+                && area.Name.ToString().Contains("Corridor"))
+            {
+                foreach (Node child in area.GetChildren())
+                {
+                    if (child is CollisionShape3D cs && cs.Shape is BoxShape3D box)
+                    {
+                        shapes.Add(box);
+                        positions.Add(area.Position);
+                    }
+                }
+            }
+            foreach (Node child in root.GetChildren())
+                CollectCorridors(child, shapes, positions);
+        }
+
+        private static void CollectIndoorGuards(Node root, List<NPC.SecurityGuardNPC> found)
+        {
+            if (root is NPC.SecurityGuardNPC g && g.IsIndoorGuard)
+                found.Add(g);
+            foreach (Node child in root.GetChildren())
+                CollectIndoorGuards(child, found);
         }
 
         private void AuditAudio()
