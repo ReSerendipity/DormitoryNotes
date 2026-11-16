@@ -43,7 +43,7 @@ namespace DormitoryNotes.Audit
             _spike = GetParent<CampusSpike>();
             RunAll();
             GD.Print($"SCENE_AUDIT_PASS checks={_pass} na={_na} failures={_fail} " +
-                     $"groups={_groups}/47 unimplemented={47 - _groups}");
+                     $"groups={_groups}/48 unimplemented={48 - _groups}");
             GetTree().Quit(_fail > 0 ? 1 : 0);
         }
 
@@ -101,7 +101,8 @@ namespace DormitoryNotes.Audit
             AuditPlayground();
             AuditParkingLot();
             AuditLibrary();
-            _groups = 47;
+            AuditPerimeterWalls();
+            _groups = 48;
         }
 
         // ──────────────────────────────────────────────
@@ -1875,6 +1876,27 @@ namespace DormitoryNotes.Audit
             var sign = FindNodeByName(_spike, "LibrarySign") as Label3D;
             Check(sign != null && sign.Text == "图书馆", "AUD-619d",
                 "「图书馆」招牌在树且文案逐字");
+        }
+
+        /// <summary>P7 批 2 段 4a：围墙组——四边墙段碰撞体/缺口封堵/墙柱/校名。</summary>
+        private void AuditPerimeterWalls()
+        {
+            Check(CountByPrefix(_spike, "WallCollider_") == 9, "AUD-620",
+                $"围墙碰撞段 9（南 3 + 北 2 + 西 2 + 东 2，门洞/缺口让位，"
+                + $"实={CountByPrefix(_spike, "WallCollider_")}）");
+            Check(CountByPrefix(_spike, "WallBreach_") == 4, "AUD-620b",
+                $"翻墙缺口封堵 4 处（南/北/西/东各一，实={CountByPrefix(_spike, "WallBreach_")}）");
+            Check(CountByPrefix(_spike, "Pillar_S_") == 16
+                  && CountByPrefix(_spike, "Pillar_N_") == 16
+                  && CountByPrefix(_spike, "Pillar_W_") == 17
+                  && CountByPrefix(_spike, "Pillar_E_") == 17, "AUD-620c",
+                $"围墙柱 66（10m 间距，实={CountByPrefix(_spike, "Pillar_S_")}"
+                + $"/{CountByPrefix(_spike, "Pillar_N_")}"
+                + $"/{CountByPrefix(_spike, "Pillar_W_")}"
+                + $"/{CountByPrefix(_spike, "Pillar_E_")}）");
+            var sign = FindNodeByName(_spike, "SchoolSign") as Label3D;
+            Check(sign != null && sign.Text == "实验中学", "AUD-620d",
+                "围墙校门校名「实验中学」在树（Label3D 面朝门外）");
         }
 
         private void AuditFogParticles()
