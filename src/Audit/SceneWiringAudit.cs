@@ -1897,6 +1897,12 @@ namespace DormitoryNotes.Audit
             var sign = FindNodeByName(_spike, "SchoolSign") as Label3D;
             Check(sign != null && sign.Text == "实验中学", "AUD-620d",
                 "围墙校门校名「实验中学」在树（Label3D 面朝门外）");
+            // 段 4b：翻墙交互点 8 个（4 缺口 × 内外双侧）+ 对侧落点 8 个
+            int breachPoints = CountByType<World.WallBreachPoint>(_spike);
+            Check(breachPoints == 8, "AUD-620e",
+                $"翻墙交互点 8（4 缺口×内/外双侧 WallBreachPoint，实={breachPoints}）");
+            Check(CountByPrefix(_spike, "Landing_") == 8, "AUD-620f",
+                $"翻墙落点标记 8（实={CountByPrefix(_spike, "Landing_")}）");
         }
 
         private void AuditFogParticles()
