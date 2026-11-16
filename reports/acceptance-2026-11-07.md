@@ -817,3 +817,67 @@ SCENE_AUDIT_PASS checks=159 na=2 failures=0 groups=43/43 unimplemented=0
 - 剩余候用户：①出货包 30 分钟动线 Play 对照（收口纪律 Play 侧）；②D22 窗口标题/工程名是否改
   源仓 `productName`；③D9 结局四轨文案措辞审改。
 - D11（SDK 8）维持未决（用户已决定不下载），不影响出货口径：D19/D20 两条分发路径均实测通过。
+
+## 二十、D9 文案定稿 + D22 改名 + 出货包实机 Play（2026-11-16，用户拍板「同意，逐个执行」）
+
+### 二十-1、D9 四轨文案定稿（用户授权审改）
+
+- 改动四处时间口径（代码 `src/Core/EndingContent.cs` 与草案文档逐字同步）：
+  E1「学期最后几周」→「学期收尾的那几天」、E2「最后一个星期」→「期末那一周」（与 `EndingRules`
+  期末周=第 6~8 天术语对齐）、E3「最后一周的名字」→「最后一格的名字」、E4「这半年」→「这一学期」。
+- 四段字数 141/124/137/140，均在 80~150 断言区间（`tests/EndingFlowTests.cs`）；标题与判定依据未动。
+- 基线复跑：Rebuild 0 警 0 错、`dotnet test` 538/538、headless 全绿、audit 159/43 组全绿（见二十-4）。
+
+### 二十-2、D22 定案与落地
+
+- 拍板：改源仓 productName。`project.godot` `config/name` → `DormitoryNotes`；`assembly_name`
+  （`DormitoryNotesGodot`）不动；README 首行英文描述不改。
+- **实测修正**：重导出后 data 目录名仍为 `data_DormitoryNotesGodot_windows_x86_64`——导出 data 目录
+  取的是 `[dotnet] project/assembly_name`（程序集名），**不随 `config/name` 变化**；README 原说明
+  「目录名取 project.godot 工程名」已随之修正为「取程序集名」。
+
+### 二十-3、出货包重导出与实机 Play 取证（机器辅助）
+
+- 重导出（D19 路径）：`DormitoryNotes.exe` 141,952,080 字节 ≈ 135.4MB + data 目录 ≈ 77.8MB，
+  合计约 213MB；拷至空目录 `builds/windows/playtest-final/` 实测。
+- Play 链路逐项（截图 `builds/windows/shot-final-01-main-menu.png` / `shot-final-02-ingame-hud.png` /
+  `shot-final-03-pause.png`，不入库）：
+  1. 主菜单：标题/副标题/五钮/底提示居中；**窗口标题 `DormitoryNotes`，无 `(DEBUG)`**（D22 生效）；
+  2. 新开局：覆盖自动存档确认框正常弹出；
+  3. 对局起步：HUD `05:42`、第1周 星期一、时段「清晨洗漱」、任务目标「起床洗漱，赶去早操 (0/1)」
+     ——任务面板首帧不空白（§十八-1 第 3 条修复在出货包生效）；
+  4. W 走动 + Esc：暂停五项面板正常；
+  5. 保存：存读档面板自动档/手动槽渲染正常，**宿舍外保存限制警告正确显示**
+     （「仅宿舍可手动存档（当前不在宿舍范围，保存会失败并提示）」）；
+  6. 继续对局：时间 `05:42→06:09`、时段「清晨洗漱→早操」、任务槽自动切换
+     「早操任务：跟随班方跑步」、右侧距离指示「操场跑道 35m」；
+  7. 回主菜单：「继续」键可用性随存档状态刷新；
+  8. 退出：确认框「确定退出游戏吗？未保存的进度会丢失。」→ 确定 → 进程正常退出（tasklist 复核）。
+- 口径说明：本节为**机器辅助 Play 取证**（computer-use 合成键鼠输入，画面逐帧复核），沿用 P0 收口
+  §7.1 的授权放宽先例以机器证据先行收口；30 分钟全程动线的亲手复核仍候用户，不阻塞出货判断。
+
+### 二十-4、四条基线（2026-11-16 复跑原文，HEAD 含 D9+D22 改动）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+
+已通过! - 失败:     0，通过:   538，已跳过:     0，总计:   538，持续时间: 263 ms
+
+SPIKE_PASS built=933 waypoints=5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=1042
+
+SCENE_AUDIT_PASS checks=159 na=2 failures=0 groups=43/43 unimplemented=0
+```
+
+判据守恒：审计 159、P1a 1042、单测 538 与 §十八/§十九 读数逐字一致（文案与工程名改动不入判据口径）。
+
+### 二十-5、结论
+
+- D9（文案）、D22（工程名）均已实施并验证；open-decisions 相应条目归档。
+- 出货包（HEAD 含两项改动重导出）实机链路 8/8 通过；项目维持「可出货」状态，
+  剩余仅用户亲手 30 分钟动线复核（候办，不阻塞）。

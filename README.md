@@ -35,6 +35,9 @@
 - 2026-11-16 P6 打包出货机器侧收口（验收报告 §十九）：`config/version="0.1.0"`（源仓 bundleVersion 直迁）、
   图标按源仓语义走引擎默认（D21 已决不发明）、主菜单居中与源仓偏移逐值核对一致、
   P0–P6 全队列四条基线复跑全绿；窗口标题是否改源仓 productName 候拍板（D22）。
+- 2026-11-16 二轮（验收报告 §二十）：D9 四轨文案经授权审改定稿（时间口径对齐压缩学期）；
+  D22 拍板落地 `config/name="DormitoryNotes"`（窗口标题实测无 DEBUG 标记）；
+  出货包重导出并实机 Play 取证 8/8（截图 `builds/windows/shot-final-*.png`，不入库）。
 - 当前读数（2026-11-16 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
   `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`、
   `--audit checks=159 na=2 failures=0 groups=43/43`。
@@ -143,7 +146,8 @@ godot --headless --path . --export-release "Windows Desktop" "builds/windows/Dor
 
 - `DormitoryNotes.exe` — 142,178,512 字节 ≈ 135.6MB（pck 已内嵌，单文件，无需外置 `.pck`）；
 - `data_DormitoryNotesGodot_windows_x86_64/` — 81,565,435 字节 ≈ 77.8MB，.NET 运行时与程序集，
-  **必须与 exe 同级**（目录名取 `project.godot` 工程名，不是 exe 名）。
+  **必须与 exe 同级**（目录名取 `[dotnet] project/assembly_name` 程序集名，不随 `config/name` 变，
+  2026-11-16 D22 改名实测确认）。
 - 合计 223,743,947 字节 ≈ 213.4MB。
 
 实测（2026-11-08）：把 exe 与 data 目录单独拷到空目录启动，窗口标题无 `(DEBUG)`；主菜单五项可点；
