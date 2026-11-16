@@ -389,6 +389,7 @@ public partial class CampusSpike : Node3D
         BuildTeachingPath(campus);
         BuildPlayground(campus);
         BuildParkingLot(campus);
+        BuildLibrary(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
@@ -2377,6 +2378,156 @@ public partial class CampusSpike : Node3D
             new Vector3(-16.2f, 1.45f, -1.3f), sportRed));
 
         BuiltCount += 1 + 12 + 2 + 12 + 4;
+    }
+
+    /// <summary>
+    /// 图书馆（P7 批 2 段 3，2026-11-17：源仓 CampusBuilder.BuildLibrary:640-741 直译）。
+    /// 落位：源仓 center (-55,0,31)（教学楼区北端、湖岸北段）→ spike 教学楼西南侧
+    /// (-40,0,-60)——spike 单栋教学楼（x=-26..-2）+ 操场占西侧（z=-45..-11），取
+    /// 教学楼与操场之间的西南空地，语义「主路西侧教学区旁的独立楼」一致，残差注记
+    /// （验收报告 §二十二）。源仓组 yaw90（门朝世界 +x）在本侧以尺寸对调直接表达：
+    /// 局部 width 14 沿世界 z、depth 11 沿世界 x，门/门廊朝 +x（朝教学楼方向）。
+    /// 石质基座 + 主体三层 9m + 出檐 + 门廊双柱 + 门框三边/双开门扇/把手（源仓 V25
+    /// 配方，探到背板前 2cm、中缝 8cm）+ 楼名匾 + 「图书馆」Label3D + 女儿墙/压顶/
+    /// 落水管（源仓 BuildFacadeTrim LIB 参数：hasPlinth=false——已有 Plinth 免共面、
+    /// roofTank/roofAntenna=false）。窗：源仓 WindowGrid 22 窗 + curtainSalt 窗帘在
+    /// spike 无窗格生成器，按 spike 楼体窗光片口径以 LibWin_* 独立命名建正/背脸各
+    /// 4 片（WindowGlass 深色玻璃；不入 WGlow 灭灯分组——源仓该调用未传 lightGroup，
+    /// 语义同 None；AUD-411 WGlow 组=4 计数不动），窗帘随机不搬（Unity 观感件，
+    /// spike 无先例，注记）。全件除 Plinth 主体外无碰撞（源仓 hasCollider:false 口径；
+    /// 主体/基座碰撞不建——楼体非交互物，与操场/停车场贴地层同口径）。
+    /// </summary>
+    private void BuildLibrary(Node3D campus)
+    {
+        const float Width = 14f;   // 局部宽 → 世界 z 向
+        const float Depth = 11f;   // 局部深 → 世界 x 向
+        const float BodyH = 9f;    // 3 层 × 3m
+        const float Cx = -40f, Cz = -60f;
+
+        var lib = new Node3D { Name = "Library", Position = new Vector3(Cx, 0, Cz) };
+        campus.AddChild(lib);
+
+        var wall = GeometryKit.Textured("LibraryWall", SurfaceTextures.Cement,
+            new Vector3(4, 4, 1), new Color(0.62f, 0.65f, 0.7f));
+        var roof = GeometryKit.Solid("LibraryRoof", new Color(0.24f, 0.28f, 0.34f));
+        var stone = GeometryKit.Textured("LibraryBase", SurfaceTextures.Cement,
+            new Vector3(4, 1, 1), new Color(0.5f, 0.5f, 0.52f));
+
+        // 石质基座 + 主体 + 出檐（局部 (0,y,0) → 世界 (Cx,y,Cz)；宽深对调）
+        lib.AddChild(GeometryKit.Box("Plinth", new Vector3(Depth + 1.2f, 0.6f, Width + 1.2f),
+            new Vector3(Cx, 0.3f, Cz), stone));
+        lib.AddChild(GeometryKit.Box("Main", new Vector3(Depth, BodyH, Width),
+            new Vector3(Cx, BodyH / 2f + 0.3f, Cz), wall));
+        lib.AddChild(GeometryKit.Box("Roof", new Vector3(Depth + 1.8f, 0.6f, Width + 1.8f),
+            new Vector3(Cx, BodyH + 0.75f, Cz), roof));
+
+        // 门廊双柱（局部 (±3.2,2.4,depth/2+1.2) → 世界 x=Cx+6.7、z=Cz∓3.2）
+        float porchX = Cx + Depth / 2f + 1.2f;
+        lib.AddChild(GeometryKit.Cylinder("Pillar_L", 4.2f, 0.5f,
+            new Vector3(porchX, 2.4f, Cz - 3.2f), stone));
+        lib.AddChild(GeometryKit.Cylinder("Pillar_R", 4.2f, 0.5f,
+            new Vector3(porchX, 2.4f, Cz + 3.2f), stone));
+        lib.AddChild(GeometryKit.Box("PorchRoof", new Vector3(2.6f, 0.35f, Width * 0.8f),
+            new Vector3(porchX, 4.7f, Cz), roof));
+
+        // 门：黑背板（读"门里有洞"）+ 门框三边 + 双开门扇（探到背板前 2cm）+ 把手
+        // 局部 z=depth/2+d → 世界 x=Cx+depth/2+d；局部 x 偏移 → 世界 z 偏移
+        float doorX = Cx + Depth / 2f;
+        var doorDark = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        var libLeaf = GeometryKit.Solid("CanteenDoorLeaf", new Color(0.40f, 0.28f, 0.18f));
+        var libHardware = GeometryKit.Solid("CanteenHardware", new Color(0.55f, 0.5f, 0.4f));
+        lib.AddChild(GeometryKit.Box("Doorway", new Vector3(0.4f, 3.7f, 3f),
+            new Vector3(doorX + 0.05f, 2.15f, Cz), doorDark));
+        lib.AddChild(GeometryKit.Box("DoorFrame_L", new Vector3(0.26f, 3.9f, 0.24f),
+            new Vector3(doorX + 0.14f, 2.15f, Cz - 1.7f), libLeaf));
+        lib.AddChild(GeometryKit.Box("DoorFrame_R", new Vector3(0.26f, 3.9f, 0.24f),
+            new Vector3(doorX + 0.14f, 2.15f, Cz + 1.7f), libLeaf));
+        lib.AddChild(GeometryKit.Box("DoorFrame_Top", new Vector3(0.26f, 0.24f, 3.64f),
+            new Vector3(doorX + 0.14f, 4.2f, Cz), libLeaf));
+        lib.AddChild(GeometryKit.Box("DoorLeaf_L", new Vector3(0.08f, 3.5f, 1.36f),
+            new Vector3(doorX + 0.23f, 2.05f, Cz - 0.72f), libLeaf));
+        lib.AddChild(GeometryKit.Box("DoorLeaf_R", new Vector3(0.08f, 3.5f, 1.36f),
+            new Vector3(doorX + 0.23f, 2.05f, Cz + 0.72f), libLeaf));
+        lib.AddChild(GeometryKit.Box("DoorHandle_L", new Vector3(0.05f, 0.28f, 0.05f),
+            new Vector3(doorX + 0.30f, 2.0f, Cz - 0.18f), libHardware));
+        lib.AddChild(GeometryKit.Box("DoorHandle_R", new Vector3(0.05f, 0.28f, 0.05f),
+            new Vector3(doorX + 0.30f, 2.0f, Cz + 0.18f), libHardware));
+
+        // 楼名匾 + 「图书馆」招牌（Unity GeometryKit.Sign → Label3D，先例 WindowSign）
+        var boardFrame = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
+        lib.AddChild(GeometryKit.Box("NamePlaque_Lib", new Vector3(0.06f, 0.85f, 2.1f),
+            new Vector3(doorX + 0.40f, 5.6f, Cz), boardFrame));
+        var sign = new Label3D
+        {
+            Name = "LibrarySign",
+            Text = "图书馆",
+            Position = new Vector3(doorX + 0.45f, 5.6f, Cz),
+            FontSize = 96,
+            PixelSize = 0.0125f, // ≈1.2m 字高（源仓 Sign fontSize:3）
+            Modulate = new Color(0.9f, 0.92f, 0.96f),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+        };
+        sign.RotationDegrees = new Vector3(0, 90, 0); // 字面朝 +x（门向）
+        lib.AddChild(sign);
+
+        // 二层起高窗（阅览室感）：正/背脸各 4 片深色玻璃（spike 窗光片口径；
+        // 源仓 22 窗网格+窗帘随机的裁减与命名口径见方法头注记）
+        var glass = GeometryKit.Textured("LibWindowGlass", SurfaceTextures.WindowGlass,
+            new Vector3(1, 1, 1));
+        for (int i = 0; i < 4; i++)
+        {
+            float wz = Cz - 4.9f + i * 3.26f;
+            lib.AddChild(GeometryKit.Box("LibWin_F_" + i, new Vector3(0.15f, 2.4f, 2.2f),
+                new Vector3(Cx + Depth / 2f + 0.06f, 5.4f, wz), glass));
+            lib.AddChild(GeometryKit.Box("LibWin_B_" + i, new Vector3(0.15f, 2.4f, 2.2f),
+                new Vector3(Cx - Depth / 2f - 0.06f, 5.4f, wz), glass));
+        }
+
+        // 女儿墙/压顶（源仓 BuildFacadeTrim LIB：roofW=width+1.8 沿世界 z、roofD=depth+1.8
+        // 沿世界 x；女儿墙立屋顶板内缘 0.12、高 0.7 厚 0.24，压顶 +0.06 高 / +0.07 外扩）
+        const float ParapetH = 0.7f, ParapetT = 0.24f, CapH = 0.06f, CapOver = 0.07f;
+        var parapetMat = GeometryKit.Solid("Parapet", new Color(0.60f, 0.59f, 0.56f));
+        float roofWz = Width + 1.8f, roofDx = Depth + 1.8f;
+        float roofTop = BodyH + 1.05f;
+        float pzF = Cz + roofWz / 2f - ParapetT / 2f, pzB = Cz - roofWz / 2f + ParapetT / 2f;
+        float pxW = Cx - roofDx / 2f + ParapetT / 2f, pxE = Cx + roofDx / 2f - ParapetT / 2f;
+        float py = roofTop + ParapetH / 2f;
+        lib.AddChild(GeometryKit.Box("LibParapet_F", new Vector3(roofDx - 2f * ParapetT, ParapetH, ParapetT),
+            new Vector3(Cx, py, pzF), parapetMat));
+        lib.AddChild(GeometryKit.Box("LibParapet_B", new Vector3(roofDx - 2f * ParapetT, ParapetH, ParapetT),
+            new Vector3(Cx, py, pzB), parapetMat));
+        lib.AddChild(GeometryKit.Box("LibParapet_W", new Vector3(ParapetT, ParapetH, roofWz - 2f * ParapetT),
+            new Vector3(pxW, py, Cz), parapetMat));
+        lib.AddChild(GeometryKit.Box("LibParapet_E", new Vector3(ParapetT, ParapetH, roofWz - 2f * ParapetT),
+            new Vector3(pxE, py, Cz), parapetMat));
+        float cy = roofTop + ParapetH + CapH / 2f;
+        lib.AddChild(GeometryKit.Box("LibCap_F",
+            new Vector3(roofDx - 2f * ParapetT + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
+            new Vector3(Cx, cy, pzF), parapetMat));
+        lib.AddChild(GeometryKit.Box("LibCap_B",
+            new Vector3(roofDx - 2f * ParapetT + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
+            new Vector3(Cx, cy, pzB), parapetMat));
+        lib.AddChild(GeometryKit.Box("LibCap_W",
+            new Vector3(ParapetT + 2f * CapOver, CapH, roofWz - 2f * ParapetT + 2f * CapOver),
+            new Vector3(pxW, cy, Cz), parapetMat));
+        lib.AddChild(GeometryKit.Box("LibCap_E",
+            new Vector3(ParapetT + 2f * CapOver, CapH, roofWz - 2f * ParapetT + 2f * CapOver),
+            new Vector3(pxE, cy, Cz), parapetMat));
+
+        // 落水管四角（源仓 Trim 常建件；贴墙外缘、顶到女儿墙顶）
+        var pipeMat = GeometryKit.Solid("DrainPipe", new Color(0.27f, 0.30f, 0.29f));
+        float px0 = Cx - Depth / 2f - 0.10f, px1 = Cx + Depth / 2f + 0.10f;
+        float pz0 = Cz - Width / 2f - 0.10f, pz1 = Cz + Width / 2f + 0.10f;
+        lib.AddChild(GeometryKit.Cylinder("LibPipe_NW", roofTop, 0.08f,
+            new Vector3(px0, roofTop / 2f, pz0), pipeMat));
+        lib.AddChild(GeometryKit.Cylinder("LibPipe_NE", roofTop, 0.08f,
+            new Vector3(px1, roofTop / 2f, pz0), pipeMat));
+        lib.AddChild(GeometryKit.Cylinder("LibPipe_SW", roofTop, 0.08f,
+            new Vector3(px0, roofTop / 2f, pz1), pipeMat));
+        lib.AddChild(GeometryKit.Cylinder("LibPipe_SE", roofTop, 0.08f,
+            new Vector3(px1, roofTop / 2f, pz1), pipeMat));
+
+        BuiltCount += 3 + 2 + 1 + 1 + 8 + 1 + 1 + 8 + 8 + 4;
     }
 
     private static readonly SphereMesh UnitSphere = new() { Radius = 0.5f, Height = 1f };
