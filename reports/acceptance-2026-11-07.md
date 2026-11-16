@@ -6,6 +6,7 @@
 - **定点复验后 HEAD**：`8c90ca7`（5 条定点复验见 §十，代码最后一条）
 - **AUD-551 转真后 HEAD**：`b0fbd63`（见 §十六；审计 `checks=156 na=2 failures=0 groups=43/43`）
 - **P5 坏灯补齐后**（见 §十七）：审计 `checks=157 na=2 failures=0 groups=43/43`、P1a `983`
+- **二轮复核后 HEAD**：`e120c99`（见 §十八；审计 `checks=159 na=2 failures=0 groups=43/43`、P1a `1042`、单测 `538`）
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
 - **试玩证据**：
   - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
@@ -698,4 +699,63 @@ SCENE_AUDIT_PASS checks=157 na=2 failures=0 groups=43/43 unimplemented=0
 
 判据只增不减：审计 `156 → 157`（+AUD-616），P1a `981 → 983`，NA 仍为 AUD-501/582 两条
 已定案不做；走点距离 `≈101.4m`、`on_floor=True` 与上一轮逐字一致。
+
+## 十八、交付前二轮复核（2026-11-08，9 条提交）
+
+> 起始 HEAD `ba43b78`（§十七 AUD-616），9 条均已单条提交并入 `main`，代码最后一条为 `e120c99`。
+> 本轮只做复核与文档对齐（README/本报告读数），**未改代码、未改任何判据**。
+
+### 十八-1、提交清单
+
+| # | 提交 | 内容 | 判据 |
+| --- | --- | --- | --- |
+| 1 | `92c55ef` | 读档后补刷星期行（订阅 `GameLoadedEvent`；不改日历模型/存档字段） | 真实 HUD 存 Day1→跨午夜 Day2→读档回「第1周 星期一」；摘订阅负向验证仅该条 FAIL |
+| 2 | `c8a22ec` | 任务面板改整块淡出（`QuestPanel` 即面板根，与源仓同构） | 底框+标题+描述整块不可见；还原旧结构负向验证仅该条 FAIL |
+| 3 | `09557e3` | 新开局进 Playing 补发任务槽（运行期搭建时序偏离修正） | 先建 QuestManager 再建 HUD → StartNewGame 后 0.5s 面板 alpha>0.95 且为 Dawn 任务 |
+| 4 | `1cbd157` | 任务面板底板不透明度 62%→92%，世界明暗分界线不再透成斜块压描述行 | P1a 面板可读性断言 |
+| 5 | `5e94bce` | 玩家补挂 `Flashlight`（源仓 `SceneSetupTool:691`），F 开关/电量/光锥恢复 | 审计新增 `AUD-253`（手电挂树）、`AUD-254`（光锥挂相机 `FlashlightLight`） |
+| 6 | `ca6f7e5` | 读档后按当前时段重播任务槽，清残留「已完成」文案（任务不入档，不新增存档字段） | P1a 读档重播/清除断言 |
+| 7 | `b902635` | 三餐窗口加 20 游戏分钟营业尾巴（07:00–07:50 / 12:00–12:50 / 17:30–18:50），作息表与任务判定不动 | P1a 段：07:49 尾巴内、07:51 关窗、12:49、18:49 四组边界 |
+| 8 | `a3e1aa2` | 早餐跑腿截止与取物窗同源（`GameConstants.MealTailMinutes`）：07:30–07:49 可结算、07:50 作废 | P1a + 单测：与其他跑腿仍严格按时段判 |
+| 9 | `e120c99` | 学期压缩到 8 个游戏日，day8 17:30 期末出分并自动打开结局；旧档 day>8 提示并钳到 day8 | P1a 学期段 + 单测（考试/结算/封顶/旧档钳制） |
+
+### 十八-2、四条基线（HEAD `e120c99` 实测原文）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+
+已通过! - 失败:     0，通过:   538，已跳过:     0，总计:   538
+
+SPIKE_PASS built=933 waypoints=5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=1042
+
+SCENE_AUDIT_PASS checks=159 na=2 failures=0 groups=43/43 unimplemented=0
+```
+
+判据只增不减：审计 `157 → 159`（+AUD-253/254）；P1a `983 → 1042`（+59）；单测 `529 → 538`（+9）；
+NA 保持 2（AUD-501/AUD-582 已定案）；走点 `SPIKE 5/5 ≈101.4m on_floor=True`、2F 三段 `4/4`、`2/2`、`2/2` 逐字零退化。
+
+### 十八-3、可推进方向复核（结论：本轮无可转真项）
+
+- **方向 1（6 条 NA）**：AUD-402/512/551/571 已于 §十四~§十六转真；剩余 AUD-501（D17 不扩建）、
+  AUD-582（D18 不移植）为已定案永久 NA。AUD-501 的转真前提是 3 栋教学楼×2 层走廊语义体积 + 6 名室内门卫
+  （`NpcBuilder.BuildTeachingBuildingGuards`），而 spike 只有 1 栋、无 2F 走廊，属「扩建两栋楼」，
+  与 D17 冲突且会改变校园布局与走点环境，本轮不擅自实施，维持 NA。
+- **方向 2（三项观感）**：逐项回到源仓复核——`InteriorKit.BuildClassroom` 注释明示「教室内家具与上课交互
+  留待后续打磨」；`BuildDormHall` 仅区域体积 + 门槛石；`BuildOutsideRing` 仅四边土带/踩踏步/散水/杂草/碎石，
+  已由 AUD-601~607 钉住，无世界外沿建筑。三项均无源仓直译件，不自行设计。
+- **方向 3（待拍板）**：无新增「改玩法取舍/改判据口径/与源仓语义冲突」的条目；`open-decisions` 仅 D11
+  （SDK 8 构建口径）未决，且按用户决定不下载 SDK 8。
+
+### 十八-4、口径说明与剩余风险
+
+1. 11-08 的口径变更（三餐营业尾巴 +20 分钟、早餐跑腿截止同步、学期压缩到 8 天）是已验收的节奏/内容口径，
+   不是源仓数值；对应断言落在 P1a 与单测，审计链保持「场景接线等价」定位，不把节奏口径混入 AUD 组。
+2. 学期压缩涉及旧档：`day>8` 明确提示并钳到 day8，`P1a` 有旧档钳制与读档同步日历缓存的断言。
+3. 文档对齐只改读数与清单，不参与试玩、走点、审计。
 

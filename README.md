@@ -30,9 +30,11 @@
 - P5 视觉批：雾、主干道路灯 10 盏、其余 11 盏可见件、水面、建筑内部置景、南端边界收边（六项均已单条提交并推送）。
 - P5 坏灯态（2026-11-08）：源仓 21 盏中 2 盏坏灯（`Lamp_06`/`Lamp_17`）只挂 `LightOff`、灯头无自发光，
   亮/坏态由 AUD-616 精确到盏（见验收报告 §十七）。
-- 当前读数（P5 坏灯补齐后）：Rebuild 0 警 0 错、`dotnet test` 529/529、headless
-  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=983`、
-  `--audit checks=157 na=2 failures=0 groups=43/43`。
+- 2026-11-08 二轮（9 条：任务面板淡出/补发/读档重播、星期补刷、任务底板不透明度、玩家手电补挂、
+  三餐营业尾巴、早餐跑腿截止放宽、学期压缩到 8 天并 day8 17:30 期末出分）已收口，清单见验收报告 §十八。
+- 当前读数（HEAD `e120c99`）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
+  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`、
+  `--audit checks=159 na=2 failures=0 groups=43/43`。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
@@ -185,9 +187,9 @@ builds/windows/
 
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
   `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
-- 基线（P5 坏灯补齐后）：Rebuild 0 警 0 错；`dotnet test` 529/529；headless
-  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=983`；
-  `--audit checks=157 na=2 failures=0 groups=43/43`。
+- 基线（HEAD `e120c99`）：Rebuild 0 警 0 错；`dotnet test` 538/538；headless
+  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`；
+  `--audit checks=159 na=2 failures=0 groups=43/43`。
 - P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、其余 11 盏可见件（`33fdce9`）、
   水面 UV 漂移 + tint（`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。
 - 缺陷：首轮 8 条 + 复测 6 条已按严重度处理；7（贴墙纯色）复核为源仓语义一致、不修；
