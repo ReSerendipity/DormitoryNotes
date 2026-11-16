@@ -5,7 +5,15 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前阶段：P0–P6 全队列机器侧收口（P6 打包出货 2026-11-16；30 分钟动线 Play 对照候用户）
+## 当前阶段：P7 还原级升级·批 1+批 2 收口（2026-11-17；批 3 剧情量产候另立）
+
+- **P7 批 1（2026-11-17）**：Kenney Blocky 学生真模型 12 款（命名 NPC 主分支轮转+胶囊兜底）
+  + FBX 动画库解扣（walk/idle 驱动）；判据 AUD-255~259。
+- **P7 批 2（2026-11-17，七段一段一提交）**：校园布局全量还原——操场/停车场/图书馆/
+  围墙+校门+翻墙交互（E2 实机路径）/二三号楼+走廊体积+室内门卫 6 名（AUD-501 转真）/
+  玩家房间家具/路灯语义真位（D14 替位撤销）；built 933→1488；审计 43→48 组
+  （na 2→1，仅剩 AUD-582 永久 NA）；落位残差与销账清单见验收报告 §二十一/§二十二。
+- 候用户：Play 亲手走一圈（新校区观感/翻墙交互/帧率）；批 3 剧情量产候拍板另立。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
@@ -45,9 +53,9 @@
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
   审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
   详见验收报告 §二十一。
-- 当前读数（2026-11-17 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
-  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1043`、
-  `--audit checks=164 na=2 failures=0 groups=44/44`。
+- 当前读数（2026-11-17 批 2 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
+  `SPIKE_PASS built=1488 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1043`、
+  `--audit checks=186 na=1 failures=0 groups=48/48`。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
