@@ -2561,19 +2561,19 @@ public partial class CampusSpike : Node3D
         // 南墙：中央校门 8m + 西侧翻墙缺口 -28（Unity gateCenter/gateHalf/breaches 逐值）
         BuildWallSide(group, wall, horizontal: true, fixedCoord: 51f,
             from: -76f, to: 76f, gateCenter: 0f, gateHalf: 4f,
-            breaches: new[] { -28f }, side: "South");
+            breaches: new[] { -28f }, side: "South", outward: 1f);
         // 北墙：宿舍后方一处缺口 30
         BuildWallSide(group, wall, horizontal: true, fixedCoord: -135f,
             from: -76f, to: 76f, gateCenter: float.NaN, gateHalf: 0f,
-            breaches: new[] { 30f }, side: "North");
+            breaches: new[] { 30f }, side: "North", outward: -1f);
         // 西墙：操场边一处缺口 z=-38
         BuildWallSide(group, wall, horizontal: false, fixedCoord: -60f,
             from: -135f, to: 51f, gateCenter: float.NaN, gateHalf: 0f,
-            breaches: new[] { -38f }, side: "West");
+            breaches: new[] { -38f }, side: "West", outward: -1f);
         // 东墙：停车场边一处缺口 z=-20
         BuildWallSide(group, wall, horizontal: false, fixedCoord: 60f,
             from: -135f, to: 51f, gateCenter: float.NaN, gateHalf: 0f,
-            breaches: new[] { -20f }, side: "East");
+            breaches: new[] { -20f }, side: "East", outward: 1f);
 
         BuildSchoolGate(group);
         BuildWallPillars(group);
@@ -2583,7 +2583,7 @@ public partial class CampusSpike : Node3D
     /// 最小段长门限；缺口处段 4b 落翻墙交互，本段以 BreachPair 视觉件封堵）。</summary>
     private void BuildWallSide(Node3D parent, StandardMaterial3D wall, bool horizontal,
         float fixedCoord, float from, float to, float gateCenter, float gateHalf,
-        float[] breaches, string side)
+        float[] breaches, string side, float outward)
     {
         var gaps = new List<(float Center, float Half, bool IsGate)>();
         if (!float.IsNaN(gateCenter))
@@ -2599,7 +2599,7 @@ public partial class CampusSpike : Node3D
             if (segmentEnd > cursor + 0.2f)
                 AddWallSegment(parent, wall, horizontal, fixedCoord, cursor, segmentEnd, side);
             if (!gap.IsGate)
-                BuildBreachRubble(parent, horizontal, fixedCoord, gap.Center, side);
+                BuildBreachPair(parent, horizontal, fixedCoord, gap.Center, outward, side);
             cursor = gap.Center + gap.Half;
         }
         if (to > cursor + 0.2f)
@@ -2654,17 +2654,35 @@ public partial class CampusSpike : Node3D
         BuiltCount += 2 + joints;
     }
 
-    /// <summary>翻墙缺口封堵件（源仓 BuildBreachPair 的视觉三件逐值：倒塌半截墙 +
-    /// 碎石两球，带碰撞挡行——段 4b 在此接 WallBreachPoint 双侧交互传送）。</summary>
-    private void BuildBreachRubble(Node3D parent, bool horizontal, float fixedCoord,
-        float along, string side)
+    /// <summary>
+    /// 翻墙缺口（源仓 BuildBreachPair + CreateBreachPair 直译，段 4b，2026-11-17）：
+    /// 倒塌半截墙 + 碎石两球（视觉/挡行）+ 双侧交互点 Breach_Inside/Outside——
+    /// 各挂 WallBreachPoint（配置对侧落点与方向），实体触发盒 1.8×2.2×1.8（Godot
+    /// 交互射线只打实体 body，InteractionSystem 注记①；Unity trigger 的"无阻挡"
+    /// 由盒位悬高 1.2m 承载：LowWall 0.9m 挡行、交互盒只受射线）。交互后
+    /// PlayerMover.Teleport 传对侧；出校侧经 WallBreachPoint.Interact 记违规
+    /// +3/翻墙账本/压抑 +2，禁足封锁只拦出校方向（源仓同构）。
+    /// </summary>
+    private void BuildBreachPair(Node3D parent, bool horizontal, float fixedCoord,
+        float along, float outward, string side)
     {
-        var rubble = GeometryKit.Solid("WallRubble", new Color(0.42f, 0.4f, 0.38f));
-        Vector3 center = horizontal
+        const float outsideDistance = 3.6f;
+        const float insideDistance = 2.6f;
+
+        Vector3 breachCenter = horizontal
             ? new Vector3(along, 0f, fixedCoord)
             : new Vector3(fixedCoord, 0f, along);
-        var breach = new Node3D { Name = "WallBreach_" + side + "_" + along.ToString("F0"), Position = center };
+        Vector3 outwardOffset = horizontal
+            ? new Vector3(0, 0, outward * outsideDistance)
+            : new Vector3(outward * outsideDistance, 0, 0);
+        Vector3 inwardOffset = horizontal
+            ? new Vector3(0, 0, -outward * insideDistance)
+            : new Vector3(-outward * insideDistance, 0, 0);
+
+        var breach = new Node3D { Name = "WallBreach_" + side + "_" + along.ToString("F0"), Position = breachCenter };
         parent.AddChild(breach);
+
+        var rubble = GeometryKit.Solid("WallRubble", new Color(0.42f, 0.4f, 0.38f));
         breach.AddChild(GeometryKit.Box("LowWall",
             horizontal ? new Vector3(1.1f, 0.9f, 0.5f) : new Vector3(0.5f, 0.9f, 1.1f),
             new Vector3(0, 0.45f, 0), rubble));
@@ -2675,7 +2693,38 @@ public partial class CampusSpike : Node3D
             new Vector3(0.5f, 0.35f, 0.5f), rubble));
         breach.AddChild(SpherePart("Rubble_B", new Vector3(0.7f, 0.16f, -0.4f),
             new Vector3(0.4f, 0.3f, 0.4f), rubble));
-        BuiltCount += 4;
+
+        var outsideLanding = new Node3D { Name = "Landing_Outside" };
+        outsideLanding.Position = outwardOffset + Vector3.Up * 0.1f;
+        breach.AddChild(outsideLanding);
+        var insideLanding = new Node3D { Name = "Landing_Inside" };
+        insideLanding.Position = inwardOffset + Vector3.Up * 0.1f;
+        breach.AddChild(insideLanding);
+
+        var inside = new World.WallBreachPoint { Name = "Breach_Inside" };
+        inside.Position = inwardOffset + Vector3.Up * 1.2f;
+        breach.AddChild(inside);
+        inside.Configure("翻越围墙", outsideLanding, leadsOutside: true);
+        inside.AddChild(BreachTriggerBody("BreachTrigger_Inside_" + side));
+
+        var outside = new World.WallBreachPoint { Name = "Breach_Outside" };
+        outside.Position = outwardOffset + Vector3.Up * 1.2f;
+        breach.AddChild(outside);
+        outside.Configure("翻回校内", insideLanding, leadsOutside: false);
+        outside.AddChild(BreachTriggerBody("BreachTrigger_Outside_" + side));
+
+        BuiltCount += 4 + 2 + 2 + 2;
+    }
+
+    /// <summary>翻墙交互触发盒（实体 body 供交互射线命中；源仓 trigger 1.8×2.2×1.8）。</summary>
+    private StaticBody3D BreachTriggerBody(string name)
+    {
+        var body = new StaticBody3D { Name = name };
+        body.AddChild(new CollisionShape3D
+        {
+            Shape = new BoxShape3D { Size = new Vector3(1.8f, 2.2f, 1.8f) },
+        });
+        return body;
     }
 
     /// <summary>围墙正门（源仓 BuildGate 逐值：双柱/横梁/柱帽/柱础/牌匾底板/校名，
