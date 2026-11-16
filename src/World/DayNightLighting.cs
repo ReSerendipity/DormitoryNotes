@@ -95,7 +95,7 @@ namespace DormitoryNotes.World
         private StandardMaterial3D? _lampGlowMaterial;
 
         /// <summary>
-        /// 贴地雾贴片（spike BuildFogParticles 的 ExtFog_Ground_Campus）。终版复验 #2：
+        /// 贴地雾贴片（spike BuildFogParticles 的 ExtFog_Ground_Playground）。终版复验 #2：
         /// 白昼草地上的白色模糊圆斑不是灯头（Emission 已关），是这块雾粒子。
         /// 源仓 ground fog 常开、无昼夜控制；spike 把它摆在主干道路灯旁，按用户口径
         /// 与灯头共用昼夜开关（观感修正，非源仓直译）。
