@@ -1013,6 +1013,11 @@ public partial class CampusSpike : Node3D
             // Position.y=-BodyY。源仓 localPosition=0 的落位依赖其导入器原点约定，
             // 「学生站立贴地」语义目标一致，根系换算差异如实注记（验收报告 §二十一）。
             model.Position = new Vector3(0, -0.85f, 0);
+
+            // FBX 自带动画库解扣（迁移计划 §3 预留项，2026-11-17 用户放行）：
+            // 走行态 walk 循环、待立态 idle，缺席停播（StudentNPC.UpdateAnimation）。
+            student.BindAnimation(model.FindChild("AnimationPlayer", true, false)
+                as AnimationPlayer);
         }
         else
         {
