@@ -58,3 +58,20 @@
 并置 `detect_3d/compress_to=0`，避免编辑器按 3D 用法自动改写规格，让规格账与哈希账都
 可复现。这不是放宽判据——任一参数漂移都会让 AUD-551/552 变红（已做负向验证）。
 
+
+---
+
+# Kenney BlockyCharacters 学生模型（P7 批 1）
+
+本目录 `assets/art/models/students/` 的 12 款 FBX 同样**不是外部下载**，而是从自家 Unity 源仓
+`Assets/Kenney/BlockyCharacters/` 原样复制（P7-1 拍板放行，D16 口径：只读复制、不下载、不改源仓）。
+复制时逐文件核对 SHA256 一致（清单硬编码在 `src/Audit/SceneWiringAudit.cs` AUD-255，缺一款/改一字节即 FAIL）。
+许可全文见同目录 `LICENSE-kenney-blocky.txt`（CC0，Kenney）。
+
+- 范围：模型池 12 款（a/b/e/g/j/k/m/o/q/r/d/f，源仓 `NpcBuilder.BuildStudent:147` 逐款一致）；
+  包内其余 6 款（c/h/i/l/n/p）源仓未用，未复制。FurnitureKit 扩充候 P7-5 再议。
+- 挂接：命名 NPC 主分支（`CampusSpike.BuildNamedStudent`）按 name 稳定哈希轮转实例化，
+  自适应缩放 1.45m、脚底贴地；加载失败回退胶囊三件套（proto.114 降级兜底同构）。
+- 实测注记（2026-11-17 探针）：ufbx 导入原点=脚底（vmin_y=0）、身高 2.7、每款 6 网格
+  （leg×2/torso/arm×2/head）、0 碰撞件、材质纯白无顶点色（Kenney 白模，源仓同构，换装候批）、
+  每款自带 AnimationPlayer 27 clips（含 walk 0.67s）——拍板文本明确本批不接骨骼动画，闲置。
