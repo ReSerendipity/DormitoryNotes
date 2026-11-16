@@ -390,6 +390,7 @@ public partial class CampusSpike : Node3D
         BuildPlayground(campus);
         BuildParkingLot(campus);
         BuildLibrary(campus);
+        BuildTeachingExpansion(campus);
         BuildPerimeterWalls(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
@@ -2773,6 +2774,167 @@ public partial class CampusSpike : Node3D
         sign.RotationDegrees = new Vector3(0, 180, 0); // 面朝门外 +z（考生进门视角，Unity 同向）
         parent.AddChild(sign);
         BuiltCount += 15;
+    }
+
+    // ──────────────────────────────────────────────
+    // 教学楼扩建（P7 批 2 段 5，2026-11-17：源仓 BuildTeachingBuildings:423-448 +
+    // NpcBuilder.BuildTeachingBuildingGuards:287-311 直译；D17 已由 P7-2 拍板撤销）。
+    // 二号楼（源仓 (−38,32) 4 层宽 13 高三，yaw90 朝东）→ spike (−14,−74)
+    // 朝南（BuildingWithDoor 门恒在南脸，朝向残差注记）；三号楼（源仓 (−24,47)
+    // 4 层宽 16 高二，yaw180 朝南）→ spike (−40,−74) 朝南。落位避开既有件：
+    // 二号楼与主教学楼北墙间隙 2.5m、湖驳岸 6.9m；三号楼与图书馆南缘 0.6m。
+    // 走廊语义体积 ×6（3 楼×2 层，AreaKind.TeachingBuildingCorridor，宽 2.4m
+    // 容胶囊直径、y∈[0,3]/[3,6]）：一号楼沿门厅隔墙后长轴（x -25..-3、z -60±1.2），
+    // 二/三号楼同构沿各自门厅纵深。1F/2F 各 1 名室内门卫（6 名=3 栋×2 层，源仓
+    // waypoint 局部 (0,±) 近正门/近后墙语义映射为楼长轴两端内缩点，gY=f*3+0.1）；
+    // 1F 门卫在门厅可达区可见、2F 门卫在实心壳内不可见（spike 楼体口径，
+    // AUD-501 判据为语义体积 XZ 数学判定，真室内候后续批，注记 §二十二）。
+    // 门卫外观按源仓 BuildGuard 逐值：胶囊身体+头+大檐帽+手持夜光棒（emissive，
+    // 夜间可见线索；不加手电光锥——性能红线源仓注）。
+    // ──────────────────────────────────────────────
+
+    private void BuildTeachingExpansion(Node3D campus)
+    {
+        // ── 二号楼（高三）／三号楼（高二）：BuildingWithDoor 同构壳体+门廊+牌匾 ──
+        BuildTeachingShell(campus, "TeachingBuilding2", "教学楼二", "高三",
+            new Vector3(13, 12, 11), new Vector3(-14, 0, -74), 2);
+        BuildTeachingShell(campus, "TeachingBuilding3", "教学楼三", "高二",
+            new Vector3(16, 12, 11), new Vector3(-40, 0, -74), 3);
+
+        // ── 走廊语义体积 ×6（判据 AUD-501 载体：宽 2.4、每楼沿长轴）──
+        BuildCorridorVolume(campus, "TB1Corridor_F1", new Vector3(-14, 1.5f, -58.8f),
+            new Vector3(22, 3, 2.4f), 0);
+        BuildCorridorVolume(campus, "TB1Corridor_F2", new Vector3(-14, 4.5f, -58.8f),
+            new Vector3(22, 3, 2.4f), 1);
+        BuildCorridorVolume(campus, "TB2Corridor_F1", new Vector3(-14, 1.5f, -72f),
+            new Vector3(10, 3, 2.4f), 0);
+        BuildCorridorVolume(campus, "TB2Corridor_F2", new Vector3(-14, 4.5f, -72f),
+            new Vector3(10, 3, 2.4f), 1);
+        BuildCorridorVolume(campus, "TB3Corridor_F1", new Vector3(-40, 1.5f, -72f),
+            new Vector3(12, 3, 2.4f), 0);
+        BuildCorridorVolume(campus, "TB3Corridor_F2", new Vector3(-40, 4.5f, -72f),
+            new Vector3(12, 3, 2.4f), 1);
+
+        // ── 室内门卫 6 名（源仓 BuildTeachingBuildingGuards：每楼 2 层各 1，
+        // waypoint=楼长轴两端内缩（近正门/近后墙），gY=f*3.0+0.1）──
+        BuildIndoorGuard(campus, "Guard_TB1_F1",
+            new[] { new Vector3(-20f, 0.1f, -58.8f), new Vector3(-8f, 0.1f, -58.8f) });
+        BuildIndoorGuard(campus, "Guard_TB1_F2",
+            new[] { new Vector3(-20f, 3.1f, -58.8f), new Vector3(-8f, 3.1f, -58.8f) });
+        BuildIndoorGuard(campus, "Guard_TB2_F1",
+            new[] { new Vector3(-17f, 0.1f, -72f), new Vector3(-11f, 0.1f, -72f) });
+        BuildIndoorGuard(campus, "Guard_TB2_F2",
+            new[] { new Vector3(-17f, 3.1f, -72f), new Vector3(-11f, 3.1f, -72f) });
+        BuildIndoorGuard(campus, "Guard_TB3_F1",
+            new[] { new Vector3(-43f, 0.1f, -72f), new Vector3(-37f, 0.1f, -72f) });
+        BuildIndoorGuard(campus, "Guard_TB3_F2",
+            new[] { new Vector3(-43f, 3.1f, -72f), new Vector3(-37f, 3.1f, -72f) });
+    }
+
+    private void BuildTeachingShell(Node3D campus, string name, string displayName,
+        string gradeName, Vector3 size, Vector3 basePos, int index)
+    {
+        BuildingWithDoor(campus, name, size, basePos,
+            GeometryKit.Solid("BuildingTeach" + index, new Color(0.67f, 0.7f, 0.66f)));
+
+        // 门廊（源仓 V22 三柱配方逐值：柱顶 4.2、础 0..0.34、帽坐 4.04..4.22）
+        var wallMat = GeometryKit.Textured("TBWall" + index, SurfaceTextures.Cement,
+            new Vector3(4, 4, 1), new Color(0.72f, 0.68f, 0.6f));
+        var roofMat = GeometryKit.Solid("TBRoof" + index, new Color(0.34f, 0.17f, 0.12f));
+        var dark = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        float porchZ = basePos.Z + size.Z / 2f + 1.4f;
+        for (int p = -1; p <= 1; p++)
+        {
+            float px = basePos.X + p * (size.X / 4f);
+            campus.AddChild(GeometryKit.Cylinder("Pillar_" + index + "_" + p, 4.2f, 0.5f,
+                new Vector3(px, 2.1f, porchZ), wallMat));
+            campus.AddChild(GeometryKit.Box("ColBase_" + index + "_" + p,
+                new Vector3(0.72f, 0.34f, 0.72f), new Vector3(px, 0.17f, porchZ), dark));
+            campus.AddChild(GeometryKit.Box("ColCap_" + index + "_" + p,
+                new Vector3(0.65f, 0.18f, 0.65f), new Vector3(px, 4.13f, porchZ), dark));
+        }
+        campus.AddChild(GeometryKit.Box("PorchRoof_" + index,
+            new Vector3(size.X * 0.72f, 0.35f, 3f),
+            new Vector3(basePos.X, 4.4f, porchZ), roofMat));
+
+        // 楼名匾 + 年级牌（源仓 Sign → Label3D，先例 LibrarySign）
+        campus.AddChild(GeometryKit.Box("NamePlaque_TB" + index,
+            new Vector3(2.1f, 0.85f, 0.06f),
+            new Vector3(basePos.X, 5.6f, basePos.Z + size.Z / 2f + 0.40f),
+            GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f))));
+        var sign = new Label3D
+        {
+            Name = "TeachingSign_" + index,
+            Text = displayName + " · " + gradeName,
+            Position = new Vector3(basePos.X, 5.6f, basePos.Z + size.Z / 2f + 0.45f),
+            FontSize = 96,
+            PixelSize = 0.008f, // ≈0.77m 字高
+            Modulate = new Color(0.9f, 0.92f, 0.96f),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+        };
+        campus.AddChild(sign);
+    }
+
+    private void BuildCorridorVolume(Node3D campus, string name, Vector3 pos,
+        Vector3 size, int floor)
+    {
+        var area = new Area3D { Name = "Area_" + name };
+        area.Position = pos;
+        area.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
+        var volume = new World.AreaVolume { Name = name + "Volume" };
+        area.AddChild(volume);
+        volume.Configure(Core.AreaKind.TeachingBuildingCorridor, floor, "教学楼");
+        campus.AddChild(area);
+        BuiltCount += 2;
+    }
+
+    /// <summary>室内门卫（源仓 BuildGuard 逐值：胶囊身体+头+大檐帽+手持夜光棒
+    /// emissive；Setup indoorGuard:true，Path 单点环巡）。碰撞壳带（同命名 NPC）。</summary>
+    private void BuildIndoorGuard(Node3D campus, string name, Vector3[] path)
+    {
+        var group = new Node3D { Name = "IndoorGuards" };
+        campus.AddChild(group);
+        var root = new NPC.SecurityGuardNPC { Name = name };
+        root.Position = path[0];
+        group.AddChild(root);
+
+        var uniform = GeometryKit.Solid("GuardUniform", new Color(0.15f, 0.19f, 0.29f));
+        var capMat = GeometryKit.Solid("GuardCap", new Color(0.08f, 0.1f, 0.16f));
+        var skin = GeometryKit.Solid("GuardHead", new Color(0.78f, 0.68f, 0.58f));
+        var nightstick = GeometryKit.Solid("GuardNightstick", new Color(1f, 0.55f, 0.15f));
+
+        var body = new MeshInstance3D { Name = "Body" };
+        body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
+        body.MaterialOverride = uniform;
+        root.AddChild(body);
+
+        var head = new MeshInstance3D { Name = "Head" };
+        head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
+        head.Position = new Vector3(0, 0.95f, 0);
+        head.MaterialOverride = skin;
+        root.AddChild(head);
+
+        var cap = new MeshInstance3D { Name = "Cap" };
+        cap.Mesh = new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.17f, Height = 0.12f };
+        cap.Position = new Vector3(0, 1.16f, 0);
+        cap.MaterialOverride = capMat;
+        root.AddChild(cap);
+
+        var stick = new MeshInstance3D { Name = "Nightstick" };
+        stick.Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.45f, 0.05f) };
+        stick.Position = new Vector3(0.3f, 0.9f, 0.12f);
+        stick.MaterialOverride = nightstick;
+        root.AddChild(stick);
+
+        var colliderBody = new StaticBody3D { Name = "BodyCollider" };
+        colliderBody.AddChild(new CollisionShape3D
+        {
+            Shape = new CapsuleShape3D { Radius = 0.18f, Height = 1.7f },
+        });
+        root.AddChild(colliderBody);
+
+        root.Setup(path, 0.1f, indoorGuard: true);
+        BuiltCount += 6;
     }
 
     /// <summary>围墙柱（源仓 BuildWallPillars 逐值：10m 间距、柱身 0.7×3.0×0.7
