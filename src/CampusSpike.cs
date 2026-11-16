@@ -340,23 +340,40 @@ public partial class CampusSpike : Node3D
         // ③ 宿舍/教学楼前 3：按源仓相对门位偏移直落——宿舍门源仓 (2,43) ↔ spike (16,-78.5)、
         //    课代表位源仓 (-28.5,24) ↔ spike (-14,-44.5)；偏移 (-10,-2)/(+10,-2)/(-2.5,-2)
         //    落 spike 南向局部系（源仓南=spike +z）。
-        const float plazaScale = 9f / 21f;
-        // 环湖（源 (-14,12) / (14,14) / (-13,32) / (13,33)，广场圆心 (0,22)）
-        Lamp(campus, "Lamp_10", new Vector3(16 - 14f * plazaScale, 0, -70 + 10f * plazaScale), 1f);
-        Lamp(campus, "Lamp_11", new Vector3(16 + 14f * plazaScale, 0, -70 + 8f * plazaScale), -1f);
-        Lamp(campus, "Lamp_12", new Vector3(16 - 13f * plazaScale, 0, -70 - 10f * plazaScale), 1f);
-        Lamp(campus, "Lamp_13", new Vector3(16 + 13f * plazaScale, 0, -70 - 11f * plazaScale), -1f);
+        // P7 批 2 段 7（2026-11-17，D14 替位撤销·语义真位重钉）：
+        // ① 环湖 4：源仓偏移相对湖心 (0,22)——(-14,-10)/(+14,-8)/(-13,+10)/(+13,+11)——
+        //    按 spike 湖心 (-6,-102) z 镜像落位（距湖心 16.3~17.9m，均在驳岸 r15.6 外，
+        //    与源仓「距湖心 16.1~17.1」同档）；旧宿舍前广场替位 (plazaScale 9/21) 销账。
+        // ② 操场/停车场 4：源仓相对操场组心 (-36,-28) / 停车场组心 (36,-28) 的偏移
+        //    → spike 操场组 (-36,-28)（1:1 即源值）与停车场组 (36,-24)（段 1 北移 4m
+        //    避食堂，z 随 +4）；旧主干道线性映射销账。
+        // ③ 宿舍/教学楼前 3（Lamp_18/19/20）保持门位偏移映射（语义正确，未动）。
+        // 环湖（源 (-14,12) / (14,14) / (-13,32) / (13,33)，湖心 (0,22)）
+        Lamp(campus, "Lamp_10", new Vector3(-6f - 14f, 0, -102f + 10f), 1f);
+        Lamp(campus, "Lamp_11", new Vector3(-6f + 14f, 0, -102f - 8f), -1f);
+        Lamp(campus, "Lamp_12", new Vector3(-6f - 13f, 0, -102f - 10f), 1f);
+        Lamp(campus, "Lamp_13", new Vector3(-6f + 13f, 0, -102f - 11f), -1f);
         // 操场/停车场（源 (-22,-44) / (-52,-14) / (22,-44) / (52,-14)）
-        Lamp(campus, "Lamp_14", new Vector3(-22f * xScale, 0, -(-44f - srcGateZ) * zScale), 1f);
-        Lamp(campus, "Lamp_15", new Vector3(-52f * xScale, 0, -(-14f - srcGateZ) * zScale), 1f);
-        Lamp(campus, "Lamp_16", new Vector3(22f * xScale, 0, -(-44f - srcGateZ) * zScale), -1f);
-        Lamp(campus, "Lamp_17", new Vector3(52f * xScale, 0, -(-14f - srcGateZ) * zScale), -1f,
+        Lamp(campus, "Lamp_14", new Vector3(-22f, 0, -44f), 1f);
+        Lamp(campus, "Lamp_15", new Vector3(-52f, 0, -14f), 1f);
+        Lamp(campus, "Lamp_16", new Vector3(22f, 0, -40f), -1f);
+        Lamp(campus, "Lamp_17", new Vector3(52f, 0, -10f), -1f,
             broken: true);
         // 宿舍前 ×2（源 (-8,41)/(12,41)，宿舍门 (2,43)）
         Lamp(campus, "Lamp_18", new Vector3(16 - 10f, 0, -78.5f + 2f), 1f);
         Lamp(campus, "Lamp_19", new Vector3(16 + 10f, 0, -78.5f + 2f), -1f);
         // 教学楼前 ×1（源 (-31,22)，课代表位 (-28.5,24)）
         Lamp(campus, "Lamp_20", new Vector3(-14 - 2.5f, 0, -44.5f + 2f), 1f);
+
+        // P7 批 2 段 7：二三号楼门口步道（主路西缘 x=-4.5 → 楼门口；先例 Path_Teaching）
+        campus.AddChild(GeometryKit.Box("Path_TB2", new Vector3(10f, 0.08f, 3f),
+            new Vector3(-9.5f, -0.01f, -68.5f),
+            GeometryKit.Textured("PathCement2", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
+        BuiltCount++;
+        campus.AddChild(GeometryKit.Box("Path_TB3", new Vector3(31f, 0.08f, 3f),
+            new Vector3(-20f, -0.01f, -68.5f),
+            GeometryKit.Textured("PathCement3", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
+        BuiltCount++;
 
         // P1f A 块：昼夜光照渲染写回的可见灯件（路灯点光/教学楼走廊灯/夜景窗光覆盖片）
         BuildLightingProps(campus);
