@@ -295,3 +295,12 @@ P5「雾密度与颜色」若指观感调优，须给目标值并说明与 D6 �
 - **现状（未做）**：维持 spike 自述；版本号已按源仓直迁（`config/version="0.1.0"`，验收报告 §十九-1）。
 - **若拍板改名**：改 `project.godot` `config/name`（注意 data 目录名随工程名变化，需重跑 D19/D20 冒烟与
   README 结构说明）；`assembly_name` 是否同步另议。
+
+### D22 定案（2026-11-16，已实施）
+
+- **拍板**：用户同意改源仓 productName——`config/name` 改为 `DormitoryNotes`（窗口标题随行）。
+- **落地**：`project.godot` `[application]` `config/name="DormitoryNotes"`；`assembly_name`
+  （`DormitoryNotesGodot`）维持不动（影响 .NET 程序集与 .sln，另行口径）；README 首行
+  「Dormitory Notes · Godot 迁移仓」为游戏英文名描述，不属于窗口标题口径，不改。
+- **验证**：重导出 D19 出货包实机核窗口标题（见验收报告 §二十）；导出 data 目录名是否随动
+  以实测为准（README 若有出入随之修正）。
