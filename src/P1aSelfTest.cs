@@ -3075,8 +3075,9 @@ public partial class P1aSelfTest : Node
         // 距离分层按「解析不到玩家＝全亮回退」走旧行为。这里重注册恢复场景应有状态
         SpawnAnchors.Register(SpawnAnchors.PlayerKey, spikePlayer);
 
-        // —— 雾粒子（第 22 批；OSS-05 GPUFog→GpuParticles3D 重做的场景件参数直译）——
-        GpuParticles3D fogParticles = GetNode<GpuParticles3D>("../Campus/ExtFog_Ground_Campus");
+        // —— 雾粒子（第 22 批；OSS-05 GPUFog→GpuParticles3D 重做的场景件参数直译；
+        // P7 批 2 段 1 随操场落地改名 ExtFog_Ground_Playground=源仓名并挪入操场组心）——
+        GpuParticles3D fogParticles = GetNode<GpuParticles3D>("../Campus/ExtFog_Ground_Playground");
         Check(fogParticles.Emitting && fogParticles.Amount == 70
               && Mathf.IsEqualApprox(fogParticles.Lifetime, 10f, 0.01f),
             "P1f 雾粒子：发射中+并发 70（10/s×平均寿命7）+系统寿命 10s（prefab 直译）");

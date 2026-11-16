@@ -43,7 +43,7 @@ namespace DormitoryNotes.Audit
             _spike = GetParent<CampusSpike>();
             RunAll();
             GD.Print($"SCENE_AUDIT_PASS checks={_pass} na={_na} failures={_fail} " +
-                     $"groups={_groups}/44 unimplemented={44 - _groups}");
+                     $"groups={_groups}/46 unimplemented={46 - _groups}");
             GetTree().Quit(_fail > 0 ? 1 : 0);
         }
 
@@ -98,7 +98,9 @@ namespace DormitoryNotes.Audit
             AuditOutsideRing();
             AuditPlazaTerrazzo();
             AuditLake();
-            _groups = 44;
+            AuditPlayground();
+            AuditParkingLot();
+            _groups = 46;
         }
 
         // ──────────────────────────────────────────────
@@ -1817,10 +1819,48 @@ namespace DormitoryNotes.Audit
                 "D6 渲染口径），本项永久 NA，当前连续插值口径固定");
         }
 
+        /// <summary>
+        /// P7 批 2 段 1（2026-11-17）：操场直译组——直段/分道线/弧段/草皮计数判据
+        /// （源仓 BuildPlayground 件数逐值；计数限定 Playground 子树，防跨组前缀串扰）。
+        /// </summary>
+        private void AuditPlayground()
+        {
+            Node? area = FindNodeByName(_spike, "Playground");
+            Check(area != null && CountByPrefix(area, "Track_") == 4, "AUD-617",
+                $"跑道直段 4（N/S/W/E，实={(area == null ? -1 : CountByPrefix(area, "Track_"))}）");
+            Check(area != null && CountByPrefix(area, "TrackLine_") == 6, "AUD-617b",
+                $"分道白线 6（N/S×3，实={(area == null ? -1 : CountByPrefix(area, "TrackLine_"))}）");
+            Check(area != null && CountByPrefix(area, "TrackArc_") == 12
+                  && CountByPrefix(area, "TrackArcP_") == 12, "AUD-617c",
+                $"四角弧段 12 带 + 12 旋转组（实={(area == null ? -1 : CountByPrefix(area, "TrackArc_"))}"
+                + $"/{(area == null ? -1 : CountByPrefix(area, "TrackArcP_"))}）");
+            Check(area != null && CountByPrefix(area, "Field") == 1, "AUD-617d",
+                "足球场草皮 26.4×22.4 在树（T_Grass tint 直译）");
+            Check(FindNodeByName(_spike, "TrackCenter") != null,
+                "AUD-617e", "TrackCenter 锚点在树（任务判定改指真操场 (-36,-28)）");
+        }
+
+        /// <summary>P7 批 2 段 2：停车场直译组——计数限定 ParkingLot 子树（全场景
+        /// "Slot_" 前缀与任务面板槽位串扰，故限子树）。</summary>
+        private void AuditParkingLot()
+        {
+            Node? area = FindNodeByName(_spike, "ParkingLot");
+            Check(area != null && CountByPrefix(area, "Slot_") == 12
+                  && CountByPrefix(area, "SlotEdge_") == 2, "AUD-618",
+                $"车位线 12 + 排端边线 2（实={(area == null ? -1 : CountByPrefix(area, "Slot_"))}"
+                + $"/{(area == null ? -1 : CountByPrefix(area, "SlotEdge_"))}）");
+            Check(area != null && CountByPrefix(area, "ParkStop_") == 12, "AUD-618b",
+                $"挡车器 12（6 位×2 排，实={(area == null ? -1 : CountByPrefix(area, "ParkStop_"))}）");
+            Check(area != null && CountByPrefix(area, "ParkGate_") == 4, "AUD-618c",
+                $"道闸 4 件套（底座/立柱/横杆/红条，实={(area == null ? -1 : CountByPrefix(area, "ParkGate_"))}）");
+        }
+
         private void AuditFogParticles()
         {
-            GpuParticles3D? fog = FindNodeByName(_spike, "ExtFog_Ground_Campus") as GpuParticles3D;
-            Check(fog != null && fog.Amount > 0, "AUD-591", "地面雾粒子链在树且有粒子量");
+            // P7 批 2 段 1（销账制）：雾粒子随操场落地改名 ExtFog_Ground_Playground
+            // （源仓名）并挪入操场组心——替位 (6,-30) 旧口径销账，见验收报告 §二十二。
+            GpuParticles3D? fog = FindNodeByName(_spike, "ExtFog_Ground_Playground") as GpuParticles3D;
+            Check(fog != null && fog.Amount > 0, "AUD-591", "地面雾粒子链在树且有粒子量（操场组心）");
         }
 
         private void AuditOutsideRing()

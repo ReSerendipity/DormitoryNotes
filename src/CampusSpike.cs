@@ -387,6 +387,8 @@ public partial class CampusSpike : Node3D
         BuildPlazaTerrazzo(campus);
         BuildGatehouse(campus);
         BuildTeachingPath(campus);
+        BuildPlayground(campus);
+        BuildParkingLot(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
@@ -1144,22 +1146,23 @@ public partial class CampusSpike : Node3D
     ///
     /// **无对应项注记**（不臆造）：GPUFog 专有 shader 的程序化噪声
     /// （Simple/Voronoi/SoftParticles/CameraFade）无 Godot 对应——以 unshaded 半透明
-    /// 白色 billboard QuadMesh 承载；噪声纹理与观感候 P2 资产批 / Play 反馈
+    /// 白色 billboard QuadMesh 承载；噪声纹理与观感候 Play 反馈
     /// （源仓 CampusBuilder 同注「范围/强度候 Play 反馈（V 编号）」）。
-    /// spike 无操场（P0 自定布局）——摆放点与铺展范围为 spike 自定，
-    /// 实例化 scale 语义（源仓操场适配值 28,1,20）以节点 Scale 直给等价。
+    /// P7 批 2 段 1（2026-11-17）：操场几何落地，雾粒子随源仓语义挪入操场组心
+    /// （源仓 localPosition (0,0.25,0)、scale (28,1,20) 逐值直译；此前为 spike
+    /// 自定替位 (6,-30)/scale(10,1,8)，判据 AUD-591 随销账制改名，见 §二十二）。
     /// </summary>
     private void BuildFogParticles(Node3D campus)
     {
         var fog = new GpuParticles3D
         {
-            Name = "ExtFog_Ground_Campus",
+            Name = "ExtFog_Ground_Playground",
             Amount = 70,
             Lifetime = 10f,
             Preprocess = 10f, // 源 prewarm：挂树即满场（截图无需等动画热身）
             Emitting = true,
-            Position = new Vector3(6f, 0.06f, -30f), // spike 自定：主干道东侧空地（贴地）
-            Scale = new Vector3(10f, 1f, 8f),        // spike 自定铺展（源仓操场 28,1,20）
+            Position = new Vector3(-36f, 0.25f, -28f), // 源仓操场组心 (−36,0,−28) + 局部 y0.25
+            Scale = new Vector3(28f, 1f, 20f),         // 源仓操场适配值逐值直译
         };
 
         var process = new ParticleProcessMaterial
@@ -1255,10 +1258,11 @@ public partial class CampusSpike : Node3D
         Core.SpawnAnchors.Register(Core.SpawnAnchors.DoorKey, door);
 
         // 任务目标锚点（源仓 SceneSetupTool 写进 QuestManager 的四个 Transform）：
-        // 位置取自既有摆位映射，不新增布局——
         // 教学楼南面门洞 (-14,-52)；食堂西脸（朝主干道一侧）门外 0.5m (10.5,-45)，
         // 与早餐窗口同侧（BuildErrandSources 的“食堂西墙 x=11”口径）；
-        // 操场在 spike 无独立几何，沿用 BuildFogParticles 既有的操场替位 (6,-30)。
+        // 操场中心 = 源仓 result.TrackCenter（=Playground 组心）语义，P7 批 2 段 1
+        // 操场落地后改指真操场 (-36,-28)（此前为替位 (6,-30)，判据销账注记 §二十二；
+        // 宿舍门→操场 72m 步行 18s，仍在 30s 早操时段余量内）。
         var classroomDoor = new Node3D { Name = "ClassroomDoor" };
         classroomDoor.Position = new Vector3(-14, 0, -52);
         campus.AddChild(classroomDoor);
@@ -1270,7 +1274,7 @@ public partial class CampusSpike : Node3D
         Core.SpawnAnchors.Register(Core.SpawnAnchors.CanteenDoorKey, canteenDoor);
 
         var trackCenter = new Node3D { Name = "TrackCenter" };
-        trackCenter.Position = new Vector3(6, 0, -30);
+        trackCenter.Position = new Vector3(-36, 0, -28);
         campus.AddChild(trackCenter);
         Core.SpawnAnchors.Register(Core.SpawnAnchors.TrackCenterKey, trackCenter);
 
@@ -2245,6 +2249,134 @@ public partial class CampusSpike : Node3D
             new Vector3(-14f, -0.01f, -52f),
             GeometryKit.Textured("PathCement", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
         BuiltCount++;
+    }
+
+    // ──────────────────────────────────────────────
+    // 操场 / 停车场（P7 批 2 段 1/2，2026-11-17：源仓 CampusBuilder.BuildPlayground:166-255 /
+    // BuildParkingLot:256-306 逐值直译）。spike 世界外环（x±60 / z-135..35）内直接落位：
+    // 主干道西侧空地无既有件冲突（课代表 (-14,0.85,-44.5) 在操场东缘外 5m、直译树
+    // (-35,0,3) 在操场南缘外 14m、电杆 x=-68 在外环上）；停车场组心北移 4m
+    // （Unity (36,-28)→(36,-24)）避食堂西北角（spike 食堂 x=11..25 / z=-40..-50，
+    // 原 z 落位将叠食堂 5×1m，残差注记见验收报告 §二十二）。
+    // spike 北=-z、源仓北=+z（湖先例）：两段几何四角/两排对称，z 镜像不可见，
+    // 局部坐标照搬 Unity 原值。全件无碰撞（贴地装饰层，源仓 hasCollider:false）。
+    // ──────────────────────────────────────────────
+
+    /// <summary>
+    /// 操场（源仓 BuildPlayground 逐值直译）：跑道 4 直段（N/S 18×3.6 @z±13、
+    /// W/E 3.6×14 @x±15）+ 足球场 26.4×22.4（T_Grass 鲜绿 tint (1.0,1.2,0.95)）+
+    /// 分道白线 6 条 + 四角 1/4 圆弧 12 段（弧心 (±9,±7) 半径 6，每角 3 段 30° 一档、
+    /// 弦长 3.1＜弧距 3.106 取不重叠——同高共面交叠会 z-fighting，宁留发丝缝；
+    /// Box 无旋转参数→组旋转携向径，与源仓同方案）+ 地面雾挂组心（BuildFogParticles）。
+    /// </summary>
+    private void BuildPlayground(Node3D campus)
+    {
+        var area = new Node3D { Name = "Playground", Position = new Vector3(-36f, 0f, -28f) };
+        campus.AddChild(area);
+
+        var trackRed = GeometryKit.Solid("TrackRed", new Color(0.55f, 0.12f, 0.1f));
+        var fieldGreen = GeometryKit.Textured("FieldGreen", SurfaceTextures.Grass,
+            new Vector3(1, 1, 1), new Color(1.0f, 1.2f, 0.95f));
+        var line = GeometryKit.Solid("LineWhite", new Color(0.92f, 0.92f, 0.9f));
+
+        area.AddChild(GeometryKit.Box("Track_North", new Vector3(18f, 0.08f, 3.6f),
+            new Vector3(0, 0.02f, 13f), trackRed));
+        area.AddChild(GeometryKit.Box("Track_South", new Vector3(18f, 0.08f, 3.6f),
+            new Vector3(0, 0.02f, -13f), trackRed));
+        area.AddChild(GeometryKit.Box("Track_West", new Vector3(3.6f, 0.08f, 14f),
+            new Vector3(-15f, 0.02f, 0), trackRed));
+        area.AddChild(GeometryKit.Box("Track_East", new Vector3(3.6f, 0.08f, 14f),
+            new Vector3(15f, 0.02f, 0), trackRed));
+
+        area.AddChild(GeometryKit.Box("Field", new Vector3(26.4f, 0.08f, 22.4f),
+            new Vector3(0, 0.03f, 0), fieldGreen));
+
+        for (int i = 1; i <= 3; i++)
+        {
+            area.AddChild(GeometryKit.Box("TrackLine_N" + i, new Vector3(18f, 0.02f, 0.12f),
+                new Vector3(0, 0.07f, 13f - i), line));
+            area.AddChild(GeometryKit.Box("TrackLine_S" + i, new Vector3(18f, 0.02f, 0.12f),
+                new Vector3(0, 0.07f, -13f + i), line));
+        }
+
+        Vector3[] arcCenters =
+        {
+            new(-9f, 0, 7f), new(9f, 0, 7f),
+            new(-9f, 0, -7f), new(9f, 0, -7f),
+        };
+        float[][] arcAngles =
+        {
+            new[] { 105f, 135f, 165f }, new[] { 15f, 45f, 75f },
+            new[] { 195f, 225f, 255f }, new[] { 285f, 315f, 345f },
+        };
+        for (int c = 0; c < 4; c++)
+        {
+            for (int s = 0; s < 3; s++)
+            {
+                var pivot = new Node3D { Name = "TrackArcP_" + c + "_" + s };
+                pivot.Position = arcCenters[c];
+                pivot.RotationDegrees = new Vector3(0, -arcAngles[c][s], 0);
+                area.AddChild(pivot);
+                pivot.AddChild(GeometryKit.Box("TrackArc_" + c + "_" + s,
+                    new Vector3(3.6f, 0.08f, 3.1f), new Vector3(6f, 0.02f, 0), trackRed));
+            }
+        }
+
+        // 源仓雾粒子挂 Playground 组心（ExtFog_Ground_Playground，BuildFogParticles 同值）
+        BuiltCount += 4 + 1 + 6 + 12 + 1;
+    }
+
+    /// <summary>
+    /// 停车场（源仓 BuildParkingLot 逐值直译）：沥青面 32×26 + 两排车位线 12 条
+    /// （x=-13+i*5.2、z=±8.5）+ 排端边线 2 条 + 挡车器 12 条（6 位×2 排，车尾后 25cm）+
+    /// 西入口道闸 4 件套（底座/立柱/横杆/红条，抬杆态——车辆动线本就开放）。
+    /// y 底 0.02 埋进沥青面 1cm 防共面；命名 ParkStop_/ParkGate_ 不撞任何被计前缀（源仓注）。
+    /// </summary>
+    private void BuildParkingLot(Node3D campus)
+    {
+        var area = new Node3D { Name = "ParkingLot", Position = new Vector3(36f, 0f, -24f) };
+        campus.AddChild(area);
+
+        var asphalt = GeometryKit.Solid("ParkingAsphalt", new Color(0.22f, 0.22f, 0.24f));
+        var line = GeometryKit.Solid("LineWhite", new Color(0.92f, 0.92f, 0.9f));
+
+        area.AddChild(GeometryKit.Box("Surface", new Vector3(32f, 0.1f, 26f),
+            new Vector3(0, -0.02f, 0), asphalt));
+
+        for (int i = 0; i < 6; i++)
+        {
+            float x = -13f + i * 5.2f;
+            area.AddChild(GeometryKit.Box("Slot_N_" + i, new Vector3(0.12f, 0.02f, 5f),
+                new Vector3(x, 0.04f, 8.5f), line));
+            area.AddChild(GeometryKit.Box("Slot_S_" + i, new Vector3(0.12f, 0.02f, 5f),
+                new Vector3(x, 0.04f, -8.5f), line));
+        }
+
+        area.AddChild(GeometryKit.Box("SlotEdge_N", new Vector3(5f, 0.02f, 0.12f),
+            new Vector3(13f, 0.04f, 8.5f), line));
+        area.AddChild(GeometryKit.Box("SlotEdge_S", new Vector3(5f, 0.02f, 0.12f),
+            new Vector3(13f, 0.04f, -8.5f), line));
+
+        for (int s = 0; s < 6; s++)
+        {
+            float sx = -10.4f + s * 5.2f;
+            area.AddChild(GeometryKit.Box("ParkStop_N_" + s, new Vector3(3.2f, 0.16f, 0.18f),
+                new Vector3(sx, 0.1f, 10.9f), line));
+            area.AddChild(GeometryKit.Box("ParkStop_S_" + s, new Vector3(3.2f, 0.16f, 0.18f),
+                new Vector3(sx, 0.1f, -10.9f), line));
+        }
+
+        var sportRed = GeometryKit.Solid("SportPadRed", new Color(0.48f, 0.16f, 0.13f));
+        area.AddChild(GeometryKit.Box("ParkGate_Base", new Vector3(0.4f, 0.3f, 0.4f),
+            new Vector3(-16.2f, 0.15f, 2.1f), asphalt));
+        area.AddChild(GeometryKit.Box("ParkGate_Post", new Vector3(0.22f, 1.15f, 0.22f),
+            new Vector3(-16.2f, 0.875f, 2.1f), asphalt));
+        area.AddChild(GeometryKit.Box("ParkGate_Arm", new Vector3(0.1f, 0.09f, 4.0f),
+            new Vector3(-16.2f, 1.45f, 0.1f), line));
+        area.AddChild(GeometryKit.Box("ParkGate_Strip", new Vector3(0.11f, 0.1f, 0.8f),
+            new Vector3(-16.2f, 1.45f, -1.3f), sportRed));
+
+        BuiltCount += 1 + 12 + 2 + 12 + 4;
     }
 
     private static readonly SphereMesh UnitSphere = new() { Radius = 0.5f, Height = 1f };
