@@ -390,6 +390,7 @@ public partial class CampusSpike : Node3D
         BuildPlayground(campus);
         BuildParkingLot(campus);
         BuildLibrary(campus);
+        BuildPerimeterWalls(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
@@ -2528,6 +2529,237 @@ public partial class CampusSpike : Node3D
             new Vector3(px1, roofTop / 2f, pz1), pipeMat));
 
         BuiltCount += 3 + 2 + 1 + 1 + 8 + 1 + 1 + 8 + 8 + 4;
+    }
+
+    // ──────────────────────────────────────────────
+    // 围墙（P7 批 2 段 4a，2026-11-17：源仓 CampusBuilder.BuildPerimeterWalls:1501-1528 +
+    // BuildWallSide/AddWallSegment:1532-1630 + BuildGate:1686-1720 + BuildWallPillars:1721-1753
+    // 直译；翻墙传送交互 WallBreachPoint 属玩法接线，段 4b 单独提交——缺口暂以源仓
+    // BreachPair 视觉件封堵（LowWall+碎石带碰撞，玩家不可穿行））。
+    // 落位对齐既有口径：西/东/北墙贴墙外环带内缘（x=±60 / z=-135，土带在墙外，
+    // 「翻墙后站立面」语义成立）；南墙沿既有 SouthBoundary 隐形墙线 z=+51（D14 土坎在
+    // 墙外 1.2m 保留；内区南缘 z=35 与南墙间 16m 土带翻到墙内侧，注记验收报告 §二十二）。
+    // 缺口/门洞沿坐标用 Unity 原值（南 breach -28、北 30、西 z=-38、东 z=-20；
+    // 校门 gateCenter=0 gateHalf=4——spike 南门楼 z=0 与围墙校门 z=51 并存，双门楼
+    // 为 spike 压缩布局残差，校名招牌落围墙门）。墙段带碰撞（Slab；源仓 Box 默认
+    // hasCollider），压顶/分缝/柱帽无碰撞。spike z 轴与 Unity 镜像（南=+z），
+    // 墙线坐标为 spike 值、缺口沿坐标保持 Unity 值。
+    // ──────────────────────────────────────────────
+
+    private const float WallHeight = 2.6f;
+    private const float WallThickness = 0.4f;
+    private const float BreachGapWidth = 2.6f;
+
+    private void BuildPerimeterWalls(Node3D campus)
+    {
+        var group = new Node3D { Name = "PerimeterWalls" };
+        campus.AddChild(group);
+
+        var wall = GeometryKit.Textured("PerimeterWall", SurfaceTextures.Cement,
+            new Vector3(8, 1, 1), new Color(0.5f, 0.48f, 0.45f));
+
+        // 南墙：中央校门 8m + 西侧翻墙缺口 -28（Unity gateCenter/gateHalf/breaches 逐值）
+        BuildWallSide(group, wall, horizontal: true, fixedCoord: 51f,
+            from: -76f, to: 76f, gateCenter: 0f, gateHalf: 4f,
+            breaches: new[] { -28f }, side: "South");
+        // 北墙：宿舍后方一处缺口 30
+        BuildWallSide(group, wall, horizontal: true, fixedCoord: -135f,
+            from: -76f, to: 76f, gateCenter: float.NaN, gateHalf: 0f,
+            breaches: new[] { 30f }, side: "North");
+        // 西墙：操场边一处缺口 z=-38
+        BuildWallSide(group, wall, horizontal: false, fixedCoord: -60f,
+            from: -135f, to: 51f, gateCenter: float.NaN, gateHalf: 0f,
+            breaches: new[] { -38f }, side: "West");
+        // 东墙：停车场边一处缺口 z=-20
+        BuildWallSide(group, wall, horizontal: false, fixedCoord: 60f,
+            from: -135f, to: 51f, gateCenter: float.NaN, gateHalf: 0f,
+            breaches: new[] { -20f }, side: "East");
+
+        BuildSchoolGate(group);
+        BuildWallPillars(group);
+    }
+
+    /// <summary>墙边分段（源仓 BuildWallSide cursor 算法逐行：缺口排序、留 0.2m
+    /// 最小段长门限；缺口处段 4b 落翻墙交互，本段以 BreachPair 视觉件封堵）。</summary>
+    private void BuildWallSide(Node3D parent, StandardMaterial3D wall, bool horizontal,
+        float fixedCoord, float from, float to, float gateCenter, float gateHalf,
+        float[] breaches, string side)
+    {
+        var gaps = new List<(float Center, float Half, bool IsGate)>();
+        if (!float.IsNaN(gateCenter))
+            gaps.Add((gateCenter, gateHalf, true));
+        foreach (float breach in breaches)
+            gaps.Add((breach, BreachGapWidth / 2f, false));
+        gaps.Sort((a, b) => a.Center.CompareTo(b.Center));
+
+        float cursor = from;
+        foreach (var gap in gaps)
+        {
+            float segmentEnd = gap.Center - gap.Half;
+            if (segmentEnd > cursor + 0.2f)
+                AddWallSegment(parent, wall, horizontal, fixedCoord, cursor, segmentEnd, side);
+            if (!gap.IsGate)
+                BuildBreachRubble(parent, horizontal, fixedCoord, gap.Center, side);
+            cursor = gap.Center + gap.Half;
+        }
+        if (to > cursor + 0.2f)
+            AddWallSegment(parent, wall, horizontal, fixedCoord, cursor, to, side);
+    }
+
+    private void AddWallSegment(Node3D parent, StandardMaterial3D wall, bool horizontal,
+        float fixedCoord, float from, float to, string side)
+    {
+        float length = to - from;
+        float middle = (from + to) / 2f;
+        float halfHeight = WallHeight / 2f;
+
+        Vector3 position = horizontal
+            ? new Vector3(middle, halfHeight, fixedCoord)
+            : new Vector3(fixedCoord, halfHeight, middle);
+        Vector3 size = horizontal
+            ? new Vector3(length, WallHeight, WallThickness)
+            : new Vector3(WallThickness, WallHeight, length);
+
+        parent.AddChild(GeometryKit.Box("Wall_" + side + "_" + middle.ToString("F0"), size, position, wall));
+        parent.AddChild(GeometryKit.StaticBox("WallCollider_" + side + "_" + middle.ToString("F0"), size, position));
+        BuiltCount += 2;
+
+        // M5·A1d V04 逐值：压顶条 +6cm 出檐；分缝 4m 一道（比墙深 4cm 贯穿窄板，
+        // 与 10m 墙柱只在 20m 公倍数相遇，柱身吞缝无需避让）。全件无碰撞（头顶之上）。
+        var capMat = GeometryKit.Solid("WallCap", new Color(0.42f, 0.40f, 0.37f));
+        Vector3 capPosition = horizontal
+            ? new Vector3(middle, WallHeight + 0.06f, fixedCoord)
+            : new Vector3(fixedCoord, WallHeight + 0.06f, middle);
+        Vector3 capSize = horizontal
+            ? new Vector3(length + 0.12f, 0.12f, WallThickness + 0.12f)
+            : new Vector3(WallThickness + 0.12f, 0.12f, length + 0.12f);
+        parent.AddChild(GeometryKit.Box("WallCap_" + side + "_" + middle.ToString("F0"),
+            capSize, capPosition, capMat));
+
+        var jointMat = GeometryKit.Solid("WallJoint", new Color(0.36f, 0.345f, 0.32f));
+        int joints = 0;
+        for (float joint = 4f; joint < length - 0.3f; joint += 4f)
+        {
+            float at = from + joint;
+            Vector3 jointPosition = horizontal
+                ? new Vector3(at, halfHeight, fixedCoord)
+                : new Vector3(fixedCoord, halfHeight, at);
+            Vector3 jointSize = horizontal
+                ? new Vector3(0.07f, WallHeight, WallThickness + 0.08f)
+                : new Vector3(WallThickness + 0.08f, WallHeight, 0.07f);
+            parent.AddChild(GeometryKit.Box("WallJoint_" + side + "_" + at.ToString("F0"),
+                jointSize, jointPosition, jointMat));
+            joints++;
+        }
+        BuiltCount += 2 + joints;
+    }
+
+    /// <summary>翻墙缺口封堵件（源仓 BuildBreachPair 的视觉三件逐值：倒塌半截墙 +
+    /// 碎石两球，带碰撞挡行——段 4b 在此接 WallBreachPoint 双侧交互传送）。</summary>
+    private void BuildBreachRubble(Node3D parent, bool horizontal, float fixedCoord,
+        float along, string side)
+    {
+        var rubble = GeometryKit.Solid("WallRubble", new Color(0.42f, 0.4f, 0.38f));
+        Vector3 center = horizontal
+            ? new Vector3(along, 0f, fixedCoord)
+            : new Vector3(fixedCoord, 0f, along);
+        var breach = new Node3D { Name = "WallBreach_" + side + "_" + along.ToString("F0"), Position = center };
+        parent.AddChild(breach);
+        breach.AddChild(GeometryKit.Box("LowWall",
+            horizontal ? new Vector3(1.1f, 0.9f, 0.5f) : new Vector3(0.5f, 0.9f, 1.1f),
+            new Vector3(0, 0.45f, 0), rubble));
+        breach.AddChild(GeometryKit.StaticBox("LowWallCollider_" + side,
+            horizontal ? new Vector3(1.1f, 0.9f, 0.5f) : new Vector3(0.5f, 0.9f, 1.1f),
+            new Vector3(0, 0.45f, 0)));
+        breach.AddChild(SpherePart("Rubble_A", new Vector3(-0.8f, 0.2f, 0.3f),
+            new Vector3(0.5f, 0.35f, 0.5f), rubble));
+        breach.AddChild(SpherePart("Rubble_B", new Vector3(0.7f, 0.16f, -0.4f),
+            new Vector3(0.4f, 0.3f, 0.4f), rubble));
+        BuiltCount += 4;
+    }
+
+    /// <summary>围墙正门（源仓 BuildGate 逐值：双柱/横梁/柱帽/柱础/牌匾底板/校名，
+    /// 门洞中央在线上；校名 Label3D 面朝门外 +z）。柱/梁带碰撞（源仓默认），
+    /// 帽/础/匾/字无碰撞（源仓 hasCollider:false）。</summary>
+    private void BuildSchoolGate(Node3D parent)
+    {
+        const float GateZ = 51f;
+        var gateMat = GeometryKit.Solid("SchoolGate", new Color(0.45f, 0.2f, 0.18f));
+
+        parent.AddChild(GeometryKit.Box("GatePillarLeft", new Vector3(0.7f, 4f, 0.7f),
+            new Vector3(-4.4f, 2f, GateZ), gateMat));
+        parent.AddChild(GeometryKit.Box("GatePillarLeft_Collider", new Vector3(0.7f, 4f, 0.7f),
+            new Vector3(-4.4f, 2f, GateZ), gateMat));
+        parent.AddChild(GeometryKit.Box("GatePillarRight", new Vector3(0.7f, 4f, 0.7f),
+            new Vector3(4.4f, 2f, GateZ), gateMat));
+        parent.AddChild(GeometryKit.Box("GateBeam", new Vector3(9.5f, 0.6f, 0.7f),
+            new Vector3(0f, 3.9f, GateZ), gateMat));
+        parent.AddChild(GeometryKit.Box("GateBeam_Collider", new Vector3(9.5f, 0.6f, 0.7f),
+            new Vector3(0f, 3.9f, GateZ), gateMat));
+
+        // M5·A1d V03 逐值：柱帽坐梁顶（4.20 起缝）、柱础落地收边、匾垫字与门梁之间
+        var gateTrim = GeometryKit.Solid("GateTrim", new Color(0.34f, 0.31f, 0.29f));
+        parent.AddChild(GeometryKit.Box("GatePillarCap_L", new Vector3(1.05f, 0.14f, 1.05f),
+            new Vector3(-4.4f, 4.27f, GateZ), gateTrim));
+        parent.AddChild(GeometryKit.Box("GatePillarCap_R", new Vector3(1.05f, 0.14f, 1.05f),
+            new Vector3(4.4f, 4.27f, GateZ), gateTrim));
+        parent.AddChild(GeometryKit.Box("GatePillarBase_L", new Vector3(0.95f, 0.35f, 0.95f),
+            new Vector3(-4.4f, 0.175f, GateZ), gateTrim));
+        parent.AddChild(GeometryKit.Box("GatePillarBase_R", new Vector3(0.95f, 0.35f, 0.95f),
+            new Vector3(4.4f, 0.175f, GateZ), gateTrim));
+        parent.AddChild(GeometryKit.Box("GatePlaque", new Vector3(6.6f, 0.95f, 0.08f),
+            new Vector3(0f, 3.9f, GateZ - 0.40f),
+            GeometryKit.Solid("GatePlaqueBoard", new Color(0.18f, 0.14f, 0.10f))));
+
+        var sign = new Label3D
+        {
+            Name = "SchoolSign",
+            Text = "实验中学",
+            Position = new Vector3(0f, 3.9f, GateZ - 0.45f),
+            FontSize = 96,
+            PixelSize = 0.016f, // ≈1.5m 字高（源仓 Sign fontSize:4）
+            Modulate = new Color(0.95f, 0.85f, 0.55f),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+        };
+        sign.RotationDegrees = new Vector3(0, 180, 0); // 面朝门外 +z（考生进门视角，Unity 同向）
+        parent.AddChild(sign);
+        BuiltCount += 15;
+    }
+
+    /// <summary>围墙柱（源仓 BuildWallPillars 逐值：10m 间距、柱身 0.7×3.0×0.7
+    /// （墙 2.6+露头 0.4）、压顶石 0.9×0.12 与墙压顶条同材质；柱身带碰撞（源仓默认），
+    /// 柱帽无碰撞）。南/北墙沿 x=-76..74、西/东墙沿 z=-125..41（Unity 相对边距 10/9.9）。</summary>
+    private void BuildWallPillars(Node3D parent)
+    {
+        var pillar = GeometryKit.Solid("WallPillar", new Color(0.38f, 0.37f, 0.35f));
+        var cap = GeometryKit.Solid("WallCap", new Color(0.42f, 0.40f, 0.37f));
+        float top = WallHeight / 2f;
+        float capY = top + (WallHeight + 0.4f) * 0.5f + 0.06f;
+
+        for (float x = -76f; x <= 74.1f; x += 10f)
+        {
+            parent.AddChild(GeometryKit.Box("Pillar_S_" + x.ToString("F0"),
+                new Vector3(0.7f, WallHeight + 0.4f, 0.7f), new Vector3(x, top, 51f), pillar));
+            parent.AddChild(GeometryKit.Box("PillarCap_S_" + x.ToString("F0"),
+                new Vector3(0.9f, 0.12f, 0.9f), new Vector3(x, capY, 51f), cap));
+            parent.AddChild(GeometryKit.Box("Pillar_N_" + x.ToString("F0"),
+                new Vector3(0.7f, WallHeight + 0.4f, 0.7f), new Vector3(x, top, -135f), pillar));
+            parent.AddChild(GeometryKit.Box("PillarCap_N_" + x.ToString("F0"),
+                new Vector3(0.9f, 0.12f, 0.9f), new Vector3(x, capY, -135f), cap));
+            BuiltCount += 4;
+        }
+        for (float z = -125f; z <= 41.1f; z += 10f)
+        {
+            parent.AddChild(GeometryKit.Box("Pillar_W_" + z.ToString("F0"),
+                new Vector3(0.7f, WallHeight + 0.4f, 0.7f), new Vector3(-60f, top, z), pillar));
+            parent.AddChild(GeometryKit.Box("PillarCap_W_" + z.ToString("F0"),
+                new Vector3(0.9f, 0.12f, 0.9f), new Vector3(-60f, capY, z), cap));
+            parent.AddChild(GeometryKit.Box("Pillar_E_" + z.ToString("F0"),
+                new Vector3(0.7f, WallHeight + 0.4f, 0.7f), new Vector3(60f, top, z), pillar));
+            parent.AddChild(GeometryKit.Box("PillarCap_E_" + z.ToString("F0"),
+                new Vector3(0.9f, 0.12f, 0.9f), new Vector3(60f, capY, z), cap));
+            BuiltCount += 4;
+        }
     }
 
     private static readonly SphereMesh UnitSphere = new() { Radius = 0.5f, Height = 1f };
