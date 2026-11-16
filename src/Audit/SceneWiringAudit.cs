@@ -471,6 +471,19 @@ namespace DormitoryNotes.Audit
                     grounded = false;
             }
             Check(grounded, "AUD-258", "模型脚底贴地（世界 AABB 底部 |y|≤5cm）");
+
+            // AUD-259：FBX 自带动画库解扣（2026-11-17 用户放行，迁移计划 §3 预留项）——
+            // 每名 StudentModel 子树有 AnimationPlayer 且 walk/idle clips 在位
+            // （loop 由 BindAnimation 运行期置 Linear，判据只核存在性）。
+            bool animOk = true;
+            foreach (string name in npcNames)
+            {
+                var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
+                var anim = npc?.GetNodeOrNull<AnimationPlayer>("Student/StudentModel/AnimationPlayer");
+                if (anim == null || !anim.HasAnimation("walk") || !anim.HasAnimation("idle"))
+                    animOk = false;
+            }
+            Check(animOk, "AUD-259", "FBX 动画库在树（walk/idle clips 每名在位）");
         }
 
         private static int CountMeshes(Node? root)

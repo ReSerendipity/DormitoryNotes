@@ -88,6 +88,9 @@ namespace DormitoryNotes.NPC
         public override void _Ready()
         {
             CollectRenderers(this);
+            // 建造侧绑定时可能尚未入树（Play 在树外只登记不推进）——入树后补播入场态
+            if (_anim != null && _behavior == StudentBehavior.Walk && _anim.HasAnimation(AnimWalk))
+                _anim.Play(AnimWalk);
         }
 
         private void CollectRenderers(Node node)
@@ -130,10 +133,72 @@ namespace DormitoryNotes.NPC
             // 面容模糊：异常状态下头部换成无特征的暗色，模拟看不清脸
             // （F-0009 后与臆想面目模糊共用一处判定，见 ApplyFaceMaterial）
             ApplyFaceMaterial();
+            UpdateAnimation();
+        }
+
+        /// <summary>行为态 → FBX 动画切换（Walk/PanicRun 走行、其余在场态待立；缺席停播）。</summary>
+        private void UpdateAnimation()
+        {
+            if (_anim == null)
+                return;
+
+            switch (_behavior)
+            {
+                case StudentBehavior.Walk:
+                    if (_anim.HasAnimation(AnimWalk))
+                    {
+                        _anim.SpeedScale = 1f;
+                        _anim.Play(AnimWalk);
+                    }
+                    break;
+                case StudentBehavior.PanicRun:
+                    if (_anim.HasAnimation(AnimWalk))
+                    {
+                        _anim.SpeedScale = _walkSpeed > 0f ? _runSpeed / _walkSpeed : 1f;
+                        _anim.Play(AnimWalk);
+                    }
+                    break;
+                case StudentBehavior.Absent:
+                    _anim.Stop();
+                    break;
+                default:
+                    if (_anim.HasAnimation(AnimIdle))
+                    {
+                        _anim.SpeedScale = 1f;
+                        _anim.Play(AnimIdle);
+                    }
+                    break;
+            }
         }
 
         /// <summary>面目模糊窗口（F-0009 臆想）：为真时无论行为正常与否都换无特征头。</summary>
         private bool _faceBlurred;
+
+        // FBX 自带动画库（P7 批 1 补遗，2026-11-17 用户放行解扣：迁移计划 §3 预留
+        // 「walk 动画遗留候 Godot 原生 FBX」）。Kenney Blocky FBX 自带 27 clips，
+        // 走行态播 walk、其余在场态播 idle、缺席停播；缺 clip 静默跳过。
+        private AnimationPlayer? _anim;
+        private const string AnimWalk = "walk";
+        private const string AnimIdle = "idle";
+
+        /// <summary>由建造侧绑定 FBX 自带动画库（模型分支专用；降级分支为 null）。</summary>
+        public void BindAnimation(AnimationPlayer? anim)
+        {
+            _anim = anim;
+            if (anim == null)
+                return;
+
+            foreach (string clipName in new[] { AnimWalk, AnimIdle })
+            {
+                Animation? clip = anim.GetAnimation(clipName);
+                if (clip != null)
+                    clip.LoopMode = Animation.LoopModeEnum.Linear;
+            }
+
+            string? entry = _behavior == StudentBehavior.Walk ? AnimWalk : AnimIdle;
+            if (anim.HasAnimation(entry))
+                anim.Play(entry);
+        }
 
         public override void _EnterTree()
         {
