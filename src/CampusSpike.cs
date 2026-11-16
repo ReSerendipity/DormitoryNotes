@@ -3432,7 +3432,105 @@ public partial class CampusSpike : Node3D
             new Vector3(0, -0.06f, 0.20f), GeometryKit.Solid("NightstandDrawerMat", new Color("5c4532"))));
         room.AddChild(stand);
 
-        BuiltCount += 6; // 房壳 + 床 + 外部床覆层 + 床头柜 + 门套 + 踢脚线
+        // ── P7 批 2 段 6（2026-11-17）：玩家房间家具补齐（源仓 BuildPlayerRoomInterior
+        // 的 V27/V28/V29 细件逐值直译，坐标按 spike 203 房几何映射——spike 建床即用
+        // Unity 公式（床心=距西墙 0.28+0.475、距北墙 0.1+0.975），书桌/凳/值日角沿用
+        // 同一局部映射：书桌贴东墙右中、凳在桌床之间、值日角在东北墙角；门/前=南 +z
+        // 与源仓 +z 前向同构，无镜像）。床细件挂 DormBed（局部 y 以床架顶 3.41 起算），
+        // 其余挂 room 绝对坐标。V28 口径：桌面/凳面收薄但顶面高度一字不变（0.75/0.45）；
+        // V29：暖瓶木塞盖+白搪瓷缸；全件除标注外无碰撞（源仓 hasCollider 逐件照抄）。
+        // 值日角挂 DutyStation（"扫地擦地（值日）"，仅内务时段可扫，先例口径）。
+        var ironFrame = GeometryKit.Solid("IronFrame", new Color(0.26f, 0.27f, 0.28f));
+        bed.AddChild(GeometryKit.Box("BedRail_L", new Vector3(0.05f, 0.12f, 1.75f),
+            new Vector3(-0.445f, -0.09f, 0), ironFrame));
+        bed.AddChild(GeometryKit.Box("BedRail_R", new Vector3(0.05f, 0.12f, 1.75f),
+            new Vector3(0.445f, -0.09f, 0), ironFrame));
+        bed.AddChild(GeometryKit.Box("BedHeadBoard", new Vector3(0.95f, 0.35f, 0.06f),
+            new Vector3(0, 0.365f, -0.915f), ironFrame));
+        bed.AddChild(GeometryKit.Box("BedFootBoard", new Vector3(0.95f, 0.30f, 0.06f),
+            new Vector3(0, 0.19f, 0.93f), ironFrame));
+        var quiltFoldMat = GeometryKit.Solid("QuiltFold", new Color(0.32f, 0.40f, 0.50f));
+        bed.AddChild(GeometryKit.Box("QuiltFold_Side", new Vector3(0.03f, 0.26f, 1.10f),
+            new Vector3(0.47f, 0.14f, 0.32f), quiltFoldMat));
+        bed.AddChild(GeometryKit.Box("QuiltFold_Top", new Vector3(0.87f, 0.03f, 0.14f),
+            new Vector3(0, 0.325f, -0.19f), quiltFoldMat));
+        bed.AddChild(GeometryKit.Box("UnderBedCase", new Vector3(0.55f, 0.26f, 0.80f),
+            new Vector3(0, -0.28f, 0.35f),
+            GeometryKit.Solid("UnderBedCase", new Color(0.30f, 0.31f, 0.36f))));
+
+        var deskWood = wallMat;
+        float deskX = 25.4f;
+        room.AddChild(GeometryKit.Box("Desk", new Vector3(0.7f, 0.05f, 1.2f),
+            new Vector3(deskX, floorY + 0.725f, cz), deskWood));
+        room.AddChild(GeometryKit.StaticBox("Desk_Body", new Vector3(0.7f, 0.05f, 1.2f),
+            new Vector3(deskX, floorY + 0.725f, cz)));
+        for (int lx = 0; lx < 2; lx++)
+        {
+            for (int lz = 0; lz < 2; lz++)
+            {
+                room.AddChild(GeometryKit.Box("DeskLeg_" + (lx * 2 + lz + 1),
+                    new Vector3(0.05f, 0.70f, 0.05f),
+                    new Vector3(deskX + (lx == 0 ? -0.30f : 0.30f), floorY + 0.35f,
+                        cz + (lz == 0 ? -0.53f : 0.53f)), deskWood));
+            }
+        }
+        room.AddChild(GeometryKit.Box("DeskApron", new Vector3(0.60f, 0.12f, 0.04f),
+            new Vector3(deskX, floorY + 0.64f, cz + 0.55f), deskWood));
+        var darkMat6 = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
+        room.AddChild(GeometryKit.Box("DeskDrawer", new Vector3(0.45f, 0.40f, 0.50f),
+            new Vector3(deskX + 0.125f, floorY + 0.20f, cz - 0.30f), darkMat6));
+        room.AddChild(GeometryKit.Box("DeskDrawerFace", new Vector3(0.03f, 0.34f, 0.44f),
+            new Vector3(deskX - 0.115f, floorY + 0.20f, cz - 0.30f), darkMat6));
+        room.AddChild(GeometryKit.Box("DeskDrawerKnob", new Vector3(0.04f, 0.05f, 0.06f),
+            new Vector3(deskX - 0.15f, floorY + 0.20f, cz - 0.30f), ironFrame));
+        float stoolX = deskX - 0.9f;
+        room.AddChild(GeometryKit.Box("Stool", new Vector3(0.4f, 0.05f, 0.4f),
+            new Vector3(stoolX, floorY + 0.425f, cz), deskWood));
+        room.AddChild(GeometryKit.StaticBox("Stool_Body", new Vector3(0.4f, 0.05f, 0.4f),
+            new Vector3(stoolX, floorY + 0.425f, cz)));
+        for (int lx = 0; lx < 2; lx++)
+        {
+            for (int lz = 0; lz < 2; lz++)
+            {
+                room.AddChild(GeometryKit.Box("StoolLeg_" + (lx * 2 + lz + 1),
+                    new Vector3(0.045f, 0.40f, 0.045f),
+                    new Vector3(stoolX + (lx == 0 ? -0.155f : 0.155f), floorY + 0.20f,
+                        cz + (lz == 0 ? -0.155f : 0.155f)), deskWood));
+            }
+        }
+
+        // 暖水瓶 + 木塞盖 + 搪瓷缸（V29；坐床头柜台面 y=3.45，源仓 floorY+0.61→柜顶口径）
+        float nsZ = -85.75f;
+        var thermosMat = GeometryKit.Solid("Thermos", new Color(0.55f, 0.18f, 0.12f));
+        room.AddChild(GeometryKit.Cylinder("Thermos", 0.32f, 0.14f,
+            new Vector3(21.30f, floorY + 0.61f, nsZ), thermosMat));
+        room.AddChild(GeometryKit.Cylinder("ThermosCap", 0.06f, 0.05f,
+            new Vector3(21.30f, floorY + 0.80f, nsZ), darkMat6));
+        room.AddChild(GeometryKit.Cylinder("ThermosCup", 0.07f, 0.045f,
+            new Vector3(21.43f, floorY + 0.485f, nsZ - 0.13f),
+            GeometryKit.Solid("EnamelCup", new Color(0.94f, 0.94f, 0.92f))));
+
+        // 值日工具角（B3）：东北墙角——扫帚（柄带碰撞供交互射线）+ 刷头 + 簸箕
+        // （带碰撞交互命中体）+ DutyStation 交互件（"扫地擦地（值日）"）。
+        var dutyCorner = new Node3D { Name = "DutyCorner", Position = new Vector3(25.4f, floorY, -87.65f) };
+        room.AddChild(dutyCorner);
+        var broomStick = GeometryKit.Solid("BroomStick", new Color(0.62f, 0.48f, 0.30f));
+        dutyCorner.AddChild(GeometryKit.Cylinder("BroomHandle", 1.20f, 0.04f,
+            new Vector3(-0.12f, 0.62f, 0), broomStick));
+        dutyCorner.AddChild(GeometryKit.Cylinder("BroomHandle_Body", 1.20f, 0.04f,
+            new Vector3(-0.12f, 0.62f, 0), broomStick));
+        dutyCorner.AddChild(GeometryKit.Box("BroomBrush", new Vector3(0.30f, 0.10f, 0.22f),
+            new Vector3(-0.02f, 0.05f, 0), GeometryKit.Solid("BroomHead", new Color(0.80f, 0.68f, 0.35f))));
+        dutyCorner.AddChild(GeometryKit.Box("Dustpan", new Vector3(0.34f, 0.12f, 0.30f),
+            new Vector3(0.16f, 0.06f, 0.16f), GeometryKit.Solid("Dustpan", new Color(0.42f, 0.46f, 0.50f))));
+        dutyCorner.AddChild(GeometryKit.StaticBox("Dustpan_Body", new Vector3(0.34f, 0.12f, 0.30f),
+            new Vector3(0.16f, 0.06f, 0.16f)));
+        var duty = new World.DutyStation { Name = "DutyStation_203" };
+        duty.Position = new Vector3(0, 0.6f, 0);
+        duty.SetPromptText("扫地擦地（值日）");
+        dutyCorner.AddChild(duty);
+
+        BuiltCount += 6 + 6 + 2 + 6 + 3 + 7 + 1; // 家具补齐批（床细件/书桌凳/暖瓶/值日角）
     }
 
     /// <summary>
