@@ -1098,7 +1098,10 @@ namespace DormitoryNotes.Audit
             // 环湖 4 + 操场/停车场 4 + 宿舍/教学楼前 3；spike 四批补齐后可见灯头全表 21。
             // 判据仍是精确计数（10→21 为补件对齐，非放宽）。
             Check(CountMatching(_spike, "Lamp_", "_Head") == 21, "AUD-432",
-                $"路灯可见件 21 盏（源仓 5×2+4+4+3，实={CountMatching(_spike, "Lamp_", "_Head")}）");
+                $"路灯可见件 21 盏（10 主干道 + 4 环湖 + 4 操场/停车场 + 3 楼前，" +
+                $"实={CountMatching(_spike, "Lamp_", "_Head")}）；P7 段 7 语义真位重钉：" +
+                "主干道 Lamp_00~09（11m 间距映射）、环湖 Lamp_10~13（湖心镜像偏移）、" +
+                "操场/停车场 Lamp_14~17（组心相对偏移 1:1 源值）、楼前 Lamp_18~20（门位偏移）");
             // 源仓 Post Cylinder hasCollider:true：21 盏灯杆各一根细圆柱碰撞（r=0.125，贴杆不挡走道）。
             int postBodies = CountCylinderBodies(_spike, "Lamp_", "_PostBody");
             Check(postBodies == 21, "AUD-615",
