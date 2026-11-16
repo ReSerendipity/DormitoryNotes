@@ -43,7 +43,7 @@ namespace DormitoryNotes.Audit
             _spike = GetParent<CampusSpike>();
             RunAll();
             GD.Print($"SCENE_AUDIT_PASS checks={_pass} na={_na} failures={_fail} " +
-                     $"groups={_groups}/46 unimplemented={46 - _groups}");
+                     $"groups={_groups}/47 unimplemented={47 - _groups}");
             GetTree().Quit(_fail > 0 ? 1 : 0);
         }
 
@@ -100,7 +100,8 @@ namespace DormitoryNotes.Audit
             AuditLake();
             AuditPlayground();
             AuditParkingLot();
-            _groups = 46;
+            AuditLibrary();
+            _groups = 47;
         }
 
         // ──────────────────────────────────────────────
@@ -1853,6 +1854,27 @@ namespace DormitoryNotes.Audit
                 $"挡车器 12（6 位×2 排，实={(area == null ? -1 : CountByPrefix(area, "ParkStop_"))}）");
             Check(area != null && CountByPrefix(area, "ParkGate_") == 4, "AUD-618c",
                 $"道闸 4 件套（底座/立柱/横杆/红条，实={(area == null ? -1 : CountByPrefix(area, "ParkGate_"))}）");
+        }
+
+        /// <summary>P7 批 2 段 3：图书馆直译组——主体/门/柱/匾/招牌/女儿墙/窗片。</summary>
+        private void AuditLibrary()
+        {
+            Node? lib = FindNodeByName(_spike, "Library");
+            Check(lib != null && CountByPrefix(lib, "LibParapet_") == 4
+                  && CountByPrefix(lib, "LibCap_") == 4, "AUD-619",
+                $"图书馆女儿墙 4 + 压顶 4（实={(lib == null ? -1 : CountByPrefix(lib, "LibParapet_"))}"
+                + $"/{(lib == null ? -1 : CountByPrefix(lib, "LibCap_"))}）");
+            Check(lib != null && CountByPrefix(lib, "DoorLeaf_") == 2
+                  && CountByPrefix(lib, "DoorFrame_") == 3
+                  && CountByPrefix(lib, "DoorHandle_") == 2, "AUD-619b",
+                "图书馆门框三边 + 双开门扇 + 把手（源仓 V25 配方）");
+            Check(lib != null && CountByPrefix(lib, "Pillar_") == 2
+                  && CountByPrefix(lib, "LibWin_") == 8, "AUD-619c",
+                $"门廊双柱 + 高窗片 8（正/背各 4，实={(lib == null ? -1 : CountByPrefix(lib, "Pillar_"))}"
+                + $"/{(lib == null ? -1 : CountByPrefix(lib, "LibWin_"))}）");
+            var sign = FindNodeByName(_spike, "LibrarySign") as Label3D;
+            Check(sign != null && sign.Text == "图书馆", "AUD-619d",
+                "「图书馆」招牌在树且文案逐字");
         }
 
         private void AuditFogParticles()
