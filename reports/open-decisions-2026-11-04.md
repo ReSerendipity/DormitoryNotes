@@ -20,6 +20,10 @@
 | D16 | AUD-402：是否允许从 Unity 源仓搬运 6 张 CC0 原图 | **已实施（2026-11-07，D16 放行；6 张复制+哈希核对+材质挂接+AUD-402 转真）** |
 | D17 | AUD-501：是否扩建到三栋教学楼×2 层并建走廊语义体积 | **已决定：不做（只为一条 NA 扩建两栋楼不值当；AUD-501 永久 NA）** |
 | D18 | AUD-582：三档后处理 Profile 是否移植（继承 D6） | **已决定：不做（会推翻刚验收的 D6 渲染口径；AUD-582 永久 NA）** |
+| D19 | 出货包独立导出（exe + .NET 运行时，约 213MB） | **已实施（2026-11-08，README「导出 Windows 可执行版本」节实测；编号当时只记在 README，此处补记入账）** |
+| D20 | 轻量分发（PCK + 本机编辑器，约 40MB） | **已实施（2026-11-08，README「轻量分发」节实测；补记同上）** |
+| D21 | 应用图标是否自绘 | **已决（2026-11-16）：不发明——源仓无自定义图标，Godot 走引擎默认，语义等价** |
+| D22 | 窗口标题/工程名是否改源仓 productName（`DormitoryNotes`） | 未决 |
 
 ---
 
@@ -270,3 +274,24 @@ P5「雾密度与颜色」若指观感调优，须给目标值并说明与 D6 �
   `SerializableVector3` 的 (0,0,0) 默认值不会被使用，未发现未初始化值路径。
 - **结论**：当前无法稳定复现，触发条件未知（疑似一次性时序/物理下坠，未取证）。按纪律不硬改；
   若再次出现，请保留当时 `save_3.json`、DEBUG 叠加层整屏与出现前后的位置/物理日志，再按证据定位。
+
+## D21 应用图标是否自绘（2026-11-16，已决：不发明）
+
+- **是什么**：P6 打包出货清单含「图标」项；Godot 仓库当前无 `config/icon`、无 icon.svg，导出包用引擎默认图标。
+- **源仓核对（2026-11-16）**：Unity `ProjectSettings.asset` `m_BuildTargetIcons: []`、`m_BuildTargetPlatformIcons: []`
+  （:341-342）——源仓出货包同样用 Unity 引擎默认图标。`Assets/Art/Icons/` 12 件全部是目录物品图标
+  （Godot 侧已按 D8 以纯代码 64×64 等价物化，与应用图标无关）。
+- **定案**：不自绘、不下载、不设 `config/icon`——两边同为「引擎默认图标」，语义等价；自绘属新增设计，
+  违反「只搬语义不改设计」。证据与冒烟清单见验收报告 §十九。
+- **若日后反悔**：作为新设计决策拍板图标源（自绘/委托/素材），改 `project.godot` `config/icon` 并重跑 D19 导出冒烟。
+
+## D22 窗口标题/工程名是否改源仓 productName（未决）
+
+- **是什么**：Godot `config/name="Dormitory Notes · Godot Spike"` 是 P0 spike 自述口径；源仓
+  `ProjectSettings.asset` `productName=DormitoryNotes`、`companyName=ReSerendipity`。出货包窗口标题当前带
+  「Godot Spike」字样。
+- **为什么需要拍板**：改标题属品牌/发行口径（影响窗口标题与导出元数据），且 `assembly_name`
+  （`DormitoryNotesGodot`）与导出 data 目录名（取工程名）联动，牵动 D19 交付物结构，不能擅自改。
+- **现状（未做）**：维持 spike 自述；版本号已按源仓直迁（`config/version="0.1.0"`，验收报告 §十九-1）。
+- **若拍板改名**：改 `project.godot` `config/name`（注意 data 目录名随工程名变化，需重跑 D19/D20 冒烟与
+  README 结构说明）；`assembly_name` 是否同步另议。
