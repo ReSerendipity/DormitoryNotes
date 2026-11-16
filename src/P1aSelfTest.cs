@@ -3636,6 +3636,63 @@ public partial class P1aSelfTest : Node
         //（玩家胶囊 0.35 + NPC 0.18 = 0.53——走点可达性与擦肩余量的下界核对）
         Check(new Vector3(15, 0, -77.7f).DistanceTo(new Vector3(16, 0, -78)) > 0.5f,
             "P2 摆位不挡走点：C 与末走点距离 >0.5m");
+
+        // P7 批 1（2026-11-17）：真模型主分支生效——每名命名 NPC 的 Student 子树挂
+        // StudentModel（Kenney FBX 实例，网格 ≥6，ufbx 实测每款 6 网格）；脚底贴地
+        // （世界 AABB 底部 |y|≤5cm）；胶囊碰撞仍在（交互命中/挡玩家不因体构分支变化）。
+        // 模型加载失败时的降级兜底分支（胶囊三件套）不走运行期负向注入——由审计
+        // AUD-255（在盘哈希）在场判据 + PushError 语义保证，报告另记。
+        string[] p7Names =
+        {
+            "NPC_Roommate_A", "NPC_Roommate_B", "NPC_Roommate_C",
+            "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject"
+        };
+        int modelOkCount = 0;
+        foreach (string name in p7Names)
+        {
+            var npc = GetNodeOrNull<NPC.NpcDialogueInteractable>($"../Campus/NamedStudents/{name}");
+            var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+            bool modelOk = model != null && CountModelMeshes(model!) >= 6
+                && Mathf.Abs(ModelWorldBottom(model!)) <= 0.05f
+                && npc!.GetNodeOrNull<StaticBody3D>("BodyCollider") != null;
+            if (modelOk)
+                modelOkCount++;
+        }
+        Check(modelOkCount == 6,
+            $"P2 六名命名 NPC 真模型挂接+贴地+碰撞在树（实={modelOkCount}/6）");
+    }
+
+    private static int CountModelMeshes(Node root)
+    {
+        int count = root is MeshInstance3D ? 1 : 0;
+        foreach (Node child in root.GetChildren())
+            count += CountModelMeshes(child);
+        return count;
+    }
+
+    private static float ModelWorldBottom(Node3D root)
+    {
+        float bottom = float.PositiveInfinity;
+        bool first = true;
+        WalkModelBottom(root, root.GlobalTransform, ref bottom, ref first);
+        return first ? 0f : bottom;
+
+        static void WalkModelBottom(Node3D node, Transform3D nodeWorldXf,
+            ref float bottom, ref bool first)
+        {
+            if (node is MeshInstance3D mi && mi.Mesh != null)
+            {
+                float candidate = (nodeWorldXf * mi.Mesh.GetAabb()).Position.Y;
+                if (first || candidate < bottom)
+                    bottom = candidate;
+                first = false;
+            }
+            foreach (Node child in node.GetChildren())
+            {
+                if (child is Node3D n3)
+                    WalkModelBottom(n3, nodeWorldXf * n3.Transform, ref bottom, ref first);
+            }
+        }
     }
 
     /// <summary>

@@ -964,12 +964,17 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
-    /// 单个命名 NPC 构造：Unity NpcBuilder.BuildStudent 的"资产缺失降级兜底"分支
-    /// 逐值直译（胶囊三件套体构——Kenney 真模型属美术资产，按"不引资源"纪律候资产批）。
-    /// 节点树（Unity 同物体多组件的等价展开）：根 = NpcDialogueInteractable，
-    /// 子 = StudentNPC（挂 Body/Head/Backpack 网格，异常态隐藏由它统一接管）+
-    /// StaticBody3D 胶囊碰撞（交互射线经父链命中根交互件；InteractionSystem
-    /// 只认 IsEnabled，异常态由 NpcDialogueInteractable._Process 关闭）。
+    /// 单个命名 NPC 构造：Unity NpcBuilder.BuildStudent 全分支直译（P7 批 1，2026-11-17）。
+    /// 主分支 = Kenney Blocky 真模型（12 款池按 name 稳定哈希轮转，proto.114 同构：
+    /// 自适应缩放到身高 1.45m、脚底贴地落位、FBX 自带 AnimationPlayer 闲置——
+    /// 骨骼动画拍板文本明确本批不接，滑行沿用 M-5a 口径）；降级分支 = 胶囊三件套
+    /// （资产缺失兜底，学生不消失）。节点树（Unity 同物体多组件的等价展开）：
+    /// 根 = NpcDialogueInteractable，子 = StudentNPC（模型或胶囊体构，异常态隐藏由它
+    /// 统一接管）+ StaticBody3D 胶囊碰撞（交互射线经父链命中根交互件；
+    /// InteractionSystem 只认 IsEnabled，异常态由 NpcDialogueInteractable._Process 关闭）。
+    /// 碰撞统一沿用降级分支口径（r0.18/h1.7 中心在根）——源仓模型分支
+    /// （r0.24/h1.45 center(0,0.7,0)）与其降级分支本就异构，Godot 两侧统一，
+    /// 交互命中/挡玩家语义不因资产在场与否变化（差异注记，见验收报告 §二十一）。
     /// </summary>
     private void BuildNamedStudent(Node3D group, string nodeName, Vector3 position,
         float yaw, NPCData npcData)
@@ -979,36 +984,69 @@ public partial class CampusSpike : Node3D
         root.RotationDegrees = new Vector3(0, yaw, 0);
         root.SetPromptText($"与{npcData.DisplayName}交谈");
 
-        var uniform = GeometryKit.Solid("StudentUniform", new Color(0.2f, 0.33f, 0.55f));
         var headNormal = GeometryKit.Solid("StudentHead", new Color(0.78f, 0.68f, 0.58f));
         var headFaceless = GeometryKit.Solid("StudentHeadFaceless", new Color(0.05f, 0.05f, 0.06f));
-        var backpack = GeometryKit.Solid("StudentBackpack", new Color(0.12f, 0.13f, 0.16f));
 
-        // 体构兜底分支（Unity 值）：胶囊 r0.18/h1.7 中心在根；头球 r0.16 局部(0,0.95,0)；
-        // 背包 0.3×0.44×0.16 局部(0,0.28,0.24)——Unity z=-0.24 在其(+z 前)背面，
-        // Godot 前向为 -z，镜像取 +0.24
         var student = new StudentNPC { Name = "Student" };
         root.AddChild(student);
 
-        var body = new MeshInstance3D { Name = "Body" };
-        body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
-        body.MaterialOverride = uniform;
-        student.AddChild(body);
+        PackedScene? modelScene = LoadStudentModel(nodeName, out string modelId);
+        if (modelScene != null)
+        {
+            // 主分支：真模型实例化。ufbx 实测 0 碰撞件（探针 2026-11-17），
+            // 源仓「剥 Collider/marker」在本侧为无对应件（注记，不臆造）。
+            var model = modelScene.Instantiate<Node3D>();
+            model.Name = "StudentModel";
+            student.AddChild(model);
 
-        var head = new MeshInstance3D { Name = "Head" };
-        head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
-        head.Position = new Vector3(0, 0.95f, 0);
-        head.MaterialOverride = headNormal;
-        student.AddChild(head);
+            // 自适应缩放：渲染包围盒高度 → 目标身高 1.45m（对齐原胶囊系，源仓同款门限）
+            Aabb aabb = ComputeSubtreeAabb(model);
+            float rawHeight = aabb.Size.Y;
+            if (rawHeight > 0.01f)
+            {
+                float s = 1.45f / rawHeight;
+                model.Scale = new Vector3(s, s, s);
+            }
 
-        var pack = new MeshInstance3D { Name = "Backpack" };
-        pack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
-        pack.Position = new Vector3(0, 0.28f, 0.24f);
-        pack.MaterialOverride = backpack;
-        student.AddChild(pack);
+            // 落位：ufbx 实测 FBX 原点=脚底（vmin_y=0、身高 2.7，探针 2026-11-17）→
+            // 缩放后脚底在 model 局部 0；根系约定根=胶囊中心（y0.85），脚底贴地取
+            // Position.y=-BodyY。源仓 localPosition=0 的落位依赖其导入器原点约定，
+            // 「学生站立贴地」语义目标一致，根系换算差异如实注记（验收报告 §二十一）。
+            model.Position = new Vector3(0, -0.85f, 0);
+        }
+        else
+        {
+            GD.PushError("[CampusSpike] 盘上无 Kenney 角色模型（M-5a 资产缺失）：" + modelId
+                + " —— 回退胶囊拼装（学生不消失）");
+            var uniform = GeometryKit.Solid("StudentUniform", new Color(0.2f, 0.33f, 0.55f));
+            var backpack = GeometryKit.Solid("StudentBackpack", new Color(0.12f, 0.13f, 0.16f));
+
+            // 体构兜底分支（Unity 值）：胶囊 r0.18/h1.7 中心在根；头球 r0.16 局部(0,0.95,0)；
+            // 背包 0.3×0.44×0.16 局部(0,0.28,0.24)——Unity z=-0.24 在其(+z 前)背面，
+            // Godot 前向为 -z，镜像取 +0.24
+            var body = new MeshInstance3D { Name = "Body" };
+            body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
+            body.MaterialOverride = uniform;
+            student.AddChild(body);
+
+            var head = new MeshInstance3D { Name = "Head" };
+            head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
+            head.Position = new Vector3(0, 0.95f, 0);
+            head.MaterialOverride = headNormal;
+            student.AddChild(head);
+
+            var pack = new MeshInstance3D { Name = "Backpack" };
+            pack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
+            pack.Position = new Vector3(0, 0.28f, 0.24f);
+            pack.MaterialOverride = backpack;
+            student.AddChild(pack);
+        }
 
         // 静止单点路径（Unity path=new Vector3[0] → 单点"原地"）；walkSpeed 公式
-        // 1.5+(len%3)*0.25 len=1 → 1.75，runSpeed 4.6，groundY=BodyY 0.85
+        // 1.5+(len%3)*0.25 len=1 → 1.75，runSpeed 4.6，groundY=BodyY 0.85。
+        // 两态材质两分支同传（proto.114 接口不变）：模型分支无 "Head" 节点
+        // （FBX 内部网格节点名为小写 head），面容换装在模型分支静默跳过 =
+        // 源仓模型分支同构（黑影态整模黑化候对接批）。
         student.Setup(new[] { position }, 1.75f, 4.6f, 0.85f, yaw,
             headNormal, headFaceless);
         root.Configure(npcData, student);
@@ -1021,6 +1059,68 @@ public partial class CampusSpike : Node3D
         root.AddChild(colliderBody);
 
         group.AddChild(root);
+    }
+
+    /// <summary>
+    /// Kenney Blocky 模型池（源仓 NpcBuilder.BuildStudent:147 逐款一致，
+    /// a~r 款号范围内取 12 款）与稳定名哈希轮转。Unity string.GetHashCode 运行时
+    /// 相关（.NET 进程内随机化），跨引擎不可复现——「同名固定款、名间差异化确定」
+    /// 的轮转语义以固定算法承载（FNV-1a 32），判据钉确定性不变量，不追求与 Unity
+    /// 逐字节同款（源仓自身跨 Unity 版本亦不保证，注记）。
+    /// </summary>
+    internal static readonly string[] StudentModelPool =
+    {
+        "character-a", "character-b", "character-e", "character-g",
+        "character-j", "character-k", "character-m", "character-o",
+        "character-q", "character-r", "character-d", "character-f",
+    };
+
+    internal static int StableNameHash(string s)
+    {
+        unchecked
+        {
+            uint hash = 2166136261u;
+            foreach (char c in s)
+            {
+                hash ^= c;
+                hash *= 16777619u;
+            }
+            return (int)hash;
+        }
+    }
+
+    /// <summary>按名取款并加载 FBX 场景；缺盘返回 null（降级兜底分支接管）。</summary>
+    private static PackedScene? LoadStudentModel(string nodeName, out string modelId)
+    {
+        int hash = System.Math.Abs(StableNameHash(nodeName));
+        modelId = StudentModelPool[hash % StudentModelPool.Length];
+        return ResourceLoader.Load<PackedScene>(
+            $"res://assets/art/models/students/{modelId}.fbx");
+    }
+
+    /// <summary>子树合并 AABB（局部系；transform 累乘 × mesh.GetAabb，探针算法搬正）。</summary>
+    private static Aabb ComputeSubtreeAabb(Node3D root)
+    {
+        Aabb merged = default;
+        bool first = true;
+        WalkAabb(root, new Transform3D(Basis.Identity, Vector3.Zero), ref merged, ref first);
+        return merged;
+    }
+
+    private static void WalkAabb(Node3D node, Transform3D parentXf, ref Aabb merged, ref bool first)
+    {
+        Transform3D xf = parentXf * node.Transform;
+        if (node is MeshInstance3D mi && mi.Mesh != null)
+        {
+            Aabb world = xf * mi.Mesh.GetAabb();
+            merged = first ? world : merged.Merge(world);
+            first = false;
+        }
+        foreach (Node child in node.GetChildren())
+        {
+            if (child is Node3D n3)
+                WalkAabb(n3, xf, ref merged, ref first);
+        }
     }
 
     /// <summary>

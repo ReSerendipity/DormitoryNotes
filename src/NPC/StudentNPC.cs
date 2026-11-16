@@ -31,10 +31,10 @@ namespace DormitoryNotes.NPC
     /// Godot 迁移注记（P1d 第 10 批）：MonoBehaviour→Node3D；
     /// Update→_Process；Time.deltaTime→delta 参数；
     /// SetVisible→SetVisualsVisible（Node3D 内建同名方法避让重命名，语义不变）。
-    /// 美术注记（M-5a）：Unity 侧 Kenney Blocky 真模型与 Quaternius 树为既有资产，
-    /// Godot 侧本批**不引入资源**——可见性切换用 GeometryInstance3D.Visible 即可
-    /// （自检用程序化 Mesh 占位）；头部材质换装（正常面容/无面容）保留接口与判定，
-    /// _head 为 null 时静默跳过，真模型接入属 P2 资产管线批次。
+    /// 美术注记（M-5a → P7 批 1，2026-11-17）：命名 NPC 已接 Kenney Blocky 真模型
+    /// （CampusSpike 主分支，12 款池轮转），可见性切换对 FBX 网格同样生效
+    /// （CollectRenderers 收全部 MeshInstance3D）；头部材质换装（正常面容/无面容）
+    /// 保留接口与判定，_head 为 null 时静默跳过——模型分支与源仓同构候黑影态对接批。
     /// Camera.main→玩家根节点子树查 Camera3D（缓存；找不到时等价源仓无主相机 false）；
     /// Quaternion.LookRotation/Slerp→Basis.LookingAt+Quaternion.Slerp（水平朝向）。
     /// </summary>
@@ -50,7 +50,9 @@ namespace DormitoryNotes.NPC
         /// <summary>出现异常的最低压抑值。低于此值一律正常行走。</summary>
         [Export] private float _anomalyPressureThreshold = GameConstants.PressureNormalMax + 1f;
 
-        // 头部材质（正常面容 / 异常无面容）——真模型候 P2 资产管线，本批占位为 null
+        // 头部材质（正常面容 / 异常无面容）——两分支同传（proto.114 接口不变）；
+        // 模型分支无 "Head" 节点（FBX 内部网格名为小写 head），换装静默跳过 =
+        // 源仓模型分支同构，黑影态整模黑化候对接批（P7 批 1 注记）
         private Material? _headMaterialNormal;
         private Material? _headMaterialFaceless;
 

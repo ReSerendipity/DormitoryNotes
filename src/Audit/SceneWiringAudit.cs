@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
@@ -42,7 +43,7 @@ namespace DormitoryNotes.Audit
             _spike = GetParent<CampusSpike>();
             RunAll();
             GD.Print($"SCENE_AUDIT_PASS checks={_pass} na={_na} failures={_fail} " +
-                     $"groups={_groups}/43 unimplemented={43 - _groups}");
+                     $"groups={_groups}/44 unimplemented={44 - _groups}");
             GetTree().Quit(_fail > 0 ? 1 : 0);
         }
 
@@ -63,6 +64,7 @@ namespace DormitoryNotes.Audit
             AuditRecreation();
             AuditCanteenWindow();
             AuditNamedNpc();
+            AuditStudentModels();
             AuditQuestManager();
             AuditInventory();
             AuditDialoguePanel();
@@ -96,7 +98,7 @@ namespace DormitoryNotes.Audit
             AuditOutsideRing();
             AuditPlazaTerrazzo();
             AuditLake();
-            _groups = 43;
+            _groups = 44;
         }
 
         // ──────────────────────────────────────────────
@@ -383,6 +385,130 @@ namespace DormitoryNotes.Audit
                 if (FindNodeByName(_spike, name) == null)
                     allPresent = false;
             Check(allPresent, "AUD-232", "六名命名 NPC 节点名齐备（摆位数据直译）");
+        }
+
+        /// <summary>
+        /// P7 批 1（2026-11-17）：Kenney Blocky 学生真模型组——在盘哈希/轮转确定性/
+        /// 真模型挂接/脚底贴地。前置判据零改动，纯新增组（43→44）。
+        /// </summary>
+        private void AuditStudentModels()
+        {
+            // AUD-255：12 款在盘 + SHA256 逐文件（D16/AUD-402 先例：磁盘哈希为硬边界；
+            // 源仓只读复制，字节与哈希同源仓，P7-1 拍板口径）
+            (string File, string Sha256)[] expectedAssets =
+            {
+                ("character-a", "ff5010002ca7b42d6055691d9f781a1dfa3a1266abb2ac32a7bf7a565bc62724"),
+                ("character-b", "4e44fe749cef19bc911a748f53737be78c2db194d78a10ec1fa875811d760645"),
+                ("character-e", "00a4afb70bf6cde3cc78b589380c06bc1ed28ea0bfa99d12d49b8c8f89afe5ac"),
+                ("character-g", "33a194e8a5156fe8feaef45a8e26411ab438a37c88602fe4a979ffb6bf1d8598"),
+                ("character-j", "05f192a180a8988043c04d5567d3249ea50b5bbce53cf913c6b16692d3beabea"),
+                ("character-k", "408842e617665f881f07c02aff4c88393348dc77cf603dc0999cd418101706d7"),
+                ("character-m", "cc9974bd8e66d2f648227705994c90a380f0f0bf41351fd70829c66ccc31aba9"),
+                ("character-o", "d902f56b264fe7816c767ce1e4748845d8620181f15a6e29d0cbf86d504145d6"),
+                ("character-q", "d6417d8ee0fe8d02386e2c0a144642cd3d1abeb1b9832f4c5d804f3b31faff0d"),
+                ("character-r", "22205ad3e4708a6a8503e7f2174d556a5ce896d7be906444a3df3b49e8045d47"),
+                ("character-d", "093aa628c63e8cba13445262616e5df65a87702b1f65705142b840795c078274"),
+                ("character-f", "3df6d9bfc62eebf1d0dc3cbd60384ad31e7ea4d4c6b0485836957443d6bcff76"),
+            };
+            bool hashesOk = true;
+            foreach ((string file, string sha) in expectedAssets)
+            {
+                if (FileAccess.GetSha256($"res://assets/art/models/students/{file}.fbx") != sha)
+                    hashesOk = false;
+            }
+            Check(hashesOk, "AUD-255",
+                "Kenney 学生模型 12 款在盘且 SHA256 逐文件一致（源仓只读复制）");
+
+            // AUD-256：轮转确定性——同名两算同款；六名命名 NPC 款名逐字钉死
+            // （机制单一真源 = CampusSpike.StableNameHash/StudentModelPool，
+            // k/m/o/e/k/f 共 5 款差异化，2026-11-17 FNV-1a 实测）
+            string[] npcNames =
+            {
+                "NPC_Roommate_A", "NPC_Roommate_B", "NPC_Roommate_C",
+                "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject",
+            };
+            Check(CampusSpike.StableNameHash("NPC_Roommate_A")
+                      == CampusSpike.StableNameHash("NPC_Roommate_A"),
+                "AUD-256a", "模型轮转确定性（同名两算同款）");
+            string[] expectedModels = { "k", "m", "o", "e", "k", "f" };
+            bool rotationOk = true;
+            for (int i = 0; i < npcNames.Length; i++)
+            {
+                int hash = Math.Abs(CampusSpike.StableNameHash(npcNames[i]));
+                string actual = CampusSpike.StudentModelPool[
+                    hash % CampusSpike.StudentModelPool.Length];
+                if (actual != "character-" + expectedModels[i])
+                    rotationOk = false;
+            }
+            Check(rotationOk, "AUD-256",
+                "六名命名 NPC 轮转款名逐字一致（k/m/o/e/k/f，5 款差异化）");
+
+            // AUD-257：真模型挂接——每名 Student 子树有 StudentModel 且 MeshInstance3D ≥6
+            // （ufbx 实测每款 6 网格：leg×2/torso/arm×2/head）
+            bool modelOk = true;
+            foreach (string name in npcNames)
+            {
+                var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
+                var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+                if (model == null || CountMeshes(model) < 6)
+                    modelOk = false;
+            }
+            Check(modelOk, "AUD-257", "六名 NPC 真模型挂接（StudentModel 在树、网格 ≥6/名）");
+
+            // AUD-258：脚底贴地——StudentModel 世界系 AABB 底部 |y|≤5cm
+            // （P0 地面平面 y=0；根系换算落位 Position.y=-BodyY 的结果判据）
+            bool grounded = true;
+            foreach (string name in npcNames)
+            {
+                var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
+                var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+                if (model == null)
+                {
+                    grounded = false;
+                    continue;
+                }
+                if (Mathf.Abs(SubtreeWorldBottom(model)) > 0.05f)
+                    grounded = false;
+            }
+            Check(grounded, "AUD-258", "模型脚底贴地（世界 AABB 底部 |y|≤5cm）");
+        }
+
+        private static int CountMeshes(Node? root)
+        {
+            if (root == null)
+                return 0;
+            int count = root is MeshInstance3D ? 1 : 0;
+            foreach (Node child in root.GetChildren())
+                count += CountMeshes(child);
+            return count;
+        }
+
+        private static float SubtreeWorldBottom(Node3D root)
+        {
+            float bottom = float.PositiveInfinity;
+            bool first = true;
+            WalkBottom(root, root.GlobalTransform, ref bottom, ref first);
+            return first ? 0f : bottom;
+
+            // nodeWorldXf = node 自身的世界变换（root 由调用方给定 GlobalTransform，
+            // 子节点沿父链累乘——root 不重复乘自身局部 Transform）
+            static void WalkBottom(Node3D node, Transform3D nodeWorldXf, ref float bottom,
+                ref bool first)
+            {
+                if (node is MeshInstance3D mi && mi.Mesh != null)
+                {
+                    Aabb world = nodeWorldXf * mi.Mesh.GetAabb();
+                    float candidate = world.Position.Y;
+                    if (first || candidate < bottom)
+                        bottom = candidate;
+                    first = false;
+                }
+                foreach (Node child in node.GetChildren())
+                {
+                    if (child is Node3D n3)
+                        WalkBottom(n3, nodeWorldXf * n3.Transform, ref bottom, ref first);
+                }
+            }
         }
 
         private void AuditQuestManager()
