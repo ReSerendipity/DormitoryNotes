@@ -881,3 +881,87 @@ SCENE_AUDIT_PASS checks=159 na=2 failures=0 groups=43/43 unimplemented=0
 - D9（文案）、D22（工程名）均已实施并验证；open-decisions 相应条目归档。
 - 出货包（HEAD 含两项改动重导出）实机链路 8/8 通过；项目维持「可出货」状态，
   剩余仅用户亲手 30 分钟动线复核（候办，不阻塞）。
+
+## 二十一、P7 批 1：Kenney Blocky 学生真模型落地（2026-11-17，P7-1 放行后即日执行）
+
+> 提案见 [p7-restoration-proposal-2026-11-16.md](p7-restoration-proposal-2026-11-16.md)；
+> 拍板登记见 open-decisions（P7-1~P7-5 按建议通过）。本节记录批 1 全量执行与验证。
+
+### 二十一-1、资产批（P7-1 放行，D16 口径）
+
+- Unity 仓 `Assets/Kenney/BlockyCharacters/` 只读复制 12 款 FBX（模型池 a/b/e/g/j/k/m/o/q/r/d/f，
+  与源仓 `NpcBuilder.BuildStudent:147` 逐款一致）+ `LICENSE-kenney-blocky.txt` 到
+  `assets/art/models/students/`；逐文件 SHA256 与源仓一致。包内其余 6 款（c/h/i/l/n/p）源仓未用，
+  未复制；FurnitureKit 候 P7-5 再议。
+- 留痕文档：[docs/cc0-surfaces.md](../docs/cc0-surfaces.md) 新增模型节（来源/边界/实测注记）。
+
+### 二十一-2、实测探针（临时测量件，验后删除）
+
+- ufbx 导入语义实测（character-a/b/m 三款）：原点=脚底（vmin_y=0）、身高 2.7、宽 1.6（T-pose）、
+  每款 6 网格（leg×2/torso/arm×2/head）、**0 碰撞件**、材质纯白无顶点色（Kenney 白模，源仓同构）、
+  每款自带 AnimationPlayer 27 clips（含 `walk` 0.67s，loop 未标记）。
+- 两项拍板约束的落实：**本批不接骨骼动画**（拍板文本明确，AnimationPlayer 闲置，解扣候后续批）、
+  **不臆造颜色**（白模=源仓 FBX 同款，换装属新设计候拍板）。
+
+### 二十一-3、实现（全分支直译，proto.114 同构）
+
+- `CampusSpike.BuildNamedStudent` 改造为全分支：
+  - **主分支**：按名稳定哈希轮转（FNV-1a 32；Unity `string.GetHashCode` 运行时相关不可跨引擎
+    复现，轮转语义「同名固定款、名间差异化」以固定算法承载，判据钉确定性不变量）→ 实例化
+    → 自适应缩放（`1.45/rawHeight`，源仓同款门限 0.01）→ 脚底贴地（`Position.y=-BodyY`，
+    ufbx 原点=脚底实测下的根系换算，源仓 `localPosition=0` 依赖其导入器原点约定，语义目标
+    「学生站立贴地」一致，差异注记）。
+  - **降级分支**：原胶囊三件套逐值保留（加载失败 `PushError` + 学生不消失）。
+  - **碰撞统一**：沿用降级分支口径（r0.18/h1.7 中心在根）——源仓模型分支（r0.24/h1.45
+    center(0,0.7,0)）与其降级分支本就异构，Godot 两侧统一，交互命中/挡玩家语义不因资产在场变化。
+  - **两态接口**：`Setup` 两分支同传 headNormal/headFaceless；模型分支无 "Head" 节点
+    （FBX 内部网格名小写 head），面容换装静默跳过 = 源仓模型分支同构，黑影态整模黑化候对接批。
+- `StudentNPC` 类头注释同步（P1d「不引入资源」注记 → P7 批 1 已接入）。
+
+### 二十一-4、判据（新增组，前置判据零改动）
+
+- 审计新增第 44 组（AUD-255~258）：
+  - `AUD-255` 12 款在盘 + SHA256 逐文件（D16/AUD-402 先例，哈希硬编码清单）；
+  - `AUD-256a` 轮转确定性（同名两算同款）；`AUD-256` 六名 NPC 款名逐字（k/m/o/e/k/f，5 款差异化，
+    FNV-1a 2026-11-17 实测）；
+  - `AUD-257` 真模型挂接（StudentModel 在树、网格 ≥6/名）；
+  - `AUD-258` 脚底贴地（世界 AABB 底部 |y|≤5cm）。
+- P1a 新增 1 条（P2 场景段）：六名 NPC「真模型挂接+贴地+碰撞在树」合并断言。
+
+### 二十一-5、四条基线（2026-11-17 复跑原文，HEAD 含批 1 全部改动）
+
+```text
+已成功生成。
+    0 个警告
+    0 个错误
+
+已通过! - 失败:     0，通过:   538，已跳过:     0，总计:   538，持续时间: 158 ms
+
+SPIKE_PASS built=933 waypoints=5 walked=101.4m time=15.7s final_pos=(15.352144, 0.850937, -77.10222) on_floor=True
+DORM2F_WALK end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+P1A_PASS checks=1043
+
+SCENE_AUDIT_PASS checks=164 na=2 failures=0 groups=44/44 unimplemented=0
+```
+
+判据只增：审计 159→164（+AUD-255/256a/256/257/258）、组 43→44、P1a 1042→1043；
+走点五点与 2F 三段逐字零退化；na 仍 2（AUD-501/582）。
+
+### 二十一-6、GUI 取证（出货包重导出实机）
+
+- 重导出后新开局走动：远景教学楼/食堂前的命名 NPC（课代表/班主任/科任）呈现 Kenney Blocky
+  真模型轮廓（头/躯干/四肢分明），脚底贴地；昼夜两图
+  `builds/windows/shot-p7-01-npc-models.png`（夜）、`shot-p7-02-npc-models-day.png`（昼，不入库）。
+- 门厅内三室友在玩家身后站位，本批截图未正面取到（机器侧 AUD-257/258 已逐名钉挂接与贴地，
+  用户 Play 时顺带复核观感）。
+- 时段/任务/作息链路随走动正常推进（05:37 清晨洗漱 → 06:25 早操 → 06:53 早自习，任务目标同步换装）。
+
+### 二十一-7、结论
+
+- 批 1 收口：资产 12 款入库（哈希判据）、主分支/降级分支全直译、判据 +5 条全绿、
+  GUI 模型渲染与贴地取证通过。
+- 候用户：①Play 亲手看命名 NPC 观感（白模=源仓同款；换装/上色属新设计候拍板）；
+  ②FBX 动画解扣（walk/idle 循环驱动）候拍板后单独小批；③批 2 布局全量按提案推进
+  （下一队列，一段一提交）。

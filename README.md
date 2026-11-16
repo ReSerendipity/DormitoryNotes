@@ -40,9 +40,14 @@
   出货包重导出并实机 Play 取证 8/8（截图 `builds/windows/shot-final-*.png`，不入库）。
 - 2026-11-16：**P7 还原级升级提案立卷**（「建模简陋/剧情简陋」的解法与资产放行边界，
   候拍板 P7-1~P7-5）：[reports/p7-restoration-proposal-2026-11-16.md](reports/p7-restoration-proposal-2026-11-16.md)。
-- 当前读数（2026-11-16 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
-  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`、
-  `--audit checks=159 na=2 failures=0 groups=43/43`。
+- 2026-11-17 **P7 批 1 落地**（还原级升级·资产批）：Kenney Blocky 学生真模型 12 款从源仓只读
+  复制入库（P7-1 放行，哈希逐文件判据 AUD-255），命名 NPC 主分支按名稳定哈希轮转实例化
+  （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
+  审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
+  详见验收报告 §二十一。
+- 当前读数（2026-11-17 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
+  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1043`、
+  `--audit checks=164 na=2 failures=0 groups=44/44`。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
