@@ -461,6 +461,66 @@ namespace DormitoryNotes.Core.Data
             report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
                 dlgSubject, ContentDrafts.DialogueLines("dlg_subject"), errors);
 
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgAHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueAHookPath, "dlg_roommate_a_hook", ContentDrafts.DialogueLines("dlg_roommate_a_hook"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgAHook, ContentDrafts.DialogueLines("dlg_roommate_a_hook"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgADeep = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueADeepPath, "dlg_roommate_a_deep", ContentDrafts.DialogueLines("dlg_roommate_a_deep"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgADeep, ContentDrafts.DialogueLines("dlg_roommate_a_deep"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgBHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueBHookPath, "dlg_roommate_b_hook", ContentDrafts.DialogueLines("dlg_roommate_b_hook"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgBHook, ContentDrafts.DialogueLines("dlg_roommate_b_hook"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgBDeep = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueBDeepPath, "dlg_roommate_b_deep", ContentDrafts.DialogueLines("dlg_roommate_b_deep"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgBDeep, ContentDrafts.DialogueLines("dlg_roommate_b_deep"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgCHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueCHookPath, "dlg_roommate_c_hook", ContentDrafts.DialogueLines("dlg_roommate_c_hook"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgCHook, ContentDrafts.DialogueLines("dlg_roommate_c_hook"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgCDeep = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueCDeepPath, "dlg_roommate_c_deep", ContentDrafts.DialogueLines("dlg_roommate_c_deep"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgCDeep, ContentDrafts.DialogueLines("dlg_roommate_c_deep"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgRepHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueRepHookPath, "dlg_class_rep_hook", ContentDrafts.DialogueLines("dlg_class_rep_hook"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgRepHook, ContentDrafts.DialogueLines("dlg_class_rep_hook"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgRepDeep = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueRepDeepPath, "dlg_class_rep_deep", ContentDrafts.DialogueLines("dlg_class_rep_deep"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgRepDeep, ContentDrafts.DialogueLines("dlg_class_rep_deep"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgHomeroomHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueHomeroomHookPath, "dlg_homeroom_hook", ContentDrafts.DialogueLines("dlg_homeroom_hook"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgHomeroomHook, ContentDrafts.DialogueLines("dlg_homeroom_hook"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgHomeroomDeep = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueHomeroomDeepPath, "dlg_homeroom_deep", ContentDrafts.DialogueLines("dlg_homeroom_deep"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgHomeroomDeep, ContentDrafts.DialogueLines("dlg_homeroom_deep"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgSubjectHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueSubjectHookPath, "dlg_subject_hook", ContentDrafts.DialogueLines("dlg_subject_hook"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgSubjectHook, ContentDrafts.DialogueLines("dlg_subject_hook"), errors);
+            // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
+            DialogueData dlgSubjectDeep = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueSubjectDeepPath, "dlg_subject_deep", ContentDrafts.DialogueLines("dlg_subject_deep"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgSubjectDeep, ContentDrafts.DialogueLines("dlg_subject_deep"), errors);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_RoommateA.asset",
                 "roommate_a", "周远（上铺）", dlgA);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_RoommateB.asset",

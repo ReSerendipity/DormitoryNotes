@@ -6,7 +6,7 @@ using DormitoryNotes.Core.Data;
 namespace DormitoryNotesGodot.Tests
 {
     /// <summary>
-    /// P2 逐项对账：ContentAssets 物化的 27 个资产（3 目录 + 12 物品 + 6 对话 + 6 NPC）
+    /// P2 逐项对账：ContentAssets 物化的资产（3 目录 + 12 物品 + 18 对话（含 P7 批 3a 钩子/深交 12）+ 6 NPC）
     /// 与 Unity 侧内容真源（SceneSetupTool.EnsureItemAssets/EnsureErrandAssets/EnsureNpcAssets
     /// 的字面量 + ContentDrafts）逐字段核对；幂等自证（同库二轮 EnsureAll 观测量全零）；
     /// 防挤占端到端（物化后再跑草稿 upsert，跑腿选项不丢）。对应迁移计划 §4 P2 验收
@@ -30,13 +30,13 @@ namespace DormitoryNotesGodot.Tests
             var (library, report, errors) = BuildStandard();
 
             Assert.Empty(errors);
-            Assert.Equal(27, report.AssetCount);
+            Assert.Equal(39, report.AssetCount); // P7 批 3a：+12 钩子/深交对话段
             Assert.Equal(12, report.ItemCount);
             Assert.Equal(6, report.ErrandCount);
             Assert.Equal(120, report.SocialEventCount);
             Assert.Equal(60, report.SocialConflictCount);
             Assert.Equal(60, report.SocialReconcileCount);
-            Assert.Equal(6, report.DialogueCount);
+            Assert.Equal(18, report.DialogueCount); // P7 批 3a：+12
             Assert.Equal(6, report.NpcCount);
 
             // 首跑观测量：物品/NPC 全新建，对话首建自带草稿行（upsert 0），
@@ -62,7 +62,7 @@ namespace DormitoryNotesGodot.Tests
                 $"二轮必须零补入：upsert={second.DialogueUpsertChanged} choices={second.ErrandChoicesChanged} " +
                 $"items={second.ItemsCreated} npcs={second.NpcsCreated}");
             Assert.Empty(errors);
-            Assert.Equal(27, second.AssetCount);
+            Assert.Equal(39, second.AssetCount); // P7 批 3a：幂等口径同步
 
             // ADR-0003「已存在不覆盖」：资产实例原样返回，不被重建
             Assert.Same(batteryBefore, library.ItemById("battery"));
