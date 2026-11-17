@@ -145,38 +145,49 @@ namespace DormitoryNotes.NPC
                 // 以索引+时段+压抑阶段做确定性挑选，
                 // 这样同一帧内多次调用结果一致，也不会随机到"每次看都不是同一个人"
                 bool absent = i >= present;
-                student.ApplyBehavior(absent || !allowAnomaly
-                    ? StudentBehavior.Absent
-                    : PickBehavior(i));
+                if (absent || !allowAnomaly)
+                {
+                    student.ApplyBehavior(StudentBehavior.Absent);
+                    student.ApplyDissonance(StudentNPC.DissonanceKind.None);
+                }
+                else
+                {
+                    // 2026-09-06 收敛（GDD §6.1b）：旧版重诡异行为停用——
+                    // 观感层只派发疏离三表现（走近/询问即恢复），正常行走为基准线。
+                    student.ApplyBehavior(StudentBehavior.Walk);
+                    student.ApplyDissonance(PickDissonance(i));
+                }
             }
         }
 
-        private StudentBehavior PickBehavior(int index)
+        /// <summary>
+        /// 疏离三表现收敛表（GDD §6.1b 2026-09-06 版逐值）：
+        /// Normal 全正常；Unease 疏离 8%；Distortion 停顿 12%+疏离 10%；
+        /// Collapse 回避 18%+停顿 12%+疏离 10%；Abyss 回避 25%+停顿 18%+疏离 12%。
+        /// </summary>
+        private StudentNPC.DissonanceKind PickDissonance(int index)
         {
-            // 0~1 之间的稳定伪随机：黄金比哈希，避免每帧抖动
             float roll = StableRoll(index);
 
             return _stage switch
             {
-                PressureStage.Normal => StudentBehavior.Walk,
-                PressureStage.Unease => roll < 0.10f ? StudentBehavior.FrozenLoop
-                              : roll < 0.20f ? StudentBehavior.StandFacingWall
-                              : StudentBehavior.Walk,
-                PressureStage.Distortion => roll < 0.08f ? StudentBehavior.PanicRun
-                              : roll < 0.20f ? StudentBehavior.VanishWhenWatched
-                              : roll < 0.30f ? StudentBehavior.FrozenLoop
-                              : roll < 0.45f ? StudentBehavior.StandFacingWall
-                              : StudentBehavior.Walk,
-                PressureStage.Collapse => roll < 0.10f ? StudentBehavior.Absent
-                              : roll < 0.35f ? StudentBehavior.PanicRun
-                              : roll < 0.50f ? StudentBehavior.VanishWhenWatched
-                              : roll < 0.70f ? StudentBehavior.StandFacingWall
-                              : StudentBehavior.Walk,
-                _ => roll < 0.15f ? StudentBehavior.Absent
-                     : roll < 0.50f ? StudentBehavior.PanicRun
-                     : roll < 0.70f ? StudentBehavior.VanishWhenWatched
-                     : roll < 0.90f ? StudentBehavior.StandFacingWall
-                     : StudentBehavior.Walk
+                PressureStage.Unease => roll < 0.08f
+                    ? StudentNPC.DissonanceKind.Ignore : StudentNPC.DissonanceKind.None,
+                PressureStage.Distortion => roll < 0.12f
+                    ? StudentNPC.DissonanceKind.Pause
+                    : roll < 0.22f ? StudentNPC.DissonanceKind.Ignore
+                    : StudentNPC.DissonanceKind.None,
+                PressureStage.Collapse => roll < 0.18f
+                    ? StudentNPC.DissonanceKind.Detour
+                    : roll < 0.30f ? StudentNPC.DissonanceKind.Pause
+                    : roll < 0.40f ? StudentNPC.DissonanceKind.Ignore
+                    : StudentNPC.DissonanceKind.None,
+                PressureStage.Abyss => roll < 0.25f
+                    ? StudentNPC.DissonanceKind.Detour
+                    : roll < 0.43f ? StudentNPC.DissonanceKind.Pause
+                    : roll < 0.55f ? StudentNPC.DissonanceKind.Ignore
+                    : StudentNPC.DissonanceKind.None,
+                _ => StudentNPC.DissonanceKind.None
             };
         }
 

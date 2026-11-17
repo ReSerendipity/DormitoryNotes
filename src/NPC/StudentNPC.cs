@@ -108,6 +108,76 @@ namespace DormitoryNotes.NPC
             }
         }
 
+        /// <summary>
+        /// 疏离观感层三表现（GDD §6.1b 收敛版，P7 批 3b）：
+        /// Ignore=视而不见（走照走，头部调暗"记不清表情"）；Pause=突然顿一下；
+        /// Detour=回头走（远远避开）。全部为玩家观感层，走近 2.5m/询问即恢复如常——
+        /// 与旧版重诡异行为（面壁/死循环/被注视消失，枚举保留供既有测试）区分。
+        /// </summary>
+        public enum DissonanceKind { None, Ignore, Pause, Detour }
+
+        private DissonanceKind _dissonance = DissonanceKind.None;
+        private Vector3 _dissonanceHeadPos = Vector3.Zero;
+        private static readonly Color DullTint = new(0.42f, 0.40f, 0.38f);
+
+        /// <summary>由种群调度器派发疏离表现；走近恢复由 _Process 自查。</summary>
+        public void ApplyDissonance(DissonanceKind kind)
+        {
+            if (_dissonance == kind)
+                return;
+
+            if (_dissonance == DissonanceKind.Ignore)
+                RestoreVisuals();
+            if (_dissonance == DissonanceKind.Detour && kind == DissonanceKind.None)
+                ReversePath(); // 回正路径
+
+            _dissonance = kind;
+            _pauseTimer = kind == DissonanceKind.Pause ? 2.5f : 0f;
+
+            switch (kind)
+            {
+                case DissonanceKind.Ignore:
+                    TintVisuals(DullTint);
+                    break;
+                case DissonanceKind.Detour:
+                    ReversePath();
+                    break;
+            }
+        }
+
+        private void ReversePath()
+        {
+            for (int i = 0, j = _path.Length - 1; i < j; i++, j--)
+                (_path[i], _path[j]) = (_path[j], _path[i]);
+            _pathIndex = 0;
+        }
+
+        private readonly Dictionary<MeshInstance3D, Material?> _tintedOriginal = new();
+
+        private void TintVisuals(Color tint)
+        {
+            foreach (MeshInstance3D mesh in _renderers)
+            {
+                Material? original = mesh.MaterialOverride;
+                _tintedOriginal[mesh] = original; // 还原 = 恢复原材质（可能是有名共享缓存）
+
+                // 共享缓存材质不可改（AUD-541 合批口径）——实例化一份再调暗
+                var clone = original is StandardMaterial3D mat
+                    ? (StandardMaterial3D)mat.Duplicate()
+                    : new StandardMaterial3D { AlbedoColor = tint };
+                clone.ResourceName = ""; // 调暗材质无名（审计共享材质判据不误伤）
+                clone.AlbedoColor *= tint;
+                mesh.MaterialOverride = clone;
+            }
+        }
+
+        private void RestoreVisuals()
+        {
+            foreach (var (mesh, original) in _tintedOriginal)
+                mesh.MaterialOverride = original;
+            _tintedOriginal.Clear();
+        }
+
         public void ApplyBehavior(StudentBehavior behavior)
         {
             if (_behavior == behavior)
@@ -240,6 +310,15 @@ namespace DormitoryNotes.NPC
             if (gm == null || gm.CurrentState != GameState.Playing)
                 return;
 
+            // 疏离观感走近恢复（GDD："走近/询问即恢复如常"）
+            if (_dissonance != DissonanceKind.None)
+            {
+                Node3D? player = SpawnAnchors.ResolvePlayerTransform();
+                if (player != null
+                    && GlobalPosition.DistanceTo(player.GlobalPosition) < 2.5f)
+                    ApplyDissonance(DissonanceKind.None);
+            }
+
             switch (_behavior)
             {
                 case StudentBehavior.Walk:
@@ -272,7 +351,7 @@ namespace DormitoryNotes.NPC
             if (!HasPath)
                 return;
 
-            if (pause && _pauseTimer > 0f)
+            if ((pause || _dissonance == DissonanceKind.Pause) && _pauseTimer > 0f)
             {
                 _pauseTimer -= dt;
                 return;
