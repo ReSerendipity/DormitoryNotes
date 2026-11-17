@@ -77,7 +77,11 @@ namespace DormitoryNotes.Core
                    $"压抑峰值：{pressurePeak:0.#}（崩溃线 {EndingRules.CollapsePressureLine:0}）\n" +
                    $"理智谷值：{sanityMin:0.#}（崩溃线 {EndingRules.CollapseSanityLine:0}）\n" +
                    $"期末排名：第 {Mathf.Clamp(rank, 1, total)} 名 / {total} 人（百分位 {percent:0.#}%）\n" +
-                   $"社交参与：{socialCount} 次";
+                   $"社交参与：{socialCount} 次" +
+                   // P7 批 3c：线索佐证行（只加展示，不改判定线；ClueSystem 缺席时省略）
+                   (ClueSystem.Instance != null
+                       ? "\n" + ClueSystem.Instance.BasisText()
+                       : string.Empty);
         }
     }
 }

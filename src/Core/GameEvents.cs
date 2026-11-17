@@ -485,6 +485,13 @@ namespace DormitoryNotes.Core.Events
         public RelationshipChangedEvent(string npcId) => NpcId = npcId;
     }
 
+    /// <summary>线索收集（P7 批 3c：五通道统一；UI 刷新/佐证行刷新用）。</summary>
+    public readonly struct ClueCollectedEvent
+    {
+        public readonly string ClueId;
+        public ClueCollectedEvent(string clueId) => ClueId = clueId;
+    }
+
     // ──────────────────────────────────────────────
     // 黑影事件（MonsterAI，P1d 第 10 批直迁）
     // ──────────────────────────────────────────────

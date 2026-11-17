@@ -23,6 +23,50 @@ public partial class CampusSpike : Node3D
     private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
     private NPC.StudentNPC[] _strollStudents = System.Array.Empty<NPC.StudentNPC>();
 
+    /// <summary>
+    /// 环境线索观察点 ×4（P7 批 3c，2026-11-17）：假线索交互件（GDD §7.2 环境线索通道）
+    /// ——湖畔反光/走廊尽头 404/公告栏/操场边天台影。交互即收集（ClueSystem.Collect），
+    /// 全部臆想假线索（IsTrue=false，可现实解释）；真线索走对话通道（深交段完成收集）。
+    /// </summary>
+    private void BuildEnvironmentClues(Node3D campus)
+    {
+        var group = new Node3D { Name = "EnvironmentClues" };
+        campus.AddChild(group);
+
+        (string Id, string Name, string Prompt, string Notice, Vector3 Pos)[] spots =
+        {
+            ("clue_fake_lake", "湖面的反光", "查看湖面",
+                "夜里的湖面偶尔亮一下，像手电。走近了看，只是对岸路灯的倒影。",
+                new Vector3(-6f, 0.3f, -88f)),
+            ("clue_fake_404", "走廊尽头的门", "查看尽头那扇门",
+                "那扇门总关着。周远说那屋不住学生——可门缝里明明晾着毛巾。",
+                new Vector3(-25f, 1.0f, -56f)),
+            ("clue_fake_roster", "公告栏的成绩单", "查看公告栏",
+                "成绩单上好像多了一个名字。凑近再看，纸面只有墨渍。",
+                new Vector3(9f, 1.0f, -2f)),
+            ("clue_fake_shadow", "操场边的天台", "望向教学楼天台",
+                "头顶好像有人影掠过。抬头只有云，和一只过路的鸟。",
+                new Vector3(-14f, 0.3f, -53f)),
+        };
+
+        foreach (var spot in spots)
+        {
+            var node = new World.EnvClueNode { Name = "EnvClue_" + spot.Id, Position = spot.Pos };
+            node.Configure(spot.Id, spot.Prompt, spot.Notice);
+            group.AddChild(node);
+            var body = new StaticBody3D { Name = "EnvClueBody_" + spot.Id };
+            body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.2f, 2.0f, 1.2f) } });
+            node.AddChild(body);
+            var marker = new MeshInstance3D { Name = "EnvClueMark_" + spot.Id };
+            marker.Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.9f, 0.06f) };
+            marker.Position = new Vector3(0, 1.2f, 0);
+            marker.MaterialOverride = GeometryKit.Textured("ClueBoard", SurfaceTextures.Wood,
+                new Vector3(1, 1, 1), new Color(0.42f, 0.34f, 0.24f));
+            node.AddChild(marker);
+            BuiltCount += 3;
+        }
+    }
+
     /// <summary>场景内容库（27 资产，P2 物化；headless 自检与 GUI 运行期共用）。</summary>
     public ContentLibrary Library { get; private set; } = null!;
 
@@ -166,6 +210,7 @@ public partial class CampusSpike : Node3D
         AddChild(new InfoSystem { Name = "InfoSystem" });
         // P7 批 3a：关系系统（亲密度/可疑度内存账 + 档位/钩子登记；Trust 既有存档账本不动）
         AddChild(new Core.RelationshipSystem { Name = "RelationshipSystem" });
+        AddChild(new Core.ClueSystem { Name = "ClueSystem" });
         AddChild(new SaveSystem { Name = "SaveSystem" });
 
         var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
@@ -424,6 +469,7 @@ public partial class CampusSpike : Node3D
         _queueStudents = BuildPopulation(campus);
         _strollStudents = BuildPopulationStroll(campus);
         BuildPerimeterWalls(campus);
+        BuildEnvironmentClues(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
