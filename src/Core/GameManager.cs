@@ -88,6 +88,8 @@ namespace DormitoryNotes.Core
         /// </summary>
         public void StartNewGame()
         {
+            // P7 批 3a：亲密度/可疑度内存账随开局重置（Trust 既有存档账本不受影响）
+            RelationshipSystem.Instance?.ResetRuntime();
             ChangeState(GameState.Playing);
         }
 

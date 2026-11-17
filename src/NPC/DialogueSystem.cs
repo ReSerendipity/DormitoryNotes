@@ -3,6 +3,7 @@ using Godot;
 using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
 using DormitoryNotes.Core.Events;
+using DormitoryNotes.Spike;
 
 namespace DormitoryNotes.NPC
 {
@@ -28,6 +29,14 @@ namespace DormitoryNotes.NPC
         private const int MaxDisplayedChoices = 4;
 
         [Export] private int _defaultTrust = 20;
+
+    /// <summary>最近一次对话的 id（钩子/深交段结算登记用，P7 批 3a）。</summary>
+    public string LastDialogueId { get; private set; } = "";
+
+    private Core.Data.ContentLibrary? _contentLibrary;
+
+    /// <summary>由场景搭建注入内容库（照 ErrandManager.BindCatalog 注入先例）。</summary>
+    public void BindLibrary(Core.Data.ContentLibrary library) => _contentLibrary = library;
 
         private readonly Dictionary<string, int> _trust = new();
 
@@ -232,13 +241,44 @@ namespace DormitoryNotes.NPC
                 return;
 
             _npc = npc;
-            _script = npc.DefaultDialogue;
+            _script = SelectDialogueFor(npc);
+            LastDialogueId = _script.DialogueId;
             GetTrust(npc.NpcId); // 建立默认信任度条目
 
             gm.ChangeState(GameState.Dialogue);
             EventBus.Publish(new DialogueStartedEvent(npc.DisplayName));
 
             RenderLine(_script.Lines[0]);
+        }
+
+        /// <summary>
+        /// 对话选择器（P7 批 3a）：日常钩子段（一次性，dlg_&lt;id&gt;_hook）优先于
+        /// 深交段（信任 ≥51 解锁，dlg_&lt;id&gt;_deep）优先于默认对话；对应段不存在或
+        /// 已完成则回落。段真源 = ContentDrafts 注册表（ContentLibrary.DialogueById）。
+        /// </summary>
+        private DialogueData SelectDialogueFor(NPCData npc)
+        {
+            Core.RelationshipSystem? rel = Core.RelationshipSystem.Instance;
+            string trustNow = npc.DefaultDialogue?.DialogueId ?? "";
+
+            string hookId = "dlg_" + npc.NpcId + "_hook";
+            string deepId = "dlg_" + npc.NpcId + "_deep";
+            bool hookPending = rel != null && !rel.IsHookDone(hookId);
+            bool deepUnlocked = DeepUnlockedTrustBy(npc.NpcId);
+
+            if (hookPending && TryPick(_contentLibrary, hookId) is DialogueData hook)
+                return hook;
+            if (deepUnlocked && TryPick(_contentLibrary, deepId) is DialogueData deep)
+                return deep;
+            return npc.DefaultDialogue!;
+        }
+
+        private static bool DeepUnlockedTrustBy(string npcId)
+            => Core.RelationshipSystem.DeepUnlocked(Instance?.GetTrust(npcId) ?? 0);
+
+        private static DialogueData? TryPick(Core.Data.ContentLibrary? library, string dialogueId)
+        {
+            return library != null ? library.DialogueById(dialogueId) : null;
         }
 
         public override void _Process(double delta)
@@ -446,6 +486,8 @@ namespace DormitoryNotes.NPC
 
         private void EndDialogue()
         {
+            // P7 批 3a：钩子/深交段一次性结算登记（RelationshipSystem 内存账，不入档）
+            Core.RelationshipSystem.Instance?.ReportDialogueFinished(LastDialogueId, _npc?.NpcId ?? "");
             string npcId = CurrentNpcId;
             string dialogueId = _script != null ? _script.DialogueId : string.Empty;
 

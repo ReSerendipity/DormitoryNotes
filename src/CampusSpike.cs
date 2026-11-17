@@ -160,9 +160,12 @@ public partial class CampusSpike : Node3D
         AddChild(new DiarySystem { Name = "DiarySystem" });
         // 情报批（第 38 批）：情报账本接入（Unity CreateSystems 同位，Diary 之后 / Save 之前）
         AddChild(new InfoSystem { Name = "InfoSystem" });
+        // P7 批 3a：关系系统（亲密度/可疑度内存账 + 档位/钩子登记；Trust 既有存档账本不动）
+        AddChild(new Core.RelationshipSystem { Name = "RelationshipSystem" });
         AddChild(new SaveSystem { Name = "SaveSystem" });
 
         var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
+        dialogue.BindLibrary(Library); // P7 批 3a：钩子/深交段选择器取库（注入先例）
         AddChild(dialogue);
         var quest = new DormitoryNotes.Quest.QuestManager { Name = "QuestManager" };
         // 场景接线批（源仓 SceneSetupTool 的四个目标点写入）：

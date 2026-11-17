@@ -478,6 +478,13 @@ namespace DormitoryNotes.Core.Events
         public DialogueEndedEvent(string npcId) => NpcId = npcId;
     }
 
+    /// <summary>关系数值变化（P7 批 3a：亲密度/可疑度内存账变动通知）。</summary>
+    public readonly struct RelationshipChangedEvent
+    {
+        public readonly string NpcId;
+        public RelationshipChangedEvent(string npcId) => NpcId = npcId;
+    }
+
     // ──────────────────────────────────────────────
     // 黑影事件（MonsterAI，P1d 第 10 批直迁）
     // ──────────────────────────────────────────────

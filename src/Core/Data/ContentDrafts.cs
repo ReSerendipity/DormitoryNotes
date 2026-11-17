@@ -42,6 +42,18 @@ namespace DormitoryNotes.Core.Data
         public const string DialogueHomeroomPath = "Assets/Data/NPCs/D_Dialogue_Homeroom.asset";
         // M4 遗留队列②尾批：科任（≥8 句档；与课代表分工——收作业归他，竞赛/备考/办公室归我）
         public const string DialogueSubjectPath = "Assets/Data/NPCs/D_Dialogue_Subject.asset";
+        public const string DialogueAHookPath = "Assets/Data/NPCs/D_Dialogue_RoommateA_Hook.asset";
+        public const string DialogueADeepPath = "Assets/Data/NPCs/D_Dialogue_RoommateA_Deep.asset";
+        public const string DialogueBHookPath = "Assets/Data/NPCs/D_Dialogue_RoommateB_Hook.asset";
+        public const string DialogueBDeepPath = "Assets/Data/NPCs/D_Dialogue_RoommateB_Deep.asset";
+        public const string DialogueCHookPath = "Assets/Data/NPCs/D_Dialogue_RoommateC_Hook.asset";
+        public const string DialogueCDeepPath = "Assets/Data/NPCs/D_Dialogue_RoommateC_Deep.asset";
+        public const string DialogueRepHookPath = "Assets/Data/NPCs/D_Dialogue_ClassRep_Hook.asset";
+        public const string DialogueRepDeepPath = "Assets/Data/NPCs/D_Dialogue_ClassRep_Deep.asset";
+        public const string DialogueHomeroomHookPath = "Assets/Data/NPCs/D_Dialogue_Homeroom_Hook.asset";
+        public const string DialogueHomeroomDeepPath = "Assets/Data/NPCs/D_Dialogue_Homeroom_Deep.asset";
+        public const string DialogueSubjectHookPath = "Assets/Data/NPCs/D_Dialogue_Subject_Hook.asset";
+        public const string DialogueSubjectDeepPath = "Assets/Data/NPCs/D_Dialogue_Subject_Deep.asset";
 
         /// <summary>已登记的对话资产（dlg_roommate_c＝M4·T2 赵磊 0→1，32 句按 P-1"每人 ≥30 句"口径）。</summary>
         public static DialogueRegistration[] RegisteredDialogues()
@@ -54,6 +66,18 @@ namespace DormitoryNotes.Core.Data
                 new DialogueRegistration { DialogueId = "dlg_class_rep", Path = DialogueRepPath },
                 new DialogueRegistration { DialogueId = "dlg_homeroom", Path = DialogueHomeroomPath },
                 new DialogueRegistration { DialogueId = "dlg_subject", Path = DialogueSubjectPath },
+                new DialogueRegistration { DialogueId = "dlg_roommate_a_hook", Path = DialogueAHookPath },
+                new DialogueRegistration { DialogueId = "dlg_roommate_a_deep", Path = DialogueADeepPath },
+                new DialogueRegistration { DialogueId = "dlg_roommate_b_hook", Path = DialogueBHookPath },
+                new DialogueRegistration { DialogueId = "dlg_roommate_b_deep", Path = DialogueBDeepPath },
+                new DialogueRegistration { DialogueId = "dlg_roommate_c_hook", Path = DialogueCHookPath },
+                new DialogueRegistration { DialogueId = "dlg_roommate_c_deep", Path = DialogueCDeepPath },
+                new DialogueRegistration { DialogueId = "dlg_class_rep_hook", Path = DialogueRepHookPath },
+                new DialogueRegistration { DialogueId = "dlg_class_rep_deep", Path = DialogueRepDeepPath },
+                new DialogueRegistration { DialogueId = "dlg_homeroom_hook", Path = DialogueHomeroomHookPath },
+                new DialogueRegistration { DialogueId = "dlg_homeroom_deep", Path = DialogueHomeroomDeepPath },
+                new DialogueRegistration { DialogueId = "dlg_subject_hook", Path = DialogueSubjectHookPath },
+                new DialogueRegistration { DialogueId = "dlg_subject_deep", Path = DialogueSubjectDeepPath },
             };
         }
 
@@ -959,6 +983,18 @@ namespace DormitoryNotes.Core.Data
                 case "dlg_class_rep": return ClassRepLines();
                 case "dlg_homeroom": return HomeroomLines();
                 case "dlg_subject": return SubjectLines();
+                case "dlg_roommate_a_hook": return RoommateAHookLines();
+                case "dlg_roommate_a_deep": return RoommateADeepLines();
+                case "dlg_roommate_b_hook": return RoommateBHookLines();
+                case "dlg_roommate_b_deep": return RoommateBDeepLines();
+                case "dlg_roommate_c_hook": return RoommateCHookLines();
+                case "dlg_roommate_c_deep": return RoommateCDeepLines();
+                case "dlg_class_rep_hook": return ClassRepHookLines();
+                case "dlg_class_rep_deep": return ClassRepDeepLines();
+                case "dlg_homeroom_hook": return HomeroomHookLines();
+                case "dlg_homeroom_deep": return HomeroomDeepLines();
+                case "dlg_subject_hook": return SubjectHookLines();
+                case "dlg_subject_deep": return SubjectDeepLines();
                 default: return new List<DialogueLineData>();
             }
         }
@@ -1025,6 +1061,247 @@ namespace DormitoryNotes.Core.Data
                     "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给他。过期作废）"),
                 Line("hw_done", "周远",
                     "他翻了翻你补的作业，挑眉：「字比我的还工整。」\n（占位文本，待剧情主线定稿替换）")
+            };
+        }
+
+
+        // ── P7 批 3a（2026-11-17）：日常钩子段与深交段初稿（候用户审改，P8-7 流程）。
+        // 每段 3~5 句；结算增量登记在 RelationshipSystem.HookRewards（Trust/Confidence/
+        // Suspicion），一次性发放（IsHookDone 防刷）。人设对齐 GDD §6.5。
+
+        /// <summary>周远·日常钩子：睡前占水房龙头（帮打水的具体化）。</summary>
+        private static List<DialogueLineData> RoommateAHookLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "周远",
+                    "哎，来得正好。水房晚自习人挤，龙头就那么几个，我去晚了就得等。",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("行，我先去给你占着。", "took", trustDelta: 3),
+                        Choice("你自己不也起得晚？", "tease", trustDelta: -1)
+                    }),
+                Line("took", "周远",
+                    "够意思！左边第二个龙头，水流最冲。占到了喊我一声就行。", "took2"),
+                Line("took2", "周远",
+                    "跟你住一层，省了半条命——不然我今晚又得数着龙头睡。", "end"),
+                Line("tease", "周远",
+                    "我那是……收尾工作做得细。行吧行吧，我自己抢去。", "end"),
+                Line("end", "", "他抓起洗漱袋晃出门，走廊里哼起了不成调的歌。"),
+            };
+        }
+
+        /// <summary>周远·深交段（信任≥51）：失眠的根子是想家。</summary>
+        private static List<DialogueLineData> RoommateADeepLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "周远",
+                    "跟你说个真事，你别往外传。那脚步声，我其实早就知道是什么了。", "s2"),
+                Line("s2", "周远",
+                    "上个月我妈来电话，说她夜里也睡不着，起来在院里走。一步，一步。我在电话这头听着，就听懂了。", "s3"),
+                Line("s3", "周远",
+                    "哪是什么房梁。是想家的人，走到了对方梦里。", "s4"),
+                Line("s4", "周远",
+                    "这话说出去太矫情了，你就当我是梦话。", "end"),
+                Line("end", "", "他翻身面墙，被子拉过了头顶。"),
+            };
+        }
+
+        /// <summary>李笑·日常钩子：午餐捎份素菜（他省饭票，不肯明说）。</summary>
+        private static List<DialogueLineData> RoommateBHookLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "李笑",
+                    "（他正把饭票数了一遍，又折起来塞进笔袋。）……你中午去食堂？",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("去。给你捎一份？", "offer", trustDelta: 3),
+                        Choice("那你先去吧。", "wrong")
+                    }),
+                Line("offer", "李笑",
+                    "不用不用……唉，那你看着办。素的多半份就行，别加肉。", "ok2"),
+                Line("ok2", "李笑",
+                    "钱我照付。多谢。……下回你值日我替你擦黑板。", "end"),
+                Line("wrong", "李笑",
+                    "（他愣了一下）我……先不去了。你先去吧。", "end"),
+                Line("end", "", "他把笔袋又按了按，低头继续刷题。"),
+            };
+        }
+
+        /// <summary>李笑·深交段（信任≥51）：饭票薄的底细是家信与学费。</summary>
+        private static List<DialogueLineData> RoommateBDeepLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "李笑",
+                    "那天你看见了吧，我对着成绩单发呆。……嗯，被你看见了。", "s2"),
+                Line("s2", "李笑",
+                    "我妈在家信里说，今年收成还行。她总说还行。", "s3"),
+                Line("s3", "李笑",
+                    "我算过，到高考还有两年，学费加生活费，省着点够。就是饭票得一张一张数着花。", "s4"),
+                Line("s4", "李笑",
+                    "你别跟周远说。他嘴快。……不过你人稳，我知道。", "end"),
+                Line("end", "", "他难得笑了一下，又把台灯拧暗了一格。"),
+            };
+        }
+
+        /// <summary>赵磊·日常钩子：明早拉你晨跑（活动钩子）。</summary>
+        private static List<DialogueLineData> RoommateCHookLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "赵磊",
+                    "明儿早操提前十分钟起。我带你在操场外围先跑两圈，再把方阵站了。",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("行，叫我。", "ok", trustDelta: 3),
+                        Choice("两圈？我腿得废。", "worry")
+                    }),
+                Line("ok", "赵磊",
+                    "痛快！跑完你会谢我——脑子里那点乱七八糟的，跑起来全颠出去。", "ok2"),
+                Line("ok2", "赵磊",
+                    "宿舍长权威就在这儿：六点整，门口集合，迟到一分钟，俯卧撑十个。", "end"),
+                Line("worry", "赵磊",
+                    "废什么废，第一天半圈也行。人得动，动了心眼才活。", "end"),
+                Line("end", "", "他把秒表在腕上绕了两圈，摆出一副裁判的架势。"),
+            };
+        }
+
+        /// <summary>赵磊·深交段（信任≥51）：查寝掩护的背后是护着这个寝室。</summary>
+        private static List<DialogueLineData> RoommateCDeepLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "赵磊",
+                    "查寝那晚我拉窗帘，你以为是我手滑。", "s2"),
+                Line("s2", "赵磊",
+                    "不是。周远那阵子失眠，躺下俩钟头睡不着。灯一亮，宿管进来，他那点觉就更没了。", "s3"),
+                Line("s3", "赵磊",
+                    "宿舍长嘛，账都在我心里记着：谁的觉浅、谁的饭票薄、谁的信来得勤。", "s4"),
+                Line("s4", "赵磊",
+                    "护着这三个人，就是我的活。体育生别的不会，站岗在行。", "end"),
+                Line("end", "", "他关灯上床，床板响了一下，再无动静。"),
+            };
+        }
+
+        /// <summary>课代表·日常钩子：传纸条被抓，一起挨批（共患难）。</summary>
+        private static List<DialogueLineData> ClassRepHookLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "课代表",
+                    "刚才物理课那张纸条……是我让你递的，被逮住了你还替我顶了半句。",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("谁让咱们是共犯。", "ok", trustDelta: 3),
+                        Choice("下次你自己传。", "worry")
+                    }),
+                Line("ok", "课代表",
+                    "行，这句够意思。作业本我替你多领一份，算封口费。", "ok2"),
+                Line("ok2", "课代表",
+                    "跟你说，收作业这门差事，眼要尖嘴要严——跟做地下工作似的。", "end"),
+                Line("worry", "课代表",
+                    "……也是，是我连累你。下回我练练臂力，扔准点。", "end"),
+                Line("end", "", "他把作业本码齐了，嘴角还挂着点没绷住的笑。"),
+            };
+        }
+
+        /// <summary>课代表·深交段（信任≥51）：收发作业见尽班级众生相。</summary>
+        private static List<DialogueLineData> ClassRepDeepLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "课代表",
+                    "你知道收作业能看到什么吗？谁能交、谁在抄、谁连名字都懒得写。", "s2"),
+                Line("s2", "课代表",
+                    "李笑的本子永远最干净，就是边角都磨毛了——那本子用了半年。", "s3"),
+                Line("s3", "课代表",
+                    "我也替他叹口气。不过叹气没用，把多领的那份给他才是正事。", "s4"),
+                Line("s4", "课代表",
+                    "这话你知我知。班主任面前，我可是一个字都不提。", "end"),
+                Line("end", "", "他把最上面一本摆正，像整理一段秘密。"),
+            };
+        }
+
+        /// <summary>班主任·日常钩子：查寝后的走廊谈话（权威节点的日常面）。</summary>
+        private static List<DialogueLineData> HomeroomHookLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "班主任",
+                    "今天熄灯前，303 的吵闹你也有份吧。……嗯，我没说是谁。", "t2"),
+                Line("t2", "班主任",
+                    "你们这个寝室，成绩不差，纪律……有待打磨。", "t3"),
+                Line("t3", "班主任",
+                    "下回晚自习后到我这儿来一趟，把上周的周记补了。",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("好，我记下了。", "ok", trustDelta: 2),
+                        Choice("能不能宽限到周末？", "ask")
+                    }),
+                Line("ok", "班主任",
+                    "记住就好。去睡吧。", "end"),
+                Line("ask", "班主任",
+                    "……周五之前。再拖，按班规来。", "end"),
+                Line("end", "", "他转身回办公室，走廊的灯在他身后一盏盏灭。"),
+            };
+        }
+
+        /// <summary>班主任·深交段（信任≥51）：谈话里读出的关切。</summary>
+        private static List<DialogueLineData> HomeroomDeepLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "班主任",
+                    "我教了十几年书，谁家里有事，我看一眼就知道。", "s2"),
+                Line("s2", "班主任",
+                    "你们这届，烦心事不少。有人省饭票，有人睡不着——都写在脸上。", "s3"),
+                Line("s3", "班主任",
+                    "我说不出什么大道理。但班里这盏灯，晚自习我总留到最后。", "s4"),
+                Line("s4", "班主任",
+                    "谁想说话，随时来。我不一定有答案，但我有耳朵。", "end"),
+                Line("end", "", "他把保温杯拧上，办公室只剩他一盏灯。"),
+            };
+        }
+
+        /// <summary>科任·日常钩子：抽查背诵（特色 NPC：说话慢悠悠）。</summary>
+        private static List<DialogueLineData> SubjectHookLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "科任",
+                    "来，把昨天的段落……背一下。背不下来也不罚站，就是……多抄两遍。",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("（背）「秋阴不散霜飞晚……」", "ok", trustDelta: 2),
+                        Choice("（卡壳）这段太长了……", "fail")
+                    }),
+                Line("ok", "科任",
+                    "嗯……节奏不错。声断气不断的，才算读进去了。", "ok2"),
+                Line("ok2", "科任",
+                    "回去把后一段也捋熟。别……别指望我天天抽查你，我也有别的事。", "end"),
+                Line("fail", "科任",
+                    "……不急。书读百遍。你先回去，抄两遍，明儿我听。", "end"),
+                Line("end", "", "他抱着教案慢慢走远，皮鞋声一格一格的。"),
+            };
+        }
+
+        /// <summary>科任·深交段（信任≥51）：慢悠悠背后的私房话。</summary>
+        private static List<DialogueLineData> SubjectDeepLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "科任",
+                    "你们是不是……都觉得我讲课慢？", "s2"),
+                Line("s2", "科任",
+                    "慢有慢的道理。这篇文章我教了十几年，越教越……越舍不得快。", "s3"),
+                Line("s3", "科任",
+                    "你们这个年纪，觉得日子长。其实……日子比课文翻得还快。", "s4"),
+                Line("s4", "科任",
+                    "所以别嫌我慢。慢的地方，才是要记的地方。", "end"),
+                Line("end", "", "他推了推眼镜，把教案抱得紧了些。"),
             };
         }
 

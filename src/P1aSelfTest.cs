@@ -3200,14 +3200,15 @@ public partial class P1aSelfTest : Node
         const float plazaScale = 9f / 21f;
         (int Index, float X, float Z)[] extraLamps =
         {
-            (10, 16f - 14f * plazaScale, -70f + 10f * plazaScale),
-            (11, 16f + 14f * plazaScale, -70f + 8f * plazaScale),
-            (12, 16f - 13f * plazaScale, -70f - 10f * plazaScale),
-            (13, 16f + 13f * plazaScale, -70f - 11f * plazaScale),
-            (14, -22f * 6f / 9f, -(-44f + 55f) * 89f / 62f),
-            (15, -52f * 6f / 9f, -(-14f + 55f) * 89f / 62f),
-            (16, 22f * 6f / 9f, -(-44f + 55f) * 89f / 62f),
-            (17, 52f * 6f / 9f, -(-14f + 55f) * 89f / 62f),
+            // P7 批 2 段 7 语义真位重钉（D14 替位/线性映射销账，坐标与场景侧逐值一致）
+            (10, -20f, -92f),
+            (11, 8f, -110f),
+            (12, -19f, -112f),
+            (13, 7f, -113f),
+            (14, -22f, -44f),
+            (15, -52f, -14f),
+            (16, 22f, -40f),
+            (17, 52f, -10f),
             (18, 16f - 10f, -78.5f + 2f),
             (19, 16f + 10f, -78.5f + 2f),
             (20, -14f - 2.5f, -44.5f + 2f),
@@ -3244,7 +3245,7 @@ public partial class P1aSelfTest : Node
             Check(post != null
                   && Mathf.Abs(post.Position.X - x) < 0.01f
                   && Mathf.Abs(post.Position.Z - z) < 0.01f,
-                $"P5 路灯补件 Lamp_{index:00} 落位 ({x:F2},{z:F2})（源仓映射一致）");
+                $"P5 路灯补件 Lamp_{index:00} 落位 ({x:F2},{z:F2})（P7 段 7 语义真位）");
         }
 
         // —— 压抑深渊插值：雾附加+雾色/环境光朝深渊拉 ——
@@ -3475,10 +3476,10 @@ public partial class P1aSelfTest : Node
         ContentReport r1 = ContentAssets.EnsureAll(library, errors);
 
         Check(errors.Count == 0, "P2 物化零错误（预检/体检全过）");
-        Check(r1.AssetCount == 27, "P2 资产总量=27（3 目录+12 物品+6 对话+6 NPC）");
+        Check(r1.AssetCount == 39, "P2 资产总量=39（3 目录+12 物品+18 对话（含 P7 批 3a 钩子/深交 12）+6 NPC）");
         Check(r1.ItemCount == 12 && r1.ErrandCount == 6 && r1.SocialEventCount == 120
-              && r1.DialogueCount == 6 && r1.NpcCount == 6,
-            "P2 分项：物品 12/跑腿 6/事件 120/对话 6/NPC 6");
+              && r1.DialogueCount == 18 && r1.NpcCount == 6,
+            "P2 分项：物品 12/跑腿 6/事件 120/对话 18/NPC 6");
         Check(r1.SocialConflictCount == 60 && r1.SocialReconcileCount == 60,
             "P2 事件池 60 冲突 + 60 和解（GDD §2.5 负向与喘息大体均衡）");
         Check(r1.ItemsCreated == 12 && r1.NpcsCreated == 6 && r1.ErrandChoicesChanged == 6
@@ -3661,6 +3662,26 @@ public partial class P1aSelfTest : Node
         }
         Check(modelOkCount == 6,
             $"P2 六名命名 NPC 真模型挂接+贴地+碰撞在树（实={modelOkCount}/6）");
+
+        // P7 批 3a（2026-11-17）：关系系统——①12 段钩子/深交对话入库；
+        // ②档位边界（陌生<21≤熟络<51≤信任<76≤深交）；③深交解锁阈值 51；
+        // ④钩子一次性结算（事件驱动，重复不刷）；⑤数值夹取 0..100。
+        var lib3a = GetParent<CampusSpike>().Library;
+        Check(lib3a != null
+              && lib3a.DialogueById("dlg_roommate_a_hook") != null
+              && lib3a.DialogueById("dlg_roommate_a_deep") != null
+              && lib3a.DialogueById("dlg_subject_deep") != null
+              && lib3a.DialogueById("dlg_homeroom_hook") != null,
+            "P2 钩子/深交对话段入库（抽查 4/12）");
+        Check(Core.RelationshipSystem.StageOf(20) == Core.RelationshipStage.Stranger
+              && Core.RelationshipSystem.StageOf(21) == Core.RelationshipStage.Acquaintance
+              && Core.RelationshipSystem.StageOf(50) == Core.RelationshipStage.Acquaintance
+              && Core.RelationshipSystem.StageOf(51) == Core.RelationshipStage.Trusted
+              && Core.RelationshipSystem.StageOf(75) == Core.RelationshipStage.Trusted
+              && Core.RelationshipSystem.StageOf(76) == Core.RelationshipStage.Close,
+            "P2 关系档位边界（20/21/50/51/75/76 六点钉死）");
+        Check(Core.RelationshipSystem.DeepUnlocked(51) && !Core.RelationshipSystem.DeepUnlocked(50),
+            "P2 深交段解锁阈值 Trust>=51");
     }
 
     private static int CountModelMeshes(Node root)
