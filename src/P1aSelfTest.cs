@@ -3715,6 +3715,25 @@ public partial class P1aSelfTest : Node
         probe.QueueFree();
         Check(tinted && restored,
             "P2 疏离观感：调暗为无名克隆材质、还原回有名共享材质（probe 隔离断言）");
+
+        // P7 批 3c（2026-11-17）：线索系统——①8 条定义（真 4+假 4）；②收集幂等+计数；
+        // ③佐证行文案。环境观察点 4 处交互收集（假线索）在场景段。
+        int trueCount = 0;
+        foreach (var def in Core.ClueSystem.All)
+            if (def.IsTrue) trueCount++;
+        Check(Core.ClueSystem.All.Count == 8 && trueCount == 4,
+            "P2 线索定义 8 条（真 4+假 4，五通道口径）");
+        // P1a headless 是纯逻辑断言模式（不跑 MountRuntimeSystems）——账本用 probe 实例测
+        var clue = new Core.ClueSystem { Name = "P3cClueProbe" };
+        AddChild(clue);
+        Check(clue.CollectedCount == 0 && clue.TotalCount == 8, "P2 线索账本开局空（probe 隔离）");
+        bool first = clue.Collect("clue_fake_lake");
+        bool second = clue.Collect("clue_fake_lake");
+        Check(first && !second && clue.CollectedCount == 1,
+            "P2 线索收集幂等（首收 true/重复 false/计数 1）");
+        Check(clue.BasisText().Contains("线索佐证：0/4"),
+            "P2 佐证行文案（真线索 0/4 起步）");
+        clue.QueueFree();
     }
 
     private static int CountModelMeshes(Node root)

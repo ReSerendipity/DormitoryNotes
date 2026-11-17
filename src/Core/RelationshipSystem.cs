@@ -88,6 +88,36 @@ namespace DormitoryNotes.Core
                 AddConfidence(npcId, reward.Conf);
             if (reward.Susp != 0)
                 AddSuspicion(npcId, reward.Susp);
+
+            // P7 批 3c：深交段完成 → 收对应真线索（对话通道，GDD §7.2）
+            if (dialogueId.EndsWith("_deep") && ClueSystem.Instance != null)
+            {
+                string clueId = dialogueId switch
+                {
+                    "dlg_roommate_a_deep" => "clue_steps_true",
+                    "dlg_roommate_b_deep" => "clue_lixy_note",
+                    "dlg_roommate_c_deep" => "clue_zhao_shield",
+                    "dlg_homeroom_deep" => "clue_teacher_lamp",
+                    _ => ""
+                };
+                if (clueId.Length > 0)
+                    ClueSystem.Instance.Collect(clueId);
+            }
+
+            // P7 批 3c：深交段完成 → 收对应真线索（对话通道，GDD §7.2）
+            if (dialogueId.EndsWith("_deep") && ClueSystem.Instance != null)
+            {
+                string clueId = dialogueId switch
+                {
+                    "dlg_roommate_a_deep" => "clue_steps_true",
+                    "dlg_roommate_b_deep" => "clue_lixy_note",
+                    "dlg_roommate_c_deep" => "clue_zhao_shield",
+                    "dlg_homeroom_deep" => "clue_teacher_lamp",
+                    _ => ""
+                };
+                if (clueId.Length > 0)
+                    ClueSystem.Instance.Collect(clueId);
+            }
         }
 
         public bool IsHookDone(string dialogueId) => _doneHooks.Contains(dialogueId);
