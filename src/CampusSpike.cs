@@ -19,6 +19,10 @@ public partial class CampusSpike : Node3D
 {
     public int BuiltCount { get; private set; }
 
+    // P7 批 3b：人群组（BuildCampus 建群、MountRuntimeSystems 接线调度器）
+    private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
+    private NPC.StudentNPC[] _strollStudents = System.Array.Empty<NPC.StudentNPC>();
+
     /// <summary>场景内容库（27 资产，P2 物化；headless 自检与 GUI 运行期共用）。</summary>
     public ContentLibrary Library { get; private set; } = null!;
 
@@ -181,6 +185,12 @@ public partial class CampusSpike : Node3D
         var errandBoard = new ErrandManager { Name = "ErrandManager" };
         errandBoard.BindCatalog(Library.ErrandCatalog); // 先绑再挂树：_Ready 体检要看到目录
         AddChild(errandBoard);
+
+        // P7 批 3b：种群调度落地（GDD §6.1b——方阵 12+日常人流 10，出勤率表/疏离收敛版）；
+        // 建群在 BuildCampus（Population_Queue/Stroll 组），此处只挂调度器接线
+        var population = new NPC.CampusPopulationDirector { Name = "CampusPopulationDirector" };
+        population.Setup(_queueStudents, _strollStudents);
+        AddChild(population);
 
         // 块 4（第 31 批）：社交事件池接线。前——日常插曲零触发、结局社交计数
         // 走 null 回退恒 0；后——换日确定性取样结算（信任/理智/压抑/通知），
@@ -411,6 +421,8 @@ public partial class CampusSpike : Node3D
         BuildParkingLot(campus);
         BuildLibrary(campus);
         BuildTeachingExpansion(campus);
+        _queueStudents = BuildPopulation(campus);
+        _strollStudents = BuildPopulationStroll(campus);
         BuildPerimeterWalls(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
@@ -986,6 +998,111 @@ public partial class CampusSpike : Node3D
             Library.NpcById("subject")!);
 
         BuiltCount += 6;
+    }
+
+    /// <summary>
+    /// 人群组建（P7 批 3b，GDD §6.1b）：早操方阵 12（操场跑道环 r13 均匀分布）+
+    /// 日常人流 10（四路线：环湖/食堂向/教学楼步道向/校门向；各线 2~3 点折返路径）。
+    /// 路径点贴地 y=0.1（groundY）；学生用胶囊体构（人群无交互/无对话，真模型批不覆盖——
+    /// 源仓 48+ 模型全量铺开候资产批，注记）。Director.Setup 接线后按出勤表调度。
+    /// </summary>
+    private StudentNPC[] BuildPopulation(Node3D campus)
+    {
+        var group = new Node3D { Name = "Population_Queue" };
+        campus.AddChild(group);
+
+        const float cx = -36f, cz = -28f, ringR = 13f;
+        var students = new List<StudentNPC>();
+        for (int i = 0; i < 12; i++)
+        {
+            float ang = i * 30f;
+            float rad = Mathf.DegToRad(ang);
+            Vector3 p = new Vector3(cx + Mathf.Cos(rad) * ringR, 0.1f, cz - Mathf.Sin(rad) * ringR);
+            students.Add(BuildCrowdStudent(group, $"Crowd_Queue_{i:00}", new[] { p }));
+        }
+
+        // 方阵环形路径（队形感）：每人沿自己所在的弧段缓步走 3 点小环
+        for (int i = 0; i < students.Count; i++)
+        {
+            float ang0 = i * 30f, ang1 = i * 30f + 12f, ang2 = i * 30f + 24f;
+            var path = new List<Vector3>();
+            foreach (float a in new[] { ang0, ang1, ang2 })
+            {
+                float rad = Mathf.DegToRad(a);
+                path.Add(new Vector3(cx + Mathf.Cos(rad) * ringR, 0.1f, cz - Mathf.Sin(rad) * ringR));
+            }
+            students[i].Setup(path.ToArray(), 0.9f, 3.5f, 0.1f, 0f, null, null);
+        }
+
+        BuiltCount += 12 * 6;
+        return students.ToArray();
+    }
+
+    private StudentNPC[] BuildPopulationStroll(Node3D campus)
+    {
+        var group = new Node3D { Name = "Population_Stroll" };
+        campus.AddChild(group);
+
+        // 四路线（GDD §6.1b：环湖/食堂向/教学楼步道向/校门向）
+        Vector3[][] routes =
+        {
+            // 环湖 3（湖心 (-6,-102) 环 r11 折返三弧点）
+            new[] { new Vector3(-6f, 0.1f, -91f), new Vector3(5f, 0.1f, -102f), new Vector3(-6f, 0.1f, -113f) },
+            // 食堂向 3（宿舍门 (16,-78.5) → 食堂门 (10.5,-45) 沿主路西缘）
+            new[] { new Vector3(14f, 0.1f, -76f), new Vector3(11f, 0.1f, -60f), new Vector3(10f, 0.1f, -46f) },
+            // 教学楼步道向 2（主路 → 一号楼门前步道）
+            new[] { new Vector3(-4f, 0.1f, -30f), new Vector3(-13f, 0.1f, -50f) },
+            // 校门向 2（主路中段 → 南门）
+            new[] { new Vector3(0f, 0.1f, -20f), new Vector3(0.5f, 0.1f, -2f) },
+        };
+        int[] perRoute = { 3, 3, 2, 2 };
+
+        var students = new List<StudentNPC>();
+        int id = 0;
+        for (int r = 0; r < routes.Length; r++)
+        {
+            for (int k = 0; k < perRoute[r]; k++)
+            {
+                // 同线多人错峰：路径整体沿 z 偏移 k*1.2m（前后拉开距离）
+                var path = new Vector3[routes[r].Length];
+                for (int i2 = 0; i2 < routes[r].Length; i2++)
+                    path[i2] = new Vector3(routes[r][i2].X + k * 0.8f, 0.1f, routes[r][i2].Z + k * 1.2f);
+                students.Add(BuildCrowdStudent(group, $"Crowd_Stroll_{id:00}", path));
+                students[^1].Setup(path, 1.3f + (path.Length % 3) * 0.15f, 4.0f, 0.1f, 0f, null, null);
+                id++;
+            }
+        }
+
+        BuiltCount += 10 * 6;
+        return students.ToArray();
+    }
+
+    /// <summary>人群学生（胶囊三件套体构；无交互件；共享材质直用——调暗走克隆）。</summary>
+    private StudentNPC BuildCrowdStudent(Node3D group, string name, Vector3[] path)
+    {
+        var root = new StudentNPC { Name = name, Position = path[0] };
+        group.AddChild(root);
+
+        var uniform = GeometryKit.Solid("CrowdUniform", new Color(0.3f, 0.34f, 0.42f));
+        var skin = GeometryKit.Solid("CrowdSkin", new Color(0.78f, 0.68f, 0.58f));
+        var pack = GeometryKit.Solid("CrowdPack", new Color(0.2f, 0.22f, 0.26f));
+
+        var body = new MeshInstance3D { Name = "Body" };
+        body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
+        body.MaterialOverride = uniform;
+        root.AddChild(body);
+        var head = new MeshInstance3D { Name = "Head" };
+        head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
+        head.Position = new Vector3(0, 0.95f, 0);
+        head.MaterialOverride = skin;
+        root.AddChild(head);
+        var backpack = new MeshInstance3D { Name = "Backpack" };
+        backpack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
+        backpack.Position = new Vector3(0, 0.28f, 0.24f);
+        backpack.MaterialOverride = pack;
+        root.AddChild(backpack);
+
+        return root;
     }
 
     /// <summary>

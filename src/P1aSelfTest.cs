@@ -3682,6 +3682,39 @@ public partial class P1aSelfTest : Node
             "P2 关系档位边界（20/21/50/51/75/76 六点钉死）");
         Check(Core.RelationshipSystem.DeepUnlocked(51) && !Core.RelationshipSystem.DeepUnlocked(50),
             "P2 深交段解锁阈值 Trust>=51");
+
+        // P7 批 3b（2026-11-17）：种群调度落地——①22 人在树（方阵 12+人流 10）；
+        // ②Normal 基准线全 Walk（收敛表：旧行为 PanicRun/VanishWhenWatched 等不再派发）；
+        // ③疏离走近恢复（Ignore 调暗材质→ApplyDissonance(None) 还原）。
+        int crowd = 0;
+        for (int i = 0; i < 12; i++)
+            if (GetNodeOrNull($"../Campus/Population_Queue/Crowd_Queue_{i:00}") != null) crowd++;
+        for (int i = 0; i < 10; i++)
+            if (GetNodeOrNull($"../Campus/Population_Stroll/Crowd_Stroll_{i:00}") != null) crowd++;
+        Check(crowd == 22, $"P2 种群 22 人建群（方阵 12+人流 10，实={crowd}）");
+
+        var crowdStudent = GetNodeOrNull<NPC.StudentNPC>("../Campus/Population_Queue/Crowd_Queue_00");
+        Check(crowdStudent != null && crowdStudent.Behavior == StudentBehavior.Walk,
+            "P2 种群 Normal 基准线=正常行走（收敛表：旧诡异行为不派发）");
+
+        // 疏离观感用独立 probe 断言（场景内 Crowd 学生受 Director 事件刷新竞态影响）
+        var probe = new NPC.StudentNPC { Name = "P3bDissonanceProbe" };
+        var probeBody = new MeshInstance3D { Name = "ProbeBody" };
+        probeBody.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
+        probeBody.MaterialOverride = GeometryKit.Solid("ProbeShared", new Color(0.3f, 0.34f, 0.42f));
+        probe.AddChild(probeBody); // 先挂视觉件再入树——CollectRenderers 在 _Ready 收集
+        AddChild(probe);
+        Material? originalMat = probeBody.MaterialOverride;
+        probe.ApplyDissonance(NPC.StudentNPC.DissonanceKind.Ignore);
+        // 调暗 = 换成无名克隆（原共享缓存实例不校验 ResourceName——Solid 缓存无名，判实例）
+        bool tinted = probeBody.MaterialOverride != null
+                      && !ReferenceEquals(probeBody.MaterialOverride, originalMat);
+        probe.ApplyDissonance(NPC.StudentNPC.DissonanceKind.None);
+        // 还原 = 恢复原共享实例（ReferenceEquals；Solid 缓存材质无 ResourceName 可判）
+        bool restored = ReferenceEquals(probeBody.MaterialOverride, originalMat);
+        probe.QueueFree();
+        Check(tinted && restored,
+            "P2 疏离观感：调暗为无名克隆材质、还原回有名共享材质（probe 隔离断言）");
     }
 
     private static int CountModelMeshes(Node root)
