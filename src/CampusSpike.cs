@@ -470,6 +470,7 @@ public partial class CampusSpike : Node3D
         _strollStudents = BuildPopulationStroll(campus);
         BuildPerimeterWalls(campus);
         BuildEnvironmentClues(campus);
+        BuildSceneContent(campus);
         BuildLake(campus);
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
@@ -1044,6 +1045,149 @@ public partial class CampusSpike : Node3D
             Library.NpcById("subject")!);
 
         BuiltCount += 6;
+    }
+
+    /// <summary>
+    /// 场景内容件（P7 批 3f，2026-11-18；源仓 PropBuilder.BuildCars/BuildAnnouncementBoard/
+    /// BuildSportsEquipment + SceneSetupTool.CreateBattery 直译）：
+    /// ① 停车场车辆 ×7（SlotWorld 公式随 spike 停车场组心 (36,-24) z+4；车身/座舱/前后窗/
+    ///    侧窗/门缝/后视镜/车牌/轮×4=14 件/车；朝向以索引奇偶替代 Unity Random.value 保持确定性）；
+    ///    车身/座舱带碰撞（源仓默认），其余零碰撞。
+    /// ② 宣传栏 @ (9,-46)（Face/Frame/Roof/双柱+告示纸 3 张，源仓同坐标）。
+    /// ③ 体育器材·单杠（3 件：双柱+横杠，场东南角源坐标）——篮球架/足球门候批 3 续（注记）。
+    /// ④ 电池 ×4（校内三处+墙外西窄道一处奖励翻墙探索；PickupBatteryNode 交互拾取→背包
+    ///    battery；坐标随 spike 组心映射）。
+    /// </summary>
+    private void BuildSceneContent(Node3D campus)
+    {
+        var group = new Node3D { Name = "SceneContent" };
+        campus.AddChild(group);
+
+        var glass = GeometryKit.Solid("CarGlass", new Color(0.1f, 0.12f, 0.15f));
+        var tire = GeometryKit.Solid("CarTire", new Color(0.06f, 0.06f, 0.07f));
+        var line = GeometryKit.Solid("LineWhite", new Color(0.92f, 0.92f, 0.9f));
+        Color[] carColors =
+        {
+            new(0.24f, 0.26f, 0.3f), new(0.5f, 0.48f, 0.45f),
+            new(0.16f, 0.18f, 0.2f), new(0.42f, 0.2f, 0.18f),
+            new(0.3f, 0.32f, 0.34f), new(0.6f, 0.58f, 0.55f),
+            new(0.2f, 0.22f, 0.25f)
+        };
+        (int Slot, bool North)[] carSlots =
+        {
+            (0, true), (1, true), (3, true), (4, true),
+            (1, false), (2, false), (5, false)
+        };
+
+        // 停车场组心 spike (36,-24)（源仓 (36,-28) 北移 4m 残差随段 1/2）
+        float lotCx = 36f, lotCz = -24f;
+        for (int i = 0; i < carSlots.Length; i++)
+        {
+            float slotX = lotCx + (-13f + carSlots[i].Slot * 5.2f + 2.6f);
+            float slotZ = lotCz + (carSlots[i].North ? 8.5f : -8.5f);
+            var car = new Node3D { Name = "Car_" + i, Position = new Vector3(slotX, 0, slotZ) };
+            // 确定性朝向（源仓 Random.value<0.5 → 索引奇偶替代）
+            car.RotationDegrees = new Vector3(0, i % 2 == 0 ? 0 : 180, 0);
+            group.AddChild(car);
+            // AUD-541 合批口径：按名共享缓存（GeometryKit.Solid 缓存），逐车不同色但同色两件共享
+            var bodyColor = GeometryKit.Solid("CarBody" + i, carColors[i % carColors.Length]);
+            car.AddChild(GeometryKit.Box("Body", new Vector3(1.85f, 0.55f, 4.3f),
+                new Vector3(0, 0.55f, 0), bodyColor));
+            car.AddChild(GeometryKit.StaticBox("Body_Body", new Vector3(1.85f, 0.55f, 4.3f),
+                new Vector3(0, 0.55f, 0)));
+            car.AddChild(GeometryKit.Box("Cabin", new Vector3(1.65f, 0.6f, 2.1f),
+                new Vector3(0, 1.12f, -0.2f), bodyColor));
+            car.AddChild(GeometryKit.Box("Windshield", new Vector3(1.5f, 0.5f, 0.1f),
+                new Vector3(0, 1.12f, 0.9f), glass));
+            car.AddChild(GeometryKit.Box("RearWindow", new Vector3(1.5f, 0.45f, 0.1f),
+                new Vector3(0, 1.12f, -1.3f), glass));
+            foreach (float sideX in new[] { -0.86f, 0.86f })
+            {
+                string side = sideX < 0 ? "L" : "R";
+                car.AddChild(GeometryKit.Box("WinSide_" + side + "_" + i,
+                    new Vector3(0.03f, 0.45f, 1.7f), new Vector3(sideX, 1.12f, -0.2f), glass));
+                car.AddChild(GeometryKit.Box("DoorSeam_" + side + "_" + i,
+                    new Vector3(0.012f, 0.52f, 0.045f),
+                    new Vector3(sideX < 0 ? -0.94f : 0.94f, 0.55f, -0.6f), tire));
+                car.AddChild(GeometryKit.Box("Mirror_" + side + "_" + i,
+                    new Vector3(0.16f, 0.09f, 0.08f),
+                    new Vector3(sideX < 0 ? -1.0f : 1.0f, 1.02f, 0.75f), tire));
+            }
+            car.AddChild(GeometryKit.Box("PlateRear", new Vector3(0.55f, 0.16f, 0.03f),
+                new Vector3(0, 0.45f, -2.17f), line));
+            for (int w = 0; w < 4; w++)
+            {
+                float wx = w % 2 == 0 ? -0.92f : 0.92f;
+                float wz = w < 2 ? 1.4f : -1.4f;
+                var wheel = GeometryKit.Cylinder("Wheel_" + i + "_" + w, 0.62f, 0.24f,
+                    new Vector3(wx, 0.32f, wz), tire);
+                wheel.RotationDegrees = new Vector3(0, 0, 90);
+                car.AddChild(wheel);
+            }
+            BuiltCount += 30;
+        }
+
+        // 宣传栏 @ (9,-46)（源仓同坐标；主路东侧、南门内侧）
+        var board = new Node3D { Name = "AnnouncementBoard", Position = new Vector3(9f, 0, -46f) };
+        group.AddChild(board);
+        var frameMat = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
+        var faceMat = GeometryKit.Solid("BoardFace", new Color(0.16f, 0.2f, 0.24f));
+        board.AddChild(GeometryKit.Box("Face", new Vector3(4.4f, 2.2f, 0.25f),
+            new Vector3(0, 1.8f, 0.05f), faceMat));
+        board.AddChild(GeometryKit.Box("Frame", new Vector3(4.7f, 2.5f, 0.2f),
+            new Vector3(0, 1.8f, 0), frameMat));
+        board.AddChild(GeometryKit.Box("Roof", new Vector3(5f, 0.15f, 0.8f),
+            new Vector3(0, 3.15f, 0.2f), frameMat));
+        board.AddChild(GeometryKit.Box("PostL", new Vector3(0.2f, 1.2f, 0.2f),
+            new Vector3(-1.8f, 0.6f, 0), frameMat));
+        board.AddChild(GeometryKit.Box("PostR", new Vector3(0.2f, 1.2f, 0.2f),
+            new Vector3(1.8f, 0.6f, 0), frameMat));
+        var paperW = GeometryKit.Solid("NoticePaperWhite", new Color(0.93f, 0.92f, 0.88f));
+        var paperY = GeometryKit.Solid("NoticePaperAged", new Color(0.87f, 0.83f, 0.70f));
+        board.AddChild(GeometryKit.Box("NoticePaper_0", new Vector3(0.6f, 0.8f, 0.02f),
+            new Vector3(-1.2f, 1.9f, 0.19f), paperW));
+        board.AddChild(GeometryKit.Box("NoticePaper_1", new Vector3(0.6f, 0.8f, 0.02f),
+            new Vector3(0f, 1.9f, 0.19f), paperY));
+        board.AddChild(GeometryKit.Box("NoticePaper_2", new Vector3(0.6f, 0.8f, 0.02f),
+            new Vector3(1.2f, 1.9f, 0.19f), paperW));
+        BuiltCount += 7;
+
+        // 体育器材·单杠（源仓场东南角坐标；篮球架/足球门候批 3 续）
+        var steel = GeometryKit.Solid("SportsSteel", new Color(0.36f, 0.38f, 0.40f));
+        group.AddChild(GeometryKit.Box("Bars_Post_L", new Vector3(0.12f, 1.5f, 0.12f),
+            new Vector3(-25.4f, 0.75f, -36.5f), steel));
+        group.AddChild(GeometryKit.Box("Bars_Post_R", new Vector3(0.12f, 1.5f, 0.12f),
+            new Vector3(-24.6f, 0.75f, -36.5f), steel));
+        group.AddChild(GeometryKit.Box("Bars_Bar", new Vector3(1.5f, 0.09f, 0.09f),
+            new Vector3(-25f, 1.5f, -36.5f), steel));
+        BuiltCount += 3;
+
+        // 电池 ×4（校内三处+墙外西窄道；源仓 CreateBattery 直译：横放圆柱+拾取交互）
+        var batteryMetal = GeometryKit.Solid("BatteryMetal", new Color(0.7f, 0.72f, 0.75f));
+        (string Name, Vector3 Pos)[] batteries =
+        {
+            ("Battery_Parking", new Vector3(52f, 0.45f, -32f)),
+            ("Battery_Playground", new Vector3(-52f, 0.45f, -14f)),
+            ("Battery_Plaza", new Vector3(-14f, 0.45f, -92f)),
+            ("Battery_OutsideWest", new Vector3(-63f, 0.45f, -38f)),
+        };
+        var batteryItem = Library.ItemById("battery");
+        foreach (var battery in batteries)
+        {
+            var node = new World.PickupBatteryNode
+            { Name = battery.Name, Position = battery.Pos };
+            node.Configure(batteryItem, "捡起电池",
+                "你把电池揣进了口袋。（手电的备件+1）");
+            group.AddChild(node);
+            var body = new StaticBody3D { Name = battery.Name + "_Body" };
+            body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.6f, 0.6f, 0.6f) } });
+            node.AddChild(body);
+            var cylinder = GeometryKit.Cylinder(battery.Name + "_Body_Mesh", 0.4f, 0.24f,
+                new Vector3(0, 0.2f, 0), batteryMetal);
+            cylinder.RotationDegrees = new Vector3(0, 0, 90);
+            node.AddChild(cylinder);
+            BuiltCount += 3;
+        }
     }
 
     /// <summary>
