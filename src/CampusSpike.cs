@@ -369,6 +369,7 @@ public partial class CampusSpike : Node3D
         Slab(campus, "MainRoad", new Vector3(6, 0.06f, 89), new Vector3(0, 0.03f, -42.5f),
             GeometryKit.GroundAsphalt("MainRoadSurface"));
         BuildRoadWeathering(campus);
+        BuildRoadMarkings(campus);
 
         // D16：主干道按源仓改用 CC0 Asphalt009。源仓 4 个停车场（-22,-44 / -52,-14 /
         // 22,-44 / 52,-14）在 spike 未建几何；保留西侧最近一处（源 -52,-14 线性映射到
@@ -906,7 +907,10 @@ public partial class CampusSpike : Node3D
     {
         var wood = GeometryKit.Solid("BenchWood", new Color(0.45f, 0.34f, 0.24f));
         // P9-C3：源仓金属件是深铁灰，不是白漆；白件在草地/水泥地上过亮，读作塑料板。
-        var metal = GeometryKit.Solid("BenchMetal", new Color(0.23f, 0.24f, 0.25f));
+        // P9-B3：铁架改用金属磨损 shader（底部锈渍/雨痕），共享缓存口径不变。
+        var metal = GeometryKit.MetalWear("BenchMetalWear",
+            new Color(0.23f, 0.24f, 0.25f), sampleIronPaint: false,
+            wearStrength: 0.38f, roughness: 0.45f, metallic: 0.45f);
 
         (Vector3 pos, float yaw)[] placements =
         {
@@ -3401,6 +3405,33 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
+    /// P9-B3 路面标线（零资产、纯视觉）：南门内人行横道 6 道 + 停止线 1 条。
+    /// 只贴在主路顶面（y=0.067）上，不加碰撞、不改路宽/走向；命名 Vis_ 前缀，
+    /// BuiltCount 不计装饰件。白色漆面走共享 Glossy，AUD-541 口径不变。
+    /// </summary>
+    private void BuildRoadMarkings(Node3D parent)
+    {
+        var group = new Node3D { Name = "Vis_RoadMarkings" };
+        parent.AddChild(group);
+
+        StandardMaterial3D paint = GeometryKit.Glossy("Vis_RoadPaint",
+            new Color(0.86f, 0.85f, 0.80f), 0.84f, 0.18f);
+
+        // 6 道斑马线：x 从 -2.6 到 +2.6，道宽 0.45、净距 0.50（总 5.2m，路宽 6m）。
+        for (int i = 0; i < 6; i++)
+        {
+            group.AddChild(GeometryKit.Box($"Vis_Crosswalk_{i:00}",
+                new Vector3(0.45f, 0.008f, 0.70f),
+                new Vector3(-2.375f + i * 0.95f, 0.067f, -6f), paint));
+        }
+
+        // 停止线：横跨 5.2m，位于斑马线南侧 1.45m（北行车流先停后过）。
+        group.AddChild(GeometryKit.Box("Vis_StopLine",
+            new Vector3(5.2f, 0.008f, 0.18f),
+            new Vector3(0f, 0.067f, -4.55f), paint));
+    }
+
+    /// <summary>
     /// P9-B2 路面天气化（零资产装饰件）：沥青修补块、井盖。
     /// 只压在主路顶面（y=0.06）上，不加碰撞、不改路宽/走向/贴图；
     /// 命名走 Vis_ 前缀，不污染 Lamp/Track_ 等既有审计前缀。BuiltCount 仍按
@@ -4370,7 +4401,8 @@ public partial class CampusSpike : Node3D
         bool broken = false)
     {
         parent.AddChild(GeometryKit.Cylinder(name + "_Post", 4.2f, 0.25f, basePos + new Vector3(0, 2.1f, 0),
-            GeometryKit.Textured("LampPost", SurfaceTextures.IronPaint, new Vector3(1, 3, 1))));
+            GeometryKit.MetalWear("LampMetal", Colors.White, sampleIronPaint: true,
+                wearStrength: 0.42f, roughness: 0.62f, metallic: 0.15f)));
         // 源仓 BuildStreetlight 的 Post Cylinder hasCollider:true（∅0.18×4m）；
         // spike 同款细圆柱碰撞，半径 0.125 与杆几何同径，贴杆不挡走道。
         var postBody = new StaticBody3D
@@ -4391,7 +4423,8 @@ public partial class CampusSpike : Node3D
         parent.AddChild(GeometryKit.Box(name + "_Arm",
             new Vector3(0.50f, 0.07f, 0.08f),
             basePos + new Vector3(faceSign * 0.20f, 4.18f, 0f),
-            GeometryKit.Textured("LampArm", SurfaceTextures.IronPaint, new Vector3(1f, 1f, 1f))));
+            GeometryKit.MetalWear("LampMetal", Colors.White, sampleIronPaint: true,
+                wearStrength: 0.42f, roughness: 0.62f, metallic: 0.15f)));
         // 灯帽：PaintedMetal003 的真实落点（材质缓存名沿用 LampGlow，AUD-402/552 的
         // 材质账与「实际使用」仍成立）；0.05m 薄帽不会把蓝白纹放大成大理石。
         parent.AddChild(GeometryKit.Box(name + "_Cap",
