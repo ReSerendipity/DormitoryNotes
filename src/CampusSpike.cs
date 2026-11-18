@@ -473,6 +473,7 @@ public partial class CampusSpike : Node3D
         // 立面细件 AUD-421 / 墙外环带 AUD-601 / 墙外电线杆 AUD-561 /
         // 广场分层 AUD-611 / 门卫室（源仓 PropBuilder.BuildGateHardware）/ 教学楼前步道
         BuildFacadeDetails(campus);
+        BuildFacadeWindows(campus);
         BuildOutsideRing(campus);
         BuildSouthBoundary(campus);
         BuildUtilityPoles(campus);
@@ -1814,17 +1815,17 @@ public partial class CampusSpike : Node3D
             BuiltCount++;
         }
 
-        // 教学楼南立面窗光 ×2（z=-54 面）
-        campus.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(2.4f, 1.4f, 0.12f),
-            new Vector3(-19, 5.5f, -53.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
-        campus.AddChild(GeometryKit.Box("WGlowT_1", new Vector3(2.4f, 1.4f, 0.12f),
-            new Vector3(-9, 5.5f, -53.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        // 教学楼南立面窗光 ×2（z=-54 面；P9-C1 与开窗对齐：1.45×1.3，不再盖两樘）
+        campus.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(1.45f, 1.30f, 0.06f),
+            new Vector3(-19, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        campus.AddChild(GeometryKit.Box("WGlowT_1", new Vector3(1.45f, 1.30f, 0.06f),
+            new Vector3(-9, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
 
-        // 宿舍楼南立面窗光 ×2（z=-79 面）
-        campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(2f, 1.2f, 0.12f),
-            new Vector3(11, 6.5f, -78.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
-        campus.AddChild(GeometryKit.Box("WGlowD_1", new Vector3(2f, 1.2f, 0.12f),
-            new Vector3(21, 6.5f, -78.9f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        // 宿舍楼南立面窗光 ×2（z=-79 面；对齐 2F 窗 y=6.4）
+        campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(1.45f, 1.25f, 0.06f),
+            new Vector3(11, 6.4f, -78.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        campus.AddChild(GeometryKit.Box("WGlowD_1", new Vector3(1.45f, 1.25f, 0.06f),
+            new Vector3(21, 6.4f, -78.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
         BuiltCount += 4;
     }
 
@@ -3375,6 +3376,64 @@ public partial class CampusSpike : Node3D
                 0.012f, 0.74f, new Vector3(x, 0.066f, z), rim));
             group.AddChild(GeometryKit.Cylinder($"Vis_ManholeLid_{i:00}",
                 0.010f, 0.58f, new Vector3(x, 0.072f, z), lid));
+        }
+    }
+
+    /// <summary>
+    /// P9-C1 立面开窗（零资产）：三栋楼正面按层/开间补窗洞——深色玻璃 + 金属框 +
+    /// 中梃 + 窗台。纯视觉件、不挂碰撞；窗位刻意对齐既有 WGlow 发光片
+    /// （教学 x=-19/-9、宿舍 x=11/21），夜间仍是"亮窗"而不是贴片悬空。
+    /// 命名 Vis_Win* 前缀；BuiltCount 不把装饰件计入语义建筑单元。
+    /// </summary>
+    private void BuildFacadeWindows(Node3D parent)
+    {
+        var group = new Node3D { Name = "Vis_FacadeWindows" };
+        parent.AddChild(group);
+
+        StandardMaterial3D glass = GeometryKit.Glossy("Vis_WindowGlass",
+            new Color(0.085f, 0.105f, 0.125f), 0.20f, 0.55f, 0.25f);
+        StandardMaterial3D frame = GeometryKit.Solid("Vis_WindowFrame",
+            new Color(0.33f, 0.35f, 0.36f));
+        StandardMaterial3D sill = GeometryKit.Solid("Vis_WindowSill",
+            new Color(0.64f, 0.62f, 0.58f));
+
+        void Window(string tag, float x, float y, float zFront, float w, float h)
+        {
+            float z = zFront + 0.010f;
+            group.AddChild(GeometryKit.Box($"Vis_WinGlass_{tag}",
+                new Vector3(w - 0.10f, h - 0.10f, 0.018f), new Vector3(x, y, z), glass));
+            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_T",
+                new Vector3(w, 0.08f, 0.04f), new Vector3(x, y + h / 2f, z), frame));
+            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_B",
+                new Vector3(w, 0.08f, 0.04f), new Vector3(x, y - h / 2f, z), frame));
+            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_L",
+                new Vector3(0.08f, h, 0.04f), new Vector3(x - w / 2f, y, z), frame));
+            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_R",
+                new Vector3(0.08f, h, 0.04f), new Vector3(x + w / 2f, y, z), frame));
+            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_M",
+                new Vector3(0.05f, h - 0.08f, 0.035f), new Vector3(x, y, z), frame));
+            group.AddChild(GeometryKit.Box($"Vis_WinSill_{tag}",
+                new Vector3(w + 0.20f, 0.06f, 0.16f),
+                new Vector3(x, y - h / 2f - 0.06f, zFront + 0.06f), sill));
+        }
+
+        // 教学楼（24×9×12，正面 z=-54）：4 开间 × 2 层，避开 x=-14 门洞。
+        foreach (float x in new[] { -22f, -19f, -9f, -6f })
+        {
+            Window($"T_0_{(int)(x + 30)}", x, 2.4f, -54f, 1.6f, 1.5f);
+            Window($"T_1_{(int)(x + 30)}", x, 5.5f, -54f, 1.6f, 1.5f);
+        }
+
+        // 食堂（14×5×10，正面 z=-40）：3 开间 × 1 层。
+        foreach (float x in new[] { 13f, 18f, 23f })
+            Window($"C_0_{(int)x}", x, 2.7f, -40f, 1.8f, 1.3f);
+
+        // 宿舍楼（20×12×12，正面 z=-79）：4 开间 × 2 层，避开 x=8 门洞；
+        // 顶层两扇与既有 WGlowD_0/1（x=11/21）对齐。
+        foreach (float x in new[] { 11f, 15f, 19f, 23f })
+        {
+            Window($"D_0_{(int)x}", x, 2.3f, -79f, 1.6f, 1.4f);
+            Window($"D_1_{(int)x}", x, 6.4f, -79f, 1.6f, 1.4f);
         }
     }
 
