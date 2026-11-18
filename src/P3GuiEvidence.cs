@@ -22,7 +22,7 @@ namespace DormitoryNotes.Spike
     /// </summary>
     public partial class P3GuiEvidence : Node
     {
-        private const string ShotDir = @"C:\Users\user\TODO\reports\p3-gui-evidence";
+        private static string ShotDir => ReportPaths.ShotDir("p3-gui-evidence");
 
         private int _failures;
         private string _saveRoot = "";

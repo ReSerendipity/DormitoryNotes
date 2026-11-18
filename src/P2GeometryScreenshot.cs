@@ -11,7 +11,7 @@ namespace DormitoryNotes.Spike
     /// </summary>
     public partial class P2GeometryScreenshot : Node
     {
-        private const string ShotDir = "C:\\Users\\user\\TODO\\reports\\scene-geometry-batch";
+        private static string ShotDir => ReportPaths.ShotDir("scene-geometry-batch");
 
         public static bool IsRequested()
         {

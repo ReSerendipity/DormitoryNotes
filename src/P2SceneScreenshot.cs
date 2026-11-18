@@ -11,24 +11,15 @@ namespace DormitoryNotes.Spike
     /// </summary>
     public partial class P2SceneScreenshot : Node
     {
-        private const string DormFrontShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-npc-dormfront-screenshot.png";
-        private const string TeachingFrontShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-npc-teachingfront-screenshot.png";
-        private const string HomeroomShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-npc-homeroom-screenshot.png";
-        private const string SubjectShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-npc-subject-screenshot.png";
-        private const string DialogueErrandShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-dialogue-errandchoice-screenshot.png";
-        private const string QuestPanelShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-questpanel-realerand-screenshot.png";
-        private const string WindowPickupShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-itemsource-window-pickup-screenshot.png";
-        private const string PillarRowShotPath =
-            "C:\\Users\\user\\TODO\\reports\\p2w-itemsource-pillarrow-screenshot.png";
-        private const string InfoNoticeShotPath =
-            "C:\\Users\\user\\TODO\\reports\\info-learn-notice-screenshot.png";
+        private static string DormFrontShotPath => ReportPaths.ShotFile("p2w-npc-dormfront-screenshot.png");
+        private static string TeachingFrontShotPath => ReportPaths.ShotFile("p2w-npc-teachingfront-screenshot.png");
+        private static string HomeroomShotPath => ReportPaths.ShotFile("p2w-npc-homeroom-screenshot.png");
+        private static string SubjectShotPath => ReportPaths.ShotFile("p2w-npc-subject-screenshot.png");
+        private static string DialogueErrandShotPath => ReportPaths.ShotFile("p2w-dialogue-errandchoice-screenshot.png");
+        private static string QuestPanelShotPath => ReportPaths.ShotFile("p2w-questpanel-realerand-screenshot.png");
+        private static string WindowPickupShotPath => ReportPaths.ShotFile("p2w-itemsource-window-pickup-screenshot.png");
+        private static string PillarRowShotPath => ReportPaths.ShotFile("p2w-itemsource-pillarrow-screenshot.png");
+        private static string InfoNoticeShotPath => ReportPaths.ShotFile("info-learn-notice-screenshot.png");
 
         public static bool IsRequested()
         {
