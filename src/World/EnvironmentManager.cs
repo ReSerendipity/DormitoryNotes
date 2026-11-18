@@ -157,10 +157,9 @@ namespace DormitoryNotes.World
             env.FogEnabled = true;
             env.FogDensity = Mathf.Lerp(
                 env.FogDensity, fogDensity, (float)delta * 2f);
-            // 源仓内置雾不作用于天空盒：SkyAffect 置 0，天空仍由 BackgroundColor 承载；
-            // 体积雾在源仓无对应物，显式关闭避免双份雾叠加。
-            env.FogSkyAffect = 0f;
-            env.VolumetricFogEnabled = false;
+            // P9-A2（2026-11-18）：高度雾/体积雾按画质档开关；指数雾密度基线仍由
+            // AtmosphereState 合成，不改变 P1a 的 0.005/0.013 断言。
+            VisualQualitySettings.ApplyFog(env);
             // 雾色/环境光的"正常"端从昼夜基线取（美术 B 期）：
             // 夜里是蓝黑而不是恒定灰白，压抑值仍朝深渊色拉
             env.FogLightColor = AtmosphereState.BaselineFogColor.Lerp(

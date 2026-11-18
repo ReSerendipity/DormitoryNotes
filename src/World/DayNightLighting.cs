@@ -367,7 +367,7 @@ namespace DormitoryNotes.World
             // 总合成在 EnvironmentManager——压抑值插值目标是这些基线而非写死的常量
             AtmosphereState.BaselineFogColor = fogColor;
             AtmosphereState.BaselineAmbientColor = ambientColor;
-            ApplySkybox(sunStrength, skyTint);
+            ApplySkybox(minute, sunStrength, skyTint);
 
             ApplyStreetlights(streetlightsOn);
             ApplyCorridorLights(streetlightsOn);
@@ -383,15 +383,64 @@ namespace DormitoryNotes.World
         /// - _AtmosphereThickness：纯色背景无大气厚度对应项——**注记留空**候
         ///   P2 天空方案拍板（用户口径：Unity 材质插参无对应项不臆造数值）
         /// </summary>
-        private void ApplySkybox(float sunStrength, Color tint)
+        private void ApplySkybox(int minute, float sunStrength, Color tint)
         {
-            if (_skyEnvironment == null || _skyEnvironment.Environment == null)
+            if (_skyEnvironment?.Environment is not Godot.Environment env)
                 return;
 
-            _skyEnvironment.Environment.BackgroundColor = tint;
-            _skyEnvironment.Environment.BackgroundEnergyMultiplier =
+            // 保留原有纯色写回：加载失败时 BGMode 回退到 Color，P1a 既有色彩断言读的
+            // 也是这两个属性，因此天空升级不对旧判据做破坏性改动。
+            env.BackgroundColor = tint;
+            env.BackgroundEnergyMultiplier =
                 Mathf.Lerp(_nightSkyExposure, _daySkyExposure, sunStrength);
+
+            if (env.Sky?.SkyMaterial is not ShaderMaterial skyMat)
+                return;
+
+            // P9-A1：晨/昏暖色权重（05:00–07:00、18:00–21:00 各一段正弦），
+            // 白天/深夜为 0；只影响天空，不改太阳/雾/环境光既有数值。
+            float dawnWarm = minute >= _dawnTime && minute <= _dawnEnd
+                ? Mathf.Sin(Mathf.Pi * Mathf.InverseLerp(_dawnTime, _dawnEnd, minute))
+                : 0f;
+            float duskWarm = minute >= _duskTime && minute <= _nightTime
+                ? Mathf.Sin(Mathf.Pi * Mathf.InverseLerp(_duskTime, _nightTime, minute))
+                : 0f;
+            float warm = Mathf.Max(dawnWarm, duskWarm);
+            // 天空用自己的调色板，不再直接复用 BackgroundColor 的分档色：
+            // 夜间深蓝、白天饱和蓝、晨/昏暖橙地平线；tint 只保留给 BackgroundColor
+            // 回退与 P1a 兼容断言。
+            float day = Mathf.Clamp((sunStrength - 0.15f) / 0.65f, 0f, 1f);
+            Color zenith = new Color(0.015f, 0.030f, 0.090f)
+                .Lerp(new Color(0.13f, 0.34f, 0.68f), day);
+            Color horizon = new Color(0.050f, 0.080f, 0.160f)
+                .Lerp(new Color(0.62f, 0.78f, 0.94f), day);
+            Color horizonAway = new Color(0.030f, 0.050f, 0.110f)
+                .Lerp(new Color(0.36f, 0.50f, 0.70f), day);
+            horizon = horizon.Lerp(new Color(0.98f, 0.48f, 0.26f), warm * 0.75f);
+            horizonAway = horizonAway.Lerp(new Color(0.25f, 0.22f, 0.32f), warm * 0.50f);
+
+            // DirectionalLight3D 的 -Z 是照射方向，太阳在天球上的方向是 +Z。
+            Vector3 sunDir = _sun != null
+                ? _sun.GlobalTransform.Basis.Z.Normalized()
+                : new Vector3(0f, 0.35f, 0.94f);
+            Color sunColor = _sun?.LightColor ?? new Color(1f, 0.85f, 0.65f);
+
+            skyMat.SetShaderParameter("zenith_color", ToVec3(zenith));
+            skyMat.SetShaderParameter("horizon_color", ToVec3(horizon));
+            skyMat.SetShaderParameter("horizon_away_color", ToVec3(horizonAway));
+            skyMat.SetShaderParameter("sun_dir", sunDir);
+            skyMat.SetShaderParameter("sun_color", ToVec3(sunColor));
+            skyMat.SetShaderParameter("sun_energy", sunStrength);
+            skyMat.SetShaderParameter("night_factor",
+                Mathf.Clamp(1f - sunStrength * 6f, 0f, 1f));
+            skyMat.SetShaderParameter("moon_dir",
+                new Vector3(-0.45f, 0.60f, 0.70f).Normalized());
+            skyMat.SetShaderParameter("moon_energy",
+                Mathf.Clamp(1f - sunStrength * 6f, 0f, 1f));
+            skyMat.SetShaderParameter("cloud_cover", 0.22f + 0.10f * sunStrength);
         }
+
+        private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
 
         private void ApplySun(int minute, float strength)
         {

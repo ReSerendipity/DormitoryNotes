@@ -1,0 +1,83 @@
+using Godot;
+
+namespace DormitoryNotes.World
+{
+    /// <summary>
+    /// P9 画质档（2026-11-18 拍板：默认高档）。
+    /// A 批只落地静态默认值；设置面板/持久化归 P9-D（AUD-708），本类预留 Current
+    /// 供后续运行时切换。低档回到「只天空/tonemap」的保守口径。
+    /// </summary>
+    public enum VisualQuality
+    {
+        Low,
+        Medium,
+        High,
+    }
+
+    public static class VisualQualitySettings
+    {
+        public static VisualQuality Current { get; set; } = VisualQuality.High;
+
+        public static bool SsaoEnabled => Current != VisualQuality.Low;
+        public static bool SsilEnabled => Current == VisualQuality.High;
+        public static bool VolumetricFogEnabled => Current == VisualQuality.High;
+
+        public static float FogSkyAffect => Current == VisualQuality.Low ? 0f : 0.30f;
+        public static float FogHeight => Current == VisualQuality.Low ? 0f : 2.0f;
+        public static float FogHeightDensity => Current == VisualQuality.Low ? 0f : 0.015f;
+        public static float FogAerialPerspective => Current == VisualQuality.Low ? 0f : 0.30f;
+
+        /// <summary>环境侧：SSAO/SSIL/高度雾/体积雾/阴影质量。</summary>
+        public static void ApplyEnvironment(Environment env)
+        {
+            env.SsaoEnabled = SsaoEnabled;
+            env.SsaoRadius = 1.2f;
+            env.SsaoIntensity = 2.0f;
+            env.SsaoPower = 1.5f;
+            env.SsaoDetail = 0.5f;
+            env.SsaoHorizon = 0.06f;
+            env.SsaoSharpness = 0.98f;
+            env.SsaoLightAffect = 0.2f;
+
+            env.SsilEnabled = SsilEnabled;
+            env.SsilRadius = 2.0f;
+            env.SsilIntensity = 1.2f;
+            env.SsilSharpness = 0.98f;
+            env.SsilNormalRejection = 0.95f;
+
+            env.VolumetricFogEnabled = VolumetricFogEnabled;
+            if (VolumetricFogEnabled)
+            {
+                env.VolumetricFogDensity = 0.012f;
+                env.VolumetricFogAnisotropy = 0.60f;
+                env.VolumetricFogLength = 64f;
+                env.VolumetricFogSkyAffect = 0.15f;
+            }
+
+            ApplyFog(env);
+        }
+
+        /// <summary>EnvironmentManager 每帧调用：只写雾的视觉层，不碰密度基线。</summary>
+        public static void ApplyFog(Environment env)
+        {
+            env.FogSkyAffect = FogSkyAffect;
+            env.FogHeight = FogHeight;
+            env.FogHeightDensity = FogHeightDensity;
+            env.FogAerialPerspective = FogAerialPerspective;
+            env.VolumetricFogEnabled = VolumetricFogEnabled;
+        }
+
+        /// <summary>太阳侧：软阴影与级联；低档保留 2 splits。</summary>
+        public static void ApplySun(DirectionalLight3D sun)
+        {
+            sun.DirectionalShadowMode = Current == VisualQuality.Low
+                ? DirectionalLight3D.ShadowMode.Parallel2Splits
+                : DirectionalLight3D.ShadowMode.Parallel4Splits;
+            sun.DirectionalShadowBlendSplits = true;
+            sun.LightAngularDistance = 1.5f;
+            sun.ShadowBias = 0.05f;
+            sun.ShadowNormalBias = 1.5f;
+            sun.ShadowBlur = 1.2f;
+        }
+    }
+}

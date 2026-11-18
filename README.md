@@ -21,6 +21,12 @@
   3a 关系系统+12 段台词初稿（候审改）、3b 种群 22 人+疏离三表现收敛版、3c 线索系统（真 4+假 4+
   佐证行）、3f 场景内容件（车辆×7/宣传栏/单杠/电池×4）；built 1864、P1a 1065、审计 186/48 组。
   详见验收报告 §二十三。
+- 2026-11-18：**P9 视觉升级立项拍板**（P9-A 环境/后期、B 材质、C 几何、D HUD 全部立项；
+  风格 A+B 混合；默认高档；高度雾+高档体积雾；开局 05:30 不改；P9-E CC0 资产与 A 并行）：
+  [reports/p9-visual-upgrade-proposal-2026-11-18.md](reports/p9-visual-upgrade-proposal-2026-11-18.md)。
+- 2026-11-18：**P9-A1/A2 首收口**：程序化 Sky shader（渐变/太阳/月亮/星点/薄云）+ AgX tonemap
+  + SSAO/SSIL + 4 splits 软阴影 + 高度雾/体积雾；默认高档实测约 51 fps；四时段截图
+  `reports/p1f-lighting-*.png`。详见 [首收口报告](reports/p9-a1a2-closeout-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
@@ -60,9 +66,9 @@
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
   审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
   详见验收报告 §二十一。
-- 当前读数（2026-11-17 批 2 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
-  `SPIKE_PASS built=1488 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1043`、
-  `--audit checks=186 na=1 failures=0 groups=48/48`。
+- 当前读数（2026-11-18 P9-A1/A2 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
+  `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1065`、
+  `--audit checks=191 na=1 failures=0 groups=48/48`；默认高档实测约 51 fps（1920×1080）。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
