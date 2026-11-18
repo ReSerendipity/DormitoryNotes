@@ -3197,7 +3197,6 @@ public partial class P1aSelfTest : Node
         // P5 路灯补件：源仓 BuildStreetlights 全表 21 盏（10 主干道 + 4 环湖 + 4 操场/停车场
         // + 3 宿舍/教学楼前）。同一 Lamp() 几何/点光；环湖按宿舍前广场 (16,-70) r9 / 源仓
         // 环湖广场 r21 同比例，操场/停车场沿用主干道线性映射，宿舍/教学楼前按门位相对偏移。
-        const float plazaScale = 9f / 21f;
         (int Index, float X, float Z)[] extraLamps =
         {
             // P7 批 2 段 7 语义真位重钉（D14 替位/线性映射销账，坐标与场景侧逐值一致）

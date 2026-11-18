@@ -283,32 +283,40 @@ public partial class CampusSpike : Node3D
             LightEnergy = 1.2f,
             ShadowEnabled = true,
         };
+        World.VisualQualitySettings.ApplySun(sun);
         AddChild(sun);
         BuiltCount++;
+
+        var environment = new Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color("87a5c4"),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color("b8c4d4"),
+            AmbientLightEnergy = 1.0f,
+        };
+
+        // P9-A1（2026-11-18）：天空从纯色升级为程序化 Sky；保留 BackgroundColor 写回，
+        // 作为加载失败回退与 P1a 既有色彩断言的兼容值。天空参数由 DayNightLighting
+        // 按分钟写回，这里只负责资源与 tonemap/glow 的初始口径。
+        Sky? sky = World.VisualEnvironment.CreateSky();
+        if (sky != null)
+        {
+            environment.Sky = sky;
+            environment.BackgroundMode = Godot.Environment.BGMode.Sky;
+        }
+
+        World.VisualEnvironment.ApplyToneMapping(environment);
+        // D6（2026-11-06）：只补 Bloom。P9-A1 把阈值从 1.2 收到 1.05，让自发光
+        // 更早进入光晕，同时强度/ Bloom 仍压低，避免白天窗面糊成一片白。
+        World.VisualEnvironment.ApplyGlow(environment);
+        // P9-A2：默认高档（SSAO+SSIL+高度雾+体积雾+4 splits 软阴影）。
+        World.VisualQualitySettings.ApplyEnvironment(environment);
 
         var worldEnv = new WorldEnvironment
         {
             Name = "WorldEnvironment",
-            Environment = new Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color("87a5c4"),
-                AmbientLightSource = Godot.Environment.AmbientSource.Color,
-                AmbientLightColor = new Color("b8c4d4"),
-                AmbientLightEnergy = 1.0f,
-
-                // D6（2026-11-06）：只补 Bloom。阈值 1.2 卡在普通受光表面之上，
-                // 只让自发光进光晕（窗光 energy 3、灯头 energy 2）；强度和 bloom 压低，
-                // 避免白天窗面与夜间灯头糊成一片白。雾/灯位不动。
-                GlowEnabled = true,
-                GlowNormalized = true,
-                GlowIntensity = 0.5f,
-                GlowStrength = 1.0f,
-                GlowBloom = 0.03f,
-                GlowHdrThreshold = 1.2f,
-                GlowHdrScale = 2.0f,
-                GlowHdrLuminanceCap = 8.0f,
-            },
+            Environment = environment,
         };
         // 显式只开 2..5 号 mip 层级（其余置 0）：normalized 下四层均分，
         // 扩散柔和不出现单层硬边。
@@ -316,6 +324,9 @@ public partial class CampusSpike : Node3D
             worldEnv.Environment.SetGlowLevel(level, level is >= 2 and <= 5 ? 1f : 0f);
         AddChild(worldEnv);
         BuiltCount++;
+        GD.Print($"[P9] sky={(sky != null ? "shader" : "fallback")} " +
+                 $"background={worldEnv.Environment.BackgroundMode} " +
+                 $"tonemap={worldEnv.Environment.TonemapMode}");
     }
 
     // —— 校园（纯色盒/柱 + 同尺寸静态碰撞，随建随挂） ——

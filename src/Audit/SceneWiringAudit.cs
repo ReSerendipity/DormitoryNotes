@@ -1880,6 +1880,33 @@ namespace DormitoryNotes.Audit
                 "PostProcessLayer，实际是 EnvironmentManager 对单一 Environment 按压抑值连续插值" +
                 "雾密度/雾色/环境光，无 Earth/Glow 参数、无三档权重。D18 已决定不移植（会推翻 " +
                 "D6 渲染口径），本项永久 NA，当前连续插值口径固定");
+
+            // P9-A1（2026-11-18）：天空/tonemap 入户判据。仍归 AuditPostFx 组，
+            // 不新增组（_groups 固定 48），只增 checks；AUD-582 的 Unity 三档语义
+            // 不因本批重开。
+            Godot.Environment? postEnv = env?.Environment;
+            ShaderMaterial? skyMat = postEnv?.Sky?.SkyMaterial as ShaderMaterial;
+            Check(postEnv != null && postEnv.BackgroundMode == Godot.Environment.BGMode.Sky
+                  && skyMat?.Shader != null,
+                "AUD-701", "P9 天空：Sky + ShaderMaterial + BackgroundMode=Sky");
+            Check(postEnv != null
+                  && postEnv.TonemapMode == Godot.Environment.ToneMapper.Agx
+                  && postEnv.TonemapExposure > 0.5f && postEnv.TonemapExposure < 2.0f
+                  && postEnv.AdjustmentEnabled && postEnv.AdjustmentContrast > 1.0f
+                  && postEnv.AdjustmentSaturation > 1.0f,
+                "AUD-702", $"P9 tonemap/调色：AgX+曝光/对比/饱和度（实={postEnv?.TonemapMode}）");
+            Check(skyMat != null
+                  && skyMat.GetShaderParameter("sun_dir").VariantType == Variant.Type.Vector3
+                  && skyMat.GetShaderParameter("zenith_color").VariantType == Variant.Type.Vector3
+                  && skyMat.GetShaderParameter("sun_energy").VariantType == Variant.Type.Float,
+                "AUD-703", "P9 天空 uniform 已由昼夜写回（sun_dir/zenith/sun_energy）");
+            Check(postEnv != null && postEnv.SsaoEnabled && postEnv.SsilEnabled,
+                "AUD-704", "P9 默认高档：SSAO+SSIL 开启");
+            Check(postEnv != null && postEnv.VolumetricFogEnabled
+                  && postEnv.FogHeightDensity > 0.001f
+                  && postEnv.FogSkyAffect > 0.01f
+                  && postEnv.FogAerialPerspective > 0.01f,
+                "AUD-705", "P9 默认高档：高度雾+体积雾+天空雾/空气透视");
         }
 
         /// <summary>
