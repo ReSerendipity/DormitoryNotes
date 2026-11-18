@@ -123,6 +123,11 @@ public partial class CampusSpike : Node3D
             // P1f 第 20 批：昼夜光照渲染写回四时段实拍（--p1f-shot 门控，同款先例）
             AddChild(new P1fLightingScreenshot());
         }
+        else if (P9VisualScreenshot.IsRequested())
+        {
+            // P9-A 视觉验收固定机位 V1–V5（--p9-shot 门控，dev-only）
+            AddChild(new P9VisualScreenshot());
+        }
         else if (P2SceneScreenshot.IsRequested())
         {
             // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
@@ -4089,19 +4094,29 @@ public partial class CampusSpike : Node3D
         parent.AddChild(postBody);
         // 源仓灯头中心朝路心偏 0.6，按 2/3 缩到 0.4；发光色取源仓 LampGlow (1,0.93,0.75)
         Vector3 headOffset = new Vector3(faceSign * 0.4f, 0, 0);
+        // P9-A1 灯臂：源仓灯头不是悬空，杆顶到灯头有横臂；顺带承载 D16 的
+        // PaintedMetal003（4m 重复铺，近看是旧漆金属而不是大块蓝白大理石）。
+        parent.AddChild(GeometryKit.Box(name + "_Arm",
+            new Vector3(0.50f, 0.07f, 0.08f),
+            basePos + new Vector3(faceSign * 0.20f, 4.18f, 0f),
+            GeometryKit.Textured("LampArm", SurfaceTextures.IronPaint, new Vector3(1f, 1f, 1f))));
+        // 灯帽：PaintedMetal003 的真实落点（材质缓存名沿用 LampGlow，AUD-402/552 的
+        // 材质账与「实际使用」仍成立）；0.05m 薄帽不会把蓝白纹放大成大理石。
+        parent.AddChild(GeometryKit.Box(name + "_Cap",
+            new Vector3(0.54f, 0.05f, 0.54f),
+            basePos + new Vector3(0, 4.51f, 0) + headOffset,
+            GeometryKit.TexturedAsset("LampGlow", Cc0SurfaceTextures.PaintedMetal003,
+                new Vector3(2f, 1f, 2f), new Color(0.35f, 0.36f, 0.38f))));
         var head = GeometryKit.Box(name + "_Head", new Vector3(0.5f, 0.3f, 0.5f),
             basePos + new Vector3(0, 4.35f, 0) + headOffset,
-            // D16：源仓灯头/杆壳/横臂为 PaintedMetal003（2m×2m 一铺）；spike 灯头 Box
-            // 0.5×0.3×0.5 承载贴图，暖光仍由独立 Emission 表达（底色/自发光分离不变）。
-            // 坏灯（源仓 broken）不发光：灯头仍是 PaintedMetal 底材，但无 Emission——源仓把
-            // 发光片换死灰、灯子物体改名 LightOff；spike 合并灯头/发光片，以「有底材无自发光」
-            // 表达同一语义（共享缓存，AUD-541 不破）。
+            // P9-A1 灯头改白瓷底 + 暖自发光：D16 贴图在 0.5m 灯头上会被放大成
+            // 蓝白大理石纹理（V2 实拍），故底材改为中性白瓷；PaintedMetal003 转由
+            // 灯帽承载。坏灯仍用旧漆底、无自发光。
             broken
                 ? GeometryKit.TexturedAsset("LampHeadDead", Cc0SurfaceTextures.PaintedMetal003,
-                    new Vector3(0.25f, 0.15f, 0.25f), new Color(0.92f, 0.93f, 0.95f))
-                : GeometryKit.TexturedGlow("LampGlow", Cc0SurfaceTextures.PaintedMetal003,
-                    new Color(0.92f, 0.93f, 0.95f), new Color("ffedbf"),
-                    new Vector3(0.25f, 0.15f, 0.25f), 2.0f));
+                    new Vector3(4f, 4f, 4f), new Color(0.92f, 0.93f, 0.95f))
+                : GeometryKit.GlowWithBase("LampEnamel",
+                    new Color(0.93f, 0.92f, 0.88f), new Color("ffedbf"), 2.0f));
         parent.AddChild(head);
 
         // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）。
