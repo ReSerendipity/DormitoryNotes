@@ -297,6 +297,28 @@ CC0 low poly car 前 24 条均无 CC0。Sketchfab 只作 CC-BY 备胎。
 4. Kenney Car Kit / City Kit Roads 入库——沿用 P7-1 放行口径（CC0、只读复制、逐文件哈希判据）。
 5. 其余（Yarn/ink/BT 类/ZLogger/LogicBlocks/AutoInject）——留档，触发条件出现再评估。
 
+### 6.1 落地校准（2026-11-18 动工执行记录）
+
+- **已采纳**：四件套 1/4 `setup-godot`（`.github/workflows/ci.yml`，治理 §20 对齐候拍板后启用）、
+  2/4 `gdUnit4Net` v5.1.0-rc7（`tests/Integration/` 第三轨，官方 Example.MultiProject 独立
+  Godot 测试工程布局，3 个链路冒烟 3/3 过；版本三件锁死 csproj，升 stable 候上游发版）。
+- **未采纳（有据撤销）**：3/4 GodotNodeInterfaces、4/4 Cat-Lips SourceGenerators——
+  调研时「NodePath 字符串散落 238 个文件 / 手写 fake 痛点」的前提与实况不符：全仓非测试代码
+  仅 7 个 GetNode 调用点（CampusSpike×2 / FirstPersonController×1 / HudCanvasBuilder×3 /
+  PickupBatteryNode×1），UI 走「建造器 + Bind() 注入」，28 个测试文件全为纯逻辑（引擎外碰
+  Node 子类即 Fatal 的定式已在 TimeDisplayRulesTests 头注钉死），Main.tscn 仅 5 行薄根——
+  两包**无消费方**，按依赖口径（计划内依赖须有计划内消费方）不引入。
+- 复评触发条件：未来出现节点脚本 mock 测试需求（配引擎内单测）或 NodePath 字符串量级增长时再评估。
+- 本轮收口口径：改动面复跑绿 + 既有判据零退化（failures/警告计数不新增）；工程外围不触碰
+  运行时语义，不触发 Play 门槛。
+- **基线新发现（调研时未覆盖，2026-11-18 诊断，候拍板）**：HEAD 自检 `P1A_FAIL failures=1`
+  （P2 六名命名 NPC「贴地 ≤0.05m」断言时序敏感——原地 NPC 播 walk 动画，抬腿相位模型底面
+  +0.18m 超容差；探针实测 frame5 底面 −0.0012 / frame300 +0.1786，walk 循环所致）。
+  收口记录 §二十三-3 声称 HEAD `cbc1c3d` 复跑全绿，但其时间距该提交仅 58 秒，装不下完整四条
+  基线——读数疑为末次编辑前所跑。修复候选：①语义修复——单点路径（原地）NPC 行为态应落
+  idle 而非 Walk（批 3b 接缝核对）；②判据修复——断言前停播动画测 rest 姿态。
+  另：Rebuild 基线 1 条既有 CS0219（P1aSelfTest.cs:3200 未用 const plazaScale）。
+
 ## 7. 来源
 
 - 剧情：[nathanhoad/godot_dialogue_manager](https://github.com/nathanhoad/godot_dialogue_manager)（[C# 文档](https://github.com/nathanhoad/godot_dialogue_manager/blob/main/docs/CSharp.md)）· [YarnSpinnerTool/YarnSpinner-Godot](https://github.com/YarnSpinnerTool/YarnSpinner-Godot) · [TRUINGLol/DotnetQuestSystem](https://github.com/TRUINGLol/DotnetQuestSystem) · [paulloz/godot-ink](https://github.com/paulloz/godot-ink) · [arcweave 插件](https://github.com/arcweave/arcweave-godot-plugin) · [germanbv/DialogueNodesForCSharp](https://github.com/germanbv/DialogueNodesForCSharp) · [dialogic-godot/dialogic](https://github.com/dialogic-godot/dialogic)（[C# 集成讨论 #2157](https://github.com/dialogic-godot/dialogic/discussions/2157)）· [Questify](https://github.com/TheWalruzz/godot-questify) · [shomykohai/quest-system](https://github.com/shomykohai/quest-system) · [Godot-EventSystem](https://github.com/AnidemDex/Godot-EventSystem) · [parley](https://github.com/bisterix-studio/parley) · [Asset Library（对话 filter）](https://godotengine.org/asset-library/asset?filter=dialogue&godot_version=4.7) / [（任务 filter）](https://godotengine.org/asset-library/asset?filter=quest&godot_version=4.7)
