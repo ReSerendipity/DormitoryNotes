@@ -515,6 +515,7 @@ public partial class CampusSpike : Node3D
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
         BuildLegacyBarkTree(campus);
         BuildCampusTrees(campus);
+        BuildCc0Nature(campus);
     }
 
     // ──────────────────────────────────────────────
@@ -2533,6 +2534,126 @@ public partial class CampusSpike : Node3D
             var (x, z, scale, leaf) = trees[i];
             BuildTree(group, $"Vis_Tree_{i:00}", new Vector3(x, 0f, z), scale, leaf);
         }
+    }
+
+    private const string Cc0NatureDir = "res://assets/art/models/nature/";
+
+    /// <summary>
+    /// P9-E（2026-11-19）：Quaternius Stylized Nature（CC0）4 个模型 × 7 实例。
+    /// 只读复制自自家 Unity 源仓，许可与 SHA256 见 docs/cc0-nature.md / AUD-718。
+    /// 树干加圆柱碰撞（不在主路/步行动线上）；灌木零碰撞。BuiltCount 不计装饰件。
+    /// 每面材质覆盖为 SolidCache 共享实例，AUD-541 的静态合批口径不变。
+    /// </summary>
+    private void BuildCc0Nature(Node3D campus)
+    {
+        var group = new Node3D { Name = "Cc0_Nature" };
+        campus.AddChild(group);
+
+        (string Model, string Name, Vector3 Pos, float Yaw, float Height, bool Collider)[] items =
+        {
+            ("CommonTree_1", "Cc0_CommonTree_00", new Vector3(-26f, 0f, -88f), 15f, 7.0f, true),
+            ("CommonTree_1", "Cc0_CommonTree_01", new Vector3(11.5f, 0f, -60f), 200f, 6.4f, true),
+            ("TwistedTree_1", "Cc0_TwistedTree_00", new Vector3(-30f, 0f, -118f), 80f, 8.0f, true),
+            ("TwistedTree_1", "Cc0_TwistedTree_01", new Vector3(30f, 0f, -100f), 300f, 7.2f, true),
+            ("DeadTree_1", "Cc0_DeadTree_00", new Vector3(-52f, 0f, -84f), 45f, 5.6f, true),
+            ("Bush_Common", "Cc0_Bush_00", new Vector3(6.2f, 0f, -27.5f), 0f, 1.5f, false),
+            ("Bush_Common", "Cc0_Bush_01", new Vector3(-24f, 0f, -84f), 130f, 1.35f, false),
+        };
+
+        StandardMaterial3D barkNormal = GeometryKit.Cc0Nature("Cc0BarkNormal",
+            Cc0NatureDir + "Bark_NormalTree.png", cutout: false);
+        StandardMaterial3D barkTwisted = GeometryKit.Cc0Nature("Cc0BarkTwisted",
+            Cc0NatureDir + "Bark_TwistedTree.png", cutout: false);
+        StandardMaterial3D barkDead = GeometryKit.Cc0Nature("Cc0BarkDead",
+            Cc0NatureDir + "Bark_DeadTree.png", cutout: false);
+        StandardMaterial3D leafNormal = GeometryKit.Cc0Nature("Cc0LeavesNormal",
+            Cc0NatureDir + "Leaves_NormalTree_C.png", cutout: true);
+        StandardMaterial3D leafTwisted = GeometryKit.Cc0Nature("Cc0LeavesTwisted",
+            Cc0NatureDir + "Leaves_TwistedTree_C.png", cutout: true);
+
+        foreach (var item in items)
+        {
+            PackedScene? scene = GD.Load<PackedScene>(Cc0NatureDir + item.Model + ".fbx");
+            if (scene == null)
+            {
+                GD.PushWarning($"[P9] CC0 nature missing: {item.Model}");
+                continue;
+            }
+
+            var root = scene.Instantiate<Node3D>();
+            root.Name = item.Name;
+            root.RotationDegrees = new Vector3(0f, item.Yaw, 0f);
+
+            MeshInstance3D? mesh = FindFirstMeshInstance(root);
+            if (mesh == null || mesh.Mesh == null)
+            {
+                GD.PushWarning($"[P9] CC0 nature has no mesh: {item.Model}");
+                continue;
+            }
+
+            Aabb local = mesh.Transform * mesh.GetAabb();
+            float scale = item.Height / local.Size.Y;
+            root.Scale = new Vector3(scale, scale, scale);
+            root.Position = item.Pos + new Vector3(0f, -local.Position.Y * scale, 0f);
+
+            StandardMaterial3D bark = item.Model switch
+            {
+                "TwistedTree_1" => barkTwisted,
+                "DeadTree_1" => barkDead,
+                _ => barkNormal,
+            };
+            StandardMaterial3D leaf = item.Model == "CommonTree_1" ? leafNormal : leafTwisted;
+
+            // 直接替换共享 Mesh 的面材质（不是逐实例 override）：
+            // AUD-541 的「SurfaceGetMaterial 均为共享实例」口径保持原样，无需放宽。
+            for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                string surfaceName = mesh.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? string.Empty;
+                bool isLeaf = surfaceName.Contains("Leaves",
+                    System.StringComparison.OrdinalIgnoreCase);
+                mesh.Mesh.SurfaceSetMaterial(i, isLeaf ? leaf : bark);
+            }
+
+            group.AddChild(root);
+
+            if (!item.Collider)
+            {
+                continue;
+            }
+
+            float trunkHeight = item.Height * 0.32f;
+            float radius = Mathf.Max(0.12f, item.Height * 0.035f);
+            var body = new StaticBody3D
+            {
+                Name = item.Name + "_TrunkBody",
+                Position = item.Pos + new Vector3(0f, trunkHeight * 0.5f, 0f),
+            };
+            body.AddChild(new CollisionShape3D
+            {
+                Name = "TrunkShape",
+                Shape = new CylinderShape3D { Height = trunkHeight, Radius = radius },
+            });
+            group.AddChild(body);
+        }
+    }
+
+    private static MeshInstance3D? FindFirstMeshInstance(Node root)
+    {
+        if (root is MeshInstance3D mesh)
+        {
+            return mesh;
+        }
+
+        foreach (Node child in root.GetChildren())
+        {
+            MeshInstance3D? found = FindFirstMeshInstance(child);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private void BuildTree(Node3D parent, string name, Vector3 position, float scale,

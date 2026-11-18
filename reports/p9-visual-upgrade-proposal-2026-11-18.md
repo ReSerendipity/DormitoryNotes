@@ -48,15 +48,16 @@
 | P9-D3 字号/高对比/动效 | 完成 | [D3](p9-d3-accessibility-closeout-2026-11-18.md) |
 | P9-B2 草地/主路世界空间 shader | 完成 | [B2](p9-b2-ground-road-closeout-2026-11-19.md) |
 | P9-B3 金属磨损 + 路面标线 | 完成 | [B3](p9-b3-metal-road-markings-closeout-2026-11-19.md) |
-| P9-E | 未做 | [进度总览](p9-progress-2026-11-18.md) |
+| P9-E Quaternius CC0 自然资产 7 实例 | 完成 | [E](p9-e-cc0-nature-closeout-2026-11-19.md) |
 
 > 执行口径说明：P9-B2 按「草地/主路世界空间 shader」落地；原提案 7.2 的窗玻璃与
 > 墙面污渍已分别由 C1 / B1 覆盖，7.3 的金属/灯具/贴花由 B3 覆盖
-> （路灯/长椅金属 + 斑马线/停止线；路牌/横幅留后续）。
+> （路灯/长椅金属 + 斑马线/停止线；路牌/横幅留后续）。P9-E 只从自家 Unity 源仓
+> 复制 CC0 树木/灌木，D16 六项核对见 [docs/cc0-nature.md](../docs/cc0-nature.md)。
 
 当前基线：`SPIKE_PASS built=1864`、`P1A_PASS checks=1073`（磁盘有自动档分支）、
-`SCENE_AUDIT_PASS checks=203 na=1 failures=0 groups=48/48`、xUnit 570/570。
-B2 同场景 A/B 40.0→40.7 fps，B3 同机位 39.9（抖动内）；出生点高档均值
+`SCENE_AUDIT_PASS checks=205 na=1 failures=0 groups=48/48`、xUnit 570/570。
+B2 同场景 A/B 40.0→40.7 fps，B3 39.9、E 40.6（抖动内）；出生点高档均值
 39.3/40.2（<45），正常启动按 P9-7 自动降中档——47.2 为 C2/C3 前旧读数，已标注过期。
 
 ### 0.1 三个根因

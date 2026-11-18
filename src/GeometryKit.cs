@@ -255,6 +255,44 @@ public static class GeometryKit
     }
 
     /// <summary>
+    /// P9-E（2026-11-19）：Quaternius Stylized Nature（CC0）自然资产材质。
+    /// 贴图由导入的 PNG 加载；树叶走 AlphaScissor + 双面，树皮不透明。
+    /// 沿用 SolidCache 的按名共享口径，AUD-541 静态合批判据不变。
+    /// </summary>
+    public static StandardMaterial3D Cc0Nature(string name, string texturePath, bool cutout)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        Texture2D? texture = GD.Load<Texture2D>(texturePath);
+        if (texture == null)
+        {
+            GD.PushWarning($"[P9] CC0 nature texture missing: {texturePath}");
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            ResourceName = name,
+            AlbedoColor = Colors.White,
+            AlbedoTexture = texture,
+            Roughness = cutout ? 0.92f : 0.96f,
+            Metallic = 0f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+        };
+        if (cutout)
+        {
+            mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+            mat.AlphaScissorThreshold = 0.35f;
+            mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        }
+
+        SolidCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
     /// 程序化贴图材质（AUD-401 程序化那半）：运行期 ImageTexture + 按名共享缓存。
     /// 源仓口径：贴图承载颜色、tint 近 1（E1 color×texture 相乘红线）；Uv1Scale 放大
     /// 0..1 基元 UV，按“一块贴图 = MetresPerTile 米”换算平铺次数（逐材质，非逐网格）。
