@@ -105,9 +105,9 @@ namespace DormitoryNotes.UI
             confirm.OffsetTop = -130f; confirm.OffsetBottom = 130f;
             parent.AddChild(confirm);
 
-            var bg = HudTheme.MakeColorRect("Background", new Color(0.02f, 0.02f, 0.03f, 0.98f));
-            bg.Position = Vector2.Zero;
-            bg.Size = new Vector2(720f, 260f);
+            // P9-D2：二次确认卡也走圆角窗口语言（720×260，半径 14）。
+            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(720f, 260f), 14,
+                new Color(0.02f, 0.02f, 0.03f, 0.98f));
             confirm.AddChild(bg);
 
             // 源仓 anchor(0.5,1) 顶缘内 76：Godot 顶锚=0，相对卡顶 76

@@ -84,6 +84,38 @@ namespace DormitoryNotes.UI
         }
 
         /// <summary>
+        /// P9-D2 窗口面板：可传自定义底色的圆角 Panel + 1px 冷灰边。
+        /// 与 <see cref="MakeGlassPanel"/> 的区别只在底色（HUD 底衬固定 PanelBg；
+        /// 面板窗口按各面板原底色/不透明度落地）。MouseFilter 与窗口 Box 一致交给宿主，
+        /// 这里固定 Ignore，避免改变既有按钮命中。
+        /// </summary>
+        public static Panel MakeRoundedPanel(string name, Vector2 size, int radius, Color bg,
+            bool border = true, float borderAlpha = 0.30f)
+        {
+            var style = new StyleBoxFlat
+            {
+                BgColor = bg,
+                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B, borderAlpha),
+                BorderWidthLeft = border ? 1 : 0,
+                BorderWidthTop = border ? 1 : 0,
+                BorderWidthRight = border ? 1 : 0,
+                BorderWidthBottom = border ? 1 : 0,
+                CornerRadiusTopLeft = radius,
+                CornerRadiusTopRight = radius,
+                CornerRadiusBottomLeft = radius,
+                CornerRadiusBottomRight = radius,
+            };
+            var panel = new Panel
+            {
+                Name = name,
+                Size = size,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            panel.AddThemeStyleboxOverride("panel", style);
+            return panel;
+        }
+
+        /// <summary>
         /// Unity NewRect(anchorMin, anchorMax, pivot, anchoredPosition, size) 的直译：
         /// 顶部/底部/中央锚四边展开为 Godot 的四边 Offset（含 y 向取反）。
         /// 本 HUD 六件只用四种锚形态，逐形态直译（不做通用换算器——过度设计）。

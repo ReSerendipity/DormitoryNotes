@@ -585,6 +585,33 @@ namespace DormitoryNotes.Audit
                               && FindNodeByName(_spike, "Crosshair") is Control;
             Check(hudThemeOk, "AUD-709",
                 "P9 HUD 主题件：TimeBack/StatusBack/PromptBack/Crosshair 在树");
+
+            // P9-D2（2026-11-18）：窗口面板圆角化——Settings/Save/Inventory 的
+            // Window Panel（以及对话/确认卡的 Background Panel）必须挂圆角 StyleBoxFlat。
+            // Settings/Save 的 Box/Background ColorRect 仍保留（P1e alpha==1 口径不动）。
+            static int RadiusOf(Panel? window) =>
+                window?.GetThemeStylebox("panel") is StyleBoxFlat style
+                    ? style.CornerRadiusTopLeft
+                    : 0;
+
+            int settingsRadius = RadiusOf(FindNodeByName(_spike, "SettingsPanel")
+                ?.GetNodeOrNull<Panel>("Box/Window"));
+            int saveRadius = RadiusOf(FindNodeByName(_spike, "SavePanel")
+                ?.GetNodeOrNull<Panel>("Box/Window"));
+            int inventoryRadius = RadiusOf(FindNodeByName(_spike, "InventoryPanel")
+                ?.GetNodeOrNull<Panel>("Box/Window"));
+            int confirmRadius = RadiusOf(FindNodeByName(_spike, "Confirm")
+                ?.GetNodeOrNull<Panel>("Background"));
+            int dialogueRadius = RadiusOf(FindNodeByName(_spike, "DialoguePanel")
+                ?.GetNodeOrNull<Panel>("Box/Background"));
+            int noticeRadius = RadiusOf(FindNodeByName(_spike, "NoticePanel")
+                ?.GetNodeOrNull<Panel>("Background"));
+            Check(settingsRadius >= 12 && saveRadius >= 12 && inventoryRadius >= 12
+                  && confirmRadius >= 12 && dialogueRadius >= 12 && noticeRadius >= 12,
+                "AUD-713",
+                $"P9 窗口圆角：Settings/Save/Inventory/Confirm/Dialogue/Notice 半径 " +
+                $"{settingsRadius}/{saveRadius}/{inventoryRadius}/{confirmRadius}/" +
+                $"{dialogueRadius}/{noticeRadius}");
         }
 
         private void AuditDialogueAsset()
