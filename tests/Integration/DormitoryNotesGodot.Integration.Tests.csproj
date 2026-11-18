@@ -1,0 +1,36 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <PropertyGroup>
+    <!-- 与游戏工程同 SDK/GodotSharp 版本（4.7.2）、同 net8.0 + RollForward 口径 -->
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!-- gdUnit4Net 集成测试层（工程四件套 2/4；依据 reports/wheels-survey-2026-11-18.md §6 第 2 项，
+       用户 2026-11-18「开始动工」授权）。与既有 xUnit 双轨（迁移计划 §8-6）并存为第三轨：
+       xUnit 管纯逻辑（引擎外），gdUnit4Net 管引擎内集成（SceneRunner/节点操作），互不迁移。
+       布局约定（官方 Example.MultiProject 口径，2026-11-18 实测踩坑后对齐）：
+       本测试工程自身即 Godot 工程（同目录 project.godot + SmokeScene.tscn），adapter 以本目录为
+       CWD 暂存 gdunit4_testadapter_v5/ 运行器类（Godot.NET.Sdk 默认通配编入本程序集）→
+       godot -e 重编译 → 以本工程启动 Godot 运行时，经 ProjectReference 挂载游戏工程资源。
+       版本口径：master 线 v5.1.0-rc7 为唯一同时官方支持 Godot v4.7/4.7.1/4.7.2 mono + .NET 8/10
+       的版本线（官方兼容表 2026-11-18 核实）；adapter 3.2.0 / analyzers 1.1.0 为其配对版本。
+       RC 非正式版——升 stable 候上游发版，锁死三版本号防漂移（D11 同款「已知版本锁定」口径）。 -->
+  <ItemGroup>
+    <PackageReference Include="gdUnit4.api" Version="5.1.0-rc7" />
+    <PackageReference Include="gdUnit4.test.adapter" Version="3.2.0" />
+    <PackageReference Include="gdUnit4.analyzers" Version="1.1.0" />
+    <!-- VSTest 宿主（与主测试项目同版本）；gdUnit4 adapter 为其自定义 adapter -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 游戏工程：gdUnit4 运行时挂载其资源/场景/设置 -->
+    <ProjectReference Include="..\..\DormitoryNotesGodot.csproj" />
+  </ItemGroup>
+
+</Project>

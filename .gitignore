@@ -33,3 +33,6 @@ reports/info-learn-notice-screenshot.png
 reports/p3-gui-evidence/
 reports/scene-geometry-batch/
 reports/scene-props-batch/
+
+# gdUnit4Net adapter 运行时暂存类（每次 dotnet test 自动生成，产物不入库）
+tests/Integration/gdunit4_testadapter_v5/
