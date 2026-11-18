@@ -22,18 +22,23 @@ namespace DormitoryNotes.UI
             topLeft.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topLeft);
 
-            Label time = HudTheme.MakeLabel("TimeDisplay", 26, HorizontalAlignment.Left);
+            // P9-D1：时间块暗玻璃底衬（只做可读性，不动任何既有 Label 的坐标/尺寸）
+            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(282f, 100f), 10, 0.52f);
+            timeBack.Position = new Vector2(-14f, -10f);
+            topLeft.AddChild(timeBack);
+
+            Label time = HudTheme.MakeLabel("TimeDisplay", 30, HorizontalAlignment.Left);
             time.Position = new Vector2(0f, 0f);
-            time.Size = new Vector2(200f, 34f);
+            time.Size = new Vector2(220f, 38f);
             topLeft.AddChild(time);
 
-            Label day = HudTheme.MakeLabel("DayDisplay", 16, HorizontalAlignment.Left);
-            day.Position = new Vector2(0f, 36f);
+            Label day = HudTheme.MakeLabel("DayDisplay", 17, HorizontalAlignment.Left);
+            day.Position = new Vector2(0f, 38f);
             day.Size = new Vector2(240f, 24f);
             topLeft.AddChild(day);
 
-            RichTextLabel period = HudTheme.MakeRichLabel("PeriodDisplay", 16, HorizontalAlignment.Left);
-            period.Position = new Vector2(0f, 62f);
+            RichTextLabel period = HudTheme.MakeRichLabel("PeriodDisplay", 17, HorizontalAlignment.Left);
+            period.Position = new Vector2(0f, 64f);
             period.Size = new Vector2(240f, 24f);
             topLeft.AddChild(period);
 
@@ -48,17 +53,21 @@ namespace DormitoryNotes.UI
             topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topRight);
 
-            Label sanity = HudTheme.MakeLabel("SanityText", 16, HorizontalAlignment.Right);
+            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(238f, 96f), 10, 0.52f);
+            statusBack.Position = new Vector2(-12f, -10f);
+            topRight.AddChild(statusBack);
+
+            Label sanity = HudTheme.MakeLabel("SanityText", 17, HorizontalAlignment.Right);
             sanity.Position = new Vector2(0f, 0f);
             sanity.Size = new Vector2(210f, 26f);
             topRight.AddChild(sanity);
 
-            Label staminaTop = HudTheme.MakeLabel("StaminaTextTop", 16, HorizontalAlignment.Right);
+            Label staminaTop = HudTheme.MakeLabel("StaminaTextTop", 17, HorizontalAlignment.Right);
             staminaTop.Position = new Vector2(0f, 30f);
             staminaTop.Size = new Vector2(210f, 26f);
             topRight.AddChild(staminaTop);
 
-            Label battery = HudTheme.MakeLabel("BatteryText", 16, HorizontalAlignment.Right);
+            Label battery = HudTheme.MakeLabel("BatteryText", 17, HorizontalAlignment.Right);
             battery.Position = new Vector2(0f, 60f);
             battery.Size = new Vector2(210f, 26f);
             topRight.AddChild(battery);
@@ -78,7 +87,12 @@ namespace DormitoryNotes.UI
             fill.Size = new Vector2(220f, 8f); // Filled 横向：宽度即比例
             barBack.AddChild(fill);
 
-            Label staminaValue = HudTheme.MakeLabel("StaminaValue", 14, HorizontalAlignment.Center);
+            // P9-D1：体力条 1px 圆角外框（透明底，只画边；Fill 仍是可断言的 ColorRect）
+            Panel barFrame = HudTheme.MakeGlassPanel("StaminaFrame", new Vector2(224f, 12f), 6, 0f);
+            HudTheme.PlaceBottomCenter(barFrame, 18f, 224f, 12f);
+            hud.AddChild(barFrame);
+
+            Label staminaValue = HudTheme.MakeLabel("StaminaValue", 15, HorizontalAlignment.Center);
             HudTheme.PlaceBottomCenter(staminaValue, 32f, 220f, 22f);
             staminaValue.Text = "100%";
             hud.AddChild(staminaValue);
@@ -107,14 +121,21 @@ namespace DormitoryNotes.UI
             questBack.Size = new Vector2(380f, 78f);
             questRoot.AddChild(questBack);
 
-            Label questTitle = HudTheme.MakeLabel("QuestTitle", 16, HorizontalAlignment.Left);
-            questTitle.Position = new Vector2(12f, 8f);
-            questTitle.Size = new Vector2(356f, 24f);
+            // P9-D1：左侧暖橙强调条（与路灯/黄昏同一色系），黑底不再是一块无源矩形。
+            ColorRect questAccent = HudTheme.MakeColorRect("AccentLine",
+                new Color(HudTheme.Accent.R, HudTheme.Accent.G, HudTheme.Accent.B, 0.9f));
+            questAccent.Position = new Vector2(0f, 8f);
+            questAccent.Size = new Vector2(4f, 62f);
+            questRoot.AddChild(questAccent);
+
+            Label questTitle = HudTheme.MakeLabel("QuestTitle", 18, HorizontalAlignment.Left);
+            questTitle.Position = new Vector2(16f, 7f);
+            questTitle.Size = new Vector2(352f, 26f);
             questRoot.AddChild(questTitle);
 
-            Label questDesc = HudTheme.MakeLabel("QuestDesc", 14, HorizontalAlignment.Left);
-            questDesc.Position = new Vector2(12f, 34f);
-            questDesc.Size = new Vector2(356f, 38f);
+            Label questDesc = HudTheme.MakeLabel("QuestDesc", 15, HorizontalAlignment.Left);
+            questDesc.Position = new Vector2(16f, 35f);
+            questDesc.Size = new Vector2(352f, 38f);
             questRoot.AddChild(questDesc);
 
             questRoot.Bind(questTitle, questDesc);
@@ -126,7 +147,12 @@ namespace DormitoryNotes.UI
             promptRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(promptRoot);
 
-            Label promptText = HudTheme.MakeLabel("PromptText", 15, HorizontalAlignment.Center);
+            // P9-D1：提示胶囊底（随 promptRoot.Modulate 一起淡入淡出）
+            Panel promptBack = HudTheme.MakeGlassPanel("PromptBack", new Vector2(344f, 38f), 19, 0.46f);
+            promptBack.Position = new Vector2(-12f, -5f);
+            promptRoot.AddChild(promptBack);
+
+            Label promptText = HudTheme.MakeLabel("PromptText", 16, HorizontalAlignment.Center);
             promptText.Position = Vector2.Zero;
             promptText.Size = new Vector2(320f, 28f);
             promptRoot.AddChild(promptText);
@@ -135,6 +161,30 @@ namespace DormitoryNotes.UI
             promptRoot.AddChild(prompt);
             prompt.Bind(promptText);
             hud.InteractionPrompt = prompt;
+
+            // P9-D1：屏幕中心准星（纯视觉、无命中逻辑；4 条短刻线，避免实心点糊住目标）
+            var crosshair = new Control { Name = "Crosshair" };
+            HudTheme.PlaceCenter(crosshair, 0f, 14f, 14f);
+            crosshair.MouseFilter = Control.MouseFilterEnum.Ignore;
+            Color cr = new(0.94f, 0.94f, 0.92f, 0.62f);
+            Color crShadow = new(0f, 0f, 0f, 0.55f);
+            ColorRect crHShadow = HudTheme.MakeColorRect("HLineShadow", crShadow);
+            crHShadow.Position = new Vector2(1f, 5f);
+            crHShadow.Size = new Vector2(12f, 4f);
+            crosshair.AddChild(crHShadow);
+            ColorRect crVShadow = HudTheme.MakeColorRect("VLineShadow", crShadow);
+            crVShadow.Position = new Vector2(5f, 1f);
+            crVShadow.Size = new Vector2(4f, 12f);
+            crosshair.AddChild(crVShadow);
+            ColorRect crH = HudTheme.MakeColorRect("HLine", cr);
+            crH.Position = new Vector2(1f, 6f);
+            crH.Size = new Vector2(12f, 2f);
+            crosshair.AddChild(crH);
+            ColorRect crV = HudTheme.MakeColorRect("VLine", cr);
+            crV.Position = new Vector2(6f, 1f);
+            crV.Size = new Vector2(2f, 12f);
+            crosshair.AddChild(crV);
+            hud.AddChild(crosshair);
 
             parent.AddChild(hud);
 

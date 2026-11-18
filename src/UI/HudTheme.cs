@@ -48,6 +48,41 @@ namespace DormitoryNotes.UI
         /// <summary>源仓默认白字（建造段 AddText 的字色）。</summary>
         public static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
 
+        // ── P9-D1 主题 token（2026-11-18）：暗玻璃底板 + 冷灰边 + 暖橙强调 ──
+        public static readonly Color PanelBg = new(0.045f, 0.065f, 0.085f);
+        public static readonly Color PanelBorder = new(0.62f, 0.70f, 0.78f);
+        public static readonly Color Accent = new(0.91f, 0.64f, 0.29f);
+
+        /// <summary>
+        /// P9-D1 暗玻璃底板：圆角 Panel + 1px 冷灰边；MouseFilter 恒 Ignore，
+        /// 不改变既有 HUD 的命中/布局，只做可读性底衬。
+        /// </summary>
+        public static Panel MakeGlassPanel(string name, Vector2 size, int radius,
+            float alpha = 0.55f, bool border = true)
+        {
+            var style = new StyleBoxFlat
+            {
+                BgColor = new Color(PanelBg.R, PanelBg.G, PanelBg.B, alpha),
+                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B, 0.22f),
+                BorderWidthLeft = border ? 1 : 0,
+                BorderWidthTop = border ? 1 : 0,
+                BorderWidthRight = border ? 1 : 0,
+                BorderWidthBottom = border ? 1 : 0,
+                CornerRadiusTopLeft = radius,
+                CornerRadiusTopRight = radius,
+                CornerRadiusBottomLeft = radius,
+                CornerRadiusBottomRight = radius,
+            };
+            var panel = new Panel
+            {
+                Name = name,
+                Size = size,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            panel.AddThemeStyleboxOverride("panel", style);
+            return panel;
+        }
+
         /// <summary>
         /// Unity NewRect(anchorMin, anchorMax, pivot, anchoredPosition, size) 的直译：
         /// 顶部/底部/中央锚四边展开为 Godot 的四边 Offset（含 y 向取反）。
@@ -136,6 +171,10 @@ namespace DormitoryNotes.UI
             label.AddThemeFontOverride("font", CreateUiFont());
             label.AddThemeFontSizeOverride("font_size", fontSize);
             label.AddThemeColorOverride("font_color", TextColor);
+            // P9-D1：1px 投影，亮天空/暗墙面两种背景下都不糊。
+            label.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.72f));
+            label.AddThemeConstantOverride("shadow_offset_x", 1);
+            label.AddThemeConstantOverride("shadow_offset_y", 2);
             return label;
         }
 
