@@ -1,0 +1,82 @@
+# 《住校手记》CI —— 镜像 README「构建口径（D11）」唯一验证链到 GitHub Actions。
+#
+# ⚠️ 治理对齐注记（候拍板）：ARCHITECTURE.md §6 要求 CI 改动与治理仓 §20「远端载体口径」对齐；
+#    本 workflow 为「先写好、标注待对齐」状态——推送/启用前须核对 ReSerendipity/.github/governance §20，
+#    由维护者拍板后删除本注记。引入依据：reports/wheels-survey-2026-11-18.md §6 第 1 项
+#    （工程外围四件套·不碰运行时语义；用户 2026-11-18「开始动工」授权）。
+#
+# 范围（首轮，全部为机器可判定的稳定判据）：
+#   1. Rebuild（D11 口径：csproj 直构，非 slnx）
+#   2. dotnet test（xUnit 双轨纯逻辑，迁移计划 §8-6）
+#   3. godot --headless --import（FBX 等导入产物重建——2026-11-18 实测：缓存缺失时
+#      headless 运行时模型加载失败走胶囊兜底，CI 全新 runner 必须先 import）
+#   4. godot --headless -- --audit（SceneWiringAudit 结构审计，退出码 0/1 门控）
+#
+# 明确不含 30000 帧走点全量自检（P1a/SPIKE/DORM2F）：
+#   - P1aWaitLimitSec=120s 与 DeadlineSec=45s 是按本机实测标定的墙钟保险，CI runner
+#     时序未标定，防 CI 假红；
+#   - 2026-11-18 诊断：P2「贴地 ≤0.05m」断言存在时序敏感抖动（原地 NPC 播 walk 动画，
+#     抬腿相位底面 +0.18m > 容差，跑速快慢决定断言瞬间相位）——该断言修复拍板前，
+#     全量走点自检保留本机口径。
+# 走点全量仍按纪律走本机链（README 自检与运行节）。
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: build-test-audit (windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      DOTNET_NOLOGO: true
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+    steps:
+      - uses: actions/checkout@v4
+        name: Checkout
+
+      - uses: actions/setup-dotnet@v4
+        name: Setup .NET SDK 10（镜像本机 ~/.dotnet 10.0.403 实测口径；csproj 目标 net8.0）
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: chickensoft-games/setup-godot@v2
+        name: Setup Godot 4.7.2 mono
+        with:
+          version: '4.7.2'
+          use-dotnet: true
+
+      - name: Verify setup
+        run: |
+          dotnet --version
+          godot --version
+
+      # Windows runner 上 `godot` 解析到 GUI 版 exe（stdout 不入终端）；
+      # 官方 mono zip 同目录自带 *_console.exe，headless 步骤统一走 console 版取证。
+      - name: Rebuild（D11 口径；基线 1 条既有 CS0219 警告，0 错误为门控）
+        run: dotnet build DormitoryNotesGodot.csproj -t:Rebuild
+
+      - name: Unit tests（xUnit 双轨）
+        run: dotnet test tests/DormitoryNotesGodot.Tests.csproj
+
+      - name: Import assets（全新 runner 必须先重建导入缓存）
+        run: |
+          GODOT_CONSOLE="$(dirname "$(which godot)")"/*_console.exe
+          "$GODOT_CONSOLE" --headless --path . --import
+
+      # 审计退出码 0/1 即门控；SCENE_AUDIT_PASS 行为取证（含 failures 计数）。
+      # 注意：有失败时同样打印 SCENE_AUDIT_PASS 行，故必须依赖 pipefail 退出码而非仅 grep。
+      - name: Scene wiring audit
+        run: |
+          set -o pipefail
+          GODOT_CONSOLE="$(dirname "$(which godot)")"/*_console.exe
+          "$GODOT_CONSOLE" --headless --path . -- --audit | tee audit-output.log | grep -E "SCENE_AUDIT_PASS"
