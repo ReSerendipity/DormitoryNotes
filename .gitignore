@@ -17,3 +17,10 @@ builds/
 
 # 本地治理文档不入库（§7.1；无斜线模式匹配任意深度）
 AGENTS.md
+
+# 本地容器（§13.1 / ADR-0019 四段式）：内部说明、agent 上下文、实验记录、纯历史，不入库
+/local/*
+!/local/agents/
+/local/agents/*
+!/local/agents/GOTCHAS.md
+!/local/agents/REVISION_LOG.md
