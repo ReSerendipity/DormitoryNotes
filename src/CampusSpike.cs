@@ -363,12 +363,11 @@ public partial class CampusSpike : Node3D
 
         // 地表与主干道
         Slab(campus, "Ground", new Vector3(120, 0.2f, 170), new Vector3(0, -0.1f, -50),
-            GeometryKit.Textured("Ground", SurfaceTextures.Grass, new Vector3(48, 68, 1)));
+            GeometryKit.GroundGrass("GroundGrass"));
         // 主路北端收在湖岸前 1m（源仓 CampusBuilder.cs:99-100 终点 z=7、水面南缘 8）：
         // spike 湖心 z=-102、水面 r=14 → 南缘 -88，路端收到 -87（长度 104→89）。
         Slab(campus, "MainRoad", new Vector3(6, 0.06f, 89), new Vector3(0, 0.03f, -42.5f),
-            GeometryKit.TexturedAsset("MainRoad", Cc0SurfaceTextures.Asphalt009,
-                new Vector3(6f / 3f, 89f / 3f, 1f), new Color(0.98f, 0.98f, 1f)));
+            GeometryKit.GroundAsphalt("MainRoadSurface"));
         BuildRoadWeathering(campus);
 
         // D16：主干道按源仓改用 CC0 Asphalt009。源仓 4 个停车场（-22,-44 / -52,-14 /
@@ -3387,14 +3386,14 @@ public partial class CampusSpike : Node3D
 
     private static readonly SphereMesh UnitSphere = new() { Radius = 0.5f, Height = 1f };
 
-    private void Slab(Node3D parent, string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
+    private void Slab(Node3D parent, string name, Vector3 size, Vector3 pos, Material mat)
     {
         parent.AddChild(GeometryKit.Box(name, size, pos, mat));
         parent.AddChild(GeometryKit.StaticBox(name + "_Collider", size, pos));
         BuiltCount += 2;
     }
 
-    private void Pillar(Node3D parent, string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
+    private void Pillar(Node3D parent, string name, Vector3 size, Vector3 pos, Material mat)
     {
         parent.AddChild(GeometryKit.Box(name, size, pos, mat));
         parent.AddChild(GeometryKit.StaticBox(name + "_Collider", size, pos));

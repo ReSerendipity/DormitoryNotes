@@ -55,6 +55,11 @@ namespace DormitoryNotes.Spike
             await Shoot(clock, player, camera, 720, new Vector3(-8f, 0.85f, -50f), 90f, 0.05f,
                 "p9-v3-teaching-1200.png");
 
+            // V6：P9-B2 路缘取证——13:00 主路东缘，向东北看（yaw -35），
+            // 近景同时收进沥青路缘磨白与草地踩踏带。
+            await Shoot(clock, player, camera, 780, new Vector3(1.6f, 0.85f, -24f), -35f, -0.16f,
+                "p9-v6-road-edge-1300.png");
+
             // V4：17:40 湖岸/操场，向北看（-Z），抬视角看黄昏天空
             await Shoot(clock, player, camera, 1060, new Vector3(0f, 0.85f, -84f), 0f, 0.18f,
                 "p9-v4-lake-1740.png");

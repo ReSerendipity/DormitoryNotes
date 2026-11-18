@@ -87,6 +87,9 @@ public static class SurfaceTextures
         }
 
         var image = Image.CreateFromData(Size, Size, false, Image.Format.Rgba8, bytes);
+        // P9-B2：生成 mipmap，供世界空间草地着色器用 textureLod 取低频大尺度斑块；
+        // 同时改善远距离平铺的闪烁。尺寸/像素不变，AUD-401 口径不受影响。
+        image.GenerateMipmaps();
         var texture = ImageTexture.CreateFromImage(image);
         Cache[def.Name] = texture;
         return texture;
