@@ -1090,6 +1090,14 @@ namespace DormitoryNotes.Audit
             Check(CountByPrefix(_spike, "Vis_Tree_") == 10, "AUD-710",
                 $"P9 校园树 10 棵（实={CountByPrefix(_spike, "Vis_Tree_")}）");
 
+            // P9-C3（2026-11-18）：6 台空调外机 + 2 个消防栓，纯视觉零碰撞。
+            Check(CountByPrefix(_spike, "Vis_AC_") == 6
+                  && CountCollidersUnderPrefixes(_spike, "Vis_AC") == 0,
+                "AUD-711", $"P9 空调外机 6 台零碰撞（实={CountByPrefix(_spike, "Vis_AC_")}）");
+            Check(CountByPrefix(_spike, "Vis_Hydrant_") == 2
+                  && CountCollidersUnderPrefixes(_spike, "Vis_Hydrant") == 0,
+                "AUD-712", $"P9 消防栓 2 个零碰撞（实={CountByPrefix(_spike, "Vis_Hydrant_")}）");
+
             // 屋顶体量可见性（源仓 CampusBuilder.cs:480-482 + 1387-1397）：
             // 屋面板必须是薄板（≤0.7），且女儿墙压顶顶面高于屋脊（整圈露在屋顶之上）。
             var roofs = new Dictionary<string, string>
