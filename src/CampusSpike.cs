@@ -479,6 +479,7 @@ public partial class CampusSpike : Node3D
         // 广场分层 AUD-611 / 门卫室（源仓 PropBuilder.BuildGateHardware）/ 教学楼前步道
         BuildFacadeDetails(campus);
         BuildFacadeWindows(campus);
+        BuildFacadeEquipment(campus);
         BuildOutsideRing(campus);
         BuildSouthBoundary(campus);
         BuildUtilityPoles(campus);
@@ -890,7 +891,8 @@ public partial class CampusSpike : Node3D
     private void BuildBenches(Node3D group)
     {
         var wood = GeometryKit.Solid("BenchWood", new Color(0.45f, 0.34f, 0.24f));
-        var metal = GeometryKit.Solid("BenchMetal", new Color(0.92f, 0.93f, 0.95f));
+        // P9-C3：源仓金属件是深铁灰，不是白漆；白件在草地/水泥地上过亮，读作塑料板。
+        var metal = GeometryKit.Solid("BenchMetal", new Color(0.23f, 0.24f, 0.25f));
 
         (Vector3 pos, float yaw)[] placements =
         {
@@ -924,14 +926,14 @@ public partial class CampusSpike : Node3D
             bench.AddChild(GeometryKit.Box("BackSlat_Low", new Vector3(1.8f, 0.1f, 0.06f),
                 new Vector3(0, 0.72f, -0.22f), wood));
 
-            bench.AddChild(GeometryKit.Box("LegL", new Vector3(0.08f, 0.4f, 0.4f),
-                new Vector3(-0.75f, 0.2f, 0), metal));
-            bench.AddChild(GeometryKit.Box("LegR", new Vector3(0.08f, 0.4f, 0.4f),
-                new Vector3(0.75f, 0.2f, 0), metal));
-            bench.AddChild(GeometryKit.Box("BenchArm_L", new Vector3(0.08f, 0.06f, 0.55f),
-                new Vector3(-0.86f, 0.6f, 0), metal));
-            bench.AddChild(GeometryKit.Box("BenchArm_R", new Vector3(0.08f, 0.06f, 0.55f),
-                new Vector3(0.86f, 0.6f, 0), metal));
+            bench.AddChild(GeometryKit.Box("LegL", new Vector3(0.06f, 0.42f, 0.34f),
+                new Vector3(-0.75f, 0.21f, 0), metal));
+            bench.AddChild(GeometryKit.Box("LegR", new Vector3(0.06f, 0.42f, 0.34f),
+                new Vector3(0.75f, 0.21f, 0), metal));
+            bench.AddChild(GeometryKit.Box("BenchArm_L", new Vector3(0.05f, 0.05f, 0.46f),
+                new Vector3(-0.86f, 0.58f, 0), metal));
+            bench.AddChild(GeometryKit.Box("BenchArm_R", new Vector3(0.05f, 0.05f, 0.46f),
+                new Vector3(0.86f, 0.58f, 0), metal));
 
             group.AddChild(bench);
             BuiltCount++;
@@ -3542,6 +3544,67 @@ public partial class CampusSpike : Node3D
             Multimesh = mm,
             MaterialOverride = mat,
         });
+    }
+
+    /// <summary>
+    /// P9-C3 立面设备（零资产）：三栋楼东西山墙各挂一台空调外机（机身+风扇+支架），
+    /// 再加两处消防栓。全部纯视觉、无碰撞；命名 Vis_AC_/Vis_Hydrant_，
+    /// 不进入既有立面细件计数。
+    /// </summary>
+    private void BuildFacadeEquipment(Node3D parent)
+    {
+        var group = new Node3D { Name = "Vis_FacadeEquipment" };
+        parent.AddChild(group);
+
+        StandardMaterial3D body = GeometryKit.Solid("Vis_AcBody",
+            new Color(0.70f, 0.71f, 0.70f));
+        StandardMaterial3D grille = GeometryKit.Solid("Vis_AcGrille",
+            new Color(0.16f, 0.17f, 0.18f));
+        StandardMaterial3D bracket = GeometryKit.Solid("Vis_AcBracket",
+            new Color(0.28f, 0.29f, 0.30f));
+
+        void Ac(string tag, Vector3 wallPoint, float yaw)
+        {
+            var root = new Node3D
+            {
+                Name = $"Vis_AC_{tag}",
+                Position = wallPoint,
+                RotationDegrees = new Vector3(0f, yaw, 0f),
+            };
+            group.AddChild(root);
+            root.AddChild(GeometryKit.Box("Body", new Vector3(0.85f, 0.62f, 0.34f),
+                Vector3.Zero, body));
+            var fan = GeometryKit.Cylinder("Fan", 0.02f, 0.44f,
+                new Vector3(0f, 0f, 0.18f), grille);
+            fan.RotationDegrees = new Vector3(90f, 0f, 0f);
+            root.AddChild(fan);
+            root.AddChild(GeometryKit.Box("Bracket", new Vector3(0.92f, 0.06f, 0.52f),
+                new Vector3(0f, -0.36f, 0.06f), bracket));
+        }
+
+        Ac("T_E", new Vector3(-1.80f, 3.90f, -61.5f), 90f);
+        Ac("T_W", new Vector3(-26.20f, 3.90f, -58.5f), -90f);
+        Ac("C_E", new Vector3(25.20f, 4.00f, -44.0f), 90f);
+        Ac("C_W", new Vector3(10.80f, 4.00f, -44.0f), -90f);
+        Ac("D_E", new Vector3(26.20f, 4.60f, -86.5f), 90f);
+        Ac("D_W", new Vector3(5.80f, 4.60f, -86.5f), -90f);
+
+        StandardMaterial3D hydrant = GeometryKit.Solid("Vis_HydrantBody",
+            new Color(0.58f, 0.11f, 0.08f));
+        StandardMaterial3D hydrantCap = GeometryKit.Solid("Vis_HydrantCap",
+            new Color(0.72f, 0.70f, 0.64f));
+        void FireHydrant(string tag, Vector3 pos)
+        {
+            var root = new Node3D { Name = $"Vis_Hydrant_{tag}", Position = pos };
+            group.AddChild(root);
+            root.AddChild(GeometryKit.Cylinder("Body", 0.62f, 0.24f,
+                new Vector3(0f, 0.31f, 0f), hydrant));
+            root.AddChild(GeometryKit.Cylinder("Cap", 0.10f, 0.30f,
+                new Vector3(0f, 0.65f, 0f), hydrantCap));
+        }
+
+        FireHydrant("00", new Vector3(7.6f, 0f, -6f));
+        FireHydrant("01", new Vector3(-6.4f, 0f, -70f));
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)

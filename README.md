@@ -40,6 +40,9 @@
 - 2026-11-18：**P9-C2 首收口**：主路两侧 + 湖岸补 10 棵程序化树（复用旧树形/
   Bark004，树干碰撞保留），叶色两档交替；新增 AUD-710（196 checks）。详见
   [校园树报告](reports/p9-c2-campus-trees-closeout-2026-11-18.md)。
+- 2026-11-18：**P9-C3 首收口**：三栋楼山墙补 6 台空调外机 + 2 个消防栓，长椅金属件
+  改深铁灰并减薄；新增 AUD-711/712（198 checks）。详见
+  [立面设备报告](reports/p9-c3-facade-equipment-closeout-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
@@ -81,7 +84,7 @@
   详见验收报告 §二十一。
 - 当前读数（2026-11-18 P9-A1/A2 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
   `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1065`、
-  `--audit checks=196 na=1 failures=0 groups=48/48`；默认高档实测约 47 fps（1920×1080）。
+  `--audit checks=198 na=1 failures=0 groups=48/48`；默认高档实测约 47 fps（1920×1080）。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
