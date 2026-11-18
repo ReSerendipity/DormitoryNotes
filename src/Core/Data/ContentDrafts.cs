@@ -1079,7 +1079,7 @@ namespace DormitoryNotes.Core.Data
                     choices: new List<DialogueChoiceData>
                     {
                         Choice("行，我先去给你占着。", "took", trustDelta: 3),
-                        Choice("你自己不也起得晚？", "tease", trustDelta: -1)
+                        Choice("你自己不也起得晚？", "tease", trustDelta: -2)
                     }),
                 Line("took", "周远",
                     "够意思！左边第二个龙头，水流最冲。占到了喊我一声就行。", "took2"),
@@ -1231,7 +1231,7 @@ namespace DormitoryNotes.Core.Data
             return new List<DialogueLineData>
             {
                 Line("start", "班主任",
-                    "今天熄灯前，303 的吵闹你也有份吧。……嗯，我没说是谁。", "t2"),
+                    "今天熄灯前，203 的吵闹你也有份吧。……嗯，我没说是谁。", "t2"),
                 Line("t2", "班主任",
                     "你们这个寝室，成绩不差，纪律……有待打磨。", "t3"),
                 Line("t3", "班主任",

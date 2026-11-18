@@ -3736,6 +3736,48 @@ public partial class P1aSelfTest : Node
         Check(clue.BasisText().Contains("线索佐证：0/4"),
             "P2 佐证行文案（真线索 0/4 起步）");
         clue.QueueFree();
+
+        // P8-7 台词审改（2026-11-18）：12 段钩子/深交链完整性机器校验——
+        // ①LineId 无重；②NextLineId/Choice 跳转无死链（段内可达）；③choices ≤4
+        //（DialogueSystem MaxDisplayedChoices）；④每段有 end 收束行。
+        string[] hookDeepIds =
+        {
+            "dlg_roommate_a_hook", "dlg_roommate_a_deep",
+            "dlg_roommate_b_hook", "dlg_roommate_b_deep",
+            "dlg_roommate_c_hook", "dlg_roommate_c_deep",
+            "dlg_class_rep_hook", "dlg_class_rep_deep",
+            "dlg_homeroom_hook", "dlg_homeroom_deep",
+            "dlg_subject_hook", "dlg_subject_deep",
+        };
+        var libReview = GetParent<CampusSpike>().Library;
+        bool chainsOk = true;
+        foreach (string dlgId in hookDeepIds)
+        {
+            var script = libReview?.DialogueById(dlgId);
+            if (script == null || script.Lines.Count == 0)
+            {
+                chainsOk = false;
+                continue;
+            }
+            var ids = new HashSet<string>();
+            foreach (var ln in script.Lines)
+                if (!ids.Add(ln.LineId))
+                    chainsOk = false;
+            foreach (var ln in script.Lines)
+            {
+                if (ln.Choices.Count > 4)
+                    chainsOk = false;
+                if (ln.NextLineId.Length > 0 && !ids.Contains(ln.NextLineId))
+                    chainsOk = false;
+                foreach (var ch in ln.Choices)
+                    if (ch.NextLineId.Length > 0 && !ids.Contains(ch.NextLineId))
+                        chainsOk = false;
+            }
+            if (script.Lines.Find(ln => ln.LineId == "end") == null)
+                chainsOk = false;
+        }
+        Check(chainsOk,
+            "P2 台词审改：12 段链完整性（LineId 无重/跳转无死链/choices≤4/end 收束）");
     }
 
     private static int CountModelMeshes(Node root)
