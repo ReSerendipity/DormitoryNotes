@@ -34,6 +34,9 @@
   纯视觉零碰撞），按材质合成 3 个 MultiMesh；4 片夜间窗光缩到窗洞内；默认高档实测
   47.2 fps（<45 自动降中档的 tuner 同批落地）；新增 AUD-707/708（194 checks）。详见
   [开窗批报告](reports/p9-c1-facade-windows-closeout-2026-11-18.md)。
+- 2026-11-18：**P9-D1 首收口**：HUD 暗玻璃底衬（时间/状态/交互提示）、文字投影、
+  任务面板暖橙强调条、屏幕中心准星、体力条圆角外框；新增 AUD-709（195 checks）。
+  详见 [HUD 主题报告](reports/p9-d1-hud-theme-closeout-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
@@ -75,7 +78,7 @@
   详见验收报告 §二十一。
 - 当前读数（2026-11-18 P9-A1/A2 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
   `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1065`、
-  `--audit checks=194 na=1 failures=0 groups=48/48`；默认高档实测约 51 fps（1920×1080）。
+  `--audit checks=195 na=1 failures=0 groups=48/48`；默认高档实测约 47 fps（1920×1080）。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。

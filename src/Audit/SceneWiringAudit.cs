@@ -576,6 +576,15 @@ namespace DormitoryNotes.Audit
                 "对话面板实例在树且建造器接线齐备（宿主+说话人/正文/提示+4 行选项）");
             Check(geometryOk && box != null && !box.Visible, "AUD-262",
                 "对话框几何钉（1120×270、底上 86）且默认隐藏");
+
+            // P9-D1（2026-11-18）：HUD 主题件在树——三块暗玻璃底衬 + 屏幕中心准星。
+            // 只判存在与类型，不动 P1e 的既有坐标/字号断言。
+            bool hudThemeOk = FindNodeByName(_spike, "TimeBack") is Panel
+                              && FindNodeByName(_spike, "StatusBack") is Panel
+                              && FindNodeByName(_spike, "PromptBack") is Panel
+                              && FindNodeByName(_spike, "Crosshair") is Control;
+            Check(hudThemeOk, "AUD-709",
+                "P9 HUD 主题件：TimeBack/StatusBack/PromptBack/Crosshair 在树");
         }
 
         private void AuditDialogueAsset()
