@@ -13,6 +13,8 @@ public static class GeometryKit
 {
     private static readonly Dictionary<string, StandardMaterial3D> SolidCache = new();
 
+    private static readonly Dictionary<string, ShaderMaterial> ShaderCache = new();
+
     private static readonly Dictionary<string, SurfaceTextures.Def> TexturedCatalog = new();
 
     private static readonly Dictionary<string, Cc0SurfaceTextures.Def> ExternalCatalog = new();
@@ -66,8 +68,44 @@ public static class GeometryKit
             }
         }
 
+        // P9-B1：程序化着色器材质也走同一份共享缓存（AUD-541 同一判据）。
+        foreach (var cached in ShaderCache.Values)
+        {
+            if (cached == mat)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
+
+    /// <summary>
+    /// P9-B1 建筑外墙程序化材质（零资产、世界空间噪声）：按名共享，
+    /// 三栋楼只差 base_color/潮渍高度；shader 缺失时回退 Solid 并吵一声。
+    /// </summary>
+    public static Material BuildingWall(string name, Color baseColor, float grimeHeight = 1.35f)
+    {
+        if (ShaderCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        Shader? shader = GD.Load<Shader>(BuildingWallShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[P9] wall shader not found: {BuildingWallShaderPath}; fallback to Solid");
+            return Solid(name + "_Fallback", baseColor);
+        }
+
+        var mat = new ShaderMaterial { Shader = shader };
+        mat.SetShaderParameter("base_color", baseColor);
+        mat.SetShaderParameter("grime_height", grimeHeight);
+        ShaderCache[name] = mat;
+        return mat;
+    }
+
+    public const string BuildingWallShaderPath = "res://src/Shaders/BuildingWall.gdshader";
 
     /// <summary>
     /// 程序化贴图材质（AUD-401 程序化那半）：运行期 ImageTexture + 按名共享缓存。
@@ -174,6 +212,28 @@ public static class GeometryKit
     }
 
     /// <summary>
+    /// P9-B2 湿面材质（积水/金属盖）：低粗糙 + 高 specular，靠天空反射读出"湿"；
+    /// 与 Solid 同缓存，AUD-541 的共享材质口径不变。
+    /// </summary>
+    public static StandardMaterial3D Glossy(string name, Color color, float roughness,
+        float specular = 0.6f, float metallic = 0f)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = color,
+            Roughness = roughness,
+            Metallic = metallic,
+            MetallicSpecular = specular,
+        };
+        SolidCache[name] = mat;
+        return mat;
+    }
+    /// <summary>
     /// 发光材质（底色与自发光色分离）：白昼灭 Emission 时露出中性底材，夜间恢复暖光。
     /// 终版复验 #3：源仓 BuildStreetlight 灯头是 PaintedMetal（基色 0.92/0.93/0.95），
     /// 独立 Glow 盒承载暖光；spike 无该贴图资源，以同基色中性底 + 暖 Emission 合并近似。
@@ -198,21 +258,21 @@ public static class GeometryKit
     }
 
     /// <summary>纯色盒基元（对应 GeometryKit.Box）。size=全尺寸（米制）。</summary>
-    public static MeshInstance3D Box(string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
+    public static MeshInstance3D Box(string name, Vector3 size, Vector3 pos, Material mat)
     {
         var mesh = new BoxMesh { Size = size };
         return Place(name, mesh, pos, mat);
     }
 
     /// <summary>纯色柱基元（对应 GeometryKit.Cylinder）。height=全高，diameter=直径。</summary>
-    public static MeshInstance3D Cylinder(string name, float height, float diameter, Vector3 pos, StandardMaterial3D mat)
+    public static MeshInstance3D Cylinder(string name, float height, float diameter, Vector3 pos, Material mat)
     {
         var mesh = new CylinderMesh { Height = height, TopRadius = diameter / 2f, BottomRadius = diameter / 2f };
         return Place(name, mesh, pos, mat);
     }
 
     /// <summary>椭球基元（对应 GeometryKit.Sphere 的近似：XZ 同径，Y 为全高）。</summary>
-    public static MeshInstance3D Sphere(string name, Vector3 size, Vector3 pos, StandardMaterial3D mat)
+    public static MeshInstance3D Sphere(string name, Vector3 size, Vector3 pos, Material mat)
     {
         var mesh = new SphereMesh { Height = size.Y, Radius = size.X / 2f };
         return Place(name, mesh, pos, mat);
@@ -227,7 +287,7 @@ public static class GeometryKit
         return body;
     }
 
-    private static MeshInstance3D Place(string name, Mesh mesh, Vector3 pos, StandardMaterial3D mat)
+    private static MeshInstance3D Place(string name, Mesh mesh, Vector3 pos, Material mat)
     {
         var mi = new MeshInstance3D { Name = name, Mesh = mesh, Position = pos };
         if (mat != null)
