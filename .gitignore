@@ -27,6 +27,7 @@ AGENTS.md
 
 # 取证截图产物（P1e/P1f/P2/P3 evidence 工具输出，可再生产物不入库）
 reports/p1e-*.png
+reports/p1e-*.png.import
 reports/p1f-*.png
 reports/p1f-*.png.import
 reports/p9-v*.png
