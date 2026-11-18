@@ -8,6 +8,9 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
+    <!-- Integration/ 为 gdUnit4Net 独立 Godot 测试工程（2026-11-18 第三轨，自带 csproj/packages），
+         本 xUnit 工程默认通配会误吞其源码——排除之（与主 csproj 排除 tests\** 同款定式） -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Integration\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

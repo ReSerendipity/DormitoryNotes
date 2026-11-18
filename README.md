@@ -99,6 +99,36 @@ dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 dotnet test tests/DormitoryNotesGodot.Tests.csproj
 ```
 
+### 集成测试（gdUnit4Net 第三轨，2026-11-18 接入）
+
+`tests/Integration/` 为独立 Godot 测试工程（gdUnit4Net 官方 Example.MultiProject 布局：测试工程
+自带 project.godot + SmokeScene.tscn；adapter 以该目录为工作目录暂存运行器类并编辑器重编译，
+运行时以本工程启动 Godot、经 ProjectReference 挂载游戏资源）。分工：xUnit 双轨管纯逻辑（引擎外），
+gdUnit4Net 管引擎内集成（节点操作/SceneRunner 模拟帧），互不迁移。
+
+```powershell
+$env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+# Godot 可执行文件（.NET 版 console exe）按本机实际路径注入环境变量，绝对路径不入库
+$env:GODOT_BIN = "$env:USERPROFILE\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
+```
+
+- 版本（三件锁死于 csproj，2026-11-18 实测 3/3 过）：`gdUnit4.api 5.1.0-rc7` / `gdUnit4.test.adapter 3.2.0`
+  / `gdUnit4.analyzers 1.1.0`——master 线为唯一官方同时支持 Godot v4.7.2 mono + .NET 8/10 的版本线；
+  升 stable 候上游发版。依赖依据 [wheels-survey](reports/wheels-survey-2026-11-18.md) §6 第 2 项。
+- 未设 `GODOT_BIN` 时 `[RequireGodotRuntime]` 用例被适配器跳过，LogicOnly 用例仍可跑（官方降级语义）。
+- 判据铁律：本轨只证「框架 × 引擎」链路可用（当前 3 个冒烟），不新增域判据——域判据归属仍在
+  xUnit 双轨与 P1a（判据只增不减）。
+- `tests/Integration/gdunit4_testadapter_v5/` 为 adapter 运行时暂存类（每次自动生成），已 .gitignore。
+
+### CI（GitHub Actions，候拍板启用）
+
+`.github/workflows/ci.yml`（工程四件套 1/4·setup-godot）：windows-latest 上 Rebuild + xUnit +
+`--import` + `--audit` 四步稳定判据；**不含** 30000 帧走点全量自检（P1a 等待上限/Deadline 为本机
+墙钟标定，且 P2 贴地断言存在动画相位时序敏感抖动——见 2026-11-18 诊断），走点全量仍走本机链。
+文件头含治理 §20 对齐注记，候拍板后删注记。
+
 备选路径（原 Godot 驱动构建，保留为「需 SDK 8 环境」的兼容备选，不作为本机验证口径）：
 
 ```powershell

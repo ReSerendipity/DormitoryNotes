@@ -1,0 +1,23 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+;
+; gdUnit4Net 集成测试专用 Godot 工程（官方 Example.MultiProject 布局）：
+; 仅承载 SmokeScene 与测试程序集，不跑游戏主场景（CampusSpike 自检链的 Quit
+; 行为会杀掉测试宿主进程）；游戏工程资源经 ProjectReference 由运行时挂载。
+; config/name 与 [dotnet] assembly_name 必须同 csproj 名一致（adapter 按此拼程序集路径）。
+
+config_version=5
+
+[application]
+
+config/name="DormitoryNotesGodot.Integration.Tests"
+config/features=PackedStringArray("4.7", "C#")
+
+[dotnet]
+
+project/assembly_name="DormitoryNotesGodot.Integration.Tests"
