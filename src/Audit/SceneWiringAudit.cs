@@ -945,6 +945,16 @@ namespace DormitoryNotes.Audit
                     break;
                 }
 
+                // P9-B2 销账：草地改走世界空间 ShaderMaterial 后，承认「shader 贴图
+                // uniform 指向同一张程序化贴图 + repeat_enable + detail_scale>0 +
+                // 材质被 Campus 网格使用」为等价挂载；StandardMaterial3D 路线保持原判。
+                if (!mounted
+                    && ShaderMaterialSamples(SurfaceTextures.Get(def), out ShaderMaterial? shaderMat)
+                    && shaderMat != null && used.Contains(shaderMat))
+                {
+                    mounted = true;
+                }
+
                 if (mounted)
                 {
                     covered++;
@@ -994,16 +1004,22 @@ namespace DormitoryNotes.Audit
 
                 Texture2D? texture = Spike.Cc0SurfaceTextures.Get(def);
                 StandardMaterial3D? mat = GeometryKit.GetCached(def.MaterialName);
-                bool matOk = texture != null && mat != null
-                             && mat.AlbedoTexture == texture
-                             && texture.GetWidth() == def.Width
-                             && texture.GetHeight() == def.Height;
+                bool sizeOk = texture != null
+                              && texture.GetWidth() == def.Width
+                              && texture.GetHeight() == def.Height;
+                bool standardMatOk = sizeOk && mat != null && mat.AlbedoTexture == texture;
+                ShaderMaterial? shaderMat = null;
+                bool shaderMatOk = sizeOk
+                                   && ShaderMaterialSamples(texture!, out shaderMat)
+                                   && shaderMat != null;
+                bool matOk = standardMatOk || shaderMatOk;
                 if (matOk)
                     materialsOk++;
                 else if (firstMatBad.Length == 0)
                     firstMatBad = def.MaterialName + " 未指向 " + def.FileName;
 
-                bool useOk = mat != null && used.Contains(mat);
+                bool useOk = (standardMatOk && mat != null && used.Contains(mat))
+                             || (shaderMatOk && shaderMat != null && used.Contains(shaderMat));
                 if (useOk)
                     usedOk++;
                 else if (firstUseBad.Length == 0)
@@ -1019,6 +1035,48 @@ namespace DormitoryNotes.Audit
                 $"{(firstFileBad.Length > 0 ? "，首坏文件：" + firstFileBad : string.Empty)}" +
                 $"{(firstMatBad.Length > 0 ? "，首坏材质：" + firstMatBad : string.Empty)}" +
                 $"{(firstUseBad.Length > 0 ? "，未用：" + firstUseBad : string.Empty)}）");
+
+            // P9-B2（2026-11-19）：草地/主路世界空间着色器实际挂在 Mesh 上，
+            // 且程序化大尺度噪声图已绑定（不是只建材质不用）。
+            bool grassOk = GroundShaderMounted("Ground",
+                SurfaceTextures.Get(SurfaceTextures.Grass), out string grassWhy);
+            bool roadOk = GroundShaderMounted("MainRoad",
+                Spike.Cc0SurfaceTextures.Get(Spike.Cc0SurfaceTextures.Asphalt009), out string roadWhy);
+            Check(grassOk && roadOk, "AUD-715",
+                $"P9 草地/主路世界空间 shader 挂载 + 运行时噪声图绑定" +
+                $"（草地：{(grassOk ? "OK" : grassWhy)}；主路：{(roadOk ? "OK" : roadWhy)}）");
+        }
+
+        /// <summary>P9-B2：指定地面网格必须是共享 ShaderMaterial，且贴图/噪声 uniform 真指向。</summary>
+        private bool GroundShaderMounted(string nodeName, Texture2D? albedo, out string why)
+        {
+            why = string.Empty;
+            MeshInstance3D? mesh = FindNodeByName(_spike, nodeName) as MeshInstance3D;
+            if (mesh?.MaterialOverride is not ShaderMaterial mat)
+            {
+                why = nodeName + " 非 ShaderMaterial";
+                return false;
+            }
+
+            if (!GeometryKit.IsSharedMaterial(mat))
+            {
+                why = nodeName + " 非共享缓存实例";
+                return false;
+            }
+
+            Variant noise = mat.GetShaderParameter("macro_noise");
+            Variant texture = mat.GetShaderParameter("albedo_tex");
+            if (albedo == null
+                || noise.VariantType != Variant.Type.Object
+                || noise.AsGodotObject() != GroundNoiseTexture.Get()
+                || texture.VariantType != Variant.Type.Object
+                || texture.AsGodotObject() != albedo)
+            {
+                why = nodeName + " 贴图/噪声 uniform 不符";
+                return false;
+            }
+
+            return true;
         }
 
         /// <summary>收集子树内所有 MeshInstance3D 的有效材质（引用去重）。</summary>
@@ -1055,6 +1113,55 @@ namespace DormitoryNotes.Audit
             {
                 list.Add(mat);
             }
+        }
+
+        /// <summary>
+        /// P9-B2 销账：ShaderMaterial 路线的贴图挂载复核（与 AUD-401/402/552 共用）。
+        /// 承认条件全部为运行期真值：绑定贴图与 shader uniform 指向同一实例、shader
+        /// 源码声明 repeat_enable、detail_scale &gt; 0。返回材质后，调用侧仍须判
+        /// 「被 MeshInstance3D 使用」与「共享缓存实例」。
+        /// </summary>
+        private static bool ShaderMaterialSamples(Texture2D texture, out ShaderMaterial? material)
+        {
+            material = null;
+            foreach (var pair in GeometryKit.ShaderTextureMaterials)
+            {
+                GeometryKit.ShaderTextureBinding binding = pair.Value;
+                if (binding.Texture != texture)
+                {
+                    continue;
+                }
+
+                ShaderMaterial? candidate = GeometryKit.GetShaderCached(pair.Key);
+                if (candidate?.Shader == null)
+                {
+                    continue;
+                }
+
+                if (!candidate.Shader.Code.Contains("repeat_enable",
+                        System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Variant uv = candidate.GetShaderParameter("detail_scale");
+                if (uv.VariantType != Variant.Type.Float || uv.AsSingle() <= 0f)
+                {
+                    continue;
+                }
+
+                Variant sampled = candidate.GetShaderParameter(binding.TextureParam);
+                if (sampled.VariantType != Variant.Type.Object
+                    || sampled.AsGodotObject() != texture)
+                {
+                    continue;
+                }
+
+                material = candidate;
+                return true;
+            }
+
+            return false;
         }
 
         private void AuditWindowGlow()
@@ -1820,15 +1927,25 @@ namespace DormitoryNotes.Audit
         private static bool ImportMaterialOk(Spike.Cc0SurfaceTextures.Def def, out string why)
         {
             why = string.Empty;
-            StandardMaterial3D? mat = GeometryKit.GetCached(def.MaterialName);
             Texture2D? texture = Spike.Cc0SurfaceTextures.Get(def);
-            if (mat == null || texture == null || mat.AlbedoTexture != texture)
+            StandardMaterial3D? mat = GeometryKit.GetCached(def.MaterialName);
+            bool standardOk = texture != null && mat != null && mat.AlbedoTexture == texture;
+            bool shaderOk = texture != null
+                            && ShaderMaterialSamples(texture, out ShaderMaterial? shaderMat)
+                            && GeometryKit.IsSharedMaterial(shaderMat);
+            if (!standardOk && !shaderOk)
             {
-                why = "材质缺失或 AlbedoTexture 未指向导入资源";
+                why = "材质缺失或 AlbedoTexture/贴图 uniform 未指向导入资源";
                 return false;
             }
 
-            if (!mat.TextureRepeat)
+            // P9-B2 销账：ShaderMaterial 路线已在 ShaderMaterialSamples 内复核
+            // repeat_enable / detail_scale>0 / uniform 真值；着色器只声明 albedo，
+            // 无 normal/ORM 槽。StandardMaterial3D 路线仍逐项判原口径。
+            if (!standardOk)
+                return true;
+
+            if (!mat!.TextureRepeat)
             {
                 why = "wrap 不是 Repeat";
                 return false;

@@ -49,7 +49,11 @@
 - 2026-11-18：**P9-D3 收口**：字号 100/125/150%、高对比、动效开关三键进设置面板，
   `user://ui_settings.cfg` 持久化；新增 AUD-714（200 checks）。详见
   [可访问性报告](reports/p9-d3-accessibility-closeout-2026-11-18.md)。
-- 2026-11-18：**P9 进度总览**（A1/A2/A3、B1、C1/C2/C3、D1/D2/D3 已落地；B2/B3、E 未做）：
+- 2026-11-19：**P9-B2 收口**：草地/主路改世界空间 shader（大尺度色差、路缘磨白、
+  轮迹带），运行时 128² 噪声图；AUD-401/402/552 销账重定 + AUD-715（201 checks）。
+  同场景 A/B 40.0→40.7 fps。详见
+  [地面/主路报告](reports/p9-b2-ground-road-closeout-2026-11-19.md)。
+- 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2、C1/C2/C3、D1/D2/D3 已落地；B3、E 未做）：
   [reports/p9-progress-2026-11-18.md](reports/p9-progress-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
@@ -90,10 +94,12 @@
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
   审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
   详见验收报告 §二十一。
-- 当前读数（2026-11-18 P9-D3 复跑）：Rebuild 0 警 0 错、`dotnet test` 570/570、headless
+- 当前读数（2026-11-19 P9-B2 复跑）：Rebuild 0 警 0 错、`dotnet test` 570/570、headless
   `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
   `P1A_PASS checks=1073`（磁盘有自动档分支；无自动档时 1072）、
-  `--audit checks=200 na=1 failures=0 groups=48/48`；默认高档实测约 47 fps（1920×1080）。
+  `--audit checks=201 na=1 failures=0 groups=48/48`。B2 同场景 A/B 40.0→40.7 fps；
+  出生点高档均值 39.3/40.2（<45），正常启动按 P9-7 自动降中档；
+  47.2 fps 为 C2/C3 前旧读数，已标注过期。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。

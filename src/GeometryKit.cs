@@ -107,6 +107,114 @@ public static class GeometryKit
 
     public const string BuildingWallShaderPath = "res://src/Shaders/BuildingWall.gdshader";
 
+    public const string GroundGrassShaderPath = "res://src/Shaders/GroundGrass.gdshader";
+    public const string GroundAsphaltShaderPath = "res://src/Shaders/GroundAsphalt.gdshader";
+
+    /// <summary>
+    /// P9-B2：着色器材质采样了哪张程序化/CC0 贴图。审计据此在
+    /// StandardMaterial3D 路线之外承认「ShaderMaterial + 贴图 uniform」的挂载，
+    /// 但仍要求 ①uniform 真指向该贴图 ②shader 声明 repeat_enable
+    /// ③detail_scale &gt; 0 ④材质被 MeshInstance3D 使用（使用检查在调用侧）。
+    /// </summary>
+    public sealed class ShaderTextureBinding
+    {
+        public string MaterialName = string.Empty;
+        public string TextureParam = string.Empty;
+        public Texture2D? Texture;
+    }
+
+    private static readonly Dictionary<string, ShaderTextureBinding> ShaderTextureCatalog = new();
+
+    /// <summary>着色器材质名 → 贴图绑定（AUD-401/402/552 对账用）。</summary>
+    public static IReadOnlyDictionary<string, ShaderTextureBinding> ShaderTextureMaterials
+        => ShaderTextureCatalog;
+
+    public static ShaderMaterial? GetShaderCached(string name)
+        => ShaderCache.TryGetValue(name, out ShaderMaterial? mat) ? mat : null;
+
+    /// <summary>
+    /// P9-B2 草地世界空间材质：程序化 T_Grass 由世界坐标采样，叠大尺度冷暖斑块与
+    /// 主路两侧踩踏带；仍是 ShaderCache 共享实例（AUD-541 口径不变）。
+    /// </summary>
+    public static Material GroundGrass(string name)
+    {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+            return cached;
+
+        Shader? shader = GD.Load<Shader>(GroundGrassShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[P9] grass shader not found: {GroundGrassShaderPath}; fallback to Textured");
+            return Textured(name, SurfaceTextures.Grass, new Vector3(48f, 68f, 1f));
+        }
+
+        Texture2D? texture = SurfaceTextures.Get(SurfaceTextures.Grass);
+        var mat = new ShaderMaterial { Shader = shader };
+        mat.SetShaderParameter("albedo_tex", texture);
+        mat.SetShaderParameter("macro_noise", GroundNoiseTexture.Get());
+        mat.SetShaderParameter("detail_scale", 0.35f);
+        mat.SetShaderParameter("macro_scale", 0.022f);
+        mat.SetShaderParameter("dirt_strength", 0.70f);
+        mat.SetShaderParameter("road_center_x", 0f);
+        mat.SetShaderParameter("road_half_width", 3f);
+        mat.SetShaderParameter("road_wear_width", 4.5f);
+        mat.SetShaderParameter("road_z_min", -87f);
+        mat.SetShaderParameter("road_z_max", 2f);
+        ShaderCache[name] = mat;
+        BindShaderTexture(name, "albedo_tex", texture);
+        return mat;
+    }
+
+    /// <summary>
+    /// P9-B2 主路世界空间材质：CC0 Asphalt009 世界坐标采样，叠大尺度补丁、
+    /// 路缘磨白、轮迹抛光与少量裂缝；共享缓存/碰撞/路宽均不变。
+    /// </summary>
+    public static Material GroundAsphalt(string name)
+    {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+            return cached;
+
+        Shader? shader = GD.Load<Shader>(GroundAsphaltShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[P9] asphalt shader not found: {GroundAsphaltShaderPath}; fallback to TexturedAsset");
+            return TexturedAsset(name, Cc0SurfaceTextures.Asphalt009,
+                new Vector3(6f / 3f, 89f / 3f, 1f), new Color(0.98f, 0.98f, 1f));
+        }
+
+        Texture2D? texture = Cc0SurfaceTextures.Get(Cc0SurfaceTextures.Asphalt009);
+        if (texture == null)
+        {
+            GD.PushWarning("[P9] Asphalt009 texture unavailable; fallback to TexturedAsset");
+            return TexturedAsset(name, Cc0SurfaceTextures.Asphalt009,
+                new Vector3(6f / 3f, 89f / 3f, 1f), new Color(0.98f, 0.98f, 1f));
+        }
+
+        var mat = new ShaderMaterial { Shader = shader };
+        mat.SetShaderParameter("albedo_tex", texture);
+        mat.SetShaderParameter("macro_noise", GroundNoiseTexture.Get());
+        mat.SetShaderParameter("detail_scale", 1f / 3f);
+        mat.SetShaderParameter("macro_scale", 0.035f);
+        mat.SetShaderParameter("edge_strength", 0.70f);
+        mat.SetShaderParameter("half_width", 3f);
+        mat.SetShaderParameter("edge_width", 1.0f);
+        mat.SetShaderParameter("tire_offset", 1.05f);
+        mat.SetShaderParameter("tire_width", 0.62f);
+        ShaderCache[name] = mat;
+        BindShaderTexture(name, "albedo_tex", texture);
+        return mat;
+    }
+
+    private static void BindShaderTexture(string materialName, string param, Texture2D? texture)
+    {
+        ShaderTextureCatalog[materialName] = new ShaderTextureBinding
+        {
+            MaterialName = materialName,
+            TextureParam = param,
+            Texture = texture,
+        };
+    }
+
     /// <summary>
     /// 程序化贴图材质（AUD-401 程序化那半）：运行期 ImageTexture + 按名共享缓存。
     /// 源仓口径：贴图承载颜色、tint 近 1（E1 color×texture 相乘红线）；Uv1Scale 放大
