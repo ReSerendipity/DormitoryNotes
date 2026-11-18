@@ -27,6 +27,9 @@
 - 2026-11-18：**P9-A1/A2 首收口**：程序化 Sky shader（渐变/太阳/月亮/星点/薄云）+ AgX tonemap
   + SSAO/SSIL + 4 splits 软阴影 + 高度雾/体积雾；默认高档实测约 51 fps；四时段截图
   `reports/p1f-lighting-*.png`。详见 [首收口报告](reports/p9-a1a2-closeout-2026-11-18.md)。
+- 2026-11-18：**P9-B1 首收口**：三栋楼壳换世界空间程序化外墙（颗粒/潮渍/雨痕），
+  主路补沥青修补块与井盖；AUD-541 扩认共享 ShaderCache，新增 AUD-706（192 checks）。
+  详见 [材质批报告](reports/p9-b1-materials-closeout-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
@@ -68,7 +71,7 @@
   详见验收报告 §二十一。
 - 当前读数（2026-11-18 P9-A1/A2 复跑）：Rebuild 0 警 0 错、`dotnet test` 538/538、headless
   `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1065`、
-  `--audit checks=191 na=1 failures=0 groups=48/48`；默认高档实测约 51 fps（1920×1080）。
+  `--audit checks=192 na=1 failures=0 groups=48/48`；默认高档实测约 51 fps（1920×1080）。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。

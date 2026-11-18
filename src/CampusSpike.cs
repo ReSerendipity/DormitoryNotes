@@ -349,6 +349,7 @@ public partial class CampusSpike : Node3D
         Slab(campus, "MainRoad", new Vector3(6, 0.06f, 89), new Vector3(0, 0.03f, -42.5f),
             GeometryKit.TexturedAsset("MainRoad", Cc0SurfaceTextures.Asphalt009,
                 new Vector3(6f / 3f, 89f / 3f, 1f), new Color(0.98f, 0.98f, 1f)));
+        BuildRoadWeathering(campus);
 
         // D16：主干道按源仓改用 CC0 Asphalt009。源仓 4 个停车场（-22,-44 / -52,-14 /
         // 22,-44 / 52,-14）在 spike 未建几何；保留西侧最近一处（源 -52,-14 线性映射到
@@ -374,11 +375,11 @@ public partial class CampusSpike : Node3D
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
         BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 9, 12), new Vector3(-14, 0, -60),
-            GeometryKit.Solid("BuildingTeaching", new Color("c3b7a3")));
+            GeometryKit.BuildingWall("BuildingTeaching", new Color("c3b7a3"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
-            GeometryKit.Solid("BuildingCanteen", new Color("a8b8c8")));
+            GeometryKit.BuildingWall("BuildingCanteen", new Color("a8b8c8"), 1.2f));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
-            GeometryKit.Solid("BuildingDormitory", new Color("b7a8a8")), hallDoorCenterX: 8.0f,
+            GeometryKit.BuildingWall("BuildingDormitory", new Color("b7a8a8"), 1.6f), hallDoorCenterX: 8.0f,
             hallUpperOpenX: new Vector2(20.3f, 25.8f));
         BuildDormInterior(campus);
         BuildGroundFloorInterior(campus);
@@ -3332,7 +3333,52 @@ public partial class CampusSpike : Node3D
         BuiltCount += 2;
     }
 
-    private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, StandardMaterial3D mat)
+    /// <summary>
+    /// P9-B2 路面天气化（零资产装饰件）：沥青修补块、井盖。
+    /// 只压在主路顶面（y=0.06）上，不加碰撞、不改路宽/走向/贴图；
+    /// 命名走 Vis_ 前缀，不污染 Lamp/Track_ 等既有审计前缀。BuiltCount 仍按
+    /// 语义建筑单元计（装饰件不计入），避免每次美术加减都抖基线。
+    /// </summary>
+    private void BuildRoadWeathering(Node3D parent)
+    {
+        var group = new Node3D { Name = "Vis_RoadWeathering" };
+        parent.AddChild(group);
+
+        // 积水：实拍发现无 SSR 时低粗糙圆盘会反射成一块亮蓝/黑洞（P9-B2 记录），
+        // 本批先不做水面，只保留修补块/井盖这类硬边可信件。
+        StandardMaterial3D patch = GeometryKit.Glossy("Vis_RoadPatch",
+            new Color(0.405f, 0.405f, 0.415f), 0.96f, 0.20f);
+        (float X, float Z, float W, float D, float Rot)[] patches =
+        {
+            (-1.9f, -14f, 2.2f, 1.4f, 8f),
+            (1.6f, -46f, 1.8f, 1.2f, -12f),
+            (-0.4f, -71f, 2.6f, 1.6f, 4f),
+        };
+        for (int i = 0; i < patches.Length; i++)
+        {
+            var (x, z, w, d, rot) = patches[i];
+            MeshInstance3D box = GeometryKit.Box($"Vis_RoadPatch_{i:00}",
+                new Vector3(w, 0.008f, d), new Vector3(x, 0.064f, z), patch);
+            box.RotationDegrees = new Vector3(0f, rot, 0f);
+            group.AddChild(box);
+        }
+
+        StandardMaterial3D rim = GeometryKit.Glossy("Vis_ManholeRim",
+            new Color(0.145f, 0.145f, 0.150f), 0.48f, 0.55f, 0.45f);
+        StandardMaterial3D lid = GeometryKit.Glossy("Vis_ManholeLid",
+            new Color(0.205f, 0.205f, 0.210f), 0.62f, 0.45f, 0.30f);
+        (float X, float Z)[] manholes = { (0.8f, -27f), (-1.1f, -58f) };
+        for (int i = 0; i < manholes.Length; i++)
+        {
+            var (x, z) = manholes[i];
+            group.AddChild(GeometryKit.Cylinder($"Vis_ManholeRim_{i:00}",
+                0.012f, 0.74f, new Vector3(x, 0.066f, z), rim));
+            group.AddChild(GeometryKit.Cylinder($"Vis_ManholeLid_{i:00}",
+                0.010f, 0.58f, new Vector3(x, 0.072f, z), lid));
+        }
+    }
+
+    private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)
     {
         Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
         parent.AddChild(GeometryKit.Box(name, size, center, mat));
@@ -3356,7 +3402,7 @@ public partial class CampusSpike : Node3D
     /// 双面渲染（CullMode=Disabled）让门厅内壁可见——这也是源仓内壁可见的同一观感来源。
     /// </summary>
     private void BuildingWithDoor(Node3D parent, string name, Vector3 size, Vector3 basePos,
-        StandardMaterial3D mat, float hallDepth = 3.2f, float hallDoorCenterX = float.NaN,
+        Material mat, float hallDepth = 3.2f, float hallDoorCenterX = float.NaN,
         Vector2? hallUpperOpenX = null)
     {
         Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
@@ -3436,8 +3482,11 @@ public partial class CampusSpike : Node3D
             }
         }
 
-        // 双面材质按楼体名缓存一次（不逐实例克隆；AUD-541 静态几何共享材质判据）
-        var shellMat = GeometryKit.DoubleSided(name + "Shell", mat);
+        // 双面材质按楼体名缓存一次（不逐实例克隆；AUD-541 静态几何共享材质判据）。
+        // P9-B1：ShaderMaterial 自带 cull_disabled，直接共享，不再 Duplicate。
+        Material shellMat = mat is StandardMaterial3D standard
+            ? GeometryKit.DoubleSided(name + "Shell", standard)
+            : mat;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         for (int i = 0; i < tris.Count; i++)

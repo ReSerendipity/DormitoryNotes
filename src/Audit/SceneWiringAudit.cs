@@ -1529,6 +1529,22 @@ namespace DormitoryNotes.Audit
             Check(set.Count > 0 && bad == 0, "AUD-541",
                 $"应合批集合 {set.Count} 件静态 MeshInstance 全部使用 GeometryKit 共享材质" +
                 $"（非共享/逐实例克隆 {bad} 件{(firstBad.Length > 0 ? "，例：" + firstBad : string.Empty)}）");
+
+            // P9-B1（2026-11-18）：三栋楼体外壳必须挂共享 ShaderMaterial（程序化外墙）。
+            // 只增一条 checks，不重开 AUD-541 的合批口径。
+            int wallShaders = 0;
+            foreach (string name in new[] { "TeachingBuilding", "Canteen", "DormitoryBuilding" })
+            {
+                if (FindNodeByName(_spike, name) is MeshInstance3D shell
+                    && shell.MaterialOverride is ShaderMaterial shaderMat
+                    && shaderMat.Shader != null)
+                {
+                    wallShaders++;
+                }
+            }
+
+            Check(wallShaders == 3, "AUD-706",
+                $"P9 外墙程序化材质：三栋楼壳共享 ShaderMaterial（实={wallShaders}/3）");
         }
 
         /// <summary>递归收集应合批集合；命中 Unity 跳过名单的节点连同整棵子树排除。</summary>
