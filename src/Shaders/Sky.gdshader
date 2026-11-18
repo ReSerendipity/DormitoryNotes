@@ -35,7 +35,7 @@ float sl_noise2(vec2 p) {
 float sl_fbm(vec2 p) {
     float sum = 0.0;
     float amp = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 3; i++) {
         sum += amp * sl_noise2(p);
         p = p * 2.03 + vec2(17.1, 9.2);
         amp *= 0.5;

@@ -48,9 +48,9 @@ namespace DormitoryNotes.World
             env.VolumetricFogEnabled = VolumetricFogEnabled;
             if (VolumetricFogEnabled)
             {
-                env.VolumetricFogDensity = 0.012f;
+                env.VolumetricFogDensity = 0.010f;
                 env.VolumetricFogAnisotropy = 0.60f;
-                env.VolumetricFogLength = 64f;
+                env.VolumetricFogLength = 40f;
                 env.VolumetricFogSkyAffect = 0.15f;
             }
 
@@ -78,6 +78,15 @@ namespace DormitoryNotes.World
             sun.ShadowBias = 0.05f;
             sun.ShadowNormalBias = 1.5f;
             sun.ShadowBlur = 1.2f;
+            // P9 性能：校园纵深约 100m，但玩家视野内 80m 足够；把 4 splits 的
+            // 覆盖从默认 100m 收到 80/55/35，省阴影光栅与采样。
+            sun.DirectionalShadowMaxDistance = Current switch
+            {
+                VisualQuality.High => 70f,
+                VisualQuality.Medium => 55f,
+                _ => 35f,
+            };
+            sun.DirectionalShadowFadeStart = 0.92f;
         }
     }
 }

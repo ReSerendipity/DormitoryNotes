@@ -27,17 +27,6 @@ float wall_noise(vec2 p) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-float wall_fbm(vec2 p) {
-    float sum = 0.0;
-    float amp = 0.5;
-    for (int i = 0; i < 4; i++) {
-        sum += amp * wall_noise(p);
-        p = p * 2.07 + vec2(11.3, 7.9);
-        amp *= 0.5;
-    }
-    return sum;
-}
-
 varying vec3 world_pos;
 
 void vertex() {
@@ -49,8 +38,10 @@ void fragment() {
     float u = world_pos.x + world_pos.z;
     float v = world_pos.y;
 
-    // 细颗粒（近看不是塑料面）。
-    float grain = wall_fbm(vec2(u, v) * 2.6);
+    // 细颗粒：两层单 octave 噪声叠加（不用 4 octave fbm，整面墙的逐像素成本
+    // 在 1080p 下会吃掉 8–10 fps；两层足够打碎纯色平涂）。
+    float grain = wall_noise(vec2(u, v) * 2.6) * 0.65
+        + wall_noise(vec2(u, v) * 8.5) * 0.35;
     vec3 albedo = base_color * (1.0 - grain_strength + grain * grain_strength * 2.0);
 
     // 底部潮渍：0–1.35m 渐深，边缘用噪声打碎，避免一条直边。
@@ -59,8 +50,8 @@ void fragment() {
     bottom = pow(clamp(bottom, 0.0, 1.0), 1.4);
 
     // 竖向雨痕：横向高频、纵向低频，从檐口往下淡出。
-    float streak = wall_fbm(vec2(u * 5.2, v * 0.22));
-    streak = smoothstep(0.52, 0.86, streak) * smoothstep(0.10, 2.2, v);
+    float streak = wall_noise(vec2(u * 5.2, v * 0.22));
+    streak = smoothstep(0.58, 0.86, streak) * smoothstep(0.10, 2.2, v);
 
     float dirt = clamp(bottom * grime_strength + streak * streak_strength,
         0.0, 0.75);
