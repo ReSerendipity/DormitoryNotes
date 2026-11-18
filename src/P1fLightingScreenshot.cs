@@ -17,11 +17,11 @@ namespace DormitoryNotes.Spike
     /// </summary>
     public partial class P1fLightingScreenshot : Node
     {
-        private const string DawnShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-dawn-screenshot.png";
-        private const string NoonShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-noon-screenshot.png";
-        private const string DuskShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-dusk-screenshot.png";
-        private const string NightShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-lighting-night-screenshot.png";
-        private const string FogParticleShotPath = "C:\\Users\\user\\TODO\\reports\\p1f-fogparticle-screenshot.png";
+        private static string DawnShotPath => ReportPaths.ShotFile("p1f-lighting-dawn-screenshot.png");
+        private static string NoonShotPath => ReportPaths.ShotFile("p1f-lighting-noon-screenshot.png");
+        private static string DuskShotPath => ReportPaths.ShotFile("p1f-lighting-dusk-screenshot.png");
+        private static string NightShotPath => ReportPaths.ShotFile("p1f-lighting-night-screenshot.png");
+        private static string FogParticleShotPath => ReportPaths.ShotFile("p1f-fogparticle-screenshot.png");
 
         public static bool IsRequested()
         {

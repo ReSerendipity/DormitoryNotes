@@ -19,7 +19,7 @@ namespace DormitoryNotes.Spike
     /// </summary>
     public partial class P1eHudScreenshot : Node
     {
-        private const string ShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-hud-screenshot.png";
+        private static string ShotPath => ReportPaths.ShotFile("p1e-hud-screenshot.png");
 
         public static bool IsRequested()
         {
@@ -153,13 +153,13 @@ namespace DormitoryNotes.Spike
             GetTree().Quit(0);
         }
 
-        private const string MainMenuShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-mainmenu-screenshot.png";
-        private const string PauseShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-pause-screenshot.png";
-        private const string EndingShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-ending-screenshot.png";
-        private const string InventoryShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-inventory-screenshot.png";
+        private static string MainMenuShotPath => ReportPaths.ShotFile("p1e-mainmenu-screenshot.png");
+        private static string PauseShotPath => ReportPaths.ShotFile("p1e-pause-screenshot.png");
+        private static string EndingShotPath => ReportPaths.ShotFile("p1e-ending-screenshot.png");
+        private static string InventoryShotPath => ReportPaths.ShotFile("p1e-inventory-screenshot.png");
 
-        private const string SettingsShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-settings-screenshot.png";
-        private const string SavePanelShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-savepanel-screenshot.png";
+        private static string SettingsShotPath => ReportPaths.ShotFile("p1e-settings-screenshot.png");
+        private static string SavePanelShotPath => ReportPaths.ShotFile("p1e-savepanel-screenshot.png");
 
         private static void SaveShot(Godot.Image image, string path)
         {
@@ -169,8 +169,8 @@ namespace DormitoryNotes.Spike
                 : $"P1E_SHOT_FAILED {err}");
         }
 
-        private const string DialogueShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-dialogue-screenshot.png";
-        private const string DialogueFilteredShotPath = "C:\\Users\\user\\TODO\\reports\\p1e-dialogue-filtered-screenshot.png";
+        private static string DialogueShotPath => ReportPaths.ShotFile("p1e-dialogue-screenshot.png");
+        private static string DialogueFilteredShotPath => ReportPaths.ShotFile("p1e-dialogue-filtered-screenshot.png");
 
         /// <summary>挂 DialogueSystem → 驱动到目标态 → 稳定一拍 → 存图（沿用 --p1e-shot 门控）。
         /// 存图后自动收尾本次对话——StartDialogue 守卫 GameState==Playing，

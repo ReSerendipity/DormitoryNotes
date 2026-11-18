@@ -24,3 +24,12 @@ AGENTS.md
 /local/agents/*
 !/local/agents/GOTCHAS.md
 !/local/agents/REVISION_LOG.md
+
+# 取证截图产物（P1e/P1f/P2/P3 evidence 工具输出，可再生产物不入库）
+reports/p1e-*.png
+reports/p1f-*.png
+reports/p2w-*.png
+reports/info-learn-notice-screenshot.png
+reports/p3-gui-evidence/
+reports/scene-geometry-batch/
+reports/scene-props-batch/
