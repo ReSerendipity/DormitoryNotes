@@ -21,7 +21,15 @@ namespace DormitoryNotes.NPC
         /// <summary>被看着时消失，移开视线才出现</summary>
         VanishWhenWatched,
         /// <summary>缺席（整局隐藏）</summary>
-        Absent
+        Absent,
+        /// <summary>
+        /// 原地静立（P7 批 3 续修，2026-11-18）：单点/空路径 = 源仓 BuildPopulation
+        /// path=new Vector3[0]「原地」语义直译——不沿路径移动、待立态播 idle、面容保有
+        /// （命名 NPC 是交互对象，不属异常表现）。此前单点路径沿用字段默认 Walk，
+        /// 原地播 walk 循环致 P2 贴地断言时序敏感（抬腿相位模型底面 +0.18m 超容差，
+        /// idle 底面振幅实测 0.0000，见同日探针）。
+        /// </summary>
+        Idle
     }
 
     /// <summary>
@@ -71,6 +79,14 @@ namespace DormitoryNotes.NPC
         public bool HasPath => _path != null && _path.Length > 1;
 
         /// <summary>
+        /// 在场且行为正常（Walk 沿路径行走 / Idle 原地静立；非异常表现、非缺席）——
+        /// 交互开启口径（NpcDialogueInteractable 消费）。原 `== Walk` 编码在命名 NPC
+        /// 意外常驻 Walk 态时恰好成立，Idle 态引入后按类头注释意图改为显式白名单
+        /// （「异常状态的学生不可交谈」，2026-11-18 P2 语义修复随改）。
+        /// </summary>
+        public bool IsPresentNormal => _behavior is StudentBehavior.Walk or StudentBehavior.Idle;
+
+        /// <summary>
         /// 由场景搭建工具写入（程序化占位批不传头材质）。
         /// </summary>
         public void Setup(Godot.Vector3[] path, float walkSpeed, float runSpeed, float groundY,
@@ -83,14 +99,21 @@ namespace DormitoryNotes.NPC
             _wallFacingYaw = wallFacingYaw;
             _headMaterialNormal = headNormal;
             _headMaterialFaceless = headFaceless;
+
+            // 单点/空路径 = 源仓「原地」语义直译：原地静立，不进 Walk（字段默认 Walk 仅
+            // 服务多段路径的行走者——命名 NPC/门卫等站桩由此归 Idle；2026-11-18 P2 语义修复）
+            if (_path == null || _path.Length <= 1)
+                _behavior = StudentBehavior.Idle;
         }
 
         public override void _Ready()
         {
             CollectRenderers(this);
-            // 建造侧绑定时可能尚未入树（Play 在树外只登记不推进）——入树后补播入场态
-            if (_anim != null && _behavior == StudentBehavior.Walk && _anim.HasAnimation(AnimWalk))
-                _anim.Play(AnimWalk);
+            // 建造侧绑定时可能尚未入树（Play 在树外只登记不推进）——入树后按当前行为态
+            // 补播入场动画（Walk→walk 循环、待立 Idle→idle、缺席停播，与 UpdateAnimation
+            // 同口径；BindAnimation 先于 Setup 时其入口选择拿的是字段默认 Walk，此处纠偏）
+            if (_anim != null)
+                UpdateAnimation();
         }
 
         private void CollectRenderers(Node node)
@@ -290,14 +313,20 @@ namespace DormitoryNotes.NPC
             ApplyFaceMaterial();
         }
 
-        /// <summary>头材质 = 臆想模糊 ∪ 行为异常（疏离/回避的无脸是群体异常，不归臆想管）。</summary>
+        /// <summary>
+        /// 头材质 = 臆想模糊 ∪ 行为异常（图一异常表现四态：恐慌/面壁/死循环/被注视消失；
+        /// 疏离/回避的无脸是群体异常，不归臆想管）。Walk/Idle/Absent 为正常在场——
+        /// Idle 原地静立保有面容（命名 NPC 是交互对象，P2 语义修复 2026-11-18 由
+        /// 「非 Walk 即无脸」窄编码改为显式异常白名单）。
+        /// </summary>
         private void ApplyFaceMaterial()
         {
             if (_head == null)
                 return;
 
             bool faceless = _faceBlurred ||
-                            (_behavior != StudentBehavior.Walk && _behavior != StudentBehavior.Absent);
+                            (_behavior is StudentBehavior.PanicRun or StudentBehavior.StandFacingWall
+                             or StudentBehavior.FrozenLoop or StudentBehavior.VanishWhenWatched);
             Material? swapTo = faceless ? _headMaterialFaceless : _headMaterialNormal;
             if (swapTo != null)
                 _head.MaterialOverride = swapTo;
@@ -338,6 +367,8 @@ namespace DormitoryNotes.NPC
                 case StudentBehavior.VanishWhenWatched:
                     UpdateVanishWhenWatched();
                     break;
+                case StudentBehavior.Idle:
+                    break; // 原地静立：不移动、不上报异常（待立动画由 UpdateAnimation 驱动）
                 case StudentBehavior.Absent:
                     break;
             }

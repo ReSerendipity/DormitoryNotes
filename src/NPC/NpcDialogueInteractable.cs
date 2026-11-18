@@ -47,10 +47,13 @@ namespace DormitoryNotes.NPC
         {
             var gm = GameManager.Instance;
 
+            // 交互开启口径 = 在场且行为正常（Walk 行走 / Idle 原地静立；异常表现与缺席关闭）。
+            // 原编码 `== Walk` 在命名 NPC 意外常驻 Walk 态时恰好成立；Idle 态引入后按本类
+            // 头注释「异常状态的学生不可交谈」意图改为显式白名单（2026-11-18 P2 语义修复随改）。
             bool canTalk = gm != null &&
                            gm.CurrentState == GameState.Playing &&
                            _student != null &&
-                           _student.Behavior == StudentBehavior.Walk;
+                           _student.IsPresentNormal;
 
             if (canTalk != IsEnabled)
                 SetEnabled(canTalk);
