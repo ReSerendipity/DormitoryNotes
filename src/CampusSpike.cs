@@ -498,6 +498,7 @@ public partial class CampusSpike : Node3D
         // D16：源仓 BuildTrees 位置表第 5 棵 (-35,0,3) 的旧版直译树（Bark004 的唯一
         // 源仓挂载点；当前源仓已升级外部模型，旧 BuildTree 路径仍保留，按它落一棵）。
         BuildLegacyBarkTree(campus);
+        BuildCampusTrees(campus);
     }
 
     // ──────────────────────────────────────────────
@@ -2480,15 +2481,59 @@ public partial class CampusSpike : Node3D
     /// </summary>
     private void BuildLegacyBarkTree(Node3D campus)
     {
-        var tree = new Node3D { Name = "Tree_Legacy_Bark004", Position = new Vector3(-35f, 0, 3f) };
-        campus.AddChild(tree);
+        BuildTree(campus, "Tree_Legacy_Bark004", new Vector3(-35f, 0f, 3f), 1f,
+            "TreeLeafDark");
+    }
+
+    /// <summary>
+    /// P9-C2（2026-11-18）：主路/湖岸补 10 棵同款程序化树（源仓旧版 BuildTree 的
+    /// 干+四层压扁叶冠），只复制已验收的树形，不引外部模型。位置避开主路（|x|≤3）、
+    /// 路灯（±6.5）与三栋楼体，树干保留碰撞；命名 Vis_Tree_*，BuiltCount 不计装饰件。
+    /// </summary>
+    private void BuildCampusTrees(Node3D campus)
+    {
+        var group = new Node3D { Name = "Vis_Trees" };
+        campus.AddChild(group);
+
+        (float X, float Z, float Scale, string Leaf)[] trees =
+        {
+            (-9.5f, -12f, 1.00f, "TreeLeafDark"),
+            (9.5f, -20f, 0.92f, "TreeLeafMid"),
+            (-9.5f, -34f, 1.08f, "TreeLeafMid"),
+            (9.5f, -48f, 0.96f, "TreeLeafDark"),
+            (-9.0f, -72f, 1.04f, "TreeLeafMid"),
+            (9.0f, -72f, 0.90f, "TreeLeafDark"),
+            (-20f, -94f, 1.10f, "TreeLeafDark"),
+            (20f, -94f, 1.00f, "TreeLeafMid"),
+            (-24f, -112f, 0.95f, "TreeLeafMid"),
+            (24f, -112f, 1.06f, "TreeLeafDark"),
+        };
+        for (int i = 0; i < trees.Length; i++)
+        {
+            var (x, z, scale, leaf) = trees[i];
+            BuildTree(group, $"Vis_Tree_{i:00}", new Vector3(x, 0f, z), scale, leaf);
+        }
+    }
+
+    private void BuildTree(Node3D parent, string name, Vector3 position, float scale,
+        string leafMaterial)
+    {
+        var tree = new Node3D
+        {
+            Name = name,
+            Position = position,
+            Scale = new Vector3(scale, scale, scale),
+        };
+        parent.AddChild(tree);
 
         var trunkMat = GeometryKit.Solid("TreeTrunk", new Color(0.32f, 0.24f, 0.17f));
         // 源仓 TexturedFromAsset metresAcross=1.5；Godot Box 用归一化 UV，按 0.34×2.2 壳换算。
         var barkMat = GeometryKit.TexturedAsset("TreeBark", Cc0SurfaceTextures.Bark004,
             new Vector3(0.34f / 1.5f, 2.2f / 1.5f, 0.34f / 1.5f),
             new Color(0.96f, 0.95f, 0.93f));
-        var leafMat = GeometryKit.Solid("TreeLeafDark", new Color(0.16f, 0.215f, 0.15f));
+        var leafMat = leafMaterial == "TreeLeafMid"
+            ? GeometryKit.Solid("TreeLeafMid", new Color(0.20f, 0.285f, 0.17f))
+            : GeometryKit.Solid("TreeLeafDark", new Color(0.16f, 0.215f, 0.15f));
 
         tree.AddChild(GeometryKit.Cylinder("Trunk", 2.2f, 0.3f, new Vector3(0, 1.1f, 0), trunkMat));
         tree.AddChild(GeometryKit.StaticBox("TrunkBody", new Vector3(0.3f, 2.2f, 0.3f),
