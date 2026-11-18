@@ -91,6 +91,7 @@ namespace DormitoryNotes.Audit
             AuditStreetlights();
             AuditStaticBatching();
             AuditAssetImport();
+            AuditCc0Nature();
             AuditUtilityPoles();
             AuditBakedChineseFont();
             AuditPostFx();
@@ -2040,6 +2041,220 @@ namespace DormitoryNotes.Audit
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// P9-E（2026-11-19）：Quaternius Stylized Nature（CC0）只读复制批。
+        /// AUD-718 磁盘硬边界：4 FBX + 5 PNG + 许可共 10 个文件逐份 SHA256；
+        /// AUD-719 运行期：7 个实例（树 5 / 灌木 2）、每面材质为 SolidCache 共享实例、
+        /// 叶片 AlphaScissor、底部贴地 ±5cm、树干碰撞 5 / 灌木 0。
+        /// </summary>
+        private void AuditCc0Nature()
+        {
+            (string File, string Sha256)[] expected =
+            {
+                ("CommonTree_1.fbx",
+                    "270B8BE7DBDE95980A308212319D99580A433821CA8DAA7D115F3D289EDE9608"),
+                ("TwistedTree_1.fbx",
+                    "A6E0BD30A752DDF99A08002DADA8A1E3E02451B005FDEC41CE246CBDD10F8428"),
+                ("DeadTree_1.fbx",
+                    "239EA458A4274B5FF8803E20F2BFC52819A32B578D64EEAE9FF614ACA9FD7124"),
+                ("Bush_Common.fbx",
+                    "F4C057DC7118AB76B946CFA9D01908AA151CC2585BC8799E5A97833BCCFEC022"),
+                ("Bark_NormalTree.png",
+                    "F36E94FDD73255347325B998E02A0B2575FDF714B0315BFE5E8FF34BC8E13603"),
+                ("Bark_TwistedTree.png",
+                    "01608A96C42954EB725B32824530B51E67A2F3D85432D21A8D8ADFF958D2084A"),
+                ("Bark_DeadTree.png",
+                    "8F055724C35F8E8C5685A505775B3B9EBFC6B4745308EF35CE1CFE6FD976153F"),
+                ("Leaves_NormalTree_C.png",
+                    "998612BDF0B76A22F5F54D65CD7A457815D2842D89653FA4348A4EBB42933AD3"),
+                ("Leaves_TwistedTree_C.png",
+                    "0E459B56B14C0E81B1B7CF3D1E8C6F0BB71790EB6C46BB02A76A922D8DF646EA"),
+                ("LICENSE-quaternius.txt",
+                    "120710E542C3EBAF83856C4EB55B4A1E680593B39302EBA7FDC5D942DFE78C58"),
+            };
+            const string dir = "res://assets/art/models/nature/";
+            int filesOk = 0;
+            string firstFileBad = string.Empty;
+            foreach (var (file, sha) in expected)
+            {
+                string abs = ProjectSettings.GlobalizePath(dir + file);
+                if (!System.IO.File.Exists(abs))
+                {
+                    if (firstFileBad.Length == 0)
+                        firstFileBad = file + " 不在盘";
+                    continue;
+                }
+
+                string actual = System.Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(
+                        System.IO.File.ReadAllBytes(abs)));
+                if (!actual.Equals(sha, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    if (firstFileBad.Length == 0)
+                        firstFileBad = file + " 哈希漂移";
+                    continue;
+                }
+
+                filesOk++;
+            }
+
+            string licenseAbs = ProjectSettings.GlobalizePath(dir + "LICENSE-quaternius.txt");
+            string license = System.IO.File.Exists(licenseAbs)
+                ? System.IO.File.ReadAllText(licenseAbs)
+                : string.Empty;
+            bool licenseOk = license.Contains("CC0 1.0", System.StringComparison.Ordinal)
+                             && license.Contains("Quaternius", System.StringComparison.Ordinal);
+
+            // 导入账：9 个资产必须有 .import 且参数未被静默改写
+            // （贴图 lossless + mipmap；模型走 scene 导入器）。
+            int importOk = 0;
+            string firstImportBad = string.Empty;
+            foreach (var (file, _) in expected)
+            {
+                if (file.EndsWith(".txt", System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string importAbs = ProjectSettings.GlobalizePath(dir + file + ".import");
+                if (!System.IO.File.Exists(importAbs))
+                {
+                    if (firstImportBad.Length == 0)
+                        firstImportBad = file + ".import 不在盘";
+                    continue;
+                }
+
+                string importText = System.IO.File.ReadAllText(importAbs);
+                bool ok = file.EndsWith(".png", System.StringComparison.Ordinal)
+                    ? importText.Contains("importer=\"texture\"", System.StringComparison.Ordinal)
+                      && importText.Contains("mipmaps/generate=true",
+                          System.StringComparison.Ordinal)
+                    : importText.Contains("importer=\"scene\"", System.StringComparison.Ordinal);
+                if (ok)
+                {
+                    importOk++;
+                }
+                else if (firstImportBad.Length == 0)
+                {
+                    firstImportBad = file + ".import 参数漂移";
+                }
+            }
+
+            Check(filesOk == expected.Length && licenseOk && importOk == 9, "AUD-718",
+                $"P9 CC0 自然资产磁盘账 {filesOk}/{expected.Length}（许可 CC0 1.0" +
+                $"{(licenseOk ? " OK" : " 缺失")}；导入账 {importOk}/9）" +
+                $"{(firstFileBad.Length > 0 ? "，首坏：" + firstFileBad : string.Empty)}" +
+                $"{(firstImportBad.Length > 0 ? "，首导入坏：" + firstImportBad : string.Empty)}");
+
+            Node3D? group = FindNodeByName(_spike, "Cc0_Nature") as Node3D;
+            int roots = 0;
+            int meshOk = 0;
+            int materialOk = 0;
+            int grounded = 0;
+            int trunkColliders = 0;
+            string firstRootBad = string.Empty;
+            if (group != null)
+            {
+                foreach (Node child in group.GetChildren())
+                {
+                    if (child is not Node3D root
+                        || root.Name.ToString().EndsWith("_TrunkBody",
+                            System.StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    roots++;
+                    MeshInstance3D? mesh = FindFirstMeshInstance(root);
+                    if (mesh?.Mesh == null || mesh.Mesh.GetSurfaceCount() == 0)
+                    {
+                        continue;
+                    }
+
+                    meshOk++;
+                    bool surfacesOk = true;
+                    for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                    {
+                        if (mesh.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D mat
+                            || !GeometryKit.IsSharedMaterial(mat))
+                        {
+                            surfacesOk = false;
+                            break;
+                        }
+
+                        bool leaf = mat.ResourceName.Contains("Leaves",
+                            System.StringComparison.OrdinalIgnoreCase);
+                        if (leaf && mat.Transparency
+                            != BaseMaterial3D.TransparencyEnum.AlphaScissor)
+                        {
+                            surfacesOk = false;
+                            break;
+                        }
+                    }
+
+                    if (surfacesOk)
+                    {
+                        materialOk++;
+                    }
+
+                    Aabb world = mesh.GlobalTransform * mesh.GetAabb();
+                    if (Mathf.Abs(world.Position.Y) <= 0.05f)
+                    {
+                        grounded++;
+                    }
+                    else if (firstRootBad.Length == 0)
+                    {
+                        firstRootBad = root.Name + $" 底部 y={world.Position.Y:0.###}";
+                    }
+                }
+
+                foreach (Node child in group.GetChildren())
+                {
+                    if (child is not StaticBody3D body
+                        || !body.Name.ToString().EndsWith("_TrunkBody",
+                            System.StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    foreach (Node part in body.GetChildren())
+                    {
+                        if (part is CollisionShape3D)
+                        {
+                            trunkColliders++;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            Check(group != null && roots == 7 && meshOk == 7 && materialOk == 7
+                  && grounded == 7 && trunkColliders == 5,
+                "AUD-719",
+                $"P9 CC0 自然资产实例：{roots}/7（网格 {meshOk}/7、共享材质 {materialOk}/7、" +
+                $"贴地 {grounded}/7、树干碰撞 {trunkColliders}/5）" +
+                $"{(firstRootBad.Length > 0 ? "，首偏：" + firstRootBad : string.Empty)}");
+        }
+
+        private static MeshInstance3D? FindFirstMeshInstance(Node root)
+        {
+            if (root is MeshInstance3D mesh)
+            {
+                return mesh;
+            }
+
+            foreach (Node child in root.GetChildren())
+            {
+                MeshInstance3D? found = FindFirstMeshInstance(child);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+
+            return null;
         }
 
         private void AuditUtilityPoles()

@@ -57,7 +57,10 @@
   雨痕），南门内补斑马线 6 道 + 停止线；新增 AUD-716/717（203 checks）。
   同机位 39.9 fps（B2 40.7，抖动内）。详见
   [金属/标线报告](reports/p9-b3-metal-road-markings-closeout-2026-11-19.md)。
-- 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2/B3、C1/C2/C3、D1/D2/D3 已落地；E 未做）：
+- 2026-11-19：**P9-E 收口**：Quaternius CC0 自然资产 4 模型 × 7 实例（5 树 + 2 灌木），
+  只读复制自家 Unity 源仓；D16 六项核对 + AUD-718/719（205 checks）。同机位 40.6 fps。
+  详见 [CC0 自然资产报告](reports/p9-e-cc0-nature-closeout-2026-11-19.md)。
+- 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2/B3、C1/C2/C3、D1/D2/D3、E 已落地）：
   [reports/p9-progress-2026-11-18.md](reports/p9-progress-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
@@ -98,11 +101,11 @@
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
   审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
   详见验收报告 §二十一。
-- 当前读数（2026-11-19 P9-B3 复跑）：Rebuild 0 警 0 错、`dotnet test` 570/570、headless
+- 当前读数（2026-11-19 P9-E 复跑）：Rebuild 0 警 0 错、`dotnet test` 570/570、headless
   `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
   `P1A_PASS checks=1073`（磁盘有自动档分支；无自动档时 1072）、
-  `--audit checks=203 na=1 failures=0 groups=48/48`。B2 同场景 A/B 40.0→40.7 fps，
-  B3 同机位 39.9（抖动内）；出生点高档均值 39.3/40.2（<45），正常启动按 P9-7
+  `--audit checks=205 na=1 failures=0 groups=48/48`。B2 同场景 A/B 40.0→40.7 fps，
+  B3 39.9、E 40.6（抖动内）；出生点高档均值 39.3/40.2（<45），正常启动按 P9-7
   自动降中档；47.2 fps 为 C2/C3 前旧读数，已标注过期。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
@@ -296,7 +299,9 @@ builds/windows/
   旧档槽 3 偶发极远坐标登记 D15 待观察。决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
 - 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
 - D16：源仓 6 张 CC0 贴图只复制落地（[docs/cc0-surfaces.md](docs/cc0-surfaces.md)），AUD-402 转真；
-  D17/D18 已决定不做并归档（[open-decisions-2026-11-04.md](reports/open-decisions-2026-11-04.md)）。
+  P9-E 按同一口径追加 Quaternius 自然模型 10 文件（[docs/cc0-nature.md](docs/cc0-nature.md)），
+  AUD-718/719 转真；D17/D18 已决定不做并归档
+  （[open-decisions-2026-11-04.md](reports/open-decisions-2026-11-04.md)）。
 - 下一步：D11（SDK 8 网络受阻）、D15 旧档观察、AUD-501/582 已定案不做；AUD-551 已于本轮转真（判据见验收报告 §十六），
   P5 坏灯态已补齐（判据见验收报告 §十七）。
 
