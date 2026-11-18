@@ -78,6 +78,11 @@ namespace DormitoryNotes.UI
         private void StartFadeIn()
         {
             _fadeTween?.Kill();
+            if (!HudTheme.MotionEnabled)
+            {
+                Modulate = new Color(1, 1, 1, 1);
+                return;
+            }
             _fadeTween = CreateTween();
             _fadeTween.TweenProperty(this, "modulate:a", 1f, _fadeInDuration);
         }
@@ -85,6 +90,11 @@ namespace DormitoryNotes.UI
         private void StartFadeOut()
         {
             _fadeTween?.Kill();
+            if (!HudTheme.MotionEnabled)
+            {
+                Modulate = new Color(1, 1, 1, 0);
+                return;
+            }
             _fadeTween = CreateTween();
             _fadeTween.TweenProperty(this, "modulate:a", 0f, _fadeOutDuration);
         }

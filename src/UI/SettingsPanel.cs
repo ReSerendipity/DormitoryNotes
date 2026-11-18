@@ -22,6 +22,9 @@ namespace DormitoryNotes.UI
         private Button? _closeButton;
         private Button? _muteButton;
         private Button? _fullscreenButton;
+        private Button? _fontScaleButton;
+        private Button? _contrastButton;
+        private Button? _motionButton;
         private Label? _volumeLabel;
         private Label? _qualityLabel;
 
@@ -73,12 +76,16 @@ namespace DormitoryNotes.UI
         /// <summary>建造器接线；源仓「Button 子物体 Label」在 Godot 的等价是按钮自身 Text
         /// （Refresh 直写 mute/fullscreen 按钮的 Text，视觉同构）。</summary>
         public void Bind(Control panelRoot, Button close, Button mute,
-            Button fullscreen, Label volume, Label quality)
+            Button fullscreen, Button fontScale, Button contrast, Button motion,
+            Label volume, Label quality)
         {
             _panelRoot = panelRoot;
             _closeButton = close;
             _muteButton = mute;
             _fullscreenButton = fullscreen;
+            _fontScaleButton = fontScale;
+            _contrastButton = contrast;
+            _motionButton = motion;
             _volumeLabel = volume;
             _qualityLabel = quality;
 
@@ -90,6 +97,12 @@ namespace DormitoryNotes.UI
                 _muteButton.Pressed += OnMuteClicked;
             if (_fullscreenButton != null)
                 _fullscreenButton.Pressed += OnFullscreenClicked;
+            if (_fontScaleButton != null)
+                _fontScaleButton.Pressed += OnFontScaleClicked;
+            if (_contrastButton != null)
+                _contrastButton.Pressed += OnContrastClicked;
+            if (_motionButton != null)
+                _motionButton.Pressed += OnMotionClicked;
 
             // 未实证项灰置：文案与判据同源，避免搭建与运行时口径漂移。
             if (_volumeLabel != null)
@@ -134,6 +147,36 @@ namespace DormitoryNotes.UI
         {
             _muted = !_muted;
             EventBus.Publish(new AudioMuteToggledEvent(_muted));
+            Refresh();
+        }
+
+        /// <summary>
+        /// P9-D3：字号循环 100%→125%→150%→100%。立即刷新已建树文本（含 HUD 与面板），
+        /// 并写 user://ui_settings.cfg，下次 GUI 启动在建造前生效。
+        /// </summary>
+        private void OnFontScaleClicked()
+        {
+            int next = Core.UiAccessibilityRules.NextIndex(
+                Core.UiAccessibilityRules.IndexOfScale(HudTheme.FontScale));
+            HudTheme.SetFontScale(GetTree().Root,
+                Core.UiAccessibilityRules.ScaleAt(next));
+            UiSettings.Save(HudTheme.FontScale, HudTheme.HighContrast, HudTheme.MotionEnabled);
+            Refresh();
+        }
+
+        /// <summary>P9-D3：高对比开关——提高玻璃/窗口底 α 与边线亮度，并持久化。</summary>
+        private void OnContrastClicked()
+        {
+            HudTheme.SetHighContrast(GetTree().Root, !HudTheme.HighContrast);
+            UiSettings.Save(HudTheme.FontScale, HudTheme.HighContrast, HudTheme.MotionEnabled);
+            Refresh();
+        }
+
+        /// <summary>P9-D3：动效开关——通知条/任务面板淡变与按钮补间直接落终值，并持久化。</summary>
+        private void OnMotionClicked()
+        {
+            HudTheme.SetMotionEnabled(!HudTheme.MotionEnabled);
+            UiSettings.Save(HudTheme.FontScale, HudTheme.HighContrast, HudTheme.MotionEnabled);
             Refresh();
         }
 
@@ -187,6 +230,24 @@ namespace DormitoryNotes.UI
                 _fullscreenButton.Text = fullscreen ? "全屏：开" : "全屏：关（窗口）";
                 // D2：每次打开/刷新都按当前设置值重算，不依赖按钮实例记住的状态。
                 PanelFactory.SetSelected(_fullscreenButton, fullscreen);
+            }
+
+            if (_fontScaleButton != null)
+            {
+                _fontScaleButton.Text = Core.UiAccessibilityRules.FontScaleLabel(HudTheme.FontScale);
+                PanelFactory.SetSelected(_fontScaleButton, HudTheme.FontScale > 1f);
+            }
+
+            if (_contrastButton != null)
+            {
+                _contrastButton.Text = Core.UiAccessibilityRules.ContrastLabel(HudTheme.HighContrast);
+                PanelFactory.SetSelected(_contrastButton, HudTheme.HighContrast);
+            }
+
+            if (_motionButton != null)
+            {
+                _motionButton.Text = Core.UiAccessibilityRules.MotionLabel(HudTheme.MotionEnabled);
+                PanelFactory.SetSelected(_motionButton, !HudTheme.MotionEnabled);
             }
 
             if (_volumeLabel != null)

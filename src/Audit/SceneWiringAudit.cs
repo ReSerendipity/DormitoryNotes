@@ -612,6 +612,19 @@ namespace DormitoryNotes.Audit
                 $"P9 窗口圆角：Settings/Save/Inventory/Confirm/Dialogue/Notice 半径 " +
                 $"{settingsRadius}/{saveRadius}/{inventoryRadius}/{confirmRadius}/" +
                 $"{dialogueRadius}/{noticeRadius}");
+
+            // P9-D3（2026-11-18）：设置面板可访问性两键在树，文案走 UiAccessibilityRules。
+            // headless 审计不读持久化设置，按 100%/标准档断言前缀。
+            Button? fontScaleButton = FindNodeByName(_spike, "FontScaleButton") as Button;
+            Button? contrastButton = FindNodeByName(_spike, "ContrastButton") as Button;
+            Button? motionButton = FindNodeByName(_spike, "MotionButton") as Button;
+            Check(fontScaleButton != null && contrastButton != null && motionButton != null
+                  && fontScaleButton.Text.StartsWith("字号：", System.StringComparison.Ordinal)
+                  && contrastButton.Text.StartsWith("对比：", System.StringComparison.Ordinal)
+                  && motionButton.Text.StartsWith("动效：", System.StringComparison.Ordinal),
+                "AUD-714",
+                $"P9 设置面板可访问性三键（字号「{fontScaleButton?.Text}」/" +
+                $"对比「{contrastButton?.Text}」/动效「{motionButton?.Text}」）");
         }
 
         private void AuditDialogueAsset()

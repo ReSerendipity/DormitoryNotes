@@ -45,10 +45,11 @@
 | P9-C3 空调/消防栓/长椅 | 完成 | [C3](p9-c3-facade-equipment-closeout-2026-11-18.md) |
 | P9-D1 HUD 主题/准星 | 完成 | [D1](p9-d1-hud-theme-closeout-2026-11-18.md) |
 | P9-D2 窗口面板圆角化 | 完成 | [D2](p9-d2-window-panels-closeout-2026-11-18.md) |
-| P9-B2/B3、D3、E | 未做 | [进度总览](p9-progress-2026-11-18.md) |
+| P9-D3 字号/高对比/动效 | 完成 | [D3](p9-d3-accessibility-closeout-2026-11-18.md) |
+| P9-B2/B3、E | 未做 | [进度总览](p9-progress-2026-11-18.md) |
 
-当前基线：`SPIKE_PASS built=1864`、`P1A_PASS checks=1066`（磁盘有自动档分支）、
-`SCENE_AUDIT_PASS checks=199 na=1 failures=0 groups=48/48`、xUnit 538/538、
+当前基线：`SPIKE_PASS built=1864`、`P1A_PASS checks=1073`（磁盘有自动档分支）、
+`SCENE_AUDIT_PASS checks=200 na=1 failures=0 groups=48/48`、xUnit 570/570、
 默认高档起测 47.2 fps（<45 自动降中档）。
 
 ### 0.1 三个根因
