@@ -1064,6 +1064,13 @@ namespace DormitoryNotes.Audit
                 "RoofAntenna_", "DoorCanopy_", "PorchLintel_", "NamePlaque_") == 0,
                 "AUD-429", "立面细件零碰撞");
 
+            // P9-C1（2026-11-18）：三栋楼正面开窗 19 樘（教学 8 / 食堂 3 / 宿舍 8），
+            // 玻璃件计数 + 装饰件零碰撞；窗位与既有无碰撞立面细件同批口径。
+            Check(CountByPrefix(_spike, "Vis_WinGlass_") == 19, "AUD-707",
+                $"P9 立面开窗 19 樘（实={CountByPrefix(_spike, "Vis_WinGlass_")}）");
+            Check(CountCollidersUnderPrefixes(_spike, "Vis_Win") == 0, "AUD-708",
+                "P9 立面开窗零碰撞（纯视觉件）");
+
             // 屋顶体量可见性（源仓 CampusBuilder.cs:480-482 + 1387-1397）：
             // 屋面板必须是薄板（≤0.7），且女儿墙压顶顶面高于屋脊（整圈露在屋顶之上）。
             var roofs = new Dictionary<string, string>

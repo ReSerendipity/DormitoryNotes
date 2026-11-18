@@ -59,8 +59,8 @@ namespace DormitoryNotes.Spike
             await Shoot(clock, player, camera, 1060, new Vector3(0f, 0.85f, -84f), 0f, 0.18f,
                 "p9-v4-lake-1740.png");
 
-            // V5：23:00 宿舍楼前，向北看（-Z）
-            await Shoot(clock, player, camera, 1380, new Vector3(16f, 0.85f, -74f), 0f, 0.08f,
+            // V5：23:00 宿舍楼前，向北看（-Z）；退到广场边看整面窗墙
+            await Shoot(clock, player, camera, 1380, new Vector3(16f, 0.85f, -68f), 0f, 0.10f,
                 "p9-v5-dorm-2300.png");
 
             GetTree().Quit(0);
