@@ -397,14 +397,21 @@ namespace DormitoryNotes.World
             if (env.Sky?.SkyMaterial is not ShaderMaterial skyMat)
                 return;
 
-            // P9-A1：晨/昏暖色权重（05:00–07:00、18:00–21:00 各一段正弦），
-            // 白天/深夜为 0；只影响天空，不改太阳/雾/环境光既有数值。
+            // P9-A1：晨/昏暖色权重。清晨 05:00–07:00；黄昏提前到 16:00 起暖、
+            // 18:30 见顶后回落——17:40 的固定机位要能看见暖橙，而不是正午蓝。
+            // 只影响天空，不改太阳/雾/环境光既有数值。
             float dawnWarm = minute >= _dawnTime && minute <= _dawnEnd
                 ? Mathf.Sin(Mathf.Pi * Mathf.InverseLerp(_dawnTime, _dawnEnd, minute))
                 : 0f;
-            float duskWarm = minute >= _duskTime && minute <= _nightTime
-                ? Mathf.Sin(Mathf.Pi * Mathf.InverseLerp(_duskTime, _nightTime, minute))
-                : 0f;
+            float duskWarm = 0f;
+            if (minute >= _duskTime - 120 && minute <= _nightTime)
+            {
+                duskWarm = minute <= _duskTime + 30
+                    ? Mathf.SmoothStep(0f, 1f,
+                        Mathf.InverseLerp(_duskTime - 120, _duskTime + 30, minute))
+                    : 1f - Mathf.SmoothStep(0f, 1f,
+                        Mathf.InverseLerp(_duskTime + 30, _nightTime, minute));
+            }
             float warm = Mathf.Max(dawnWarm, duskWarm);
             // 天空用自己的调色板，不再直接复用 BackgroundColor 的分档色：
             // 夜间深蓝、白天饱和蓝、晨/昏暖橙地平线；tint 只保留给 BackgroundColor
@@ -457,11 +464,11 @@ namespace DormitoryNotes.World
             _sun.RotationDegrees = new Vector3(-elevation, azimuth, 0f);
             _sun.LightEnergy = _maxSunIntensity * strength;
 
-            // 破晓冷蓝 → 白天暖白 → 黄昏橙红
+            // 破晓冷蓝 → 白天暖白 → 黄昏橙红（提前 90 分钟转暖，与天空同步）
             Color color;
             if (minute < _dawnTime + 60)
                 color = new Color(0.55f, 0.62f, 0.75f); // 清晨冷蓝
-            else if (minute > _duskTime)
+            else if (minute > _duskTime - 90)
                 color = new Color(0.85f, 0.5f, 0.35f); // 黄昏
             else
                 color = new Color(0.95f, 0.93f, 0.88f); // 白天

@@ -79,12 +79,14 @@ void sky() {
         * smoothstep(0.0, 0.15, h) * 2.0;
 
     // 薄云：投影到天顶平面，4 octave fbm；只在地平线以上出现。
+    // P9-A1 调参：原 0.50–0.72 阈值高于 fbm 均值（≈0.47），白天几乎看不到云；
+    // 收到 0.46–0.62 后平均云量约 25%，靠 cloud_cover 控制上限。
     vec2 cuv = d.xz / (h + 0.18) * vec2(0.60, 0.90);
-    vec2 wind = vec2(TIME * 0.004, TIME * 0.0015);
-    float dens = sl_fbm(cuv * 1.1 + wind);
-    float cov = smoothstep(0.50, 0.72, dens) * cloud_cover
-        * smoothstep(0.0, 0.12, h);
-    vec3 cloud_col = mix(horizon_color * 0.65, sun_color * 1.2,
+    vec2 wind = vec2(TIME * 0.006, TIME * 0.0022);
+    float dens = sl_fbm(cuv * 2.2 + wind);
+    float cov = smoothstep(0.46, 0.62, dens) * cloud_cover
+        * smoothstep(0.01, 0.22, h);
+    vec3 cloud_col = mix(horizon_color * 0.72, sun_color * 1.15,
         pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0) * 0.55);
     cloud_col += sun_color * pow(max(dot(d, normalize(sun_dir)), 0.0), 8.0) * 0.30;
     col = mix(col, cloud_col, cov);
