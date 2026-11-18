@@ -5,7 +5,7 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前阶段：P7 批 1+2+3 机制三批收口（2026-11-18；3e 主线+E5 候单独拍板）
+## 当前阶段：P7 批 3 收口+3e 主线大纲立卷（2026-11-19；结局轨道对齐候拍板 P8-5a~d）
 
 - **P7 批 1（2026-11-17）**：Kenney Blocky 学生真模型 12 款（命名 NPC 主分支轮转+胶囊兜底）
   + FBX 动画库解扣（walk/idle 驱动）；判据 AUD-255~259。
