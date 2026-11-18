@@ -91,6 +91,17 @@ namespace DormitoryNotes.Spike
             settings.Open();
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), SettingsShotPath);
+
+            // P9-D3：同机位 150% + 高对比（只改本进程内存态，不写 user:// 配置）
+            UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
+            UI.HudTheme.SetHighContrast(GetTree().Root, true);
+            settings.Close();
+            settings.Open(); // Refresh 两键文案到 150%/高
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), A11yGameplayShotPath);
+            UI.HudTheme.SetFontScale(GetTree().Root, 1f);
+            UI.HudTheme.SetHighContrast(GetTree().Root, false);
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
             settings.Close();
 
             // 存读面板：预置一个手动档让「存入」走覆盖确认卡路径
@@ -150,6 +161,16 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), MainMenuShotPath);
 
+            // P9-D3 可访问性实拍：150% + 高对比（只改本进程内存态，不写 user:// 配置）
+            UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
+            UI.HudTheme.SetHighContrast(GetTree().Root, true);
+            settings.Open();
+            await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), A11ySettingsShotPath);
+            settings.Close();
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), A11yMainMenuShotPath);
+
             GetTree().Quit(0);
         }
 
@@ -160,6 +181,11 @@ namespace DormitoryNotes.Spike
 
         private static string SettingsShotPath => ReportPaths.ShotFile("p1e-settings-screenshot.png");
         private static string SavePanelShotPath => ReportPaths.ShotFile("p1e-savepanel-screenshot.png");
+
+        // P9-D3：150% 字号 + 高对比的固定实拍（报告引用，不入库）
+        private static string A11yGameplayShotPath => ReportPaths.ShotFile("p1e-a11y-hud-150.png");
+        private static string A11ySettingsShotPath => ReportPaths.ShotFile("p1e-a11y-settings-150.png");
+        private static string A11yMainMenuShotPath => ReportPaths.ShotFile("p1e-a11y-mainmenu-150.png");
 
         private static void SaveShot(Godot.Image image, string path)
         {

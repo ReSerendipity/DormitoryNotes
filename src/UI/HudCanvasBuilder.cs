@@ -322,21 +322,32 @@ namespace DormitoryNotes.UI
             Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", 0f, 130f, 320f, 50f);
             Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 60f, 320f, 50f);
 
+            // P9-D3：可访问性三键（字号循环 / 高对比 / 动效），并排放在原音量行上方。
+            Button fontScale = PanelFactory.MakeCenteredButton(box, "FontScaleButton",
+                Core.UiAccessibilityRules.FontScaleLabel(UI.HudTheme.FontScale),
+                -215f, -8f, 200f, 42f);
+            Button contrast = PanelFactory.MakeCenteredButton(box, "ContrastButton",
+                Core.UiAccessibilityRules.ContrastLabel(UI.HudTheme.HighContrast),
+                0f, -8f, 200f, 42f);
+            Button motion = PanelFactory.MakeCenteredButton(box, "MotionButton",
+                Core.UiAccessibilityRules.MotionLabel(UI.HudTheme.MotionEnabled),
+                215f, -8f, 200f, 42f);
+
             Label volume = PanelFactory.MakeCenteredLabel(box, "VolumeLabel",
                 Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Volume),
-                18, 0f, -10f, 420f, 28f);
+                18, 0f, -68f, 420f, 28f);
             Label quality = PanelFactory.MakeCenteredLabel(box, "QualityLabel",
                 Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Quality),
-                18, 0f, -60f, 420f, 28f);
+                18, 0f, -108f, 420f, 28f);
 
-            PanelFactory.MakeCenteredLabel(box, "Hint", "音量与画质档待后续版本接入",
-                14, 0f, -120f, 600f, 24f);
+            PanelFactory.MakeCenteredLabel(box, "Hint", "字号/对比/动效立即生效；音量与画质档待后续版本接入",
+                14, 0f, -152f, 680f, 24f);
 
             Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -230f, 200f, 46f);
 
             var settings = new SettingsPanel { Name = "SettingsPanelNode" };
             host.AddChild(settings);
-            settings.Bind(box, close, mute, fullscreen, volume, quality);
+            settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion, volume, quality);
             box.Visible = false;
             return settings;
         }

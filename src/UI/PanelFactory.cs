@@ -56,7 +56,8 @@ namespace DormitoryNotes.UI
             // 过渡由 ApplyColorTint 的 0.1s 补间承担（引擎默认无淡入）
             ApplyColorTint(button, 0.14f);
             button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
-            button.AddThemeFontSizeOverride("font_size", 20);
+            button.AddThemeFontSizeOverride("font_size", HudTheme.ScaledFontSize(20));
+            button.SetMeta("p9_base_font", 20);
 
             parent.AddChild(button);
             return button;
@@ -85,7 +86,8 @@ namespace DormitoryNotes.UI
             // 四态同样取 Button 默认 ColorTint
             ApplyColorTint(button, 0.12f);
             button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
-            button.AddThemeFontSizeOverride("font_size", 20);
+            button.AddThemeFontSizeOverride("font_size", HudTheme.ScaledFontSize(20));
+            button.SetMeta("p9_base_font", 20);
 
             parent.AddChild(button);
             return button;
@@ -283,6 +285,14 @@ namespace DormitoryNotes.UI
 
             target.BgColor = state.LastColor;
             state.LastColor = targetColor;
+
+            // P9-D3 动效关：直接落终值，不排补间（设置面板「动效」键）。
+            if (!HudTheme.MotionEnabled)
+            {
+                target.BgColor = targetColor;
+                return;
+            }
+
             state.Fade = button.CreateTween();
             state.Fade.TweenProperty(target, "bg_color", targetColor, TintFadeDuration);
         }

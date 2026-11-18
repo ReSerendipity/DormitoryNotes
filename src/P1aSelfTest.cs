@@ -64,6 +64,7 @@ public partial class P1aSelfTest : Node
         await TestP1dNpc();
         TestP1eInventory();
         await TestP1eHud();
+        await TestUiAccessibility();
         await TestP1fLighting();
         await TestP1fAreas();
         await TestP1fAudio();
@@ -3035,6 +3036,102 @@ public partial class P1aSelfTest : Node
         game.QueueFree();
         await WaitP1b(0.1f);
         Check(GameManager.Instance == null, "P1e HUD 段清理后 Instance 置空");
+    }
+
+    /// <summary>
+    /// P9-D3 可访问性回归（2026-11-18）：字号档 100/125/150% 与高对比开关
+    /// 必须能运行时刷新已建树的 Label/Button/玻璃底板，并能还原。
+    /// 只测显示层 token，不碰玩法/存档；持久化键名由 xUnit 的
+    /// UiAccessibilityRulesTests 覆盖。
+    /// </summary>
+    private async Task TestUiAccessibility()
+    {
+        HUDManager hud = HudCanvasBuilder.Build(this);
+        var panels = GetNode<CanvasLayer>("PanelsCanvas");
+        SettingsPanel settings = HudCanvasBuilder.BuildSettingsPanel(panels);
+
+        Label time = hud.GetNode<Label>("TopLeft/TimeDisplay");
+        Button mute = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/MuteButton");
+        Panel timeBack = hud.GetNode<Panel>("TopLeft/TimeBack");
+        var style = (StyleBoxFlat)timeBack.GetThemeStylebox("panel");
+        float alphaBefore = style.BgColor.A;
+
+        try
+        {
+            Check(time.GetMeta("p9_base_font").AsInt32() == 30
+                  && time.GetThemeFontSize("font_size") == 30
+                  && mute.GetThemeFontSize("font_size") == 20,
+                "P9-D3 基线：TimeDisplay 30pt / 面板按钮 20pt（源字号已记录）");
+
+            HudTheme.SetFontScale(GetTree().Root, 1.5f);
+            Check(HudTheme.FontScale == 1.5f
+                  && time.GetThemeFontSize("font_size") == 45
+                  && mute.GetThemeFontSize("font_size") == 30,
+                "P9-D3 150%：HUD 文本 30→45pt、按钮 20→30pt 已刷新");
+
+            HudTheme.SetFontScale(GetTree().Root, 1f);
+            Check(time.GetThemeFontSize("font_size") == 30
+                  && mute.GetThemeFontSize("font_size") == 20,
+                "P9-D3 回到 100%：字号按源字号还原（往返无累计）");
+
+            HudTheme.SetHighContrast(GetTree().Root, true);
+            var hiStyle = (StyleBoxFlat)timeBack.GetThemeStylebox("panel");
+            Check(hiStyle.BgColor.A > alphaBefore,
+                $"P9-D3 高对比：玻璃底 α {alphaBefore:F2}→{hiStyle.BgColor.A:F2}");
+
+            HudTheme.SetHighContrast(GetTree().Root, false);
+            var loStyle = (StyleBoxFlat)timeBack.GetThemeStylebox("panel");
+            Check(Mathf.IsEqualApprox(loStyle.BgColor.A, alphaBefore, 0.001f),
+                "P9-D3 关闭高对比：玻璃底 α 还原");
+
+            // 动效关：按钮悬停必须瞬间落终值（有补间时 0.1s 内仍为旧色）
+            var probeHost = new Control { Name = "P9d3MotionProbeHost" };
+            AddChild(probeHost);
+            Button probe = PanelFactory.MakeCenteredButton(probeHost, "P9d3MotionProbe", "探针",
+                0f, 0f, 120f, 40f);
+            try
+            {
+                var hoverStyle = (StyleBoxFlat)probe.GetThemeStylebox("hover");
+                HudTheme.SetMotionEnabled(false);
+                probe.EmitSignal(Control.SignalName.MouseEntered);
+                Check(Mathf.IsEqualApprox(hoverStyle.BgColor.A, PanelFactory.TintHighlighted.A * 0.14f)
+                      && Mathf.IsEqualApprox(hoverStyle.BgColor.R, PanelFactory.TintHighlighted.R),
+                    "P9-D3 动效关：按钮悬停底色立即落终值（无 0.1s 补间）");
+            }
+            finally
+            {
+                HudTheme.SetMotionEnabled(true);
+                probeHost.QueueFree();
+            }
+
+            // 持久化往返（独立测试文件，避免污染玩家真实设置）
+            const string probePath = "user://ui_settings_selftest.cfg";
+            try
+            {
+                UiSettings.Save(1.25f, true, false, probePath);
+                bool loaded = UiSettings.TryLoad(out float savedScale, out bool savedContrast,
+                    out bool savedMotion, probePath);
+                Check(loaded && Mathf.IsEqualApprox(savedScale, 1.25f) && savedContrast
+                      && !savedMotion,
+                    "P9-D3 持久化往返：1.25/高对比/动效关 写入 ConfigFile 后读回一致");
+            }
+            finally
+            {
+                string absolute = ProjectSettings.GlobalizePath(probePath);
+                if (System.IO.File.Exists(absolute))
+                    System.IO.File.Delete(absolute);
+            }
+        }
+        finally
+        {
+            HudTheme.SetFontScale(GetTree().Root, 1f);
+            HudTheme.SetHighContrast(GetTree().Root, false);
+            settings.QueueFree();
+            hud.QueueFree();
+            panels.QueueFree();
+        }
+
+        await WaitP1b(0.15f);
     }
 
     /// <summary>

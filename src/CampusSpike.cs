@@ -82,6 +82,21 @@ public partial class CampusSpike : Node3D
 
     public override void _Ready()
     {
+        // P9-D3（2026-11-18）：GUI 启动时在 HUD 建造前读入字号档/高对比/动效；
+        // headless 自检与审计不读，保持 100%/标准/动效开的可复现基线。
+        // 截图门控（--p1e-shot/--p9-shot）同样跳过，否则玩家本地设置会污染对照图。
+        bool screenshotRun = false;
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1e-shot" || arg == "--p9-shot")
+            {
+                screenshotRun = true;
+                break;
+            }
+        }
+        if (DisplayServer.GetName() != "headless" && !screenshotRun)
+            UI.HudTheme.LoadPersistedAccessibility();
+
         // P2 场景接线批：内容库先行物化（命名 NPC 与后续系统接线都从它取资产；
         // 坏定义不静默——逐条吵出；幂等观测量在 P1aSelfTest 的 P2Content 段对账）
         var contentErrors = new List<string>();

@@ -1,4 +1,5 @@
 using Godot;
+using DormitoryNotes.Core;
 
 namespace DormitoryNotes.UI
 {
@@ -48,6 +49,104 @@ namespace DormitoryNotes.UI
         /// <summary>源仓默认白字（建造段 AddText 的字色）。</summary>
         public static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
 
+        // ── P9-D3 可访问性（2026-11-18）：字号档 + 高对比 ──
+        /// <summary>当前字号比例（1.0 / 1.25 / 1.5），由 UiSettings 读档或设置面板写入。</summary>
+        public static float FontScale { get; private set; } = 1f;
+
+        /// <summary>高对比：提高所有玻璃/窗口底板的 α 与边线亮度（正文色不变）。</summary>
+        public static bool HighContrast { get; private set; }
+
+        /// <summary>动效开关：false 时通知条/任务面板/按钮补间直接落终值，不做淡入淡出。</summary>
+        public static bool MotionEnabled { get; private set; } = true;
+
+        /// <summary>GUI 启动时在 HUD 建造前调用一次；headless 不调用，保持默认 100%。</summary>
+        public static void LoadPersistedAccessibility()
+        {
+            if (UiSettings.TryLoad(out float scale, out bool highContrast, out bool motion))
+            {
+                FontScale = UiAccessibilityRules.SanitizeScale(scale);
+                HighContrast = highContrast;
+                MotionEnabled = motion;
+            }
+        }
+
+        /// <summary>运行时动效开关：只改全局值，三个 Tween 调用点各自读取并短路。</summary>
+        public static void SetMotionEnabled(bool enabled)
+        {
+            MotionEnabled = enabled;
+        }
+
+        /// <summary>源字号 → 应用当前档位的实际像素。所有 HudTheme 文本共用。</summary>
+        public static int ScaledFontSize(int basePixels)
+        {
+            return Mathf.Max(8, Mathf.RoundToInt(basePixels * FontScale));
+        }
+
+        /// <summary>运行时切档：先改全局值，再刷新已建树的 Label/RichTextLabel/Button。</summary>
+        public static void SetFontScale(Node? root, float scale)
+        {
+            FontScale = UiAccessibilityRules.SanitizeScale(scale);
+            if (root != null)
+                ApplyFontScaleRecursive(root);
+        }
+
+        /// <summary>运行时切对比档：改全局值并刷新已建树面板的圆角底与边线。</summary>
+        public static void SetHighContrast(Node? root, bool highContrast)
+        {
+            HighContrast = highContrast;
+            if (root != null)
+                ApplyContrastRecursive(root);
+        }
+
+        private static void ApplyFontScaleRecursive(Node node)
+        {
+            switch (node)
+            {
+                case Label label when label.HasMeta("p9_base_font"):
+                    label.AddThemeFontSizeOverride("font_size",
+                        ScaledFontSize(label.GetMeta("p9_base_font").AsInt32()));
+                    break;
+                case RichTextLabel rich when rich.HasMeta("p9_base_font"):
+                    rich.AddThemeFontSizeOverride("normal_font_size",
+                        ScaledFontSize(rich.GetMeta("p9_base_font").AsInt32()));
+                    break;
+                case Button button when button.HasMeta("p9_base_font"):
+                    button.AddThemeFontSizeOverride("font_size",
+                        ScaledFontSize(button.GetMeta("p9_base_font").AsInt32()));
+                    break;
+            }
+
+            foreach (Node child in node.GetChildren())
+                ApplyFontScaleRecursive(child);
+        }
+
+        private static void ApplyContrastRecursive(Node node)
+        {
+            if (node is Panel panel && panel.HasMeta("p9_bg_alpha")
+                && panel.GetThemeStylebox("panel") is StyleBoxFlat style)
+            {
+                float bgAlpha = panel.GetMeta("p9_bg_alpha").AsSingle();
+                float borderAlpha = panel.GetMeta("p9_border_alpha").AsSingle();
+                style.BgColor = new Color(style.BgColor.R, style.BgColor.G, style.BgColor.B,
+                    ContrastPanelAlpha(bgAlpha));
+                style.BorderColor = new Color(style.BorderColor.R, style.BorderColor.G,
+                    style.BorderColor.B, ContrastBorderAlpha(borderAlpha));
+            }
+
+            foreach (Node child in node.GetChildren())
+                ApplyContrastRecursive(child);
+        }
+
+        private static float ContrastPanelAlpha(float baseAlpha)
+        {
+            return HighContrast ? Mathf.Min(1f, baseAlpha + 0.30f) : baseAlpha;
+        }
+
+        private static float ContrastBorderAlpha(float baseAlpha)
+        {
+            return HighContrast ? Mathf.Min(1f, baseAlpha + 0.40f) : baseAlpha;
+        }
+
         // ── P9-D1 主题 token（2026-11-18）：暗玻璃底板 + 冷灰边 + 暖橙强调 ──
         public static readonly Color PanelBg = new(0.045f, 0.065f, 0.085f);
         public static readonly Color PanelBorder = new(0.62f, 0.70f, 0.78f);
@@ -60,10 +159,12 @@ namespace DormitoryNotes.UI
         public static Panel MakeGlassPanel(string name, Vector2 size, int radius,
             float alpha = 0.55f, bool border = true)
         {
+            float borderAlpha = 0.22f;
             var style = new StyleBoxFlat
             {
-                BgColor = new Color(PanelBg.R, PanelBg.G, PanelBg.B, alpha),
-                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B, 0.22f),
+                BgColor = new Color(PanelBg.R, PanelBg.G, PanelBg.B, ContrastPanelAlpha(alpha)),
+                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B,
+                    ContrastBorderAlpha(borderAlpha)),
                 BorderWidthLeft = border ? 1 : 0,
                 BorderWidthTop = border ? 1 : 0,
                 BorderWidthRight = border ? 1 : 0,
@@ -79,6 +180,8 @@ namespace DormitoryNotes.UI
                 Size = size,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
+            panel.SetMeta("p9_bg_alpha", alpha);
+            panel.SetMeta("p9_border_alpha", borderAlpha);
             panel.AddThemeStyleboxOverride("panel", style);
             return panel;
         }
@@ -88,14 +191,16 @@ namespace DormitoryNotes.UI
         /// 与 <see cref="MakeGlassPanel"/> 的区别只在底色（HUD 底衬固定 PanelBg；
         /// 面板窗口按各面板原底色/不透明度落地）。MouseFilter 与窗口 Box 一致交给宿主，
         /// 这里固定 Ignore，避免改变既有按钮命中。
+        /// P9-D3：高对比档在此把底 α 提高 0.30、边线提高 0.40（封顶 1.0）。
         /// </summary>
         public static Panel MakeRoundedPanel(string name, Vector2 size, int radius, Color bg,
             bool border = true, float borderAlpha = 0.30f)
         {
             var style = new StyleBoxFlat
             {
-                BgColor = bg,
-                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B, borderAlpha),
+                BgColor = new Color(bg.R, bg.G, bg.B, ContrastPanelAlpha(bg.A)),
+                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B,
+                    ContrastBorderAlpha(borderAlpha)),
                 BorderWidthLeft = border ? 1 : 0,
                 BorderWidthTop = border ? 1 : 0,
                 BorderWidthRight = border ? 1 : 0,
@@ -111,6 +216,8 @@ namespace DormitoryNotes.UI
                 Size = size,
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
+            panel.SetMeta("p9_bg_alpha", bg.A);
+            panel.SetMeta("p9_border_alpha", borderAlpha);
             panel.AddThemeStyleboxOverride("panel", style);
             return panel;
         }
@@ -201,7 +308,8 @@ namespace DormitoryNotes.UI
                 HorizontalAlignment = alignment,
             };
             label.AddThemeFontOverride("font", CreateUiFont());
-            label.AddThemeFontSizeOverride("font_size", fontSize);
+            label.AddThemeFontSizeOverride("font_size", ScaledFontSize(fontSize));
+            label.SetMeta("p9_base_font", fontSize);
             label.AddThemeColorOverride("font_color", TextColor);
             // P9-D1：1px 投影，亮天空/暗墙面两种背景下都不糊。
             label.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.72f));
@@ -224,7 +332,8 @@ namespace DormitoryNotes.UI
                 // RichTextLabel 不吃 font_size 主题覆盖的行高约束，尺寸由布局给定
             };
             label.AddThemeFontOverride("normal_font", CreateUiFont());
-            label.AddThemeFontSizeOverride("normal_font_size", fontSize);
+            label.AddThemeFontSizeOverride("normal_font_size", ScaledFontSize(fontSize));
+            label.SetMeta("p9_base_font", fontSize);
             label.AddThemeColorOverride("default_color", TextColor);
             return label;
         }

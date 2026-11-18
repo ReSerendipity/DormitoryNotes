@@ -183,7 +183,7 @@ namespace DormitoryNotes.UI
         private async System.Threading.Tasks.Task FadeTo(float target, float duration)
         {
             Control root = _fadeRoot ?? this;
-            if (duration <= 0f)
+            if (duration <= 0f || !HudTheme.MotionEnabled)
             {
                 root.Modulate = new Color(1, 1, 1, target);
                 return;
