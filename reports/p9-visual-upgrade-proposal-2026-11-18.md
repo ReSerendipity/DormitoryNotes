@@ -34,6 +34,22 @@
 > 与提案原建议的差异：P9-7 由「默认中档」改为「默认高档」；P9-9 由「暂缓」改为
 > 「与 A 并行」。其余按建议通过。
 
+### 0.0.1 落地进度（2026-11-18）
+
+| 批次 | 状态 | 收口 |
+|---|---|---|
+| P9-A1/A2/A3 天空/tonemap/阴影/SSAO/雾/画质/固定机位 | 完成 | [首收口](p9-a1a2-closeout-2026-11-18.md) |
+| P9-B1 外墙/路面天气化 | 完成 | [B1](p9-b1-materials-closeout-2026-11-18.md) |
+| P9-C1 开窗 47 樘 | 完成 | [C1](p9-c1-facade-windows-closeout-2026-11-18.md) |
+| P9-C2 校园树 10 棵 | 完成 | [C2](p9-c2-campus-trees-closeout-2026-11-18.md) |
+| P9-C3 空调/消防栓/长椅 | 完成 | [C3](p9-c3-facade-equipment-closeout-2026-11-18.md) |
+| P9-D1 HUD 主题/准星 | 完成 | [D1](p9-d1-hud-theme-closeout-2026-11-18.md) |
+| P9-B2/B3、D2/D3、E | 未做 | [进度总览](p9-progress-2026-11-18.md) |
+
+当前基线：`SPIKE_PASS built=1864`、`P1A_PASS checks=1065`、
+`SCENE_AUDIT_PASS checks=198 na=1 failures=0 groups=48/48`、xUnit 538/538、
+默认高档起测 47.2 fps（<45 自动降中档）。
+
 ### 0.1 三个根因
 
 1. **渲染管线只用了 Godot 能力的一小部分**
