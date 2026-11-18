@@ -1085,6 +1085,11 @@ namespace DormitoryNotes.Audit
             Check(CountCollidersUnderPrefixes(_spike, "Vis_Win") == 0, "AUD-708",
                 "P9 立面开窗零碰撞（纯视觉件）");
 
+            // P9-C2（2026-11-18）：主路/湖岸补 10 棵程序化树（树干碰撞保留，
+            // 只钉数量与命名，不重开既有 Tree_Legacy_Bark004 口径）。
+            Check(CountByPrefix(_spike, "Vis_Tree_") == 10, "AUD-710",
+                $"P9 校园树 10 棵（实={CountByPrefix(_spike, "Vis_Tree_")}）");
+
             // 屋顶体量可见性（源仓 CampusBuilder.cs:480-482 + 1387-1397）：
             // 屋面板必须是薄板（≤0.7），且女儿墙压顶顶面高于屋脊（整圈露在屋顶之上）。
             var roofs = new Dictionary<string, string>
