@@ -198,11 +198,9 @@ namespace DormitoryNotes.UI
             noticeRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(noticeRoot);
 
-            var noticeBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.62f));
-            noticeBack.Position = Vector2.Zero;
-            noticeBack.Size = new Vector2(620f, 40f);
-            // ColorRect 默认 MouseFilter=STOP，会吞掉条带区域的点击（全工程遮罩普查同类项）
-            noticeBack.MouseFilter = Control.MouseFilterEnum.Ignore;
+            // P9-D2：提示条从直角黑条改为胶囊（620×40，半径 20），黑 62% 不变。
+            Panel noticeBack = HudTheme.MakeRoundedPanel("Background", new Vector2(620f, 40f), 20,
+                new Color(0f, 0f, 0f, 0.62f));
             noticeRoot.AddChild(noticeBack);
 
             Label noticeText = HudTheme.MakeLabel("NoticeText", 16, HorizontalAlignment.Center);
@@ -252,9 +250,9 @@ namespace DormitoryNotes.UI
             box.MouseFilter = Control.MouseFilterEnum.Stop;
             host.AddChild(box);
 
-            var bg = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.78f));
-            bg.Position = Vector2.Zero;
-            bg.Size = new Vector2(1120f, 270f);
+            // P9-D2：对话框从直角黑矩形改为圆角面板（1120×270，半径 14，黑 78% 不变）。
+            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, 270f), 14,
+                new Color(0f, 0f, 0f, 0.78f));
             box.AddChild(bg);
 
             Label speaker = HudTheme.MakeLabel("Speaker", 18, HorizontalAlignment.Left);
@@ -316,7 +314,8 @@ namespace DormitoryNotes.UI
             // 缺陷 5：设置/存读档是叠在暂停层上的模态面板，源仓 96% 底板会让下层的
             // 「暂停」大字透出成重影（试玩 60/61/64、36/93）。模态底板改为不透明以遮住下层；
             // z 序仍由 EnsureSourcePanelOrder 归位（Pause 在下、模态在上），不另建层级。
-            Control box = MakeBox(host, "Box", 760f, 620f, new Color(0.04f, 0.04f, 0.05f, 1f));
+            Control box = MakeWindowBox(host, "Box", 760f, 620f,
+                new Color(0.04f, 0.04f, 0.05f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "设置", 40, 0f, 240f, 600f, 60f);
 
@@ -351,7 +350,8 @@ namespace DormitoryNotes.UI
             panels.AddChild(host);
 
             // 缺陷 5：同 SettingsPanel——模态底板不透明，遮住下层暂停菜单文字。
-            Control box = MakeBox(host, "Box", 1200f, 760f, new Color(0.04f, 0.04f, 0.05f, 1f));
+            Control box = MakeWindowBox(host, "Box", 1200f, 760f,
+                new Color(0.04f, 0.04f, 0.05f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "存读档", 40, 0f, 300f, 600f, 60f);
 
@@ -437,7 +437,8 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
 
-            Control box = MakeBox(host, "Box", 880f, 580f, new Color(0.04f, 0.04f, 0.05f, 0.92f));
+            Control box = MakeWindowBox(host, "Box", 880f, 580f,
+                new Color(0.04f, 0.04f, 0.05f, 0.92f), 14, legacyBackground: false);
 
             Label title = HudTheme.MakeLabel("Title", 22, HorizontalAlignment.Left);
             HudTheme.PlaceTopLeft(title, 24f, 16f, 200f, 30f);
@@ -696,6 +697,35 @@ namespace DormitoryNotes.UI
             bgRect.Position = Vector2.Zero;
             bgRect.Size = new Vector2(width, height);
             box.AddChild(bgRect);
+            return box;
+        }
+
+        /// <summary>
+        /// P9-D2 窗口盒：中心锚定 + 圆角面板（Window）。Settings/Save 保留 P1e 断言用的
+        /// `Box/Background` ColorRect（alpha==1 口径不变），以 radius 内缩成内填矩形；
+        /// 四角由 Window 面板的圆角形状露出下层，形成真正的圆角窗口。
+        /// Inventory 等无该断言的窗口传 legacyBackground:false，避免 0.92 底色叠两次变深。
+        /// </summary>
+        private static Control MakeWindowBox(Control parent, string name, float width, float height,
+            Color bg, int radius, bool legacyBackground = true)
+        {
+            var box = new Control { Name = name };
+            box.AnchorLeft = 0.5f; box.AnchorTop = 0.5f;
+            box.AnchorRight = 0.5f; box.AnchorBottom = 0.5f;
+            box.OffsetLeft = -width / 2f; box.OffsetRight = width / 2f;
+            box.OffsetTop = -height / 2f; box.OffsetBottom = height / 2f;
+            parent.AddChild(box);
+
+            box.AddChild(HudTheme.MakeRoundedPanel("Window", new Vector2(width, height), radius, bg));
+
+            if (legacyBackground)
+            {
+                var bgRect = HudTheme.MakeColorRect("Background", bg);
+                bgRect.Position = new Vector2(radius, radius);
+                bgRect.Size = new Vector2(width - radius * 2f, height - radius * 2f);
+                box.AddChild(bgRect);
+            }
+
             return box;
         }
     }
