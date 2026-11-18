@@ -97,6 +97,11 @@ public partial class CampusSpike : Node3D
         BuildCampus();
         SpawnPlayer();
 
+        // P9-7：正常 GUI 启动时测 3s 平均帧率，<45 fps 自动降中档。
+        // 带 `--` 用户参数的 dev 门控（审计/自检/截图）不跑，保持基线可复现。
+        if (DisplayServer.GetName() != "headless" && OS.GetCmdlineUserArgs().Length == 0)
+            AddChild(new World.VisualQualityAutoTuner { Name = "VisualQualityAutoTuner" });
+
         if (DisplayServer.GetName() == "headless")
         {
             if (Audit.SceneWiringAudit.IsRequested())
@@ -3380,10 +3385,11 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
-    /// P9-C1 立面开窗（零资产）：三栋楼正面按层/开间补窗洞——深色玻璃 + 金属框 +
-    /// 中梃 + 窗台。纯视觉件、不挂碰撞；窗位刻意对齐既有 WGlow 发光片
-    /// （教学 x=-19/-9、宿舍 x=11/21），夜间仍是"亮窗"而不是贴片悬空。
-    /// 命名 Vis_Win* 前缀；BuiltCount 不把装饰件计入语义建筑单元。
+    /// P9-C1 立面开窗（零资产）：三栋楼正面 + 东西山墙按层/开间补窗洞——深色玻璃 +
+    /// 金属框 + 中梃 + 窗台。纯视觉件、不挂碰撞；正面窗位刻意对齐既有 WGlow
+    /// 发光片（教学 x=-19/-9、宿舍 x=11/21），夜间仍是"亮窗"而不是贴片悬空。
+    /// 全部窗件按材质合到 3 个 MultiMesh（glass/frame/sill），避免 47 樘 × 7 件
+    /// 拆成 329 个 draw call；命名 Vis_Win* 前缀，BuiltCount 不计装饰件。
     /// </summary>
     private void BuildFacadeWindows(Node3D parent)
     {
@@ -3397,44 +3403,100 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D sill = GeometryKit.Solid("Vis_WindowSill",
             new Color(0.64f, 0.62f, 0.58f));
 
-        void Window(string tag, float x, float y, float zFront, float w, float h)
+        var glassParts = new List<(Vector3 Pos, Basis Basis)>();
+        var frameParts = new List<(Vector3 Pos, Basis Basis)>();
+        var sillParts = new List<(Vector3 Pos, Basis Basis)>();
+
+        static void AddPart(List<(Vector3 Pos, Basis Basis)> into, Vector3 center,
+            float yaw, Vector3 offset, Vector3 size)
         {
-            float z = zFront + 0.010f;
-            group.AddChild(GeometryKit.Box($"Vis_WinGlass_{tag}",
-                new Vector3(w - 0.10f, h - 0.10f, 0.018f), new Vector3(x, y, z), glass));
-            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_T",
-                new Vector3(w, 0.08f, 0.04f), new Vector3(x, y + h / 2f, z), frame));
-            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_B",
-                new Vector3(w, 0.08f, 0.04f), new Vector3(x, y - h / 2f, z), frame));
-            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_L",
-                new Vector3(0.08f, h, 0.04f), new Vector3(x - w / 2f, y, z), frame));
-            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_R",
-                new Vector3(0.08f, h, 0.04f), new Vector3(x + w / 2f, y, z), frame));
-            group.AddChild(GeometryKit.Box($"Vis_WinFrame_{tag}_M",
-                new Vector3(0.05f, h - 0.08f, 0.035f), new Vector3(x, y, z), frame));
-            group.AddChild(GeometryKit.Box($"Vis_WinSill_{tag}",
-                new Vector3(w + 0.20f, 0.06f, 0.16f),
-                new Vector3(x, y - h / 2f - 0.06f, zFront + 0.06f), sill));
+            Basis rot = Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(yaw), 0f));
+            // 局部尺寸 → 旋转：basis 列 = 旋转后的三个轴 × 对应尺寸。
+            var basis = new Basis(rot.X * size.X, rot.Y * size.Y, rot.Z * size.Z);
+            into.Add((center + rot * offset, basis));
         }
 
-        // 教学楼（24×9×12，正面 z=-54）：4 开间 × 2 层，避开 x=-14 门洞。
+        void Window(Vector3 center, float yaw, float w, float h)
+        {
+            AddPart(glassParts, center, yaw, new Vector3(0, 0, 0.010f),
+                new Vector3(w - 0.10f, h - 0.10f, 0.018f));
+            AddPart(frameParts, center, yaw, new Vector3(0, h / 2f, 0.010f),
+                new Vector3(w, 0.08f, 0.04f));
+            AddPart(frameParts, center, yaw, new Vector3(0, -h / 2f, 0.010f),
+                new Vector3(w, 0.08f, 0.04f));
+            AddPart(frameParts, center, yaw, new Vector3(-w / 2f, 0, 0.010f),
+                new Vector3(0.08f, h, 0.04f));
+            AddPart(frameParts, center, yaw, new Vector3(w / 2f, 0, 0.010f),
+                new Vector3(0.08f, h, 0.04f));
+            AddPart(frameParts, center, yaw, new Vector3(0, 0, 0.010f),
+                new Vector3(0.05f, h - 0.08f, 0.035f));
+            AddPart(sillParts, center, yaw, new Vector3(0, -h / 2f - 0.06f, 0.06f),
+                new Vector3(w + 0.20f, 0.06f, 0.16f));
+        }
+
+        // 教学楼（24×9×12）：南面 4 开间 × 2 层（避开 x=-14 门洞）+ 东西山墙各 3 × 2。
         foreach (float x in new[] { -22f, -19f, -9f, -6f })
         {
-            Window($"T_0_{(int)(x + 30)}", x, 2.4f, -54f, 1.6f, 1.5f);
-            Window($"T_1_{(int)(x + 30)}", x, 5.5f, -54f, 1.6f, 1.5f);
+            Window(new Vector3(x, 2.4f, -54.01f), 0f, 1.6f, 1.5f);
+            Window(new Vector3(x, 5.5f, -54.01f), 0f, 1.6f, 1.5f);
+        }
+        foreach (float z in new[] { -63f, -60f, -57f })
+        {
+            Window(new Vector3(-1.99f, 2.4f, z), 90f, 1.6f, 1.5f);
+            Window(new Vector3(-1.99f, 5.5f, z), 90f, 1.6f, 1.5f);
+            Window(new Vector3(-26.01f, 2.4f, z), -90f, 1.6f, 1.5f);
+            Window(new Vector3(-26.01f, 5.5f, z), -90f, 1.6f, 1.5f);
         }
 
-        // 食堂（14×5×10，正面 z=-40）：3 开间 × 1 层。
+        // 食堂（14×5×10）：南面 3 开间 × 1 层 + 东西山墙各 2。
         foreach (float x in new[] { 13f, 18f, 23f })
-            Window($"C_0_{(int)x}", x, 2.7f, -40f, 1.8f, 1.3f);
+            Window(new Vector3(x, 2.7f, -40.01f), 0f, 1.8f, 1.3f);
+        foreach (float z in new[] { -46f, -42f })
+        {
+            Window(new Vector3(25.01f, 2.7f, z), 90f, 1.8f, 1.3f);
+            Window(new Vector3(10.99f, 2.7f, z), -90f, 1.8f, 1.3f);
+        }
 
-        // 宿舍楼（20×12×12，正面 z=-79）：4 开间 × 2 层，避开 x=8 门洞；
+        // 宿舍楼（20×12×12）：南面 4 开间 × 2 层（避开 x=8 门洞）+ 东西山墙各 3 × 2；
         // 顶层两扇与既有 WGlowD_0/1（x=11/21）对齐。
         foreach (float x in new[] { 11f, 15f, 19f, 23f })
         {
-            Window($"D_0_{(int)x}", x, 2.3f, -79f, 1.6f, 1.4f);
-            Window($"D_1_{(int)x}", x, 6.4f, -79f, 1.6f, 1.4f);
+            Window(new Vector3(x, 2.3f, -79.01f), 0f, 1.6f, 1.4f);
+            Window(new Vector3(x, 6.4f, -79.01f), 0f, 1.6f, 1.4f);
         }
+        foreach (float z in new[] { -88f, -85f, -82f })
+        {
+            Window(new Vector3(26.01f, 2.3f, z), 90f, 1.6f, 1.4f);
+            Window(new Vector3(26.01f, 6.4f, z), 90f, 1.6f, 1.4f);
+            Window(new Vector3(5.99f, 2.3f, z), -90f, 1.6f, 1.4f);
+            Window(new Vector3(5.99f, 6.4f, z), -90f, 1.6f, 1.4f);
+        }
+
+        AddWindowBatch(group, "Vis_WinGlassBatch", glassParts, glass);
+        AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
+        AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill);
+    }
+
+    private static void AddWindowBatch(Node3D parent, string name,
+        List<(Vector3 Pos, Basis Basis)> parts, Material mat)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new BoxMesh { Size = Vector3.One },
+            InstanceCount = parts.Count,
+            // 校园包络；不做逐实例 AABB，避免进场/转身时整批被裁掉。
+            CustomAabb = new Aabb(new Vector3(-60f, 0f, -135f), new Vector3(120f, 16f, 170f)),
+        };
+        for (int i = 0; i < parts.Count; i++)
+            mm.SetInstanceTransform(i, new Transform3D(parts[i].Basis, parts[i].Pos));
+
+        parent.AddChild(new MultiMeshInstance3D
+        {
+            Name = name,
+            Multimesh = mm,
+            MaterialOverride = mat,
+        });
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)
