@@ -1045,6 +1045,82 @@ namespace DormitoryNotes.Audit
             Check(grassOk && roadOk, "AUD-715",
                 $"P9 草地/主路世界空间 shader 挂载 + 运行时噪声图绑定" +
                 $"（草地：{(grassOk ? "OK" : grassWhy)}；主路：{(roadOk ? "OK" : roadWhy)}）");
+
+            // P9-B3（2026-11-19）：金属磨损 shader（路灯杆/灯臂 + 长椅铁架）
+            // 与南门斑马线/停止线。全部只判运行期真值，不认"建了材质不用"。
+            ShaderMaterial? lampMetal = (FindNodeByName(_spike, "Lamp_00_Post") as MeshInstance3D)
+                ?.MaterialOverride as ShaderMaterial;
+            Node3D? bench0 = FindNodeByName(_spike, "Bench_0") as Node3D;
+            ShaderMaterial? benchMetal = bench0?.GetNodeOrNull<MeshInstance3D>("LegL")
+                ?.MaterialOverride as ShaderMaterial;
+
+            int posts = 0;
+            int arms = 0;
+            for (int i = 0; i < 21; i++)
+            {
+                if ((FindNodeByName(_spike, $"Lamp_{i:00}_Post") as MeshInstance3D)
+                        ?.MaterialOverride == lampMetal)
+                    posts++;
+                if ((FindNodeByName(_spike, $"Lamp_{i:00}_Arm") as MeshInstance3D)
+                        ?.MaterialOverride == lampMetal)
+                    arms++;
+            }
+
+            int benchMetalParts = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                Node3D? bench = FindNodeByName(_spike, $"Bench_{i}") as Node3D;
+                if (bench == null)
+                    continue;
+                foreach (string part in new[] { "LegL", "LegR", "BenchArm_L", "BenchArm_R" })
+                {
+                    if (bench.GetNodeOrNull<MeshInstance3D>(part)?.MaterialOverride == benchMetal)
+                        benchMetalParts++;
+                }
+            }
+
+            static bool ShaderObjectParam(ShaderMaterial? mat, string param, GodotObject expected)
+            {
+                if (mat == null)
+                    return false;
+                Variant value = mat.GetShaderParameter(param);
+                return value.VariantType == Variant.Type.Object
+                       && value.AsGodotObject() == expected;
+            }
+
+            bool lampMetalOk = lampMetal != null && GeometryKit.IsSharedMaterial(lampMetal)
+                && ShaderObjectParam(lampMetal, "albedo_tex", SurfaceTextures.Get(SurfaceTextures.IronPaint))
+                && ShaderObjectParam(lampMetal, "wear_noise", GroundNoiseTexture.Get());
+            bool benchMetalOk = benchMetal != null && GeometryKit.IsSharedMaterial(benchMetal)
+                && ShaderObjectParam(benchMetal, "wear_noise", GroundNoiseTexture.Get());
+            Check(lampMetalOk && benchMetalOk && posts == 21 && arms == 21
+                  && benchMetalParts == 24,
+                "AUD-716",
+                $"P9 金属磨损：路灯杆/灯臂 {posts}/21 + {arms}/21 与长椅铁架 " +
+                $"{benchMetalParts}/24 均为共享 shader（IronPaint/噪声绑定" +
+                $"{(lampMetalOk && benchMetalOk ? " OK" : " 不符")}）");
+
+            MeshInstance3D? cross0 = FindNodeByName(_spike, "Vis_Crosswalk_00") as MeshInstance3D;
+            MeshInstance3D? stopLine = FindNodeByName(_spike, "Vis_StopLine") as MeshInstance3D;
+            bool markingGeom = cross0?.Mesh is BoxMesh crossMesh
+                               && Mathf.Abs(crossMesh.Size.X - 0.45f) < 0.001f
+                               && Mathf.Abs(crossMesh.Size.Z - 0.70f) < 0.001f
+                               && stopLine?.Mesh is BoxMesh stopMesh
+                               && Mathf.Abs(stopMesh.Size.X - 5.2f) < 0.001f;
+            bool markingPlacement = cross0 != null
+                                    && cross0.Position.Y > 0.064f
+                                    && Mathf.Abs(cross0.Position.Z + 6f) < 0.01f
+                                    && stopLine != null
+                                    && Mathf.Abs(stopLine.Position.Z + 4.55f) < 0.01f;
+            bool markingShared = cross0?.MaterialOverride != null
+                                 && GeometryKit.IsSharedMaterial(cross0.MaterialOverride)
+                                 && cross0.MaterialOverride == stopLine?.MaterialOverride;
+            Check(CountByPrefix(_spike, "Vis_Crosswalk_") == 6
+                  && markingGeom && markingPlacement && markingShared
+                  && CountCollidersUnderPrefixes(_spike, "Vis_Crosswalk") == 0
+                  && CountCollidersUnderPrefixes(_spike, "Vis_StopLine") == 0,
+                "AUD-717",
+                $"P9 路面标线：斑马线 6 道 + 停止线 1 条（贴路顶、共享白漆、零碰撞）");
         }
 
         /// <summary>P9-B2：指定地面网格必须是共享 ShaderMaterial，且贴图/噪声 uniform 真指向。</summary>

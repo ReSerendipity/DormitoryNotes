@@ -109,6 +109,7 @@ public static class GeometryKit
 
     public const string GroundGrassShaderPath = "res://src/Shaders/GroundGrass.gdshader";
     public const string GroundAsphaltShaderPath = "res://src/Shaders/GroundAsphalt.gdshader";
+    public const string MetalWearShaderPath = "res://src/Shaders/MetalWear.gdshader";
 
     /// <summary>
     /// P9-B2：着色器材质采样了哪张程序化/CC0 贴图。审计据此在
@@ -213,6 +214,44 @@ public static class GeometryKit
             TextureParam = param,
             Texture = texture,
         };
+    }
+
+    /// <summary>
+    /// P9-B3 金属磨损材质：可选采样程序化 IronPaint（路灯），或纯色底（长椅铁架）。
+    /// 世界空间噪声驱动底部锈渍/雨痕；共享缓存，AUD-541 口径不变。
+    /// </summary>
+    public static Material MetalWear(string name, Color baseColor, bool sampleIronPaint,
+        float wearStrength, float roughness, float metallic)
+    {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+            return cached;
+
+        Shader? shader = GD.Load<Shader>(MetalWearShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[P9] metal shader not found: {MetalWearShaderPath}; fallback to Solid/Textured");
+            return sampleIronPaint
+                ? Textured(name, SurfaceTextures.IronPaint, new Vector3(1f, 3f, 1f), baseColor)
+                : Solid(name, baseColor);
+        }
+
+        var mat = new ShaderMaterial { Shader = shader };
+        mat.SetShaderParameter("base_color", baseColor);
+        mat.SetShaderParameter("detail_scale", 3f);
+        mat.SetShaderParameter("wear_strength", wearStrength);
+        mat.SetShaderParameter("rust_height", 0.75f);
+        mat.SetShaderParameter("roughness_base", roughness);
+        mat.SetShaderParameter("metallic_base", metallic);
+        mat.SetShaderParameter("wear_noise", GroundNoiseTexture.Get());
+        if (sampleIronPaint)
+        {
+            Texture2D texture = SurfaceTextures.Get(SurfaceTextures.IronPaint);
+            mat.SetShaderParameter("albedo_tex", texture);
+            BindShaderTexture(name, "albedo_tex", texture);
+        }
+
+        ShaderCache[name] = mat;
+        return mat;
     }
 
     /// <summary>

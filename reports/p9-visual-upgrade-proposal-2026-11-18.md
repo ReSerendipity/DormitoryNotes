@@ -47,15 +47,17 @@
 | P9-D2 窗口面板圆角化 | 完成 | [D2](p9-d2-window-panels-closeout-2026-11-18.md) |
 | P9-D3 字号/高对比/动效 | 完成 | [D3](p9-d3-accessibility-closeout-2026-11-18.md) |
 | P9-B2 草地/主路世界空间 shader | 完成 | [B2](p9-b2-ground-road-closeout-2026-11-19.md) |
-| P9-B3、E | 未做 | [进度总览](p9-progress-2026-11-18.md) |
+| P9-B3 金属磨损 + 路面标线 | 完成 | [B3](p9-b3-metal-road-markings-closeout-2026-11-19.md) |
+| P9-E | 未做 | [进度总览](p9-progress-2026-11-18.md) |
 
 > 执行口径说明：P9-B2 按「草地/主路世界空间 shader」落地；原提案 7.2 的窗玻璃与
-> 墙面污渍已分别由 C1 / B1 覆盖，7.3 的金属/灯具/贴花留作 B3。
+> 墙面污渍已分别由 C1 / B1 覆盖，7.3 的金属/灯具/贴花由 B3 覆盖
+> （路灯/长椅金属 + 斑马线/停止线；路牌/横幅留后续）。
 
 当前基线：`SPIKE_PASS built=1864`、`P1A_PASS checks=1073`（磁盘有自动档分支）、
-`SCENE_AUDIT_PASS checks=201 na=1 failures=0 groups=48/48`、xUnit 570/570。
-B2 同场景 A/B 40.0→40.7 fps；出生点高档均值 39.3/40.2（<45），正常启动按 P9-7
-自动降中档——47.2 为 C2/C3 前旧读数，已标注过期。
+`SCENE_AUDIT_PASS checks=203 na=1 failures=0 groups=48/48`、xUnit 570/570。
+B2 同场景 A/B 40.0→40.7 fps，B3 同机位 39.9（抖动内）；出生点高档均值
+39.3/40.2（<45），正常启动按 P9-7 自动降中档——47.2 为 C2/C3 前旧读数，已标注过期。
 
 ### 0.1 三个根因
 
