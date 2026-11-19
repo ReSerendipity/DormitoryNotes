@@ -92,6 +92,7 @@ namespace DormitoryNotes.Audit
             AuditStaticBatching();
             AuditAssetImport();
             AuditCc0Nature();
+            AuditCc0NatureDetail();
             AuditUtilityPoles();
             AuditBakedChineseFont();
             AuditPostFx();
@@ -2045,9 +2046,10 @@ namespace DormitoryNotes.Audit
 
         /// <summary>
         /// P9-E（2026-11-19）：Quaternius Stylized Nature（CC0）只读复制批。
-        /// AUD-718 磁盘硬边界：4 FBX + 5 PNG + 许可共 10 个文件逐份 SHA256；
-        /// AUD-719 运行期：7 个实例（树 5 / 灌木 2）、每面材质为 SolidCache 共享实例、
-        /// 叶片 AlphaScissor、底部贴地 ±5cm、树干碰撞 5 / 灌木 0。
+        /// AUD-718 磁盘硬边界：5 FBX + 12 PNG + 许可共 18 个文件逐份 SHA256；
+        /// AUD-719 运行期：7 个主体实例（树 5 / 灌木 2）、每面材质为 SolidCache
+        /// 共享实例、叶片 AlphaScissor、底部贴地 ±5cm、树干碰撞 5 / 灌木 0。
+        /// AUD-721/722 追加批：Pine ×3、碎石/花卉/草丛（程序化网格 + CC0 贴图）。
         /// </summary>
         private void AuditCc0Nature()
         {
@@ -2061,6 +2063,8 @@ namespace DormitoryNotes.Audit
                     "239EA458A4274B5FF8803E20F2BFC52819A32B578D64EEAE9FF614ACA9FD7124"),
                 ("Bush_Common.fbx",
                     "F4C057DC7118AB76B946CFA9D01908AA151CC2585BC8799E5A97833BCCFEC022"),
+                ("Pine_1.fbx",
+                    "F1E352910CB4F7BE686212A5F1D6441861202D237575F7DF4852B24CF1CAE7EB"),
                 ("Bark_NormalTree.png",
                     "F36E94FDD73255347325B998E02A0B2575FDF714B0315BFE5E8FF34BC8E13603"),
                 ("Bark_TwistedTree.png",
@@ -2071,6 +2075,20 @@ namespace DormitoryNotes.Audit
                     "998612BDF0B76A22F5F54D65CD7A457815D2842D89653FA4348A4EBB42933AD3"),
                 ("Leaves_TwistedTree_C.png",
                     "0E459B56B14C0E81B1B7CF3D1E8C6F0BB71790EB6C46BB02A76A922D8DF646EA"),
+                ("Bark_NormalTree_Normal.png",
+                    "852F6155404B8C39E100E41E26970E02A6A5C81B482D3726618DAB28E3AD03A2"),
+                ("Bark_TwistedTree_Normal.png",
+                    "692DA2F58909263F074CB17B36DEFD09F56BF89AB7EFDA567A9A3E59261747B3"),
+                ("Bark_DeadTree_Normal.png",
+                    "692DA2F58909263F074CB17B36DEFD09F56BF89AB7EFDA567A9A3E59261747B3"),
+                ("Leaf_Pine_C.png",
+                    "86F7FF7A214F5424DE48D269568F36A15485E61C80677E426C7BE9F45181EEF9"),
+                ("PathRocks_Diffuse.png",
+                    "85A04ABB2C136FEE53B376DAF3B7D7F96FDF3966DE0258DFF6FE2B24DA792B23"),
+                ("Flowers.png",
+                    "5C531F2329C241C625AAFD6CB769DE29F33B480EF2A16491C2489F3C68E62A6A"),
+                ("Grass.png",
+                    "5D69048193B246A73C996B892607FB36C75D0C60AFCB2DAB8AA12DE3C0B2D9BD"),
                 ("LICENSE-quaternius.txt",
                     "120710E542C3EBAF83856C4EB55B4A1E680593B39302EBA7FDC5D942DFE78C58"),
             };
@@ -2132,6 +2150,11 @@ namespace DormitoryNotes.Audit
                       && importText.Contains("mipmaps/generate=true",
                           System.StringComparison.Ordinal)
                     : importText.Contains("importer=\"scene\"", System.StringComparison.Ordinal);
+                if (ok && file.EndsWith("_Normal.png", System.StringComparison.Ordinal))
+                {
+                    ok = importText.Contains("compress/normal_map=1",
+                        System.StringComparison.Ordinal);
+                }
                 if (ok)
                 {
                     importOk++;
@@ -2142,9 +2165,10 @@ namespace DormitoryNotes.Audit
                 }
             }
 
-            Check(filesOk == expected.Length && licenseOk && importOk == 9, "AUD-718",
+            Check(filesOk == expected.Length && licenseOk
+                  && importOk == expected.Length - 1, "AUD-718",
                 $"P9 CC0 自然资产磁盘账 {filesOk}/{expected.Length}（许可 CC0 1.0" +
-                $"{(licenseOk ? " OK" : " 缺失")}；导入账 {importOk}/9）" +
+                $"{(licenseOk ? " OK" : " 缺失")}；导入账 {importOk}/{expected.Length - 1}）" +
                 $"{(firstFileBad.Length > 0 ? "，首坏：" + firstFileBad : string.Empty)}" +
                 $"{(firstImportBad.Length > 0 ? "，首导入坏：" + firstImportBad : string.Empty)}");
 
@@ -2236,6 +2260,207 @@ namespace DormitoryNotes.Audit
                 $"P9 CC0 自然资产实例：{roots}/7（网格 {meshOk}/7、共享材质 {materialOk}/7、" +
                 $"贴地 {grounded}/7、树干碰撞 {trunkColliders}/5）" +
                 $"{(firstRootBad.Length > 0 ? "，首偏：" + firstRootBad : string.Empty)}");
+        }
+
+        /// <summary>
+        /// AUD-721：P9-E 追加 Pine ×3——每棵 2 个 surface、树皮带法线、树叶
+        /// AlphaScissor、材质来自共享缓存、底部贴地 ±5cm、树干碰撞 3。
+        /// </summary>
+        private void AuditCc0NatureDetail()
+        {
+            Node3D? detail = FindNodeByName(_spike, "Cc0_NatureDetail") as Node3D;
+            Node3D? pines = detail == null
+                ? null
+                : FindNodeByName(detail, "Cc0_Pines") as Node3D;
+            int pineRoots = 0;
+            int pineMeshOk = 0;
+            int pineMatOk = 0;
+            int pineGrounded = 0;
+            int pineColliders = 0;
+            string firstPineBad = string.Empty;
+            if (pines != null)
+            {
+                foreach (Node child in pines.GetChildren())
+                {
+                    if (child is not Node3D root
+                        || root.Name.ToString().EndsWith("_TrunkBody",
+                            System.StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    pineRoots++;
+                    MeshInstance3D? mesh = FindFirstMeshInstance(root);
+                    if (mesh?.Mesh == null || mesh.Mesh.GetSurfaceCount() != 2)
+                    {
+                        if (firstPineBad.Length == 0)
+                            firstPineBad = root.Name + " 网格/surface 数不符";
+                        continue;
+                    }
+
+                    pineMeshOk++;
+                    bool surfacesOk = true;
+                    for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                    {
+                        if (mesh.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D mat
+                            || !GeometryKit.IsSharedMaterial(mat))
+                        {
+                            surfacesOk = false;
+                            break;
+                        }
+
+                        bool leaf = mat.ResourceName.Contains("Leaves",
+                            System.StringComparison.OrdinalIgnoreCase);
+                        if (leaf && mat.Transparency
+                            != BaseMaterial3D.TransparencyEnum.AlphaScissor)
+                        {
+                            surfacesOk = false;
+                            break;
+                        }
+
+                        if (!leaf && mat.NormalTexture == null)
+                        {
+                            surfacesOk = false;
+                            break;
+                        }
+                    }
+
+                    if (surfacesOk)
+                    {
+                        pineMatOk++;
+                    }
+                    else if (firstPineBad.Length == 0)
+                    {
+                        firstPineBad = root.Name + " 材质/法线不共享";
+                    }
+
+                    Aabb world = mesh.GlobalTransform * mesh.GetAabb();
+                    if (Mathf.Abs(world.Position.Y) <= 0.05f)
+                    {
+                        pineGrounded++;
+                    }
+                    else if (firstPineBad.Length == 0)
+                    {
+                        firstPineBad = root.Name + $" 底部 y={world.Position.Y:0.###}";
+                    }
+                }
+
+                foreach (Node child in pines.GetChildren())
+                {
+                    if (child is not StaticBody3D body
+                        || !body.Name.ToString().EndsWith("_TrunkBody",
+                            System.StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    foreach (Node part in body.GetChildren())
+                    {
+                        if (part is CollisionShape3D)
+                        {
+                            pineColliders++;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            Check(detail != null && pines != null && pineRoots == 3 && pineMeshOk == 3
+                  && pineMatOk == 3 && pineGrounded == 3 && pineColliders == 3,
+                "AUD-721",
+                $"P9 CC0 追加 Pine：{pineRoots}/3（网格 {pineMeshOk}/3、共享材质/法线 {pineMatOk}/3、" +
+                $"贴地 {pineGrounded}/3、树干碰撞 {pineColliders}/3）" +
+                $"{(firstPineBad.Length > 0 ? "，首偏：" + firstPineBad : string.Empty)}");
+
+            Node3D? rocks = detail == null
+                ? null
+                : FindNodeByName(detail, "Cc0_Rocks") as Node3D;
+            Node3D? flowers = detail == null
+                ? null
+                : FindNodeByName(detail, "Cc0_Flowers") as Node3D;
+            Node3D? grass = detail == null
+                ? null
+                : FindNodeByName(detail, "Cc0_Grass") as Node3D;
+
+            int rockInstances = 0;
+            bool rockMatOk = false;
+            if (rocks != null)
+            {
+                foreach (Node child in rocks.GetChildren())
+                {
+                    if (child is not MultiMeshInstance3D batch || batch.Multimesh == null)
+                    {
+                        continue;
+                    }
+
+                    rockInstances += batch.Multimesh.InstanceCount;
+                    if (batch.MaterialOverride is StandardMaterial3D mat
+                        && GeometryKit.IsSharedMaterial(mat)
+                        && mat.AlbedoTexture?.ResourcePath.EndsWith(
+                            "PathRocks_Diffuse.png", System.StringComparison.Ordinal) == true)
+                    {
+                        rockMatOk = true;
+                    }
+                }
+            }
+
+            int grassInstances = 0;
+            bool grassMatOk = false;
+            if (grass != null)
+            {
+                foreach (Node child in grass.GetChildren())
+                {
+                    if (child is not MultiMeshInstance3D batch || batch.Multimesh == null)
+                    {
+                        continue;
+                    }
+
+                    grassInstances += batch.Multimesh.InstanceCount;
+                    grassMatOk |= FoliageMaterialOk(batch.MaterialOverride, "Grass.png");
+                }
+            }
+
+            int flowerBatches = 0;
+            int flowerInstances = 0;
+            bool flowerMatOk = true;
+            if (flowers != null)
+            {
+                foreach (Node child in flowers.GetChildren())
+                {
+                    if (child is not MultiMeshInstance3D batch || batch.Multimesh == null)
+                    {
+                        continue;
+                    }
+
+                    flowerBatches++;
+                    flowerInstances += batch.Multimesh.InstanceCount;
+                    flowerMatOk &= FoliageMaterialOk(batch.MaterialOverride, "Flowers.png");
+                }
+            }
+
+            Check(detail != null && rockInstances == 24 && rockMatOk
+                  && grassInstances == 110 && grassMatOk
+                  && flowerBatches == 3 && flowerInstances == 36 && flowerMatOk,
+                "AUD-722",
+                $"P9 CC0 地面细节：碎石 {rockInstances}/24（贴图 {(rockMatOk ? "OK" : "缺")}）、" +
+                $"草丛 {grassInstances}/110（材质 {(grassMatOk ? "OK" : "缺")}）、" +
+                $"花丛 {flowerBatches}/3 批 × {flowerInstances}/36（材质 {(flowerMatOk ? "OK" : "缺")}）");
+        }
+
+        /// <summary>MultiMesh 植被材质：共享 ShaderMaterial + 指定 CC0 贴图 uniform。</summary>
+        private static bool FoliageMaterialOk(Material? material, string textureName)
+        {
+            if (material is not ShaderMaterial mat || mat.Shader == null
+                || !GeometryKit.IsSharedMaterial(mat))
+            {
+                return false;
+            }
+
+            Variant texture = mat.GetShaderParameter("albedo_tex");
+            return texture.VariantType == Variant.Type.Object
+                   && texture.AsGodotObject() is Texture2D tex
+                   && tex.ResourcePath.EndsWith(textureName,
+                       System.StringComparison.Ordinal);
         }
 
         private static MeshInstance3D? FindFirstMeshInstance(Node root)

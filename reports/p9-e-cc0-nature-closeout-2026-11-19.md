@@ -4,6 +4,8 @@
 > 不改玩法数值/碰撞布局/排期；判据只增不减。
 > 上游：[P9 提案](p9-visual-upgrade-proposal-2026-11-18.md) §8 / §0.0；
 > 清单与哈希：[docs/cc0-nature.md](../docs/cc0-nature.md)。
+> 追加批：[P9-E 追加收口](p9-e-addon-closeout-2026-11-19.md)（树皮法线 / Pine /
+> 岩石 / 花草，AUD-718 扩到 18 文件，新增 AUD-721/722）。
 
 ## 1. 落地范围
 
@@ -109,8 +111,8 @@ godot --headless --path . -- --audit
 
 ## 8. 已知项
 
-1. **未带法线贴图**：3 张 `Bark_*_Normal.png` 共约 15.8 MB 未复制；
-   近看树皮只有 albedo，细节弱于源工程。若后续要近景，可单列新批次。
+1. **法线贴图**：本批当时未复制 3 张 `Bark_*_Normal.png`；追加批已复制并接入
+   阔叶/曲干/枯树/Pine，详见 [追加收口](p9-e-addon-closeout-2026-11-19.md)。
 2. **曲干树是红褐树冠**：`Leaves_TwistedTree_C.png` 均值 RGB≈(167,23,23)，
    呈秋季红叶；当前作为湖岸点缀。若全园要求常绿，需换 `CommonTree_1`
    或单独立项调色。

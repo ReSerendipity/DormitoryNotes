@@ -516,6 +516,7 @@ public partial class CampusSpike : Node3D
         BuildLegacyBarkTree(campus);
         BuildCampusTrees(campus);
         BuildCc0Nature(campus);
+        BuildCc0NatureDetail(campus);
     }
 
     // ──────────────────────────────────────────────
@@ -2561,11 +2562,14 @@ public partial class CampusSpike : Node3D
         };
 
         StandardMaterial3D barkNormal = GeometryKit.Cc0Nature("Cc0BarkNormal",
-            Cc0NatureDir + "Bark_NormalTree.png", cutout: false);
+            Cc0NatureDir + "Bark_NormalTree.png", cutout: false,
+            normalPath: Cc0NatureDir + "Bark_NormalTree_Normal.png");
         StandardMaterial3D barkTwisted = GeometryKit.Cc0Nature("Cc0BarkTwisted",
-            Cc0NatureDir + "Bark_TwistedTree.png", cutout: false);
+            Cc0NatureDir + "Bark_TwistedTree.png", cutout: false,
+            normalPath: Cc0NatureDir + "Bark_TwistedTree_Normal.png");
         StandardMaterial3D barkDead = GeometryKit.Cc0Nature("Cc0BarkDead",
-            Cc0NatureDir + "Bark_DeadTree.png", cutout: false);
+            Cc0NatureDir + "Bark_DeadTree.png", cutout: false,
+            normalPath: Cc0NatureDir + "Bark_DeadTree_Normal.png");
         StandardMaterial3D leafNormal = GeometryKit.Cc0Nature("Cc0LeavesNormal",
             Cc0NatureDir + "Leaves_NormalTree_C.png", cutout: true);
         StandardMaterial3D leafTwisted = GeometryKit.Cc0Nature("Cc0LeavesTwisted",
@@ -2621,20 +2625,383 @@ public partial class CampusSpike : Node3D
                 continue;
             }
 
-            float trunkHeight = item.Height * 0.32f;
-            float radius = Mathf.Max(0.12f, item.Height * 0.035f);
-            var body = new StaticBody3D
-            {
-                Name = item.Name + "_TrunkBody",
-                Position = item.Pos + new Vector3(0f, trunkHeight * 0.5f, 0f),
-            };
-            body.AddChild(new CollisionShape3D
-            {
-                Name = "TrunkShape",
-                Shape = new CylinderShape3D { Height = trunkHeight, Radius = radius },
-            });
-            group.AddChild(body);
+            AddTrunkBody(group, item.Name, item.Pos, item.Height);
         }
+    }
+
+    /// <summary>树干碰撞：只在树根位置加一个圆柱，尺寸随目标高度缩放。</summary>
+    private static void AddTrunkBody(Node3D parent, string name, Vector3 pos, float height)
+    {
+        float trunkHeight = height * 0.32f;
+        float radius = Mathf.Max(0.12f, height * 0.035f);
+        var body = new StaticBody3D
+        {
+            Name = name + "_TrunkBody",
+            Position = pos + new Vector3(0f, trunkHeight * 0.5f, 0f),
+        };
+        body.AddChild(new CollisionShape3D
+        {
+            Name = "TrunkShape",
+            Shape = new CylinderShape3D { Height = trunkHeight, Radius = radius },
+        });
+        parent.AddChild(body);
+    }
+
+    /// <summary>
+    /// P9-E 追加（2026-11-19）：在 7 个主体实例之外补 Pine ×3、路缘/湖岸碎石、
+    /// 花卉与草丛。源仓 Nature 包只有树/灌木模型，岩石与花草没有可直接复制的网格；
+    /// 因此使用同一批 CC0 贴图（PathRocks / Flowers / Grass）驱动程序化低模/卡片，
+    /// 仍满足「只读复制、许可留痕、哈希硬边界」。全部装饰件零碰撞、BuiltCount 不计。
+    /// </summary>
+    private void BuildCc0NatureDetail(Node3D campus)
+    {
+        var group = new Node3D { Name = "Cc0_NatureDetail" };
+        campus.AddChild(group);
+
+        BuildCc0Pines(group);
+        BuildCc0Rocks(group);
+        BuildCc0Flowers(group);
+        BuildCc0Grass(group);
+    }
+
+    private void BuildCc0Pines(Node3D detail)
+    {
+        var group = new Node3D { Name = "Cc0_Pines" };
+        detail.AddChild(group);
+
+        (string Name, Vector3 Pos, float Yaw, float Height)[] pines =
+        {
+            ("Cc0_Pine_00", new Vector3(-38f, 0f, -100f), 30f, 7.8f),
+            ("Cc0_Pine_01", new Vector3(36f, 0f, -112f), 110f, 8.6f),
+            ("Cc0_Pine_02", new Vector3(42f, 0f, -64f), 210f, 7.2f),
+        };
+
+        StandardMaterial3D bark = GeometryKit.Cc0Nature("Cc0BarkNormal",
+            Cc0NatureDir + "Bark_NormalTree.png", cutout: false,
+            normalPath: Cc0NatureDir + "Bark_NormalTree_Normal.png");
+        StandardMaterial3D leaf = GeometryKit.Cc0Nature("Cc0PineLeaves",
+            Cc0NatureDir + "Leaf_Pine_C.png", cutout: true);
+
+        foreach (var item in pines)
+        {
+            PackedScene? scene = GD.Load<PackedScene>(Cc0NatureDir + "Pine_1.fbx");
+            if (scene == null)
+            {
+                GD.PushWarning("[P9] CC0 nature missing: Pine_1");
+                continue;
+            }
+
+            var root = scene.Instantiate<Node3D>();
+            root.Name = item.Name;
+            root.RotationDegrees = new Vector3(0f, item.Yaw, 0f);
+
+            MeshInstance3D? mesh = FindFirstMeshInstance(root);
+            if (mesh == null || mesh.Mesh == null)
+            {
+                GD.PushWarning("[P9] CC0 nature has no mesh: Pine_1");
+                continue;
+            }
+
+            Aabb local = mesh.Transform * mesh.GetAabb();
+            float scale = item.Height / local.Size.Y;
+            root.Scale = new Vector3(scale, scale, scale);
+            root.Position = item.Pos + new Vector3(0f, -local.Position.Y * scale, 0f);
+
+            for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+            {
+                string surfaceName = mesh.Mesh.SurfaceGetMaterial(i)?.ResourceName ?? string.Empty;
+                bool isLeaf = surfaceName.Contains("Leaves",
+                    System.StringComparison.OrdinalIgnoreCase);
+                mesh.Mesh.SurfaceSetMaterial(i, isLeaf ? leaf : bark);
+            }
+
+            group.AddChild(root);
+            AddTrunkBody(group, item.Name, item.Pos, item.Height);
+        }
+    }
+
+    /// <summary>
+    /// 路缘/湖岸碎石：源包无岩石网格，用 8 组低模球×3 块拼成散石，贴 PathRocks
+    /// 的 CC0 漫反射图。全部沉入地面 30%，不挂碰撞、不挡步行线。
+    /// </summary>
+    private void BuildCc0Rocks(Node3D detail)
+    {
+        var group = new Node3D { Name = "Cc0_Rocks" };
+        detail.AddChild(group);
+
+        StandardMaterial3D rockMat = GeometryKit.Cc0Nature("Cc0PathRock",
+            Cc0NatureDir + "PathRocks_Diffuse.png", cutout: false);
+        rockMat.Uv1Scale = new Vector3(1.25f, 0.85f, 1f);
+
+        (float X, float Z, float Scale)[] clusters =
+        {
+            (4.9f, -13f, 0.72f),
+            (-5.0f, -21f, 0.64f),
+            (5.1f, -35f, 0.82f),
+            (-4.9f, -49f, 0.60f),
+            (5.0f, -63f, 0.76f),
+            (-5.1f, -77f, 0.68f),
+            (4.8f, -88f, 0.62f),
+            (-17.5f, -90f, 0.70f),
+        };
+
+        var mesh = new SphereMesh
+        {
+            Radius = 0.5f,
+            Height = 1f,
+            RadialSegments = 8,
+            Rings = 4,
+        };
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = mesh,
+            InstanceCount = clusters.Length * 3,
+            CustomAabb = campusFoliageBounds,
+        };
+
+        int index = 0;
+        for (int c = 0; c < clusters.Length; c++)
+        {
+            var (cx, cz, clusterScale) = clusters[c];
+            for (int k = 0; k < 3; k++)
+            {
+                float angle = Mathf.DegToRad(c * 41f + k * 113f);
+                float radius = 0.24f + k * 0.24f;
+                float sx = clusterScale * (0.92f - k * 0.16f);
+                float sy = sx * (0.55f + 0.10f * ((c + k) % 3));
+                float sz = sx * (0.78f + 0.10f * ((c + 2 * k) % 3));
+                Basis rot = Basis.FromEuler(new Vector3(0f,
+                    Mathf.DegToRad((c * 47 + k * 83) % 360), 0f));
+                var basis = new Basis(rot.X * sx, rot.Y * sy, rot.Z * sz);
+                var pos = new Vector3(
+                    cx + Mathf.Cos(angle) * radius,
+                    sy * 0.30f,
+                    cz + Mathf.Sin(angle) * radius);
+                mm.SetInstanceTransform(index++, new Transform3D(basis, pos));
+            }
+        }
+
+        group.AddChild(new MultiMeshInstance3D
+        {
+            Name = "Cc0_RockBatch",
+            Multimesh = mm,
+            MaterialOverride = rockMat,
+        });
+    }
+
+    private void BuildCc0Flowers(Node3D detail)
+    {
+        var group = new Node3D { Name = "Cc0_Flowers" };
+        detail.AddChild(group);
+
+        var transforms = new List<Transform3D>[3];
+        for (int i = 0; i < transforms.Length; i++)
+        {
+            transforms[i] = new List<Transform3D>();
+        }
+
+        int flowerIndex = 0;
+        void Place(Vector3 pos, float scale)
+        {
+            int variant = flowerIndex % transforms.Length;
+            AddFoliageTransform(transforms[variant], pos, flowerIndex * 37f, scale);
+            flowerIndex++;
+        }
+
+        // 主路两侧草带：避开 x=±4.33 的路灯基座，落在 5.35~5.6m。
+        for (int i = 0; i < 18; i++)
+        {
+            float side = i % 2 == 0 ? -1f : 1f;
+            float x = side * (5.35f + 0.25f * ((i * 5) % 3));
+            float z = -6.5f - i * 4.5f;
+            Place(new Vector3(x, 0.02f, z), 0.88f + 0.22f * ((i * 7) % 5) / 4f);
+        }
+
+        // 湖岸南弧：半径 16.4（驳岸 15.6 外），角度 20~145°。
+        for (int i = 0; i < 12; i++)
+        {
+            float angle = Mathf.DegToRad(20f + i * 11.5f);
+            float r = 16.4f + 0.35f * ((i * 3) % 3);
+            float x = -6f + Mathf.Cos(angle) * r;
+            float z = -102f + Mathf.Sin(angle) * r;
+            Place(new Vector3(x, 0.02f, z), 0.82f + 0.20f * ((i * 3) % 4) / 3f);
+        }
+
+        // 图书馆南侧草坪：6 丛，离开东门廊与教学区步道。
+        for (int i = 0; i < 6; i++)
+        {
+            float x = -45f + i * 2f;
+            Place(new Vector3(x, 0.02f, -51.8f), 0.90f + 0.14f * (i % 3));
+        }
+
+        var mesh = BuildFlowerCardMesh();
+        (string Name, Vector2 Offset, Vector2 Scale)[] variants =
+        {
+            ("Cc0_FlowersCream", new Vector2(0.02f, 0.02f), new Vector2(0.46f, 0.42f)),
+            ("Cc0_FlowersPink", new Vector2(0.34f, 0.32f), new Vector2(0.32f, 0.36f)),
+            ("Cc0_FlowersYellow", new Vector2(0.64f, 0.55f), new Vector2(0.33f, 0.43f)),
+        };
+        for (int i = 0; i < variants.Length; i++)
+        {
+            var (name, offset, uvScale) = variants[i];
+            ShaderMaterial mat = GeometryKit.Cc0KeyedFoliage(name,
+                Cc0NatureDir + "Flowers.png", uvScale, offset, 0.99f);
+            mat.SetShaderParameter("key_color", new Color(1.0f, 0.376f, 0.145f));
+            mat.SetShaderParameter("key_tolerance", 0.10f);
+            mat.SetShaderParameter("alpha_cutoff", 0.80f);
+            AddFoliageBatch(group, name + "Batch", mesh, mat, transforms[i]);
+        }
+    }
+
+    private void BuildCc0Grass(Node3D detail)
+    {
+        var group = new Node3D { Name = "Cc0_Grass" };
+        detail.AddChild(group);
+
+        var transforms = new List<Transform3D>();
+        for (int i = 0; i < 42; i++)
+        {
+            float z = -4f - i * 2f;
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                float side = sideIndex == 0 ? -1f : 1f;
+                float x = side * (3.55f + 0.50f * ((i * 7 + sideIndex * 3) % 9) / 8f);
+                float scale = 0.78f + 0.36f * ((i * 11 + sideIndex * 5) % 7) / 6f;
+                AddFoliageTransform(transforms, new Vector3(x, 0.01f, z),
+                    i * 53f + sideIndex * 97f, scale);
+            }
+        }
+
+        for (int i = 0; i < 28; i++)
+        {
+            float angle = Mathf.DegToRad(i * 360f / 28f + 7f);
+            float r = 16.05f + 0.16f * ((i * 5) % 4);
+            float x = -6f + Mathf.Cos(angle) * r;
+            float z = -102f + Mathf.Sin(angle) * r;
+            if (Mathf.Abs(x) < 3.3f && z > -92f)
+            {
+                continue;
+            }
+
+            float scale = 0.74f + 0.32f * ((i * 3) % 5) / 4f;
+            AddFoliageTransform(transforms, new Vector3(x, 0.01f, z), i * 67f, scale);
+        }
+
+        ShaderMaterial mat = GeometryKit.Cc0KeyedFoliage("Cc0GrassTufts",
+            Cc0NatureDir + "Grass.png", Vector2.One, Vector2.Zero, 0.99f);
+        AddFoliageBatch(group, "Cc0_GrassBatch", BuildGrassTuftMesh(), mat, transforms, false);
+    }
+
+    private static readonly Aabb campusFoliageBounds =
+        new(new Vector3(-60f, 0f, -135f), new Vector3(120f, 16f, 170f));
+
+    private static void AddFoliageTransform(List<Transform3D> into, Vector3 pos,
+        float yaw, float scale)
+    {
+        Basis rot = Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(yaw), 0f));
+        var basis = new Basis(rot.X * scale, rot.Y * scale, rot.Z * scale);
+        into.Add(new Transform3D(basis, pos));
+    }
+
+    private static void AddFoliageBatch(Node3D parent, string name, Mesh mesh, Material mat,
+        List<Transform3D> transforms, bool castShadow = true)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = mesh,
+            InstanceCount = transforms.Count,
+            CustomAabb = campusFoliageBounds,
+        };
+        for (int i = 0; i < transforms.Count; i++)
+        {
+            mm.SetInstanceTransform(i, transforms[i]);
+        }
+
+        var batch = new MultiMeshInstance3D
+        {
+            Name = name,
+            Multimesh = mm,
+            MaterialOverride = mat,
+        };
+        if (!castShadow)
+        {
+            batch.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+
+        parent.AddChild(batch);
+    }
+
+    /// <summary>
+    /// 花卉卡片：两片 0.5×0.42m 十字交叉面，UV 0..1 由变体材质的
+    /// uv_offset/uv_scale 取 Flowers.png 图集中的单朵花。法线朝上，与草地同光照。
+    /// </summary>
+    private static Mesh BuildFlowerCardMesh()
+    {
+        const float w = 0.25f, h = 0.42f;
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddFlowerQuad(st, new Vector3(-w, 0f, 0f), new Vector3(w, 0f, 0f),
+            new Vector3(w, h, 0f), new Vector3(-w, h, 0f));
+        AddFlowerQuad(st, new Vector3(0f, 0f, -w), new Vector3(0f, 0f, w),
+            new Vector3(0f, h, w), new Vector3(0f, h, -w));
+        return st.Commit();
+    }
+
+    private static void AddFlowerQuad(SurfaceTool st, Vector3 bl, Vector3 br,
+        Vector3 tr, Vector3 tl)
+    {
+        // UV 原点在贴图左上：顶部 v=0，底部 v=1。
+        AddFlowerVertex(st, bl, new Vector2(0f, 1f));
+        AddFlowerVertex(st, br, new Vector2(1f, 1f));
+        AddFlowerVertex(st, tr, new Vector2(1f, 0f));
+        AddFlowerVertex(st, bl, new Vector2(0f, 1f));
+        AddFlowerVertex(st, tr, new Vector2(1f, 0f));
+        AddFlowerVertex(st, tl, new Vector2(0f, 0f));
+    }
+
+    private static void AddFlowerVertex(SurfaceTool st, Vector3 pos, Vector2 uv)
+    {
+        st.SetNormal(Vector3.Up);
+        st.SetUV(uv);
+        st.AddVertex(pos);
+    }
+
+    /// <summary>
+    /// 草丛网格：5 片三角草叶，UV 取 Grass.png 左侧色带；顶端 v≈0.02（亮）、
+    /// 根部 v≈0.98（暗），保留源图纵向渐变。叶片法线统一朝上，避免双面卡片
+    /// 在逆光面发黑。
+    /// </summary>
+    private static Mesh BuildGrassTuftMesh()
+    {
+        float[] stripU = { 0.025f, 0.085f, 0.145f, 0.205f };
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int b = 0; b < 7; b++)
+        {
+            float angle = b * 137.5f * Mathf.Pi / 180f;
+            float rx = Mathf.Cos(angle), rz = Mathf.Sin(angle);
+            float halfWidth = 0.042f + 0.006f * (b % 3);
+            float height = 0.26f + 0.045f * (b % 4);
+            var root = new Vector3(rx * 0.03f, 0f, rz * 0.03f);
+            var side = new Vector3(-rz, 0f, rx) * halfWidth;
+            var tip = root + new Vector3(rx * 0.06f, height, rz * 0.06f);
+            float u = stripU[b % stripU.Length];
+
+            AddGrassVertex(st, root + side, new Vector2(u, 0.98f));
+            AddGrassVertex(st, root - side, new Vector2(u + 0.014f, 0.98f));
+            AddGrassVertex(st, tip, new Vector2(u + 0.007f, 0.02f));
+        }
+
+        return st.Commit();
+    }
+
+    private static void AddGrassVertex(SurfaceTool st, Vector3 pos, Vector2 uv)
+    {
+        st.SetNormal(Vector3.Up);
+        st.SetUV(uv);
+        st.AddVertex(pos);
     }
 
     private static MeshInstance3D? FindFirstMeshInstance(Node root)
