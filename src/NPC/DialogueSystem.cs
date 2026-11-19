@@ -266,6 +266,15 @@ namespace DormitoryNotes.NPC
             bool hookPending = rel != null && !rel.IsHookDone(hookId);
             bool deepUnlocked = DeepUnlockedTrustBy(npc.NpcId);
 
+            // 3e-2：考前夜事件（day7 熄灯后、一次性）——优先级最高（GDD §12.1 考前关键选择）
+            bool examEveNow = GameManager.Instance != null
+                && GameManager.Instance.CurrentDay == 7
+                && GameManager.Instance.Time != null
+                && GameManager.Instance.Time.CurrentPeriod == TimePeriod.LightsOut;
+            if (examEveNow && rel != null && !rel.IsHookDone("dlg_exam_eve")
+                && TryPick(_contentLibrary, "dlg_exam_eve") is DialogueData examEve)
+                return examEve;
+
             if (hookPending && TryPick(_contentLibrary, hookId) is DialogueData hook)
                 return hook;
             if (deepUnlocked && TryPick(_contentLibrary, deepId) is DialogueData deep)

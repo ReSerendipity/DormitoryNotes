@@ -54,48 +54,38 @@ namespace DormitoryNotesGodot.Tests
     {
         [Theory]
         [InlineData(EndingTrack.E1_Collapse, "《长夜》")]
-        [InlineData(EndingTrack.E2_Escape, "《围墙之外》")]
+        [InlineData(EndingTrack.E2_Companied, "《有人陪着》")]   // 3e-1 五轨对齐（GDD §12.2 基调）
         [InlineData(EndingTrack.E3_Ordinary, "《又是普通的一学期》")]
-        [InlineData(EndingTrack.E4_Breakthrough, "《和一个自己讲和》")]
-        public void TitleFor_FourTracks_MatchSource(EndingTrack track, string expected)
+        [InlineData(EndingTrack.E4_Numb, "《收场》")]
+        [InlineData(EndingTrack.E5_Echo, "《回响》")]            // 3e-4：臆想回响正式轨
+        public void TitleFor_FiveTracks_MatchSource(EndingTrack track, string expected)
         {
             Assert.Equal(expected, EndingContent.TitleFor(track));
         }
 
-        [Fact]
-        public void TitleFor_E5Reserved_IsEmpty()
-        {
-            // E5 真相轨搁置：文案层不为其编造结尾
-            Assert.Equal(string.Empty, EndingContent.TitleFor(EndingTrack.E5_TruthReserved));
-        }
-
         [Theory]
         [InlineData(EndingTrack.E1_Collapse)]
-        [InlineData(EndingTrack.E2_Escape)]
+        [InlineData(EndingTrack.E2_Companied)]
         [InlineData(EndingTrack.E3_Ordinary)]
-        [InlineData(EndingTrack.E4_Breakthrough)]
-        public void BodyFor_FourTracks_NonEmpty(EndingTrack track)
+        [InlineData(EndingTrack.E4_Numb)]
+        [InlineData(EndingTrack.E5_Echo)]   // 3e-4：回响轨正文在位
+        public void BodyFor_FiveTracks_NonEmpty(EndingTrack track)
         {
             Assert.False(string.IsNullOrEmpty(EndingContent.BodyFor(track)));
         }
 
         [Theory]
         [InlineData(EndingTrack.E1_Collapse)]
-        [InlineData(EndingTrack.E2_Escape)]
+        [InlineData(EndingTrack.E2_Companied)]
         [InlineData(EndingTrack.E3_Ordinary)]
-        [InlineData(EndingTrack.E4_Breakthrough)]
-        public void BodyFor_FourTracks_LengthWithinDraftRange(EndingTrack track)
+        [InlineData(EndingTrack.E4_Numb)]
+        [InlineData(EndingTrack.E5_Echo)]   // 3e-4：回响轨同口径
+        public void BodyFor_FiveTracks_LengthWithinDraftRange(EndingTrack track)
         {
-            // D9 初稿口径：每轨正文 80~150 字（按字符计，含标点），
-            // 与 reports/ending-content-draft-2026-11-04.md 的逐字正文同源。
+            // D9 初稿口径：每轨正文 80~150 字（按字符计，含标点）；
+            // 3e-1 五轨对齐：E2《有人陪着》/E4《收场》/E5《回响》为新文案初稿候审改（P8-7）。
             int length = EndingContent.BodyFor(track).Length;
             Assert.InRange(length, 80, 150);
-        }
-
-        [Fact]
-        public void BodyFor_E5Reserved_IsEmpty()
-        {
-            Assert.Equal(string.Empty, EndingContent.BodyFor(EndingTrack.E5_TruthReserved));
         }
 
         [Fact]

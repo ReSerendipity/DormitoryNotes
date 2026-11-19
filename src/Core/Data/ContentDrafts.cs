@@ -54,6 +54,7 @@ namespace DormitoryNotes.Core.Data
         public const string DialogueHomeroomDeepPath = "Assets/Data/NPCs/D_Dialogue_Homeroom_Deep.asset";
         public const string DialogueSubjectHookPath = "Assets/Data/NPCs/D_Dialogue_Subject_Hook.asset";
         public const string DialogueSubjectDeepPath = "Assets/Data/NPCs/D_Dialogue_Subject_Deep.asset";
+        public const string DialogueExamEvePath = "Assets/Data/NPCs/D_Dialogue_ExamEve.asset";
 
         /// <summary>已登记的对话资产（dlg_roommate_c＝M4·T2 赵磊 0→1，32 句按 P-1"每人 ≥30 句"口径）。</summary>
         public static DialogueRegistration[] RegisteredDialogues()
@@ -78,6 +79,7 @@ namespace DormitoryNotes.Core.Data
                 new DialogueRegistration { DialogueId = "dlg_homeroom_deep", Path = DialogueHomeroomDeepPath },
                 new DialogueRegistration { DialogueId = "dlg_subject_hook", Path = DialogueSubjectHookPath },
                 new DialogueRegistration { DialogueId = "dlg_subject_deep", Path = DialogueSubjectDeepPath },
+                new DialogueRegistration { DialogueId = "dlg_exam_eve", Path = DialogueExamEvePath },
             };
         }
 
@@ -995,6 +997,7 @@ namespace DormitoryNotes.Core.Data
                 case "dlg_homeroom_deep": return HomeroomDeepLines();
                 case "dlg_subject_hook": return SubjectHookLines();
                 case "dlg_subject_deep": return SubjectDeepLines();
+                case "dlg_exam_eve": return ExamEveLines();
                 default: return new List<DialogueLineData>();
             }
         }
@@ -1285,6 +1288,40 @@ namespace DormitoryNotes.Core.Data
                 Line("fail", "科任",
                     "……不急。书读百遍。你先回去，抄两遍，明儿我听。", "end"),
                 Line("end", "", "他抱着教案慢慢走远，皮鞋声一格一格的。"),
+            };
+        }
+
+        /// <summary>
+        /// 考前夜（P7 批 3e-2，2026-11-18：day7 熄灯后触发三选一，GDD §12.1「考前关键选择」；
+        /// 结算走 RelationshipSystem.HookRewards 扩展表——Sanity/Pressure 增量 3e 批新增维度）。
+        /// day7 熄灯后交互任一命名 NPC 即进入；一次性（IsHookDone 防刷）。初稿候审改。
+        /// </summary>
+        private static List<DialogueLineData> ExamEveLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "",
+                    "熄灯铃响过，走廊安静下来。明天就是最后一科。（睡前这一段怎么过？）",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("去找周远夜谈", "talk", trustDelta: 4),
+                        Choice("打着手电把错题再过一遍", "review", trustDelta: 1),
+                        Choice("早点躺下，什么也不想", "sleep", trustDelta: 0)
+                    }),
+                Line("talk", "周远",
+                    "（上铺探出头来）你也睡不着？……跟你说，明天那科，咱们都会的。",
+                    choices: new List<DialogueChoiceData>
+                    {
+                        Choice("嗯。都会的。", "talk2", trustDelta: 2)
+                    }),
+                Line("talk2", "周远",
+                    "走廊的脚步声今晚没来。就当你妈替咱们把走廊看住了。睡吧。"),
+                Line("talk3", "", "上铺安静下来。这一晚你睡得很沉。"),
+                Line("review", "", "手电的光圈罩在错题本上，一页，两页。"),
+                Line("review2", "", "合上本子的时候，你发现自己不慌了——会的都过了，不会的睡一觉再说。"),
+                Line("sleep", "", "你把被子拉过头顶，闭上眼。走廊的脚步声今晚没有来。"),
+                Line("sleep2", "", "这一晚你睡得很沉。"),
+                Line("end", "", "明天，最后一科。"),
             };
         }
 

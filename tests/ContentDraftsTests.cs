@@ -132,7 +132,7 @@ namespace DormitoryNotesGodot.Tests
             var registrations = ContentDrafts.RegisteredDialogues();
 
             // P7 批 3a：6 默认 + 12 钩子/深交段 = 18 份（原 6 份顺序在前，钩子/深交随后）
-            Assert.Equal(18, registrations.Length);
+            Assert.Equal(19, registrations.Length); // 批 3a 18 + 3e-2 考前夜 1
             Assert.Equal(RegisteredIds, registrations.Take(6).Select(r => r.DialogueId).ToArray());
             // 资产路径常量 = Unity 侧稳定登记键（逐字保留；.tres 批次落盘时沿用同一份登记）
             Assert.Equal("Assets/Data/NPCs/D_Dialogue_RoommateA.asset", registrations[0].Path);

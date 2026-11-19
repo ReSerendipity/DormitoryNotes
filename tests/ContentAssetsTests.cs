@@ -30,13 +30,13 @@ namespace DormitoryNotesGodot.Tests
             var (library, report, errors) = BuildStandard();
 
             Assert.Empty(errors);
-            Assert.Equal(39, report.AssetCount); // P7 批 3a：+12 钩子/深交对话段
+            Assert.Equal(40, report.AssetCount); // P7 批 3a：+12 钩子/深交段；3e-2：+1 考前夜
             Assert.Equal(12, report.ItemCount);
             Assert.Equal(6, report.ErrandCount);
             Assert.Equal(120, report.SocialEventCount);
             Assert.Equal(60, report.SocialConflictCount);
             Assert.Equal(60, report.SocialReconcileCount);
-            Assert.Equal(18, report.DialogueCount); // P7 批 3a：+12
+            Assert.Equal(19, report.DialogueCount); // P7 批 3a：+12；3e-2：+1 考前夜
             Assert.Equal(6, report.NpcCount);
 
             // 首跑观测量：物品/NPC 全新建，对话首建自带草稿行（upsert 0），
@@ -62,7 +62,7 @@ namespace DormitoryNotesGodot.Tests
                 $"二轮必须零补入：upsert={second.DialogueUpsertChanged} choices={second.ErrandChoicesChanged} " +
                 $"items={second.ItemsCreated} npcs={second.NpcsCreated}");
             Assert.Empty(errors);
-            Assert.Equal(39, second.AssetCount); // P7 批 3a：幂等口径同步
+            Assert.Equal(40, second.AssetCount); // P7 批 3a+3e-2 同步
 
             // ADR-0003「已存在不覆盖」：资产实例原样返回，不被重建
             Assert.Same(batteryBefore, library.ItemById("battery"));
