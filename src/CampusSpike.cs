@@ -1102,7 +1102,9 @@ public partial class CampusSpike : Node3D
     ///    侧窗/门缝/后视镜/车牌/轮×4=14 件/车；朝向以索引奇偶替代 Unity Random.value 保持确定性）；
     ///    车身/座舱带碰撞（源仓默认），其余零碰撞。
     /// ② 宣传栏 @ (9,-46)（Face/Frame/Roof/双柱+告示纸 3 张，源仓同坐标）。
-    /// ③ 体育器材·单杠（3 件：双柱+横杠，场东南角源坐标）——篮球架/足球门候批 3 续（注记）。
+    /// ③ 体育器材·单杠（3 件：双柱+横杠，场东南角源坐标）+ 篮球架（3 件，SceneContent，
+    ///    篮球活动点语义位）/ 足球门×2（各 3 件，Playground 子树，场地两端）——续件 2026-11-20，
+    ///    源值不在本机按语义替位+残差注记候销账。
     /// ④ 电池 ×4（校内三处+墙外西窄道一处奖励翻墙探索；PickupBatteryNode 交互拾取→背包
     ///    battery；坐标随 spike 组心映射）。
     /// </summary>
@@ -1200,7 +1202,7 @@ public partial class CampusSpike : Node3D
             new Vector3(1.2f, 1.9f, 0.19f), paperW));
         BuiltCount += 7;
 
-        // 体育器材·单杠（源仓场东南角坐标；篮球架/足球门候批 3 续）
+        // 体育器材·单杠（源仓场东南角坐标）
         var steel = GeometryKit.Solid("SportsSteel", new Color(0.36f, 0.38f, 0.40f));
         group.AddChild(GeometryKit.Box("Bars_Post_L", new Vector3(0.12f, 1.5f, 0.12f),
             new Vector3(-25.4f, 0.75f, -36.5f), steel));
@@ -1208,6 +1210,20 @@ public partial class CampusSpike : Node3D
             new Vector3(-24.6f, 0.75f, -36.5f), steel));
         group.AddChild(GeometryKit.Box("Bars_Bar", new Vector3(1.5f, 0.09f, 0.09f),
             new Vector3(-25f, 1.5f, -36.5f), steel));
+        BuiltCount += 3;
+
+        // 体育器材·篮球架（批 3 续件，2026-11-20）：源仓逐值不在本机——按篮球活动点
+        // (23,0,-34) 语义位替位（其招牌「篮球架」所指），残差注记候源仓核对销账（D14 先例）。
+        // 篮板下沿 2.575/筐口 2.6 简化口径；归 SceneContent 子树（AUD-723 子树计数）。
+        var hoopSteel = GeometryKit.Solid("HoopSteel", new Color(0.45f, 0.47f, 0.5f));
+        var hoopBoard = GeometryKit.Solid("HoopBoard", new Color(0.9f, 0.92f, 0.95f));
+        var hoopRim = GeometryKit.Solid("HoopRim", new Color(0.85f, 0.35f, 0.12f));
+        group.AddChild(GeometryKit.Box("Hoop_Post", new Vector3(0.16f, 3.6f, 0.16f),
+            new Vector3(23.5f, 1.8f, -36f), hoopSteel));
+        group.AddChild(GeometryKit.Box("Hoop_Board", new Vector3(1.8f, 1.05f, 0.06f),
+            new Vector3(23.5f, 3.1f, -35.85f), hoopBoard));
+        group.AddChild(GeometryKit.Cylinder("Hoop_Rim", 0.04f, 0.46f,
+            new Vector3(23.5f, 2.6f, -35.55f), hoopRim));
         BuiltCount += 3;
 
         // 电池 ×4（校内三处+墙外西窄道；源仓 CreateBattery 直译：横放圆柱+拾取交互）
@@ -3198,6 +3214,23 @@ public partial class CampusSpike : Node3D
 
         area.AddChild(GeometryKit.Box("Field", new Vector3(26.4f, 0.08f, 22.4f),
             new Vector3(0, 0.03f, 0), fieldGreen));
+
+        // 体育器材·足球门×2（批 3 续件，2026-11-20）：源仓 BuildSportsEquipment 的足球门逐值
+        // 不在本机（Unity 仓不在盘、仓内文档无摘录）——按场地语义两端各一门（门宽 7.32m
+        // 标准值、球门线内收 0.5m 避出界），残差注记候源仓核对销账（P7 批 2 D14 替位先例）。
+        // 归 Playground 子树落地（非 SceneContent），以入 AUD-617f 子树计数判据（防跨组串扰）。
+        var goalWhite = GeometryKit.Solid("GoalWhite", new Color(0.92f, 0.92f, 0.9f));
+        (string Name, float X)[] goals = { ("Goal_W", -12.7f), ("Goal_E", 12.7f) };
+        foreach (var goal in goals)
+        {
+            area.AddChild(GeometryKit.Box(goal.Name + "_Post_L", new Vector3(0.12f, 2.44f, 0.12f),
+                new Vector3(goal.X, 1.22f, -3.66f), goalWhite));
+            area.AddChild(GeometryKit.Box(goal.Name + "_Post_R", new Vector3(0.12f, 2.44f, 0.12f),
+                new Vector3(goal.X, 1.22f, 3.66f), goalWhite));
+            area.AddChild(GeometryKit.Box(goal.Name + "_Cross", new Vector3(0.12f, 0.12f, 7.44f),
+                new Vector3(goal.X, 2.44f, 0f), goalWhite));
+            BuiltCount += 3;
+        }
 
         for (int i = 1; i <= 3; i++)
         {
