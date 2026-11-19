@@ -5,7 +5,7 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前阶段：P7 批 3 收口+3e 主线大纲立卷（2026-11-19；结局轨道对齐候拍板 P8-5a~d）
+## 当前阶段：P7 批 3 全批收口（2026-11-20；3a 关系/3b 种群/3c 线索/3e 主线五轨+E5/3f 场景件——结局判定对齐 GDD §12 五轨制，台词初稿候审改，Replay 缺口 E5-R1 候批）
 
 - **P7 批 1（2026-11-17）**：Kenney Blocky 学生真模型 12 款（命名 NPC 主分支轮转+胶囊兜底）
   + FBX 动画库解扣（walk/idle 驱动）；判据 AUD-255~259。
@@ -21,6 +21,11 @@
   3a 关系系统+12 段台词初稿（候审改）、3b 种群 22 人+疏离三表现收敛版、3c 线索系统（真 4+假 4+
   佐证行）、3f 场景内容件（车辆×7/宣传栏/单杠/电池×4）；built 1864、P1a 1065、审计 186/48 组。
   详见验收报告 §二十三。
+- 2026-11-20：**批 3e 主线+E5 收口**（并行会话完成+本会话验证，验收报告 [p7-3e-closeout-2026-11-20.md](reports/p7-3e-closeout-2026-11-20.md)）：
+  结局判定对齐 GDD §12 五轨制（有人陪着→崩溃边缘→臆想回响→正常发挥→麻木收束，E2 逃离降级佐证）、
+  E5《回响》正式轨、考前夜三选一（day7 熄灯）、压抑事件表 ×4；四条基线复跑全绿
+  （Rebuild 0 错 / xUnit 573 / audit 210·48 组 na=1 / SPIKE built=1873+P1A 1074）。
+  **未决**：Replay 路径 E5 挡回残留（缺口 E5-R1，一行修）；台词初稿候审改。
 - 2026-11-18：**P9 视觉升级立项拍板**（P9-A 环境/后期、B 材质、C 几何、D HUD 全部立项；
   风格 A+B 混合；默认高档；高度雾+高档体积雾；开局 05:30 不改；P9-E CC0 资产与 A 并行）：
   [reports/p9-visual-upgrade-proposal-2026-11-18.md](reports/p9-visual-upgrade-proposal-2026-11-18.md)。
