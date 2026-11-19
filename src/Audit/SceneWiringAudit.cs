@@ -344,6 +344,12 @@ namespace DormitoryNotes.Audit
             Check(posOk, "AUD-214", "四件摆位钉（23,-34 / 6,-18 / -22,-51.5 / 9,-73.1）");
             Check(textOk, "AUD-215", "四件提示文案 + 招牌文字源仓逐字");
             Check(bodyOk, "AUD-216", "四件射线命中柱 0.3×2.0×0.3（功能必需抬到眼高）");
+
+            // AUD-723（批 3 续件 2026-11-20）：篮球架——SceneContent 子树计数（ basketball 活动
+            // 点语义位替位，源值不在本机，残差注记见 BuildSceneContent，候源仓核对销账）。
+            Node? content = FindNodeByName(_spike, "SceneContent");
+            Check(content != null && CountByPrefix(content, "Hoop_") == 3, "AUD-723",
+                $"篮球架 3 件（立柱/篮板/筐圈，实={(content == null ? -1 : CountByPrefix(content, "Hoop_"))}）");
         }
 
         private void AuditCanteenWindow()
@@ -2664,6 +2670,10 @@ namespace DormitoryNotes.Audit
                 "足球场草皮 26.4×22.4 在树（T_Grass tint 直译）");
             Check(FindNodeByName(_spike, "TrackCenter") != null,
                 "AUD-617e", "TrackCenter 锚点在树（任务判定改指真操场 (-36,-28)）");
+            // AUD-617f（批 3 续件 2026-11-20）：足球门×2——Playground 子树计数（防跨组串扰）；
+            // 源值不在本机按场地语义替位（残差注记见 BuildPlayground），候源仓核对销账。
+            Check(area != null && CountByPrefix(area, "Goal_") == 6, "AUD-617f",
+                $"足球门×2（门柱×4+横梁×2，实={(area == null ? -1 : CountByPrefix(area, "Goal_"))}）");
         }
 
         /// <summary>P7 批 2 段 2：停车场直译组——计数限定 ParkingLot 子树（全场景
