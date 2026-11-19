@@ -2398,13 +2398,26 @@ namespace DormitoryNotes.Audit
                   && skyMat.GetShaderParameter("zenith_color").VariantType == Variant.Type.Vector3
                   && skyMat.GetShaderParameter("sun_energy").VariantType == Variant.Type.Float,
                 "AUD-703", "P9 天空 uniform 已由昼夜写回（sun_dir/zenith/sun_energy）");
-            Check(postEnv != null && postEnv.SsaoEnabled && postEnv.SsilEnabled,
-                "AUD-704", "P9 默认高档：SSAO+SSIL 开启");
+            // P9 性能批（2026-11-19）销账：SSIL 实测占约 5.4 fps（40.4→46.0），
+            // 高档改为 SSAO-only。before=SSAO+SSIL；after=SSAO 开、SSIL 关。
+            // 判据从「必须开 SSIL」翻成「必须关 SSIL」，防止后续无意重开吃掉 45 fps 预算。
+            Check(postEnv != null && postEnv.SsaoEnabled && !postEnv.SsilEnabled,
+                "AUD-704", "P9 默认高档：SSAO 开启、SSIL 关闭（性能批销账）");
             Check(postEnv != null && postEnv.VolumetricFogEnabled
                   && postEnv.FogHeightDensity > 0.001f
                   && postEnv.FogSkyAffect > 0.01f
                   && postEnv.FogAerialPerspective > 0.01f,
                 "AUD-705", "P9 默认高档：高度雾+体积雾+天空雾/空气透视");
+
+            // AUD-720（性能批新增）：3D 内部缩放 0.9 + FSR1，是高档回到 45+ 的
+            // 一半预算；若后续改回 1.0/关闭缩放，必须重新实测并留 before/after。
+            float renderScale = (float)ProjectSettings
+                .GetSetting("rendering/scaling_3d/scale", 1.0).AsDouble();
+            int scalingMode = (int)ProjectSettings
+                .GetSetting("rendering/scaling_3d/mode", 0).AsDouble();
+            Check(Mathf.IsEqualApprox(renderScale, 0.9f) && scalingMode == 1,
+                "AUD-720",
+                $"P9 性能批：3D 渲染缩放 0.9 + FSR1（实={renderScale:F2}/mode={scalingMode}）");
         }
 
         /// <summary>
