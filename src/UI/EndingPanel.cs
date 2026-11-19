@@ -216,8 +216,8 @@ namespace DormitoryNotes.UI
 
             var track = (EndingTrack)PrefsGetInt(EndingFlowRules.TrackKey,
                 (int)EndingTrack.E3_Ordinary);
-            if (track == EndingTrack.E5_Echo)
-                return;
+            // E5-R1（2026-11-19 拍板）：E5 臆想回响为正式轨，重演不再挡回
+            //（旧挡回残留使 day8 判 E5 后主菜单重演静默不展示）。
 
             ShowEnding(track,
                 PrefsGetFloat(EndingFlowRules.PressurePeakKey, 0f),
