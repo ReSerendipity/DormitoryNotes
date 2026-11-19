@@ -19,7 +19,9 @@ namespace DormitoryNotes.World
         public static VisualQuality Current { get; set; } = VisualQuality.High;
 
         public static bool SsaoEnabled => Current != VisualQuality.Low;
-        public static bool SsilEnabled => Current == VisualQuality.High;
+        // P9 性能批（2026-11-19）：SSIL 在 1920×1080 核显上实测约 -5.4 fps
+        // （40.4→46.0），高档改为 SSAO-only；参数保留，后续换硬件可单独复查。
+        public static bool SsilEnabled => false;
         public static bool VolumetricFogEnabled => Current == VisualQuality.High;
 
         public static float FogSkyAffect => Current == VisualQuality.Low ? 0f : 0.30f;

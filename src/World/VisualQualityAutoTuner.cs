@@ -57,7 +57,7 @@ namespace DormitoryNotes.World
                 VisualQualitySettings.ApplySun(sun);
 
             GD.Print($"[P9] auto quality=Medium average={average:F1}fps (<45), " +
-                     "SSIL/体积雾关闭、阴影距离收到 55m");
+                     "体积雾关闭、阴影距离收到 55m");
         }
     }
 }

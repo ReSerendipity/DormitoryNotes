@@ -26,3 +26,5 @@ project/assembly_name="DormitoryNotesGodot"
 [rendering]
 
 anti_aliasing/quality/msaa_3d=1
+scaling_3d/mode=1
+scaling_3d/scale=0.9

@@ -49,16 +49,19 @@
 | P9-B2 草地/主路世界空间 shader | 完成 | [B2](p9-b2-ground-road-closeout-2026-11-19.md) |
 | P9-B3 金属磨损 + 路面标线 | 完成 | [B3](p9-b3-metal-road-markings-closeout-2026-11-19.md) |
 | P9-E Quaternius CC0 自然资产 7 实例 | 完成 | [E](p9-e-cc0-nature-closeout-2026-11-19.md) |
+| P9-PERF 高档 ≥45 fps（SSIL 关 + FSR1 0.9） | 完成 | [性能批](p9-perf-high45-closeout-2026-11-19.md) |
 
 > 执行口径说明：P9-B2 按「草地/主路世界空间 shader」落地；原提案 7.2 的窗玻璃与
 > 墙面污渍已分别由 C1 / B1 覆盖，7.3 的金属/灯具/贴花由 B3 覆盖
 > （路灯/长椅金属 + 斑马线/停止线；路牌/横幅留后续）。P9-E 只从自家 Unity 源仓
 > 复制 CC0 树木/灌木，D16 六项核对见 [docs/cc0-nature.md](../docs/cc0-nature.md)。
+> P9-PERF 保留体积雾/阴影/MSAA，只关 SSIL 并加 FSR1 0.9；AUD-704 显式销账，
+> AUD-720 钉住渲染缩放。
 
 当前基线：`SPIKE_PASS built=1864`、`P1A_PASS checks=1073`（磁盘有自动档分支）、
-`SCENE_AUDIT_PASS checks=205 na=1 failures=0 groups=48/48`、xUnit 570/570。
-B2 同场景 A/B 40.0→40.7 fps，B3 39.9、E 40.6（抖动内）；出生点高档均值
-39.3/40.2（<45），正常启动按 P9-7 自动降中档——47.2 为 C2/C3 前旧读数，已标注过期。
+`SCENE_AUDIT_PASS checks=206 na=1 failures=0 groups=48/48`、xUnit 570/570。
+P9-PERF 后高档 probe 55.4 fps、正常启动 auto 48.1–55.0（5/5 保持高档）；
+中/低档 120 fps（vsync 上限）。47.2/39.3/40.2 均为性能批前旧读数。
 
 ### 0.1 三个根因
 
@@ -537,7 +540,11 @@ void sky() {
 |---|---|---|---|---|---|---|---|---|
 | 低 | 2× | 关 | 关 | 2 splits / 2048 | 关 | 关 | 3 | ≥45 fps |
 | 中 | 2× | 开 | 关 | 4 splits / 2048 | 开 | 关 | 4 | ≥60 fps |
-| 高（默认） | 4× | 开 | 开 | 4 splits / 4096 | 开 | 开 | 5 | ≥45 fps（观感优先；实测约 51） |
+| 高（默认） | 2× | 开 | 关（PERF） | 4 splits / 70m | 开 | 开（40m） | 5 | ≥45 fps（实测 probe 55.4 / auto 48.1–55.0） |
+
+> P9-PERF（2026-11-19）：三档统一 **FSR1 0.9**（`rendering/scaling_3d`，AUD-720）；
+> 高档关闭 SSIL（AUD-704 销账）、保留体积雾/4 splits/2× MSAA。中/低档实测
+> 120 fps（vsync 上限）。
 
 - 设置入口：主菜单「设置」新增「画质」三档；保存到设置持久化（具体字段与版本按
   `SaveSettingsRules` 现状定）。
@@ -864,9 +871,9 @@ P1a 目前钉死以下值（`src/P1aSelfTest.cs` 3113–3178、3259–3266）：
 ### 12.1 目标
 
 - 当前机器、1920×1080、窗口模式、**默认高档（P9-7）**：**平均 ≥45 fps**
-  （2026-11-18 实测约 51，观感优先）；
-- 中档：平均 ≥60 fps；
-- 低档：平均 ≥45 fps；
+  （2026-11-19 P9-PERF 后 probe 55.4、正常启动 auto 48.1–55.0，观感优先）；
+- 中档：平均 ≥60 fps（P9-PERF 后实测 120，vsync 上限）；
+- 低档：平均 ≥45 fps（P9-PERF 后实测 120，vsync 上限）；
 - 若默认高档实测平均 <45 fps：自动降中档并记录，作为 P9-7 的例外处理；
 - 加载时间不增加（所有纹理运行时生成，注意首次进入的卡顿）。
 
