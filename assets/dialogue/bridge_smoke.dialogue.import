@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://bm4dnepl0twbr"
+path="res://.godot/imported/bridge_smoke.dialogue-b0a819f4fb20123e52a3dadf717d9886.tres"
+
+[deps]
+
+source_file="res://assets/dialogue/bridge_smoke.dialogue"
+dest_files=["res://.godot/imported/bridge_smoke.dialogue-b0a819f4fb20123e52a3dadf717d9886.tres"]
+
+[params]
+
+defaults=true
