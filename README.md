@@ -60,10 +60,16 @@
 - 2026-11-19：**P9-E 收口**：Quaternius CC0 自然资产 4 模型 × 7 实例（5 树 + 2 灌木），
   只读复制自家 Unity 源仓；D16 六项核对 + AUD-718/719（205 checks）。同机位 40.6 fps。
   详见 [CC0 自然资产报告](reports/p9-e-cc0-nature-closeout-2026-11-19.md)。
+- 2026-11-19：**P9-E2 收口**：追加 3 张树皮法线、Pine ×3、碎石 ×24、花 ×36、
+  草 ×110；源包无岩石/花草网格，用同一批 CC0 贴图驱动程序化低模/卡片。
+  AUD-718 从 10 文件扩到 18 文件，新增 AUD-721/722（208 checks），AUD-719 不动。
+  前台 probe 49.4–55.0 fps、auto 48.4–51.3（3/3 保持高档）；0.95/TAA/FSR2 均未
+  在保住 45 余量的前提下胜出，FSR1 0.9 与 AUD-720 保持。详见
+  [E2 收口](reports/p9-e-addon-closeout-2026-11-19.md)。
 - 2026-11-19：**P9-PERF 收口**：高档关 SSIL（SSAO 保留）+ FSR1 0.9，保留体积雾/
   4 splits/2× MSAA；正常启动 auto 48.1–55.0 fps，5/5 保持高档。AUD-704 销账 +
   AUD-720（206 checks）。详见 [性能批报告](reports/p9-perf-high45-closeout-2026-11-19.md)。
-- 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2/B3、C1/C2/C3、D1/D2/D3、E、PERF 已落地）：
+- 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2/B3、C1/C2/C3、D1/D2/D3、E/E2、PERF 已落地）：
   [reports/p9-progress-2026-11-18.md](reports/p9-progress-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
@@ -104,12 +110,14 @@
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
   审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
   详见验收报告 §二十一。
-- 当前读数（2026-11-19 P9-PERF 复跑）：Rebuild 0 警 0 错、`dotnet test` 570/570、headless
+- 当前读数（2026-11-19 P9-E2 复跑）：Rebuild 0 错 / 30 条 addon 警告（并行对话桥）、
+  `dotnet test` 574/574、headless
   `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
   `P1A_PASS checks=1073`（磁盘有自动档分支；无自动档时 1072）、
-  `--audit checks=206 na=1 failures=0 groups=48/48`。高档 probe 55.4 fps、
-  正常启动 auto 48.1–55.0（5/5 保持高档）；中/低档 120 fps（vsync 上限）。
+  `--audit checks=208 na=1 failures=0 groups=48/48`。高档前台 probe 49.4–55.0 fps、
+  正常启动 auto 48.4–51.3（3/3 保持高档）；中/低档 120 fps（vsync 上限）。
   B2/B3/E 的 40.7/39.9/40.6 与 47.2、39.3/40.2 均为性能批前旧读数。
+  性能读数必须让 Godot 窗口在前台；未聚焦时 Windows 会压到 35–42 fps。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
@@ -302,8 +310,8 @@ builds/windows/
   旧档槽 3 偶发极远坐标登记 D15 待观察。决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
 - 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
 - D16：源仓 6 张 CC0 贴图只复制落地（[docs/cc0-surfaces.md](docs/cc0-surfaces.md)），AUD-402 转真；
-  P9-E 按同一口径追加 Quaternius 自然模型 10 文件（[docs/cc0-nature.md](docs/cc0-nature.md)），
-  AUD-718/719 转真；D17/D18 已决定不做并归档
+  P9-E/E2 按同一口径追加 Quaternius 自然模型与贴图 18 文件
+  （[docs/cc0-nature.md](docs/cc0-nature.md)），AUD-718/719/721/722 转真；D17/D18 已决定不做并归档
   （[open-decisions-2026-11-04.md](reports/open-decisions-2026-11-04.md)）。
 - 下一步：D11（SDK 8 网络受阻）、D15 旧档观察、AUD-501/582 已定案不做；AUD-551 已于本轮转真（判据见验收报告 §十六），
   P5 坏灯态已补齐（判据见验收报告 §十七）。

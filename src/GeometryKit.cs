@@ -110,6 +110,7 @@ public static class GeometryKit
     public const string GroundGrassShaderPath = "res://src/Shaders/GroundGrass.gdshader";
     public const string GroundAsphaltShaderPath = "res://src/Shaders/GroundAsphalt.gdshader";
     public const string MetalWearShaderPath = "res://src/Shaders/MetalWear.gdshader";
+    public const string FoliageKeyShaderPath = "res://src/Shaders/FoliageKey.gdshader";
 
     /// <summary>
     /// P9-B2：着色器材质采样了哪张程序化/CC0 贴图。审计据此在
@@ -259,7 +260,8 @@ public static class GeometryKit
     /// 贴图由导入的 PNG 加载；树叶走 AlphaScissor + 双面，树皮不透明。
     /// 沿用 SolidCache 的按名共享口径，AUD-541 静态合批判据不变。
     /// </summary>
-    public static StandardMaterial3D Cc0Nature(string name, string texturePath, bool cutout)
+    public static StandardMaterial3D Cc0Nature(string name, string texturePath, bool cutout,
+        string? normalPath = null)
     {
         if (SolidCache.TryGetValue(name, out var cached))
         {
@@ -281,6 +283,21 @@ public static class GeometryKit
             Metallic = 0f,
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
         };
+        if (normalPath != null)
+        {
+            Texture2D? normal = GD.Load<Texture2D>(normalPath);
+            if (normal != null)
+            {
+                mat.NormalEnabled = true;
+                mat.NormalTexture = normal;
+                mat.NormalScale = 1.0f;
+            }
+            else
+            {
+                GD.PushWarning($"[P9] CC0 nature normal missing: {normalPath}");
+            }
+        }
+
         if (cutout)
         {
             mat.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
@@ -289,6 +306,44 @@ public static class GeometryKit
         }
 
         SolidCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
+    /// P9-E 追加：把无 α 的白色底草地贴图 / 带 α 的花卉图集当裁切卡片用
+    /// （FoliageKey shader 丢弃近白与透明像素）。共享 ShaderCache；
+    /// 只用于 MultiMesh 植被，不参与 AUD-541 的 MeshInstance 集。
+    /// </summary>
+    public static ShaderMaterial Cc0KeyedFoliage(string name, string texturePath, Vector2 uvScale,
+        Vector2? uvOffset = null, float keyThreshold = 0.90f)
+    {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+        {
+            return cached;
+        }
+
+        Shader? shader = GD.Load<Shader>(FoliageKeyShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[P9] foliage shader not found: {FoliageKeyShaderPath}");
+        }
+
+        Texture2D? texture = GD.Load<Texture2D>(texturePath);
+        if (texture == null)
+        {
+            GD.PushWarning($"[P9] CC0 foliage texture missing: {texturePath}");
+        }
+
+        var mat = new ShaderMaterial { Shader = shader, ResourceName = name };
+        if (texture != null)
+        {
+            mat.SetShaderParameter("albedo_tex", texture);
+        }
+        mat.SetShaderParameter("uv_scale", uvScale);
+        mat.SetShaderParameter("uv_offset", uvOffset ?? Vector2.Zero);
+        mat.SetShaderParameter("key_threshold", keyThreshold);
+        ShaderCache[name] = mat;
+        BindShaderTexture(name, "albedo_tex", texture);
         return mat;
     }
 
