@@ -21,3 +21,9 @@ config/features=PackedStringArray("4.7", "C#")
 [dotnet]
 
 project/assembly_name="DormitoryNotesGodot.Integration.Tests"
+
+[autoload]
+
+; DM4 运行时单件（C# 侧 DialogueManagerRuntime 经 Engine.GetSingleton 解析，必须同名；
+; addon 与主仓 addons/dialogue_manager 同版本复制，同步性由 gdUnit 冒烟判据对账）
+DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"

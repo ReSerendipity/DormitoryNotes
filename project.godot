@@ -12,6 +12,17 @@ config/features=PackedStringArray("4.7", "C#")
 ; DormitoryNotes/ProjectSettings/ProjectSettings.asset:191）。
 config/version="0.1.0"
 
+[editor_plugins]
+
+; DM4 spike（2026-11-19，reports/dm4-spike-2026-11-19.md）：Dialogue Manager v4.2.0
+; 编辑器插件启用——.dialogue 导入插件与编译器经此注册；候拍板 Q1 通过后此节转正
+enabled=PackedStringArray("res://addons/dialogue_manager/plugin.cfg")
+
+[autoload]
+
+; DM4 运行时单例（C# 侧 DialogueManagerRuntime 经 Engine.GetSingleton 解析，必须同名）
+DialogueManager="*res://addons/dialogue_manager/dialogue_manager.gd"
+
 [display]
 
 window/size/viewport_width=1920
