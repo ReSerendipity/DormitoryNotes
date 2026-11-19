@@ -7,17 +7,18 @@
 
 ## 1. 三会话提交与范围（origin/main..HEAD 共 12 条）
 
-### 1.1 本会话（调研 / DM 桥 / 续件 / 代提交）——5 条
+> 归属依据：**提交时间＋各会话自述**（主控 2026-11-20 修正）——OpenCode 三条 11-19 23:17 /
+> 23:56 / 11-20 00:01 提交；本会话三条均在 11-20 00:22 之后代提交（git 时间戳逐条吻合）。
+
+### 1.1 本会话（续件 / 代提交）——3 条
 
 | 提交 | 内容 |
 | --- | --- |
-| `8fb2628` | DM4 spike（Q1/Q4）：Dialogue Manager v4.2.0 addon 落库×2（游戏工程+第三轨冒烟用同版本复制）、两侧 autoload 接线、四点验证 ①②③④ 全 PASS |
-| `91b9cb5` | 对话桥实现（Q2/Q3/Q5 执行）：DialogueBridgeGenerator（DialogueData→DM v4 .dialogue，R1~R5 规则判据+快照对账）+第三轨运行时判据（双轮 4/4）+桥冒烟产物入库；R3 校准——mutation 不走 DM（include_classes 仅解析 GDScript 全局类+C# 对象派发时序不稳定），数值结算留模型侧按 Legacy 同路径 |
 | `c92d66a` | **代提交** ZCode #2 的 3e-1/3e-3 批（15 文件+PressureMilestones.cs）：E5/Echo 真相轨判定入轨+E4_Breakthrough→E4_Numb 改名+压抑事件表×4；代提交前本会话复跑全链绿 |
 | `1c39e35` | chore：对话桥三文件 .uid 入库 |
 | `c9253e5` | 体育器材收尾（批 3 续件）：篮球架 3 件（SceneContent/篮球活动点语义位）+足球门×2 各 3 件（Playground 子树/场地两端，门宽 7.32 标准值）；AUD-617f/723 子树计数入判；源值不在本机按语义替位+残差注记候销账（D14 先例） |
 
-### 1.2 ZCode #2（p9 视觉批 / 3e 收口 / E5-R1）——7 条
+### 1.2 ZCode #2（p9 视觉批 / 3e 收口 / E5-R1）——6 条
 
 | 提交 | 内容 |
 | --- | --- |
@@ -25,13 +26,18 @@
 | `5170678` | p9-B3 金属磨损+路面标线（AUD-716/717） |
 | `af80ac4` | p9-E Quaternius CC0 自然资产（AUD-718/719；采纳 wheels-survey §3 推荐） |
 | `6e85164` | p9 性能：45+ fps 保真档（SSIL off、FSR1 0.9） |
-| `e3456de` | p9-E2 树皮法线/松树/岩石/地面细节（AUD-718/721/722） |
 | `49e06a0` | docs(3e)：批 3e 收口报告——覆盖度核对（c92d66a 对 3e-1~3e-4 全覆盖）+缺口 E5-R1 登记（只报告未动手）+四条基线复跑+README 阶段行 |
 | `716d95b` | fix(ending)：E5-R1 一行修——Replay 路径删除 E5_Echo 挡回残留，补 P1a Replay 回归 ×2（checks 1076） |
 
-### 1.3 OpenCode——0 条提交
+### 1.3 OpenCode（DM4 spike / 对话桥 / p9-E2 树皮）——3 条
 
-只读复核 HEAD `716d95b`，结论无回归（未动工作区）。
+| 提交 | 内容 |
+| --- | --- |
+| `8fb2628` | DM4 spike（Q1/Q4）：Dialogue Manager v4.2.0 addon 落库×2（游戏工程+第三轨冒烟用同版本复制）、两侧 autoload 接线、四点验证 ①②③④ 全 PASS |
+| `91b9cb5` | 对话桥实现（Q2/Q3/Q5 执行）：DialogueBridgeGenerator（DialogueData→DM v4 .dialogue，R1~R5 规则判据+快照对账）+第三轨运行时判据（双轮 4/4）+桥冒烟产物入库；R3 校准——mutation 不走 DM（include_classes 仅解析 GDScript 全局类+C# 对象派发时序不稳定），数值结算留模型侧按 Legacy 同路径 |
+| `e3456de` | p9-E2 树皮法线/松树/岩石/地面细节（AUD-718/721/722） |
+
+另：OpenCode 会话末段对 HEAD `716d95b` 做只读复核，结论无回归。
 
 ### 1.4 协作注记（多会话并行复盘）
 
