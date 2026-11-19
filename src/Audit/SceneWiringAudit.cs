@@ -853,8 +853,8 @@ namespace DormitoryNotes.Audit
         private void AuditEnding()
         {
             Check(CountByType<UI.EndingPanel>(_spike) == 1, "AUD-311", "EndingPanel 恰好 1 个");
-            Check(EndingContent.TitleFor(EndingTrack.E4_Breakthrough) != null
-                  && EndingContent.TitleFor(EndingTrack.E4_Breakthrough).Length > 0, "AUD-312",
+            Check(EndingContent.TitleFor(EndingTrack.E4_Numb) != null
+                  && EndingContent.TitleFor(EndingTrack.E4_Numb).Length > 0, "AUD-312",
                 "结局标题真源非空（EndingContent 直迁表）");
         }
 

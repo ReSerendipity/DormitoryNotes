@@ -461,6 +461,12 @@ namespace DormitoryNotes.Core.Data
             report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
                 dlgSubject, ContentDrafts.DialogueLines("dlg_subject"), errors);
 
+            // P7 批 3e-2：考前夜三选一（day7 熄灯后选择器优先）
+            DialogueData dlgExamEve = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueExamEvePath, "dlg_exam_eve", ContentDrafts.DialogueLines("dlg_exam_eve"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgExamEve, ContentDrafts.DialogueLines("dlg_exam_eve"), errors);
+
             // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
             DialogueData dlgAHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
                 ContentDrafts.DialogueAHookPath, "dlg_roommate_a_hook", ContentDrafts.DialogueLines("dlg_roommate_a_hook"));

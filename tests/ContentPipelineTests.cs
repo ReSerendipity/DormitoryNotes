@@ -335,8 +335,8 @@ namespace DormitoryNotesGodot.Tests
             var errors = new List<string>();
 
             Assert.Equal(0, ContentPipeline.UpsertAllDraftDialogues(assets, errors));
-            // 登记表 18 份对话资产全缺（P7 批 3a：6 默认 + 12 钩子/深交）——逐条吵，不静默漏量
-            Assert.Equal(18, errors.Count);
+            // 登记表 19 份对话资产全缺（批 3a 18 + 3e-2 考前夜 1）——逐条吵，不静默漏量
+            Assert.Equal(19, errors.Count);
             Assert.All(errors, e => Assert.Contains("不存在", e));
         }
 

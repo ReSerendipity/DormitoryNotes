@@ -122,10 +122,10 @@ namespace DormitoryNotes.Core
     public enum EndingTrack
     {
         E1_Collapse,        // 崩溃：《长夜》
-        E2_Escape,          // 逃离：《围墙之外》
+        E2_Companied,          // 逃离：《围墙之外》
         E3_Ordinary,        // 平凡：《又是普通的一学期》
-        E4_Breakthrough,    // 破茧：《和一个自己讲和》
-        E5_TruthReserved    // 真相：预留（候剧情拍板，本版不判定）
+        E4_Numb,    // 破茧：《和一个自己讲和》
+        E5_Echo    // 真相：预留（候剧情拍板，本版不判定）
     }
 
     /// <summary>

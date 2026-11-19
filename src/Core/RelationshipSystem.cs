@@ -36,28 +36,33 @@ namespace DormitoryNotes.Core
         private readonly Dictionary<string, int> _suspicion = new();
         private readonly HashSet<string> _doneHooks = new();
 
-        /// <summary>钩子/深交段结算表：dialogueId → (Trust, Confidence, Suspicion) 增量。</summary>
-        private static readonly Dictionary<string, (int Trust, int Conf, int Susp)> HookRewards =
+        /// <summary>
+        /// 钩子/深交段结算表：dialogueId → (Trust, Confidence, Suspicion, Sanity, Pressure) 增量。
+        /// P7 批 3e-2：扩展 Sanity/Pressure 维度（考前夜三选一的"小幅影响"，GDD §12.1）。
+        /// </summary>
+        private static readonly Dictionary<string, (int Trust, int Conf, int Susp, int Sanity, int Pressure)> HookRewards =
             new()
             {
                 // 周远：帮打水（日常钩子）；失眠心事（深交段）
-                ["dlg_roommate_a_hook"] = (6, 5, 0),
-                ["dlg_roommate_a_deep"] = (4, 8, 0),
+                ["dlg_roommate_a_hook"] = (new() { Trust = 6, Conf = 5, Susp = 0, Sanity = 0, Pressure = 0 }),
+                ["dlg_roommate_a_deep"] = (new() { Trust = 4, Conf = 8, Susp = 0, Sanity = 0, Pressure = 0 }),
                 // 李笑：替带便宜的菜（日常钩子）；家信心事（深交段）
-                ["dlg_roommate_b_hook"] = (5, 6, 0),
-                ["dlg_roommate_b_deep"] = (4, 8, 0),
+                ["dlg_roommate_b_hook"] = (new() { Trust = 5, Conf = 6, Susp = 0, Sanity = 0, Pressure = 0 }),
+                ["dlg_roommate_b_deep"] = (new() { Trust = 4, Conf = 8, Susp = 0, Sanity = 0, Pressure = 0 }),
                 // 赵磊：晨跑搭子（日常钩子）；查寝掩护（深交段）
-                ["dlg_roommate_c_hook"] = (6, 5, 0),
-                ["dlg_roommate_c_deep"] = (4, 8, 0),
+                ["dlg_roommate_c_hook"] = (new() { Trust = 6, Conf = 5, Susp = 0, Sanity = 0, Pressure = 0 }),
+                ["dlg_roommate_c_deep"] = (new() { Trust = 4, Conf = 8, Susp = 0, Sanity = 0, Pressure = 0 }),
                 // 课代表：传纸条共患难（日常钩子）；班级事务底细（深交段）
-                ["dlg_class_rep_hook"] = (5, 4, 0),
-                ["dlg_class_rep_deep"] = (3, 7, 0),
+                ["dlg_class_rep_hook"] = (new() { Trust = 5, Conf = 4, Susp = 0, Sanity = 0, Pressure = 0 }),
+                ["dlg_class_rep_deep"] = (new() { Trust = 3, Conf = 7, Susp = 0, Sanity = 0, Pressure = 0 }),
                 // 班主任：查寝谈话（日常钩子）；谈话里读出的关切（深交段）
-                ["dlg_homeroom_hook"] = (4, 3, 0),
-                ["dlg_homeroom_deep"] = (3, 6, 0),
+                ["dlg_homeroom_hook"] = (new() { Trust = 4, Conf = 3, Susp = 0, Sanity = 0, Pressure = 0 }),
+                ["dlg_homeroom_deep"] = (new() { Trust = 3, Conf = 6, Susp = 0, Sanity = 0, Pressure = 0 }),
                 // 科任：抽查背诵（日常钩子）；科任的私房话（深交段）
-                ["dlg_subject_hook"] = (4, 3, 0),
-                ["dlg_subject_deep"] = (3, 6, 0),
+                ["dlg_subject_hook"] = (new() { Trust = 4, Conf = 3, Susp = 0, Sanity = 0, Pressure = 0 }),
+                ["dlg_subject_deep"] = (new() { Trust = 3, Conf = 6, Susp = 0, Sanity = 0, Pressure = 0 }),
+                // 3e-2：考前夜三选一（一次性；Sanity 正=恢复、Pressure 正=增压）
+                ["dlg_exam_eve"] = (new() { Trust = 4, Conf = 0, Susp = 0, Sanity = 2, Pressure = -2 }),
             };
 
         public override void _EnterTree() => _instance = this;
@@ -88,6 +93,13 @@ namespace DormitoryNotes.Core
                 AddConfidence(npcId, reward.Conf);
             if (reward.Susp != 0)
                 AddSuspicion(npcId, reward.Susp);
+
+            // 3e-2：考前夜维度的数值结算（Sanity 正=恢复走 Restore；Pressure 正=增压）
+            GameManager? gm = GameManager.Instance;
+            if (gm?.Sanity != null && reward.Sanity > 0)
+                gm.Sanity.Restore(reward.Sanity, "考前夜");
+            if (gm?.Pressure != null && reward.Pressure != 0)
+                gm.Pressure.AddPressure(reward.Pressure, "考前夜");
 
             // P7 批 3c：深交段完成 → 收对应真线索（对话通道，GDD §7.2）
             if (dialogueId.EndsWith("_deep") && ClueSystem.Instance != null)

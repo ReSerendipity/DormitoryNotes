@@ -143,19 +143,19 @@ namespace DormitoryNotes.UI
             int wallClimbCount = gm != null && gm.Violation != null
                 ? gm.Violation.CountClimbsInDays(firstDay, lastDay)
                 : 0;
+            int trueClues = Core.ClueSystem.Instance?.TrueCollectedCount ?? 0;
             EndingTrack track = EndingRules.Resolve(
                 _pressurePeak, _sanityMin,
-                EndingRules.ExamRankPercent(e.Rank), socialEventCount, wallClimbCount);
+                EndingRules.ExamRankPercent(e.Rank), socialEventCount, wallClimbCount,
+                trueClues);
 
             ShowEnding(track, _pressurePeak, _sanityMin, e.Rank, socialEventCount);
         }
 
-        /// <summary>展示指定结局。E5 预留轨本版不展示，调用方传入也会被挡回。</summary>
+        /// <summary>展示指定结局（3e-4 起 E5 臆想回响为正式轨，照常展示）。</summary>
         public void ShowEnding(EndingTrack track, float pressurePeak, float sanityMin,
             int rank, int socialCount)
         {
-            if (track == EndingTrack.E5_TruthReserved)
-                return;
 
             _isOpen = true;
             LastTrack = track;
@@ -216,7 +216,7 @@ namespace DormitoryNotes.UI
 
             var track = (EndingTrack)PrefsGetInt(EndingFlowRules.TrackKey,
                 (int)EndingTrack.E3_Ordinary);
-            if (track == EndingTrack.E5_TruthReserved)
+            if (track == EndingTrack.E5_Echo)
                 return;
 
             ShowEnding(track,

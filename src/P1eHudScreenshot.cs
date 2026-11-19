@@ -151,7 +151,7 @@ namespace DormitoryNotes.Spike
             game.ChangeState(GameState.Playing);
 
             // 结局态：出分展示（E4 判据真实数值：压抑 40≤40/名次前 30%/社交 61≥60）
-            endingShot.ShowEnding(Core.EndingTrack.E4_Breakthrough, 40f, 55f, 3, 61);
+            endingShot.ShowEnding(Core.EndingTrack.E4_Numb, 40f, 55f, 3, 61);
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), EndingShotPath);
             endingShot.ContinueToMainMenu(); // → MainMenu，接主菜单态

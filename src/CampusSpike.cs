@@ -236,6 +236,8 @@ public partial class CampusSpike : Node3D
         // P7 批 3a：关系系统（亲密度/可疑度内存账 + 档位/钩子登记；Trust 既有存档账本不动）
         AddChild(new Core.RelationshipSystem { Name = "RelationshipSystem" });
         AddChild(new Core.ClueSystem { Name = "ClueSystem" });
+        // P7 批 3e-3：压抑事件表 ×4（阶段切换一次性 Notice，GDD §13 待填①）
+        AddChild(new Core.PressureMilestones { Name = "PressureMilestones" });
         AddChild(new SaveSystem { Name = "SaveSystem" });
 
         var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "DialogueSystem" };
