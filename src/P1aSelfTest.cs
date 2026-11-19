@@ -2851,6 +2851,18 @@ public partial class P1aSelfTest : Node
         Check(endingBox.Visible && endingPanel.IsOpen && endingPanel.LastTrack == EndingTrack.E5_Echo
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《回响》",
             "P1e E5 臆想回响正式展示（3e-4 解除预留挡回）");
+
+        // E5-R1 回归（2026-11-19 拍板）：E5 判定后主菜单「重演」应展示《回响》——
+        // ShowEnding(E5) 已 Persist track=E5_Echo；旧 Replay 路径挡回残留已删（一行修）。
+        endingPanel.ContinueToMainMenu();
+        Check(!endingBox.Visible && game.CurrentState == GameState.MainMenu,
+            "P1e E5-R1 前置：回主菜单收起面板（结局标记保留）");
+        endingPanel.Replay();
+        Check(endingBox.Visible && endingPanel.LastTrack == EndingTrack.E5_Echo
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《回响》",
+            "P1e E5-R1 回归：主菜单重演展示《回响》（Replay 挡回残留已删）");
+        endingPanel.ContinueToMainMenu();
+        UI.EndingPanel.ClearEndingState();
         endingPanel.ContinueToMainMenu();
         UI.EndingPanel.ClearEndingState();
         // 峰谷账本 → 期末出分端到端（ExamRankedEvent 自动判定；SocialEventDirector
