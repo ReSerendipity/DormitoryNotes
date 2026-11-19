@@ -1,0 +1,12 @@
+~ dlg_bridge_smoke
+NPC: 第一句（桥冒烟占位文本，非剧情内容）。
+=> dlg_bridge_smoke_l2
+
+~ dlg_bridge_smoke_l2
+周远: 第二句：带选项的提问？
+- 选项 A（信任 +2） => dlg_bridge_smoke_l3
+- 选项 B（结束） => END
+
+~ dlg_bridge_smoke_l3
+周远: 第三句：A 支收尾。
+=> END

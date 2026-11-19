@@ -95,3 +95,20 @@ DialogueManagerRuntime（C#）：GetNextDialogueLine 逐句 await / 选项 / mut
 spike 收口 = headless 冒烟绿 + spike 记录（兼容矩阵原文）入库；实现收口 = §4 三判据全绿 +
 既有判据零退化 + 台词计数对账逐字（P8-7 流程不变）+ Play 对照（DM 路径对话可推进、分支可走、
 数值奖励到账）。
+
+## 8. 落地校准（2026-11-19 实现日）
+
+- **已落地**：§4-① 生成器单测（R1~R5 逐规则 + `assets/dialogue/bridge_smoke.dialogue` 快照对账，
+  xUnit 5 判据）＋ §4-②③ 合并落**第三轨**（gdUnit4Net 引擎内：CreateResourceFromText 解析 +
+  GetNextDialogueLine 逐句推进 + responses 分支 + 收束，双轮 4/4）——P1a 解析 probe 候 3e 内容
+  进游戏链时再增（本轮游戏链无 DM 对话）。
+- **§3-c 门面未引入（YAGNI，有据）**：DM v4.2 `include_classes` 仅解析 **GDScript 全局类清单**
+  （`ProjectSettings.get_global_class_list()`），C# 静态类不可达；C# 对象方法 mutation 经
+  `ResolveThingMethod` 单帧等待，派发时序不稳定（含一次两绿后持续红的复现）——**数值结算不进
+  .dialogue**：TrustDelta 结算留在模型侧（DialogueData.Choices 单一真源），运行时接线按 Legacy
+  同路径在选项选中时记账。门面（条件行/Trust 读）候 3e 条件内容接线时引入，届时先以同款
+  第三轨用例验证 DM 条件解析通道。
+- **R3 响应语法要点**（实测）：响应行**不得带尾随 `=>`**（会被解析进选项文本）；DM v4.2 行字段
+  更名 `character`/`responses`（v3 为 character_name/choices）。
+- 留待项：DialoguePanel 呈现接线（DM 路径逐句喂现有面板）、游戏链 .dialogue 导入与 P1a probe、
+  ContentDrafts 真实分段过桥（候并行批次 P8-7 审改落地后）。
