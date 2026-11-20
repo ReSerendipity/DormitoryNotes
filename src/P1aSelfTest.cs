@@ -3891,6 +3891,49 @@ public partial class P1aSelfTest : Node
         }
         Check(chainsOk,
             "P2 台词审改：12 段链完整性（LineId 无重/跳转无死链/choices≤4/end 收束）");
+
+        // P8-7 补链（2026-11-20）：dlg_exam_eve 可达性——start 三选项均能到 end，
+        // talk3/review2/sleep2/end 补链后均不再是死行（与上面 12 段检查同源）。
+        var examEve = libReview?.DialogueById("dlg_exam_eve");
+        bool examEveReach = false;
+        if (examEve != null && examEve.Lines.Count > 0)
+        {
+            var byId = new Dictionary<string, DialogueLineData>();
+            foreach (var ln in examEve.Lines)
+                byId[ln.LineId] = ln;
+
+            HashSet<string> ReachableFrom(string startId)
+            {
+                var seen = new HashSet<string>();
+                var stack = new Stack<string>();
+                stack.Push(startId);
+                while (stack.Count > 0)
+                {
+                    string id = stack.Pop();
+                    if (!seen.Add(id) || !byId.TryGetValue(id, out var ln))
+                        continue;
+                    if (ln.NextLineId.Length > 0)
+                        stack.Push(ln.NextLineId);
+                    foreach (var ch in ln.Choices)
+                        if (ch.NextLineId.Length > 0)
+                            stack.Push(ch.NextLineId);
+                }
+                return seen;
+            }
+
+            var startLine = examEve.Lines.Find(ln => ln.LineId == "start");
+            var fromStart = ReachableFrom("start");
+            examEveReach = startLine != null
+                && startLine.Choices.Count == 3
+                && startLine.Choices.TrueForAll(ch => ReachableFrom(ch.NextLineId).Contains("end"))
+                && fromStart.Contains("talk3")
+                && fromStart.Contains("review2")
+                && fromStart.Contains("sleep2")
+                && fromStart.Contains("end")
+                && byId.ContainsKey("end");
+        }
+        Check(examEveReach,
+            "P8-7 补链：dlg_exam_eve 三选项均可到 end（talk3/review2/sleep2/end 非死行）");
     }
 
     private static int CountModelMeshes(Node root)

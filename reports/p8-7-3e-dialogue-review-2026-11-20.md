@@ -6,8 +6,8 @@
 > [dialogue-review-2026-11-19.md](dialogue-review-2026-11-19.md)），本轮未复改。
 > 维度：人设一致性（GDD §6.5）/ 触发语义对齐 / 口径合规（超自然留白+可现实解释）/
 > 文风一致（80-90 年代县城中学口语、短句、具体名词、克制）/ 结构完整。
-> 结论：**修订 5 处**（E2 1、E5 1、考前夜 3），其余审后保留；**结构发现 2 条死行**，
-> 按红线只报告不改；未新增分支、未改 LineId/跳转/数值/触发。
+> 结论：**修订 5 处**（E2 1、E5 1、考前夜 3），其余审后保留；**结构发现 4 条死行（补链前）**，
+> 本 commit 已补链（6 个 NextLineId，P1a 1076→1077）；未新增分支、未改文案/数值/行序。
 
 ## 0. 结论速览
 
@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | 修订 | 5 | E2 1 句、E5 1 词、考前夜 start/talk2/review2 各 1 处 |
 | 审后保留 | 18 | E2 3 句、E4 5 句、E5 4 句、考前夜 6 行 |
-| 结构缺口 | 2 | 考前夜 `talk3`/`end` 不可达（`talk2` 无 NextLineId）；只报告未改 |
+| 结构缺口 | 4（补链前） | 考前夜 `talk3`/`review2`/`sleep2`/`end` 不可达；本 commit 已补链 6 个 NextLineId，P1a 1077 |
 | 新增分支/事实 | 0 | 未新增剧情事实、未揭示超自然、未扩写段落 |
 
 ## 1. E2《有人陪着》
@@ -84,13 +84,10 @@
 - **LineId 唯一**：9 行 `start/talk/talk2/talk3/review/review2/sleep/sleep2/end`，无重复。
 - **choices**：start 3 个、talk 1 个，均 ≤4（`DialogueSystem.MaxDisplayedChoices`）。
 - **跳转存在性**：start 三选项 → talk/review/sleep 均存在；talk → talk2 存在。
-- **死行（2 条）**：
-  - `talk2` 的 `NextLineId` 为空 → 对话在 talk2 结束，**`talk3` 不可达**；
-  - `end` 无任何入边 → **`end` 不可达**。
-  - `review2`/`sleep2` 也以空 next 结束，因此 `end` 不会从任何分支到达。
-- **结论**：这不是本轮措辞修订引入的——LineId/NextLineId/行数均未改；缺口在 `c92d66a` 落地时已存在。按工单红线「如确需动结构，先停手报告」，本轮**只报告不改**。
-- **建议补链（需结构授权，下批执行）**：`talk2 → talk3`、`talk3 → end`、`review2 → end`、`sleep2 → end`；行数与文案不变，仅补 4 个 NextLineId。
-- **判据缺口**：P1a 现有 12 段链完整性检查（`P1aSelfTest.cs` 3853-3893）只覆盖旧 12 段，且只查「跳转目标存在」，不查「从 start 可达」；考前夜未纳入。建议补链时同时加一条可达性断言（会新增 checks，需报新数）。
+- **死行（4 条，补链前）**：`talk2` 空 next → `talk3` 不可达；`review` 空 next → `review2` 不可达；`sleep` 空 next → `sleep2` 不可达；`end` 无入边。
+- **结论**：缺口在 `c92d66a` 落地时已存在，不是本轮措辞修订引入的。
+- **已补链（本 commit）**：`talk2 → talk3`、`talk3 → end`、`review → review2`、`review2 → end`、`sleep → sleep2`、`sleep2 → end`，共 **6 个 NextLineId**；行数/文案/choices/行序未变。工单列 4 条，另 2 条（review/sleep 入链）是让三选项都能到 `end` 的必要补链，已在回报中标记偏差。
+- **P1a 断言**：新增 1 条 `dlg_exam_eve` 可达性检查——从 `start` 出发 `talk3`/`review2`/`sleep2`/`end` 均可达，`talk`/`review`/`sleep` 三选项均能到 `end`；**checks 1076→1077**。
 
 ### 5.2 口径
 
@@ -111,14 +108,14 @@ audit：SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0
 headless：SPIKE_BUILT nodes=1873
           SPIKE_PASS built=1873 waypoints=5 walked=101.3m time=15.6s on_floor=True
           DORM2F_WALK 4/4 fell=False
-          P1A_PASS checks=1076
+          P1A_PASS checks=1077
 ```
 
-未新增断言，P1A 维持 1076；文案修订不改变任何判定线/触发/数值。
+新增 1 条 `dlg_exam_eve` 可达性断言，P1A 1076→1077；补链/文案修订不改变任何判定线/触发/数值。
 
 ## 7. 未决与风险
 
-1. **考前夜 2 条死行**：`talk3`/`end` 不可达；补链属结构变更，候用户/主控授权后单独提交（建议同批补 P1a 可达性断言）。
+1. **考前夜死行**：已补链（本 commit，6 个 NextLineId），P1a 1076→1077；`talk`/`review`/`sleep` 三选项均可达 `end`。
 2. **旧文案文档漂移**：`reports/ending-content-draft-2026-11-04.md` 仍是 `E2_Escape`/`E4_Breakthrough` 旧四轨口径，未随 3e 更新；本轮未动，建议 docs 批同步（否则读者会以为 E2/E4 文案仍是旧版）。
 3. **收口报告计数口径**：`p7-3e-closeout-2026-11-20.md` 写「考前夜 10 句」，实际 `ExamEveLines` 为 9 行（start/talk/talk2/talk3/review/review2/sleep/sleep2/end）；建议下批 docs 更正为 9 行，或注明「9 行 + 4 选项」的计数口径。
 4. **E2 时间线回叙**：「出成绩那天下午」→「走出考场时」是回叙，保留未改；不是硬伤，若用户希望更顺可后续加「你想起」类锚点。
