@@ -38,7 +38,9 @@ namespace DormitoryNotes.Core
 
         private void OnStageChanged(PressureStageChangedEvent e)
         {
-            if (_seen.Contains(e.NewStage) || !Table.TryGetValue(e.NewStage, out string text))
+            if (_seen.Contains(e.NewStage)
+                || !Table.TryGetValue(e.NewStage, out string? text)
+                || text is null)
                 return;
             _seen.Add(e.NewStage);
             EventBus.Publish(new NoticeEvent(text));
