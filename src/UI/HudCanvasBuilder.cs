@@ -23,7 +23,8 @@ namespace DormitoryNotes.UI
             hud.AddChild(topLeft);
 
             // P9-D1：时间块暗玻璃底衬（只做可读性，不动任何既有 Label 的坐标/尺寸）
-            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(282f, 100f), 10, 0.52f);
+            // P10 组4：底衬 α 0.52→0.36，弱化不隐藏，文字仍可读
+            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(282f, 100f), 10, 0.36f);
             timeBack.Position = new Vector2(-14f, -10f);
             topLeft.AddChild(timeBack);
 
@@ -53,7 +54,7 @@ namespace DormitoryNotes.UI
             topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topRight);
 
-            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(238f, 96f), 10, 0.52f);
+            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(238f, 96f), 10, 0.36f);
             statusBack.Position = new Vector2(-12f, -10f);
             topRight.AddChild(statusBack);
 
