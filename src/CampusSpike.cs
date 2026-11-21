@@ -158,6 +158,11 @@ public partial class CampusSpike : Node3D
             // P11-2 HUD 按需显示取证：唤醒/空闲/再唤醒三连拍（--p11-shot 门控，dev-only）
             AddChild(new P11HudFadeShot());
         }
+        else if (P11NightShot.IsRequested())
+        {
+            // P11-3 夜间主视觉取证：21:30 五机位（--p11-night 门控，dev-only）
+            AddChild(new P11NightShot());
+        }
         else if (P2SceneScreenshot.IsRequested())
         {
             // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
