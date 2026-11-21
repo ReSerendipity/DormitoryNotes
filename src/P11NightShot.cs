@@ -60,8 +60,10 @@ namespace DormitoryNotes.Spike
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 0f), 0f, 0.10f, "s1-gate");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, -40f), 0f, 0.10f, "s2-road");
             await Shoot(clock, player, camera, 1290, new Vector3(-8f, 0.85f, -50f), 90f, 0.05f, "s3-teach");
-            // 宿舍走廊是 2F（DORM2F），相机要在走廊层高度，不是地面 0.85
-            await Shoot(clock, player, camera, 1290, new Vector3(12f, 4.0f, -83f), 90f, 0.05f, "s4-dorm");
+            // 宿舍走廊是 2F（DORM2F），走廊语义区 corridor=[7..25, -84..-82]，中线 z=-83、楼板面 y=3.0。
+            // P11-8 修机位：原 (12, 4.0, -83) 正好站在楼梯洞口（9.6..12.68, -84..-82.6）上方，
+            // 拍出来是洞口边框+两面墙；挪到 x=18（洞口东侧）沿 -X 看整条走廊。
+            await Shoot(clock, player, camera, 1290, new Vector3(18f, 4.7f, -83f), 90f, 0.05f, "s4-dorm");
             // 反向：从教学楼前朝东看（远离路灯，检验“无灯区”是否死黑）
             await Shoot(clock, player, camera, 1290, new Vector3(-8f, 0.85f, -50f), -90f, 0.05f, "s5-teach-back");
 

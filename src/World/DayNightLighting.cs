@@ -87,7 +87,7 @@ namespace DormitoryNotes.World
         /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
-        private static readonly float[] _gradingExposure = { 1.32f, 1.32f, 1.75f, 1.00f, 0.90f, 0.95f, 1.05f, 1.32f, 1.32f };
+        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.90f, 0.95f, 1.05f, 1.32f, 1.32f };
         private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.20f, 1.18f, 1.18f, 1.08f, 1.08f };
 
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
