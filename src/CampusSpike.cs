@@ -582,7 +582,7 @@ public partial class CampusSpike : Node3D
         window.SetClosedNotice("窗口收了，餐盘都摞起来了。明天早起再来。");
         window.SetHideAfterCompleted(false);
 
-        var frame = GeometryKit.Solid("CanteenWindowFrame", new Color(0.42f, 0.45f, 0.5f));
+        var frame = GeometryKit.Solid("CanteenWindowFrame", new Color(0.44f, 0.42f, 0.38f));
         var tray = GeometryKit.Solid("CanteenWindowTray", new Color(0.72f, 0.7f, 0.64f));
         var windowBody = new StaticBody3D { Name = "Frame" }; // 窗框即碰撞体（Unity hasCollider 在 Frame）
         windowBody.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.3f, 1.8f, 2.4f) } });
@@ -1946,7 +1946,7 @@ public partial class CampusSpike : Node3D
 
         StandardMaterial3D parapetMat = GeometryKit.Solid("Parapet", new Color(0.60f, 0.59f, 0.56f));
         StandardMaterial3D plinthMat = GeometryKit.Solid("PlinthBand", new Color(0.34f, 0.35f, 0.36f));
-        StandardMaterial3D pipeMat = GeometryKit.Solid("DrainPipe", new Color(0.27f, 0.30f, 0.29f));
+        StandardMaterial3D pipeMat = GeometryKit.Solid("DrainPipe", new Color(0.295f, 0.285f, 0.265f));
         StandardMaterial3D equipMat = GeometryKit.Solid("RoofEquip", new Color(0.30f, 0.31f, 0.33f));
         StandardMaterial3D boardMat = GeometryKit.Solid("BoardFrame", new Color(0.30f, 0.25f, 0.18f));
 
@@ -3475,7 +3475,7 @@ public partial class CampusSpike : Node3D
             new Vector3(pxE, cy, Cz), parapetMat));
 
         // 落水管四角（源仓 Trim 常建件；贴墙外缘、顶到女儿墙顶）
-        var pipeMat = GeometryKit.Solid("DrainPipe", new Color(0.27f, 0.30f, 0.29f));
+        var pipeMat = GeometryKit.Solid("DrainPipe", new Color(0.295f, 0.285f, 0.265f));
         float px0 = Cx - Depth / 2f - 0.10f, px1 = Cx + Depth / 2f + 0.10f;
         float pz0 = Cz - Width / 2f - 0.10f, pz1 = Cz + Width / 2f + 0.10f;
         lib.AddChild(GeometryKit.Cylinder("LibPipe_NW", roofTop, 0.08f,
@@ -4034,7 +4034,7 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D glass = GeometryKit.Glossy("Vis_WindowGlass",
             new Color(0.085f, 0.105f, 0.125f), 0.20f, 0.55f, 0.25f);
         StandardMaterial3D frame = GeometryKit.Solid("Vis_WindowFrame",
-            new Color(0.33f, 0.35f, 0.36f));
+            new Color(0.35f, 0.34f, 0.32f));
         StandardMaterial3D sill = GeometryKit.Solid("Vis_WindowSill",
             new Color(0.64f, 0.62f, 0.58f));
 
