@@ -79,6 +79,17 @@ namespace DormitoryNotes.World
         [Export] private Color _duskSkyTint = new Color(0.80f, 0.50f, 0.32f, 1f);
         [Export] private Color _nightSkyTint = new Color(0.12f, 0.16f, 0.30f, 1f);
 
+        /// <summary>
+        /// P10 组 1 时段化：全局 AgX 曝光 1.0 会把 05:40 破晓压成近夜、正午又偏灰。
+        /// 按分钟给曝光/对比曲线（关键帧线性插值），其余调色仍由 VisualEnvironment 统一给；
+        /// 只在 DayNightLighting 里覆盖这两个值，不新增材质或资产。
+        /// 关键帧：夜晚 1.20 / 05:45 破晓峰值 1.75 / 07:00 常态 1.00 / 12:00 压到 0.90 /
+        /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
+        /// </summary>
+        private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
+        private static readonly float[] _gradingExposure = { 1.20f, 1.20f, 1.75f, 1.00f, 0.90f, 0.95f, 1.05f, 1.20f, 1.20f };
+        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.20f, 1.18f, 1.18f, 1.08f, 1.08f };
+
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
         // 户外可亮点光是最大点光池；近距离圈满强度、圈外平滑熄灭，中间 SmoothStep 防跳变。
         // 走廊灯本批刻意不分层：室内灯数量小、可见范围天然被墙挡，动它收益低还引入穿门观感问题。
@@ -368,10 +379,32 @@ namespace DormitoryNotes.World
             AtmosphereState.BaselineFogColor = fogColor;
             AtmosphereState.BaselineAmbientColor = ambientColor;
             ApplySkybox(minute, sunStrength, skyTint);
+            ApplyGrading(minute);
 
             ApplyStreetlights(streetlightsOn);
             ApplyCorridorLights(streetlightsOn);
             ApplyWindowGlow(minute);
+        }
+
+        /// <summary>
+        /// 时段曝光/对比写回（P10 组 1 时段化）。关键帧线性插值，边界与
+        /// _dawnTime/_dawnEnd/_duskTime/_nightTime 对齐；headless / 无环境时直接跳过。
+        /// </summary>
+        private void ApplyGrading(int minute)
+        {
+            if (_skyEnvironment?.Environment is not Godot.Environment env)
+                return;
+
+            int index = 0;
+            while (index < _gradingMinutes.Length - 2 && minute > _gradingMinutes[index + 1])
+                index++;
+
+            int from = _gradingMinutes[index];
+            int to = _gradingMinutes[index + 1];
+            float t = to == from ? 0f : Mathf.Clamp((minute - from) / (float)(to - from), 0f, 1f);
+
+            env.TonemapExposure = Mathf.Lerp(_gradingExposure[index], _gradingExposure[index + 1], t);
+            env.AdjustmentContrast = Mathf.Lerp(_gradingContrast[index], _gradingContrast[index + 1], t);
         }
 
         /// <summary>
