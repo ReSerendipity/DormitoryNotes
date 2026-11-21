@@ -119,6 +119,14 @@ namespace DormitoryNotes.World
         private List<GpuParticles3D> _groundFog = new();
         private float _tierTimer;
 
+        /// <summary>
+        /// P15 灯下地面光斑：每盏非坏灯一个软边 Decal（&lt;灯名&gt;_Pool，与灯头同级）。
+        /// 白天随路灯一起隐藏（Visible）；夜里按对应灯的距离分层系数写 EmissionEnergy
+        /// （baseEnergy 与灯的 LightEnergy/_streetlightIntensity 同源缩放），灯全灭写 0。
+        /// </summary>
+        private List<Decal> _lampPools = new();
+        private List<float> _lampPoolBaseEnergy = new();
+
         private DirectionalLight3D? _sun;
         private WorldEnvironment? _skyEnvironment;
         private List<Light3D> _streetLights = new();
@@ -171,6 +179,39 @@ namespace DormitoryNotes.World
             // 灯头发光材质：取任一 L<name>_Head 的共享 Glow 实例（名字含 Lamp 且
             // EmissionEnabled 的 MeshInstance3D；窗口光 WGlow* 不含 Lamp，不误收）。
             _lampGlowMaterial = FindLampGlowRecursive(GetTree().Root);
+            // P15：灯下光斑与路灯配对（坏灯本就没有 pool，配不上对的自然跳过）。
+            CollectLampPools();
+        }
+
+        /// <summary>
+        /// P15 光斑收集：按名字递归收所有以 _Pool 结尾的 Decal（更稳的做法），
+        /// 再按灯的父灯头名（&lt;灯名&gt;_Head 去后缀）与 pool 名（&lt;灯名&gt;_Pool）配对；
+        /// 配不上就跳过，不抛异常。顺序与 _streetLights 一致，供分层逐位缩放。
+        /// </summary>
+        private void CollectLampPools()
+        {
+            _lampPools.Clear();
+            _lampPoolBaseEnergy.Clear();
+            var pools = new Dictionary<string, Decal>();
+            CollectLampPoolsRecursive(GetTree().Root, pools);
+            foreach (Light3D light in _streetLights)
+            {
+                string lampName = light.GetParent()?.Name.ToString() ?? string.Empty;
+                if (lampName.EndsWith("_Head"))
+                    lampName = lampName[..^"_Head".Length];
+                if (lampName.Length == 0 || !pools.TryGetValue(lampName, out Decal? pool))
+                    continue;
+                _lampPools.Add(pool);
+                _lampPoolBaseEnergy.Add(pool.EmissionEnergy);
+            }
+        }
+
+        private static void CollectLampPoolsRecursive(Node node, Dictionary<string, Decal> pools)
+        {
+            if (node is Decal decal && node.Name.ToString().EndsWith("_Pool"))
+                pools[node.Name.ToString()[..^"_Pool".Length]] = decal;
+            foreach (Node child in node.GetChildren())
+                CollectLampPoolsRecursive(child, pools);
         }
 
         private static StandardMaterial3D? FindLampGlowRecursive(Node node)
@@ -539,6 +580,9 @@ namespace DormitoryNotes.World
             // 贴地雾贴片同开关（终版复验 #2：白昼草地白色圆斑随灯一起隐藏）。
             foreach (GpuParticles3D fog in _groundFog)
                 fog.Visible = on;
+            // P15：灯下光斑随路灯同开关（白昼地面必须与无光斑基线一致）。
+            foreach (Decal pool in _lampPools)
+                pool.Visible = on;
             ApplyStreetlightTiers();
         }
 
@@ -566,22 +610,42 @@ namespace DormitoryNotes.World
             {
                 foreach (Light3D light in _streetLights)
                     light.LightEnergy = 0f;
+                SetLampPoolEnergies(0f);
                 return;
             }
 
             Node3D? target = SpawnAnchors.ResolvePlayerTransform();
-            foreach (Light3D light in _streetLights)
+            for (int i = 0; i < _streetLights.Count; i++)
             {
+                Light3D light = _streetLights[i];
+                float factor;
                 if (target == null)
                 {
                     light.LightEnergy = _streetlightIntensity;
-                    continue;
+                    factor = 1f;
                 }
-
-                float d = target.GlobalPosition.DistanceTo(light.GlobalPosition);
-                float t = Mathf.InverseLerp(_streetlightNearDistance, _streetlightFarCutoff, d);
-                light.LightEnergy = _streetlightIntensity * Mathf.SmoothStep(1f, 0f, t);
+                else
+                {
+                    float d = target.GlobalPosition.DistanceTo(light.GlobalPosition);
+                    float t = Mathf.InverseLerp(_streetlightNearDistance, _streetlightFarCutoff, d);
+                    float tier = Mathf.SmoothStep(1f, 0f, t);
+                    light.LightEnergy = _streetlightIntensity * tier;
+                    // P15：光斑与灯同源系数（灯当前能量 / 峰值），只抬地面不抬墙。
+                    factor = tier;
+                }
+                if (i < _lampPools.Count)
+                    _lampPools[i].EmissionEnergy = _lampPoolBaseEnergy[i] * factor;
             }
+        }
+
+        /// <summary>
+        /// P15：灯全灭（或分层出口整体置 0/满）时对光斑的统一写法——
+        /// factor=0 全灭、factor=1 全满（解析不到玩家锚的回退口径）。
+        /// </summary>
+        private void SetLampPoolEnergies(float factor)
+        {
+            for (int i = 0; i < _lampPools.Count; i++)
+                _lampPools[i].EmissionEnergy = _lampPoolBaseEnergy[i] * factor;
         }
 
         /// <summary>
