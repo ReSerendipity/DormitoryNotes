@@ -41,6 +41,15 @@ public static class SurfaceTextures
         Terrazzo, Plaster, GreenPaint, Cement, Wood, IronPaint, Water, Grass, Asphalt, WindowGlass, Dirt,
     };
 
+    /// <summary>
+    /// P11-6：磁盘贴图覆盖（Blender 生成）。命中则跳过程序化画笔，直接用 PNG。
+    /// 尺寸必须等于 <see cref="Size"/>，否则回落程序化，避免 Uv1Scale 口径漂移。
+    /// </summary>
+    private static readonly Dictionary<string, string> FileOverrides = new()
+    {
+        { "T_Terrazzo", "res://assets/art/surfaces/GEN_Terrazzo_512.png" },
+    };
+
     private static readonly Dictionary<string, ImageTexture> Cache = new();
 
     /// <summary>生成时的非纯色自证（审计用；纯色占位贴图会被判假）。</summary>
@@ -58,6 +67,14 @@ public static class SurfaceTextures
         if (Cache.TryGetValue(def.Name, out ImageTexture? cached))
         {
             return cached;
+        }
+
+        if (FileOverrides.TryGetValue(def.Name, out string filePath)
+            && TryLoadOverride(filePath, out ImageTexture? fromFile, out bool fromFileNonFlat))
+        {
+            Cache[def.Name] = fromFile;
+            NonFlatCache[def.Name] = fromFileNonFlat;
+            return fromFile;
         }
 
         Color[] px = PaintBuffer(def);
@@ -93,6 +110,51 @@ public static class SurfaceTextures
         var texture = ImageTexture.CreateFromImage(image);
         Cache[def.Name] = texture;
         return texture;
+    }
+
+    /// <summary>
+    /// P11-6：从 res:// 读覆盖贴图。文件缺失、尺寸不符、解码失败都返回 false 并回落程序化。
+    /// 读入后同样生成 mipmap（与程序化路径一致，避免远处平铺闪烁口径不同）。
+    /// </summary>
+    private static bool TryLoadOverride(string path, out ImageTexture texture, out bool nonFlat)
+    {
+        texture = null!;
+        nonFlat = false;
+        if (!ResourceLoader.Exists(path))
+        {
+            return false;
+        }
+
+        Texture2D? source = GD.Load<Texture2D>(path);
+        Image? image = source?.GetImage();
+        if (image == null || image.GetWidth() != Size || image.GetHeight() != Size)
+        {
+            return false;
+        }
+
+        if (image.IsCompressed())
+        {
+            image.Decompress();
+        }
+
+        image.Convert(Image.Format.Rgba8);
+        image.GenerateMipmaps();
+
+        Color first = image.GetPixel(0, 0);
+        bool flat = true;
+        for (int i = 0; i < Size * Size; i += 4096)
+        {
+            if (!image.GetPixel(i % Size, i / Size).IsEqualApprox(first))
+            {
+                flat = false;
+                break;
+            }
+        }
+
+        nonFlat = !flat;
+        texture = ImageTexture.CreateFromImage(image);
+
+        return true;
     }
 
     /// <summary>纯像素缓冲（可在引擎外单元测试里核对非纯色/尺寸）。</summary>
