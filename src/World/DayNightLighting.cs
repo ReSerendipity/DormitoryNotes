@@ -77,7 +77,7 @@ namespace DormitoryNotes.World
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
         [Export] private float _daySkyExposure = 1.15f;
-        [Export] private float _nightSkyExposure = 0.18f;
+        [Export] private float _nightSkyExposure = 0.15f;
         [Export] private float _dayAtmosphereThickness = 0.95f;
         [Export] private float _nightAtmosphereThickness = 0.60f;
         [Export] private Color _daySkyTint = new Color(0.55f, 0.66f, 0.80f, 1f);
