@@ -39,8 +39,8 @@ namespace DormitoryNotes.World
             env.TonemapExposure = 1.0f;
             env.AdjustmentEnabled = true;
             env.AdjustmentBrightness = 1.0f;
-            env.AdjustmentContrast = 1.06f;
-            env.AdjustmentSaturation = 1.10f;
+            env.AdjustmentContrast = 1.18f;
+            env.AdjustmentSaturation = 1.15f;
         }
 
         /// <summary>
@@ -51,9 +51,9 @@ namespace DormitoryNotes.World
         {
             env.GlowEnabled = true;
             env.GlowNormalized = true;
-            env.GlowIntensity = 0.55f;
+            env.GlowIntensity = 0.60f;
             env.GlowStrength = 1.0f;
-            env.GlowBloom = 0.04f;
+            env.GlowBloom = 0.06f;
             env.GlowHdrThreshold = 1.05f;
             env.GlowHdrScale = 2.0f;
             env.GlowHdrLuminanceCap = 8.0f;
