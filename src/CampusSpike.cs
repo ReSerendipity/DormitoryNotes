@@ -153,6 +153,11 @@ public partial class CampusSpike : Node3D
             // P10 组 1 色彩分级小样：5 张固定机位 A/B（--p10-shot + --p10-tag= 门控，dev-only）
             AddChild(new P10LightingShot());
         }
+        else if (P11HudFadeShot.IsRequested())
+        {
+            // P11-2 HUD 按需显示取证：唤醒/空闲/再唤醒三连拍（--p11-shot 门控，dev-only）
+            AddChild(new P11HudFadeShot());
+        }
         else if (P2SceneScreenshot.IsRequested())
         {
             // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
