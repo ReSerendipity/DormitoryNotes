@@ -68,7 +68,7 @@ namespace DormitoryNotes.World
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
         [Export] private Color _duskAmbientColor = new Color(0.46f, 0.30f, 0.26f, 1f);
-        [Export] private Color _nightAmbientColor = new Color(0.13f, 0.15f, 0.20f, 1f);
+        [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
         [Export] private float _daySkyExposure = 1.15f;
@@ -87,7 +87,7 @@ namespace DormitoryNotes.World
         /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
-        private static readonly float[] _gradingExposure = { 1.20f, 1.20f, 1.75f, 1.00f, 0.90f, 0.95f, 1.05f, 1.20f, 1.20f };
+        private static readonly float[] _gradingExposure = { 1.32f, 1.32f, 1.75f, 1.00f, 0.90f, 0.95f, 1.05f, 1.32f, 1.32f };
         private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.20f, 1.18f, 1.18f, 1.08f, 1.08f };
 
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
