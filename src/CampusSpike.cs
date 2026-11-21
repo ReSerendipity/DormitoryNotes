@@ -5000,7 +5000,8 @@ public partial class CampusSpike : Node3D
         {
             Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
         };
-        var camera = new Camera3D { Name = "Camera3D", Position = new Vector3(0, 0.6f, 0), Current = true };
+        // P10 组 4：FOV 75→68，收紧视野换电影感构图；中心交互射线不变。
+        var camera = new Camera3D { Name = "Camera3D", Position = new Vector3(0, 0.6f, 0), Current = true, Fov = 68f };
 
         player.AddChild(shape);
         player.AddChild(camera);
