@@ -4958,35 +4958,33 @@ public partial class CampusSpike : Node3D
     /// 杆高 4.2（源仓柱 4m）、灯头/点光朝路心偏（源仓 1.15 按路宽比 2/3 缩到 0.767）、
     /// 点光 range=10（P14 收尾口径，源仓 range=9）、色 (1,0.88,0.68)、无阴影（Unity 点光默认 shadowType=None）；
     /// 白天 Intensity=0，夜间由 DayNightLighting 按距离分层写回（峰值 1.6，P14 收尾口径）。
-    /// 灯下光斑：非坏灯挂 &lt;名&gt;_Pool 软边 Decal（P15，8×8 径向渐隐，随灯开关与分层）。
+    /// 灯下光斑：非坏灯挂 &lt;名&gt;_Pool 水平光斑面片（P15 返工：Quad+加色 shader，只打地面；
+    /// Decal 路线废弃——投影盒会把灯杆/告示牌等竖直件一起刷亮）。
     /// </summary>
-    private static GradientTexture2D? _lightPoolTexture;
+    /// <remarks>
+    /// 光斑材质全灯共享同一 ShaderMaterial 实例（AUD-541 应合批材质账；逐灯 new 会被审计记
+    /// 19 件非共享克隆）。逐灯强度走 instance uniform（存在 MeshInstance3D 上），与材质共享不冲突。
+    /// </remarks>
+    private static ShaderMaterial? _lightPoolMaterial;
+
+    private static ShaderMaterial LightPoolMaterial() =>
+        _lightPoolMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://src/Shaders/LampPool.gdshader") };
+
+    private Node3D? _lampPoolRoot;
 
     /// <summary>
-    /// P15 灯下光斑贴图：代码生成径向渐隐圆（中心不透明白 → 边缘全透明），
-    /// 中段压两档让边缘更软；全部灯共享同一实例（静态缓存，零二进制资产）。
+    /// P15 灯下光斑容器：挂在 spike 根下、Campus 子树之外。光斑是运行期逐灯调强度的
+    /// 加色 FX（instance uniform 每 0.2s 随距离分层刷新，硬件合批本就不可用），与
+    /// AUD-541「应合批静态几何」不是一类东西（同 WGlow 动态发光网格被排除的口径）；
+    /// 20 盏灯共享同一 ShaderMaterial。Campus 为恒等变换，此处坐标与灯位一致。
     /// </summary>
-    private static GradientTexture2D LightPoolTexture()
+    private Node3D LampPoolRoot()
     {
-        if (_lightPoolTexture != null) return _lightPoolTexture;
-        // Decal 自发射只采样 RGB（不蒙 alpha）：RGB 若保持全白，投影盒内会刷成
-        // 方块硬边白斑（P15 首拍实证）。故 RGB 与 alpha 同步衰减——中心白、边缘黑，
-        // 柔边曲线仍按规格 0.45/0.75 两档中段压缩。
-        var grad = new Gradient();
-        grad.SetColor(0, new Color(1f, 1f, 1f, 1f));
-        grad.SetColor(1, new Color(0f, 0f, 0f, 0f));
-        grad.AddPoint(0.45f, new Color(1f, 1f, 1f, 0.55f));
-        grad.AddPoint(0.75f, new Color(0.45f, 0.45f, 0.45f, 0.12f));
-        _lightPoolTexture = new GradientTexture2D
-        {
-            Gradient = grad,
-            Width = 64,
-            Height = 64,
-            Fill = GradientTexture2D.FillEnum.Radial,
-            FillFrom = new Vector2(0.5f, 0.5f),
-            FillTo = new Vector2(0.5f, 0f),
-        };
-        return _lightPoolTexture;
+        if (_lampPoolRoot != null) return _lampPoolRoot;
+        var root = new Node3D { Name = "LampPoolFX" };
+        AddChild(root);
+        _lampPoolRoot = root;
+        return root;
     }
     private void Lamp(Node3D parent, string name, Vector3 basePos, float faceSign,
         bool broken = false)
@@ -5048,23 +5046,24 @@ public partial class CampusSpike : Node3D
             ShadowEnabled = false,             // 源仓点光默认无阴影
         };
         head.AddChild(light);
-        // P15 灯下地面光斑：软边径向 Decal 投影盒罩住灯杆周围地面（地面 y≈0 在
-        // 盒内），只加自发射不反照率（AlbedoMix=0）；白天隐藏由 DayNightLighting
-        // 随路灯开关，夜间按对应灯的距离分层系数写 EmissionEnergy。坏灯不加。
+        // P15 返工：灯下地面光斑改为水平面片 + 加色 shader（Decal 投影盒会把盒内
+        // 竖直件一起刷亮，主控看图否决）。Quad 贴地 0.03m、7×7 径向渐隐，只画地面；
+        // 白天 Visible=false，夜间由 DayNightLighting 按对应灯的分层系数写
+        // instance uniform pool_strength。坏灯不加。
         if (!broken)
         {
-            var pool = new Decal
+            var pool = new MeshInstance3D
             {
                 Name = name + "_Pool",
-                Position = basePos + new Vector3(0f, 1.6f, 0f),
-                Size = new Vector3(8f, 4.0f, 8f),
-                TextureEmission = LightPoolTexture(),
-                EmissionEnergy = 0.55f,
-                Modulate = new Color(1f, 0.88f, 0.68f),
-                AlbedoMix = 0f,
-                Visible = false,   // 白天不显示，由 DayNightLighting 开关
+                Mesh = new QuadMesh { Size = new Vector2(6.5f, 6.5f) }, // §2.4 帧率降档梯子：7×7 → 6.5×6.5（2/3 <45 触发）
+                Position = basePos + new Vector3(0f, 0.03f, 0f),
+                RotationDegrees = new Vector3(-90f, 0f, 0f),
+                MaterialOverride = LightPoolMaterial(),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false,
             };
-            parent.AddChild(pool);
+            pool.SetInstanceShaderParameter("pool_strength", 0f);
+            LampPoolRoot().AddChild(pool);
         }
         BuiltCount += 3;
     }
