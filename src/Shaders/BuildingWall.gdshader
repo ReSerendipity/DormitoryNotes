@@ -10,6 +10,13 @@ uniform float grime_strength : hint_range(0.0, 0.8) = 0.34;
 uniform float grime_height : hint_range(0.0, 4.0) = 1.35;
 uniform float streak_strength : hint_range(0.0, 0.6) = 0.16;
 
+// P11-5：Blender 生成的灰泥细节图（世界空间采样，不吃 UV，不会在 24m 墙上拉伸）
+// 注意：不加 source_color —— 这张图是“数据图”（均值 0.5 = 乘 1.0），
+// 若按 sRGB 解码，0.5 会变成 0.21，整面墙会发暗发脏（首版实测）。
+uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+uniform float detail_scale = 0.8;      // 每米 0.8 次 → 一张图铺约 1.25m，斑块更细
+uniform float detail_strength : hint_range(0.0, 1.0) = 0.0;  // 0 = 关闭（贴图缺省时）
+
 float wall_hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -43,6 +50,14 @@ void fragment() {
     float grain = wall_noise(vec2(u, v) * 2.6) * 0.65
         + wall_noise(vec2(u, v) * 8.5) * 0.35;
     vec3 albedo = base_color * (1.0 - grain_strength + grain * grain_strength * 2.0);
+
+    // P11-5 灰泥细节：贴图是均值 0.5 的灰图，这里只取它的相对起伏做乘法，
+    // 不改整体明度（乘完均值仍为 1.0），避免把墙面整体压暗或提亮。
+    if (detail_strength > 0.0) {
+        vec3 detail = texture(detail_tex, vec2(u, v) * detail_scale).rgb;
+        float delta = (detail.r - 0.5) * 2.0;
+        albedo *= 1.0 + delta * detail_strength;
+    }
 
     // 底部潮渍：0–1.35m 渐深，边缘用噪声打碎，避免一条直边。
     float bottom = 1.0 - smoothstep(0.0, grime_height,

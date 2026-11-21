@@ -101,11 +101,33 @@ public static class GeometryKit
         var mat = new ShaderMaterial { Shader = shader };
         mat.SetShaderParameter("base_color", baseColor);
         mat.SetShaderParameter("grime_height", grimeHeight);
+        // P11-5：Blender 生成的灰泥细节图（世界空间采样，不依赖 UV）
+        Texture2D? detail = WallDetailTexture;
+        if (detail != null)
+        {
+            mat.SetShaderParameter("detail_tex", detail);
+            mat.SetShaderParameter("detail_strength", 0.35f);
+        }
         ShaderCache[name] = mat;
         return mat;
     }
 
     public const string BuildingWallShaderPath = "res://src/Shaders/BuildingWall.gdshader";
+
+    /// <summary>P11-5：tools/blender/gen_wall_detail.py 生成的灰泥细节图（1024²、均值 0.5）。</summary>
+    public const string WallDetailTexturePath = "res://assets/art/surfaces/GEN_PlasterDetail_1024.png";
+
+    private static Texture2D? _wallDetailTexture;
+
+    private static Texture2D? WallDetailTexture
+    {
+        get
+        {
+            if (_wallDetailTexture == null)
+                _wallDetailTexture = GD.Load<Texture2D>(WallDetailTexturePath);
+            return _wallDetailTexture;
+        }
+    }
 
     public const string GroundGrassShaderPath = "res://src/Shaders/GroundGrass.gdshader";
     public const string GroundAsphaltShaderPath = "res://src/Shaders/GroundAsphalt.gdshader";
