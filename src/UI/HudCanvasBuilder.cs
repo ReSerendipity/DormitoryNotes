@@ -231,6 +231,12 @@ namespace DormitoryNotes.UI
             distRoot.AddChild(indicator);
             indicator.Bind(distText, distRoot);
 
+            // P11-2 按需显示：空闲 8s 把左上时间块与右上状态块淡出，状态/时段一变就淡回。
+            // 只改 modulate，不动任何既有 Label 的坐标/尺寸/文本，审计断言不受影响。
+            HudAutoFade.Attach(hud, 8f,
+                new CanvasItem[] { topLeft, topRight },
+                new CanvasItem[] { sanity, staminaTop, battery, period });
+
             return hud;
         }
 
