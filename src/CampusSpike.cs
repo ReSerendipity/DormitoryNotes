@@ -5014,7 +5014,7 @@ public partial class CampusSpike : Node3D
             Name = broken ? "LightOff" : "Light",
             Position = new Vector3(faceSign * 0.3667f, -0.15f, 0), // 1.15×2/3 − 灯头 0.4 = 0.367
             LightColor = new Color("ffe0ad"), // 源仓 light.color (1,0.88,0.68)
-            OmniRange = 11f,                   // 源仓 light.range=9；P14 灯池强化 9→11
+            OmniRange = 10f,                   // 源仓 light.range=9；P14 灯池强化 9→10（11 掉帧）
             LightEnergy = 0f,                  // 昼夜开关与距离分层由 DayNightLighting 写回
             ShadowEnabled = false,             // 源仓点光默认无阴影
         };

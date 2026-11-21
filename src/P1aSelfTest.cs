@@ -1975,8 +1975,9 @@ public partial class P1aSelfTest : Node
             "P1c 深夜黑暗因子 1");
         Check(sun != null && Mathf.IsEqualApprox(sun.LightEnergy, 0f, 0.01f),
             "P1c 深夜太阳熄灭");
-        Check(nearLight != null && Mathf.IsEqualApprox(nearLight.LightEnergy, 1.2f, 0.01f),
-            "P1c 夜间近灯满强度（15m 圈内）");
+        // P14：路灯峰值 1.2→1.55（灯池强化），断言随基线重钉。
+        Check(nearLight != null && Mathf.IsEqualApprox(nearLight.LightEnergy, 1.6f, 0.01f),
+            "P1c 夜间近灯满强度（15m 圈内，P14 基线 1.6）");
         Check(farLight != null && Mathf.IsEqualApprox(farLight.LightEnergy, 0f, 0.05f),
             "P1c 夜间远灯 30m 圈外平滑熄灭（距离分层）");
         Check(dormWindow.Visible && teachWindow.Visible,
@@ -3298,17 +3299,19 @@ public partial class P1aSelfTest : Node
         // （Refresh→ApplyStreetlightTiers 同步用新玩家位置，零节流等待）
         spikePlayer.GlobalPosition = new Vector3(-4f, 1f, -15f);
         clock.AdvanceMinutes(1); // 23:01：仍深夜档，tier 用新位置刷
-        Check(lamp0.LightEnergy > 1f, "P1f 路灯分层：玩家贴灯圈内满强度 1.2");
+        Check(lamp0.LightEnergy > 1.5f, "P1f 路灯分层：玩家贴灯圈内满强度 1.6（P14）");
         spikePlayer.GlobalPosition = new Vector3(0f, 1f, 4f); // 南门（距灯 ~17m 衰减区）
         clock.AdvanceMinutes(1); // 23:02
-        Check(lamp0.LightEnergy > 0f && lamp0.LightEnergy < 1.2f
+        // P14：峰值改 1.55 后中距能量也上移，这里只钉"未满且更远比它更暗"，
+        // 不再钉死 1.2 这个旧峰值。
+        Check(lamp0.LightEnergy > 0f && lamp0.LightEnergy < 1.6f
               && lamp3.LightEnergy < lamp0.LightEnergy,
             "P1f 路灯分层：中距衰减、更远更暗（SmoothStep 平滑）");
-        Check(lamp0.OmniRange == 9f && !lamp0.ShadowEnabled
+        Check(lamp0.OmniRange == 10f && !lamp0.ShadowEnabled
               && Mathf.IsEqualApprox(lamp0.LightColor.R, 1f, 0.01f)
               && Mathf.IsEqualApprox(lamp0.LightColor.G, 0.88f, 0.01f)
               && Mathf.IsEqualApprox(lamp0.LightColor.B, 0.68f, 0.01f),
-            "P5 路灯口径：源仓 range=9/暖白 (1,0.88,0.68)/无阴影");
+            "P5 路灯口径：range=10（P14 灯池强化）/暖白 (1,0.88,0.68)/无阴影");
 
         // P5 路灯补件：源仓 BuildStreetlights 全表 21 盏（10 主干道 + 4 环湖 + 4 操场/停车场
         // + 3 宿舍/教学楼前）。同一 Lamp() 几何/点光；环湖按宿舍前广场 (16,-70) r9 / 源仓
