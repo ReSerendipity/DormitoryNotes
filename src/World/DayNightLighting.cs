@@ -34,7 +34,7 @@ namespace DormitoryNotes.World
     public partial class DayNightLighting : Node
     {
         [ExportGroup("太阳")]
-        [Export] private float _maxSunIntensity = 0.8f;
+        [Export] private float _maxSunIntensity = 1.15f;
 
         [ExportGroup("关键时间点（分钟）")]
         [Export] private int _dawnTime = 300;    // 05:00 破晓开始
@@ -44,7 +44,7 @@ namespace DormitoryNotes.World
         [Export] private int _nightTime = 1260;  // 21:00 夜幕
 
         [ExportGroup("雾气")]
-        [Export] private float _dayFogDensity = 0.005f;
+        [Export] private float _dayFogDensity = 0.004f;
         [Export] private float _nightFogDensity = 0.013f;
 
         [ExportGroup("路灯")]
@@ -63,11 +63,11 @@ namespace DormitoryNotes.World
         [Export] private string _windowGlowGateContains = "WGlowG";
 
         [ExportGroup("氛围基线（美术 B 期）：写入 AtmosphereState，由 EnvironmentManager 合成")]
-        [Export] private Color _dayFogColor = new Color(0.62f, 0.65f, 0.70f, 1f);
-        [Export] private Color _duskFogColor = new Color(0.45f, 0.31f, 0.26f, 1f);
+        [Export] private Color _dayFogColor = new Color(0.56f, 0.66f, 0.80f, 1f);
+        [Export] private Color _duskFogColor = new Color(0.58f, 0.34f, 0.22f, 1f);
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
-        [Export] private Color _dayAmbientColor = new Color(0.62f, 0.66f, 0.72f, 1f);
-        [Export] private Color _duskAmbientColor = new Color(0.52f, 0.38f, 0.33f, 1f);
+        [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
+        [Export] private Color _duskAmbientColor = new Color(0.46f, 0.30f, 0.26f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.13f, 0.15f, 0.20f, 1f);
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
