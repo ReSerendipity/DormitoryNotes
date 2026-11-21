@@ -4979,7 +4979,7 @@ public partial class CampusSpike : Node3D
                 ? GeometryKit.TexturedAsset("LampHeadDead", Cc0SurfaceTextures.PaintedMetal003,
                     new Vector3(4f, 4f, 4f), new Color(0.92f, 0.93f, 0.95f))
                 : GeometryKit.GlowWithBase("LampEnamel",
-                    new Color(0.93f, 0.92f, 0.88f), new Color("ffedbf"), 2.0f));
+                    new Color(0.93f, 0.92f, 0.88f), new Color("ffedbf"), 1.2f));
         parent.AddChild(head);
 
         // P1f A 块：路灯点光（灯头下挂 Light3D 名 "Light"——DayNightLighting 收集口径）。
