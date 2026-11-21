@@ -4352,6 +4352,10 @@ public partial class CampusSpike : Node3D
         var floorMat = GeometryKit.Solid("DormFloor", new Color("9a948c"));
         var stairMat = GeometryKit.Solid("DormStair", new Color("8d8781"));
         var railMat = GeometryKit.Textured("DormRail", SurfaceTextures.GreenPaint, new Vector3(2, 2, 1));
+        // P12-2 走廊内景：踢脚线与西端公告板，纯视觉件（无碰撞、不计入 BuiltCount）
+        var skirtMat = GeometryKit.Solid("DormSkirting", new Color(0.30f, 0.27f, 0.24f));
+        var boardFrameMat = GeometryKit.Solid("DormNoticeFrame", new Color(0.34f, 0.26f, 0.20f));
+        var boardPaperMat = GeometryKit.Solid("DormNoticePaper", new Color(0.86f, 0.83f, 0.74f));
 
         var interior = new Node3D { Name = "Dorm2F_Interior" };
         parent.AddChild(interior);
@@ -4377,6 +4381,21 @@ public partial class CampusSpike : Node3D
             interior.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
         }
         BuiltCount++;
+
+        // ── P12-2 走廊内景细节（视觉件，无碰撞）
+        // 走廊 z∈[-84,-82]、x 从 6.3（西端内墙）到 25.7；西端是楼梯井与墙面，
+        // 所以踢脚线只铺 x∈[6.6,20.3]（203 寝室与水房门口以西），避免横穿门洞。
+        var corridorTrim = new Node3D { Name = "Dorm2F_CorridorTrim" };
+        interior.AddChild(corridorTrim);
+        corridorTrim.AddChild(GeometryKit.Box("CorridorSkirt_N", new Vector3(13.7f, 0.12f, 0.03f),
+            new Vector3(13.45f, 3.06f, -83.985f), skirtMat));
+        corridorTrim.AddChild(GeometryKit.Box("CorridorSkirt_S", new Vector3(13.7f, 0.12f, 0.03f),
+            new Vector3(13.45f, 3.06f, -82.015f), skirtMat));
+        // 西端公告板：木框 + 纸面，贴在 x=6.3 内墙面朝 +X
+        corridorTrim.AddChild(GeometryKit.Box("CorridorBoard_Frame", new Vector3(0.04f, 1.0f, 1.5f),
+            new Vector3(6.33f, 4.45f, -83.1f), boardFrameMat));
+        corridorTrim.AddChild(GeometryKit.Box("CorridorBoard_Paper", new Vector3(0.02f, 0.86f, 1.36f),
+            new Vector3(6.36f, 4.45f, -83.1f), boardPaperMat));
 
         // ── 1F 楼梯前室（门厅隔墙后 1.5m 深，正对隔墙门洞 x 7.4~8.6）
         interior.AddChild(GeometryKit.Box("Dorm1F_Vestibule_N", new Vector3(6.9f, 2.8f, 0.2f),
