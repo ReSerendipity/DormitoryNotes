@@ -48,3 +48,31 @@ P11-5 起，墙面细节不再只靠 shader 噪声，改由 Blender headless 生
 | 高档帧率 | 46.6 / 49.5 / 47.1 | **46.0 / 45.7** |
 
 亮度与对比全局不变（乘法层均值 1.0 的设计成立），画面里墙面从“纯色平涂”变成“有灰泥颗粒与斑驳”；帧率余量收窄约 1–3 fps，仍在 ≥45 红线内。
+
+## 5. 水磨石地面（P11-6）
+
+程序化版 `SurfaceTextures.PaintTerrazzo` 是 5200 颗骨料（半径 1.1–4.2px）+ **9000 个单像素噪点**，在 2m/瓦的铺贴密度下近看就是满屏雪花。
+
+改用 Blender 生成 `assets/art/surfaces/GEN_Terrazzo_512.png`（512²，与 `SurfaceTextures.Size` 对齐）：
+
+| 参数 | 程序化版 | Blender 版 |
+|---|---|---|
+| 骨料半径 | 1.1–4.2 px | 3.0–9.0 px |
+| 骨料数量 | 5200 颗 | 1200 颗 |
+| 单像素噪点 | 9000 个 | 无 |
+| 基底斑驳 | Fbm ±0.05 | 频域 1/f^1.25，±0.02 |
+
+生成命令：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P tools/blender/gen_terrazzo.py`（种子 20261122，均值 0.562 / 标准差 0.052）。
+
+接入走 `SurfaceTextures` 的 `FileOverrides` 表（`T_Terrazzo → res://assets/art/surfaces/GEN_Terrazzo_512.png`）：命中则跳过程序化画笔直接读 PNG，尺寸不等于 `Size` 时自动回落程序化，`MetresPerTile` 与 UV 口径不动。读入后同样 `GenerateMipmaps()`，远端闪烁表现与程序化路径一致。
+
+实测（每 24px 采样均值，1920×1080）：
+
+| 机位 | 接入前 | 接入后 |
+|---|---|---|
+| s2-1200 主路 | 121.3 | 121.3 |
+| s3-1200 教学楼 | 132.1 | 132.2 |
+| s3-1730 逆光 | 120.6 | 121.2 |
+| 夜景 s4-dorm 走廊近景 | 62.8 | 63.5 |
+
+亮度差在 ±0.7 内，说明这张图按 albedo 口径（sRGB 解码）读入后与程序化版同档，没有出现墙面那种“整片变暗”的坑。走廊近景的雪花点消失，骨料肉眼可辨。
