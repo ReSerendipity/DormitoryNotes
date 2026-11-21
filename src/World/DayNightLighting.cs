@@ -69,6 +69,11 @@ namespace DormitoryNotes.World
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
         [Export] private Color _duskAmbientColor = new Color(0.46f, 0.30f, 0.26f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
+        // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
+        // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
+        // 随日出衰减的暖色，明度基本不动，只挪色温（不碰正午/黄昏/夜）。
+        [Export] private Color _dawnAmbientColor = new Color(0.36f, 0.25f, 0.19f, 1f);
+        [Export] private Color _dawnSkyTint = new Color(0.62f, 0.44f, 0.46f, 1f);
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
         [Export] private float _daySkyExposure = 1.15f;
@@ -337,6 +342,10 @@ namespace DormitoryNotes.World
                 fogColor = _nightFogColor.Lerp(_dayFogColor, t);
                 ambientColor = _nightAmbientColor.Lerp(_dayAmbientColor, t);
                 skyTint = _nightSkyTint.Lerp(_daySkyTint, t);
+                // P11-10：破晓暖色（权重随日出衰减，07:00 归零，保证与白天档连续）
+                float dawnWarm = (1f - t) * 0.65f;
+                ambientColor = ambientColor.Lerp(_dawnAmbientColor, dawnWarm);
+                skyTint = skyTint.Lerp(_dawnSkyTint, dawnWarm);
             }
             else if (minute < _duskTime)
             {
