@@ -1956,12 +1956,12 @@ public partial class P1aSelfTest : Node
         Check(sun != null, "P1c 太阳收集（场景树递归 DirectionalLight3D）");
         OmniLight3D? nearLight = nearLamp.GetChild<Light3D>(0) as OmniLight3D;
         OmniLight3D? farLight = farLamp.GetChild<Light3D>(0) as OmniLight3D;
-        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.005f, 0.0001f),
-            "P1c 正午白天雾密度基线 0.005");
+        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.004f, 0.0001f),
+            "P1c 正午白天雾密度基线 0.004（P10 组 3 雾调参后重钉）");
         Check(Mathf.IsEqualApprox(lighting.GetDarknessFactor(), 0f, 0.001f),
             "P1c 正午黑暗因子 0");
-        Check(sun != null && Mathf.IsEqualApprox(sun.LightEnergy, 0.8f, 0.01f),
-            "P1c 正午太阳强度 maxSunIntensity×1（0.8）");
+        Check(sun != null && Mathf.IsEqualApprox(sun.LightEnergy, 1.15f, 0.01f),
+            "P1c 正午太阳强度 maxSunIntensity×1（1.15，P10 组 2 光比后重钉）");
         Check(nearLight != null && Mathf.IsEqualApprox(nearLight.LightEnergy, 0f, 0.01f),
             "P1c 白天路灯熄灭（分层出口全 0）");
         Check(!dormWindow.Visible && !teachWindow.Visible,
@@ -3228,9 +3228,9 @@ public partial class P1aSelfTest : Node
         // —— 白昼 12:00：太阳顶点/雾最淡/灯全灭/窗光灭 ——
         clock.AdvanceMinutes(720 - clock.CurrentTime);
         await WaitFrames(2);
-        Check(Mathf.IsEqualApprox(sun.LightEnergy, 0.8f, 0.01f)
+        Check(Mathf.IsEqualApprox(sun.LightEnergy, 1.15f, 0.01f)
               && sun.LightColor.R > sun.LightColor.B, // 白天暖白档（多拍 0.5 权重收敛）
-            "P1f 白昼太阳：能量 0.8（max×1）+暖白色档");
+            "P1f 白昼太阳：能量 1.15（max×1）+暖白色档（P10 组 2 后重钉）");
         Check(sun.RotationDegrees.X < 0 && Mathf.IsEqualApprox(sun.RotationDegrees.X, -48f, 1.5f),
             "P1f 白昼太阳角度：正午顶点仰角 48°（-X 前向等价，源仓 Euler 直译）");
         Check(Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.R, 0.55f, 0.01f)
@@ -3238,8 +3238,8 @@ public partial class P1aSelfTest : Node
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.B, 0.80f, 0.01f)
               && worldEnv.Environment.BackgroundEnergyMultiplier > 1f,
             "P1f 白昼天空：分档色淡蓝直译+曝光倍率 1.15");
-        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.005f, 0.0005f),
-            "P1f 白昼基线雾直写 0.005（AtmosphereState 真源，无插值）");
+        Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.004f, 0.0005f),
+            "P1f 白昼基线雾直写 0.004（AtmosphereState 真源，无插值；P10 组 3 后重钉）");
         Check(worldEnv.Environment.FogEnabled
               && worldEnv.Environment.FogMode == Godot.Environment.FogModeEnum.Exponential
               && worldEnv.Environment.FogDensity > 0.004f
@@ -3247,9 +3247,9 @@ public partial class P1aSelfTest : Node
             $"P1f 白昼雾：指数雾开启+密度向 0.005 方向收敛（源仓 RenderSettings.fog 直译；" +
             $"density={worldEnv.Environment.FogDensity:F4} start={noonFogStart:F4} " +
             $"target={AtmosphereState.TotalFog:F4} bonus={AtmosphereState.PressureFogBonus:F4}）");
-        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.62f, 0.02f)
+        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.42f, 0.02f)
               && Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightEnergy, 1f, 0.02f),
-            "P1f 白昼环境光：昼夜基线色+常规能量 1");
+            "P1f 白昼环境光：昼夜基线色 0.42/0.50/0.62 + 常规能量 1（P10 组 1 后重钉）");
         Check(lamp0.LightEnergy == 0f && lamp3.LightEnergy == 0f && corridor.LightEnergy == 0f,
             "P1f 白昼灯：路灯×2/走廊灯全灭（昼夜开关）");
         // P9-A1（2026-11-18，P9-10 授权销账）：灯头底材由 PaintedMetal003 贴图
@@ -3275,8 +3275,8 @@ public partial class P1aSelfTest : Node
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.B, 0.30f, 0.01f)
               && worldEnv.Environment.BackgroundEnergyMultiplier < 0.3f,
             "P1f 深夜：太阳熄+夜空分档色蓝黑+曝光倍率 0.18");
-        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.13f, 0.02f),
-            "P1f 深夜环境光：夜不熄灯到伸手不见五指（nightAmbient 0.13）");
+        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.17f, 0.02f),
+            "P1f 深夜环境光：夜不熄灯到伸手不见五指（nightAmbient 0.17，P11-4 后重钉）");
         Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.013f, 0.0005f)
               && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.013f, 0.0005f)
               && worldEnv.Environment.FogEnabled,
