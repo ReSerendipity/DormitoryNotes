@@ -412,11 +412,11 @@ public partial class CampusSpike : Node3D
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
         BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 9, 12), new Vector3(-14, 0, -60),
-            GeometryKit.BuildingWall("BuildingTeaching", new Color("c3b7a3"), 1.5f));
+            GeometryKit.BuildingWall("BuildingTeaching", new Color("c8b092"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
-            GeometryKit.BuildingWall("BuildingCanteen", new Color("a8b8c8"), 1.2f));
+            GeometryKit.BuildingWall("BuildingCanteen", new Color("b6b1a5"), 1.2f));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
-            GeometryKit.BuildingWall("BuildingDormitory", new Color("b7a8a8"), 1.6f), hallDoorCenterX: 8.0f,
+            GeometryKit.BuildingWall("BuildingDormitory", new Color("bfa99e"), 1.6f), hallDoorCenterX: 8.0f,
             hallUpperOpenX: new Vector2(20.3f, 25.8f));
         BuildDormInterior(campus);
         BuildGroundFloorInterior(campus);
