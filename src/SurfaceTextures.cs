@@ -451,29 +451,33 @@ public static class SurfaceTextures
 
     private static void PaintAsphalt(Color[] px, Def def)
     {
-        Clear(px, new Color(0.155f, 0.155f, 0.175f));
+        // P11-8：去蓝调改暖中性。原版 B 通道 ×1.12 让整条主路在正午偏冷灰，
+        // 三栋楼暖化后路面成了画面里唯一的冷色块；这里把明度留在同一档、只挪色相。
+        Clear(px, new Color(0.168f, 0.160f, 0.148f));
 
         for (int y = 0; y < Size; y++)
         for (int x = 0; x < Size; x++)
         {
             float u = x / (float)Size, v = y / (float)Size;
             float n = Fbm(u, v, 6, 4, 31u);
-            float c = 0.155f + (n - 0.5f) * 0.05f;
-            px[y * Size + x] = new Color(c, c, c * 1.12f);
+            float c = 0.168f + (n - 0.5f) * 0.05f;
+            px[y * Size + x] = new Color(c * 1.02f, c * 0.99f, c * 0.92f);
         }
 
+        // P11-8：亮点数量 2600→1400、亮度上限 0.38→0.265、融合 0.5→0.4。
+        // 原版这些小 splat 在夜间被路灯一照就是“路面细密高光噪点”，与走廊雪花点同源。
         var rng = new Random(77004);
-        for (int i = 0; i < 2600; i++)
+        for (int i = 0; i < 1400; i++)
         {
             float s = 0.5f + Next01(rng) * 1.2f;
-            float shade = 0.20f + Next01(rng) * 0.18f;
+            float shade = 0.165f + Next01(rng) * 0.10f;
             DrawSplat(px, Next01(rng) * Size, Next01(rng) * Size, s,
-                new Color(shade, shade, shade * 1.05f), 0.5f);
+                new Color(shade, shade, shade * 0.98f), 0.4f);
         }
 
         for (int i = 0; i < 5; i++)
             DrawSplat(px, Next01(rng) * Size, Next01(rng) * Size, 14f + Next01(rng) * 18f,
-                new Color(0.24f, 0.24f, 0.26f), 0.35f);
+                new Color(0.24f, 0.235f, 0.225f), 0.35f);
     }
 
     private static void PaintWindowGlass(Color[] px, Def def)
