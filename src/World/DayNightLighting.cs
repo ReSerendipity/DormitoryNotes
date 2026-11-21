@@ -120,12 +120,16 @@ namespace DormitoryNotes.World
         private float _tierTimer;
 
         /// <summary>
-        /// P15 灯下地面光斑：每盏非坏灯一个软边 Decal（&lt;灯名&gt;_Pool，与灯头同级）。
-        /// 白天随路灯一起隐藏（Visible）；夜里按对应灯的距离分层系数写 EmissionEnergy
-        /// （baseEnergy 与灯的 LightEnergy/_streetlightIntensity 同源缩放），灯全灭写 0。
+        /// P15 灯下地面光斑（返工口径）：每盏非坏灯一个水平光斑面片
+        /// （&lt;灯名&gt;_Pool，QuadMesh + LampPool.gdshader 加色，与灯头同级）。
+        /// 白天随路灯一起隐藏（Visible）；夜里按对应灯的距离分层系数写
+        /// instance uniform pool_strength = base × factor，灯全灭写 0。
         /// </summary>
-        private List<Decal> _lampPools = new();
+        private List<MeshInstance3D> _lampPools = new();
         private List<float> _lampPoolBaseEnergy = new();
+
+        /// <summary>P15 光斑基准强度（可按验收 0.4–0.7 微调；0.55→62、0.45→61 均超 55，取下限）。</summary>
+        private const float LampPoolBaseStrength = 0.4f;
 
         private DirectionalLight3D? _sun;
         private WorldEnvironment? _skyEnvironment;
@@ -192,24 +196,24 @@ namespace DormitoryNotes.World
         {
             _lampPools.Clear();
             _lampPoolBaseEnergy.Clear();
-            var pools = new Dictionary<string, Decal>();
+            var pools = new Dictionary<string, MeshInstance3D>();
             CollectLampPoolsRecursive(GetTree().Root, pools);
             foreach (Light3D light in _streetLights)
             {
                 string lampName = light.GetParent()?.Name.ToString() ?? string.Empty;
                 if (lampName.EndsWith("_Head"))
                     lampName = lampName[..^"_Head".Length];
-                if (lampName.Length == 0 || !pools.TryGetValue(lampName, out Decal? pool))
+                if (lampName.Length == 0 || !pools.TryGetValue(lampName, out MeshInstance3D? pool))
                     continue;
                 _lampPools.Add(pool);
-                _lampPoolBaseEnergy.Add(pool.EmissionEnergy);
+                _lampPoolBaseEnergy.Add(LampPoolBaseStrength);
             }
         }
 
-        private static void CollectLampPoolsRecursive(Node node, Dictionary<string, Decal> pools)
+        private static void CollectLampPoolsRecursive(Node node, Dictionary<string, MeshInstance3D> pools)
         {
-            if (node is Decal decal && node.Name.ToString().EndsWith("_Pool"))
-                pools[node.Name.ToString()[..^"_Pool".Length]] = decal;
+            if (node is MeshInstance3D poolMesh && node.Name.ToString().EndsWith("_Pool"))
+                pools[node.Name.ToString()[..^"_Pool".Length]] = poolMesh;
             foreach (Node child in node.GetChildren())
                 CollectLampPoolsRecursive(child, pools);
         }
@@ -581,7 +585,7 @@ namespace DormitoryNotes.World
             foreach (GpuParticles3D fog in _groundFog)
                 fog.Visible = on;
             // P15：灯下光斑随路灯同开关（白昼地面必须与无光斑基线一致）。
-            foreach (Decal pool in _lampPools)
+            foreach (MeshInstance3D pool in _lampPools)
                 pool.Visible = on;
             ApplyStreetlightTiers();
         }
@@ -634,7 +638,7 @@ namespace DormitoryNotes.World
                     factor = tier;
                 }
                 if (i < _lampPools.Count)
-                    _lampPools[i].EmissionEnergy = _lampPoolBaseEnergy[i] * factor;
+                    _lampPools[i].SetInstanceShaderParameter("pool_strength", _lampPoolBaseEnergy[i] * factor);
             }
         }
 
@@ -645,7 +649,7 @@ namespace DormitoryNotes.World
         private void SetLampPoolEnergies(float factor)
         {
             for (int i = 0; i < _lampPools.Count; i++)
-                _lampPools[i].EmissionEnergy = _lampPoolBaseEnergy[i] * factor;
+                _lampPools[i].SetInstanceShaderParameter("pool_strength", _lampPoolBaseEnergy[i] * factor);
         }
 
         /// <summary>
