@@ -148,6 +148,11 @@ public partial class CampusSpike : Node3D
             // P9-A 视觉验收固定机位 V1–V5（--p9-shot 门控，dev-only）
             AddChild(new P9VisualScreenshot());
         }
+        else if (P10LightingShot.IsRequested())
+        {
+            // P10 组 1 色彩分级小样：5 张固定机位 A/B（--p10-shot + --p10-tag= 门控，dev-only）
+            AddChild(new P10LightingShot());
+        }
         else if (P2SceneScreenshot.IsRequested())
         {
             // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
