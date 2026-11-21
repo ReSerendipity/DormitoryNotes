@@ -4956,7 +4956,7 @@ public partial class CampusSpike : Node3D
     /// <summary>
     /// 单盏路灯（源仓 PropBuilder.BuildStreetlight 直译关键量）：
     /// 杆高 4.2（源仓柱 4m）、灯头/点光朝路心偏（源仓 1.15 按路宽比 2/3 缩到 0.767）、
-    /// 点光 range=9、色 (1,0.88,0.68)、无阴影（Unity 点光默认 shadowType=None）；
+    /// 点光 range=11（P14 灯池强化，源仓 range=9）、色 (1,0.88,0.68)、无阴影（Unity 点光默认 shadowType=None）；
     /// 白天 Intensity=0，夜间由 DayNightLighting 按距离分层写回（峰值 1.2，源仓同值）。
     /// </summary>
     private void Lamp(Node3D parent, string name, Vector3 basePos, float faceSign,
@@ -5014,7 +5014,7 @@ public partial class CampusSpike : Node3D
             Name = broken ? "LightOff" : "Light",
             Position = new Vector3(faceSign * 0.3667f, -0.15f, 0), // 1.15×2/3 − 灯头 0.4 = 0.367
             LightColor = new Color("ffe0ad"), // 源仓 light.color (1,0.88,0.68)
-            OmniRange = 9f,                    // 源仓 light.range
+            OmniRange = 11f,                   // 源仓 light.range=9；P14 灯池强化 9→11
             LightEnergy = 0f,                  // 昼夜开关与距离分层由 DayNightLighting 写回
             ShadowEnabled = false,             // 源仓点光默认无阴影
         };
