@@ -48,7 +48,7 @@ namespace DormitoryNotes.World
         [Export] private float _nightFogDensity = 0.013f;
 
         [ExportGroup("路灯")]
-        [Export] private float _streetlightIntensity = 1.2f;
+        [Export] private float _streetlightIntensity = 1.55f;
         [Export] private string _streetlightNameContains = "Lamp";
         [Export] private string _lightChildName = "Light";
 
@@ -72,7 +72,7 @@ namespace DormitoryNotes.World
         // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
         // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
         // 随日出衰减的暖色，明度基本不动，只挪色温（不碰正午/黄昏/夜）。
-        [Export] private Color _dawnAmbientColor = new Color(0.36f, 0.25f, 0.19f, 1f);
+        [Export] private Color _dawnAmbientColor = new Color(0.30f, 0.21f, 0.16f, 1f);
         [Export] private Color _dawnSkyTint = new Color(0.62f, 0.44f, 0.46f, 1f);
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
@@ -465,7 +465,7 @@ namespace DormitoryNotes.World
                 .Lerp(new Color(0.62f, 0.78f, 0.94f), day);
             Color horizonAway = new Color(0.030f, 0.050f, 0.110f)
                 .Lerp(new Color(0.36f, 0.50f, 0.70f), day);
-            horizon = horizon.Lerp(new Color(0.98f, 0.48f, 0.26f), warm * 0.75f);
+            horizon = horizon.Lerp(new Color(1.0f, 0.55f, 0.30f), warm * 0.75f);
             horizonAway = horizonAway.Lerp(new Color(0.25f, 0.22f, 0.32f), warm * 0.50f);
 
             // DirectionalLight3D 的 -Z 是照射方向，太阳在天球上的方向是 +Z。
