@@ -106,7 +106,7 @@ public static class GeometryKit
         if (detail != null)
         {
             mat.SetShaderParameter("detail_tex", detail);
-            mat.SetShaderParameter("detail_strength", 0.35f);
+            mat.SetShaderParameter("detail_strength", 0.10f);
         }
         ShaderCache[name] = mat;
         return mat;

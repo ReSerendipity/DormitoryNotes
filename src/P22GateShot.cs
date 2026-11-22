@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -77,6 +78,12 @@ namespace DormitoryNotes.Spike
 
             SpawnCrowdBacks();
 
+            // DebugTool 在自己的 _Ready 里会把 DebugOverlay 重新置可见；等它建完再关，
+            // 否则第一张 campus-approach 会把左侧整列调试文本一起截进去。
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            HideDebugChrome();
+
             FirstPersonController player = GetNode<FirstPersonController>("../Player");
             Camera3D camera = player.GetNode<Camera3D>("Camera3D");
 
@@ -90,12 +97,12 @@ namespace DormitoryNotes.Spike
             if (avatar != null)
             {
                 avatar.EnableThirdPerson(true);
-                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 12f), 0f, 0.00f, "over-shoulder");
+                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 12f), 0f, -0.10f, "over-shoulder");
                 avatar.EnableThirdPerson(false);
             }
 
             // M2 取证：教学楼南立面（站位在楼前步道，朝北看；放在最前，保证正午光）
-            await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -25f), 0f, 0.06f, "teach-facade");
+            await Shoot(clock, player, camera, 720, new Vector3(-20f, 1.7f, -28f), 0f, 0.06f, "teach-facade");
 
             await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
             await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
@@ -104,7 +111,7 @@ namespace DormitoryNotes.Spike
             if (avatarDusk != null)
             {
                 avatarDusk.EnableThirdPerson(true);
-                await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 12f), 0f, 0.00f, "over-shoulder-dusk");
+                await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 12f), 0f, -0.10f, "over-shoulder-dusk");
                 avatarDusk.EnableThirdPerson(false);
             }
             // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
@@ -146,6 +153,8 @@ namespace DormitoryNotes.Spike
             HideDebugChrome();
             if (GetTree().Root.FindChild("QuestPanel", true, false) is DormitoryNotes.UI.QuestPanel questPanel)
                 questPanel.Show("追校", "同正教学楼 · 81m", false);
+            // 隐藏后必须再走一帧，否则截到的还是上一帧的调试浮层。
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
             string path = ReportPaths.ShotFile($"p22-{_tag}-{label}.png");
             Image image = GetViewport().GetTexture().GetImage();
@@ -167,6 +176,8 @@ namespace DormitoryNotes.Spike
             // 参考图的校门右侧没有白色门卫亭；取证机位隐藏其可见网格，碰撞/玩法仍保留。
             if (root.FindChild("GuardRoom", true, false) is Node3D guardRoom)
                 guardRoom.Visible = false;
+            if (root.FindChild("AnnouncementBoard", true, false) is Node3D board)
+                board.Visible = false;
         }
 
         /// <summary>
@@ -186,10 +197,19 @@ namespace DormitoryNotes.Spike
             AddChild(group);
             Vector3[] spots =
             {
+                new(-3.5f, 0f, 4.0f), new(3.2f, 0f, 3.0f), new(-6.2f, 0f, 1.2f), new(6.6f, 0f, 1.8f),
                 new(-8f, 0f, -12f), new(0f, 0f, -15f), new(8f, 0f, -18f),
                 new(-4f, 0f, -22f), new(5f, 0f, -26f), new(-9f, 0f, -30f),
             };
-            float[] scales = { 0.98f, 1.03f, 0.95f, 1.06f, 0.99f, 0.96f };
+            float[] scales = { 1.00f, 0.97f, 1.04f, 0.99f, 0.98f, 1.03f, 0.95f, 1.06f, 0.99f, 0.96f };
+            Color[] coats =
+            {
+                new(0.40f, 0.42f, 0.45f), new(0.11f, 0.13f, 0.19f), new(0.56f, 0.57f, 0.59f),
+            };
+            Color[] hairTones =
+            {
+                new(0.20f, 0.16f, 0.13f), new(0.10f, 0.085f, 0.075f), new(0.30f, 0.24f, 0.19f),
+            };
             for (int i = 0; i < spots.Length; i++)
             {
                 if (packed.Instantiate() is not Node3D model)
@@ -198,11 +218,43 @@ namespace DormitoryNotes.Spike
                 model.Position = spots[i];
                 model.RotationDegrees = new Vector3(0f, 180f, 0f);
                 model.Scale = Vector3.One * scales[i];
+                // M5：三名 NPC 变体（外套深灰/藏青/浅灰 × 发色深棕/近黑/栗色），
+                // 避免整条校门人流是同一个模型；每个 clone 复制一份材质，互不串色。
+                var own = new Dictionary<string, StandardMaterial3D>();
+                int variant = i % 3;
                 foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false)
                              .OfType<MeshInstance3D>())
                 {
                     mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                     mesh.Layers = 3;
+                    var srcMesh = mesh.Mesh;
+                    if (srcMesh == null)
+                        continue;
+                    for (int s = 0; s < srcMesh.GetSurfaceCount(); s++)
+                    {
+                        if (mesh.GetActiveMaterial(s) is not StandardMaterial3D mat)
+                            continue;
+                        string key = mat.ResourceName;
+                        if (!own.TryGetValue(key, out var copy))
+                        {
+                            copy = (StandardMaterial3D)mat.Duplicate();
+                            switch (key)
+                            {
+                                case "MvpJacket":
+                                    copy.AlbedoColor = coats[variant];
+                                    break;
+                                case "MvpNavy":
+                                    copy.AlbedoColor = new Color(0.74f, 0.76f, 0.78f);
+                                    break;
+                                case "MvpHair":
+                                case "MvpHairCards":
+                                    copy.AlbedoColor = hairTones[variant];
+                                    break;
+                            }
+                            own[key] = copy;
+                        }
+                        mesh.SetSurfaceOverrideMaterial(s, copy);
+                    }
                 }
                 group.AddChild(model);
             }

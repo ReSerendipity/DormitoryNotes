@@ -18,26 +18,26 @@ namespace DormitoryNotes.UI
 
             // ── 左上：参考图罗盘 + 时间 + 任务（TopLeft 380×300，顶缘内 18px）──
             var topLeft = new Control { Name = "TopLeft" };
-            HudTheme.PlaceTopLeft(topLeft, 18f, 18f, 380f, 300f);
+            HudTheme.PlaceTopLeft(topLeft, 18f, 18f, 420f, 300f);
             topLeft.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topLeft);
 
             // TimeBack 保留原名与“暗玻璃 Panel + 可访问性高对比”口径，改成圆形罗盘底。
-            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(142f, 142f), 71, 0.34f);
+            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(180f, 180f), 90, 0.34f);
             timeBack.Position = Vector2.Zero;
             topLeft.AddChild(timeBack);
 
             var compass = new HudCompass { Name = "Compass" };
             compass.Position = Vector2.Zero;
-            compass.Size = new Vector2(142f, 142f);
+            compass.Size = new Vector2(180f, 180f);
             topLeft.AddChild(compass);
 
             foreach ((string text, Vector2 pos) in new[]
                      {
-                         ("N", new Vector2(61f, 3f)),
-                         ("E", new Vector2(122f, 60f)),
-                         ("S", new Vector2(61f, 121f)),
-                         ("W", new Vector2(3f, 60f)),
+                         ("N", new Vector2(81f, 3f)),
+                         ("E", new Vector2(158f, 79f)),
+                         ("S", new Vector2(81f, 158f)),
+                         ("W", new Vector2(4f, 79f)),
                      })
             {
                 Label cardinal = HudTheme.MakeLabel("Compass" + text, 13, HorizontalAlignment.Center);
@@ -48,17 +48,17 @@ namespace DormitoryNotes.UI
             }
 
             Label time = HudTheme.MakeLabel("TimeDisplay", 30, HorizontalAlignment.Left);
-            time.Position = new Vector2(158f, -2f);
+            time.Position = new Vector2(196f, -2f);
             time.Size = new Vector2(196f, 38f);
             topLeft.AddChild(time);
 
             Label day = HudTheme.MakeLabel("DayDisplay", 16, HorizontalAlignment.Left);
-            day.Position = new Vector2(158f, 40f);
+            day.Position = new Vector2(196f, 40f);
             day.Size = new Vector2(200f, 22f);
             topLeft.AddChild(day);
 
             RichTextLabel period = HudTheme.MakeRichLabel("PeriodDisplay", 15, HorizontalAlignment.Left);
-            period.Position = new Vector2(158f, 63f);
+            period.Position = new Vector2(196f, 63f);
             period.Size = new Vector2(200f, 22f);
             topLeft.AddChild(period);
 
@@ -69,17 +69,17 @@ namespace DormitoryNotes.UI
 
             // ── 左上紧凑状态：保留既有三行 Label / 数值绑定，只在罗盘右侧缩小呈现 ──
             Label sanity = HudTheme.MakeLabel("SanityText", 13, HorizontalAlignment.Left);
-            sanity.Position = new Vector2(158f, 94f);
+            sanity.Position = new Vector2(196f, 94f);
             sanity.Size = new Vector2(210f, 18f);
             topLeft.AddChild(sanity);
 
             Label staminaTop = HudTheme.MakeLabel("StaminaTextTop", 13, HorizontalAlignment.Left);
-            staminaTop.Position = new Vector2(158f, 112f);
+            staminaTop.Position = new Vector2(196f, 112f);
             staminaTop.Size = new Vector2(210f, 18f);
             topLeft.AddChild(staminaTop);
 
             Label battery = HudTheme.MakeLabel("BatteryText", 13, HorizontalAlignment.Left);
-            battery.Position = new Vector2(158f, 130f);
+            battery.Position = new Vector2(196f, 130f);
             battery.Size = new Vector2(210f, 18f);
             topLeft.AddChild(battery);
 
@@ -93,7 +93,7 @@ namespace DormitoryNotes.UI
             HudTheme.PlaceBottomLeft(barBack, 58f, 38f, 220f, 8f);
             hud.AddChild(barBack);
 
-            var fill = HudTheme.MakeColorRect("Fill", new Color(0.29f, 0.62f, 1f));
+            var fill = HudTheme.MakeColorRect("Fill", new Color(0.90f, 0.92f, 0.94f));
             fill.Position = Vector2.Zero;
             fill.Size = new Vector2(220f, 8f); // Filled 横向：宽度即比例
             barBack.AddChild(fill);
@@ -206,7 +206,7 @@ namespace DormitoryNotes.UI
             // 早期版本另建无子节点的 QuestPanelNode 只调它自己的 modulate，背景与文字是兄弟节点，
             // 淡出实际不生效——面板既清不掉、开局也会留一块空的黑色底框（试玩缺陷 2/3）。
             var questRoot = new QuestPanel { Name = "QuestPanel" };
-            HudTheme.PlaceTopLeft(questRoot, 18f, 168f, 380f, 78f);
+            HudTheme.PlaceTopLeft(questRoot, 18f, 196f, 380f, 78f);
             questRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             questRoot.Size = new Vector2(380f, 78f);
             hud.AddChild(questRoot);
@@ -317,7 +317,7 @@ namespace DormitoryNotes.UI
 
             // ── 距离指示（任务卡下缘、左对齐小字，随任务显隐）──
             var distRoot = new Control { Name = "DistanceIndicator" };
-            HudTheme.PlaceTopLeft(distRoot, 20f, 254f, 300f, 24f);
+            HudTheme.PlaceTopLeft(distRoot, 20f, 282f, 300f, 24f);
             distRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(distRoot);
 

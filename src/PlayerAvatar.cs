@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -156,6 +157,7 @@ namespace DormitoryNotes.Spike
             AddBlobShadow();
             AddRimLight();
             ApplyHairRim(model);
+            ApplyUniformPalette(model);
             return true;
         }
 
@@ -192,6 +194,44 @@ namespace DormitoryNotes.Spike
                     copy.RimEnabled = true;
                     copy.Rim = 0.75f;
                     copy.RimTint = 0.2f;
+                    mesh.SetSurfaceOverrideMaterial(i, copy);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 参考图校服：外套躯干是中灰、袖子是浅灰白、领口/背带保持藏青。
+        /// GLB 的 baseColorFactor 在导入链上不能稳定压暗躯干，这里按材质名复制并覆写。
+        /// </summary>
+        private static void ApplyUniformPalette(Node3D model)
+        {
+            var own = new Dictionary<string, StandardMaterial3D>();
+            foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            {
+                if (mesh.Mesh == null)
+                    continue;
+                int surfaces = mesh.Mesh.GetSurfaceCount();
+                for (int i = 0; i < surfaces; i++)
+                {
+                    if (mesh.GetActiveMaterial(i) is not StandardMaterial3D mat)
+                        continue;
+                    string key = mat.ResourceName;
+                    if (!own.TryGetValue(key, out var copy))
+                    {
+                        copy = (StandardMaterial3D)mat.Duplicate();
+                        switch (key)
+                        {
+                            case "MvpJacket":
+                                copy.AlbedoColor = new Color(0.36f, 0.38f, 0.41f);
+                                break;
+                            case "MvpNavy":
+                                copy.AlbedoColor = new Color(0.76f, 0.78f, 0.80f);
+                                break;
+                            default:
+                                continue;
+                        }
+                        own[key] = copy;
+                    }
                     mesh.SetSurfaceOverrideMaterial(i, copy);
                 }
             }
