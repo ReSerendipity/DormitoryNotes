@@ -60,6 +60,15 @@ namespace DormitoryNotes.Spike
 
             await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -30f), 0f, 0.09f, "mainblock-view");
 
+            // M3 取证：越肩第三人称（校门口朝校内，参考图同向）
+            var avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar != null)
+            {
+                avatar.EnableThirdPerson(true);
+                await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 45f), 0f, 0.02f, "over-shoulder");
+                avatar.EnableThirdPerson(false);
+            }
+
             // M2 取证：教学楼南立面（站位在楼前步道，朝北看；放在最前，保证正午光）
             await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -38f), 0f, 0.06f, "teach-facade");
 
