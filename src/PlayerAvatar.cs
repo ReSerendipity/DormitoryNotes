@@ -42,59 +42,73 @@ namespace DormitoryNotes.Spike
             // 胶囊中心在 y=0.85，脚底在 -0.85：本节点原点放在脚底
             Position = new Vector3(0f, -0.85f, 0f);
 
-            var skin = GeometryKit.Solid("AvatarSkin", new Color(0.86f, 0.74f, 0.65f));
-            var jacket = GeometryKit.Solid("AvatarJacket", new Color(0.86f, 0.855f, 0.84f));
-            var jacketDark = GeometryKit.Solid("AvatarJacketDark", new Color(0.16f, 0.18f, 0.24f));
-            var pants = GeometryKit.Solid("AvatarPants", new Color(0.14f, 0.15f, 0.19f));
-            var shoe = GeometryKit.Solid("AvatarShoe", new Color(0.92f, 0.92f, 0.90f));
-            var hair = GeometryKit.Solid("AvatarHair", new Color(0.075f, 0.065f, 0.060f));
-            var bag = GeometryKit.Solid("AvatarBag", new Color(0.10f, 0.11f, 0.14f));
-            var strap = GeometryKit.Solid("AvatarStrap", new Color(0.05f, 0.055f, 0.065f));
+            var skin = GeometryKit.Solid("AvatarSkin", new Color(0.88f, 0.76f, 0.66f));
+            var jacket = GeometryKit.Solid("AvatarJacket", new Color(0.80f, 0.80f, 0.78f));
+            var jacketDark = GeometryKit.Solid("AvatarJacketDark", new Color(0.11f, 0.13f, 0.20f));
+            var pants = GeometryKit.Solid("AvatarPants", new Color(0.10f, 0.12f, 0.18f));
+            var shoe = GeometryKit.Solid("AvatarShoe", new Color(0.90f, 0.90f, 0.88f));
+            var hair = GeometryKit.Solid("AvatarHair", new Color(0.055f, 0.048f, 0.045f));
+            var hairWarm = GeometryKit.Solid("AvatarHairWarm", new Color(0.16f, 0.11f, 0.08f));
+            var bag = GeometryKit.Solid("AvatarBag", new Color(0.075f, 0.085f, 0.11f));
+            var strap = GeometryKit.Solid("AvatarStrap", new Color(0.05f, 0.055f, 0.07f));
+            var piping = GeometryKit.Solid("AvatarPiping", new Color(0.86f, 0.85f, 0.82f));
 
-            // 腿（大腿+小腿合并成一根胶囊，走路摆动）
-            _legL = Limb("LegL", new Vector3(-0.105f, 0.46f, 0f), 0.44f, 0.105f, pants);
-            _legR = Limb("LegR", new Vector3(0.105f, 0.46f, 0f), 0.44f, 0.105f, pants);
+            // 腿（髋 0.80 → 脚踝 0.08，走路绕髋摆动；不能悬空，否则近景一眼假）
+            _legL = Limb("LegL", new Vector3(-0.105f, 0.80f, 0f), 0.72f, 0.10f, pants, -0.36f);
+            _legR = Limb("LegR", new Vector3(0.105f, 0.80f, 0f), 0.72f, 0.10f, pants, -0.36f);
             AddChild(_legL);
             AddChild(_legR);
-            AddChild(Box("ShoeL", new Vector3(0.14f, 0.07f, 0.26f), new Vector3(-0.105f, 0.035f, -0.03f), shoe));
-            AddChild(Box("ShoeR", new Vector3(0.14f, 0.07f, 0.26f), new Vector3(0.105f, 0.035f, -0.03f), shoe));
+            AddChild(Box("ShoeL", new Vector3(0.13f, 0.07f, 0.25f), new Vector3(-0.105f, 0.035f, -0.04f), shoe));
+            AddChild(Box("ShoeR", new Vector3(0.13f, 0.07f, 0.25f), new Vector3(0.105f, 0.035f, -0.04f), shoe));
 
-            // 躯干（校服外套：浅色主体 + 深色侧片）
+            // 躯干（校服外套：浅灰主体 + 深色肩部/侧片 + 白滚边）
             _torso = new Node3D { Name = "Torso" };
             AddChild(_torso);
-            _torso.AddChild(Box("Chest", new Vector3(0.44f, 0.52f, 0.26f), new Vector3(0f, 0.98f, 0f), jacket));
-            _torso.AddChild(Box("SideL", new Vector3(0.07f, 0.50f, 0.24f), new Vector3(-0.215f, 0.97f, 0f), jacketDark));
-            _torso.AddChild(Box("SideR", new Vector3(0.07f, 0.50f, 0.24f), new Vector3(0.215f, 0.97f, 0f), jacketDark));
-            _torso.AddChild(Box("Collar", new Vector3(0.30f, 0.06f, 0.22f), new Vector3(0f, 1.24f, 0f), jacketDark));
-            _torso.AddChild(Box("Hem", new Vector3(0.46f, 0.10f, 0.27f), new Vector3(0f, 0.72f, 0f), jacketDark));
+            _torso.AddChild(Box("Chest", new Vector3(0.42f, 0.50f, 0.25f), new Vector3(0f, 1.00f, 0f), jacket));
+            _torso.AddChild(Box("Shoulder", new Vector3(0.47f, 0.10f, 0.26f), new Vector3(0f, 1.21f, 0f), jacketDark));
+            _torso.AddChild(Box("SideL", new Vector3(0.06f, 0.48f, 0.23f), new Vector3(-0.205f, 0.99f, 0f), jacketDark));
+            _torso.AddChild(Box("SideR", new Vector3(0.06f, 0.48f, 0.23f), new Vector3(0.205f, 0.99f, 0f), jacketDark));
+            _torso.AddChild(Box("Collar", new Vector3(0.24f, 0.05f, 0.20f), new Vector3(0f, 1.26f, 0f), jacketDark));
+            _torso.AddChild(Box("Hem", new Vector3(0.43f, 0.09f, 0.26f), new Vector3(0f, 0.74f, 0f), jacketDark));
+            _torso.AddChild(Box("HemPiping", new Vector3(0.44f, 0.02f, 0.265f), new Vector3(0f, 0.785f, 0f), piping));
 
-            // 双肩包（参考图里最抢眼的道具）：包体 + 顶盖 + 两条肩带
-            _torso.AddChild(Box("Bag", new Vector3(0.34f, 0.42f, 0.20f), new Vector3(0f, 0.97f, 0.19f), bag));
-            _torso.AddChild(Box("BagLid", new Vector3(0.35f, 0.10f, 0.21f), new Vector3(0f, 1.16f, 0.19f), bag));
-            _torso.AddChild(Box("BagStrapL", new Vector3(0.055f, 0.40f, 0.03f), new Vector3(-0.15f, 1.02f, -0.135f), strap));
-            _torso.AddChild(Box("BagStrapR", new Vector3(0.055f, 0.40f, 0.03f), new Vector3(0.15f, 1.02f, -0.135f), strap));
+            // 双肩包（参考图最抢眼的道具）：包体 + 顶盖 + 前袋 + 两侧袋 + 双肩带
+            _torso.AddChild(Box("Bag", new Vector3(0.40f, 0.50f, 0.22f), new Vector3(0f, 0.98f, 0.19f), bag));
+            _torso.AddChild(Box("BagLid", new Vector3(0.42f, 0.09f, 0.24f), new Vector3(0f, 1.21f, 0.19f), bag));
+            _torso.AddChild(Box("BagPocket", new Vector3(0.29f, 0.24f, 0.06f), new Vector3(0f, 0.88f, 0.31f), bag));
+            _torso.AddChild(Box("BagPocketLip", new Vector3(0.31f, 0.04f, 0.07f), new Vector3(0f, 1.00f, 0.31f), strap));
+            _torso.AddChild(Box("BagSideL", new Vector3(0.07f, 0.22f, 0.13f), new Vector3(-0.225f, 0.86f, 0.18f), bag));
+            _torso.AddChild(Box("BagSideR", new Vector3(0.07f, 0.22f, 0.13f), new Vector3(0.225f, 0.86f, 0.18f), bag));
+            _torso.AddChild(Box("BagStrapL", new Vector3(0.06f, 0.40f, 0.03f), new Vector3(-0.14f, 1.05f, -0.135f), strap));
+            _torso.AddChild(Box("BagStrapR", new Vector3(0.06f, 0.40f, 0.03f), new Vector3(0.14f, 1.05f, -0.135f), strap));
+            _torso.AddChild(Box("BagStrapTopL", new Vector3(0.06f, 0.16f, 0.20f), new Vector3(-0.14f, 1.25f, 0.04f), strap));
+            _torso.AddChild(Box("BagStrapTopR", new Vector3(0.06f, 0.16f, 0.20f), new Vector3(0.14f, 1.25f, 0.04f), strap));
 
-            // 手臂（袖子浅色、袖口深色）
-            _armL = Limb("ArmL", new Vector3(-0.265f, 0.96f, 0f), 0.50f, 0.082f, jacket);
-            _armR = Limb("ArmR", new Vector3(0.265f, 0.96f, 0f), 0.50f, 0.082f, jacket);
+            // 手臂（深色袖子 + 白袖口，参考图的校服是深袖浅身）
+            _armL = Limb("ArmL", new Vector3(-0.255f, 1.22f, 0f), 0.50f, 0.075f, jacketDark, -0.25f);
+            _armR = Limb("ArmR", new Vector3(0.255f, 1.22f, 0f), 0.50f, 0.075f, jacketDark, -0.25f);
             AddChild(_armL);
             AddChild(_armR);
+            _armL.AddChild(GeometryKit.Cylinder("CuffL", 0.07f, 0.165f, new Vector3(0f, -0.46f, 0f), piping));
+            _armR.AddChild(GeometryKit.Cylinder("CuffR", 0.07f, 0.165f, new Vector3(0f, -0.46f, 0f), piping));
 
-            // 头 + 短发（bob：后脑厚、两侧垂到下颌）
-            AddChild(Sphere("Head", new Vector3(0.25f, 0.28f, 0.24f), new Vector3(0f, 1.46f, 0f), skin));
-            AddChild(Sphere("HairTop", new Vector3(0.28f, 0.22f, 0.27f), new Vector3(0f, 1.53f, 0.01f), hair));
-            AddChild(Box("HairBack", new Vector3(0.26f, 0.26f, 0.14f), new Vector3(0f, 1.40f, 0.10f), hair));
-            AddChild(Box("HairSideL", new Vector3(0.05f, 0.24f, 0.10f), new Vector3(-0.125f, 1.40f, 0.03f), hair));
-            AddChild(Box("HairSideR", new Vector3(0.05f, 0.24f, 0.10f), new Vector3(0.125f, 1.40f, 0.03f), hair));
-            AddChild(Box("Neck", new Vector3(0.09f, 0.08f, 0.09f), new Vector3(0f, 1.30f, 0f), skin));
+            // 头 + 短发（bob：后脑到下颌，脖子露出，发梢带暖色挑染）
+            AddChild(Sphere("Head", new Vector3(0.235f, 0.27f, 0.225f), new Vector3(0f, 1.46f, 0f), skin));
+            AddChild(Sphere("HairTop", new Vector3(0.265f, 0.19f, 0.255f), new Vector3(0f, 1.545f, 0.005f), hair));
+            AddChild(Box("HairBack", new Vector3(0.245f, 0.19f, 0.11f), new Vector3(0f, 1.44f, 0.095f), hair));
+            AddChild(Box("HairSideL", new Vector3(0.045f, 0.17f, 0.095f), new Vector3(-0.118f, 1.435f, 0.025f), hair));
+            AddChild(Box("HairSideR", new Vector3(0.045f, 0.17f, 0.095f), new Vector3(0.118f, 1.435f, 0.025f), hair));
+            AddChild(Box("HairTipL", new Vector3(0.08f, 0.09f, 0.07f), new Vector3(-0.075f, 1.345f, 0.065f), hairWarm));
+            AddChild(Box("HairTipR", new Vector3(0.08f, 0.09f, 0.07f), new Vector3(0.075f, 1.345f, 0.065f), hairWarm));
+            AddChild(Box("Neck", new Vector3(0.085f, 0.10f, 0.085f), new Vector3(0f, 1.305f, 0.015f), skin));
 
             Visible = false;
         }
 
-        private Node3D Limb(string name, Vector3 pos, float height, float radius, Material mat)
+        private Node3D Limb(string name, Vector3 pos, float height, float radius, Material mat, float centerOffset = 0f)
         {
             var pivot = new Node3D { Name = name, Position = pos };
-            pivot.AddChild(GeometryKit.Cylinder(name + "_Mesh", height, radius * 2f, Vector3.Zero, mat));
+            pivot.AddChild(GeometryKit.Cylinder(name + "_Mesh", height, radius * 2f, new Vector3(0f, centerOffset, 0f), mat));
             return pivot;
         }
 
@@ -110,9 +124,9 @@ namespace DormitoryNotes.Spike
             Visible = on;
             if (on)
             {
-                _camera.Position = new Vector3(0f, 0.62f, 3.0f);
-                _camera.Rotation = new Vector3(-0.06f, 0f, 0f);
-                _camera.Fov = 55f;
+                _camera.Position = new Vector3(-0.40f, 0.45f, 2.4f);
+                _camera.Rotation = new Vector3(0f, 0f, 0f);
+                _camera.Fov = 58f;
             }
             else
             {
@@ -124,6 +138,25 @@ namespace DormitoryNotes.Spike
 
         public bool ThirdPerson => _third;
 
+        /// <summary>越肩相机防穿墙：从角色头部朝相机位打一条射线，被挡就缩短距离。</summary>
+        private void UpdateCameraCollision()
+        {
+            const float desired = 2.4f;
+            var space = _owner.GetWorld3D().DirectSpaceState;
+            Vector3 from = _owner.GlobalPosition + new Vector3(-0.40f, 0.45f, 0f);
+            Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(-0.40f, 0.45f, desired);
+            var query = PhysicsRayQueryParameters3D.Create(from, want, uint.MaxValue,
+                new Godot.Collections.Array<Rid> { _owner.GetRid() });
+            var hit = space.IntersectRay(query);
+            float z = desired;
+            if (hit.Count > 0)
+            {
+                var point = (Vector3)hit["position"];
+                z = Mathf.Max(0.5f, desired - (want - point).Length() - 0.18f);
+            }
+            _camera.Position = new Vector3(-0.40f, 0.45f, z);
+        }
+
         public override void _Process(double delta)
         {
             if (!_third)
@@ -131,6 +164,7 @@ namespace DormitoryNotes.Spike
                 return;
             }
 
+            UpdateCameraCollision();
             float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
             _time += (float)delta * (4.6f + speed * 0.9f);
             float amp = Mathf.Min(0.55f, speed / 6f);
