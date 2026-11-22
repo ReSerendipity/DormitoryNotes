@@ -348,6 +348,46 @@ public static class GeometryKit
     }
 
     /// <summary>
+    /// P23：带贴图的花岗岩/锈铁（贴图来自 Blender 侧烘焙的 PNG），三平面投影免 UV 接缝；
+    /// 仍按名进 SolidCache 共享（AUD-541 判据不变）。
+    /// </summary>
+    public static StandardMaterial3D GateTextured(string name, string albedoPath, string roughPath,
+        string? normalPath = null, float uvScale = 0.32f, float metallic = 0f, float baseRoughness = 0.62f,
+        Color? tint = null)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        Texture2D? albedo = GD.Load<Texture2D>(albedoPath);
+        Texture2D? rough = GD.Load<Texture2D>(roughPath);
+        var mat = new StandardMaterial3D
+        {
+            ResourceName = name,
+            AlbedoColor = tint ?? Colors.White,
+            AlbedoTexture = albedo,
+            Metallic = metallic,
+            Roughness = baseRoughness,
+            Uv1Triplanar = true,
+            Uv1Scale = new Vector3(uvScale, uvScale, uvScale),
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+        };
+        if (rough != null)
+        {
+            mat.RoughnessTexture = rough;
+            mat.RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Red;
+        }
+        if (normalPath != null && GD.Load<Texture2D>(normalPath) is Texture2D normal)
+        {
+            mat.NormalEnabled = true;
+            mat.NormalTexture = normal;
+        }
+        SolidCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
     /// P9-E 追加：把无 α 的白色底草地贴图 / 带 α 的花卉图集当裁切卡片用
     /// （FoliageKey shader 丢弃近白与透明像素）。共享 ShaderCache；
     /// 只用于 MultiMesh 植被，不参与 AUD-541 的 MeshInstance 集。

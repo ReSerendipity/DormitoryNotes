@@ -2275,12 +2275,20 @@ public partial class CampusSpike : Node3D
         // 源仓没有"世界外沿"对应物（其南墙在校园边缘 + 外侧 10m 土带），此处不搬围墙、
         // 不造建筑，只用既有 OutsideDirt 共享材质做一道 0.75m 土坎 + 坎后土台（零碰撞，
         // 阻挡仍由上面的 SouthBoundary 判定体承担）；玩家撞到判定体时眼前是土坎而非空气墙。
+        // P23：土坎在 x∈[-76,-4.6]/[4.6,76] 两段收边，**让出校门 8.8m 门洞**——
+        // 此前整条 152m 土坎横穿门洞，从校内看就是一道挡住门洞的深色矮墙。
         StandardMaterial3D edgeDirt = GeometryKit.Textured("OutsideDirt", SurfaceTextures.Dirt,
             new Vector3(20, 20, 1));
-        campus.AddChild(GeometryKit.Box("SouthEdgeShelf", new Vector3(152f, 0.06f, 3f),
-            new Vector3(0f, -0.1f, 52.5f), edgeDirt));
-        campus.AddChild(GeometryKit.Box("SouthEdgeBerm", new Vector3(152f, 0.75f, 2f),
-            new Vector3(0f, 0.3f, 52.2f), edgeDirt));
+        const float gateClear = 4.6f;
+        float segW = 76f - gateClear;
+        foreach (float sign in new[] { -1f, 1f })
+        {
+            float cx = sign * (gateClear + segW / 2f);
+            campus.AddChild(GeometryKit.Box("SouthEdgeShelf", new Vector3(segW, 0.06f, 3f),
+                new Vector3(cx, -0.1f, 52.5f), edgeDirt));
+            campus.AddChild(GeometryKit.Box("SouthEdgeBerm", new Vector3(segW, 0.75f, 2f),
+                new Vector3(cx, 0.3f, 52.2f), edgeDirt));
+        }
         BuiltCount += 2;
     }
 
@@ -3792,19 +3800,16 @@ public partial class CampusSpike : Node3D
         inst.RotationDegrees = new Vector3(0f, 180f, 0f);
         parent.AddChild(inst);
 
-        var stoneShader = GD.Load<Shader>("res://src/Shaders/StoneTriplanar.gdshader");
-        var ironShader = GD.Load<Shader>("res://src/Shaders/IronWorn.gdshader");
-        ShaderMaterial stoneMat = null, ironMat = null;
-        if (stoneShader != null)
-        {
-            // 走 GeometryKit.ShaderCache 共享实例，AUD-541 判据不破
-            stoneMat = GeometryKit.SharedShader("P22_Stone", stoneShader);
-            stoneMat.SetShaderParameter("base_color", new Color(0.60f, 0.575f, 0.535f));
-        }
-        if (ironShader != null)
-        {
-            ironMat = GeometryKit.SharedShader("P22_Iron", ironShader);
-        }
+        // P23：石材/铁件改用 Blender 侧烘好的贴图（三平面投影），
+        // 程序化 shader 仅作贴图缺失时的备用。
+        Material stoneMat = GeometryKit.GateTextured("P22_Stone",
+            "res://assets/art/gate/granite_albedo.png",
+            "res://assets/art/gate/granite_rough.png",
+            "res://assets/art/gate/granite_normal.png", 1.15f, 0f, 0.74f,
+            new Color(0.84f, 0.825f, 0.79f));
+        Material ironMat = GeometryKit.GateTextured("P22_Iron",
+            "res://assets/art/gate/iron_albedo.png",
+            "res://assets/art/gate/iron_rough.png", null, 0.55f, 0.72f, 0.42f);
         // 刻字凹槽共用一份深灰材质（同一实例，避免逐字形克隆）
         var glyphMat = GeometryKit.Solid("P22_GlyphInk", new Color(0.27f, 0.255f, 0.24f));
 
