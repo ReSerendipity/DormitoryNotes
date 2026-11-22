@@ -15,6 +15,7 @@ uniform float moon_energy = 0.0;
 uniform float night_factor = 0.0;
 uniform float cloud_cover = 0.25;
 uniform float storm_mix = 0.0;
+uniform float meteor_strength = 0.0;
 
 float sl_hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -42,6 +43,18 @@ float sl_fbm(vec2 p) {
         amp *= 0.5;
     }
     return sum;
+}
+
+float sl_meteor(vec3 d, vec3 a, vec3 b, float width, out float t) {
+    vec3 n = normalize(cross(a, b));
+    vec3 mid = normalize(a + b);
+    float plane = abs(dot(d, n));
+    float band = smoothstep(width, 0.0, plane);
+    float total = acos(clamp(dot(a, b), -1.0, 1.0));
+    float ang = acos(clamp(dot(d, a), -1.0, 1.0));
+    float arc = step(ang, total) * step(0.0, dot(d, mid));
+    t = clamp(ang / max(total, 1e-4), 0.0, 1.0);
+    return band * arc;
 }
 
 void sky() {
@@ -105,6 +118,20 @@ void sky() {
     vec3 storm = mix(vec3(0.050, 0.065, 0.095), horizon_color * 0.42,
         pow(max(0.0, 1.0 - h), 2.2));
     col = mix(col, storm, storm_mix * smoothstep(0.0, 0.22, h));
+
+    // 流星尾迹（M4）：参考图的视觉锚点。暖色弹头 + 宽烟带，随黄昏强度出现。
+    if (meteor_strength > 0.001) {
+        vec3 ma = normalize(vec3(-0.42, 0.52, -0.74));
+        vec3 mb = normalize(vec3(0.46, 0.16, -0.88));
+        float t = 0.0;
+        float core = sl_meteor(d, ma, mb, 0.006, t);
+        float smoke = sl_meteor(d, ma, mb, 0.060, t);
+        float head = pow(1.0 - t, 6.0);
+        col += sun_color * core * meteor_strength * (0.18 + head * 1.5);
+        col = mix(col, mix(cloud_dark * 0.65, vec3(0.018, 0.020, 0.028), 0.55),
+                  smoke * meteor_strength * 0.30);
+        col += sun_color * smoke * meteor_strength * head * 0.22;
+    }
 
     // 地平线以下：地面/海雾，避免出现纯黑。
     if (d.y < 0.0) {
