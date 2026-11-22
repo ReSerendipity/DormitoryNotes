@@ -145,6 +145,17 @@ namespace DormitoryNotes.Spike
                 return false;
             }
             _torso = model;
+
+            // 角色自阴影在低角度夕阳下会产生密集噪点（颈部/裤腿/手背）。
+            // 角色本体不投自阴影，地面补一张椭圆软阴影贴片。
+            foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            {
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                mesh.Layers = 3; // 第 1 层给太阳，第 2 层给角色专属轮廓光
+            }
+            AddBlobShadow();
+            AddRimLight();
+            ApplyHairRim(model);
             return true;
         }
 
@@ -161,15 +172,92 @@ namespace DormitoryNotes.Spike
         private static MeshInstance3D Sphere(string name, Vector3 size, Vector3 pos, Material mat)
             => GeometryKit.Sphere(name, size, pos, mat);
 
+        /// <summary>头发材质加边缘光，避免黄昏下变成一整块黑头盔。</summary>
+        private static void ApplyHairRim(Node3D model)
+        {
+            foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            {
+                if (!mesh.Name.ToString().StartsWith("Hair"))
+                {
+                    continue;
+                }
+                int surfaces = mesh.Mesh.GetSurfaceCount();
+                for (int i = 0; i < surfaces; i++)
+                {
+                    if (mesh.GetActiveMaterial(i) is not StandardMaterial3D mat)
+                    {
+                        continue;
+                    }
+                    var copy = (StandardMaterial3D)mat.Duplicate();
+                    copy.RimEnabled = true;
+                    copy.Rim = 0.75f;
+                    copy.RimTint = 0.2f;
+                    mesh.SetSurfaceOverrideMaterial(i, copy);
+                }
+            }
+        }
+
+        /// <summary>只照角色的暖色轮廓光：参考图里夕阳从背后勾头发和背包边缘。</summary>
+        private void AddRimLight()
+        {
+            var rim = new OmniLight3D
+            {
+                Name = "AvatarRim",
+                Position = new Vector3(0.32f, 1.30f, 0.52f),
+                LightColor = new Color(1f, 0.72f, 0.46f),
+                LightEnergy = 0.95f,
+                OmniRange = 1.9f,
+                ShadowEnabled = false,
+                LightCullMask = 2,
+            };
+            AddChild(rim);
+        }
+
+        /// <summary>角色自阴影关闭后，用一张椭圆软阴影补回脚下的接地感。</summary>
+        private void AddBlobShadow()
+        {
+            var image = Image.Create(64, 64, false, Image.Format.Rgba8);
+            for (int y = 0; y < 64; y++)
+            {
+                for (int x = 0; x < 64; x++)
+                {
+                    float dx = (x - 31.5f) / 31.5f;
+                    float dy = (y - 31.5f) / 31.5f;
+                    float r = Mathf.Min(1f, Mathf.Sqrt(dx * dx + dy * dy));
+                    float a = Mathf.Pow(1f - r, 2.2f) * 0.46f;
+                    image.SetPixel(x, y, new Color(0f, 0f, 0f, a));
+                }
+            }
+            var texture = ImageTexture.CreateFromImage(image);
+            var material = new StandardMaterial3D
+            {
+                AlbedoTexture = texture,
+                AlbedoColor = Colors.White,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Disabled,
+            };
+            var blob = new MeshInstance3D
+            {
+                Name = "BlobShadow",
+                Mesh = new PlaneMesh { Size = new Vector2(0.90f, 0.64f) },
+                MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = new Vector3(0f, 0.012f, 0f),
+            };
+            AddChild(blob);
+        }
+
         public void EnableThirdPerson(bool on)
         {
             _third = on;
             Visible = on;
             if (on)
             {
-                _camera.Position = new Vector3(-0.40f, 0.45f, 2.4f);
+                _camera.Position = new Vector3(CamSide, CamHeight, CamDist);
                 _camera.Rotation = new Vector3(0f, 0f, 0f);
-                _camera.Fov = 58f;
+                _camera.Fov = CamFov;
             }
             else
             {
@@ -179,25 +267,29 @@ namespace DormitoryNotes.Spike
             }
         }
 
+        private const float CamSide = 0.45f;
+        private const float CamHeight = 0.40f;
+        private const float CamDist = 2.05f;
+        private const float CamFov = 58f;
+
         public bool ThirdPerson => _third;
 
         /// <summary>越肩相机防穿墙：从角色头部朝相机位打一条射线，被挡就缩短距离。</summary>
         private void UpdateCameraCollision()
         {
-            const float desired = 2.4f;
             var space = _owner.GetWorld3D().DirectSpaceState;
-            Vector3 from = _owner.GlobalPosition + new Vector3(-0.40f, 0.45f, 0f);
-            Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(-0.40f, 0.45f, desired);
+            Vector3 from = _owner.GlobalPosition + new Vector3(CamSide, CamHeight, 0f);
+            Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(CamSide, CamHeight, CamDist);
             var query = PhysicsRayQueryParameters3D.Create(from, want, uint.MaxValue,
                 new Godot.Collections.Array<Rid> { _owner.GetRid() });
             var hit = space.IntersectRay(query);
-            float z = desired;
+            float z = CamDist;
             if (hit.Count > 0)
             {
                 var point = (Vector3)hit["position"];
-                z = Mathf.Max(0.5f, desired - (want - point).Length() - 0.18f);
+                z = Mathf.Max(0.5f, CamDist - (want - point).Length() - 0.18f);
             }
-            _camera.Position = new Vector3(-0.40f, 0.45f, z);
+            _camera.Position = new Vector3(CamSide, CamHeight, z);
         }
 
         public override void _Process(double delta)
