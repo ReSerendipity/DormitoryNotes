@@ -416,11 +416,11 @@ public partial class CampusSpike : Node3D
             new Color(0.96f, 0.97f, 1f));
 
         StandardMaterial3D granite = GeometryKit.Solid("SouthGateGranite",
-            new Color(0.58f, 0.60f, 0.63f));
-        granite.Roughness = 0.94f;
+            new Color(0.54f, 0.56f, 0.58f));
+        granite.Roughness = 0.92f;
         granite.EmissionEnabled = true;
-        granite.Emission = new Color(0.035f, 0.040f, 0.055f);
-        granite.EmissionEnergyMultiplier = 0.14f;
+        granite.Emission = new Color(0.045f, 0.050f, 0.062f);
+        granite.EmissionEnergyMultiplier = 0.10f;
 
         StandardMaterial3D postStone = GeometryKit.Solid("SouthGatePostStone",
             new Color(0.54f, 0.56f, 0.59f));
@@ -448,7 +448,7 @@ public partial class CampusSpike : Node3D
         Pillar(campus, "SouthGate_NamePylon", new Vector3(1.4f, 4.6f, 1.4f),
             new Vector3(5.9f, 2.3f, 0), granite);
         campus.AddChild(GeometryKit.Box("SouthGate_NameCap", new Vector3(1.85f, 0.22f, 1.85f),
-            new Vector3(5.9f, 4.70f, 0), granite));
+            new Vector3(5.9f, 4.72f, 0), granite));
         campus.AddChild(GeometryKit.Box("SouthGate_NameBase", new Vector3(1.72f, 0.38f, 1.72f),
             new Vector3(5.9f, 0.19f, 0), granite));
 
@@ -485,7 +485,7 @@ public partial class CampusSpike : Node3D
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
         BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 16.2f, 12), new Vector3(-14, 0, -60),
-            GeometryKit.BuildingWall("BuildingTeaching", new Color("c8b092"), 1.5f));
+            GeometryKit.BuildingWall("BuildingTeaching", new Color("d8c6ae"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.BuildingWall("BuildingCanteen", new Color("b6b1a5"), 1.2f));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
@@ -3284,13 +3284,25 @@ public partial class CampusSpike : Node3D
     private void BuildWetForecourt(Node3D campus)
     {
         var wet = GeometryKit.Textured("WetForecourtStone", SurfaceTextures.Cement,
-            new Vector3(13f, 22f, 1f), new Color(0.86f, 0.87f, 0.89f, 1f));
-        wet.Roughness = 0.16f;
-        wet.Metallic = 0.26f;
-        wet.MetallicSpecular = 0.85f;
+            new Vector3(13f, 22f, 1f), new Color(0.98f, 0.95f, 0.91f, 1f));
+        wet.Roughness = 0.30f;
+        wet.Metallic = 0.05f;
+        wet.MetallicSpecular = 0.45f;
         campus.AddChild(GeometryKit.Box("Vis_WetForecourt", new Vector3(34f, 0.06f, 70f),
             new Vector3(0f, 0.02f, -17f), wet));
-        BuiltCount++;
+        // 湿地不是只靠天空高光：放一枚一次性 ReflectionProbe，把校门/教学楼/树
+        // 的暗部收进反射立方图，低粗糙度地面才会出现建筑倒影。
+        campus.AddChild(new ReflectionProbe
+        {
+            Name = "WetForecourtProbe",
+            Position = new Vector3(0f, 4.5f, -17f),
+            Size = new Vector3(40f, 10f, 72f),
+            BoxProjection = true,
+            UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
+            Intensity = 1.0f,
+            MaxDistance = 90f,
+        });
+        BuiltCount += 2;
     }
 
     // ──────────────────────────────────────────────
@@ -3863,7 +3875,7 @@ public partial class CampusSpike : Node3D
                 Position = new Vector3(0f, -0.20f, 0f),
                 OmniRange = 11f,
                 LightColor = new Color("ffe3b0"),
-                LightEnergy = 0f,
+                LightEnergy = 1.6f,
                 ShadowEnabled = false,
             };
             holder.AddChild(light);
@@ -4263,11 +4275,15 @@ public partial class CampusSpike : Node3D
         parent.AddChild(group);
 
         StandardMaterial3D glass = GeometryKit.Glossy("Vis_WindowGlass",
-            new Color(0.085f, 0.105f, 0.125f), 0.20f, 0.55f, 0.25f);
+            new Color(0.19f, 0.23f, 0.27f), 0.10f, 0.82f, 0.50f);
+        // 正午窗面不能是纯黑洞：给一层冷蓝自发光，模拟玻璃把天空翻进窗格。
+        glass.EmissionEnabled = true;
+        glass.Emission = new Color(0.30f, 0.38f, 0.50f);
+        glass.EmissionEnergyMultiplier = 0.65f;
         StandardMaterial3D frame = GeometryKit.Solid("Vis_WindowFrame",
-            new Color(0.35f, 0.34f, 0.32f));
+            new Color(0.90f, 0.89f, 0.84f));
         StandardMaterial3D sill = GeometryKit.Solid("Vis_WindowSill",
-            new Color(0.64f, 0.62f, 0.58f));
+            new Color(0.86f, 0.84f, 0.78f));
 
         var glassParts = new List<(Vector3 Pos, Basis Basis)>();
         var frameParts = new List<(Vector3 Pos, Basis Basis)>();
@@ -4287,15 +4303,18 @@ public partial class CampusSpike : Node3D
             AddPart(glassParts, center, yaw, new Vector3(0, 0, 0.010f),
                 new Vector3(w - 0.10f, h - 0.10f, 0.018f));
             AddPart(frameParts, center, yaw, new Vector3(0, h / 2f, 0.010f),
-                new Vector3(w, 0.08f, 0.04f));
+                new Vector3(w, 0.12f, 0.04f));
             AddPart(frameParts, center, yaw, new Vector3(0, -h / 2f, 0.010f),
-                new Vector3(w, 0.08f, 0.04f));
+                new Vector3(w, 0.12f, 0.04f));
             AddPart(frameParts, center, yaw, new Vector3(-w / 2f, 0, 0.010f),
-                new Vector3(0.08f, h, 0.04f));
+                new Vector3(0.12f, h, 0.04f));
             AddPart(frameParts, center, yaw, new Vector3(w / 2f, 0, 0.010f),
-                new Vector3(0.08f, h, 0.04f));
+                new Vector3(0.12f, h, 0.04f));
             AddPart(frameParts, center, yaw, new Vector3(0, 0, 0.010f),
-                new Vector3(0.05f, h - 0.08f, 0.035f));
+                new Vector3(0.08f, h - 0.08f, 0.035f));
+            // 横向中梃：参考图窗格是 2×2（上亮下暗），不是一整块蓝玻璃。
+            AddPart(frameParts, center, yaw, new Vector3(0, 0, 0.010f),
+                new Vector3(w - 0.08f, 0.07f, 0.035f));
             AddPart(sillParts, center, yaw, new Vector3(0, -h / 2f - 0.06f, 0.06f),
                 new Vector3(w + 0.20f, 0.06f, 0.16f));
         }
@@ -4508,9 +4527,13 @@ public partial class CampusSpike : Node3D
         parent.AddChild(group);
 
         StandardMaterial3D band = GeometryKit.Solid("Vis_TeachBand",
-            new Color(0.71f, 0.69f, 0.645f));
+            new Color(0.84f, 0.81f, 0.73f));
         StandardMaterial3D pilaster = GeometryKit.Solid("Vis_TeachPilaster",
-            new Color(0.665f, 0.645f, 0.60f));
+            new Color(0.80f, 0.77f, 0.69f));
+        // 参考图中央钟塔是暖砖色；只给塔体，不在立面贴一整块大红板。
+        StandardMaterial3D towerBrick = GeometryKit.TexturedAsset("Vis_TeachClockBrick",
+            Cc0SurfaceTextures.Concrete030, new Vector3(2.0f, 1.5f, 0.2f),
+            new Color(0.66f, 0.40f, 0.32f));
         StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
             new Color(0.70f, 0.71f, 0.70f));
         StandardMaterial3D acGrille = GeometryKit.Solid("Vis_AcGrille",
@@ -4565,7 +4588,7 @@ public partial class CampusSpike : Node3D
 
         // 屋顶钟楼 + 表盘（五层楼顶 16.2、屋面板顶 16.8）
         group.AddChild(GeometryKit.Box("Vis_TeachClockTower", new Vector3(3.4f, 2.5f, 0.9f),
-            new Vector3(-14f, 18.05f, -54.0f), concrete));
+            new Vector3(-14f, 18.05f, -54.0f), towerBrick));
         // 深色底盘让白表盘在灰色钟楼上读得出来（钟楼正面朝校内 +Z）
         var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.24f,
             new Vector3(-14f, 18.05f, -53.49f), hand);
@@ -4598,7 +4621,7 @@ public partial class CampusSpike : Node3D
         Vector3 trimSize = new Vector3(size.X + 1.6f, 0.6f, size.Z + 1.6f);
         Vector3 trimPos = center + new Vector3(0, size.Y / 2f + 0.3f, 0);
         parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
-            GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
+            GeometryKit.Solid("RoofTrim", new Color(0.54f, 0.50f, 0.45f))));
         BuiltCount += 3;
     }
 
@@ -4721,7 +4744,7 @@ public partial class CampusSpike : Node3D
         Vector3 trimSize = new Vector3(size.X + 1.6f, 0.6f, size.Z + 1.6f);
         Vector3 trimPos = center + new Vector3(0, size.Y / 2f + 0.3f, 0);
         parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
-            GeometryKit.Solid("RoofTrim", new Color("6e5148"))));
+            GeometryKit.Solid("RoofTrim", new Color(0.54f, 0.50f, 0.45f))));
         BuiltCount += 3;
     }
 

@@ -92,8 +92,8 @@ namespace DormitoryNotes.World
         /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
-        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.90f, 0.82f, 0.78f, 1.32f, 1.32f };
-        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.20f, 1.30f, 1.32f, 1.10f, 1.08f };
+        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 1.05f, 1.22f, 1.32f, 1.32f };
+        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.18f, 1.18f, 1.16f, 1.10f, 1.08f };
 
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
         // 户外可亮点光是最大点光池；近距离圈满强度、圈外平滑熄灭，中间 SmoothStep 防跳变。
@@ -544,10 +544,10 @@ namespace DormitoryNotes.World
                 new Vector3(-0.45f, 0.60f, 0.70f).Normalized());
             skyMat.SetShaderParameter("moon_energy", nightFade);
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
-            float cloudCover = 0.24f + 0.10f * sunStrength + 0.58f * warm;
-            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.90f));
+            float cloudCover = 0.30f + 0.10f * sunStrength + 0.72f * warm;
+            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.95f));
             skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.35f, 0f, 0.35f));
-            skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(warm * 1.0f, 0f, 1f));
+            skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(warm * 1.8f, 0f, 1f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
@@ -559,8 +559,8 @@ namespace DormitoryNotes.World
 
             // 太阳角度：06:00 东升（仰角 10°）→ 12:00 顶点（仰角 40°）→ 18:00 西落（仰角 10°）
             float dayProgress = Mathf.InverseLerp(_dawnTime, _duskTime, minute);
-            float elevation = Mathf.Sin(dayProgress * Mathf.Pi) * 40f + 8f;
-            float azimuth = Mathf.Lerp(70f, -70f, dayProgress);
+            float elevation = Mathf.Sin(dayProgress * Mathf.Pi) * 40f + 5f;
+            float azimuth = Mathf.Lerp(-70f, 70f, dayProgress);
 
             // Godot 光源前向为 -Z（Unity 为 +Z），绕 X 负角把照射方向压低等价
             // Unity Quaternion.Euler(elevation, azimuth, 0) 的「仰角朝下打」
