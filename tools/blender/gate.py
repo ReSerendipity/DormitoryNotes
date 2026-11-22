@@ -36,14 +36,15 @@ def make_textures():
     mottle = (mottle - mottle.min()) / (np.ptp(mottle) + 1e-6)
     streak = smooth(rng.normal(0, 1, (n, 1)).repeat(n, axis=1), 40)
     streak = (streak - streak.min()) / (np.ptp(streak) + 1e-6)
-    speck = rng.random((n, n)) > 0.986
+    speck = rng.random((n, n)) > 0.955
     speck = smooth(speck.astype(float), 1)
 
-    base = np.array([0.58, 0.572, 0.552])
-    alb = base[None, None, :] + np.stack([fine, fine * .96, fine * .92], -1) * 0.06
-    alb += (mottle[..., None] - 0.5) * 0.12
-    alb -= (streak[..., None] - 0.5) * 0.07
-    alb -= speck[..., None] * 0.14
+    # 花岗岩：低频云斑压弱、细晶粒加强（此前 mottle 0.12 读起来像"脏混凝土"）
+    base = np.array([0.63, 0.612, 0.585])
+    alb = base[None, None, :] + np.stack([fine, fine * .96, fine * .92], -1) * 0.11
+    alb += (mottle[..., None] - 0.5) * 0.05
+    alb -= (streak[..., None] - 0.5) * 0.04
+    alb -= speck[..., None] * 0.22
     alb = np.clip(alb, 0, 1)
     rough = np.clip(0.54 + (mottle - 0.5) * 0.26 + fine * 0.015 + speck * 0.1, 0.28, 0.92)
 
@@ -239,6 +240,9 @@ def build():
         shafts.append(shaft)
         parts += [box(f"PlinthA{s}", (1.32, 1.32, 0.14), (x, 0, 0.07), stoneDark, 0.02),
                   box(f"PlinthB{s}", (1.12, 1.12, 0.30), (x, 0, 0.29), stoneDark, 0.02),
+                  # 柱身腰线：两道浅凹带（花岗岩分格，纯几何不靠贴图）
+                  box(f"Band{s}A", (PW + 0.05, PW + 0.05, 0.075), (x, 0, 1.06), stoneDark, 0.010),
+                  box(f"Band{s}B", (PW + 0.05, PW + 0.05, 0.075), (x, 0, 3.42), stoneDark, 0.010),
                   shaft,
                   box(f"CapA{s}", (1.18, 1.18, 0.10), (x, 0, PILLAR_H + 0.05), stoneDark, 0.014),
                   box(f"CapB{s}", (1.02, 1.02, 0.07), (x, 0, PILLAR_H + 0.135), stoneDark, 0.010)]
@@ -262,19 +266,21 @@ def build():
     stone_obj = join(parts, "GateStone")
     uv_project(stone_obj)
 
-    # 铁门扇
+    # 铁门扇：半开 50°，两侧都朝校内张开（此前 96°/84° 折成近乎侧棱，正面几乎看不见）
     leaves = []
     for s in (-1, 1):
-        lp = [box(f"hinge{s}", (0.09, 0.09, 2.62), (0.02, 0, 1.36), iron, 0.006)]
-        for z, th in ((2.55, 0.06), (1.48, 0.04), (0.34, 0.07)):
-            lp.append(box(f"rail{s}{z}", (3.86, 0.045, th), (1.95, 0, z), iron, 0.004))
+        mx = 1 if s < 0 else -1          # 右扇镜像到 -X，两扇都从门柱向门洞中心伸
+        lp = [box(f"hinge{s}", (0.10, 0.10, 2.62), (0.02 * mx, 0, 1.36), iron, 0.006)]
+        for z, th in ((2.55, 0.06), (1.48, 0.045), (0.34, 0.07)):
+            lp.append(box(f"rail{s}{z}", (3.86, 0.05, th), (1.95 * mx, 0, z), iron, 0.004))
         for k in range(12):
             bx = 0.22 + k * (3.52 / 11.0)
-            lp.append(cyl(f"bar{s}{k}", 0.017, 2.18, (bx, 0, 1.44), iron))
-            lp.append(cone(f"tip{s}{k}", 0.030, 0.13, (bx, 0, 2.62), iron))
+            lp.append(cyl(f"bar{s}{k}", 0.030, 2.18, (bx * mx, 0, 1.44), iron))
+            lp.append(cone(f"tip{s}{k}", 0.045, 0.14, (bx * mx, 0, 2.62), iron))
         leaf = join(lp, f"Leaf{s}")
         leaf.location = (s * (PILLAR_X - 0.16), 0.06, 0)
-        leaf.rotation_euler = Euler((0, 0, math.radians(96 if s < 0 else 84)), 'XYZ')
+        # 左扇 +50°、右扇 -50°（各自从门柱朝校内张开）
+        leaf.rotation_euler = Euler((0, 0, math.radians(50 * mx)), 'XYZ')
         leaves.append(leaf)
     iron_obj = join(leaves, "GateIron")
     uv_project(iron_obj)
@@ -324,7 +330,9 @@ def render_preview():
 if __name__ == "__main__":
     reset()
     build()
-    render_preview()
+    # 预览渲染（Cycles）只在显式要求时跑：引擎内取证已取代它，且轻薄本上很慢
+    if os.environ.get("GATE_PREVIEW") == "1":
+        render_preview()
 
 
 
