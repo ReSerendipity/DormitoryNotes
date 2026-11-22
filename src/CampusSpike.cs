@@ -523,6 +523,9 @@ public partial class CampusSpike : Node3D
         BuildFacadeWindows(campus);
         BuildFacadeEquipment(campus);
         BuildTeachingFacadeProps(campus);
+        // M2b 远景主楼暂不挂载：既有三层楼挡在前面，远景块要么被完全遮住、
+        // 要么放大到压满天空。正确做法是把既有教学楼本体升到 5 层（P26b），
+        // GLB 与 BuildMainBlock() 保留待用。
         BuildOutsideRing(campus);
         BuildSouthBoundary(campus);
         BuildUtilityPoles(campus);
@@ -4340,6 +4343,57 @@ public partial class CampusSpike : Node3D
 
         FireHydrant("00", new Vector3(7.6f, 0f, -6f));
         FireHydrant("01", new Vector3(-6.4f, 0f, -70f));
+    }
+
+    /// <summary>
+    /// M2b（参考图对齐）：5 层主教学楼地标（Blender 出 GLB，64×14×18m，双面 14×5 窗、
+    /// 楼层线脚/壁柱/钟楼表盘）。纯视觉背景件、零碰撞，放在既有教学楼之后 (z=-108)，
+    /// 只替换远景天际线；所有 Mesh 覆盖为 GeometryKit 共享材质，AUD-541 不破。
+    /// </summary>
+    private void BuildMainBlock(Node3D parent)
+    {
+        var packed = GD.Load<PackedScene>("res://assets/art/mainblock_campus.glb");
+        if (packed == null)
+        {
+            GD.PushWarning("M2b mainblock glb 未导入，跳过背景主楼");
+            return;
+        }
+
+        var inst = packed.Instantiate<Node3D>();
+        inst.Name = "MainBlockP26";
+        inst.Position = new Vector3(-14f, 0f, -124f);
+        // 远景地标：横 1.1×、纵深 1.2×（纵向不拉伸，窗格保持正确比例）
+        inst.Scale = new Vector3(1.1f, 1.0f, 1.2f);
+        parent.AddChild(inst);
+
+        Material wall = GeometryKit.GateTextured("MainBlockWall",
+            "res://assets/art/gate/granite_albedo.png",
+            "res://assets/art/gate/granite_rough.png",
+            "res://assets/art/gate/granite_normal.png", 1.8f, 0f, 0.80f,
+            new Color(0.98f, 0.945f, 0.87f));
+        Material trim = GeometryKit.Solid("MainBlockTrim", new Color(0.72f, 0.70f, 0.65f));
+        Material glass = GeometryKit.Solid("MainBlockGlass", new Color(0.10f, 0.13f, 0.15f));
+        Material dial = GeometryKit.Solid("MainBlockDial", new Color(0.93f, 0.92f, 0.88f));
+        Material ink = GeometryKit.Solid("MainBlockInk", new Color(0.09f, 0.09f, 0.09f));
+
+        foreach (var node in inst.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mi)
+            {
+                continue;
+            }
+            string n = mi.Name.ToString();
+            if (n.Contains("Glass") || n.Contains("Door_"))
+                mi.MaterialOverride = glass;
+            else if (n.Contains("Dial") || n.Contains("Face"))
+                mi.MaterialOverride = dial;
+            else if (n.Contains("Ink") || n.Contains("Hand"))
+                mi.MaterialOverride = ink;
+            else if (n.Contains("Wall") || n.Contains("Parapet") || n.Contains("Tower"))
+                mi.MaterialOverride = wall;
+            else
+                mi.MaterialOverride = trim;
+        }
     }
 
     /// <summary>
