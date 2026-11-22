@@ -1,0 +1,75 @@
+{
+  "round": 2,
+  "bytes": 1620408,
+  "triangles": 13648,
+  "opaque_materials": 10,
+  "masked_materials": [
+    "MvpHairCards"
+  ],
+  "alpha_cutoff": 0.5,
+  "embedded_images": 2,
+  "image_sizes": [
+    [
+      "cloth_orm.png",
+      1024,
+      1024
+    ],
+    [
+      "hair_atlas.png",
+      1024,
+      1024
+    ]
+  ],
+  "bounds_blender_xyz": [
+    [
+      -0.30337685346603394,
+      0.30337685346603394
+    ],
+    [
+      -0.15700000524520874,
+      0.367000013589859
+    ],
+    [
+      0.0,
+      1.6200000047683716
+    ]
+  ],
+  "pivots_gltf_y_up": {
+    "AvatarRoot": [
+      0,
+      0,
+      0
+    ],
+    "LegL": [
+      -0.105,
+      0.8,
+      0
+    ],
+    "LegR": [
+      0.105,
+      0.8,
+      0
+    ],
+    "ArmL": [
+      -0.245,
+      1.215,
+      0
+    ],
+    "ArmR": [
+      0.245,
+      1.215,
+      0
+    ]
+  },
+  "hair_cards": 36,
+  "armature_count": 0,
+  "forward_blender": "-Y",
+  "shoulder_width_exception": "Fixed shoulder pivots retained by user approval",
+  "engine_acceptance": "Pending project owner; Godot was not run",
+  "render_seconds": {
+    "front": 0.746,
+    "side": 0.489,
+    "back": 0.511,
+    "head": 0.59
+  }
+}
