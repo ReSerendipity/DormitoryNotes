@@ -11,6 +11,12 @@ config/features=PackedStringArray("4.7", "C#")
 ; P6（2026-11-16）：源仓 ProjectSettings.bundleVersion=0.1.0 直迁（Unity 仓
 ; DormitoryNotes/ProjectSettings/ProjectSettings.asset:191）。
 config/version="0.1.0"
+; P18（2026-11-22）：启动画面品牌化——默认启动图/黑屏 7s 换成这张校园夜景，
+; 只在引擎初始化期间显示，不影响游戏内任何画面（reports/p18-closeout-2026-11-22.md）。
+boot_splash/bg_color=Color(0.031, 0.043, 0.071, 1)
+boot_splash/image="res://assets/boot/splash.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 
 [editor_plugins]
 
