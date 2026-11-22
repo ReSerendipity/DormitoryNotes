@@ -256,12 +256,12 @@ def build():
     body = "实验中学"
     spr = 0.90
     xs = [(i - 1.5) * spr for i in range(4)]
-    inks += carve(lintel, body, 0.50, xs, [3.92] * 4, font, -0.36, 0.05, ink)
+    inks += carve(lintel, body, 0.50, xs, [3.92] * 4, font, -0.36, 0.09, ink)
 
     # 柱面直接刻字（不再加凸起面板）
     for i, (s, body_v) in enumerate(((-1, "住校手记"), (1, "实验中学"))):
         ys = [3.40 - j * 0.56 for j in range(4)]
-        inks += carve(shafts[i], body_v, 0.38, [s * PILLAR_X] * 4, ys, font, -0.475, 0.045, ink)
+        inks += carve(shafts[i], body_v, 0.38, [s * PILLAR_X] * 4, ys, font, -0.475, 0.075, ink)
 
     stone_obj = join(parts, "GateStone")
     uv_project(stone_obj)
