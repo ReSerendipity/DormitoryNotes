@@ -16,6 +16,7 @@ namespace DormitoryNotes.Spike
         private Node3D _legL = null!, _legR = null!, _armL = null!, _armR = null!, _torso = null!;
         private float _time;
         private bool _third;
+        private bool _poseLocked;
 
         public static PlayerAvatar? Attach(FirstPersonController owner)
         {
@@ -222,10 +223,14 @@ namespace DormitoryNotes.Spike
                         switch (key)
                         {
                             case "MvpJacket":
-                                copy.AlbedoColor = new Color(0.36f, 0.38f, 0.41f);
+                                copy.AlbedoColor = new Color(0.62f, 0.64f, 0.66f);
                                 break;
                             case "MvpNavy":
-                                copy.AlbedoColor = new Color(0.76f, 0.78f, 0.80f);
+                                copy.AlbedoColor = new Color(0.085f, 0.10f, 0.15f);
+                                break;
+                            case "MvpHair":
+                            case "MvpHairCards":
+                                copy.AlbedoColor = new Color(0.10f, 0.085f, 0.075f);
                                 break;
                             default:
                                 continue;
@@ -314,6 +319,44 @@ namespace DormitoryNotes.Spike
 
         public bool ThirdPerson => _third;
 
+        /// <summary>
+        /// P22 取证用：锁一个中步行进姿势（腿一前一后、手臂反摆），
+        /// 避免静止时角色像一根木桩；不影响真实玩法的速度驱动动画。
+        /// </summary>
+        public void ApplyEvidenceWalkPose(float phase = 1.15f, float amp = 0.36f)
+        {
+            if (_legL == null || _legR == null || _armL == null || _armR == null)
+            {
+                return;
+            }
+            _poseLocked = true;
+            float swing = Mathf.Sin(phase) * amp;
+            _legL.Rotation = new Vector3(swing, 0f, 0f);
+            _legR.Rotation = new Vector3(-swing, 0f, 0f);
+            _armL.Rotation = new Vector3(-swing * 0.8f, 0f, 0f);
+            _armR.Rotation = new Vector3(swing * 0.8f, 0f, 0f);
+            if (_procedural)
+            {
+                _torso.Position = new Vector3(0f, Mathf.Abs(Mathf.Cos(phase)) * 0.012f, 0f);
+            }
+        }
+
+        public void ClearEvidenceWalkPose()
+        {
+            _poseLocked = false;
+            if (_legL != null)
+            {
+                _legL.Rotation = Vector3.Zero;
+                _legR!.Rotation = Vector3.Zero;
+                _armL!.Rotation = Vector3.Zero;
+                _armR!.Rotation = Vector3.Zero;
+            }
+            if (_procedural)
+            {
+                _torso.Position = Vector3.Zero;
+            }
+        }
+
         /// <summary>越肩相机防穿墙：从角色头部朝相机位打一条射线，被挡就缩短距离。</summary>
         private void UpdateCameraCollision()
         {
@@ -340,6 +383,10 @@ namespace DormitoryNotes.Spike
             }
 
             UpdateCameraCollision();
+            if (_poseLocked)
+            {
+                return;
+            }
             float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
             _time += (float)delta * (4.6f + speed * 0.9f);
             float amp = Mathf.Min(0.55f, speed / 6f);

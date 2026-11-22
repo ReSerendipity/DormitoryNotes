@@ -416,14 +416,14 @@ public partial class CampusSpike : Node3D
             new Color(0.96f, 0.97f, 1f));
 
         StandardMaterial3D granite = GeometryKit.Solid("SouthGateGranite",
-            new Color(0.54f, 0.56f, 0.58f));
+            new Color(0.40f, 0.46f, 0.54f));
         granite.Roughness = 0.92f;
         granite.EmissionEnabled = true;
         granite.Emission = new Color(0.045f, 0.050f, 0.062f);
         granite.EmissionEnergyMultiplier = 0.10f;
 
         StandardMaterial3D postStone = GeometryKit.Solid("SouthGatePostStone",
-            new Color(0.54f, 0.56f, 0.59f));
+            new Color(0.40f, 0.46f, 0.54f));
         postStone.Roughness = 0.95f;
 
         Pillar(campus, "SouthGate_PostL", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(-5, 1.6f, 0),
@@ -2640,8 +2640,8 @@ public partial class CampusSpike : Node3D
         {
             (-9.5f, -12f, 1.00f, "TreeLeafDark"),
             (9.5f, -20f, 0.92f, "TreeLeafMid"),
-            (-9.5f, -34f, 1.08f, "TreeLeafMid"),
-            (9.5f, -48f, 0.96f, "TreeLeafDark"),
+            (15f, -34f, 0.95f, "TreeLeafMid"), // M6Y：原 -9.5,-34 站在教学楼正前方，挡右半张脸
+            (16f, -46f, 0.86f, "TreeLeafDark"), // M6Y：原 9.5,-48 正好挡住教学楼右半
             (-9.0f, -72f, 1.04f, "TreeLeafMid"),
             (9.0f, -72f, 0.90f, "TreeLeafDark"),
             (-20f, -94f, 1.10f, "TreeLeafDark"),
@@ -3285,9 +3285,9 @@ public partial class CampusSpike : Node3D
     {
         var wet = GeometryKit.Textured("WetForecourtStone", SurfaceTextures.Cement,
             new Vector3(13f, 22f, 1f), new Color(0.98f, 0.95f, 0.91f, 1f));
-        wet.Roughness = 0.30f;
-        wet.Metallic = 0.05f;
-        wet.MetallicSpecular = 0.45f;
+        wet.Roughness = 0.16f;
+        wet.Metallic = 0.12f;
+        wet.MetallicSpecular = 0.60f;
         campus.AddChild(GeometryKit.Box("Vis_WetForecourt", new Vector3(34f, 0.06f, 70f),
             new Vector3(0f, 0.02f, -17f), wet));
         // 湿地不是只靠天空高光：放一枚一次性 ReflectionProbe，把校门/教学楼/树
@@ -4327,6 +4327,17 @@ public partial class CampusSpike : Node3D
             foreach (float y in teachFloors)
                 Window(new Vector3(x, y, -54.01f), 0f, 1.9f, 1.6f);
         }
+        // M6X：中间三开间原来为了门洞整段留空，远看像一块没有窗的米色补丁。
+        // 门洞只在 x=-14 的一层保留，二至五层补满窗；两侧 -16.8/-11.4 一层也补。
+        foreach (float x in new[] { -16.8f, -14f, -11.4f })
+        {
+            foreach (float y in teachFloors)
+            {
+                if (Mathf.Abs(x + 14f) < 0.01f && Mathf.Abs(y - 2.4f) < 0.01f)
+                    continue;
+                Window(new Vector3(x, y, -54.01f), 0f, 1.9f, 1.6f);
+            }
+        }
         foreach (float z in new[] { -65f, -62f, -59f, -56f })
         {
             foreach (float y in teachFloors)
@@ -4529,7 +4540,7 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D band = GeometryKit.Solid("Vis_TeachBand",
             new Color(0.84f, 0.81f, 0.73f));
         StandardMaterial3D pilaster = GeometryKit.Solid("Vis_TeachPilaster",
-            new Color(0.80f, 0.77f, 0.69f));
+            new Color(0.55f, 0.31f, 0.23f));
         // 参考图中央钟塔是暖砖色；只给塔体，不在立面贴一整块大红板。
         StandardMaterial3D towerBrick = GeometryKit.TexturedAsset("Vis_TeachClockBrick",
             Cc0SurfaceTextures.Concrete030, new Vector3(2.0f, 1.5f, 0.2f),
@@ -4554,8 +4565,9 @@ public partial class CampusSpike : Node3D
                 new Vector3(-14f, y, -53.92f), band));
         }
 
-        // 四道竖向壁柱（避开窗洞与门洞，五层通高）
-        foreach (float x in new[] { -23.6f, -18.2f, -9.8f, -4.4f })
+        // 六道竖向砖红壁柱（避开窗洞与门洞，五层通高）；参考图靠这些暖砖竖条
+        // 把整面米色墙切开，不然就是一张贴了窗的纸。
+        foreach (float x in new[] { -23.6f, -18.2f, -15.4f, -12.7f, -9.8f, -4.4f })
         {
             group.AddChild(GeometryKit.Box("Vis_TeachPilaster", new Vector3(0.42f, 15.7f, 0.22f),
                 new Vector3(x, 8.0f, -53.88f), pilaster));
@@ -4577,13 +4589,22 @@ public partial class CampusSpike : Node3D
             }
         }
 
-        // 入口雨棚（门洞上沿 2.4 + 0.25）
-        group.AddChild(GeometryKit.Box("Vis_TeachCanopy", new Vector3(4.4f, 0.14f, 1.35f),
-            new Vector3(-14f, 2.78f, -53.25f), concrete));
-        foreach (float x in new[] { -15.9f, -12.1f })
+        // 入口雨棚（门洞上沿 2.4 + 0.25）——M6Y 加宽成门廊，两柱落地，教学楼不再是一块平板
+        group.AddChild(GeometryKit.Box("Vis_TeachCanopy", new Vector3(8.4f, 0.18f, 2.1f),
+            new Vector3(-14f, 2.86f, -52.95f), concrete));
+        foreach (float x in new[] { -17.5f, -10.5f })
         {
-            group.AddChild(GeometryKit.Box("Vis_TeachCanopyBracket", new Vector3(0.10f, 0.55f, 0.95f),
-                new Vector3(x, 2.45f, -53.60f), acBracket));
+            group.AddChild(GeometryKit.Box("Vis_TeachPorticoColumn", new Vector3(0.34f, 2.78f, 0.34f),
+                new Vector3(x, 1.39f, -52.95f), concrete));
+            group.AddChild(GeometryKit.Box("Vis_TeachPorticoBase", new Vector3(0.54f, 0.22f, 0.54f),
+                new Vector3(x, 0.11f, -52.95f), band));
+        }
+        // 三级入口台阶：每级 8.4m 宽、0.18m 高，向校内收进 0.35m。
+        for (int step = 0; step < 3; step++)
+        {
+            group.AddChild(GeometryKit.Box("Vis_TeachEntranceStep",
+                new Vector3(8.4f, 0.18f, 1.1f + step * 0.35f),
+                new Vector3(-14f, 0.09f + step * 0.18f, -52.45f + step * 0.18f), band));
         }
 
         // 屋顶钟楼 + 表盘（五层楼顶 16.2、屋面板顶 16.8）

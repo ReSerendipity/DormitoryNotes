@@ -67,7 +67,7 @@ namespace DormitoryNotes.World
         [Export] private Color _duskFogColor = new Color(0.58f, 0.34f, 0.22f, 1f);
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
-        [Export] private Color _duskAmbientColor = new Color(0.46f, 0.30f, 0.26f, 1f);
+        [Export] private Color _duskAmbientColor = new Color(0.33f, 0.35f, 0.41f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
         // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
         // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
