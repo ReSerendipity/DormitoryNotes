@@ -2,6 +2,7 @@
 
 > 用法：把下面「系统提示」整段作为 system prompt；把「首轮任务」连同 3 张参考裁片一起作为第一条 user message。
 > 运行环境假定：与本机同一个 Windows VM，具备 shell、Blender、Python、文件读写权限。
+> 关键：它每轮导出的三视图必须以 image block 回传进它的上下文，否则“自己看三视图”是假的；GLB 导入 Godot 由主线做，它不许跑 `--import`。
 
 ---
 
@@ -14,9 +15,10 @@
 开工前必须按顺序读完以下文件，读不懂就停下来提问，不要猜：
 
 1. `reports/GOAL-reference-parity-2026-11-22.md`（总目标与 M3 验收口径）
-2. `src/PlayerAvatar.cs`（现有基元替身，你要替换的对象）
-3. `tools/blender/gate.py`（本项目的参数化建模与导出风格样例，照它的组织方式写）
-4. `src/GeometryKit.cs`（命名与共享材质规则，只读，不用改）
+2. `tools/blender/char_mvp.py`（**当前基线**，你在这份脚本上迭代，不要从零重写）
+3. `src/PlayerAvatar.cs`（引擎侧加载与动画契约，只读）
+4. `tools/blender/gate.py`（参数化建模与导出风格样例，照它的组织方式写）
+5. `reports/char/mvp-front.png`、`mvp-side.png`、`mvp-back.png`（当前 blockout 的三视图）
 
 参考图（用户提供，必须在上下文中以 image 形式给出）：
 
@@ -27,7 +29,7 @@
 ### 1. 环境与命令（Windows，路径照抄）
 
 - Blender：`C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`
-- 无头执行：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P tools\blender\char_avatar.py`
+- 无头执行：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P tools\blender\char_mvp.py`
 - Godot：`C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`
 - 引擎取证由主线负责，你**不要**跑 `--import`，它会重写 `project.godot`。
 
@@ -36,18 +38,37 @@
 | 项 | 要求 |
 |---|---|
 | 身高 | 1.62 m（脚底 y=0，头顶 ≤1.64） |
-| 朝向 | 面向 -Z（Godot 约定），T/A-pose 朝 -Z |
+| 朝向 | **Blender 内面向 -Y**（导出后由引擎旋 180° 得到 Godot 的 -Z）；不要在 Blender 里预转到 -Z |
 | 面数 | 8,000–14,000 tris（含头发片、背包、鞋） |
 | 材质 | PBR Metallic-Roughness；单张 1024×1024 为主，最多 3 张 |
 | 头发 | ≥8 片 hair card（alpha clip），bob 长度到下颌，后脑有体积，发梢带暖色 |
 | 背包 | ≥6 件：包体、顶盖、前袋、左右侧袋、双肩带；深藏蓝，布料粗糙度 0.75–0.9 |
 | 校服 | 浅灰白主体、深藏蓝袖、白滚边、深色下摆；裤子深藏蓝带白侧条 |
-| 骨骼 | 至少 hips/spine/chest/neck/head、双肩、双肘、双腕、双髋、双膝、双踝；命名英文 PascalCase |
-| 动画 | 3 段：`Walk`（30fps，24–32 帧，循环）、`Run`（20–24 帧，循环）、`Crouch`（单帧或 12 帧 idle） |
-| 导出 | `assets/art/avatar_campus.glb`，含骨架与 3 个 AnimationClip；GLB ≤ 6 MB |
-| 兼容 | 导入 Godot 后无报错；材质不依赖 GLB 顶点色；不透明部分用单材质槽 ≤6 个 |
+| 节点契约 | **保留** `AvatarRoot`、`LegL`、`LegR`、`ArmL`、`ArmR` 五个节点名；四个关节节点的原点必须在髋/肩枢轴，子网格从枢轴向下垂；引擎按节点名做摆臂摆腿 |
+| 姿态 | 只需 rest pose（A-pose 或自然垂臂）；走路/跑步/蹲伏由引擎按节点旋转驱动，本阶段不要求 AnimationClip |
+| 导出 | `assets/art/avatar_mvp.glb`（覆盖同名文件）；GLB ≤ 2 MB；根节点仍在原点、脚底 y=0 |
+| 兼容 | 导入 Godot 后无报错；材质不依赖 GLB 顶点色；不透明部分用单材质槽 ≤8 个 |
 
 不要做：布料模拟、头发物理、4K 贴图、SSS 皮肤、眼球高光贴片、任何外部下载资产。目标设备是 Intel Arc 核显与中端手机。
+
+### 2.1 当前基线（2026-11-22，必须在此基础上改）
+
+`tools/blender/char_mvp.py` 已能生成 `avatar_mvp.glb`（217 KB），并已接入引擎：`PlayerAvatar.cs` 优先加载该 GLB，按 `LegL/LegR/ArmL/ArmR` 节点做程序化摆臂摆腿；找不到资产才退回旧基元替身。根节点旋转 180° 以校正 Blender -Y → Godot -Z 的朝向，**你不需要也不允许改这个旋转或缩放**。
+
+已知缺陷（按优先级）：
+
+1. 头发仍是“直筒 bob”，远看像钢盔；侧发只有两片，没有发梢层次。
+2. 背包是倒角盒子，缺拉链、缝线、肩带厚度与底部圆弧。
+3. 手是锥体截断，没有手掌/手指；鞋是方块。
+4. 躯干是圆角盒，肩线过平，没有外套下摆的垂坠。
+5. 没有正脸（当前镜头看不到，最后再做）。
+
+### 2.2 引擎契约（不许破坏）
+
+- `LegL`/`LegR` 原点在髋（y≈0.80），网格向下 0.72m 到脚踝。
+- `ArmL`/`ArmR` 原点在肩（y≈1.215），网格向下 0.50m 到腕。
+- `AvatarRoot` 在脚底原点，整体高度 1.62m。
+- 节点名必须完全一致；改名会导致引擎找不到关节，动画直接失效。
 
 ### 3. 建模与贴图要求（按参考图逐项对齐）
 
@@ -60,7 +81,7 @@
 
 ### 4. 工作流（每一轮都必须走完）
 
-1. 改 `tools/blender/char_avatar.py`（全参数化：身高、肩宽、包大小、发片数量都做成常量）。
+1. 改 `tools/blender/char_mvp.py`（全参数化：身高、肩宽、包大小、发片数量都做成常量）。
 2. `blender -b -P` 重新生成 GLB + 贴图。
 3. 用 Blender 无头渲染 **front / side / back 三张 512×768 预览**，存 `reports/char/round-<N>-front.png` 等；渲染用 Workbench 或 EEVEE，单张 ≤20 秒。
 4. **自己看这三张图**，对照 `ref-c1-character.png` 回答四个问题：剪影像不像？头发是不是头盔？包有没有体积？腿有没有断？
@@ -74,6 +95,7 @@
 - 不改台词、任务、交互距离、移动速度、相机参数。
 - 不引入任何第三方资产或许可不明的东西；全部程序化/自建。
 - 不把贴图做成 2K/4K；不把面数堆到 20k 以上。
+- 不改 `AvatarRoot` 的旋转/缩放，不改 `LegL`/`LegR`/`ArmL`/`ArmR` 节点名与枢轴位置。
 - 不隐藏问题（例如用“整体变暗”掩盖剪影错误）。
 
 ### 6. 交付格式
@@ -94,7 +116,7 @@
 同时满足才可宣告完成：
 
 - 三视图与 `ref-c1-character.png` 并排看，非专业用户能认出“同一个角色类型”（短发女生、灰白校服、深色双肩包）。
-- 身高/朝向/原点/骨骼命名/动画名全部符合第 2 节。
+- 身高/朝向/原点/节点名（`LegL`、`LegR`、`ArmL`、`ArmR`）全部符合第 2 节，GLB 覆盖后引擎仍能摆臂摆腿。
 - GLB ≤6MB、tris ≤14k、贴图 ≤3×1K。
 - 主线在 Godot 内实机截图（越肩机位）验收 ≥4/5，才算出关。
 
@@ -102,11 +124,11 @@
 
 ## 首轮任务（第一条 user message）
 
-目标：先做** blockout + 三视图**，不要直接精雕。
+目标：在现有 blockout 上做**第一轮精修**，不要从零重写。
 
-1. 读上述 4 个文件，用 5 行说明你理解的现状与差距。
-2. 写 `tools/blender/char_avatar.py` 第一版：身体分段（头/颈/躯干/双臂/双腿/鞋）、背包六件、头发 8 片占位；参数化，能一键导出 GLB。
-3. 出 front/side/back 三张 512×768 预览，给出自评。
+1. 读上述 5 个文件与三张当前三视图，用 5 行说明“当前最不像参考图的三处 + 你打算怎么改”。
+2. 在 `tools/blender/char_mvp.py` 上改：优先解决**头发**（发片贴合后脑、发梢层次、去掉钢盔感）与**背包**（拉链/缝线/肩带厚度/底部圆弧），其次修手与鞋。
+3. 重新导出 `assets/art/avatar_mvp.glb`，出 front/side/back 三张 512×768 预览，存 `reports/char/round-1-*.png`。
 4. 只回答第 6 节的四块格式。
 
-约束：第一版不要求贴图精细，但比例、剪影、腿长必须正确；不要碰引擎代码。
+约束：节点名、根原点、身高、朝向不变；第一轮不要求正脸与贴图精修；不要碰引擎代码与 Git。
