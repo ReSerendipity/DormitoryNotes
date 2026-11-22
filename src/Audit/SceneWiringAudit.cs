@@ -1304,16 +1304,16 @@ namespace DormitoryNotes.Audit
                 "RoofAntenna_", "DoorCanopy_", "PorchLintel_", "NamePlaque_") == 0,
                 "AUD-429", "立面细件零碰撞");
 
-            // P9-C1（2026-11-18，M2 五层更新）：三栋楼开窗 97 樘（教学楼五层 70 +
-            // 食堂 7 + 宿舍 20），全部窗件按材质合到 3 个 MultiMesh：
-            // glass 97 / frame 582（上下左右+中竖+中横，6×97）/ sill 97。
+            // P9-C1（2026-11-18，M2 五层更新；M6X 补中间 14 樘）：三栋楼开窗 111 樘
+            // （教学楼五层 84 + 食堂 7 + 宿舍 20），全部窗件按材质合到 3 个 MultiMesh：
+            // glass 111 / frame 666（上下左右+中竖+中横，6×111）/ sill 111。
             var glassBatch = FindNodeByName(_spike, "Vis_WinGlassBatch") as MultiMeshInstance3D;
             var frameBatch = FindNodeByName(_spike, "Vis_WinFrameBatch") as MultiMeshInstance3D;
             var sillBatch = FindNodeByName(_spike, "Vis_WinSillBatch") as MultiMeshInstance3D;
-            Check(glassBatch?.Multimesh?.InstanceCount == 97
-                  && frameBatch?.Multimesh?.InstanceCount == 582
-                  && sillBatch?.Multimesh?.InstanceCount == 97,
-                "AUD-707", "P9 立面开窗 97 樘，玻璃/框/台 MultiMesh 实例数 97/582/97");
+            Check(glassBatch?.Multimesh?.InstanceCount == 111
+                  && frameBatch?.Multimesh?.InstanceCount == 666
+                  && sillBatch?.Multimesh?.InstanceCount == 111,
+                "AUD-707", "P9 立面开窗 111 樘，玻璃/框/台 MultiMesh 实例数 111/666/111");
             Check(CountCollidersUnderPrefixes(_spike, "Vis_Win") == 0, "AUD-708",
                 "P9 立面开窗零碰撞（纯视觉件）");
 

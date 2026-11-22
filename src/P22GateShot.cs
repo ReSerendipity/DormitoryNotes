@@ -97,12 +97,14 @@ namespace DormitoryNotes.Spike
             if (avatar != null)
             {
                 avatar.EnableThirdPerson(true);
+                avatar.ApplyEvidenceWalkPose(1.15f);
                 await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 12f), 0f, -0.10f, "over-shoulder");
+                avatar.ClearEvidenceWalkPose();
                 avatar.EnableThirdPerson(false);
             }
 
             // M2 取证：教学楼南立面（站位在楼前步道，朝北看；放在最前，保证正午光）
-            await Shoot(clock, player, camera, 720, new Vector3(-20f, 1.7f, -28f), 0f, 0.06f, "teach-facade");
+            await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -26f), 0f, 0.06f, "teach-facade");
 
             await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
             await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
@@ -111,7 +113,9 @@ namespace DormitoryNotes.Spike
             if (avatarDusk != null)
             {
                 avatarDusk.EnableThirdPerson(true);
+                avatarDusk.ApplyEvidenceWalkPose(1.15f);
                 await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 12f), 0f, -0.10f, "over-shoulder-dusk");
+                avatarDusk.ClearEvidenceWalkPose();
                 avatarDusk.EnableThirdPerson(false);
             }
             // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
@@ -255,6 +259,19 @@ namespace DormitoryNotes.Spike
                         }
                         mesh.SetSurfaceOverrideMaterial(s, copy);
                     }
+                }
+                // 人流不能全像站桩：每个 clone 按序号锁一个不同的中步相位。
+                float phase = i * 1.7f + 0.4f;
+                float swing = Mathf.Sin(phase) * 0.30f;
+                if (model.FindChild("LegL", true, false) is Node3D legL
+                    && model.FindChild("LegR", true, false) is Node3D legR
+                    && model.FindChild("ArmL", true, false) is Node3D armL
+                    && model.FindChild("ArmR", true, false) is Node3D armR)
+                {
+                    legL.Rotation = new Vector3(swing, 0f, 0f);
+                    legR.Rotation = new Vector3(-swing, 0f, 0f);
+                    armL.Rotation = new Vector3(-swing * 0.8f, 0f, 0f);
+                    armR.Rotation = new Vector3(swing * 0.8f, 0f, 0f);
                 }
                 group.AddChild(model);
             }
