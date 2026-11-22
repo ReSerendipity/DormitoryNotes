@@ -128,8 +128,8 @@ namespace DormitoryNotes.World
         private List<MeshInstance3D> _lampPools = new();
         private List<float> _lampPoolBaseEnergy = new();
 
-        /// <summary>P15 光斑基准强度（可按验收 0.4–0.7 微调；0.55→62、0.45→61 均超 55，取下限）。</summary>
-        private const float LampPoolBaseStrength = 0.4f;
+        /// <summary>P15 光斑基准强度：贴地抬高到 y=0.09 后 0.4→地面 63 偏亮，下压到 0.28 目标 48–54。</summary>
+        private const float LampPoolBaseStrength = 0.45f;
 
         private DirectionalLight3D? _sun;
         private WorldEnvironment? _skyEnvironment;

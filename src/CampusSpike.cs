@@ -5055,8 +5055,8 @@ public partial class CampusSpike : Node3D
             var pool = new MeshInstance3D
             {
                 Name = name + "_Pool",
-                Mesh = new QuadMesh { Size = new Vector2(6.5f, 6.5f) }, // §2.4 帧率降档梯子：7×7 → 6.5×6.5（2/3 <45 触发）
-                Position = basePos + new Vector3(0f, 0.03f, 0f),
+                Mesh = new QuadMesh { Size = new Vector2(5.0f, 5.0f) }, // P15 复核：6.5 的面片把整条路抬平，收 5.0（帧率梯子仍留余量）
+                Position = basePos + new Vector3(0f, 0.14f, 0f), // P15 复核：主路板顶 0.06、漆面 0.071；0.09 在远处被深度精度切出横条 → 抬到 0.14
                 RotationDegrees = new Vector3(-90f, 0f, 0f),
                 MaterialOverride = LightPoolMaterial(),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
