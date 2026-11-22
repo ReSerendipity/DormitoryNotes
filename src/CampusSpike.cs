@@ -148,6 +148,11 @@ public partial class CampusSpike : Node3D
             // P9-A 视觉验收固定机位 V1–V5（--p9-shot 门控，dev-only）
             AddChild(new P9VisualScreenshot());
         }
+        else if (P22GateShot.IsRequested())
+        {
+            // P22 校门样板取证：门外四时段/机位（--p22-shot + --p22-tag= 门控，dev-only）
+            AddChild(new P22GateShot());
+        }
         else if (P10LightingShot.IsRequested())
         {
             // P10 组 1 色彩分级小样：5 张固定机位 A/B（--p10-shot + --p10-tag= 门控，dev-only）
@@ -3732,6 +3737,109 @@ public partial class CampusSpike : Node3D
         sign.RotationDegrees = new Vector3(0, 180, 0); // 面朝门外 +z（考生进门视角，Unity 同向）
         parent.AddChild(sign);
         BuiltCount += 15;
+
+        // P22 样板件：Blender 建模的花岗岩校门（刻字 + 折叠铁门）替换上面的程序化盒体。
+        // 只替换"视觉"，所有 *_Collider 原样保留，碰撞体与审计口径不变。
+        BuildGateModel(parent);
+        BuildGateApron(parent);
+    }
+
+    /// <summary>
+    /// P22 门外地坪：此前校外（z&gt;51）没有地形，从校内看门洞会看到地面板的
+    /// 侧边/空洞（一道横贯门洞的深色带）。这里补一块校外硬化地坪 + 门前路续接，
+    /// 纯装饰、不加碰撞（BuiltCount 不计），材质走 GeometryKit 共享缓存。
+    /// </summary>
+    private void BuildGateApron(Node3D parent)
+    {
+        var asphalt = GeometryKit.Textured("GateApronAsphalt", SurfaceTextures.Asphalt,
+            new Vector3(13, 9, 1));
+        var apron = GeometryKit.Box("Vis_GateApron", new Vector3(28f, 0.10f, 18f),
+            new Vector3(0f, -0.05f, 60f), asphalt);
+        parent.AddChild(apron);
+
+        // 门前主路续接（与校内主路同宽 7m，一直铺到 z=69）
+        var road = GeometryKit.Textured("GateApronRoad", SurfaceTextures.Asphalt,
+            new Vector3(3.5f, 9, 1), new Color(0.94f, 0.94f, 0.94f));
+        parent.AddChild(GeometryKit.Box("Vis_GateApronRoad", new Vector3(7f, 0.04f, 18f),
+            new Vector3(0f, 0.02f, 60f), road));
+
+        // 更远的校外地面：否则地坪尽头（z=69）会露出世界的"空洞"，
+        // 在门洞里表现为一道横贯的深色带。用一块大面把视野垫到 200m 外，
+        // 让轮廓落到地平线附近，颜色与校外泥土同族。
+        var dirt = GeometryKit.Textured("GateOuterDirt", SurfaceTextures.Dirt,
+            new Vector3(60, 60, 1));
+        parent.AddChild(GeometryKit.Box("Vis_GateOuterGround", new Vector3(220f, 0.10f, 160f),
+            new Vector3(0f, -0.11f, 149f), dirt));
+    }
+
+    /// <summary>
+    /// P22 校门样板：加载 assets/art/gate_campus.glb（Blender 生成，含布尔刻字），
+    /// 隐藏原程序化视觉节点（保留碰撞体），石材/铁件改用程序化三平面着色。
+    /// </summary>
+    private void BuildGateModel(Node3D parent)
+    {
+        var packed = GD.Load<PackedScene>("res://assets/art/gate_campus.glb");
+        if (packed == null)
+        {
+            GD.PushWarning("P22 gate glb 未导入，保留程序化校门");
+            return;
+        }
+
+        var inst = packed.Instantiate<Node3D>();
+        inst.Name = "GateModelP22";
+        inst.Position = new Vector3(0f, 0f, 51f);
+        // 刻字面朝校内（+z 是南、门外无地面；玩家在校内活动，刻字要能被看到）
+        inst.RotationDegrees = new Vector3(0f, 180f, 0f);
+        parent.AddChild(inst);
+
+        var stoneShader = GD.Load<Shader>("res://src/Shaders/StoneTriplanar.gdshader");
+        var ironShader = GD.Load<Shader>("res://src/Shaders/IronWorn.gdshader");
+        ShaderMaterial stoneMat = null, ironMat = null;
+        if (stoneShader != null)
+        {
+            // 走 GeometryKit.ShaderCache 共享实例，AUD-541 判据不破
+            stoneMat = GeometryKit.SharedShader("P22_Stone", stoneShader);
+            stoneMat.SetShaderParameter("base_color", new Color(0.60f, 0.575f, 0.535f));
+        }
+        if (ironShader != null)
+        {
+            ironMat = GeometryKit.SharedShader("P22_Iron", ironShader);
+        }
+        // 刻字凹槽共用一份深灰材质（同一实例，避免逐字形克隆）
+        var glyphMat = GeometryKit.Solid("P22_GlyphInk", new Color(0.27f, 0.255f, 0.24f));
+
+        foreach (var node in inst.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mi)
+            {
+                continue;
+            }
+            string n = mi.Name.ToString();
+            if (n.Contains("Stone"))
+            {
+                mi.MaterialOverride = stoneMat;
+            }
+            else if (n.Contains("Iron"))
+            {
+                mi.MaterialOverride = ironMat;
+            }
+            else if (n.Contains("Glyph"))
+            {
+                mi.MaterialOverride = glyphMat;
+            }
+        }
+
+        foreach (string hidden in new[]
+                 {
+                     "GatePillarLeft", "GatePillarRight", "GateBeam", "GatePillarCap_L",
+                     "GatePillarCap_R", "GatePillarBase_L", "GatePillarBase_R", "GatePlaque", "SchoolSign",
+                 })
+        {
+            if (parent.GetNodeOrNull(hidden) is Node3D d)
+            {
+                d.Visible = false;
+            }
+        }
     }
 
     // ──────────────────────────────────────────────
@@ -5094,3 +5202,4 @@ public partial class CampusSpike : Node3D
         BuiltCount++;
     }
 }
+

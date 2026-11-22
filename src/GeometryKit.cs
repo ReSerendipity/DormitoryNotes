@@ -157,6 +157,22 @@ public static class GeometryKit
         => ShaderCache.TryGetValue(name, out ShaderMaterial? mat) ? mat : null;
 
     /// <summary>
+    /// P22：按名共享的 ShaderMaterial（外部 GLB 覆盖材质也走 ShaderCache，
+    /// AUD-541「静态几何共享材质」判据不破；同一 name 全场景返回同一实例）。
+    /// </summary>
+    public static ShaderMaterial SharedShader(string name, Shader shader)
+    {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+        {
+            return cached;
+        }
+
+        var mat = new ShaderMaterial { Shader = shader };
+        ShaderCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
     /// P9-B2 草地世界空间材质：程序化 T_Grass 由世界坐标采样，叠大尺度冷暖斑块与
     /// 主路两侧踩踏带；仍是 ShaderCache 共享实例（AUD-541 口径不变）。
     /// </summary>
