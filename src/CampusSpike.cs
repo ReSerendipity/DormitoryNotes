@@ -5063,11 +5063,6 @@ public partial class CampusSpike : Node3D
                 Visible = false,
             };
             pool.SetInstanceShaderParameter("pool_strength", 0f);
-            // P16 湿反光：灯头点光相对面片中心的偏移。点光世界位 = 灯头 y4.35 − 0.15
-            // = basePos + (faceSign·0.7667, 4.2, 0)，面片中心 y=0.14 → 相对 y=4.06。
-            // shader 以此为光源方向算镜面高光（夜雨地面沿视线拉长的亮条）。
-            pool.SetInstanceShaderParameter("lamp_rel",
-                new Vector3(faceSign * 0.7667f, 4.06f, 0f));
             LampPoolRoot().AddChild(pool);
         }
         BuiltCount += 3;
