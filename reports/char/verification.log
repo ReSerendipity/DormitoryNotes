@@ -1,0 +1,160 @@
+19:58:17 | INFO: Data are loaded, start creating Blender stuff
+19:58:17 | INFO: Blender create Mesh node ArmL_Cuff
+19:58:17 | INFO: Blender create Mesh node ArmL_CuffPiping
+19:58:17 | INFO: Blender create Mesh node ArmL_FourFingers
+19:58:17 | INFO: Blender create Mesh node ArmL_Mesh
+19:58:17 | INFO: Blender create Mesh node ArmL_Palm
+19:58:17 | INFO: Blender create Mesh node ArmL_SleevePiping
+19:58:17 | INFO: Blender create Mesh node Sphere
+19:58:17 | INFO: Blender create Mesh node ArmR_Cuff
+19:58:17 | INFO: Blender create Mesh node ArmR_CuffPiping
+19:58:17 | INFO: Blender create Mesh node ArmR_FourFingers
+19:58:17 | INFO: Blender create Mesh node ArmR_Mesh
+19:58:17 | INFO: Blender create Mesh node ArmR_Palm
+19:58:17 | INFO: Blender create Mesh node ArmR_SleevePiping
+19:58:17 | INFO: Blender create Mesh node Sphere.001
+19:58:17 | INFO: Blender create Mesh node Bag
+19:58:17 | INFO: Blender create Mesh node BagHandle
+19:58:17 | INFO: Blender create Mesh node Cube.016
+19:58:17 | INFO: Blender create Mesh node BagLid
+19:58:17 | INFO: Blender create Mesh node BagMainZip
+19:58:17 | INFO: Blender create Mesh node BagPocket
+19:58:17 | INFO: Blender create Mesh node BagPocketSeam
+19:58:17 | INFO: Blender create Mesh node BagSideL
+19:58:17 | INFO: Blender create Mesh node BagSideR
+19:58:17 | INFO: Blender create Mesh node BagSideRimL
+19:58:17 | INFO: Blender create Mesh node BagSideRimR
+19:58:17 | INFO: Blender create Mesh node BagStrapL
+19:58:17 | INFO: Blender create Mesh node BagStrapR
+19:58:17 | INFO: Blender create Mesh node BagZipBinding
+19:58:17 | INFO: Blender create Mesh node BagZipPull0
+19:58:17 | INFO: Blender create Mesh node BagZipPull1
+19:58:17 | INFO: Blender create Mesh node Cube.003
+19:58:17 | INFO: Blender create Mesh node Cube.004
+19:58:17 | INFO: Blender create Mesh node Cube.005
+19:58:17 | INFO: Blender create Mesh node Cube.006
+19:58:17 | INFO: Blender create Mesh node Cube.007
+19:58:17 | INFO: Blender create Mesh node Cube.008
+19:58:17 | INFO: Blender create Mesh node Cube.009
+19:58:17 | INFO: Blender create Mesh node Cube.010
+19:58:17 | INFO: Blender create Mesh node Cube.011
+19:58:17 | INFO: Blender create Mesh node Cube.012
+19:58:17 | INFO: Blender create Mesh node Cube.013
+19:58:17 | INFO: Blender create Mesh node Cube.014
+19:58:17 | INFO: Blender create Mesh node Cube.015
+19:58:17 | INFO: Blender create Mesh node Brow1
+19:58:17 | INFO: Blender create Mesh node Brow-1
+19:58:17 | INFO: Blender create Mesh node BrowRidge1
+19:58:17 | INFO: Blender create Mesh node BrowRidge-1
+19:58:17 | INFO: Blender create Mesh node Collar
+19:58:17 | INFO: Blender create Mesh node Sphere.004
+19:58:17 | INFO: Blender create Mesh node Sphere.002
+19:58:17 | INFO: Blender create Mesh node EarHelix1
+19:58:17 | INFO: Blender create Mesh node EarHelix-1
+19:58:17 | INFO: Blender create Mesh node Sphere.005
+19:58:17 | INFO: Blender create Mesh node Sphere.003
+19:58:17 | INFO: Blender create Mesh node Eyelid1-1
+19:58:17 | INFO: Blender create Mesh node Eyelid11
+19:58:17 | INFO: Blender create Mesh node Eyelid-1-1
+19:58:17 | INFO: Blender create Mesh node Eyelid-11
+19:58:17 | INFO: Blender create Mesh node EyeSocket1
+19:58:17 | INFO: Blender create Mesh node EyeSocket-1
+19:58:17 | INFO: Blender create Mesh node HairAccent00
+19:58:17 | INFO: Blender create Mesh node HairAccent02
+19:58:17 | INFO: Blender create Mesh node HairAccent03
+19:58:17 | INFO: Blender create Mesh node HairAccent04
+19:58:17 | INFO: Blender create Mesh node HairAccent05
+19:58:17 | INFO: Blender create Mesh node HairAccent07
+19:58:17 | INFO: Blender create Mesh node HairBang00
+19:58:17 | INFO: Blender create Mesh node HairBang01
+19:58:17 | INFO: Blender create Mesh node HairBang02
+19:58:17 | INFO: Blender create Mesh node HairBang03
+19:58:17 | INFO: Blender create Mesh node HairBang04
+19:58:17 | INFO: Blender create Mesh node HairBang05
+19:58:17 | INFO: Blender create Mesh node HairBang06
+19:58:17 | INFO: Blender create Mesh node HairBang07
+19:58:17 | INFO: Blender create Mesh node HairCap
+19:58:17 | INFO: Blender create Mesh node HairLock00
+19:58:17 | INFO: Blender create Mesh node HairLock01
+19:58:17 | INFO: Blender create Mesh node HairLock02
+19:58:17 | INFO: Blender create Mesh node HairLock03
+19:58:17 | INFO: Blender create Mesh node HairLock04
+19:58:17 | INFO: Blender create Mesh node HairLock05
+19:58:17 | INFO: Blender create Mesh node HairLock06
+19:58:17 | INFO: Blender create Mesh node HairLock07
+19:58:17 | INFO: Blender create Mesh node HairLock08
+19:58:17 | INFO: Blender create Mesh node HairLock09
+19:58:17 | INFO: Blender create Mesh node HairLock10
+19:58:17 | INFO: Blender create Mesh node HairLock11
+19:58:17 | INFO: Blender create Mesh node HairLock12
+19:58:17 | INFO: Blender create Mesh node HairLock13
+19:58:17 | INFO: Blender create Mesh node HairLock14
+19:58:17 | INFO: Blender create Mesh node HairLock15
+19:58:17 | INFO: Blender create Mesh node HairLock16
+19:58:17 | INFO: Blender create Mesh node HairLock17
+19:58:17 | INFO: Blender create Mesh node HairLock18
+19:58:17 | INFO: Blender create Mesh node HairLock19
+19:58:17 | INFO: Blender create Mesh node HairLock20
+19:58:17 | INFO: Blender create Mesh node HairLock21
+19:58:17 | INFO: Blender create Mesh node HairLock22
+19:58:17 | INFO: Blender create Mesh node HairLock23
+19:58:17 | INFO: Blender create Mesh node HairLock24
+19:58:17 | INFO: Blender create Mesh node HairLock25
+19:58:17 | INFO: Blender create Mesh node HairLock26
+19:58:17 | INFO: Blender create Mesh node HairLock27
+19:58:17 | INFO: Blender create Mesh node Head
+19:58:17 | INFO: Blender create Mesh node HemPiping
+19:58:17 | INFO: Blender create Mesh node JacketHem
+19:58:17 | INFO: Blender create Mesh node JacketPocket1
+19:58:17 | INFO: Blender create Mesh node JacketPocket-1
+19:58:17 | INFO: Blender create Mesh node LegL_Lace0
+19:58:17 | INFO: Blender create Mesh node LegL_Lace1
+19:58:17 | INFO: Blender create Mesh node LegL_Lace2
+19:58:17 | INFO: Blender create Mesh node LegL_Mesh
+19:58:17 | INFO: Blender create Mesh node LegL_Shoe
+19:58:17 | INFO: Blender create Mesh node LegL_ShoeSide
+19:58:17 | INFO: Blender create Mesh node LegL_ShoeSole
+19:58:17 | INFO: Blender create Mesh node LegL_Stripe
+19:58:17 | INFO: Blender create Mesh node LegR_Lace0
+19:58:17 | INFO: Blender create Mesh node LegR_Lace1
+19:58:17 | INFO: Blender create Mesh node LegR_Lace2
+19:58:17 | INFO: Blender create Mesh node LegR_Mesh
+19:58:17 | INFO: Blender create Mesh node LegR_Shoe
+19:58:17 | INFO: Blender create Mesh node LegR_ShoeSide
+19:58:17 | INFO: Blender create Mesh node LegR_ShoeSole
+19:58:17 | INFO: Blender create Mesh node LegR_Stripe
+19:58:17 | INFO: Blender create Mesh node LipLower
+19:58:17 | INFO: Blender create Mesh node LipUpper
+19:58:17 | INFO: Blender create Mesh node Neck
+19:58:17 | INFO: Blender create Mesh node NoseBridgeTip
+19:58:17 | INFO: Blender create Mesh node ShoulderPiping1
+19:58:17 | INFO: Blender create Mesh node ShoulderPiping-1
+19:58:17 | INFO: Blender create Mesh node Cube.001
+19:58:17 | INFO: Blender create Mesh node Cube.002
+19:58:17 | INFO: Blender create Mesh node StrapStitchL
+19:58:17 | INFO: Blender create Mesh node StrapStitchR
+19:58:17 | INFO: Blender create Mesh node Torso
+19:58:17 | INFO: Blender create Mesh node Zip
+19:58:17 | INFO: Blender create Mesh node Cube
+19:58:17 | INFO: glTF import finished in 0.12s
+00:05.969  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-front.png'
+00:06.875  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-side.png'
+00:07.891  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-back.png'
+00:09.016  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-head.png'
+00:10.234  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-front.png'
+00:11.344  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-side.png'
+00:12.562  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-back.png'
+00:13.984  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-head.png'
+PREVIEW front 2.181 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-front.png
+PREVIEW side 0.901 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-side.png
+PREVIEW back 1.017 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-back.png
+PREVIEW head 1.122 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-head.png
+PREVIEW front 1.212 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-front.png
+PREVIEW side 1.112 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-side.png
+PREVIEW back 1.209 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-back.png
+PREVIEW head 1.43 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-head.png
+PARAMETERS_AND_GLB_ROUNDTRIP_OK [{"height": 1.6, "head_width": 0.21, "bag_size": [0.34, 0.18, 0.4], "fixed_pivots": true, "ear_and_lid_overlap": true}, {"height": 1.64, "head_width": 0.25, "bag_size": [0.4, 0.24, 0.5], "fixed_pivots": true, "ear_and_lid_overlap": true}]
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+Error: Shadow buffer full, may result in missing shadows and lower performance. (10551456 / 2048)
+
+Blender quit

@@ -1,0 +1,128 @@
+{
+  "round": 7,
+  "bytes": 2132672,
+  "triangles": 13792,
+  "opaque_materials": 10,
+  "masked_materials": [
+    "MvpHairCards"
+  ],
+  "alpha_cutoff": 0.5,
+  "embedded_images": 3,
+  "image_sizes": [
+    [
+      "cloth_orm",
+      1024,
+      1024
+    ],
+    [
+      "hair_normal",
+      1024,
+      1024
+    ],
+    [
+      "hair_atlas",
+      1024,
+      1024
+    ]
+  ],
+  "bounds_blender_xyz": [
+    [
+      -0.30337686836719513,
+      0.30337686836719513
+    ],
+    [
+      -0.15700000524520874,
+      0.37049567699432373
+    ],
+    [
+      0.0,
+      1.6200000047683716
+    ]
+  ],
+  "pivots_gltf_y_up": {
+    "AvatarRoot": [
+      0,
+      0,
+      0
+    ],
+    "LegL": [
+      -0.105,
+      0.8,
+      0
+    ],
+    "LegR": [
+      0.105,
+      0.8,
+      0
+    ],
+    "ArmL": [
+      -0.245,
+      1.215,
+      0
+    ],
+    "ArmR": [
+      0.245,
+      1.215,
+      0
+    ]
+  },
+  "hair_cards": 42,
+  "armature_count": 0,
+  "forward_blender": "-Y",
+  "shoulder_width_exception": "Fixed shoulder pivots retained by user approval",
+  "engine_acceptance": "Pending project owner; Godot was not run",
+  "render_seconds": {
+    "front": 1.074,
+    "side": 0.871,
+    "back": 0.975,
+    "head": 1.079
+  },
+  "parameter_checks": [
+    {
+      "height": 1.6,
+      "head_width": 0.21,
+      "bag_size": [
+        0.34,
+        0.18,
+        0.4
+      ],
+      "fixed_pivots": true,
+      "ear_and_lid_overlap": true
+    },
+    {
+      "height": 1.64,
+      "head_width": 0.25,
+      "bag_size": [
+        0.4,
+        0.24,
+        0.5
+      ],
+      "fixed_pivots": true,
+      "ear_and_lid_overlap": true
+    }
+  ],
+  "blender_glb_roundtrip": "passed",
+  "swing_test_radians": {
+    "legs": 0.55,
+    "arms": 0.44
+  },
+  "swing_child_displacement_m": {
+    "LegL": 0.39414987094835724,
+    "LegR": 0.39414990757274887,
+    "ArmL": 0.2506131489296121,
+    "ArmR": 0.2506131647233597
+  },
+  "swing_preview_seconds": {
+    "front": 1.104,
+    "side": 0.936,
+    "back": 0.991,
+    "head": 1.193
+  },
+  "import_preview_seconds": {
+    "front": 0.941,
+    "side": 0.945,
+    "back": 1.039,
+    "head": 1.059
+  },
+  "glb_sha256": "8e5d94674fcb709f594aa99ddfb4a1404f77291eba33e8c38418169195e5d870"
+}

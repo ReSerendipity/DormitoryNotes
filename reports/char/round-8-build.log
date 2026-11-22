@@ -1,0 +1,597 @@
+C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:40: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+INFO Draco is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_draco_bridge.dll
+INFO MeshOptimizer is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_meshopt_bridge.dll
+20:03:10 | INFO: Starting glTF 2.0 export
+20:03:10 | INFO: Extracting primitive: ArmL_Cuff
+20:03:10 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmL_CuffPiping
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmL_FourFingers
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmL_Mesh
+20:03:10 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmL_Palm
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmL_SleevePiping
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Sphere
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmR_Cuff
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmR_CuffPiping
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmR_FourFingers
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmR_Mesh
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmR_Palm
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ArmR_SleevePiping
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Sphere.001
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Bag
+20:03:10 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagHandle
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.016
+20:03:10 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagLid
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagMainZip
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagPocket
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagPocketSeam
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagSideL
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagSideR
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagSideRimL
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagSideRimR
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagStrapL
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagStrapR
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagZipBinding
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagZipPull0
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BagZipPull1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.003
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.004
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.005
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.006
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.007
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.008
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.009
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.010
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.011
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.012
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.013
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.014
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.015
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Brow1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Brow-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BrowRidge1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: BrowRidge-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Collar
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Sphere.004
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Sphere.002
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: EarHelix1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: EarHelix-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Sphere.005
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Sphere.003
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Eyelid1-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Eyelid11
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Eyelid-1-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Eyelid-11
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: EyeSocket1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: EyeSocket-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairAccent00
+20:03:10 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairAccent02
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairAccent03
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairAccent04
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairAccent05
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairAccent07
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang00
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang01
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang02
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang03
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang04
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang05
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang06
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairBang07
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairCap
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock00
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock01
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock02
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock03
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock04
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock05
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock06
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock07
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock08
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock09
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock10
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock11
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock12
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock13
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock14
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock15
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock16
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock17
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock18
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock19
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock20
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock21
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock22
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock23
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock24
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock25
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock26
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HairLock27
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Head
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: HemPiping
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: JacketHem
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: JacketPocket1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: JacketPocket-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_Lace0
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_Lace1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_Lace2
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_Mesh
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_Shoe
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_ShoeSide
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_ShoeSole
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegL_Stripe
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_Lace0
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_Lace1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_Lace2
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_Mesh
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_Shoe
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_ShoeSide
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_ShoeSole
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LegR_Stripe
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LipLower
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: LipUpper
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Neck
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: NoseBridgeTip
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ShoulderPiping1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: ShoulderPiping-1
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.001
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube.002
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: StrapStitchL
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: StrapStitchR
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Torso
+20:03:10 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Zip
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Extracting primitive: Cube
+20:03:10 | INFO: Primitives created: 1
+20:03:10 | INFO: Finished glTF 2.0 export in 0.25731921195983887 s
+C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:714: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  world.use_nodes = True
+00:04.203  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-8-front.png'
+00:05.094  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-8-side.png'
+00:06.094  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-8-back.png'
+00:07.172  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-8-head.png'
+
+ASSET_AUDIT {"round": 8, "bytes": 2132672, "triangles": 13792, "opaque_materials": 10, "masked_materials": ["MvpHairCards"], "alpha_cutoff": 0.5, "embedded_images": 3, "image_sizes": [["cloth_orm", 1024, 1024], ["hair_normal", 1024, 1024], ["hair_atlas", 1024, 1024]], "bounds_blender_xyz": [[-0.30337686836719513, 0.30337686836719513], [-0.15700000524520874, 0.37049567699432373], [0.0, 1.6200000047683716]], "pivots_gltf_y_up": {"AvatarRoot": [0, 0, 0], "LegL": [-0.105, 0.8, 0], "LegR": [0.105, 0.8, 0], "ArmL": [-0.245, 1.215, 0], "ArmR": [0.245, 1.215, 0]}, "hair_cards": 42, "armature_count": 0, "forward_blender": "-Y", "shoulder_width_exception": "Fixed shoulder pivots retained by user approval", "engine_acceptance": "Pending project owner; Godot was not run"}
+PREVIEW front 1.079 C:\Users\user\repo\DormitoryNotes\reports\char\round-8-front.png
+PREVIEW side 0.892 C:\Users\user\repo\DormitoryNotes\reports\char\round-8-side.png
+PREVIEW back 0.992 C:\Users\user\repo\DormitoryNotes\reports\char\round-8-back.png
+PREVIEW head 1.088 C:\Users\user\repo\DormitoryNotes\reports\char\round-8-head.png
+MVP_CHAR_EXPORTED C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb
+20:03:16 | INFO: Data are loaded, start creating Blender stuff
+20:03:16 | INFO: Blender create Mesh node ArmL_Cuff
+20:03:16 | INFO: Blender create Mesh node ArmL_CuffPiping
+20:03:16 | INFO: Blender create Mesh node ArmL_FourFingers
+20:03:16 | INFO: Blender create Mesh node ArmL_Mesh
+20:03:16 | INFO: Blender create Mesh node ArmL_Palm
+20:03:16 | INFO: Blender create Mesh node ArmL_SleevePiping
+20:03:16 | INFO: Blender create Mesh node Sphere
+20:03:16 | INFO: Blender create Mesh node ArmR_Cuff
+20:03:16 | INFO: Blender create Mesh node ArmR_CuffPiping
+20:03:16 | INFO: Blender create Mesh node ArmR_FourFingers
+20:03:16 | INFO: Blender create Mesh node ArmR_Mesh
+20:03:16 | INFO: Blender create Mesh node ArmR_Palm
+20:03:16 | INFO: Blender create Mesh node ArmR_SleevePiping
+20:03:16 | INFO: Blender create Mesh node Sphere.001
+20:03:16 | INFO: Blender create Mesh node Bag
+20:03:16 | INFO: Blender create Mesh node BagHandle
+20:03:16 | INFO: Blender create Mesh node Cube.016
+20:03:16 | INFO: Blender create Mesh node BagLid
+20:03:16 | INFO: Blender create Mesh node BagMainZip
+20:03:16 | INFO: Blender create Mesh node BagPocket
+20:03:16 | INFO: Blender create Mesh node BagPocketSeam
+20:03:16 | INFO: Blender create Mesh node BagSideL
+20:03:16 | INFO: Blender create Mesh node BagSideR
+20:03:16 | INFO: Blender create Mesh node BagSideRimL
+20:03:16 | INFO: Blender create Mesh node BagSideRimR
+20:03:16 | INFO: Blender create Mesh node BagStrapL
+20:03:16 | INFO: Blender create Mesh node BagStrapR
+20:03:16 | INFO: Blender create Mesh node BagZipBinding
+20:03:16 | INFO: Blender create Mesh node BagZipPull0
+20:03:16 | INFO: Blender create Mesh node BagZipPull1
+20:03:16 | INFO: Blender create Mesh node Cube.003
+20:03:16 | INFO: Blender create Mesh node Cube.004
+20:03:16 | INFO: Blender create Mesh node Cube.005
+20:03:16 | INFO: Blender create Mesh node Cube.006
+20:03:16 | INFO: Blender create Mesh node Cube.007
+20:03:16 | INFO: Blender create Mesh node Cube.008
+20:03:16 | INFO: Blender create Mesh node Cube.009
+20:03:16 | INFO: Blender create Mesh node Cube.010
+20:03:16 | INFO: Blender create Mesh node Cube.011
+20:03:16 | INFO: Blender create Mesh node Cube.012
+20:03:16 | INFO: Blender create Mesh node Cube.013
+20:03:16 | INFO: Blender create Mesh node Cube.014
+20:03:16 | INFO: Blender create Mesh node Cube.015
+20:03:16 | INFO: Blender create Mesh node Brow1
+20:03:16 | INFO: Blender create Mesh node Brow-1
+20:03:16 | INFO: Blender create Mesh node BrowRidge1
+20:03:16 | INFO: Blender create Mesh node BrowRidge-1
+20:03:16 | INFO: Blender create Mesh node Collar
+20:03:16 | INFO: Blender create Mesh node Sphere.004
+20:03:16 | INFO: Blender create Mesh node Sphere.002
+20:03:16 | INFO: Blender create Mesh node EarHelix1
+20:03:16 | INFO: Blender create Mesh node EarHelix-1
+20:03:16 | INFO: Blender create Mesh node Sphere.005
+20:03:16 | INFO: Blender create Mesh node Sphere.003
+20:03:16 | INFO: Blender create Mesh node Eyelid1-1
+20:03:16 | INFO: Blender create Mesh node Eyelid11
+20:03:16 | INFO: Blender create Mesh node Eyelid-1-1
+20:03:16 | INFO: Blender create Mesh node Eyelid-11
+20:03:16 | INFO: Blender create Mesh node EyeSocket1
+20:03:16 | INFO: Blender create Mesh node EyeSocket-1
+20:03:16 | INFO: Blender create Mesh node HairAccent00
+20:03:16 | INFO: Blender create Mesh node HairAccent02
+20:03:16 | INFO: Blender create Mesh node HairAccent03
+20:03:16 | INFO: Blender create Mesh node HairAccent04
+20:03:16 | INFO: Blender create Mesh node HairAccent05
+20:03:16 | INFO: Blender create Mesh node HairAccent07
+20:03:16 | INFO: Blender create Mesh node HairBang00
+20:03:16 | INFO: Blender create Mesh node HairBang01
+20:03:16 | INFO: Blender create Mesh node HairBang02
+20:03:16 | INFO: Blender create Mesh node HairBang03
+20:03:16 | INFO: Blender create Mesh node HairBang04
+20:03:16 | INFO: Blender create Mesh node HairBang05
+20:03:16 | INFO: Blender create Mesh node HairBang06
+20:03:16 | INFO: Blender create Mesh node HairBang07
+20:03:16 | INFO: Blender create Mesh node HairCap
+20:03:16 | INFO: Blender create Mesh node HairLock00
+20:03:16 | INFO: Blender create Mesh node HairLock01
+20:03:16 | INFO: Blender create Mesh node HairLock02
+20:03:16 | INFO: Blender create Mesh node HairLock03
+20:03:16 | INFO: Blender create Mesh node HairLock04
+20:03:16 | INFO: Blender create Mesh node HairLock05
+20:03:16 | INFO: Blender create Mesh node HairLock06
+20:03:16 | INFO: Blender create Mesh node HairLock07
+20:03:16 | INFO: Blender create Mesh node HairLock08
+20:03:16 | INFO: Blender create Mesh node HairLock09
+20:03:16 | INFO: Blender create Mesh node HairLock10
+20:03:16 | INFO: Blender create Mesh node HairLock11
+20:03:16 | INFO: Blender create Mesh node HairLock12
+20:03:16 | INFO: Blender create Mesh node HairLock13
+20:03:16 | INFO: Blender create Mesh node HairLock14
+20:03:16 | INFO: Blender create Mesh node HairLock15
+20:03:16 | INFO: Blender create Mesh node HairLock16
+20:03:16 | INFO: Blender create Mesh node HairLock17
+20:03:16 | INFO: Blender create Mesh node HairLock18
+20:03:16 | INFO: Blender create Mesh node HairLock19
+20:03:16 | INFO: Blender create Mesh node HairLock20
+20:03:16 | INFO: Blender create Mesh node HairLock21
+20:03:16 | INFO: Blender create Mesh node HairLock22
+20:03:16 | INFO: Blender create Mesh node HairLock23
+20:03:16 | INFO: Blender create Mesh node HairLock24
+20:03:16 | INFO: Blender create Mesh node HairLock25
+20:03:16 | INFO: Blender create Mesh node HairLock26
+20:03:16 | INFO: Blender create Mesh node HairLock27
+20:03:16 | INFO: Blender create Mesh node Head
+20:03:16 | INFO: Blender create Mesh node HemPiping
+20:03:16 | INFO: Blender create Mesh node JacketHem
+20:03:16 | INFO: Blender create Mesh node JacketPocket1
+20:03:16 | INFO: Blender create Mesh node JacketPocket-1
+20:03:16 | INFO: Blender create Mesh node LegL_Lace0
+20:03:16 | INFO: Blender create Mesh node LegL_Lace1
+20:03:16 | INFO: Blender create Mesh node LegL_Lace2
+20:03:16 | INFO: Blender create Mesh node LegL_Mesh
+20:03:16 | INFO: Blender create Mesh node LegL_Shoe
+20:03:16 | INFO: Blender create Mesh node LegL_ShoeSide
+20:03:16 | INFO: Blender create Mesh node LegL_ShoeSole
+20:03:16 | INFO: Blender create Mesh node LegL_Stripe
+20:03:16 | INFO: Blender create Mesh node LegR_Lace0
+20:03:16 | INFO: Blender create Mesh node LegR_Lace1
+20:03:16 | INFO: Blender create Mesh node LegR_Lace2
+20:03:16 | INFO: Blender create Mesh node LegR_Mesh
+20:03:16 | INFO: Blender create Mesh node LegR_Shoe
+20:03:16 | INFO: Blender create Mesh node LegR_ShoeSide
+20:03:16 | INFO: Blender create Mesh node LegR_ShoeSole
+20:03:16 | INFO: Blender create Mesh node LegR_Stripe
+20:03:16 | INFO: Blender create Mesh node LipLower
+20:03:16 | INFO: Blender create Mesh node LipUpper
+20:03:16 | INFO: Blender create Mesh node Neck
+20:03:16 | INFO: Blender create Mesh node NoseBridgeTip
+20:03:16 | INFO: Blender create Mesh node ShoulderPiping1
+20:03:16 | INFO: Blender create Mesh node ShoulderPiping-1
+20:03:16 | INFO: Blender create Mesh node Cube.001
+20:03:16 | INFO: Blender create Mesh node Cube.002
+20:03:16 | INFO: Blender create Mesh node StrapStitchL
+20:03:16 | INFO: Blender create Mesh node StrapStitchR
+20:03:16 | INFO: Blender create Mesh node Torso
+20:03:16 | INFO: Blender create Mesh node Zip
+20:03:16 | INFO: Blender create Mesh node Cube
+20:03:16 | INFO: glTF import finished in 0.12s
+00:09.985  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-front.png'
+00:11.000  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-side.png'
+00:11.969  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-back.png'
+00:13.172  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-head.png'
+PREVIEW front 0.771 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-front.png
+PREVIEW side 1.03 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-side.png
+PREVIEW back 0.968 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-back.png
+PREVIEW head 1.205 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-head.png
+20:03:20 | INFO: Data are loaded, start creating Blender stuff
+20:03:20 | INFO: Blender create Mesh node ArmL_Cuff
+20:03:20 | INFO: Blender create Mesh node ArmL_CuffPiping
+20:03:20 | INFO: Blender create Mesh node ArmL_FourFingers
+20:03:20 | INFO: Blender create Mesh node ArmL_Mesh
+20:03:20 | INFO: Blender create Mesh node ArmL_Palm
+20:03:20 | INFO: Blender create Mesh node ArmL_SleevePiping
+20:03:20 | INFO: Blender create Mesh node Sphere
+20:03:20 | INFO: Blender create Mesh node ArmR_Cuff
+20:03:20 | INFO: Blender create Mesh node ArmR_CuffPiping
+20:03:20 | INFO: Blender create Mesh node ArmR_FourFingers
+20:03:20 | INFO: Blender create Mesh node ArmR_Mesh
+20:03:20 | INFO: Blender create Mesh node ArmR_Palm
+20:03:20 | INFO: Blender create Mesh node ArmR_SleevePiping
+20:03:20 | INFO: Blender create Mesh node Sphere.001
+20:03:20 | INFO: Blender create Mesh node Bag
+20:03:20 | INFO: Blender create Mesh node BagHandle
+20:03:20 | INFO: Blender create Mesh node Cube.016
+20:03:20 | INFO: Blender create Mesh node BagLid
+20:03:20 | INFO: Blender create Mesh node BagMainZip
+20:03:20 | INFO: Blender create Mesh node BagPocket
+20:03:20 | INFO: Blender create Mesh node BagPocketSeam
+20:03:20 | INFO: Blender create Mesh node BagSideL
+20:03:20 | INFO: Blender create Mesh node BagSideR
+20:03:20 | INFO: Blender create Mesh node BagSideRimL
+20:03:20 | INFO: Blender create Mesh node BagSideRimR
+20:03:20 | INFO: Blender create Mesh node BagStrapL
+20:03:20 | INFO: Blender create Mesh node BagStrapR
+20:03:20 | INFO: Blender create Mesh node BagZipBinding
+20:03:20 | INFO: Blender create Mesh node BagZipPull0
+20:03:20 | INFO: Blender create Mesh node BagZipPull1
+20:03:20 | INFO: Blender create Mesh node Cube.003
+20:03:20 | INFO: Blender create Mesh node Cube.004
+20:03:20 | INFO: Blender create Mesh node Cube.005
+20:03:20 | INFO: Blender create Mesh node Cube.006
+20:03:20 | INFO: Blender create Mesh node Cube.007
+20:03:20 | INFO: Blender create Mesh node Cube.008
+20:03:20 | INFO: Blender create Mesh node Cube.009
+20:03:20 | INFO: Blender create Mesh node Cube.010
+20:03:20 | INFO: Blender create Mesh node Cube.011
+20:03:20 | INFO: Blender create Mesh node Cube.012
+20:03:20 | INFO: Blender create Mesh node Cube.013
+20:03:20 | INFO: Blender create Mesh node Cube.014
+20:03:20 | INFO: Blender create Mesh node Cube.015
+20:03:20 | INFO: Blender create Mesh node Brow1
+20:03:20 | INFO: Blender create Mesh node Brow-1
+20:03:20 | INFO: Blender create Mesh node BrowRidge1
+20:03:20 | INFO: Blender create Mesh node BrowRidge-1
+20:03:20 | INFO: Blender create Mesh node Collar
+20:03:20 | INFO: Blender create Mesh node Sphere.004
+20:03:20 | INFO: Blender create Mesh node Sphere.002
+20:03:20 | INFO: Blender create Mesh node EarHelix1
+20:03:20 | INFO: Blender create Mesh node EarHelix-1
+20:03:20 | INFO: Blender create Mesh node Sphere.005
+20:03:20 | INFO: Blender create Mesh node Sphere.003
+20:03:20 | INFO: Blender create Mesh node Eyelid1-1
+20:03:20 | INFO: Blender create Mesh node Eyelid11
+20:03:20 | INFO: Blender create Mesh node Eyelid-1-1
+20:03:20 | INFO: Blender create Mesh node Eyelid-11
+20:03:20 | INFO: Blender create Mesh node EyeSocket1
+20:03:20 | INFO: Blender create Mesh node EyeSocket-1
+20:03:20 | INFO: Blender create Mesh node HairAccent00
+20:03:20 | INFO: Blender create Mesh node HairAccent02
+20:03:20 | INFO: Blender create Mesh node HairAccent03
+20:03:20 | INFO: Blender create Mesh node HairAccent04
+20:03:20 | INFO: Blender create Mesh node HairAccent05
+20:03:20 | INFO: Blender create Mesh node HairAccent07
+20:03:20 | INFO: Blender create Mesh node HairBang00
+20:03:20 | INFO: Blender create Mesh node HairBang01
+20:03:20 | INFO: Blender create Mesh node HairBang02
+20:03:20 | INFO: Blender create Mesh node HairBang03
+20:03:20 | INFO: Blender create Mesh node HairBang04
+20:03:20 | INFO: Blender create Mesh node HairBang05
+20:03:20 | INFO: Blender create Mesh node HairBang06
+20:03:20 | INFO: Blender create Mesh node HairBang07
+20:03:20 | INFO: Blender create Mesh node HairCap
+20:03:20 | INFO: Blender create Mesh node HairLock00
+20:03:20 | INFO: Blender create Mesh node HairLock01
+20:03:20 | INFO: Blender create Mesh node HairLock02
+20:03:20 | INFO: Blender create Mesh node HairLock03
+20:03:20 | INFO: Blender create Mesh node HairLock04
+20:03:20 | INFO: Blender create Mesh node HairLock05
+20:03:20 | INFO: Blender create Mesh node HairLock06
+20:03:20 | INFO: Blender create Mesh node HairLock07
+20:03:20 | INFO: Blender create Mesh node HairLock08
+20:03:20 | INFO: Blender create Mesh node HairLock09
+20:03:20 | INFO: Blender create Mesh node HairLock10
+20:03:20 | INFO: Blender create Mesh node HairLock11
+20:03:20 | INFO: Blender create Mesh node HairLock12
+20:03:20 | INFO: Blender create Mesh node HairLock13
+20:03:20 | INFO: Blender create Mesh node HairLock14
+20:03:20 | INFO: Blender create Mesh node HairLock15
+20:03:20 | INFO: Blender create Mesh node HairLock16
+20:03:20 | INFO: Blender create Mesh node HairLock17
+20:03:20 | INFO: Blender create Mesh node HairLock18
+20:03:20 | INFO: Blender create Mesh node HairLock19
+20:03:20 | INFO: Blender create Mesh node HairLock20
+20:03:20 | INFO: Blender create Mesh node HairLock21
+20:03:20 | INFO: Blender create Mesh node HairLock22
+20:03:20 | INFO: Blender create Mesh node HairLock23
+20:03:20 | INFO: Blender create Mesh node HairLock24
+20:03:20 | INFO: Blender create Mesh node HairLock25
+20:03:20 | INFO: Blender create Mesh node HairLock26
+20:03:20 | INFO: Blender create Mesh node HairLock27
+20:03:20 | INFO: Blender create Mesh node Head
+20:03:20 | INFO: Blender create Mesh node HemPiping
+20:03:20 | INFO: Blender create Mesh node JacketHem
+20:03:20 | INFO: Blender create Mesh node JacketPocket1
+20:03:20 | INFO: Blender create Mesh node JacketPocket-1
+20:03:20 | INFO: Blender create Mesh node LegL_Lace0
+20:03:20 | INFO: Blender create Mesh node LegL_Lace1
+20:03:20 | INFO: Blender create Mesh node LegL_Lace2
+20:03:20 | INFO: Blender create Mesh node LegL_Mesh
+20:03:20 | INFO: Blender create Mesh node LegL_Shoe
+20:03:20 | INFO: Blender create Mesh node LegL_ShoeSide
+20:03:20 | INFO: Blender create Mesh node LegL_ShoeSole
+20:03:20 | INFO: Blender create Mesh node LegL_Stripe
+20:03:20 | INFO: Blender create Mesh node LegR_Lace0
+20:03:20 | INFO: Blender create Mesh node LegR_Lace1
+20:03:20 | INFO: Blender create Mesh node LegR_Lace2
+20:03:20 | INFO: Blender create Mesh node LegR_Mesh
+20:03:20 | INFO: Blender create Mesh node LegR_Shoe
+20:03:20 | INFO: Blender create Mesh node LegR_ShoeSide
+20:03:20 | INFO: Blender create Mesh node LegR_ShoeSole
+20:03:20 | INFO: Blender create Mesh node LegR_Stripe
+20:03:20 | INFO: Blender create Mesh node LipLower
+20:03:20 | INFO: Blender create Mesh node LipUpper
+20:03:20 | INFO: Blender create Mesh node Neck
+20:03:20 | INFO: Blender create Mesh node NoseBridgeTip
+20:03:20 | INFO: Blender create Mesh node ShoulderPiping1
+20:03:20 | INFO: Blender create Mesh node ShoulderPiping-1
+20:03:20 | INFO: Blender create Mesh node Cube.001
+20:03:20 | INFO: Blender create Mesh node Cube.002
+20:03:20 | INFO: Blender create Mesh node StrapStitchL
+20:03:20 | INFO: Blender create Mesh node StrapStitchR
+20:03:20 | INFO: Blender create Mesh node Torso
+20:03:20 | INFO: Blender create Mesh node Zip
+20:03:20 | INFO: Blender create Mesh node Cube
+20:03:20 | INFO: glTF import finished in 0.13s
+00:14.360  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-front.png'
+00:15.281  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-side.png'
+00:16.250  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-back.png'
+00:17.297  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-head.png'
+PREVIEW front 0.981 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-front.png
+PREVIEW side 0.925 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-side.png
+PREVIEW back 0.953 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-back.png
+PREVIEW head 1.053 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-head.png
+FINAL_PARAMETERS_AND_SWING_OK {"LegL": 0.39414987094835724, "LegR": 0.39414990757274887, "ArmL": 0.2506131489296121, "ArmR": 0.2506131647233597} 9095f49c3e35696653a58e580b078d628b78da2e58f4580d48b466cd12a8c86c
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit
