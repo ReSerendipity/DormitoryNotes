@@ -5382,6 +5382,9 @@ public partial class CampusSpike : Node3D
         player.Position = new Vector3(0, 1.0f, 4); // 南门外起步，面向 -Z
         AddChild(player);
         BuiltCount++;
+
+        // M3：自建主角（默认隐藏；--third-person 或取证脚本显式开启）
+        PlayerAvatar.Attach(player);
     }
 }
 
