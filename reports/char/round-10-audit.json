@@ -1,0 +1,188 @@
+{
+  "round": 10,
+  "iteration": 3,
+  "bytes": 2394704,
+  "triangles": 19988,
+  "material_count": 12,
+  "opaque_materials": 11,
+  "texture_rgba8_mip_mib": 17.333333333333332,
+  "shoulder_envelope_m": 0.4880000650882721,
+  "pack_envelope_m": 0.45799997448921204,
+  "pack_shoulder_ratio": 0.9346938254881878,
+  "strap_width_m": 0.022,
+  "strap_thickness_m": 0.02,
+  "neck_exposed_m": 0.08,
+  "flyaway_cards": 8,
+  "elbow_bend_deg": 10.0,
+  "inward_hair_triangles": 0,
+  "masked_materials": [
+    "MvpHairCards"
+  ],
+  "alpha_cutoff": 0.5,
+  "embedded_images": 4,
+  "image_sizes": [
+    [
+      "cloth_normal",
+      1024,
+      1024
+    ],
+    [
+      "cloth_orm",
+      1024,
+      1024
+    ],
+    [
+      "face_atlas",
+      512,
+      512
+    ],
+    [
+      "hair_atlas",
+      1024,
+      1024
+    ]
+  ],
+  "bounds_blender_xyz": [
+    [
+      -0.24862851202487946,
+      0.2474517673254013
+    ],
+    [
+      -0.15800000727176666,
+      0.3643657863140106
+    ],
+    [
+      0.0,
+      1.6200000047683716
+    ]
+  ],
+  "pivots_gltf_y_up": {
+    "AvatarRoot": [
+      0,
+      0,
+      0
+    ],
+    "LegL": [
+      -0.105,
+      0.8,
+      0
+    ],
+    "LegR": [
+      0.105,
+      0.8,
+      0
+    ],
+    "ArmL": [
+      -0.245,
+      1.215,
+      0
+    ],
+    "ArmR": [
+      0.245,
+      1.215,
+      0
+    ]
+  },
+  "hair_cards": 65,
+  "armature_count": 0,
+  "forward_blender": "-Y",
+  "shoulder_width_exception": "Fixed shoulder pivots retained by user approval",
+  "engine_acceptance": "Pending project owner; Godot was not run",
+  "previews": {
+    "source": "reimported GLB",
+    "seconds": {
+      "front": 1.416,
+      "side": 1.197,
+      "back": 1.576,
+      "head": 1.459,
+      "detail": 1.82,
+      "back-three-quarter": 1.903,
+      "swing-minus-front": 1.324,
+      "swing-minus-side": 1.29,
+      "swing-minus-back": 1.384,
+      "swing-plus-front": 1.276,
+      "swing-plus-side": 1.357,
+      "swing-plus-back": 1.382
+    },
+    "pose_test_euler_radians": {
+      "-1": {
+        "LegL": [
+          -0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "LegR": [
+          0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "ArmL": [
+          0.5235987901687622,
+          -0.0,
+          0.0
+        ],
+        "ArmR": [
+          -0.5235987901687622,
+          -0.0,
+          0.0
+        ]
+      },
+      "1": {
+        "LegL": [
+          0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "LegR": [
+          -0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "ArmL": [
+          -0.5235987901687622,
+          -0.0,
+          0.0
+        ],
+        "ArmR": [
+          0.5235987901687622,
+          -0.0,
+          0.0
+        ]
+      }
+    },
+    "pose_child_displacements_m": {
+      "-1": {
+        "LegL_Mesh": 0.2744432141984673,
+        "LegR_Mesh": 0.27444321759196555,
+        "LegL_Shoe": 0.4973925349906756,
+        "LegR_Shoe": 0.49739250503212057,
+        "ArmL_Mesh": 0.14566670293657724,
+        "ArmR_Mesh": 0.14566670613333582,
+        "ArmL_FourFingers": 0.29954089583722626,
+        "ArmR_FourFingers": 0.2995409022498825
+      },
+      "1": {
+        "LegL_Mesh": 0.27444321759196555,
+        "LegR_Mesh": 0.2744432141984673,
+        "LegL_Shoe": 0.49739250503212057,
+        "LegR_Shoe": 0.4973925349906756,
+        "ArmL_Mesh": 0.14566670613333582,
+        "ArmR_Mesh": 0.14566670293657724,
+        "ArmL_FourFingers": 0.2995409022498825,
+        "ArmR_FourFingers": 0.29954089583722626
+      }
+    }
+  },
+  "glb_sha256": "b54b633cea212c79fb00a23753b26abf3004e6fa0414122ab833a86ebcafbdc8",
+  "visual_self_review": {
+    "silhouette": "背3/4可辨短发女生、灰白深袖校服与大背包；肩部不再是方垫肩，但整体仍为简化低模风格。",
+    "face": "眼睛高光、眉毛和唇色可见，耳下灰黑错误条带消失；颈部暴露0.08m，耳朵与下颌结构可辨。",
+    "hair": "反向三角面从120降为0；发顶壳与发片统一曲面后，主要悬离接缝已修复。保留65主片、8飞发及多档发梢长度，近看仍有部分层片边界。",
+    "cloth": "肘弯、下摆与膝部有几何起伏，增加斜向褶皱并使滚边共同变形；布料造型仍偏简化。",
+    "backpack": "包面松量已调整；拉链、缝线、拉头及标牌通过实际包面射线投影定位，包体贴背，保留口袋和2cm厚肩带。",
+    "swing": "实际GLB回读后双向30度摆臂、40度摆腿，六张预览未见明显肩/腋/胯/膝顶出；主肢体、手和鞋的真实位移验证通过，未进行Godot连续动画测试。"
+  },
+  "iteration_limit_reached": true,
+  "visual_gate": "Pending Godot over-shoulder review by project owner; no 4/5 claim",
+  "protected_files_unchanged": ["project.godot", "src/PlayerAvatar.cs"]
+}
