@@ -74,6 +74,8 @@ namespace DormitoryNotes.Spike
 
             await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
             await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
+            // 参考图同构：站在校内主轴上朝北看教学楼（黄昏），校门在身后
+            await Shoot(clock, player, camera, 1055, new Vector3(0f, 1.70f, 44f), 0f, 0.05f, "dusk-campus");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
 
 

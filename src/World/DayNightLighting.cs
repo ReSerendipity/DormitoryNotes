@@ -512,6 +512,8 @@ namespace DormitoryNotes.World
                 .Lerp(new Color(0.36f, 0.50f, 0.70f), day);
             horizon = horizon.Lerp(new Color(0.98f, 0.48f, 0.26f), warm * 0.75f);
             horizonAway = horizonAway.Lerp(new Color(0.25f, 0.22f, 0.32f), warm * 0.50f);
+            // M4：黄昏天顶压成暗蓝灰（参考图上半部几乎是石板色），避免整片粉蓝天。
+            zenith = zenith.Lerp(new Color(0.055f, 0.075f, 0.125f), warm * 0.62f);
 
             // DirectionalLight3D 的 -Z 是照射方向，太阳在天球上的方向是 +Z。
             Vector3 sunDir = _sun != null
@@ -525,13 +527,15 @@ namespace DormitoryNotes.World
             skyMat.SetShaderParameter("sun_dir", sunDir);
             skyMat.SetShaderParameter("sun_color", ToVec3(sunColor));
             skyMat.SetShaderParameter("sun_energy", sunStrength);
-            skyMat.SetShaderParameter("night_factor",
-                Mathf.Clamp(1f - sunStrength * 6f, 0f, 1f));
+            float nightFade = Mathf.Clamp((0.08f - sunStrength) / 0.08f, 0f, 1f);
+            skyMat.SetShaderParameter("night_factor", nightFade);
             skyMat.SetShaderParameter("moon_dir",
                 new Vector3(-0.45f, 0.60f, 0.70f).Normalized());
-            skyMat.SetShaderParameter("moon_energy",
-                Mathf.Clamp(1f - sunStrength * 6f, 0f, 1f));
-            skyMat.SetShaderParameter("cloud_cover", 0.22f + 0.10f * sunStrength);
+            skyMat.SetShaderParameter("moon_energy", nightFade);
+            // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
+            float cloudCover = 0.24f + 0.10f * sunStrength + 0.55f * warm;
+            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.86f));
+            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.62f, 0f, 0.62f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);

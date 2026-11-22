@@ -14,6 +14,7 @@ uniform vec3 moon_color : source_color = vec3(0.72, 0.80, 1.0);
 uniform float moon_energy = 0.0;
 uniform float night_factor = 0.0;
 uniform float cloud_cover = 0.25;
+uniform float storm_mix = 0.0;
 
 float sl_hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -78,18 +79,32 @@ void sky() {
     col += vec3(0.85, 0.90, 1.0) * star * night_factor
         * smoothstep(0.0, 0.15, h) * 2.0;
 
-    // 薄云：投影到天顶平面，4 octave fbm；只在地平线以上出现。
-    // P9-A1 调参：原 0.50–0.72 阈值高于 fbm 均值（≈0.47），白天几乎看不到云；
-    // 收到 0.46–0.62 后平均云量约 25%，靠 cloud_cover 控制上限。
+    // 厚云层（M4）：两层 fbm 叠加，团块 + 侵蚀细节；暗底 + 向阳侧银边，
+    // 目标是对齐参考图的“压城暗云”而不是 P9 的薄纱。
     vec2 cuv = d.xz / (h + 0.18) * vec2(0.60, 0.90);
     vec2 wind = vec2(TIME * 0.006, TIME * 0.0022);
-    float dens = sl_fbm(cuv * 2.2 + wind);
-    float cov = smoothstep(0.46, 0.62, dens) * cloud_cover
-        * smoothstep(0.01, 0.22, h);
-    vec3 cloud_col = mix(horizon_color * 0.72, sun_color * 1.15,
-        pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0) * 0.55);
-    cloud_col += sun_color * pow(max(dot(d, normalize(sun_dir)), 0.0), 8.0) * 0.30;
+    float base = sl_fbm(cuv * 1.20 + wind);
+    float detail = sl_fbm(cuv * 3.70 - wind * 0.55 + vec2(3.7, 8.1));
+    float shape = base * 0.78 + detail * 0.22;
+    float cov = smoothstep(0.36, 0.52, shape) * cloud_cover
+        * smoothstep(0.010, 0.14, h);
+
+    // 云底：背光偏冷蓝灰；受光面：暖橙 + 银边（靠太阳方向权重）。
+    float sun_prox = pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0);
+    vec3 cloud_dark = mix(horizon_away_color * 0.20, vec3(0.022, 0.028, 0.045), 0.68);
+    vec3 cloud_lit = mix(horizon_color * 0.48, sun_color * 0.70, 0.45);
+    vec3 cloud_col = mix(cloud_dark, cloud_lit, clamp(sun_prox * 0.70 + 0.08, 0.0, 1.0));
+
+    // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。
+    float rim = smoothstep(0.36, 0.44, shape) - smoothstep(0.44, 0.58, shape);
+    cloud_col += sun_color * rim * sun_prox * 1.05;
+
     col = mix(col, cloud_col, cov);
+
+    // 黄昏压城：整片天空往石板蓝灰里压，地平线保留暖橙（参考图的冷暖对比）。
+    vec3 storm = mix(vec3(0.050, 0.065, 0.095), horizon_color * 0.42,
+        pow(max(0.0, 1.0 - h), 2.2));
+    col = mix(col, storm, storm_mix * smoothstep(0.0, 0.22, h));
 
     // 地平线以下：地面/海雾，避免出现纯黑。
     if (d.y < 0.0) {
