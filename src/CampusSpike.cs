@@ -522,6 +522,7 @@ public partial class CampusSpike : Node3D
         BuildFacadeDetails(campus);
         BuildFacadeWindows(campus);
         BuildFacadeEquipment(campus);
+        BuildTeachingFacadeProps(campus);
         BuildOutsideRing(campus);
         BuildSouthBoundary(campus);
         BuildUtilityPoles(campus);
@@ -4339,6 +4340,95 @@ public partial class CampusSpike : Node3D
 
         FireHydrant("00", new Vector3(7.6f, 0f, -6f));
         FireHydrant("01", new Vector3(-6.4f, 0f, -70f));
+    }
+
+    /// <summary>
+    /// M2（参考图对齐）：教学楼南立面"密度件"——楼层线脚、竖向壁柱、成排空调外机、
+    /// 入口雨棚、屋顶钟楼与表盘。全部 Vis_ 纯视觉、共享材质、零碰撞，
+    /// 不动楼体尺寸/门洞/语义区，避免推翻既有审计与全链路。
+    /// </summary>
+    private void BuildTeachingFacadeProps(Node3D parent)
+    {
+        var group = new Node3D { Name = "Vis_TeachFacade" };
+        parent.AddChild(group);
+
+        StandardMaterial3D band = GeometryKit.Solid("Vis_TeachBand",
+            new Color(0.71f, 0.69f, 0.645f));
+        StandardMaterial3D pilaster = GeometryKit.Solid("Vis_TeachPilaster",
+            new Color(0.665f, 0.645f, 0.60f));
+        StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
+            new Color(0.70f, 0.71f, 0.70f));
+        StandardMaterial3D acGrille = GeometryKit.Solid("Vis_AcGrille",
+            new Color(0.16f, 0.17f, 0.18f));
+        StandardMaterial3D acBracket = GeometryKit.Solid("Vis_AcBracket",
+            new Color(0.28f, 0.29f, 0.30f));
+        StandardMaterial3D concrete = GeometryKit.Solid("Vis_TeachConcrete",
+            new Color(0.62f, 0.60f, 0.565f));
+        StandardMaterial3D dial = GeometryKit.Solid("Vis_ClockDial",
+            new Color(0.90f, 0.89f, 0.84f));
+        StandardMaterial3D hand = GeometryKit.Solid("Vis_ClockHand",
+            new Color(0.12f, 0.115f, 0.105f));
+
+        // 两道楼层线脚（3.72 / 6.82m），通长 23.6m
+        foreach (float y in new[] { 3.72f, 6.82f })
+        {
+            group.AddChild(GeometryKit.Box("Vis_TeachBand", new Vector3(23.6f, 0.16f, 0.14f),
+                new Vector3(-14f, y, -53.92f), band));
+        }
+
+        // 四道竖向壁柱（避开窗洞与门洞）
+        foreach (float x in new[] { -23.6f, -18.2f, -9.8f, -4.4f })
+        {
+            group.AddChild(GeometryKit.Box("Vis_TeachPilaster", new Vector3(0.42f, 8.7f, 0.22f),
+                new Vector3(x, 4.4f, -53.88f), pilaster));
+        }
+
+        // 南立面空调外机 8 台（窗下两层各 4 台）
+        foreach (float x in new[] { -22f, -19f, -9f, -6f })
+        {
+            foreach (float y in new[] { 2.02f, 5.12f })
+            {
+                group.AddChild(GeometryKit.Box("Vis_TeachAC", new Vector3(0.85f, 0.60f, 0.34f),
+                    new Vector3(x, y, -53.66f), acBody));
+                var fan = GeometryKit.Cylinder("Vis_TeachACFan", 0.02f, 0.44f,
+                    new Vector3(x, y, -53.46f), acGrille);
+                fan.RotationDegrees = new Vector3(90f, 0f, 0f);
+                group.AddChild(fan);
+                group.AddChild(GeometryKit.Box("Vis_TeachACBracket", new Vector3(0.92f, 0.06f, 0.50f),
+                    new Vector3(x, y - 0.35f, -53.62f), acBracket));
+            }
+        }
+
+        // 入口雨棚（门洞上沿 2.4 + 0.25）
+        group.AddChild(GeometryKit.Box("Vis_TeachCanopy", new Vector3(4.4f, 0.14f, 1.35f),
+            new Vector3(-14f, 2.78f, -53.25f), concrete));
+        foreach (float x in new[] { -15.9f, -12.1f })
+        {
+            group.AddChild(GeometryKit.Box("Vis_TeachCanopyBracket", new Vector3(0.10f, 0.55f, 0.95f),
+                new Vector3(x, 2.45f, -53.60f), acBracket));
+        }
+
+        // 屋顶钟楼 + 表盘（楼顶 9.0、屋面板顶 9.6）
+        group.AddChild(GeometryKit.Box("Vis_TeachClockTower", new Vector3(3.4f, 2.5f, 0.9f),
+            new Vector3(-14f, 10.85f, -54.0f), concrete));
+        // 深色底盘让白表盘在灰色钟楼上读得出来（钟楼正面朝校内 +Z）
+        var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.24f,
+            new Vector3(-14f, 10.85f, -53.49f), hand);
+        back.RotationDegrees = new Vector3(90f, 0f, 0f);
+        group.AddChild(back);
+        var face = GeometryKit.Cylinder("Vis_TeachClockFace", 0.06f, 1.90f,
+            new Vector3(-14f, 10.85f, -53.43f), dial);
+        face.RotationDegrees = new Vector3(90f, 0f, 0f);
+        group.AddChild(face);
+        // 时针/分针（10:10 姿态）
+        var hour = GeometryKit.Box("Vis_ClockHour", new Vector3(0.09f, 0.62f, 0.03f),
+            new Vector3(-14f, 11.02f, -53.38f), hand);
+        hour.RotationDegrees = new Vector3(0f, 0f, -28f);
+        group.AddChild(hour);
+        var minute = GeometryKit.Box("Vis_ClockMinute", new Vector3(0.07f, 0.86f, 0.03f),
+            new Vector3(-13.92f, 10.90f, -53.38f), hand);
+        minute.RotationDegrees = new Vector3(0f, 0f, 62f);
+        group.AddChild(minute);
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)

@@ -55,6 +55,9 @@ namespace DormitoryNotes.Spike
             FirstPersonController player = GetNode<FirstPersonController>("../Player");
             Camera3D camera = player.GetNode<Camera3D>("Camera3D");
 
+            // M2 取证：教学楼南立面（站位在楼前步道，朝北看；放在最前，保证正午光）
+            await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -38f), 0f, 0.06f, "teach-facade");
+
             await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
             await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
