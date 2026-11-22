@@ -3750,6 +3750,39 @@ public partial class CampusSpike : Node3D
         // 只替换"视觉"，所有 *_Collider 原样保留，碰撞体与审计口径不变。
         BuildGateModel(parent);
         BuildGateApron(parent);
+        BuildGateLamps(parent);
+    }
+
+    /// <summary>
+    /// P24 校门门灯：柱帽顶一对球形/方形灯具 + 灯下点光（名含 Lamp，
+    /// 由 DayNightLighting 收集管理昼夜开关，不额外写一套时间逻辑）。
+    /// 移动端灯预算：本处只加 2 盏，且夜间才亮。
+    /// </summary>
+    private void BuildGateLamps(Node3D parent)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            float x = i == 0 ? -4.4f : 4.4f;
+            var holder = new Node3D { Name = i == 0 ? "GateLamp_L" : "GateLamp_R" };
+            holder.Position = new Vector3(x, 4.62f, 51f);
+            parent.AddChild(holder);
+
+            holder.AddChild(GeometryKit.Box("GateLampGlow", new Vector3(0.36f, 0.12f, 0.36f),
+                new Vector3(0f, 0.06f, 0f), GeometryKit.Glow("LampGlow", new Color("ffedbf"), 2.2f)));
+            holder.AddChild(GeometryKit.Box("GateLamp_Cap", new Vector3(0.44f, 0.05f, 0.44f),
+                new Vector3(0f, 0.14f, 0f), GeometryKit.Solid("GateLampCap", new Color(0.22f, 0.21f, 0.20f))));
+
+            var light = new OmniLight3D
+            {
+                Name = "Light",
+                Position = new Vector3(0f, -0.20f, 0f),
+                OmniRange = 11f,
+                LightColor = new Color("ffe3b0"),
+                LightEnergy = 0f,
+                ShadowEnabled = false,
+            };
+            holder.AddChild(light);
+        }
     }
 
     /// <summary>
