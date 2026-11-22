@@ -7,15 +7,18 @@ REPO = r"C:\Users\user\repo\DormitoryNotes"
 OUT_GLB = os.path.join(REPO, "assets", "art", "avatar_mvp.glb")
 PREVIEW_DIR = os.path.join(REPO, "reports", "char")
 TEX_DIR = os.path.join(REPO, "assets", "art", "avatar")
-ROUND = int(os.environ.get("CHAR_ROUND", "10"))
-ITERATION = int(os.environ.get("CHAR_ITERATION", "3"))
+ROUND = int(os.environ.get("CHAR_ROUND", "11"))
+ITERATION = int(os.environ.get("CHAR_ITERATION", "1"))
 HEIGHT = 1.62
 BASE_HEIGHT, BASE_HEAD_WIDTH = 1.62, 0.23
 BASE_BAG_SIZE, BASE_BAG_Y, BASE_BAG_BOTTOM = (0.375, 0.21, 0.465), 0.207, 0.724
 SHOULDER_WIDTH, WAIST_WIDTH, HEM_WIDTH, HEAD_WIDTH = 0.49, 0.28, 0.33, 0.23
-BAG_WIDTH, BAG_DEPTH, BAG_HEIGHT = 0.458, 0.21, 0.465
-BAG_Y, BAG_BOTTOM = 0.202, 0.724
-STRAP_WIDTH, STRAP_THICKNESS = 0.022, 0.020
+BAG_WIDTH, BAG_DEPTH, BAG_HEIGHT = 0.458, 0.205, 0.505
+BAG_Y, BAG_BOTTOM = 0.199, 0.698
+STRAP_WIDTH, STRAP_THICKNESS = 0.034, 0.020
+HAIR_NAPE_Z, HAIR_TIP_WARMTH = 1.300, 0.58
+TEXTILE_TILES = {'jacket': (0.50, 0.50), 'sleeve': (0.75, 0.50),
+                 'pants': (0.50, 0.00), 'bag': (0.75, 0.00)}
 HAIR_CARD_COUNT, BANG_CARD_COUNT, FLYAWAY_COUNT = 60, 5, 8
 TEXTURE_SIZE, FACE_TEXTURE_SIZE, ALPHA_CUTOFF = 1024, 512, 0.5
 HIP_X, HIP_Z, SHOULDER_X, SHOULDER_Z = 0.105, 0.80, 0.245, 1.215
@@ -126,10 +129,19 @@ def loft(name, rings, material, segments=24, power=1.0, folds=0.0):
                 k, prev = j * segments + i, (i + 1) % segments
                 faces.append((k - segments, j * segments - segments + prev, j * segments + prev, k))
     faces += [tuple(reversed(range(segments))), tuple(range(len(vertices) - segments, len(vertices)))]
-    return mesh_object(name, vertices, faces, material, uv)
+    obj = mesh_object(name, vertices, faces, material, uv)
+    layer = obj.data.uv_layers.active
+    for polygon in obj.data.polygons:
+        loops = list(polygon.loop_indices)
+        values = [layer.data[i].uv.x for i in loops]
+        if len(loops) == 4 and max(values) - min(values) > 0.5:
+            for i in loops:
+                if layer.data[i].uv.x < 0.5:
+                    layer.data[i].uv.x = 1.0
+    return obj
 
 
-def tube(name, points, radius, material, segments=5):
+def tube(name, points, radius, material, segments=4):
     vertices, faces = [], []
     for i, point in enumerate(points):
         tangent = Vector(points[min(i + 1, len(points) - 1)]) - Vector(points[max(0, i - 1)])
@@ -153,8 +165,9 @@ def ribbon(name, points, width, thickness, material):
     for i, point in enumerate(points):
         tangent = Vector(points[min(i + 1, len(points) - 1)]) - Vector(points[max(0, i - 1)])
         normal = Vector((0, -tangent.z, tangent.y)).normalized()
+        section_width = width if np.isscalar(width) else width[i]
         for side, depth in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
-            vertices.append(Vector(point) + Vector((side * width / 2, 0, 0)) + normal * depth * thickness / 2)
+            vertices.append(Vector(point) + Vector((side * section_width / 2, 0, 0)) + normal * depth * thickness / 2)
         if i:
             for j in range(4):
                 k, nxt = i * 4 + j, i * 4 + (j + 1) % 4
@@ -198,7 +211,7 @@ def limb_rings(name):
 
 
 def limb(name, loc, top_r, bot_r, length, material):
-    obj = loft(name + "_Mesh", limb_rings(name), material, 24, folds=0.008)
+    obj = loft(name + "_Mesh", limb_rings(name), material, 24 if name.startswith('Arm') else 20, folds=0.008)
     pivot = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(pivot)
     pivot.location = loc
@@ -208,40 +221,79 @@ def limb(name, loc, top_r, bot_r, length, material):
     return pivot, obj
 
 
+def textile_height(u, v, kind):
+    field = np.zeros_like(u, dtype=float)
+    folds = {
+        'jacket': [(0.04, 0.14, 0.18, 0.21, 0.020, 0.011), (0.44, 0.17, -0.22, 0.18, 0.020, 0.009),
+                   (0.89, 0.34, -0.32, 0.17, 0.027, 0.011), (0.61, 0.45, 0.31, 0.14, 0.023, 0.009),
+                   (0.03, 0.69, 0.33, 0.17, 0.018, 0.011), (0.49, 0.74, -0.30, 0.18, 0.022, 0.010)],
+        'sleeve': [(0.12, 0.18, 0.48, 0.17, 0.022, 0.012), (0.42, 0.32, -0.42, 0.20, 0.019, 0.014),
+                   (0.85, 0.43, 0.55, 0.21, 0.025, 0.017), (0.60, 0.50, -0.50, 0.23, 0.018, 0.017),
+                   (0.22, 0.61, 0.42, 0.18, 0.022, 0.012), (0.73, 0.76, -0.31, 0.16, 0.022, 0.010),
+                   (0.05, 0.86, 0.30, 0.20, 0.014, 0.012), (0.44, 0.90, -0.26, 0.17, 0.018, 0.009)],
+        'pants': [(0.10, 0.19, 0.23, 0.20, 0.030, 0.008), (0.41, 0.42, -0.35, 0.20, 0.022, 0.011),
+                  (0.90, 0.50, 0.31, 0.18, 0.020, 0.013), (0.22, 0.58, -0.27, 0.19, 0.022, 0.010),
+                  (0.76, 0.87, 0.36, 0.16, 0.017, 0.011)],
+        'bag': [(0.05, 0.20, 0.24, 0.12, 0.023, 0.011), (0.43, 0.25, -0.30, 0.12, 0.022, 0.013),
+                (0.22, 0.15, 0.18, 0.23, 0.019, 0.009), (0.44, 0.56, -0.50, 0.12, 0.035, 0.008),
+                (0.07, 0.78, 0.35, 0.12, 0.028, 0.010), (0.30, 0.88, -0.13, 0.19, 0.018, 0.009)],
+    }
+    for cu, cv, slope, width, thickness, amplitude in folds[kind]:
+        du = (u - cu + 0.5) % 1.0 - 0.5
+        d = (v - cv - slope * du - 0.035 * np.sin(du * 9)) / thickness
+        field += amplitude * (np.exp(-d * d) - 0.48 * np.exp(-((d - 1.4) / 0.8) ** 2)) * np.exp(-(du / width) ** 4)
+    return field
+
+
 def make_textures():
     os.makedirs(TEX_DIR, exist_ok=True)
     n = TEXTURE_SIZE
-    atlas_u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n))
-    variant = np.floor(np.minimum(atlas_u, 0.999999) * 4)
-    u = atlas_u * 4 - variant
-    drift = u + 0.020 * np.sin(v * 8 + u * 4 + variant * 1.3)
-    strands = (0.5 + 0.5 * np.sin(drift * (78 + variant * 9) + np.sin(drift * 19 + variant) * 2)) ** 7
-    clumps = (0.5 + 0.5 * np.sin(drift * 17 + v * 0.7 + variant * 2)) ** 5
-    fine = np.sin(drift * 1360 + v * 2) * 0.0010
-    warm = np.clip((0.30 - v) / 0.30, 0, 1)[..., None]
-    base = np.array([0.080, 0.066, 0.057])
-    tips = np.array([0.230, 0.142, 0.090])
+    hu, v = np.meshgrid(np.linspace(0, 1, n // 2), np.linspace(0, 1, n))
+    variant = np.floor(np.minimum(hu, 0.999999) * 4)
+    u = hu * 4 - variant
+    drift = u + 0.06 * np.sin(v * 4.3 + variant * 1.8) + 0.03 * np.sin(v * 11 + u * 3)
+    fibers = (0.5 + 0.5 * np.sin(drift * (94 + variant * 7) + np.sin(drift * 23) * 1.6)) ** 8
+    clumps = 0.5 + 0.5 * np.cos(drift * 12 + variant)
+    warm = np.clip((0.20 - v) / 0.20, 0, 1)[..., None] * HAIR_TIP_WARMTH
+    base, tips = np.array([0.070, 0.064, 0.059]), np.array([0.20, 0.129, 0.082])
     rgb = base * (1 - warm) + tips * warm
-    rgb = np.clip(rgb + strands[..., None] * 0.050 + clumps[..., None] * 0.038 + fine[..., None], 0, 1)
-    tip_line = 0.030 + 0.19 * abs(u - 0.48) ** 1.4 + 0.018 * np.sin(u * 27 + variant)
-    edge = 0.018 + 0.30 * np.clip((0.30 - v) / 0.30, 0, 1) ** 1.3
+    rgb = np.clip(rgb + fibers[..., None] * 0.055 + clumps[..., None] * 0.030, 0, 1)
+    tip_line = 0.02 + 0.23 * abs(u - 0.46) ** 1.5 + 0.012 * np.sin(u * 31 + variant)
+    edge = 0.025 + 0.25 * np.clip((0.27 - v) / 0.27, 0, 1) ** 1.4
     alpha = np.clip((v - tip_line) / 0.028, 0, 1)
-    alpha *= np.clip((u - edge) / 0.016, 0, 1) * np.clip((1 - edge - u) / 0.016, 0, 1)
-    alpha *= np.clip((1 - v) / 0.10, 0, 1)
-    rgba = np.concatenate((rgb, alpha[..., None]), axis=-1)
-    weave_x = np.sin(atlas_u * math.tau * 192)
-    weave_y = np.sin(v * math.tau * 192)
-    wrinkle = np.sin(math.tau * (v * 4 + 0.12 * np.sin(atlas_u * math.tau * 3)))
-    normals = np.stack((weave_x * 0.075 + np.sin(atlas_u * math.tau * 6) * 0.010,
-                        weave_y * 0.075 + wrinkle * 0.055, np.ones_like(u)), axis=-1)
-    normals /= np.linalg.norm(normals, axis=-1, keepdims=True)
-    normal_rgba = np.ones((n, n, 4), dtype=np.float32)
-    normal_rgba[..., :3] = normals * 0.5 + 0.5
+    alpha *= np.clip((u - edge) / 0.020, 0, 1) * np.clip((1 - edge - u) / 0.020, 0, 1)
+    alpha *= np.clip((1 - v) / 0.09, 0, 1)
+    rgba = np.ones((n, n, 4), dtype=np.float32)
+    rgba[:, :n // 2, :3], rgba[:, :n // 2, 3] = rgb, alpha
+    normal_rgba = np.ones_like(rgba)
+    normal_rgba[..., :3] = (0.5, 0.5, 1.0)
+    hair_normals = np.stack((0.25 * np.sin(drift * 12 + variant) + 0.10 * np.sin(drift * 96),
+                             0.035 * np.cos(v * 5 + variant), np.ones_like(u)), axis=-1)
+    hair_normals /= np.linalg.norm(hair_normals, axis=-1, keepdims=True)
+    normal_rgba[:, :n // 2, :3] = hair_normals * 0.5 + 0.5
+    orm = np.ones_like(rgba)
+    orm[..., 2] = 0
+    orm[:, :n // 2, 1] = 0.70 + 0.08 * (1 - clumps)
     rng = np.random.default_rng(22)
-    weave = np.sin(atlas_u * math.tau * 256) * np.sin(v * math.tau * 256)
-    rough = np.clip(0.825 + weave * 0.018 + rng.normal(0, 0.008, (n, n)), 0.78, 0.88)
-    orm = np.ones((n, n, 4), dtype=np.float32)
-    orm[..., 1], orm[..., 2] = rough, 0
+    for kind, (ox, oy) in TEXTILE_TILES.items():
+        tile_w, tile_h = n // 4, n // 2
+        tu, tv = np.meshgrid(np.linspace(0, 1, tile_w), np.linspace(0, 1, tile_h))
+        height = textile_height(tu, tv, kind)
+        dy, dx = np.gradient(height, 1 / (tile_h - 1), 1 / (tile_w - 1))
+        weave_x = np.sin(tu * math.tau * 90) * np.sin(tv * math.tau * 158)
+        weave_y = np.cos(tu * math.tau * 90) * np.cos(tv * math.tau * 158)
+        normals = np.stack((-dx * 0.64 + weave_x * 0.055, -dy * 0.46 + weave_y * 0.055, np.ones_like(tu)), axis=-1)
+        normals /= np.linalg.norm(normals, axis=-1, keepdims=True)
+        mottling = 0.018 * np.sin(tu * 23 + np.cos(tv * 18)) + 0.009 * weave_x
+        valleys = np.clip(-height * 6, 0, 0.12)
+        wear = 0.018 * np.exp(-((tv - 0.11) / 0.07) ** 2) if kind == 'bag' else 0
+        color = np.clip(0.94 + mottling + wear - valleys, 0.79, 1.0)
+        roughness = np.clip(0.81 + rng.normal(0, 0.008, tu.shape) + 0.025 * weave_x + valleys * 0.3, 0.76, 0.89)
+        rows, cols = slice(int(oy * n), int(oy * n) + tile_h), slice(int(ox * n), int(ox * n) + tile_w)
+        rgba[rows, cols, :3] = color[..., None]
+        normal_rgba[rows, cols, :3] = normals * 0.5 + 0.5
+        orm[rows, cols, 0] = 1 - valleys
+        orm[rows, cols, 1] = roughness
 
     def save(name, data, color_space):
         image = bpy.data.images.new(name, width=data.shape[1], height=data.shape[0], alpha=True)
@@ -305,8 +357,18 @@ def face_texture():
     return rgba
 
 
-def fabric(material, image, normal_image, normal_strength=0.55):
+def fabric(material, image, normal_image, color_image, normal_strength=0.55):
     nodes, links = material.node_tree.nodes, material.node_tree.links
+    bsdf = nodes['Principled BSDF']
+    albedo = nodes.new('ShaderNodeTexImage')
+    albedo.image = color_image
+    tint = nodes.new('ShaderNodeMix')
+    tint.data_type = 'RGBA'
+    tint.blend_type = 'MULTIPLY'
+    tint.inputs[0].default_value = 1
+    tint.inputs[7].default_value = bsdf.inputs['Base Color'].default_value
+    links.new(albedo.outputs['Color'], tint.inputs[6])
+    links.new(tint.outputs[2], bsdf.inputs['Base Color'])
     tex = nodes.new("ShaderNodeTexImage")
     tex.image = image
     channels = nodes.new("ShaderNodeSeparateColor")
@@ -341,7 +403,7 @@ def masked_hair(image):
 
 def hair_card(name, angle, span, rows, material, surface, phase=0):
     vertices, faces, uv = [], [], []
-    columns = 3
+    columns = 4
     for j, (z, rx, ry) in enumerate(rows):
         t = j / (len(rows) - 1)
         base_rx, base_ry = surface(z, angle)
@@ -353,14 +415,14 @@ def hair_card(name, angle, span, rows, material, surface, phase=0):
             x = (local_rx + rx - base_rx) * math.sin(a)
             y = 0.013 - (local_ry + ry - base_ry) * math.cos(a)
             vertices.append((x, y, pz))
-            uv.append(((u + int(phase) % 4) / 4, 1 - t))
+            uv.append(((u * 0.98 + 0.01 + int(phase) % 4) / 8, 1 - t))
             if i and j:
                 k = j * columns + i
                 faces.append((k - columns - 1, k - 1, k, k - columns))
     return mesh_object(name, vertices, faces, material, uv)
 
 
-def outward_hair_normals(obj):
+def outward_hair_normals(obj, surface):
     def radial(co):
         x, y, z = co
         return Vector((x / 0.128 ** 2, (y - 0.013) / 0.140 ** 2,
@@ -376,7 +438,19 @@ def outward_hair_normals(obj):
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()
-    obj.data.normals_split_custom_set_from_vertices([radial(v.co) for v in obj.data.vertices])
+    normals = []
+    for vertex in obj.data.vertices:
+        x, y, z = vertex.co
+        a = math.atan2(x, 0.013 - y)
+        samples = []
+        for sz, sa in ((z, a - 0.005), (z, a + 0.005), (z - 0.0005, a), (z + 0.0005, a)):
+            rx, ry = surface(sz, sa)
+            samples.append(Vector((rx * math.sin(sa), 0.013 - ry * math.cos(sa), sz)))
+        normal = (samples[1] - samples[0]).cross(samples[3] - samples[2]).normalized()
+        if normal.dot(radial(vertex.co)) < 0:
+            normal.negate()
+        normals.append((normal * 0.65 + radial(vertex.co) * 0.35).normalized())
+    obj.data.normals_split_custom_set_from_vertices(normals)
 
 
 def surface_tree(objects):
@@ -431,10 +505,10 @@ def build():
     face_tex.image = face_image
     face_tex.extension = 'EXTEND'
     face.node_tree.links.new(face_tex.outputs['Color'], face.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
-    jacket = fabric(mat("MvpJacket", (0.73, 0.75, 0.71), 0.80), cloth_image, cloth_normal, 0.50)
-    navy = fabric(mat("MvpNavy", (0.012, 0.025, 0.056), 0.82), cloth_image, cloth_normal, 0.66)
-    pants = fabric(mat("MvpPants", (0.018, 0.029, 0.052), 0.86), cloth_image, cloth_normal, 0.44)
-    navy2 = fabric(mat("MvpNavy2", (0.008, 0.015, 0.026), 0.87), cloth_image, cloth_normal, 0.90)
+    jacket = fabric(mat("MvpJacket", (0.73, 0.75, 0.71), 0.80), cloth_image, cloth_normal, hair_image, 0.50)
+    navy = fabric(mat("MvpNavy", (0.012, 0.025, 0.056), 0.82), cloth_image, cloth_normal, hair_image, 0.66)
+    pants = fabric(mat("MvpPants", (0.018, 0.029, 0.052), 0.86), cloth_image, cloth_normal, hair_image, 0.44)
+    navy2 = fabric(mat("MvpNavy2", (0.008, 0.015, 0.026), 0.87), cloth_image, cloth_normal, hair_image, 0.90)
     white = mat("MvpWhite", (0.88, 0.87, 0.81), 0.72)
     hair = mat("MvpHair", (0.009, 0.0065, 0.005), 0.78)
     shell_tex = hair.node_tree.nodes.new("ShaderNodeTexImage")
@@ -442,9 +516,25 @@ def build():
     shell_tex.extension = 'EXTEND'
     hair.node_tree.links.new(shell_tex.outputs['Color'], hair.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     cards = masked_hair(hair_image)
-    bag = fabric(mat("MvpBag", (0.009, 0.018, 0.036), 0.85), cloth_image, cloth_normal, 0.85)
+    for material in (hair, cards):
+        nodes, links = material.node_tree.nodes, material.node_tree.links
+        texture = nodes.new('ShaderNodeTexImage')
+        texture.image = cloth_normal
+        texture.extension = 'EXTEND'
+        normal = nodes.new('ShaderNodeNormalMap')
+        normal.inputs['Strength'].default_value = 0.24
+        links.new(texture.outputs['Color'], normal.inputs['Color'])
+        links.new(normal.outputs['Normal'], nodes['Principled BSDF'].inputs['Normal'])
+        texture = nodes.new('ShaderNodeTexImage')
+        texture.image = cloth_image
+        texture.extension = 'EXTEND'
+        channels = nodes.new('ShaderNodeSeparateColor')
+        links.new(texture.outputs['Color'], channels.inputs['Color'])
+        links.new(channels.outputs['Green'], nodes['Principled BSDF'].inputs['Roughness'])
+        links.new(channels.outputs['Blue'], nodes['Principled BSDF'].inputs['Metallic'])
+    bag = fabric(mat("MvpBag", (0.009, 0.018, 0.036), 0.85), cloth_image, cloth_normal, hair_image, 0.85)
     rubber = mat("MvpRubber", (0.39, 0.43, 0.45), 0.84)
-    stitch = fabric(mat("MvpStitch", (0.065, 0.080, 0.105), 0.85), cloth_image, cloth_normal, 0.50)
+    stitch = fabric(mat("MvpStitch", (0.065, 0.080, 0.105), 0.85), cloth_image, cloth_normal, hair_image, 0.50)
 
     root = bpy.data.objects.new("AvatarRoot", None)
     bpy.context.collection.objects.link(root)
@@ -460,7 +550,7 @@ def build():
                    (1.192, SHOULDER_WIDTH / 2 - 0.047, 0.090, 0),
                    (1.216, 0.176, 0.079, 0), (1.239, 0.132, 0.066, 0),
                    (1.256, 0.082, 0.053, 0), (1.264, 0.052, 0.045, 0)]
-    torso = loft("Torso", torso_rings, jacket, 32, power=0.92)
+    torso = loft("Torso", torso_rings, jacket, 40, power=0.92)
     hem = loft("JacketHem", [(0.735, 0.155, 0.104, 0), (0.745, 0.160, 0.111, 0),
                              (0.758, 0.164, 0.114, 0), (0.779, 0.166, 0.117, 0)], navy2, 32, power=0.92)
     piping = loft("HemPiping", [(0.777, 0.168, 0.118, 0), (0.781, 0.169, 0.119, 0)], white, 32, power=0.92)
@@ -471,13 +561,18 @@ def build():
             bottom = math.exp(-((z - 0.79) / 0.085) ** 2)
             armpit = math.exp(-((z - 1.115) / 0.065) ** 2) * abs(math.cos(a)) ** 5
             crease = 0.0045 * bottom * math.sin(6 * a + z * 63) + 0.004 * armpit * math.sin(z * 125 + a * 3)
+            crease += 0.60 * float(textile_height((a / math.tau) % 1, (z - 0.754) / 0.51, 'jacket'))
             vertex.co.x += math.cos(a) * crease
             vertex.co.y += math.sin(a) * crease
             vertex.co.z += bottom * (-0.012 * math.sin(a) + 0.003 * math.sin(3 * a))
         obj.parent = root
     collar_z = HEAD_RINGS[0][0] - NECK_EXPOSED
-    loft("Collar", [(1.245, 0.073, 0.058, 0), (1.254, 0.061, 0.051, 0),
-                    (collar_z, 0.052, 0.045, 0)], navy2, 24).parent = root
+    collar = loft("Collar", [(1.245, 0.073, 0.058, 0), (1.254, 0.061, 0.051, 0),
+                            (collar_z, 0.052, 0.045, 0)], navy2, 24)
+    for vertex in collar.data.vertices:
+        x, y, z = vertex.co
+        vertex.co.z += 0.030 * max(0, y / 0.058) * min(1, max(0, (z - 1.245) / 0.018))
+    collar.parent = root
     zip_points = [(0, -ry - 0.003, z) for z, rx, ry, cy in torso_rings]
     ribbon("Placket", zip_points, 0.014, 0.004, jacket).parent = root
     tube("Zip", [(x, y - 0.004, z) for x, y, z in zip_points], 0.0017, stitch).parent = root
@@ -504,13 +599,13 @@ def build():
                 faces.append((i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2))
         mesh_object(side + "_Stripe", verts, faces, white).parent = pivot
         outsole = loft(side + "_Outsole", [(0, 0.048, 0.096, -0.03),
-                       (0.004, 0.062, 0.122, -0.035), (0.011, 0.062, 0.123, -0.035)], rubber, 24, power=0.75)
+                       (0.004, 0.062, 0.122, -0.035), (0.011, 0.062, 0.123, -0.035)], rubber, 20, power=0.75)
         sole = loft(side + "_ShoeSole", [(0.010, 0.061, 0.121, -0.035),
                     (0.019, 0.062, 0.122, -0.035), (0.031, 0.061, 0.120, -0.036),
-                    (0.036, 0.058, 0.116, -0.034)], white, 24, power=0.76)
+                    (0.036, 0.058, 0.116, -0.034)], white, 20, power=0.76)
         upper = loft(side + "_Shoe", [(0.033, 0.057, 0.111, -0.034),
                     (0.055, 0.056, 0.113, -0.036), (0.074, 0.051, 0.096, -0.026),
-                    (0.093, 0.046, 0.064, -0.002), (0.107, 0.043, 0.049, 0.006)], jacket, 24, power=0.8)
+                    (0.093, 0.046, 0.064, -0.002), (0.107, 0.043, 0.049, 0.006)], jacket, 20, power=0.8)
         for obj in (outsole, sole, upper):
             for vertex in obj.data.vertices:
                 vertex.co.z += 0.012 * max(0, (-vertex.co.y - 0.093) / 0.065) ** 2
@@ -533,8 +628,8 @@ def build():
         pivot.parent = root
         sign = 1 if sx > 0 else -1
         loft(side + "_Cuff", [(-0.469, 0.034, 0.038, 0), (-0.476, 0.032, 0.035, 0),
-                              (-0.487, 0.028, 0.031, 0), (-0.502, 0.025, 0.028, 0)], navy2, 24, folds=0.022).parent = pivot
-        loft(side + "_CuffPiping", [(-0.476, 0.033, 0.036, 0), (-0.481, 0.032, 0.035, 0)], white, 24).parent = pivot
+                              (-0.487, 0.028, 0.031, 0), (-0.502, 0.025, 0.028, 0)], navy2, 16, folds=0.022).parent = pivot
+        loft(side + "_CuffPiping", [(-0.476, 0.033, 0.036, 0), (-0.481, 0.032, 0.035, 0)], white, 16).parent = pivot
         tube(side + "_SleevePiping", [(sign * (rx + 0.0005), -0.004, z)
              for z, rx, ry, cy in limb_rings(side)[1:-2]], 0.0018, white).parent = pivot
         loft(side + "_Palm", [(-0.493, 0.011, 0.017, 0), (-0.513, 0.0125, 0.024, -0.003),
@@ -553,7 +648,7 @@ def build():
                   (1.367, 0.055, 0.049, 0.008)], skin, 24).parent = root
     levels = sorted(set([r[0] for r in HEAD_RINGS] + [1.398, 1.417, 1.442, 1.449, 1.466, 1.475, 1.490, 1.498]))
     rings = [(z, *[float(np.interp(z, [r[0] for r in HEAD_RINGS], [r[i] for r in HEAD_RINGS])) for i in (1, 2, 3)]) for z in levels]
-    head = loft("Head", rings, face, 48)
+    head = loft("Head", rings, face, 36)
     for vertex in head.data.vertices:
         x, y, z = vertex.co
         if y < 0:
@@ -561,7 +656,7 @@ def build():
     face_uv(head)
     head.parent = root
     for sign in (-1, 1):
-        ear = sphere("Ear" + str(sign), (sign * 0.113, -0.012, 1.446), (0.014, 0.019, 0.030), skin, 14, 10)
+        ear = sphere("Ear" + str(sign), (sign * 0.113, -0.012, 1.446), (0.014, 0.019, 0.030), skin, 12, 8)
         ear.parent = root
         helix = [(sign * (0.125 + 0.0015 * math.sin(a)), -0.014 + 0.014 * math.cos(a),
                   1.449 + 0.024 * math.sin(a)) for a in np.linspace(-2.1, 2.9, 10)]
@@ -635,9 +730,10 @@ def build():
                 faces.append((k - sectors, k, nxt, nxt - sectors))
     cap = mesh_object("HairCap", vertices, faces, hair)
     cap.parent = root
-    hair_profile = [(1.342, 0.105, 0.106), (1.377, 0.125, 0.126),
-                    (1.420, 0.135, 0.141), (1.467, 0.140, 0.150),
-                    (1.510, 0.132, 0.147), (1.551, 0.119, 0.133),
+    hair_profile = [(1.290, 0.079, 0.081), (1.317, 0.111, 0.106),
+                    (1.350, 0.126, 0.131), (1.387, 0.129, 0.140),
+                    (1.425, 0.126, 0.145), (1.467, 0.130, 0.149),
+                    (1.510, 0.127, 0.144), (1.551, 0.117, 0.130),
                     (1.580, 0.094, 0.107), (1.604, 0.057, 0.068),
                     (1.616, 0.026, 0.032), (height, 0.002, 0.002)]
 
@@ -655,8 +751,10 @@ def build():
             r += (-2 * t ** 3 + 3 * t ** 2) * profile[k + 1, axis]
             r += (t ** 3 - t ** 2) * span * slopes[k + 1]
             radii.append(float(r))
-        tuck = 0.033 * math.exp(-((z - 1.446) / 0.043) ** 2 - (math.cos(angle) / 0.48) ** 2)
-        return radii[0] - tuck + lift, radii[1] + lift
+        tuck = 0.024 * math.exp(-((z - 1.446) / 0.043) ** 2 - (math.cos(angle) / 0.43) ** 2)
+        flow = 0.0048 * math.sin(angle * 6 + z * 15) + 0.0028 * math.sin(angle * 13 - z * 9)
+        flow *= math.exp(-((z - 1.423) / 0.107) ** 2)
+        return radii[0] - tuck + lift + flow, radii[1] + lift + flow
 
     for vertex in cap.data.vertices:
         x, y, z = vertex.co
@@ -667,7 +765,7 @@ def build():
         vertex.co.x = rx * math.sin(angle)
         vertex.co.y = 0.013 - ry * math.cos(angle)
     vertices, faces = [], []
-    for j, z in enumerate((1.571, 1.528, 1.482, 1.434, 1.389, 1.367)):
+    for j, z in enumerate((1.571, 1.529, 1.480, 1.425, 1.367, 1.337)):
         for i in range(29):
             a = 0.82 + (math.tau - 1.64) * i / 28
             rx, ry = hair_radius(z, a, -0.0025)
@@ -681,11 +779,13 @@ def build():
         for loop in shell.data.loops:
             x, y, z = shell.data.vertices[loop.vertex_index].co
             angle = math.atan2(x, 0.013 - y) % math.tau
-            shell.data.uv_layers.active.data[loop.index].uv = (angle / math.tau, (z - 1.342) / (height - 1.342))
+            shell.data.uv_layers.active.data[loop.index].uv = (0.001 + angle / math.tau * 0.498,
+                                                              (z - HAIR_NAPE_Z) / (height - HAIR_NAPE_Z))
     for i in range(HAIR_CARD_COUNT):
         angle = 0.74 + (math.tau - 1.48) * i / (HAIR_CARD_COUNT - 1)
-        root_z = (1.614, 1.563, 1.510, 1.591, 1.481)[i % 5] - 0.004 * math.sin(i * 1.7)
-        tip = (1.341, 1.365, 1.388, 1.354, 1.377)[i % 5] + 0.005 * math.sin(angle * 2.3)
+        root_z = (1.614, 1.573, 1.521, 1.596, 1.499)[i % 5] - 0.004 * math.sin(i * 1.7)
+        tip = HAIR_NAPE_Z + (0.006, 0.023, 0.036, 0.015, 0.028)[i % 5]
+        tip += 0.023 * max(0, math.cos(angle)) + 0.007 * math.sin(angle * 2.3)
         rows = []
         for j, t in enumerate((0, 0.06, 0.17, 0.34, 0.52, 0.70, 0.86, 1.0)):
             z = root_z + (tip - root_z) * t
@@ -709,28 +809,32 @@ def build():
         angle = 0.74 + (math.tau - 1.48) * i / (FLYAWAY_COUNT - 1)
         root_z = 1.485 + 0.035 * math.sin(i * 2)
         rows = []
-        for j, z in enumerate(np.linspace(root_z, 1.352 + 0.016 * (i % 3), 5)):
+        for j, z in enumerate(np.linspace(root_z, HAIR_NAPE_Z + 0.024 + 0.011 * (i % 3), 5)):
             rx, ry = hair_radius(z, angle, 0.002 + 0.013 * (j / 4) ** 2)
             rows.append((z, rx, ry))
         hair_card(f"HairFlyaway{i:02}", angle, 0.024, rows, cards, hair_radius, i + 2).parent = root
 
     for obj in root.children:
         if obj.type == 'MESH' and obj.name.startswith('Hair'):
-            outward_hair_normals(obj)
+            outward_hair_normals(obj, hair_radius)
 
-    bag_rings = [(0.0, 0.30, 0.30), (0.022, 0.43, 0.43), (0.065, 0.49, 0.49),
-                 (0.18, 0.50, 0.50), (0.31, 0.49, 0.49), (0.39, 0.46, 0.46),
-                 (0.44, 0.36, 0.37), (0.462, 0.19, 0.24), (0.465, 0.02, 0.08)]
+    bag_rings = [(0.0, 0.24, 0.27), (0.018, 0.37, 0.39), (0.040, 0.46, 0.46),
+                 (0.075, 0.49, 0.49), (0.115, 0.495, 0.505), (0.18, 0.49, 0.50),
+                 (0.235, 0.47, 0.49), (0.285, 0.475, 0.48), (0.34, 0.455, 0.47),
+                 (0.39, 0.43, 0.43), (0.428, 0.365, 0.37), (0.452, 0.25, 0.26),
+                 (0.465, 0.045, 0.07)]
     loft("Bag", [(bag_bottom + h * bag_height / 0.465, w * bag_width, d * bag_depth, bag_y)
-         for h, w, d in bag_rings], bag, 28, power=0.67, folds=0.009).parent = root
-    lid_rings = [(1.103, 0.168, 0.087, bag_y), (1.139, 0.153, 0.084, bag_y),
-                 (1.172, 0.119, 0.069, bag_y), (1.190, 0.059, 0.043, bag_y),
-                 (1.193, 0.009, 0.013, bag_y)]
-    loft("BagLid", lid_rings, navy2, 24, power=0.70).parent = root
+         for h, w, d in bag_rings], bag, 28, power=0.82, folds=0.006).parent = root
+    lid_rings = [(bag_bottom + h * bag_height / 0.465 + 0.0010,
+                  w * bag_width + 0.0008, d * bag_depth + 0.0008, bag_y)
+                 for h, w, d in bag_rings if h >= 0.34]
+    loft("BagLid", lid_rings, bag, 28, power=0.82, folds=0.006).parent = root
     pocket_y = bag_y + bag_depth / 2 - 0.009
-    loft("BagPocket", [(0.766, 0.101, 0.040, pocket_y), (0.784, 0.141, 0.059, pocket_y),
-         (0.824, 0.151, 0.064, pocket_y), (0.953, 0.146, 0.063, pocket_y),
-         (0.984, 0.124, 0.053, pocket_y), (0.991, 0.096, 0.038, pocket_y)], bag, 24, power=0.63).parent = root
+    loft("BagPocket", [(0.766, 0.090, 0.036, pocket_y), (0.784, 0.130, 0.052, pocket_y),
+         (0.804, 0.145, 0.059, pocket_y), (0.831, 0.151, 0.063, pocket_y),
+         (0.875, 0.149, 0.060, pocket_y), (0.915, 0.147, 0.061, pocket_y),
+         (0.953, 0.146, 0.061, pocket_y), (0.979, 0.132, 0.048, pocket_y),
+         (0.991, 0.099, 0.033, pocket_y)], bag, 24, power=0.79).parent = root
     bag_surface = surface_tree([bpy.data.objects['Bag'], bpy.data.objects['BagLid']])
     pocket_surface = surface_tree([bpy.data.objects['BagPocket']])
     for sign in (-1, 1):
@@ -747,8 +851,12 @@ def build():
                         (sign * 0.115, -0.099, 1.112), (sign * 0.109, -0.086, 0.973),
                         (sign * 0.124, -0.080, 0.875), (sign * 0.171, 0.001, 0.811),
                         (sign * 0.154, 0.119, 0.788)]
-        ribbon("BagStrap" + side, curved_path(strap_points), STRAP_WIDTH, STRAP_THICKNESS, navy2).parent = root
-        seam_points = [(x - sign * STRAP_WIDTH * 0.34, y - STRAP_THICKNESS * 0.55, z) for x, y, z in strap_points[2:7]]
+        strap_curve = curved_path(strap_points)
+        strap_widths = np.interp(np.linspace(0, 8, len(strap_curve)), np.arange(9),
+                                 np.array([0.78, 0.98, 1.0, 1.0, 0.94, 0.58, 0.46, 0.46, 0.50]) * STRAP_WIDTH)
+        ribbon("BagStrap" + side, strap_curve, strap_widths, STRAP_THICKNESS, navy2).parent = root
+        seam_points = [(x - sign * STRAP_WIDTH * taper * 0.34, y - STRAP_THICKNESS * 0.55, z)
+                       for (x, y, z), taper in zip(strap_points[2:7], (1, 1, 0.94, 0.58, 0.46))]
         tube("StrapStitch" + side, curved_path(seam_points), 0.00065, stitch, 4).parent = root
         buckle_x, buckle_y, buckle_z = sign * 0.112, -0.100, 0.948
         buckle = [(buckle_x - 0.014, buckle_y, buckle_z - 0.012),
@@ -814,6 +922,8 @@ def build():
                 zone = math.exp(-((z + center) / 0.070) ** 2)
                 diagonal = math.sin(z * (143 if is_arm else 121) + 2.4 * angle)
                 crease = (0.0032 if is_arm else 0.0025) * zone * diagonal
+                crease += (0.30 if is_arm else 0.16) * float(textile_height((angle / math.tau) % 1,
+                                                -z / (ARM_LENGTH if is_arm else LEG_LENGTH), 'sleeve' if is_arm else 'pants'))
                 crease += 0.001 * math.exp(-((z + 0.105) / 0.048) ** 2) * math.sin(angle * 3 + z * 78)
                 vertex.co.x += math.cos(angle) * crease
                 vertex.co.y += math.sin(angle) * crease
@@ -826,11 +936,25 @@ def build():
             front = max(0, min(1, (y - BASE_BAG_Y - 0.035) / 0.055))
             lower = math.exp(-((z - 0.811) / 0.040) ** 2)
             corner = math.exp(-((abs(x) - 0.133) / 0.043) ** 2)
-            sag = -0.004 * math.exp(-((z - 0.931) / 0.100) ** 2 - ((x - 0.025) / 0.125) ** 2)
-            crease = 0.004 * lower * math.sin(z * 163 + x * 32) + 0.003 * corner * math.sin(z * 111 + abs(x) * 19)
+            sag = -0.007 * math.exp(-((z - 0.931) / 0.100) ** 2 - ((x - 0.025) / 0.125) ** 2)
+            crease = 0.008 * lower * math.sin(z * 163 + x * 32) + 0.005 * corner * math.sin(z * 111 + abs(x) * 19)
             vertex.co.y += front * (sag + crease)
+            vertex.co.z += front * 0.003 * math.sin(x * 18 + z * 14) * math.exp(-((z - 0.86) / 0.16) ** 2)
     bpy.context.view_layer.update()
     apply_dimensions(root)
+    textile_materials = {'MvpJacket': 'jacket', 'MvpNavy': 'sleeve', 'MvpPants': 'pants',
+                         'MvpBag': 'bag', 'MvpNavy2': 'bag', 'MvpStitch': 'bag'}
+    for obj in root.children_recursive:
+        if obj.type != 'MESH' or not obj.data.materials:
+            continue
+        kind = textile_materials.get(obj.data.materials[0].name)
+        if kind is None:
+            continue
+        ox, oy = TEXTILE_TILES[kind]
+        for uv in obj.data.uv_layers.active.data:
+            u, v = uv.uv
+            uv.uv = (ox + 0.002 + min(1, max(0, u)) * 0.246,
+                     oy + 0.002 + min(1, max(0, v)) * 0.496)
     return root
 
 
