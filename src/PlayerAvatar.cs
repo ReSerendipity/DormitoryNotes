@@ -42,6 +42,13 @@ namespace DormitoryNotes.Spike
             // 胶囊中心在 y=0.85，脚底在 -0.85：本节点原点放在脚底
             Position = new Vector3(0f, -0.85f, 0f);
 
+            if (TryLoadMvpModel())
+            {
+                Visible = false;
+                return;
+            }
+
+            _procedural = true;
             var skin = GeometryKit.Solid("AvatarSkin", new Color(0.88f, 0.76f, 0.66f));
             var jacket = GeometryKit.Solid("AvatarJacket", new Color(0.80f, 0.80f, 0.78f));
             var jacketDark = GeometryKit.Solid("AvatarJacketDark", new Color(0.11f, 0.13f, 0.20f));
@@ -103,6 +110,42 @@ namespace DormitoryNotes.Spike
             AddChild(Box("Neck", new Vector3(0.085f, 0.10f, 0.085f), new Vector3(0f, 1.305f, 0.015f), skin));
 
             Visible = false;
+        }
+
+        private bool _procedural;
+
+        /// <summary>M3-MVP：优先加载 Blender 资产 avatar_mvp.glb（找不到才退回基元替身）。</summary>
+        private bool TryLoadMvpModel()
+        {
+            const string path = "res://assets/art/avatar_mvp.glb";
+            if (!ResourceLoader.Exists(path))
+            {
+                return false;
+            }
+            var packed = ResourceLoader.Load<PackedScene>(path);
+            if (packed == null)
+            {
+                return false;
+            }
+            var model = packed.Instantiate() as Node3D;
+            if (model == null)
+            {
+                return false;
+            }
+            model.Name = "MvpModel";
+            model.RotationDegrees = new Vector3(0f, 180f, 0f); // Blender -Y 朝前 → Godot -Z 朝前
+            AddChild(model);
+            _legL = model.FindChild("LegL", true, false) as Node3D;
+            _legR = model.FindChild("LegR", true, false) as Node3D;
+            _armL = model.FindChild("ArmL", true, false) as Node3D;
+            _armR = model.FindChild("ArmR", true, false) as Node3D;
+            if (_legL == null || _legR == null || _armL == null || _armR == null)
+            {
+                model.QueueFree();
+                return false;
+            }
+            _torso = model;
+            return true;
         }
 
         private Node3D Limb(string name, Vector3 pos, float height, float radius, Material mat, float centerOffset = 0f)
@@ -174,7 +217,10 @@ namespace DormitoryNotes.Spike
             _legR.Rotation = new Vector3(-swing, 0f, 0f);
             _armL.Rotation = new Vector3(-swing * 0.8f, 0f, 0f);
             _armR.Rotation = new Vector3(swing * 0.8f, 0f, 0f);
-            _torso.Position = new Vector3(0f, Mathf.Abs(Mathf.Cos(_time)) * 0.02f * amp * 10f, 0f);
+            if (_procedural)
+            {
+                _torso.Position = new Vector3(0f, Mathf.Abs(Mathf.Cos(_time)) * 0.02f * amp * 10f, 0f);
+            }
         }
     }
 }
