@@ -37,6 +37,7 @@
 | 头发 | ≥8 片 hair card（alpha clip），bob 长度到下颌，后脑有体积，发梢带暖色 |
 | 背包 | ≥6 件：包体、顶盖、前袋、左右侧袋、双肩带；深藏蓝，布料粗糙度 0.75–0.9 |
 | 校服 | 浅灰白主体、深藏蓝袖、白滚边、深色下摆；裤子深藏蓝带白侧条 |
+| 面部 | 做低模五官：眉弓、眼窝+眼球、鼻梁/鼻头、嘴唇、耳朵；不做表情骨骼、不做脸部贴图、不追求写实 likeness |
 | 节点契约 | 保留 `AvatarRoot`、`LegL`、`LegR`、`ArmL`、`ArmR` 五个节点名；四个关节节点原点必须在髋/肩枢轴，子网格从枢轴向下垂；引擎按节点名做摆臂摆腿 |
 | 姿态 | 只需 rest pose（A-pose 或自然垂臂）；走路/跑步/蹲伏由引擎按节点旋转驱动，本阶段不要求 AnimationClip |
 | 导出 | `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（覆盖同名文件）；GLB ≤ 2 MB；根节点在原点、脚底 y=0 |
@@ -54,7 +55,7 @@
 2. 背包是倒角盒子，缺拉链、缝线、肩带厚度与底部圆弧。
 3. 手是锥体截断，没有手掌/手指；鞋是方块。
 4. 躯干是圆角盒，肩线过平，没有外套下摆的垂坠。
-5. 没有正脸（当前镜头看不到，最后再做）。
+5. 头是一个球加头发，没有五官与耳朵；允许并鼓励本轮补低模五官，但不做表情与脸部贴图。
 
 # 五、引擎契约（不许破坏）
 
@@ -71,12 +72,13 @@
 4. 背包：包体要有厚度与底部圆弧，前袋凸出 4–6cm，侧袋贴边，肩带从肩顶绕到胸前；包面加缝线与拉链细条（几何或贴图均可）。
 5. 鞋：白色厚底，鞋头略翘，鞋侧一条浅灰。
 6. 比例陷阱：腿必须从髋 0.80m 连续到脚踝 0.08m，不许悬空；手臂自然垂到髋部；脖子露出 0.08–0.10m。
+7. 面部：参考图只有背影，没有正脸可对；按“东亚中学生、圆脸、低鼻梁、单眼皮”的通用比例做低模五官，宁可朴素不要夸张。耳朵必须做，否则侧视图会像人偶。
 
 # 七、工作流（每一轮都必须走完）
 
 1. 改 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`（全参数化：身高、肩宽、包大小、发片数量都做成常量）。
 2. 用 Blender 无头模式重新生成 GLB + 贴图。
-3. 用 Blender 无头渲染 front、side、back 三张 512×768 预览，存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-<N>-front.png` 等；渲染用 Workbench 或 EEVEE，单张 ≤20 秒。
+3. 用 Blender 无头渲染 front、side、back 三张 512×768 预览，外加一张头部 3/4 特写（512×512），存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-<N>-front.png`、`round-<N>-head.png` 等；渲染用 Workbench 或 EEVEE，单张 ≤20 秒。
 4. 自己看这三张图，对照 `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png` 回答四个问题：剪影像不像？头发是不是头盔？包有没有体积？腿有没有断？
 5. 只要有一项“不像”，继续改，不要交付。
 6. 每 3 轮向主线汇报一次：改了什么、三视图、剩余差距、下一步。
@@ -118,8 +120,8 @@
 目标：在现有 blockout 上做第一轮精修，不要从零重写。
 
 1. 读第一节列出的 5 个文件、3 张参考图与 3 张当前三视图，用 5 行说明“当前最不像参考图的三处 + 你打算怎么改”。
-2. 在 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py` 上改：优先解决头发（发片贴合后脑、发梢层次、去掉钢盔感）与背包（拉链/缝线/肩带厚度/底部圆弧），其次修手与鞋。
-3. 重新导出 `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`，出 front、side、back 三张 512×768 预览，存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-1-front.png` 等。
+2. 在 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py` 上改：优先解决头发（发片贴合后脑、发梢层次、去掉钢盔感）与背包（拉链/缝线/肩带厚度/底部圆弧）；同时补基础五官与耳朵，然后修手与鞋。
+3. 重新导出 `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`，出 front、side、back 三张 512×768 预览与一张头部 3/4 特写，存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-1-front.png`、`round-1-head.png` 等。
 4. 只回答第九节的四块格式。
 
-约束：节点名、根原点、身高、朝向不变；第一轮不要求正脸与贴图精修；不要碰引擎代码与 Git。
+约束：节点名、根原点、身高、朝向不变；五官只做静态低模，不做表情骨骼与脸部贴图；不要碰引擎代码与 Git。
