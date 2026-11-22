@@ -536,6 +536,7 @@ namespace DormitoryNotes.World
             float cloudCover = 0.24f + 0.10f * sunStrength + 0.55f * warm;
             skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.86f));
             skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.62f, 0f, 0.62f));
+            skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(warm * 0.85f, 0f, 0.85f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
