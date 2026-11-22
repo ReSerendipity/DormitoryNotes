@@ -8,9 +8,12 @@
 2. `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`（当前基线，你在这份脚本上迭代，不要从零重写）
 3. `C:\Users\user\repo\DormitoryNotes\src\PlayerAvatar.cs`（引擎侧加载与动画契约，只读）
 4. `C:\Users\user\repo\DormitoryNotes\tools\blender\gate.py`（参数化建模与导出风格样例，照它的组织方式写）
-5. `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-front.png`、`mvp-side.png`、`mvp-back.png`（当前 blockout 的三视图）
+5. 当前 blockout 三视图（同样用 Read 读取）：
+   - `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-front.png`
+   - `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-side.png`
+   - `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-back.png`
 
-参考图（必须以下列图片作为 image 输入一并提供）：
+参考图（必须用 Read 工具直接读取以下绝对路径，看到画面后再动手；如果 Read 返回的不是图像内容，停下来要求以 image 形式补充，不要凭文件名猜）：
 
 - `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png`（人物近景，主参考）
 - `C:\Users\user\repo\DormitoryNotes\reports\ref-target-1600.jpg`（整体构图与光照）
@@ -114,7 +117,7 @@
 
 目标：在现有 blockout 上做第一轮精修，不要从零重写。
 
-1. 读第一节列出的 5 个文件与三张当前三视图，用 5 行说明“当前最不像参考图的三处 + 你打算怎么改”。
+1. 读第一节列出的 5 个文件、3 张参考图与 3 张当前三视图，用 5 行说明“当前最不像参考图的三处 + 你打算怎么改”。
 2. 在 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py` 上改：优先解决头发（发片贴合后脑、发梢层次、去掉钢盔感）与背包（拉链/缝线/肩带厚度/底部圆弧），其次修手与鞋。
 3. 重新导出 `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`，出 front、side、back 三张 512×768 预览，存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-1-front.png` 等。
 4. 只回答第九节的四块格式。
