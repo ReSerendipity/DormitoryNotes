@@ -98,39 +98,53 @@ void sky() {
     vec2 wind = vec2(TIME * 0.006, TIME * 0.0022);
     float base = sl_fbm(cuv * 1.20 + wind);
     float detail = sl_fbm(cuv * 3.70 - wind * 0.55 + vec2(3.7, 8.1));
-    float shape = base * 0.78 + detail * 0.22;
-    float cov = smoothstep(0.36, 0.52, shape) * cloud_cover
+    float detail2 = sl_fbm(cuv * 9.10 + wind * 1.4 + vec2(11.3, 5.7));
+    float shape = base * 0.55 + detail * 0.28 + detail2 * 0.17;
+    float cov = smoothstep(0.26, 0.44, shape) * cloud_cover
         * smoothstep(0.010, 0.14, h);
 
     // 云底：背光偏冷蓝灰；受光面：暖橙 + 银边（靠太阳方向权重）。
     float sun_prox = pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0);
-    vec3 cloud_dark = mix(horizon_away_color * 0.20, vec3(0.022, 0.028, 0.045), 0.68);
-    vec3 cloud_lit = mix(horizon_color * 0.48, sun_color * 0.70, 0.45);
-    vec3 cloud_col = mix(cloud_dark, cloud_lit, clamp(sun_prox * 0.70 + 0.08, 0.0, 1.0));
+    vec3 cloud_dark = mix(horizon_away_color * 0.06, vec3(0.006, 0.007, 0.012), 0.90);
+    vec3 cloud_lit = mix(horizon_color * 0.30, sun_color * 0.55, 0.40);
+    vec3 cloud_col = mix(cloud_dark, cloud_lit, clamp(sun_prox * 0.74 + 0.04, 0.0, 1.0));
 
     // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。
-    float rim = smoothstep(0.36, 0.44, shape) - smoothstep(0.44, 0.58, shape);
-    cloud_col += sun_color * rim * sun_prox * 1.05;
+    float rim = max(0.0, smoothstep(0.27, 0.37, shape) - smoothstep(0.39, 0.52, shape));
+    cloud_col += sun_color * rim * sun_prox * 1.20;
 
     col = mix(col, cloud_col, cov);
+    // 云体整体压暗：参考图是压城暗云，云心比云隙暗；银边在上面单独保留。
+    col *= 1.0 - 0.88 * cov * smoothstep(0.02, 0.32, h);
+    col += sun_color * rim * sun_prox * 0.50;
 
     // 黄昏压城：整片天空往石板蓝灰里压，地平线保留暖橙（参考图的冷暖对比）。
-    vec3 storm = mix(vec3(0.050, 0.065, 0.095), horizon_color * 0.42,
-        pow(max(0.0, 1.0 - h), 2.2));
-    col = mix(col, storm, storm_mix * smoothstep(0.0, 0.22, h));
+    vec3 storm = mix(vec3(0.022, 0.028, 0.048), horizon_color * 0.28,
+        pow(max(0.0, 1.0 - h), 4.0));
+    col = mix(col, storm, storm_mix * smoothstep(0.0, 0.30, h));
 
     // 流星尾迹（M4）：参考图的视觉锚点。暖色弹头 + 宽烟带，随黄昏强度出现。
     if (meteor_strength > 0.001) {
-        vec3 ma = normalize(vec3(-0.42, 0.52, -0.74));
-        vec3 mb = normalize(vec3(0.46, 0.16, -0.88));
+        // 弹头落在教学楼屋顶附近（a 端），尾迹向左上抬升；与参考图方向一致。
+        vec3 ma = normalize(vec3(0.34, 0.24, -0.91));
+        vec3 mb = normalize(vec3(-0.45, 0.42, -0.79));
         float t = 0.0;
-        float core = sl_meteor(d, ma, mb, 0.006, t);
-        float smoke = sl_meteor(d, ma, mb, 0.060, t);
+        // 核心只留一条很细的灼热线；尾迹主体是暗烟，避免整条变成白色光带。
+        float core = sl_meteor(d, ma, mb, 0.003, t);
+        float smokeN = sl_meteor(d, ma, mb, 0.100, t);
+        float smokeW = sl_meteor(d, ma, mb, 0.240, t);
+        float smoke = max(smokeN, smokeW * 0.78);
         float head = pow(1.0 - t, 6.0);
-        col += sun_color * core * meteor_strength * (0.18 + head * 1.5);
-        col = mix(col, mix(cloud_dark * 0.65, vec3(0.018, 0.020, 0.028), 0.55),
-                  smoke * meteor_strength * 0.30);
-        col += sun_color * smoke * meteor_strength * head * 0.22;
+        float hot = pow(1.0 - t, 24.0);
+        float turb = 0.22 + 0.78 * sl_noise2(vec2(t * 23.0, 3.1));
+        vec3 ember = vec3(1.0, 0.32, 0.08);
+        // 烟带内部用 fbm 打碎，避免一条均匀的灰带；越靠近弹头越暖、越密。
+        vec3 smokeCol = mix(vec3(0.020, 0.018, 0.024), vec3(0.16, 0.10, 0.07),
+            0.35 + head * 0.45);
+        col = mix(col, smokeCol, smoke * meteor_strength * (0.60 + 0.30 * turb) * 0.94);
+        col += ember * core * meteor_strength * (0.02 + head * 0.16);
+        col += ember * smoke * meteor_strength * (0.16 + head * 0.70);
+        col += ember * hot * meteor_strength * 3.2;
     }
 
     // 地平线以下：地面/海雾，避免出现纯黑。

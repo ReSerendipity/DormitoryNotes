@@ -151,6 +151,8 @@ public partial class CampusSpike : Node3D
         else if (P22GateShot.IsRequested())
         {
             // P22 校门样板取证：门外四时段/机位（--p22-shot + --p22-tag= 门控，dev-only）
+            // 参考图需要真实 HUD/NPC/昼夜，先把运行栈装齐，再进取证脚本。
+            MountRuntimeSystems();
             AddChild(new P22GateShot());
         }
         else if (P10LightingShot.IsRequested())
@@ -406,22 +408,83 @@ public partial class CampusSpike : Node3D
             GeometryKit.Textured("ParkingAsphalt", SurfaceTextures.Asphalt,
                 new Vector3(10f / 3f, 7f / 3f, 1f)));
 
-        // 南门（门柱×2 + 横梁）——D16：源仓 Concrete030 用于步道/支路 Box（4m×4m）；
-        // spike 无独立步道 Box，按同属水泥构件的南门柱/横梁就近挂接，平铺口径保持 4m。
+        // 南门（门柱×2 + 横梁）——参考图的校门不是横梁门，而是右侧一整块
+        // 石质竖碑「第一中学」+ 左侧铁栅。横梁只保留节点名与碰撞（AUD-431），
+        // 不建可见网格；右门柱视觉由竖碑取代，左柱保留但改石质。
         StandardMaterial3D gateConcrete = GeometryKit.TexturedAsset("GateConcrete",
             Cc0SurfaceTextures.Concrete030, new Vector3(2.7f, 0.8f, 0.2f),
             new Color(0.96f, 0.97f, 1f));
+
+        StandardMaterial3D granite = GeometryKit.Solid("SouthGateGranite",
+            new Color(0.58f, 0.60f, 0.63f));
+        granite.Roughness = 0.94f;
+        granite.EmissionEnabled = true;
+        granite.Emission = new Color(0.035f, 0.040f, 0.055f);
+        granite.EmissionEnergyMultiplier = 0.14f;
+
+        StandardMaterial3D postStone = GeometryKit.Solid("SouthGatePostStone",
+            new Color(0.54f, 0.56f, 0.59f));
+        postStone.Roughness = 0.95f;
+
         Pillar(campus, "SouthGate_PostL", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(-5, 1.6f, 0),
-            gateConcrete);
-        Pillar(campus, "SouthGate_PostR", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(5, 1.6f, 0),
-            gateConcrete);
-        Slab(campus, "SouthGate_Beam", new Vector3(10.8f, 0.6f, 0.8f), new Vector3(0, 3.5f, 0),
-            gateConcrete);
+            postStone);
+        campus.AddChild(GeometryKit.Box("SouthGate_PostL_Cap", new Vector3(1.0f, 0.16f, 1.0f),
+            new Vector3(-5, 3.28f, 0), gateConcrete));
+        campus.AddChild(GeometryKit.Box("SouthGate_PostL_Base", new Vector3(1.0f, 0.24f, 1.0f),
+            new Vector3(-5, 0.12f, 0), gateConcrete));
+        // 右柱在竖碑内部，视觉隐藏但保留同名节点/碰撞供审计与门体阻挡。
+        campus.AddChild(new Node3D
+        {
+            Name = "SouthGate_PostR",
+            Position = new Vector3(5, 1.6f, 0),
+        });
+        campus.AddChild(GeometryKit.StaticBox("SouthGate_PostR_Collider",
+            new Vector3(0.8f, 3.2f, 0.8f), new Vector3(5, 1.6f, 0)));
+
+        campus.AddChild(new Node3D { Name = "SouthGate_Beam", Position = new Vector3(0, 3.5f, 0) });
+        campus.AddChild(GeometryKit.StaticBox("SouthGate_Beam_Collider",
+            new Vector3(10.8f, 0.6f, 0.8f), new Vector3(0, 3.5f, 0)));
+
+        Pillar(campus, "SouthGate_NamePylon", new Vector3(1.4f, 4.6f, 1.4f),
+            new Vector3(5.9f, 2.3f, 0), granite);
+        campus.AddChild(GeometryKit.Box("SouthGate_NameCap", new Vector3(1.85f, 0.22f, 1.85f),
+            new Vector3(5.9f, 4.70f, 0), granite));
+        campus.AddChild(GeometryKit.Box("SouthGate_NameBase", new Vector3(1.72f, 0.38f, 1.72f),
+            new Vector3(5.9f, 0.19f, 0), granite));
+
+        var pylonSign = new Label3D
+        {
+            Name = "SouthGate_VerticalName",
+            Text = "第\n一\n中\n学",
+            Position = new Vector3(5.9f, 2.38f, 0.72f),
+            FontSize = 96,
+            PixelSize = 0.0064f,
+            Modulate = new Color(0.19f, 0.18f, 0.17f),
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+        };
+        campus.AddChild(pylonSign);
+
+        // 左侧铁栅（视觉件，不给碰撞；开口留在中央，玩家从 x≈0 通过）。
+        var iron = GeometryKit.Solid("SouthGateIron", new Color(0.11f, 0.12f, 0.13f));
+        iron.Metallic = 0.72f;
+        iron.Roughness = 0.52f;
+        var ironGate = new Node3D { Name = "SouthGate_IronPanel", Position = new Vector3(-3.8f, 0, 0.15f) };
+        campus.AddChild(ironGate);
+        for (int i = 0; i < 11; i++)
+        {
+            float x = -1.2f + i * 0.24f;
+            ironGate.AddChild(GeometryKit.Box($"IronBar_{i}", new Vector3(0.045f, 1.95f, 0.045f),
+                new Vector3(x, 0.98f, 0), iron));
+        }
+        ironGate.AddChild(GeometryKit.Box("IronRailTop", new Vector3(2.55f, 0.055f, 0.06f),
+            new Vector3(0, 1.88f, 0), iron));
+        ironGate.AddChild(GeometryKit.Box("IronRailMid", new Vector3(2.55f, 0.055f, 0.06f),
+            new Vector3(0, 0.36f, 0), iron));
 
         // 教学楼（西）+ 食堂（东）+ 宿舍楼（东北）
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
-        BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 9, 12), new Vector3(-14, 0, -60),
+        BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 16.2f, 12), new Vector3(-14, 0, -60),
             GeometryKit.BuildingWall("BuildingTeaching", new Color("c8b092"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.BuildingWall("BuildingCanteen", new Color("b6b1a5"), 1.2f));
@@ -532,6 +595,7 @@ public partial class CampusSpike : Node3D
         BuildPlazaTerrazzo(campus);
         BuildGatehouse(campus);
         BuildTeachingPath(campus);
+        BuildWetForecourt(campus);
         BuildPlayground(campus);
         BuildParkingLot(campus);
         BuildLibrary(campus);
@@ -1931,8 +1995,8 @@ public partial class CampusSpike : Node3D
         var details = new Node3D { Name = "FacadeDetails" };
         campus.AddChild(details);
 
-        // 教学楼（24×9×12，门洞 1.2×2.4，正面 z=-54）——源仓 roofTank:true、roofAntenna:index==1
-        BuildFacadeTrim(details, "Teach", new Vector3(-14, 0, -60), new Vector3(24, 9, 12),
+        // 教学楼（24×16.2×12，五层，门洞 1.2×2.4，正面 z=-54）——源仓 roofTank:true、roofAntenna:index==1
+        BuildFacadeTrim(details, "Teach", new Vector3(-14, 0, -60), new Vector3(24, 16.2f, 12),
             0.6f, true, false, true, "教学楼", 3.6f);
         // 食堂（14×5×10，无门洞，正面 z=-40）
         BuildFacadeTrim(details, "Canteen", new Vector3(18, 0, -45), new Vector3(14, 5, 10),
@@ -3212,6 +3276,23 @@ public partial class CampusSpike : Node3D
         BuiltCount++;
     }
 
+    /// <summary>
+    /// M5 湿前庭（参考图的“雨后排球场/前庭”）：校门内侧到教学楼南墙铺一整块
+    /// 深色湿沥青，低粗糙度 + 微金属度让天空/夕阳在面上形成整片高光，而不是
+    /// 画一条假反光条。视觉面顶 +2cm，真正站立面仍是 Ground 碰撞。
+    /// </summary>
+    private void BuildWetForecourt(Node3D campus)
+    {
+        var wet = GeometryKit.Textured("WetForecourtStone", SurfaceTextures.Cement,
+            new Vector3(13f, 22f, 1f), new Color(0.86f, 0.87f, 0.89f, 1f));
+        wet.Roughness = 0.16f;
+        wet.Metallic = 0.26f;
+        wet.MetallicSpecular = 0.85f;
+        campus.AddChild(GeometryKit.Box("Vis_WetForecourt", new Vector3(34f, 0.06f, 70f),
+            new Vector3(0f, 0.02f, -17f), wet));
+        BuiltCount++;
+    }
+
     // ──────────────────────────────────────────────
     // 操场 / 停车场（P7 批 2 段 1/2，2026-11-17：源仓 CampusBuilder.BuildPlayground:166-255 /
     // BuildParkingLot:256-306 逐值直译）。spike 世界外环（x±60 / z-135..35）内直接落位：
@@ -4219,18 +4300,21 @@ public partial class CampusSpike : Node3D
                 new Vector3(w + 0.20f, 0.06f, 0.16f));
         }
 
-        // 教学楼（24×9×12）：南面 4 开间 × 2 层（避开 x=-14 门洞）+ 东西山墙各 3 × 2。
-        foreach (float x in new[] { -22f, -19f, -9f, -6f })
+        // 教学楼（24×16.2×12）：五层，南面 6 开间 × 5 层（避开 x=-14 门洞）+ 东西山墙各 4 × 5。
+        // 参考图的窗阵是“密格”，不是每层四扇孤窗：每层 6 扇、窗宽 1.9m，间距 2.6m。
+        float[] teachFloors = { 2.4f, 5.5f, 8.6f, 11.7f, 14.8f };
+        foreach (float x in new[] { -24.6f, -22f, -19.4f, -8.6f, -6f, -3.4f })
         {
-            Window(new Vector3(x, 2.4f, -54.01f), 0f, 1.6f, 1.5f);
-            Window(new Vector3(x, 5.5f, -54.01f), 0f, 1.6f, 1.5f);
+            foreach (float y in teachFloors)
+                Window(new Vector3(x, y, -54.01f), 0f, 1.9f, 1.6f);
         }
-        foreach (float z in new[] { -63f, -60f, -57f })
+        foreach (float z in new[] { -65f, -62f, -59f, -56f })
         {
-            Window(new Vector3(-1.99f, 2.4f, z), 90f, 1.6f, 1.5f);
-            Window(new Vector3(-1.99f, 5.5f, z), 90f, 1.6f, 1.5f);
-            Window(new Vector3(-26.01f, 2.4f, z), -90f, 1.6f, 1.5f);
-            Window(new Vector3(-26.01f, 5.5f, z), -90f, 1.6f, 1.5f);
+            foreach (float y in teachFloors)
+            {
+                Window(new Vector3(-1.99f, y, z), 90f, 1.9f, 1.6f);
+                Window(new Vector3(-26.01f, y, z), -90f, 1.9f, 1.6f);
+            }
         }
 
         // 食堂（14×5×10）：南面 3 开间 × 1 层 + 东西山墙各 2。
@@ -4260,6 +4344,23 @@ public partial class CampusSpike : Node3D
         AddWindowBatch(group, "Vis_WinGlassBatch", glassParts, glass);
         AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
         AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill);
+
+        // 黄昏亮窗：教学楼正面 16 樘，密度对齐参考图的“晚自习前亮起一片窗”。
+        // 独立批次名不进 WGlow 计数；可见性由 DayNightLighting 按 warm 时段开合。
+        var duskLitParts = new List<(Vector3 Pos, Basis Basis)>();
+        foreach (var (x, y) in new[]
+        {
+            (-24.6f, 2.4f), (-22f, 5.5f), (-19.4f, 8.6f), (-8.6f, 11.7f),
+            (-6f, 14.8f), (-3.4f, 2.4f), (-24.6f, 11.7f), (-22f, 14.8f),
+            (-19.4f, 5.5f), (-8.6f, 2.4f), (-6f, 5.5f), (-3.4f, 8.6f),
+            (-24.6f, 8.6f), (-22f, 2.4f), (-19.4f, 14.8f), (-8.6f, 8.6f),
+        })
+        {
+            AddPart(duskLitParts, new Vector3(x, y, -53.96f), 0f,
+                new Vector3(0, 0, 0.015f), new Vector3(1.24f, 1.16f, 0.02f));
+        }
+        AddWindowBatch(group, "DuskLitWindows", duskLitParts,
+            GeometryKit.Glow("DuskWindowGlow", new Color("ffc07a"), 1.15f));
     }
 
     private static void AddWindowBatch(Node3D parent, string name,
@@ -4423,24 +4524,24 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D hand = GeometryKit.Solid("Vis_ClockHand",
             new Color(0.12f, 0.115f, 0.105f));
 
-        // 两道楼层线脚（3.72 / 6.82m），通长 23.6m
-        foreach (float y in new[] { 3.72f, 6.82f })
+        // 四道楼层线脚（3.72 / 6.82 / 9.92 / 13.02m），通长 23.6m（五层）
+        foreach (float y in new[] { 3.72f, 6.82f, 9.92f, 13.02f })
         {
             group.AddChild(GeometryKit.Box("Vis_TeachBand", new Vector3(23.6f, 0.16f, 0.14f),
                 new Vector3(-14f, y, -53.92f), band));
         }
 
-        // 四道竖向壁柱（避开窗洞与门洞）
+        // 四道竖向壁柱（避开窗洞与门洞，五层通高）
         foreach (float x in new[] { -23.6f, -18.2f, -9.8f, -4.4f })
         {
-            group.AddChild(GeometryKit.Box("Vis_TeachPilaster", new Vector3(0.42f, 8.7f, 0.22f),
-                new Vector3(x, 4.4f, -53.88f), pilaster));
+            group.AddChild(GeometryKit.Box("Vis_TeachPilaster", new Vector3(0.42f, 15.7f, 0.22f),
+                new Vector3(x, 8.0f, -53.88f), pilaster));
         }
 
-        // 南立面空调外机 8 台（窗下两层各 4 台）
+        // 南立面空调外机 16 台（窗下四层各 4 台）
         foreach (float x in new[] { -22f, -19f, -9f, -6f })
         {
-            foreach (float y in new[] { 2.02f, 5.12f })
+            foreach (float y in new[] { 2.02f, 5.12f, 8.22f, 11.32f })
             {
                 group.AddChild(GeometryKit.Box("Vis_TeachAC", new Vector3(0.85f, 0.60f, 0.34f),
                     new Vector3(x, y, -53.66f), acBody));
@@ -4462,25 +4563,25 @@ public partial class CampusSpike : Node3D
                 new Vector3(x, 2.45f, -53.60f), acBracket));
         }
 
-        // 屋顶钟楼 + 表盘（楼顶 9.0、屋面板顶 9.6）
+        // 屋顶钟楼 + 表盘（五层楼顶 16.2、屋面板顶 16.8）
         group.AddChild(GeometryKit.Box("Vis_TeachClockTower", new Vector3(3.4f, 2.5f, 0.9f),
-            new Vector3(-14f, 10.85f, -54.0f), concrete));
+            new Vector3(-14f, 18.05f, -54.0f), concrete));
         // 深色底盘让白表盘在灰色钟楼上读得出来（钟楼正面朝校内 +Z）
         var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.24f,
-            new Vector3(-14f, 10.85f, -53.49f), hand);
+            new Vector3(-14f, 18.05f, -53.49f), hand);
         back.RotationDegrees = new Vector3(90f, 0f, 0f);
         group.AddChild(back);
         var face = GeometryKit.Cylinder("Vis_TeachClockFace", 0.06f, 1.90f,
-            new Vector3(-14f, 10.85f, -53.43f), dial);
+            new Vector3(-14f, 18.05f, -53.43f), dial);
         face.RotationDegrees = new Vector3(90f, 0f, 0f);
         group.AddChild(face);
         // 时针/分针（10:10 姿态）
         var hour = GeometryKit.Box("Vis_ClockHour", new Vector3(0.09f, 0.62f, 0.03f),
-            new Vector3(-14f, 11.02f, -53.38f), hand);
+            new Vector3(-14f, 18.22f, -53.38f), hand);
         hour.RotationDegrees = new Vector3(0f, 0f, -28f);
         group.AddChild(hour);
         var minute = GeometryKit.Box("Vis_ClockMinute", new Vector3(0.07f, 0.86f, 0.03f),
-            new Vector3(-13.92f, 10.90f, -53.38f), hand);
+            new Vector3(-13.92f, 18.10f, -53.38f), hand);
         minute.RotationDegrees = new Vector3(0f, 0f, 62f);
         group.AddChild(minute);
     }

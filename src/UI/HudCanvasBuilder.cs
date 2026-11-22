@@ -16,31 +16,50 @@ namespace DormitoryNotes.UI
         {
             var hud = new HUDManager { Name = "HUDCanvas", Layer = 1 };
 
-            // ── 左上时间块（TopLeft 465×90，顶缘内 15px）──
+            // ── 左上：参考图罗盘 + 时间 + 任务（TopLeft 380×300，顶缘内 18px）──
             var topLeft = new Control { Name = "TopLeft" };
-            HudTheme.PlaceTopLeft(topLeft, 15f, 15f, 465f, 90f);
+            HudTheme.PlaceTopLeft(topLeft, 18f, 18f, 380f, 300f);
             topLeft.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topLeft);
 
-            // P9-D1：时间块暗玻璃底衬（只做可读性，不动任何既有 Label 的坐标/尺寸）
-            // P10 组4：底衬 α 0.52→0.36，弱化不隐藏，文字仍可读
-            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(282f, 100f), 10, 0.36f);
-            timeBack.Position = new Vector2(-14f, -10f);
+            // TimeBack 保留原名与“暗玻璃 Panel + 可访问性高对比”口径，改成圆形罗盘底。
+            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(142f, 142f), 71, 0.34f);
+            timeBack.Position = Vector2.Zero;
             topLeft.AddChild(timeBack);
 
+            var compass = new HudCompass { Name = "Compass" };
+            compass.Position = Vector2.Zero;
+            compass.Size = new Vector2(142f, 142f);
+            topLeft.AddChild(compass);
+
+            foreach ((string text, Vector2 pos) in new[]
+                     {
+                         ("N", new Vector2(61f, 3f)),
+                         ("E", new Vector2(122f, 60f)),
+                         ("S", new Vector2(61f, 121f)),
+                         ("W", new Vector2(3f, 60f)),
+                     })
+            {
+                Label cardinal = HudTheme.MakeLabel("Compass" + text, 13, HorizontalAlignment.Center);
+                cardinal.Position = pos;
+                cardinal.Size = new Vector2(18f, 18f);
+                cardinal.AddThemeColorOverride("font_color", new Color(0.90f, 0.92f, 0.93f, 0.82f));
+                topLeft.AddChild(cardinal);
+            }
+
             Label time = HudTheme.MakeLabel("TimeDisplay", 30, HorizontalAlignment.Left);
-            time.Position = new Vector2(0f, 0f);
-            time.Size = new Vector2(220f, 38f);
+            time.Position = new Vector2(158f, -2f);
+            time.Size = new Vector2(196f, 38f);
             topLeft.AddChild(time);
 
-            Label day = HudTheme.MakeLabel("DayDisplay", 17, HorizontalAlignment.Left);
-            day.Position = new Vector2(0f, 38f);
-            day.Size = new Vector2(240f, 24f);
+            Label day = HudTheme.MakeLabel("DayDisplay", 16, HorizontalAlignment.Left);
+            day.Position = new Vector2(158f, 40f);
+            day.Size = new Vector2(200f, 22f);
             topLeft.AddChild(day);
 
-            RichTextLabel period = HudTheme.MakeRichLabel("PeriodDisplay", 17, HorizontalAlignment.Left);
-            period.Position = new Vector2(0f, 64f);
-            period.Size = new Vector2(240f, 24f);
+            RichTextLabel period = HudTheme.MakeRichLabel("PeriodDisplay", 15, HorizontalAlignment.Left);
+            period.Position = new Vector2(158f, 63f);
+            period.Size = new Vector2(200f, 22f);
             topLeft.AddChild(period);
 
             var timeDisplay = new TimeDisplay { Name = "TimeDisplayNode" };
@@ -48,39 +67,30 @@ namespace DormitoryNotes.UI
             timeDisplay.Bind(time, day, period);
             hud.TimeDisplay = timeDisplay;
 
-            // ── 右上状态三行（TopRight 210×88）──
-            var topRight = new Control { Name = "TopRight" };
-            HudTheme.PlaceTopRight(topRight, 15f, 15f, 210f, 88f);
-            topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
-            hud.AddChild(topRight);
+            // ── 左上紧凑状态：保留既有三行 Label / 数值绑定，只在罗盘右侧缩小呈现 ──
+            Label sanity = HudTheme.MakeLabel("SanityText", 13, HorizontalAlignment.Left);
+            sanity.Position = new Vector2(158f, 94f);
+            sanity.Size = new Vector2(210f, 18f);
+            topLeft.AddChild(sanity);
 
-            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(238f, 96f), 10, 0.36f);
-            statusBack.Position = new Vector2(-12f, -10f);
-            topRight.AddChild(statusBack);
+            Label staminaTop = HudTheme.MakeLabel("StaminaTextTop", 13, HorizontalAlignment.Left);
+            staminaTop.Position = new Vector2(158f, 112f);
+            staminaTop.Size = new Vector2(210f, 18f);
+            topLeft.AddChild(staminaTop);
 
-            Label sanity = HudTheme.MakeLabel("SanityText", 17, HorizontalAlignment.Right);
-            sanity.Position = new Vector2(0f, 0f);
-            sanity.Size = new Vector2(210f, 26f);
-            topRight.AddChild(sanity);
-
-            Label staminaTop = HudTheme.MakeLabel("StaminaTextTop", 17, HorizontalAlignment.Right);
-            staminaTop.Position = new Vector2(0f, 30f);
-            staminaTop.Size = new Vector2(210f, 26f);
-            topRight.AddChild(staminaTop);
-
-            Label battery = HudTheme.MakeLabel("BatteryText", 17, HorizontalAlignment.Right);
-            battery.Position = new Vector2(0f, 60f);
-            battery.Size = new Vector2(210f, 26f);
-            topRight.AddChild(battery);
+            Label battery = HudTheme.MakeLabel("BatteryText", 13, HorizontalAlignment.Left);
+            battery.Position = new Vector2(158f, 130f);
+            battery.Size = new Vector2(210f, 18f);
+            topLeft.AddChild(battery);
 
             // 源仓占位初始文本（建造段 AddText 的字面量）
             sanity.Text = "理智: 100%";
             staminaTop.Text = "体力: 100%";
             battery.Text = "手电 100%";
 
-            // ── 底部体力条（220×8，底缘上 20px；底 50% 黑 + Fill 蓝）──
-            var barBack = HudTheme.MakeColorRect("StaminaBar", new Color(0f, 0f, 0f, 0.5f));
-            HudTheme.PlaceBottomCenter(barBack, 20f, 220f, 8f);
+            // ── 底部左侧体力条（保持 220×8 的可断言 Fill 宽度，锚点改左下）──
+            var barBack = HudTheme.MakeColorRect("StaminaBar", new Color(0f, 0f, 0f, 0.55f));
+            HudTheme.PlaceBottomLeft(barBack, 58f, 38f, 220f, 8f);
             hud.AddChild(barBack);
 
             var fill = HudTheme.MakeColorRect("Fill", new Color(0.29f, 0.62f, 1f));
@@ -90,11 +100,21 @@ namespace DormitoryNotes.UI
 
             // P9-D1：体力条 1px 圆角外框（透明底，只画边；Fill 仍是可断言的 ColorRect）
             Panel barFrame = HudTheme.MakeGlassPanel("StaminaFrame", new Vector2(224f, 12f), 6, 0f);
-            HudTheme.PlaceBottomCenter(barFrame, 18f, 224f, 12f);
+            HudTheme.PlaceBottomLeft(barFrame, 56f, 36f, 224f, 12f);
             hud.AddChild(barFrame);
 
-            Label staminaValue = HudTheme.MakeLabel("StaminaValue", 15, HorizontalAlignment.Center);
-            HudTheme.PlaceBottomCenter(staminaValue, 32f, 220f, 22f);
+            var staminaGlyph = new HudGlyph
+            {
+                Name = "StaminaIcon",
+                Kind = HudGlyphKind.Stamina,
+                Position = new Vector2(20f, -80f),
+                Size = new Vector2(28f, 28f),
+            };
+            barBack.AddChild(staminaGlyph); // 跟随体力条左下锚，不单独占屏
+            staminaGlyph.Position = new Vector2(-36f, -10f);
+
+            Label staminaValue = HudTheme.MakeLabel("StaminaValue", 15, HorizontalAlignment.Left);
+            HudTheme.PlaceBottomLeft(staminaValue, 58f, 54f, 220f, 22f);
             staminaValue.Text = "100%";
             hud.AddChild(staminaValue);
 
@@ -103,13 +123,90 @@ namespace DormitoryNotes.UI
             statsBar.Bind(fill, staminaValue, sanity, staminaTop, battery, 220f);
             hud.StatsBar = statsBar;
 
-            // ── 任务弹窗（QuestPanel 380×78，左上、顶缘下 130px；底黑 62%）──
+            // ── 右上：参考图四图标（背包/任务/地图/设置），下方保留紧凑数值 ──
+            var topRight = new Control { Name = "TopRight" };
+            HudTheme.PlaceTopRight(topRight, 18f, 18f, 300f, 120f);
+            topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hud.AddChild(topRight);
+
+            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(300f, 118f), 12, 0.28f);
+            statusBack.Position = Vector2.Zero;
+            topRight.AddChild(statusBack);
+
+            var iconKinds = new[]
+            {
+                (HudGlyphKind.Backpack, "背包"),
+                (HudGlyphKind.Quest, "任务"),
+                (HudGlyphKind.Map, "地图"),
+                (HudGlyphKind.Settings, "设置"),
+            };
+            for (int i = 0; i < iconKinds.Length; i++)
+            {
+                float x = 4f + i * 74f;
+                var glyph = new HudGlyph
+                {
+                    Name = "Icon" + (i + 1),
+                    Kind = iconKinds[i].Item1,
+                    Position = new Vector2(x, 6f),
+                    Size = new Vector2(38f, 38f),
+                };
+                topRight.AddChild(glyph);
+
+                Label iconLabel = HudTheme.MakeLabel("IconLabel" + (i + 1), 13, HorizontalAlignment.Center);
+                iconLabel.Position = new Vector2(x, 45f);
+                iconLabel.Size = new Vector2(38f, 20f);
+                iconLabel.Text = iconKinds[i].Item2;
+                topRight.AddChild(iconLabel);
+            }
+
+            // 三行数值缩成图标下的一行，保留原节点路径与事件绑定。
+            sanity.Reparent(topRight);
+            sanity.Position = new Vector2(6f, 86f);
+            sanity.Size = new Vector2(92f, 20f);
+            sanity.HorizontalAlignment = HorizontalAlignment.Center;
+            sanity.AddThemeFontSizeOverride("font_size", 12);
+
+            staminaTop.Reparent(topRight);
+            staminaTop.Position = new Vector2(102f, 86f);
+            staminaTop.Size = new Vector2(92f, 20f);
+            staminaTop.HorizontalAlignment = HorizontalAlignment.Center;
+            staminaTop.AddThemeFontSizeOverride("font_size", 12);
+
+            battery.Reparent(topRight);
+            battery.Position = new Vector2(198f, 86f);
+            battery.Size = new Vector2(96f, 20f);
+            battery.HorizontalAlignment = HorizontalAlignment.Center;
+            battery.AddThemeFontSizeOverride("font_size", 12);
+
+            // ── 右下：跑/蹲圆形控制位（参考图右下两枚圆形动作键）──
+            foreach ((HudGlyphKind kind, string label, float bottom) in new[]
+                     {
+                         (HudGlyphKind.Run, "SprintOrb", 102f),
+                         (HudGlyphKind.Crouch, "CrouchOrb", 28f),
+                     })
+            {
+                Panel orb = HudTheme.MakeGlassPanel(label, new Vector2(64f, 64f), 32, 0.30f);
+                HudTheme.PlaceBottomRight(orb, 28f, bottom, 64f, 64f);
+                hud.AddChild(orb);
+
+                var glyph = new HudGlyph
+                {
+                    Name = label + "Icon",
+                    Kind = kind,
+                    Position = new Vector2(11f, 11f),
+                    Size = new Vector2(42f, 42f),
+                };
+                orb.AddChild(glyph);
+            }
+
+
+            // ── 任务卡（QuestPanel 380×78，左上、罗盘下方 170px；底黑 92%）──
             // 源仓 QuestPanel 脚本挂在带 Image 背景 + CanvasGroup 的面板根对象上，淡入淡出即整块
             // 面板（含底框与文字）。此处同构：QuestPanel 就是根，背景/标题/描述都是它的子节点；
             // 早期版本另建无子节点的 QuestPanelNode 只调它自己的 modulate，背景与文字是兄弟节点，
             // 淡出实际不生效——面板既清不掉、开局也会留一块空的黑色底框（试玩缺陷 2/3）。
             var questRoot = new QuestPanel { Name = "QuestPanel" };
-            HudTheme.PlaceTopLeft(questRoot, 15f, 130f, 380f, 78f);
+            HudTheme.PlaceTopLeft(questRoot, 18f, 168f, 380f, 78f);
             questRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             questRoot.Size = new Vector2(380f, 78f);
             hud.AddChild(questRoot);
@@ -120,6 +217,7 @@ namespace DormitoryNotes.UI
             var questBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.92f));
             questBack.Position = Vector2.Zero;
             questBack.Size = new Vector2(380f, 78f);
+            questBack.Visible = false;
             questRoot.AddChild(questBack);
 
             // P9-D1：左侧暖橙强调条（与路灯/黄昏同一色系），黑底不再是一块无源矩形。
@@ -127,16 +225,19 @@ namespace DormitoryNotes.UI
                 new Color(HudTheme.Accent.R, HudTheme.Accent.G, HudTheme.Accent.B, 0.9f));
             questAccent.Position = new Vector2(0f, 8f);
             questAccent.Size = new Vector2(4f, 62f);
+            questAccent.Visible = false;
             questRoot.AddChild(questAccent);
 
-            Label questTitle = HudTheme.MakeLabel("QuestTitle", 18, HorizontalAlignment.Left);
-            questTitle.Position = new Vector2(16f, 7f);
-            questTitle.Size = new Vector2(352f, 26f);
+            Label questTitle = HudTheme.MakeLabel("QuestTitle", 19, HorizontalAlignment.Left);
+            questTitle.Position = new Vector2(2f, 4f);
+            questTitle.Size = new Vector2(366f, 28f);
+            questTitle.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.34f, 1f));
             questRoot.AddChild(questTitle);
 
-            Label questDesc = HudTheme.MakeLabel("QuestDesc", 15, HorizontalAlignment.Left);
-            questDesc.Position = new Vector2(16f, 35f);
-            questDesc.Size = new Vector2(352f, 38f);
+            Label questDesc = HudTheme.MakeLabel("QuestDesc", 14, HorizontalAlignment.Left);
+            questDesc.Position = new Vector2(4f, 35f);
+            questDesc.Size = new Vector2(360f, 38f);
+            questDesc.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.88f, 1f));
             questRoot.AddChild(questDesc);
 
             questRoot.Bind(questTitle, questDesc);
@@ -214,15 +315,15 @@ namespace DormitoryNotes.UI
             // 源仓 CanvasGroup 在根物体上：淡入淡出必须作用于宿主根（背景+文本都在其下）
             notice.Bind(noticeText, noticeRoot);
 
-            // ── 距离指示（右缘内 15px、垂直中部上移 70px，250×30，18pt 右对齐）──
+            // ── 距离指示（任务卡下缘、左对齐小字，随任务显隐）──
             var distRoot = new Control { Name = "DistanceIndicator" };
-            HudTheme.PlaceRightEdge(distRoot, 15f, 70f, 250f, 30f);
+            HudTheme.PlaceTopLeft(distRoot, 20f, 254f, 300f, 24f);
             distRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(distRoot);
 
-            Label distText = HudTheme.MakeLabel("DistanceText", 18, HorizontalAlignment.Right);
+            Label distText = HudTheme.MakeLabel("DistanceText", 14, HorizontalAlignment.Left);
             distText.Position = Vector2.Zero;
-            distText.Size = new Vector2(250f, 30f);
+            distText.Size = new Vector2(300f, 24f);
             // 占位文案（源仓同款：出生点在门外约 81m，走近后由事件接管）
             distText.Text = "教学楼入口 81m";
             distRoot.AddChild(distText);
@@ -231,10 +332,10 @@ namespace DormitoryNotes.UI
             distRoot.AddChild(indicator);
             indicator.Bind(distText, distRoot);
 
-            // P11-2 按需显示：空闲 8s 把左上时间块与右上状态块淡出，状态/时段一变就淡回。
-            // 只改 modulate，不动任何既有 Label 的坐标/尺寸/文本，审计断言不受影响。
+            // P11-2 按需显示：空闲 8s 只淡出时刻/状态文字，罗盘、图标栏、任务卡常驻
+            //（参考图 HUD 是持续在屏；罗盘与四图标不能随空闲消失）。
             HudAutoFade.Attach(hud, 8f,
-                new CanvasItem[] { topLeft, topRight },
+                new CanvasItem[] { time, day, period, sanity, staminaTop, battery },
                 new CanvasItem[] { sanity, staminaTop, battery, period });
 
             return hud;
