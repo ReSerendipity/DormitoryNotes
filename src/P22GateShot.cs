@@ -1,6 +1,8 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.Quest;
 
 namespace DormitoryNotes.Spike
 {
@@ -41,22 +43,45 @@ namespace DormitoryNotes.Spike
 
         private async Task Run()
         {
-            var game = new GameManager { Name = "P22ShotGameManager" };
-            var clock = new TimeManager { Name = "P22ShotClock" };
-            AddChild(game);
-            AddChild(clock);
-            game.StartNewGame();
+            // 等父场景 _Ready 把运行栈（GameManager/Time/HUD/NPC）装完；子节点 _Ready 先于父。
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-            var lighting = new World.DayNightLighting { Name = "P22ShotLighting" };
-            var environment = new World.EnvironmentManager { Name = "P22ShotEnvironment" };
-            AddChild(lighting);
-            AddChild(environment);
+            GameManager? game = GetNodeOrNull<GameManager>("../GameManager");
+            TimeManager? clock = GetNodeOrNull<TimeManager>("../TimeManager");
+            if (game == null)
+            {
+                game = new GameManager { Name = "P22ShotGameManager" };
+                AddChild(game);
+            }
+            if (clock == null)
+            {
+                clock = new TimeManager { Name = "P22ShotClock" };
+                AddChild(clock);
+            }
+            game.StartNewGame();
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = true;
+
+            if (GetNodeOrNull<World.DayNightLighting>("../DayNightLighting") == null)
+                AddChild(new World.DayNightLighting { Name = "P22ShotLighting" });
+            if (GetNodeOrNull<World.EnvironmentManager>("../EnvironmentManager") == null)
+                AddChild(new World.EnvironmentManager { Name = "P22ShotEnvironment" });
+
+            // 参考图 HUD 需要一条在屏任务；P22 从 12:30 新局开始没有时段任务，
+            // 用调试入口强制一条“追校”目标（只影响取证局，正式局仍走 QuestManager 时段表）。
+            if (GetNodeOrNull<QuestManager>("../QuestManager") is QuestManager quest
+                && GetTree().Root.FindChild("TeachingBuilding", true, false) is Node3D teach)
+            {
+                quest.ForceQuest("追校", "同正教学楼", "教学楼入口", teach, 8f);
+            }
+
+            SpawnCrowdBacks();
 
             FirstPersonController player = GetNode<FirstPersonController>("../Player");
             Camera3D camera = player.GetNode<Camera3D>("Camera3D");
 
             // M2b 取证：从校门内向北看主教学楼主楼（参考图同轴）
-            await Shoot(clock, player, camera, 720, new Vector3(0f, 1.65f, 42f), 0f, 0.05f, "campus-approach");
+            await Shoot(clock, player, camera, 720, new Vector3(-2f, 1.65f, 12f), 0f, 0.05f, "campus-approach");
 
             await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -30f), 0f, 0.09f, "mainblock-view");
 
@@ -65,12 +90,12 @@ namespace DormitoryNotes.Spike
             if (avatar != null)
             {
                 avatar.EnableThirdPerson(true);
-                await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 45f), 0f, -0.10f, "over-shoulder");
+                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 12f), 0f, 0.00f, "over-shoulder");
                 avatar.EnableThirdPerson(false);
             }
 
             // M2 取证：教学楼南立面（站位在楼前步道，朝北看；放在最前，保证正午光）
-            await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -38f), 0f, 0.06f, "teach-facade");
+            await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -25f), 0f, 0.06f, "teach-facade");
 
             await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
             await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
@@ -79,11 +104,11 @@ namespace DormitoryNotes.Spike
             if (avatarDusk != null)
             {
                 avatarDusk.EnableThirdPerson(true);
-                await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 45f), 0f, -0.10f, "over-shoulder-dusk");
+                await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 12f), 0f, 0.00f, "over-shoulder-dusk");
                 avatarDusk.EnableThirdPerson(false);
             }
-            // 参考图同构：站在校内主轴上朝北看教学楼（黄昏），校门在身后
-            await Shoot(clock, player, camera, 1055, new Vector3(0f, 1.70f, 44f), 0f, 0.05f, "dusk-campus");
+            // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
+            await Shoot(clock, player, camera, 1055, new Vector3(-2f, 1.70f, 12f), 0f, 0.05f, "dusk-campus");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
 
 
@@ -103,6 +128,24 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (GetTree().Root.FindChild("HudAutoFade", true, false) is DormitoryNotes.UI.HudAutoFade fade)
+                fade.Poke();
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+            {
+                hud.Visible = true;
+                GD.Print($"P22_HUD found vis={hud.Visible} layer={hud.Layer} children={hud.GetChildCount()}");
+                if (hud.GetNodeOrNull("TopLeft") is Control topLeft)
+                    GD.Print($"P22_HUD topLeft vis={topLeft.Visible} pos={topLeft.Position} size={topLeft.Size} mod={topLeft.Modulate}");
+            }
+            else
+            {
+                GD.Print("P22_HUD not found");
+            }
+
+            // 取证画面只要参考图那套 HUD：调试浮层/自动存档胶囊/空交互条一律不进入截图。
+            HideDebugChrome();
+            if (GetTree().Root.FindChild("QuestPanel", true, false) is DormitoryNotes.UI.QuestPanel questPanel)
+                questPanel.Show("追校", "同正教学楼 · 81m", false);
 
             string path = ReportPaths.ShotFile($"p22-{_tag}-{label}.png");
             Image image = GetViewport().GetTexture().GetImage();
@@ -111,8 +154,63 @@ namespace DormitoryNotes.Spike
                 ? $"P22_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
                 : $"P22_SHOT_FAILED {err}");
         }
+
+        private void HideDebugChrome()
+        {
+            Node root = GetTree().Root;
+            if (root.FindChild("DebugOverlay", true, false) is CanvasLayer overlay)
+                overlay.Visible = false;
+            if (root.FindChild("NoticePanel", true, false) is Control notice)
+                notice.Visible = false;
+            if (root.FindChild("InteractionPrompt", true, false) is Control prompt)
+                prompt.Visible = false;
+            // 参考图的校门右侧没有白色门卫亭；取证机位隐藏其可见网格，碰撞/玩法仍保留。
+            if (root.FindChild("GuardRoom", true, false) is Node3D guardRoom)
+                guardRoom.Visible = false;
+        }
+
+        /// <summary>
+        /// M5 参考构图的人群背影片：复用已验证的 avatar_mvp.glb 作为同款学生，
+        /// 只摆位不带动画/碰撞，六人沿前庭纵深错开，给校门机位提供近中景人尺度。
+        /// </summary>
+        private void SpawnCrowdBacks()
+        {
+            const string path = "res://assets/art/avatar_mvp.glb";
+            if (!ResourceLoader.Exists(path))
+                return;
+            var packed = ResourceLoader.Load<PackedScene>(path);
+            if (packed == null)
+                return;
+
+            var group = new Node3D { Name = "P22CrowdBacks" };
+            AddChild(group);
+            Vector3[] spots =
+            {
+                new(-8f, 0f, -12f), new(0f, 0f, -15f), new(8f, 0f, -18f),
+                new(-4f, 0f, -22f), new(5f, 0f, -26f), new(-9f, 0f, -30f),
+            };
+            float[] scales = { 0.98f, 1.03f, 0.95f, 1.06f, 0.99f, 0.96f };
+            for (int i = 0; i < spots.Length; i++)
+            {
+                if (packed.Instantiate() is not Node3D model)
+                    continue;
+                model.Name = "CrowdBack_" + i;
+                model.Position = spots[i];
+                model.RotationDegrees = new Vector3(0f, 180f, 0f);
+                model.Scale = Vector3.One * scales[i];
+                foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false)
+                             .OfType<MeshInstance3D>())
+                {
+                    mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    mesh.Layers = 3;
+                }
+                group.AddChild(model);
+            }
+        }
     }
 }
+
+
 
 
 

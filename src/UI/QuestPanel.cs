@@ -70,7 +70,7 @@ namespace DormitoryNotes.UI
         private void SetText(string title, string description)
         {
             if (_titleText != null)
-                _titleText.Text = title;
+                _titleText.Text = string.IsNullOrEmpty(title) ? title : "◆ " + title;
             if (_descriptionText != null)
                 _descriptionText.Text = description;
         }
