@@ -20,9 +20,9 @@ namespace DormitoryNotes.UI
         {
             var hud = new HUDManager { Name = "HUDCanvas", Layer = 1 };
 
-            // ── 左上：参考图罗盘 + 时间 + 任务（TopLeft 380×300，顶缘内 18px）──
+            // ── 左上：参考图罗盘 + 时间 + 任务（TopLeft 420×300，左缘内 120px、顶缘内 28px）──
             var topLeft = new Control { Name = "TopLeft" };
-            HudTheme.PlaceTopLeft(topLeft, 18f, 18f, 420f, 300f);
+            HudTheme.PlaceTopLeft(topLeft, 120f, 28f, 420f, 300f);
             topLeft.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topLeft);
 
@@ -94,7 +94,7 @@ namespace DormitoryNotes.UI
 
             // ── 底部左侧体力条（保持 220×8 的可断言 Fill 宽度，锚点改左下）──
             var barBack = HudTheme.MakeColorRect("StaminaBar", new Color(0f, 0f, 0f, 0.55f));
-            HudTheme.PlaceBottomLeft(barBack, 58f, 38f, 220f, 8f);
+            HudTheme.PlaceBottomLeft(barBack, 132f, 38f, 220f, 8f);
             hud.AddChild(barBack);
 
             var fill = HudTheme.MakeColorRect("Fill", new Color(0.90f, 0.92f, 0.94f));
@@ -104,7 +104,7 @@ namespace DormitoryNotes.UI
 
             // P9-D1：体力条 1px 圆角外框（透明底，只画边；Fill 仍是可断言的 ColorRect）
             Panel barFrame = HudTheme.MakeGlassPanel("StaminaFrame", new Vector2(224f, 12f), 6, 0f);
-            HudTheme.PlaceBottomLeft(barFrame, 56f, 36f, 224f, 12f);
+            HudTheme.PlaceBottomLeft(barFrame, 130f, 36f, 224f, 12f);
             hud.AddChild(barFrame);
 
             var staminaGlyph = new HudGlyph
@@ -118,7 +118,7 @@ namespace DormitoryNotes.UI
             staminaGlyph.Position = new Vector2(-36f, -10f);
 
             Label staminaValue = HudTheme.MakeLabel("StaminaValue", 15, HorizontalAlignment.Left);
-            HudTheme.PlaceBottomLeft(staminaValue, 58f, 54f, 220f, 22f);
+            HudTheme.PlaceBottomLeft(staminaValue, 132f, 54f, 220f, 22f);
             staminaValue.Text = "100%";
             hud.AddChild(staminaValue);
 
@@ -129,7 +129,7 @@ namespace DormitoryNotes.UI
 
             // ── 右上：参考图四图标（背包/任务/地图/设置），下方保留紧凑数值 ──
             var topRight = new Control { Name = "TopRight" };
-            HudTheme.PlaceTopRight(topRight, 18f, 18f, 300f, 120f);
+            HudTheme.PlaceTopRight(topRight, 120f, 28f, 300f, 120f);
             topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topRight);
 
@@ -190,7 +190,7 @@ namespace DormitoryNotes.UI
                      })
             {
                 Panel orb = HudTheme.MakeGlassPanel(label, new Vector2(64f, 64f), 32, 0.30f);
-                HudTheme.PlaceBottomRight(orb, 28f, bottom, 64f, 64f);
+                HudTheme.PlaceBottomRight(orb, 110f, bottom, 64f, 64f);
                 hud.AddChild(orb);
 
                 var glyph = new HudGlyph

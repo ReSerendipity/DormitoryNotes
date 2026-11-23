@@ -431,3 +431,58 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 - 真机第三人称：`m7ad-android-thirdperson2.png`，窄背包、包顶落到肩胛下、近黑褐发色可见；摇杆/视/用/跳/跑/蹲/暂停全部在屏内。
 - `adb logcat -c` 后静置 12s 复查：**无 FATAL / SIGSEGV / Assemblies not found**。此前 `VkThread` SIGSEGV 属旧 M7AC 进程（pid 24823），当前 pid 25676 正常。
 - 移动端 Forward Mobile 下天空仍呈块状黑云、体积雾/SSAO 不可用，与桌面 Forward+ 差异明显；这是移动画质口径，不是 M7AD 引入。
+
+## M7AE 裤侧白条与 HUD 内缩（2026-11-23 深夜，M7AD 之后）
+
+本轮只补参考人物最明显的识别点——裤腿外侧白运动条，同时把 HUD 边距从贴边改为参考图的内缩口径；场景机位、天空、建筑未动。
+
+### 白条为什么前几版看不见
+
+- 前三版（纯侧缝 `+0.001` / `+0.006`、后外侧 10°）并不是几何没生成，而是**条带太窄 + 共用 `MvpWhite` 被夕阳暖光染色**，在 1920×1080 的越肩机位里只剩 1–2px，且颜色接近地面暖边，肉眼读不出来。
+- i14 把条带改到后外侧 23° 后，Blender 预览清楚，但游戏帧仍读不出；放大 2 倍后确认**条带其实已经渲染**，只是细、暖、贴着右腿外缘。
+- i15 才定位到两个叠加因素：角宽只有 14°（约 2cm 弧长），且 `MvpWhite` 同时服务鞋底/袖口，不能单独给白条加冷白/微发光。
+
+### 最终做法
+
+- 新增独立材质 `MvpStripe`（第 13 个材质；`validate()` 材质上限 12→13，`opaque_materials=12`），不再和鞋底/袖口共用。
+- 条带角宽 `0.40±0.070 → 0.40±0.095`（约 21.8° 弧长），外移 `+0.004 → +0.005`，仍沿腿的 `limb_rings` 曲率逐环铺，不穿出裤面。
+- C# `MvpStripe`：`Albedo=(0.90,0.91,0.90)`、`Roughness=.58`、`Emission=(0.46,0.48,0.50)`、`EmissionEnergy=.22`、`CullMode=Disabled`；`MvpWhite` 保持 `.78` 并同样关背面剔除。白条在黄昏暖光里仍读成冷白，鞋底/袖口不再被继续提亮。
+- i15 GLB：**2,688,044 bytes**，19,758 tris，13 材质（12 opaque + 1 masked），`round-12-i15`。
+
+### HUD 内缩
+
+参考 1600×1067 图里罗盘/任务左缘约 120px、右上四图标距右缘约 165px、体力条左缘约 120px；此前 HUD 贴边 18px，是 HUD 只能到 4.0 的主因。
+
+- `TopLeft`：`18,18 → 120,28`；`TopRight`：右/上 `18,18 → 120,28`。
+- `StaminaBar` 左 `58 → 132`；`StaminaFrame` `56 → 130`；`StaminaValue` `58 → 132`。
+- 右下跑/蹲 orb：右 `28 → 110`。
+- 只改锚点偏移，不动字号/图标尺寸/节点路径；P22 仍隐藏调试浮层与右上状态底。
+
+### 九图与评分
+
+- 九图：`p22-m7ae-final3-{campus-approach,mainblock-view,over-shoulder,teach-facade,in-noon,in-dusk,over-shoulder-dusk,dusk-campus,in-night}.png`；拼版 `M7AE-contact-sheet-2026-11-23.png`。
+- 人物对照：`m7ae-character-compare-final.png`（参考 `ref-c1-character.png` 与 `over-shoulder-dusk` 裁剪并排；参考裁剪只到中 thigh，不等高比对应只看上半身层次，不用于判断腿长）。
+
+| 维度 | 分数 | 立得住的 | 仍差 |
+| --- | --- | --- | --- |
+| 构图/机位 | **4.1/5** | 人物左、校门右、主楼中央；HUD 内缩后画面不再被四角贴边压住 | 人物横向占宽仍小于参考；主楼屋顶仍偏低约 140px |
+| 人物 | **4.1/5** | 裤腿白条在游戏帧两侧可读，冷白不再被夕阳染成橙边；窄包/近黑发/浅灰外套保持 | 发壳仍偏光滑、发梢卡片切边；无衣褶/完整 walk cycle；外套在暖光下偏奶白 |
+| 建筑 | **4.1/5** | 五层窗阵/空调/钟龛/天线完整；两翼连续 | 主楼绝对高度/进深不足；右翼无碰撞；缺砖砌竖带/连廊 |
+| 天空/光照 | **4.1/5** | 破口云缘暖橙、暗云压顶；主楼暖灰/右翼冷灰 | 云缘暖橙仍偏弱；AgX 高光偏粉 |
+| HUD | **4.1/5** | 罗盘/任务/右上图标/体力条/右下 orb 均已内缩到参考比例；无调试浮层 | 图标/字体描边仍不如参考精致；右图标距右缘仍略小于参考 |
+
+**结论：五维 4.1 / 4.1 / 4.1 / 4.1 / 4.1，均值 4.10；比 M7AD 的 4.06 提高 0.04，主要来自人物白条与 HUD 内缩。仍属擦线达标，不是像素级还原。** 观感相似度约 **72–76%**（经验判断）；像素级材质/贴图相似度约 **36–40%**。
+
+### 门禁
+
+- `m7ae-build4.log`：C# 最终 **0 错误**（HUD 内缩后重编）。
+- `m7ae-final-test.log`：**573/573 (net9.0)**。
+- `m7ae-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`，`SPIKE_BUILT nodes=1875`。
+- i15 审计 `reports/char/round-12-i15-audit.json`：`pack_shoulder_ratio=.6938775583`、`shoulder_envelope=.4907488525`、`pack_envelope=.3400000036`。
+- `project.godot` 已在提交前还原为 HEAD 版本，不纳入本轮。
+
+### Android
+
+- 22:36 已重导 debug APK：`builds/android/DormitoryNotes.apk`，**182,424,956 bytes**，`m7ae-android-debug-export.log` 显示 `[DONE] export`。
+- 但本轮 **未完成真机复核**：`adb devices -l` 为空，`adb kill-server/start-server` 后仍无设备，`adb mdns services` 也没有无线调试条目；`adb install` 进入 `- waiting for device -` 后停止。手机当前未连 USB / 未开 USB 调试，属外部阻塞，不伪造安装结果。
+- 待手机重新连接后执行 `adb install --no-incremental -r builds\android\DormitoryNotes.apk`，再补第三人称与 HUD 内缩的移动端证据。

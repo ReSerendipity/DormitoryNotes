@@ -349,7 +349,16 @@ namespace DormitoryNotes.Spike
                                 copy.AlbedoColor = new Color(0.07f, 0.085f, 0.13f);
                                 break;
                             case "MvpWhite":
-                                copy.AlbedoColor = new Color(0.55f, 0.57f, 0.60f);
+                                copy.AlbedoColor = new Color(0.78f, 0.79f, 0.77f);
+                                copy.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+                                break;
+                            case "MvpStripe":
+                                copy.AlbedoColor = new Color(0.90f, 0.91f, 0.90f);
+                                copy.Roughness = 0.58f;
+                                copy.EmissionEnabled = true;
+                                copy.Emission = new Color(0.46f, 0.48f, 0.50f);
+                                copy.EmissionEnergyMultiplier = 0.22f;
+                                copy.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
                                 break;
                             case "MvpStitch":
                                 copy.AlbedoColor = new Color(0.33f, 0.29f, 0.25f);
