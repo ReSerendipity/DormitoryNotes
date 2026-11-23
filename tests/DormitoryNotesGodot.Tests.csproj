@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- 源仓口径 net8.0；RollForward=Major 允许本机暂缺 8.0 runtime 时用 10.x 跑 testhost
          （SDK 8 落地后自动切回精确匹配，此属性变无操作） -->
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net9.0</TargetFramework>
     <RollForward>Major</RollForward>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
