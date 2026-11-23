@@ -446,7 +446,7 @@ namespace DormitoryNotes.Spike
 
         private const float CamSide = 0.62f;
         private const float CamHeight = -0.30f;
-        private const float CamDist = 1.50f;
+        private const float CamDist = 1.86f;
         private const float CamFov = 34f;
 
         public bool ThirdPerson => _third;

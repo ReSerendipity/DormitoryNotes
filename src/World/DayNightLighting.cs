@@ -506,11 +506,11 @@ namespace DormitoryNotes.World
             if (_duskFill == null || !IsInstanceValid(_duskFill))
                 _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
             if (_duskFill != null)
-                _duskFill.LightEnergy = warm * 0.70f;
+                _duskFill.LightEnergy = warm * 0.95f;
             if (_duskCoolFill == null || !IsInstanceValid(_duskCoolFill))
                 _duskCoolFill = GetTree().Root.FindChild("DuskFacadeCool", true, false) as OmniLight3D;
             if (_duskCoolFill != null)
-                _duskCoolFill.LightEnergy = warm * 1.00f;
+                _duskCoolFill.LightEnergy = warm * 1.15f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
 
