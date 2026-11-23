@@ -1,0 +1,448 @@
+--------- beginning of main
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->updateNetworkSpeed: isConnected:true,isSwitchOn:true,isSuspend:false,isPause:false
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->getTotalByte: totalRxBytes:1295317472,totalTxBytes:1291092378,loopbackTxBytes:317173,loopbackRxBytes:317173 ,totalBytes:2585775504
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+D/connection::usb::device( 8517): [usb_device][usb_device]current proxy server is running
+D/connection::usb::device( 8517): [usb_device][usb_device]current ipsync server is running
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/WifiHAL ( 1939): wifi_get_cached_scan_results: Wifi Cached Scan Result not supported by driver
+E/WifiStaIfaceAidlImpl( 3381): getCachedScanData failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+D/VendorWifiService( 5402): onEvent event:9,action:1
+D/OplusWifiPower_TriggerCenter( 3381): mComponentCallback: wifistat
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26293, nice = -10
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26359, nice = -10
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26360, nice = -10
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26361, nice = -10
+I/gameoptHal->TaskManager( 4311): remove fbg task: 26305
+W/gameoptHal->TaskManager( 4311): set critical thread -1 to prio -1 failed
+D/vendor.oplus.hardware.charger-V11-service( 2049): ret_value:126, read content:,419,482,4013,4010,635,68,85,1,1,1049600,494,4865,71,1,4465,300,500,0,2,-22,2,0,1,0,2,1,0,0,4,5392,76,0,2654,3922,0,0,0,0,0,0
+D/vendor.oplus.hardware.charger-V11-service( 2049): gmtime: 2026-11-23-21-58-51
+D/vendor.oplus.hardware.charger-V11-service( 2049): usb_online:1, ac_online:-2147483648, wireless_online:-2147483648
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/Tethering( 4999): [OffloadHalAidlImpl] getForwardedStats(wlan0)
+E/TetherController( 1779): property_get sys.radio.data.modem_share_flag return 0, 1!
+--------- beginning of system
+V/NetworkPolicy( 3381): updateNetworkEnabledNL() return
+V/NetworkPolicy( 3381): updateNotificationsNL not process
+I/om.oplus.athena( 5347): HeapTask is not gc_task
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+W/OPLUS_LOG_LOAD(17209): ==LOGS PROG INFO, prog(com.oplus.camera) ==
+I/APS_ALOG(17209): flushRoutine g_immediateFlush=0 g_pendingCount=0 g_oobCount=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9878)(cct, lux, ir)[5300.00, 0.78, 0.000000] (r, g, b, c)[82.67, 55.37, 26.28, 136.10]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/PerformanceService( 2039): storage_feature: open /sys/devices/platform/soc/112b0000.ufshci//virtualtlcbuff fail
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:189, high_pwm_light:lux 0.8,cct 5300.0,brl/algo/ir 34.0/2.0/0.0,pwm/dc 0.0/0.0,rgbc 82.667625/55.367634/26.276438/136.100113,ts 42983413031102,cnt 9879,flag 0
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 82.7/55.4/26.3/136.1, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.103643, conf: 2, cnt: 0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+I/discovery::core::moni..( 8517): DiscMonitor: [trace_id=68130160931]DiscoveryComponentStatus { adaptive_sdp_client_status: Some("{\"1\":null,\"0\":\"0.0.0.0\"}"), adaptive_sdp_server_status: None, network_interface_states: Some({}) }
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+W/Settings( 3381): Setting notification_bubbles has moved from android.provider.Settings.Global to android.provider.Settings.Secure, returning read-only value.
+W/Settings( 3381): Setting apply_ramping_ringer has moved from android.provider.Settings.Global to android.provider.Settings.System, returning read-only value.
+W/SettingsStatsUtil( 3381): Can not parse value to float: +network
+E/SettingsTelemetryUtils( 3381): PEAK_REFRESH_RATE value is null
+W/SettingsStatsUtil( 3381): Can not parse value to float: +network
+E/SettingsTelemetryUtils( 3381): PEAK_REFRESH_RATE value is null
+W/SettingsStatsUtil( 3381): Can not parse value to float: +network
+E/SettingsTelemetryUtils( 3381): PEAK_REFRESH_RATE value is null
+W/SettingsStatsUtil( 3381): Can not parse value to float: +network
+E/SettingsTelemetryUtils( 3381): PEAK_REFRESH_RATE value is null
+W/SettingsStatsUtil( 3381): Can not parse value to float: +network
+W/SettingsStatsUtil( 3381): Can not parse value to float: +network
+E/android.hardware.power.stats-impl.oplus( 2031): HandleFactory::read failed! _hidl_mNamePathMap not found key:gauge_car_c
+W/ostats_pullerd( 6620): handleFactory read failed.
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/midasd  ( 6497): OplusObrainService::notifyEventInt eventId:21 iParam:0
+E/midasd  ( 6497): Gpu the power model error, power model freq size 11, opp_logs freq size 14
+I/OplusObrain( 9981): OplusObrainClientInvoke.nativeGetTrafficTypeInfoForNetworkType networkType 1
+D/KernelStatsHelper( 3381): getKernelStats start!
+E/android.hardware.power.stats-impl.oplus( 2031): HandleFactory::read open charger_input_current_now(/proc/charger/input_current_now) failed! fd: -1 errno: 2
+W/android.hardware.power.stats-impl.oplus( 2031): PruneException: Unknown binder exception (2) pruned into EX_TRANSACTION_FAILED
+D/OplusNetlinkSocket( 3381): handleNetlinkRecvKernelMessage:nlmsghdr:StructNlMsgHdr{ nlmsg_len{3004}, nlmsg_type{52()}, nlmsg_flags{0()}, nlmsg_seq{0}, nlmsg_pid{221581664} }
+D/KernelStatsHelper( 3381): get magic :[-1, -1, -1, 77, 65, 71, 73, 67]
+D/KernelStatsHelper( 3381): magic matched count:80 data_len:4160
+W/midasd  ( 6497): handleFactory read failed.
+D/OplusNetlinkSocket( 3381): handleNetlinkRecvKernelMessage:nlmsghdr:StructNlMsgHdr{ nlmsg_len{1220}, nlmsg_type{52()}, nlmsg_flags{0()}, nlmsg_seq{0}, nlmsg_pid{221581664} }
+D/KernelStatsHelper( 3381): data over! check: true
+I/OplusObrain( 9981): OplusObrainClientInvoke.nativeGetSpeakerPower
+E/midasd  ( 6497): getTotalFlipsFromSf mCurFrameCount: 518119
+I/midasd  ( 6497): DisplayAgent updateDisplayDevInfo getRenderFps mFps:60 mRenderFps:59 mWidth:1264 mHeight:2780
+D/DeviceHalAidl( 2199): [default] getParameters: keys: "PAPowerMonitorResult"
+W/OPLUS_LOG_LOAD( 1940): ==LOGS PROG INFO, prog(audiohalservice.qti) ==
+D/AHAL_ModulePrimary_QTI( 1940): getVendorParameters: id count: 1
+I/PAL_OplusSpeakerPowerMonitor( 1940): getResult: 197: Speaker monitor is not started, return
+I/PAL_OplusSpeakerPowerMonitor( 1940): getParameters: 385: get PAPowerMonitor total(0.000000)
+D/AHAL_ModulePrimary_OPLUS( 1940): getParameters: key: PAPowerMonitorResult
+D/DeviceHalAidl( 2199): [usb] getParameters: keys: "PAPowerMonitorResult"
+E/ConversionHelperAidl( 2199): Function: parseAndGetVendorParameters Line: 51 Failed 
+D/DeviceHalAidl( 2199): [r_submix] getParameters: keys: "PAPowerMonitorResult"
+E/ConversionHelperAidl( 2199): Function: parseAndGetVendorParameters Line: 51 Failed 
+D/DeviceHalAidl( 2199): [bluetooth] getParameters: keys: "PAPowerMonitorResult"
+E/ConversionHelperAidl( 2199): Function: parseAndGetVendorParameters Line: 51 Failed 
+D/DeviceHalAidl( 2199): [binaural_record] getParameters: keys: "PAPowerMonitorResult"
+E/ConversionHelperAidl( 2199): Function: parseAndGetVendorParameters Line: 51 Failed 
+D/DeviceHalAidl( 2199): [virtual] getParameters: keys: "PAPowerMonitorResult"
+E/ConversionHelperAidl( 2199): Function: parseAndGetVendorParameters Line: 51 Failed 
+I/OplusObrain( 9981): OplusObrainClientInvoke.nativeGetTelephonyInfo
+I/OplusObrain( 9981): OplusObrainClientInvoke.nativeGetAudioPackageList
+I/OplusObrain( 9981): OplusObrainClientInvoke.nativeGetTrafficTypeInfoForNetworkType networkType 0
+W/Process ( 5347): Unable to open /proc/oplus_mem/kswapd_debug
+D/vendor.oplus.hardware.charger-V11-service( 2049): getChargerControl:
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9883)(cct, lux, ir)[5300.00, 0.83, 0.000000] (r, g, b, c)[55.11, 27.68, 0.00, 108.88]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/horae   ( 6474): 0: target_temp:48829, back:48077,frame:48645,front:48829, 4 11, +(3053), 1 ,41900,59689,62932,60078,51882, algo:0
+D/ShellSubscriberWorkerThread( 9981): the first 8 bytes empty, and RestData length > 8 
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/gameoptHal( 4311): shelltemp updated to 48.828999
+W/dumpsys (27861): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: SurfaceFlinger
+D/OplusSurfaceFlinger( 2226): fb set layer(4f1f255 SurfaceView[com.reserendipity.dormitorynotes/com.godot.game.GodotAppLauncher](BLAST)#2255)
+I/OplusSurfaceFlinger( 2226): fb find target layer(4f1f255 SurfaceView[com.reserendipity.dormitorynotes/com.godot.game.GodotAppLauncher](BLAST)#2255).
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9888)(cct, lux, ir)[5300.00, 0.83, 0.000000] (r, g, b, c)[55.11, 27.68, 0.00, 108.88]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:189, high_pwm_light:lux 0.8,cct 5300.0,brl/algo/ir 34.0/2.0/0.0,pwm/dc 0.0/0.0,rgbc 55.111752/27.683817/0.000000/108.880089,ts 42985506112872,cnt 9889,flag 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/WifiHAL ( 1939): wifi_get_cached_scan_results: Wifi Cached Scan Result not supported by driver
+E/WifiStaIfaceAidlImpl( 3381): getCachedScanData failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+D/VendorWifiService( 5402): onEvent event:9,action:1
+D/OplusWifiPower_TriggerCenter( 3381): mComponentCallback: wifistat
+I/dnsmasq ( 1476): sig_handler errno = 13
+I/dnsmasq ( 1476): sig_handler errno = 4
+I/dnsmasq ( 1476): sig_handler errno = 4
+I/dnsmasq ( 1476): sig_handler errno = 4
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 82.7/55.4/26.3/136.1, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.103643, conf: 2, cnt: 0
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/.statistics.rom( 5552): HeapTask is not gc_task
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9893)(cct, lux, ir)[5300.00, 0.78, 0.000000] (r, g, b, c)[82.67, 55.37, 26.28, 136.10]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->updateNetworkSpeed: isConnected:true,isSwitchOn:true,isSuspend:false,isPause:false
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->getTotalByte: totalRxBytes:1295787612,totalTxBytes:1291563235,loopbackTxBytes:317173,loopbackRxBytes:317173 ,totalBytes:2586716501
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+D/osense.compress( 3381): try do inactive compress task
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+W/OPLUS_LOG_LOAD( 3381): ==LOGS PROG INFO, prog(system_server) ==
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9898)(cct, lux, ir)[5300.00, 0.78, 0.000000] (r, g, b, c)[82.67, 55.37, 26.28, 136.10]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:189, high_pwm_light:lux 0.8,cct 5300.0,brl/algo/ir 34.0/2.0/0.0,pwm/dc 0.0/0.0,rgbc 82.667625/55.367634/26.276438/136.100113,ts 42987599532977,cnt 9899,flag 0
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 82.7/55.4/26.3/136.1, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.103643, conf: 2, cnt: 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/vendor.oplus.hardware.charger-V11-service( 2049): ret_value:126, read content:,419,480,4018,4014,590,68,85,1,1,1049600,494,4881,71,1,4465,300,500,0,2,-22,2,0,1,0,2,1,0,0,4,5392,76,0,2652,3922,0,0,0,0,0,0
+D/vendor.oplus.hardware.charger-V11-service( 2049): gmtime: 2026-11-23-21-58-56
+D/vendor.oplus.hardware.charger-V11-service( 2049): usb_online:1, ac_online:-2147483648, wireless_online:-2147483648
+W/OPLUS_LOG_LOAD( 4648): ==LOGS PROG INFO, prog(com.android.systemui) ==
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+I/APS_ALOG(17209): flushRoutine g_immediateFlush=0 g_pendingCount=0 g_oobCount=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/PerformanceService( 2039): storage_feature: open /sys/devices/platform/soc/112b0000.ufshci//virtualtlcbuff fail
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9903)(cct, lux, ir)[5300.00, 0.83, 0.000000] (r, g, b, c)[55.11, 27.68, 0.00, 108.88]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+I/AICCTModule( 3381): SensorFilter: findSecondNearestValue, sensorValue: 5300.0 nearestMaxValue:5300.0 secondNearestValue: 5300.0
+I/AICCTModule( 3381): SensorFilter: findSecondNearestValue, sensorValue: 0.0 nearestMaxValue:0.0 secondNearestValue: 0.0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/WifiHAL ( 1939): wifi_get_cached_scan_results: Wifi Cached Scan Result not supported by driver
+E/WifiStaIfaceAidlImpl( 3381): getCachedScanData failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+I/PTC.DISC.AndroidMultiLanServer( 8517): Watcher sysNif=[wlan0, wlan2], userNif=[wlan0 state=(LISTEN JOIN(EF8A28|16522)), wlan2 state=(LISTEN JOIN(EF8A28|16522)), vgate0 state=(LISTEN JOIN(EF8A28|16522))], clientNif=[wlan0 state=(LISTEN), wlan2 state=(LISTEN), vgate0 state=(LISTEN)], tcpServer state=LISTEN, ipv4=**.79.177
+D/VendorWifiService( 5402): onEvent event:9,action:1
+D/OplusWifiPower_TriggerCenter( 3381): mComponentCallback: wifistat
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+D/OplusNetKit( 3381): interface name from LP: [wlan0]
+D/OplusNetKit( 3381): in getLpByInterface name from LP: [wlan0]
+D/OplusNetKit( 3381): in getLpByInterface name from LP: [wlan0]
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/OplusArpKit( 3381): sendGatewayMacAddress ifaceName=wlan0 gatewayMac=ac:**:**:**:ca:d5 gatewayIp=10.102.64.***
+D/OplusNetKit( 3381): in getLpByInterface name from LP: [wlan0]
+D/vendor.oplus.hardware.charger-V11-service( 2049): getChargerControl:
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/healthd ( 1903): system healthd: battery l=85 v=4018 t=41.9 h=2 st=2 c=590 fc=6500000 cc=674 chg=u
+D/ChargerInfo( 2049): getInfo: type: 0x1, update: 1
+D/ChargerInfo( 2049): chargerInfoUpdateThread: update start
+D/ChargerInfo( 2049): enableTx: path(/proc/wireless/enable_tx): not exist
+D/ChargerInfo( 2049): wlsAdapterPower: path(/sys/class/oplus_chg/wireless/max_w_power): not exist
+D/ChargerInfo( 2049): unknown: path(/sys/class/oplus_chg/ac/online) and backupPath(/sys/class/power_supply/ac/online) not exist
+D/ChargerInfo( 2049): unknown: path(/sys/class/oplus_chg/ac/online) and backupPath(/sys/class/power_supply/ac/online) not exist
+D/ChargerInfo( 2049): get_ui_charge_icon_type: [0 0] [0 0] 1
+D/ChargerInfo( 2049): unknown: path(/sys/class/oplus_chg/ac/online) and backupPath(/sys/class/power_supply/ac/online) not exist
+D/ChargerInfo( 2049): unknown: path(/sys/class/oplus_chg/ac/online) and backupPath(/sys/class/power_supply/ac/online) not exist
+D/vendor.oplus.hardware.charger-V11-service( 2049): get_config_path : [silicon_p_x24, single_, ]
+D/vendor.oplus.hardware.charger-V11-service( 2049): get_config_path : /odm/firmware/fastchg/24600/silicon_p_x24_single_charging_hyper_mode_config.txt
+D/ChargerInfo( 2049): unknown: path(/sys/class/oplus_chg/ac/online) and backupPath(/sys/class/power_supply/ac/online) not exist
+D/ChargerInfo( 2049): getIsSingleHyperSupport=2, cpaPower=2
+D/ChargerInfo( 2049): chargerInfoUpdateThread: update end
+D/ChargerInfo( 2049): chargerInfoUpdateThread: update wait
+D/ChargerInfo( 2049): enableTx: path(/proc/wireless/enable_tx): not exist
+D/ChargerInfo( 2049): wlsAdapterPower: path(/sys/class/oplus_chg/wireless/max_w_power): not exist
+D/ChargerInfo( 2049): getInfo: {"Update":{"batteryFcc":4682,"batteryRm":2652,"bddLeakCurr":0,"bmsStatus":0,"bypassChgStatus":2,"chargeTimeRemaining":0,"cpaPower":2,"enableTx":"0","fastCharge":0,"isSupportSpeedCharge":2,"notifyCode":1049600,"otgOnline":1,"ppsChargePower":0,"ppsCharging":0,"shortCHwStatus":0,"shortIcOtpStatus":0,"uiIconType":0,"uiPower":0,"usbStatus":0,"wlsAdapterPower":0}}
+D/OplusWifiService( 3381): notifyBatteryInfoChanged: feature not supported
+D/BatteryStatsImplExtImpl( 3381): mActiveProcesses size = 82
+D/BatteryStatsImplExtImpl( 3381): rpmhStats is null or interval time is too short.
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9908)(cct, lux, ir)[5300.00, 0.83, 0.000000] (r, g, b, c)[55.11, 27.68, 0.00, 108.88]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:189, high_pwm_light:lux 0.8,cct 5300.0,brl/algo/ir 34.0/2.0/0.0,pwm/dc 0.0/0.0,rgbc 55.111752/27.683817/0.000000/108.880089,ts 42989690665424,cnt 9909,flag 0
+E/horae   ( 6474): 0: target_temp:48897, back:48120,frame:48738,front:48897, 4 11, +(3102), 1 ,41900,59705,63011,60150,51931, algo:0
+D/ShellSubscriberWorkerThread( 9981): the first 8 bytes empty, and RestData length > 8 
+I/OplusTouchDaemon( 3134): ts_run_service: shellback temperature updated 48 (48829)
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/OplusArpPeer_euclid_psw( 3381): ARP read failure: android.system.ErrnoException: read failed: EAGAIN (Try again)
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/OplusArpPeer_euclid_psw( 3381):  OplusArpPeer close
+D/OplusNetKit( 3381): in getLpByInterface name from LP: [wlan0]
+D/OplusNetRttKit( 3381): getIcmpEchoRtt addr:10.102.64.*** avgRtt: 3
+I/SystemUi--Statusbar( 4648): PrivacyDotViewController-->scheduleUpdate: 
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+I/SystemUi--Statusbar( 4648): PrivacyDotViewController-->processNextViewState: 
+I/SystemUi--Statusbar( 4648): PrivacyDotViewController-->resolveState ViewState(viewInitialized=true, systemPrivacyEventIsActive=false, shadeExpanded=false, needShow=true, portraitRect=Rect(0, 0 - 1264, 140), landscapeRect=Rect(140, 0 - 2780, 140), upsideDownRect=Rect(0, 0 - 1264, 140), seascapeRect=Rect(0, 0 - 2626, 140), layoutRtl=false, rotation=1, paddingTop=17, paddingBottom=17, cornerIndex=-1, corner=BottomRight, designatedCorner=android.widget.FrameLayout{d2aed7b I.E...... ......ID 223,0-320,140 #7f0a0ad2 app:id/privacy_dot_bottom_right_container alpha=1.0 viewInfo = }, contentDescription=null, dotMargin=101)
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->updateNetworkSpeed: isConnected:true,isSwitchOn:true,isSuspend:false,isPause:false
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->getTotalByte: totalRxBytes:1296418072,totalTxBytes:1292193695,loopbackTxBytes:317173,loopbackRxBytes:317173 ,totalBytes:2587977421
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/PluginSeedling--Capsule( 4648): CapsuleContainerViewController-->medianLuma: 0.4737936
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9913)(cct, lux, ir)[5300.00, 0.78, 0.000000] (r, g, b, c)[82.67, 55.37, 26.28, 136.10]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26293, nice = -10
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26359, nice = -10
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26360, nice = -10
+W/gameoptHal->TaskManager( 4311): set nice value repeatedly, taskTid = 26361, nice = -10
+W/gameoptHal->TaskManager( 4311): set critical thread -1 to prio -1 failed
+V/AlarmManager( 3381): sending alarm Alarm{f22bba8 type 3 origWhen 42990814 whenElapsed 42990814 android} uid 1000 whenElapsed 42990814 windowLength 0 maxWhenElapsed 42990814 repeatInterval 0 action null component null tag TIME_TICK flags 0x9 procName system_server
+D/SubsysBroadcastManager( 5402): onReceive action:android.intent.action.TIME_TICK
+D/AMC     ( 5109): [TriggerSystem] handleLoopTick trigger:vowifihandover phoneId:0 voWifiHandoverCount:0
+D/AMC     ( 5109): [TriggerSystem] handleLoopTick trigger:vowifihandover phoneId:1 voWifiHandoverCount:0
+D/OplusDisplayBrightnessBroadcastReceiver( 3381): onReceive action = android.intent.action.TIME_TICK , listeners = [com.android.server.display.feature.ambience.events.event.TimeEvent$TimeChangeReceiver@6b88468, com.android.server.display.color.eyeprotect.manager.AiCurveManager$RhythmBroadcastReceiver@5584081]
+D/OplusQSDateView( 4648): updateClock: setText from WeatherInfoParseHelper, dateInfo=11月23日 周一
+D/OplusQSDateView( 4648): updateClock: setText from WeatherInfoParseHelper, dateInfo=11月23日 周一
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9918)(cct, lux, ir)[5300.00, 0.78, 0.000000] (r, g, b, c)[82.67, 55.37, 26.28, 136.10]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/WifiHAL ( 1939): wifi_get_cached_scan_results: Wifi Cached Scan Result not supported by driver
+E/WifiStaIfaceAidlImpl( 3381): getCachedScanData failed with service-specific exception: android.os.ServiceSpecificException:  (code 4)
+D/VendorWifiService( 5402): onEvent event:9,action:1
+D/OplusWifiPower_TriggerCenter( 3381): mComponentCallback: wifistat
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:189, high_pwm_light:lux 0.8,cct 5300.0,brl/algo/ir 34.0/2.0/0.0,pwm/dc 0.0/0.0,rgbc 82.667625/55.367634/26.276438/136.100113,ts 42991784087977,cnt 9919,flag 0
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 82.7/55.4/26.3/136.1, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.103643, conf: 2, cnt: 0
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+D/osense.compress( 3381): try do inactive compress task
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9923)(cct, lux, ir)[5300.00, 0.83, 0.000000] (r, g, b, c)[55.11, 27.68, 0.00, 108.88]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+D/vendor.oplus.hardware.charger-V11-service( 2049): ret_value:126, read content:,419,481,4020,4019,535,68,85,1,1,1049600,494,4879,71,1,4465,300,500,0,2,-22,2,0,1,0,2,1,0,0,4,5392,76,0,2650,3922,0,0,0,0,0,0
+D/vendor.oplus.hardware.charger-V11-service( 2049): gmtime: 2026-11-23-21-59-01
+D/vendor.oplus.hardware.charger-V11-service( 2049): usb_online:1, ac_online:-2147483648, wireless_online:-2147483648
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+I/Osense-BaseDecisionMaker( 3381): notifySceneToAthenaPolicy: SCENE_IDLE_RECOVER, bundle: Bundle[{scene=SCENE_IDLE_RECOVER}]
+I/Osense-BaseDecisionMaker( 3381): scene: SCENE_IDLE_RECOVER, excutingPolicy: respreload
+D/Osense-BaseDecisionMaker( 3381): invoke process preload policy
+I/Osense-BaseDecisionMaker( 3381): scene: SCENE_IDLE_RECOVER, excutingPolicy: clear
+D/Osense-BaseDecisionMaker( 3381): invoke clear policy,type: unforbid
+I/OsenseKillAction( 3381): KillAction: skip reason: non-low-mem-req, req_id=1593, enable=true, scene=SCENE_IDLE_RECOVER, type=unforbid, cchOnly=false, appcare=0, bloM=false, bloP=false
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+W/OPLUS_LOG_LOAD(17209): ==LOGS PROG INFO, prog(com.oplus.camera) ==
+I/APS_ALOG(17209): flushRoutine g_immediateFlush=0 g_pendingCount=0 g_oobCount=0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+E/PerformanceService( 2039): storage_feature: open /sys/devices/platform/soc/112b0000.ufshci//virtualtlcbuff fail
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 82.7/55.4/26.3/136.1, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.103643, conf: 2, cnt: 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:161, wise_rgb: (9928)(cct, lux, ir)[5300.00, 0.83, 0.000000] (r, g, b, c)[55.11, 27.68, 0.00, 108.88]                 (pwm, hbm, brl, algo)[0.0 0.0 34.0 2.0], flag 0
+D/CommonApp-109-10181( 5402): transport layer data is invalid
+D/CommonApp-109-10386( 5402): transport layer data is invalid
+I/SystemUi--Notification( 4648): SimpleQsClock-->textWidth:206.0, mPaddingEnd 21, dynamicWidth 268, systemFontScale 1.0
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureChild isLandscape
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getRightWidth holeViewWidth=0 privacyWidth=11 iconContainerWidth=319 iconContainerNeedWidth=319 batteryWidth=135 rightWidth=465
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->getMinLeftWidth minWidth=410 childWidth=235 carrierWidth=175 minCarrierWidth=175 
+I/SystemUi--QuickSettings( 4648): OplusQuickStatusBarHeader-->measureExpand rightWidth(outer)=465 totalWidth=2101 remainWidth=1636 minLeftWidth=410
+I/SystemUi--QuickSettings( 4648): StaggeredPagerLayoutManager_A-->[updatePadding] [2 * 4]-[532 * 266],horizontalSpace=0, verticalSpace=0
+I/sensors-hal( 1914): handle_oplus_wise_rgb_event:189, high_pwm_light:lux 0.8,cct 5300.0,brl/algo/ir 34.0/2.0/0.0,pwm/dc 0.0/0.0,rgbc 55.111752/27.683817/0.000000/108.880089,ts 42993876429018,cnt 9929,flag 0
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/vendor.oplus.hardware.charger-V11-service( 2049): getChargerControl:
+E/ANDR-PERF-LM( 1976): APE_FEATURE: runAsyncPeriodic() 574: Improper Initialization or Engines disabled
+I/CwbClient( 3381): setCWBDisplayType set mFeatureID = CWB_RGB_VALUE
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '
+D/BatteryChargeControl( 2049): bcc get no support from charging protocol
+D/FusionLightNextGen( 3381): raw_lux -1.0, raw_cct -1.0, r/g/b/c: 55.1/27.7/0.0/108.9, R/G/B: 51.0/52.0/51.0, bri 34.0, lux: 0.000000, cct: 5300.0, ir: 0.000000, conf: 2, cnt: 0
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->updateNetworkSpeed: isConnected:true,isSwitchOn:true,isSuspend:false,isPause:false
+I/SystemUi--Statusbar( 4648): OplusNetworkSpeedControllExImpl-->getTotalByte: totalRxBytes:1297056053,totalTxBytes:1292831609,loopbackTxBytes:317173,loopbackRxBytes:317173 ,totalBytes:2589253316
+E/HwcComposer( 2226): getLuts failed Status(-129, EX_TRANSACTION_FAILED): 'UNKNOWN_TRANSACTION: '

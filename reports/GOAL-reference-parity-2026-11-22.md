@@ -424,4 +424,10 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 - 外套在黄昏暖光下仍偏奶白；是否再压暗/加冷灰未定。
 - 人物仍无完整 walk cycle 与布料褶皱；发梢是卡片切边，近看能看出。
 - 九图只覆盖 P22 固定机位，未做真实走位/转身/蹲姿的近看验证。
-- Android 真机仍安装 M7AC 包，不含 M7AD 窄包/新发色；后续需重导、重装。
+### Android 同步（M7AD）
+
+- 2026-11-23 21:54 重导 debug APK：`builds/android/DormitoryNotes.apk`，**182,424,956 bytes**（与 M7AC 包同尺寸，但 GLB/纹理已换），debug 签名。
+- `adb install --no-incremental -r` **Success**，保留原应用数据；冷启动 `am start -W` Success，Activity `com.godot.game.GodotApp`。
+- 真机第三人称：`m7ad-android-thirdperson2.png`，窄背包、包顶落到肩胛下、近黑褐发色可见；摇杆/视/用/跳/跑/蹲/暂停全部在屏内。
+- `adb logcat -c` 后静置 12s 复查：**无 FATAL / SIGSEGV / Assemblies not found**。此前 `VkThread` SIGSEGV 属旧 M7AC 进程（pid 24823），当前 pid 25676 正常。
+- 移动端 Forward Mobile 下天空仍呈块状黑云、体积雾/SSAO 不可用，与桌面 Forward+ 差异明显；这是移动画质口径，不是 M7AD 引入。
