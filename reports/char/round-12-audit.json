@@ -1,8 +1,8 @@
 {
   "round": 12,
-  "iteration": 17,
-  "bytes": 2690940,
-  "triangles": 19870,
+  "iteration": 45,
+  "bytes": 2665852,
+  "triangles": 19142,
   "material_count": 13,
   "opaque_materials": 12,
   "texture_rgba8_mip_mib": 17.333333333333332,
@@ -91,18 +91,18 @@
   "previews": {
     "source": "reimported GLB",
     "seconds": {
-      "front": 2.535,
-      "side": 2.505,
-      "back": 2.604,
-      "head": 3.137,
-      "detail": 2.541,
-      "back-three-quarter": 2.613,
-      "swing-minus-front": 2.752,
-      "swing-minus-side": 2.278,
-      "swing-minus-back": 2.423,
-      "swing-plus-front": 2.379,
-      "swing-plus-side": 2.319,
-      "swing-plus-back": 2.622
+      "front": 2.506,
+      "side": 2.541,
+      "back": 2.837,
+      "head": 2.743,
+      "detail": 2.274,
+      "back-three-quarter": 2.357,
+      "swing-minus-front": 2.3,
+      "swing-minus-side": 2.675,
+      "swing-minus-back": 2.509,
+      "swing-plus-front": 2.702,
+      "swing-plus-side": 2.644,
+      "swing-plus-back": 2.621
     },
     "pose_test_euler_radians": {
       "-1": {
@@ -173,5 +173,5 @@
       }
     }
   },
-  "glb_sha256": "8ae72384ad70b2fbd3e9f2f5d0d17f6479361989484913293c0120f325c80efb"
+  "glb_sha256": "8565a3c9a1fcd3ada11a47aa037444c0107f048f6bdff4489a0f17054d0ff2ef"
 }

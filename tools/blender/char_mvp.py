@@ -661,13 +661,8 @@ def build():
             vertex.co.y = face_y(x, z)
     face_uv(head)
     head.parent = root
+    # 长波波头在参考图里完全盖住耳朵；耳廓只会从发壳鬓角穿出，因此不再生成。
     for sign in (-1, 1):
-        ear = sphere("Ear" + str(sign), (sign * 0.113, -0.012, 1.446), (0.014, 0.019, 0.030), skin, 12, 8)
-        ear.parent = root
-        helix = [(sign * (0.125 + 0.0015 * math.sin(a)), -0.014 + 0.014 * math.cos(a),
-                  1.449 + 0.024 * math.sin(a)) for a in np.linspace(-2.1, 2.9, 10)]
-        tube("EarHelix" + str(sign), helix, 0.0023, skin).parent = root
-        sphere("EarLobe" + str(sign), (sign * 0.119, -0.013, 1.423), (0.008, 0.010, 0.010), skin, 10, 7).parent = root
         x, z = sign * EYE_X, EYE_Z
         vertices, faces = [(x, face_y(x, z) - 0.0022, z)], []
         for ring, radius in enumerate((0.38, 0.74, 1.0)):
@@ -738,8 +733,8 @@ def build():
     cap.parent = root
     hair_profile = [(1.283, 0.104, 0.100), (1.302, 0.117, 0.113),
                     (1.326, 0.125, 0.124), (1.350, 0.126, 0.131),
-                    (1.387, 0.129, 0.140),
-                    (1.425, 0.126, 0.145), (1.467, 0.130, 0.149),
+                    (1.387, 0.131, 0.140),
+                    (1.425, 0.131, 0.145), (1.467, 0.134, 0.149),
                     (1.510, 0.127, 0.144), (1.551, 0.117, 0.130),
                     (1.580, 0.094, 0.107), (1.604, 0.057, 0.068),
                     (1.616, 0.026, 0.032), (height, 0.002, 0.002)]
@@ -758,7 +753,7 @@ def build():
             r += (-2 * t ** 3 + 3 * t ** 2) * profile[k + 1, axis]
             r += (t ** 3 - t ** 2) * span * slopes[k + 1]
             radii.append(float(r))
-        tuck = 0.024 * math.exp(-((z - 1.446) / 0.043) ** 2 - (math.cos(angle) / 0.43) ** 2)
+        tuck = 0.024 * math.exp(-((z - 1.446) / 0.043) ** 2 - (math.cos(angle) / 0.18) ** 2)
         flow = 0.0048 * math.sin(angle * 6 + z * 15) + 0.0028 * math.sin(angle * 13 - z * 9)
         flow *= math.exp(-((z - 1.423) / 0.107) ** 2)
         return radii[0] - tuck + lift + flow, radii[1] + lift + flow
