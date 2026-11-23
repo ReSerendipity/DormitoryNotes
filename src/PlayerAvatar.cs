@@ -166,7 +166,7 @@ namespace DormitoryNotes.Spike
             foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {
                 mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                mesh.Layers = 3; // 第 1 层给太阳，第 2 层给角色专属轮廓光
+                mesh.Layers = 4; // 第 3 层给太阳/角色轮廓光；世界暖填光排除此层
             }
             AddBlobShadow();
             AddRimLight();
@@ -206,12 +206,12 @@ namespace DormitoryNotes.Spike
                     }
                     var copy = (StandardMaterial3D)mat.Duplicate();
                     copy.RimEnabled = true;
-                    copy.Rim = 0.16f;
-                    copy.RimTint = 0.18f;
+                    copy.Rim = 0.10f;
+                    copy.RimTint = 0.14f;
                     // 参考图的短发有细窄高光带；给发壳/发束加各向异性反射，
-                    // 低模也能读成“发丝”而不是一整块哑光橡皮。M7W：压低高光，
+                    // 低模也能读成“发丝”而不是一整块哑光橡皮。M7X：再压低高光，
                     // 避免黄昏暖光在发侧烧成一条金色月牙。
-                    copy.Roughness = 0.78f;
+                    copy.Roughness = 0.82f;
                     copy.Metallic = 0.0f;
                     copy.AnisotropyEnabled = true;
                     copy.Anisotropy = 0.04f;
@@ -252,11 +252,11 @@ namespace DormitoryNotes.Spike
                         switch (key)
                         {
                             case "MvpJacket":
-                                copy.AlbedoColor = new Color(0.38f, 0.41f, 0.45f);
-                                copy.Roughness = 0.92f;
+                                copy.AlbedoColor = new Color(0.34f, 0.37f, 0.42f);
+                                copy.Roughness = 0.94f;
                                 break;
                             case "MvpNavy":
-                                copy.AlbedoColor = new Color(0.075f, 0.09f, 0.135f);
+                                copy.AlbedoColor = new Color(0.085f, 0.10f, 0.15f);
                                 break;
                             case "MvpHair":
                                 copy.AlbedoColor = new Color(0.030f, 0.028f, 0.030f);
@@ -308,11 +308,11 @@ namespace DormitoryNotes.Spike
             {
                 Name = "AvatarRim",
                 Position = new Vector3(0.32f, 1.30f, 0.52f),
-                LightColor = new Color(1f, 0.72f, 0.46f),
-                LightEnergy = 0.95f,
-                OmniRange = 1.9f,
+                LightColor = new Color(1f, 0.64f, 0.42f),
+                LightEnergy = 0.16f,
+                OmniRange = 1.00f,
                 ShadowEnabled = false,
-                LightCullMask = 2,
+                LightCullMask = 4,
             };
             AddChild(rim);
         }
@@ -371,10 +371,10 @@ namespace DormitoryNotes.Spike
             }
         }
 
-        private const float CamSide = 1.05f;
-        private const float CamHeight = 0.38f;
-        private const float CamDist = 1.95f;
-        private const float CamFov = 44f;
+        private const float CamSide = 0.55f;
+        private const float CamHeight = -0.35f;
+        private const float CamDist = 1.65f;
+        private const float CamFov = 38f;
 
         public bool ThirdPerson => _third;
 

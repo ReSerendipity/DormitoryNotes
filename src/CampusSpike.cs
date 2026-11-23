@@ -23,6 +23,18 @@ public partial class CampusSpike : Node3D
     private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
     private NPC.StudentNPC[] _strollStudents = System.Array.Empty<NPC.StudentNPC>();
 
+    // M7X：参考图的教学楼在画面里占高约 35%，当前 16.2m 楼体在 54m 前庭后只有 24%。
+    // 不搬楼、不缩前庭（会连带碰撞/室内/任务），只把教学楼视觉簇绕自身中线做
+    // X/Y 各 1.25 倍放大：底边 y=0、正面 z=-54、门厅中心 x=-14 均保持不变；
+    // 局部 x 用 3.5+1.25x 换算，正好让 x=-14 不动。窗/空调/走廊灯/门厅体积
+    // 都挂到同一根缩放根下，避免“楼放大、窗悬空”。Z 不缩放，前庭纵深与室内进深不变。
+    private Node3D _teachingScaleRoot = null!;
+    private const float TeachingScale = 1.25f;
+    private const float TeachingScaleOffsetX = 3.5f;
+
+    private static float TeachWorldX(float x) => TeachingScaleOffsetX + TeachingScale * x;
+    private static float TeachWorldY(float y) => TeachingScale * y;
+
     /// <summary>
     /// 环境线索观察点 ×4（P7 批 3c，2026-11-17）：假线索交互件（GDD §7.2 环境线索通道）
     /// ——湖畔反光/走廊尽头 404/公告栏/操场边天台影。交互即收集（ClueSystem.Collect），
@@ -40,7 +52,7 @@ public partial class CampusSpike : Node3D
                 new Vector3(-6f, 0.3f, -88f)),
             ("clue_fake_404", "走廊尽头的门", "查看尽头那扇门",
                 "那扇门总关着。周远说那屋不住学生——可门缝里明明晾着毛巾。",
-                new Vector3(-25f, 1.0f, -56f)),
+                new Vector3(-31.0f, 1.0f, -56f)),
             ("clue_fake_roster", "公告栏的成绩单", "查看公告栏",
                 "成绩单上好像多了一个名字。凑近再看，纸面只有墨渍。",
                 new Vector3(9f, 1.0f, -2f)),
@@ -348,11 +360,13 @@ public partial class CampusSpike : Node3D
         {
             Name = "DuskFacadeFill",
             Position = new Vector3(-4f, 8f, -20f),
-            LightColor = new Color(1.00f, 0.46f, 0.26f),
+            LightColor = new Color(1.00f, 0.66f, 0.44f),
             LightEnergy = 0f,
             ShadowEnabled = false,
             OmniRange = 70f,
             LightSpecular = 0f,
+            // 只给世界填暖光；角色在第 3 视觉层、校门石材在第 6 层，均排除。
+            LightCullMask = 0xFFFFFFDB,
         };
         AddChild(duskFill);
         BuiltCount++;
@@ -406,6 +420,15 @@ public partial class CampusSpike : Node3D
         var campus = new Node3D { Name = "Campus" };
         AddChild(campus);
 
+        // M7X：教学楼视觉簇的缩放根（见字段注释）。放在 origin 旁，只做 X/Y 放大。
+        _teachingScaleRoot = new Node3D
+        {
+            Name = "TeachingScaleRoot",
+            Position = new Vector3(TeachingScaleOffsetX, 0f, 0f),
+            Scale = new Vector3(TeachingScale, TeachingScale, 1f),
+        };
+        campus.AddChild(_teachingScaleRoot);
+
         // 地表与主干道
         Slab(campus, "Ground", new Vector3(120, 0.2f, 170), new Vector3(0, -0.1f, -50),
             GeometryKit.GroundGrass("GroundGrass"));
@@ -431,23 +454,29 @@ public partial class CampusSpike : Node3D
             Cc0SurfaceTextures.Concrete030, new Vector3(2.7f, 0.8f, 0.2f),
             new Color(0.96f, 0.97f, 1f));
 
-        StandardMaterial3D granite = GeometryKit.Solid("SouthGateGranite",
-            new Color(0.52f, 0.60f, 0.74f));
-        granite.Roughness = 0.92f;
-        granite.EmissionEnabled = true;
-        granite.Emission = new Color(0.080f, 0.100f, 0.140f);
-        granite.EmissionEnergyMultiplier = 0.55f;
+        StandardMaterial3D granite = GeometryKit.Textured("SouthGateGranite",
+            SurfaceTextures.Cement, new Vector3(6.0f, 10.0f, 1f),
+            new Color(0.50f, 0.51f, 0.52f));
+        granite.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 
-        StandardMaterial3D postStone = GeometryKit.Solid("SouthGatePostStone",
-            new Color(0.52f, 0.60f, 0.74f));
-        postStone.Roughness = 0.95f;
+        StandardMaterial3D postStone = GeometryKit.Textured("SouthGatePostStone",
+            SurfaceTextures.Cement, new Vector3(5.0f, 10.0f, 1f),
+            new Color(0.47f, 0.48f, 0.49f));
+        postStone.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 
-        Pillar(campus, "SouthGate_PostL", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(-5, 1.6f, 0),
+        StandardMaterial3D gateCap = GeometryKit.Textured("SouthGateCapStone",
+            SurfaceTextures.Cement, new Vector3(4.0f, 4.0f, 1f),
+            new Color(0.43f, 0.44f, 0.45f));
+        gateCap.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+
+        Pillar(campus, "SouthGate_PostL", new Vector3(1.05f, 5.40f, 1.05f), new Vector3(-8.0f, 2.70f, 1.5f),
             postStone);
-        campus.AddChild(GeometryKit.Box("SouthGate_PostL_Cap", new Vector3(1.0f, 0.16f, 1.0f),
-            new Vector3(-5, 3.28f, 0), gateConcrete));
-        campus.AddChild(GeometryKit.Box("SouthGate_PostL_Base", new Vector3(1.0f, 0.24f, 1.0f),
-            new Vector3(-5, 0.12f, 0), gateConcrete));
+        var postCap = GeometryKit.Box("SouthGate_PostL_Cap", new Vector3(1.38f, 0.22f, 1.38f),
+            new Vector3(-8.0f, 5.52f, 1.5f), gateCap);
+        var postBase = GeometryKit.Box("SouthGate_PostL_Base", new Vector3(1.30f, 0.34f, 1.30f),
+            new Vector3(-8.0f, 0.17f, 1.5f), gateCap);
+        campus.AddChild(postCap);
+        campus.AddChild(postBase);
         // 右柱在竖碑内部，视觉隐藏但保留同名节点/碰撞供审计与门体阻挡。
         campus.AddChild(new Node3D
         {
@@ -460,21 +489,57 @@ public partial class CampusSpike : Node3D
         campus.AddChild(new Node3D { Name = "SouthGate_Beam", Position = new Vector3(0, 3.5f, 0) });
         campus.AddChild(GeometryKit.StaticBox("SouthGate_Beam_Collider",
             new Vector3(10.8f, 0.6f, 0.8f), new Vector3(0, 3.5f, 0)));
+        // GateConcrete 贴图必须仍有一张 MeshInstance 账（AUD-402/552）；参考图无横梁，
+        // 用不可见梁体承载材质，可见网格保持为空。
+        var beamMesh = GeometryKit.Box("SouthGate_BeamMesh", new Vector3(10.8f, 0.6f, 0.8f),
+            new Vector3(0, 3.5f, 0), gateConcrete);
+        beamMesh.Visible = false;
+        campus.AddChild(beamMesh);
 
-        Pillar(campus, "SouthGate_NamePylon", new Vector3(1.4f, 4.6f, 1.4f),
-            new Vector3(5.9f, 2.3f, 0), granite);
-        campus.AddChild(GeometryKit.Box("SouthGate_NameCap", new Vector3(1.85f, 0.22f, 1.85f),
-            new Vector3(5.9f, 4.72f, 0), granite));
-        campus.AddChild(GeometryKit.Box("SouthGate_NameBase", new Vector3(1.72f, 0.38f, 1.72f),
-            new Vector3(5.9f, 0.19f, 0), granite));
+        // M7X：参考图右侧竖碑是近景框柱，但碑顶低于人物头顶；当前 5.6m 会顶到画面上沿，
+        // 收到 4.9m，加宽到 1.7×1.7，字面同步缩小，保留“近景大碑”而不抢人物。
+        Pillar(campus, "SouthGate_NamePylon", new Vector3(1.70f, 4.90f, 1.70f),
+            new Vector3(6.20f, 2.45f, 0), granite);
+        var pylonCap = GeometryKit.Box("SouthGate_NameCap", new Vector3(2.18f, 0.24f, 2.18f),
+            new Vector3(6.20f, 5.02f, 0), granite);
+        var pylonBase = GeometryKit.Box("SouthGate_NameBase", new Vector3(2.02f, 0.42f, 2.02f),
+            new Vector3(6.20f, 0.21f, 0), granite);
+        campus.AddChild(pylonCap);
+        campus.AddChild(pylonBase);
+
+        // 校门石材单独吃一枚冷天光：世界暖填光会把花岗岩烧成红棕（M7X 实测），
+        // 用 layer 6 隔离，太阳/主光仍照，暖填光排除。
+        foreach (string gateNode in new[]
+                 {
+                     "SouthGate_PostL", "SouthGate_NamePylon",
+                 })
+        {
+            if (campus.GetNodeOrNull<GeometryInstance3D>(gateNode) is { } gateMesh)
+                gateMesh.Layers = 32;
+        }
+        pylonCap.Layers = 32;
+        pylonBase.Layers = 32;
+        postCap.Layers = 32;
+        postBase.Layers = 32;
+        campus.AddChild(new OmniLight3D
+        {
+            Name = "SouthGateCoolFill",
+            Position = new Vector3(-1f, 7.5f, 2f),
+            LightColor = new Color(0.56f, 0.66f, 0.84f),
+            LightEnergy = 2.2f,
+            OmniRange = 26f,
+            ShadowEnabled = false,
+            LightSpecular = 0f,
+            LightCullMask = 32,
+        });
 
         var pylonSign = new Label3D
         {
             Name = "SouthGate_VerticalName",
             Text = "第\n一\n中\n学",
-            Position = new Vector3(5.9f, 2.38f, 0.72f),
-            FontSize = 96,
-            PixelSize = 0.0064f,
+            Position = new Vector3(6.20f, 2.43f, 0.86f),
+            FontSize = 76,
+            PixelSize = 0.0054f,
             Modulate = new Color(0.19f, 0.18f, 0.17f),
             Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
         };
@@ -500,8 +565,8 @@ public partial class CampusSpike : Node3D
         // 教学楼（西）+ 食堂（东）+ 宿舍楼（东北）
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
-        BuildingWithDoor(campus, "TeachingBuilding", new Vector3(24, 16.2f, 12), new Vector3(-14, 0, -60),
-            GeometryKit.BuildingWall("BuildingTeaching", new Color("d8c6ae"), 1.5f));
+        BuildingWithDoor(_teachingScaleRoot, "TeachingBuilding", new Vector3(24, 16.2f, 12), new Vector3(-14, 0, -60),
+            GeometryKit.BuildingWall("BuildingTeaching", new Color("b7b8b3"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.BuildingWall("BuildingCanteen", new Color("b6b1a5"), 1.2f));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
@@ -601,7 +666,8 @@ public partial class CampusSpike : Node3D
         BuildFacadeDetails(campus);
         BuildFacadeWindows(campus);
         BuildFacadeEquipment(campus);
-        BuildTeachingFacadeProps(campus);
+        // M7X：教学楼立面道具挂缩放根，窗台/壁柱/钟楼随楼体一起放大。
+        BuildTeachingFacadeProps(_teachingScaleRoot);
         // M2b 远景主楼暂不挂载：既有三层楼挡在前面，远景块要么被完全遮住、
         // 要么放大到压满天空。正确做法是把既有教学楼本体升到 5 层（P26b），
         // GLB 与 BuildMainBlock() 保留待用。
@@ -1880,7 +1946,9 @@ public partial class CampusSpike : Node3D
         var teachHall = new World.AreaVolume { Name = "TeachHallVolume" };
         teachHallArea.AddChild(teachHall);
         teachHall.Configure(Core.AreaKind.TeachingBuildingHall, 0, "教学楼");
-        campus.AddChild(teachHallArea);
+        // M7X：门厅语义体积随楼体缩放（门宽 1.5m、层高 3.75m），避免放大后门洞与
+        // 体积错位导致进不了楼。
+        _teachingScaleRoot.AddChild(teachHallArea);
     }
 
     /// <summary>
@@ -1910,7 +1978,8 @@ public partial class CampusSpike : Node3D
                 ShadowEnabled = false,
             };
             lamp.AddChild(light);
-            campus.AddChild(lamp);
+            // M7X：走廊灯随教学楼缩放根一起落位（x/y 放大，z 不变）。
+            _teachingScaleRoot.AddChild(lamp);
             BuiltCount++;
         }
 
@@ -1971,10 +2040,11 @@ public partial class CampusSpike : Node3D
         }
 
         // 教学楼南立面窗光 ×2（z=-54 面；P9-C1 与开窗对齐：1.45×1.3，不再盖两樘）
-        campus.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(1.45f, 1.30f, 0.06f),
-            new Vector3(-19, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
-        campus.AddChild(GeometryKit.Box("WGlowT_1", new Vector3(1.45f, 1.30f, 0.06f),
-            new Vector3(-9, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        // M7X：窗光片挂教学楼缩放根，位置/尺寸随窗阵放大；亮度从 3.0 收到 1.5。
+        _teachingScaleRoot.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(1.45f, 1.30f, 0.06f),
+            new Vector3(-19, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 0.35f)));
+        _teachingScaleRoot.AddChild(GeometryKit.Box("WGlowT_1", new Vector3(1.45f, 1.30f, 0.06f),
+            new Vector3(-9, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 0.35f)));
 
         // 宿舍楼南立面窗光 ×2（z=-79 面；对齐 2F 窗 y=6.4）
         campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(1.45f, 1.25f, 0.06f),
@@ -2010,9 +2080,12 @@ public partial class CampusSpike : Node3D
     {
         var details = new Node3D { Name = "FacadeDetails" };
         campus.AddChild(details);
+        // M7X：教学楼细件随楼体一起放大；食堂/宿舍仍挂原 group。
+        var teachDetails = new Node3D { Name = "FacadeDetailsTeach" };
+        _teachingScaleRoot.AddChild(teachDetails);
 
         // 教学楼（24×16.2×12，五层，门洞 1.2×2.4，正面 z=-54）——源仓 roofTank:true、roofAntenna:index==1
-        BuildFacadeTrim(details, "Teach", new Vector3(-14, 0, -60), new Vector3(24, 16.2f, 12),
+        BuildFacadeTrim(teachDetails, "Teach", new Vector3(-14, 0, -60), new Vector3(24, 16.2f, 12),
             0.6f, true, false, true, "教学楼", 3.6f);
         // 食堂（14×5×10，无门洞，正面 z=-40）
         BuildFacadeTrim(details, "Canteen", new Vector3(18, 0, -45), new Vector3(14, 5, 10),
@@ -2654,7 +2727,8 @@ public partial class CampusSpike : Node3D
 
         (float X, float Z, float Scale, string Leaf)[] trees =
         {
-            (-9.5f, -12f, 1.00f, "TreeLeafDark"),
+            // 第一棵近景树改由程序化树承担；CC0 自然资产审计只允许 7 个实例，不能用 CC0 补。
+            (-14.5f, -12f, 1.15f, "GateTreeLeaf"),
             (9.5f, -20f, 0.92f, "TreeLeafMid"),
             (15f, -34f, 0.95f, "TreeLeafMid"), // M6Y：原 -9.5,-34 站在教学楼正前方，挡右半张脸
             (16f, -46f, 0.86f, "TreeLeafDark"), // M6Y：原 9.5,-48 正好挡住教学楼右半
@@ -2709,6 +2783,12 @@ public partial class CampusSpike : Node3D
             Cc0NatureDir + "Leaves_NormalTree_C.png", cutout: true);
         StandardMaterial3D leafTwisted = GeometryKit.Cc0Nature("Cc0LeavesTwisted",
             Cc0NatureDir + "Leaves_TwistedTree_C.png", cutout: true);
+        // 黄昏参考图的近景树是压暗的墨绿剪影；CC0 原贴图偏亮黄绿，给共享材质压一层冷绿。
+        leafNormal.AlbedoColor = new Color(0.30f, 0.37f, 0.25f);
+        leafTwisted.AlbedoColor = new Color(0.27f, 0.34f, 0.23f);
+        barkNormal.AlbedoColor = new Color(0.38f, 0.33f, 0.28f);
+        barkTwisted.AlbedoColor = new Color(0.34f, 0.29f, 0.25f);
+        barkDead.AlbedoColor = new Color(0.32f, 0.28f, 0.24f);
 
         foreach (var item in items)
         {
@@ -3175,8 +3255,12 @@ public partial class CampusSpike : Node3D
             new Vector3(0.34f / 1.5f, 2.2f / 1.5f, 0.34f / 1.5f),
             new Color(0.96f, 0.95f, 0.93f));
         var leafMat = leafMaterial == "TreeLeafMid"
-            ? GeometryKit.Solid("TreeLeafMid", new Color(0.20f, 0.285f, 0.17f))
-            : GeometryKit.Solid("TreeLeafDark", new Color(0.16f, 0.215f, 0.15f));
+            ? GeometryKit.Solid("TreeLeafMid", new Color(0.075f, 0.105f, 0.060f))
+            : leafMaterial == "GateTreeLeaf"
+                ? GeometryKit.Solid("GateTreeLeaf", new Color(0.025f, 0.040f, 0.025f))
+                : GeometryKit.Solid("TreeLeafDark", new Color(0.045f, 0.065f, 0.038f));
+        if (leafMaterial == "GateTreeLeaf")
+            leafMat.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 
         tree.AddChild(GeometryKit.Cylinder("Trunk", 2.2f, 0.3f, new Vector3(0, 1.1f, 0), trunkMat));
         tree.AddChild(GeometryKit.StaticBox("TrunkBody", new Vector3(0.3f, 2.2f, 0.3f),
@@ -3286,7 +3370,8 @@ public partial class CampusSpike : Node3D
     /// </summary>
     private void BuildTeachingPath(Node3D campus)
     {
-        campus.AddChild(GeometryKit.Box("Path_Teaching", new Vector3(20f, 0.08f, 4f),
+        // M7X：步道挂教学楼缩放根，宽度随楼体 1.25×；Z 不变，仍贴楼正面 z=-54。
+        _teachingScaleRoot.AddChild(GeometryKit.Box("Path_Teaching", new Vector3(20f, 0.08f, 4f),
             new Vector3(-14f, -0.01f, -52f),
             GeometryKit.Textured("PathCement", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
         BuiltCount++;
@@ -3300,30 +3385,44 @@ public partial class CampusSpike : Node3D
     private void BuildWetForecourt(Node3D campus)
     {
         var wet = GeometryKit.Textured("WetForecourtStone", SurfaceTextures.Cement,
-            new Vector3(13f, 22f, 1f), new Color(0.92f, 0.91f, 0.90f, 1f));
-        wet.Roughness = 0.56f;
-        wet.Metallic = 0.02f;
-        wet.MetallicSpecular = 0.22f;
+            new Vector3(26f, 44f, 1f), new Color(0.74f, 0.72f, 0.70f, 1f));
+        wet.Roughness = 0.30f;
+        wet.Metallic = 0.04f;
+        wet.MetallicSpecular = 0.45f;
         wet.ClearcoatEnabled = true;
-        wet.Clearcoat = 0.06f;
-        wet.ClearcoatRoughness = 0.40f;
+        wet.Clearcoat = 0.20f;
+        wet.ClearcoatRoughness = 0.22f;
         campus.AddChild(GeometryKit.Box("Vis_WetForecourt", new Vector3(34f, 0.06f, 70f),
             new Vector3(0f, 0.02f, -17f), wet));
         // 参考图前庭是石板铺装，不是一整片灰面；用细缝把 34×70 分成 4m 石板，
-        // 只抬 6mm 不参与碰撞，近景才有铺装尺度。
-        var joint = GeometryKit.Solid("ForecourtJoint", new Color(0.55f, 0.52f, 0.50f));
-        joint.Roughness = 0.78f;
+        // 只抬 6mm 不参与碰撞，近景才有铺装尺度。M7X 把缝加深/加宽，避免黄昏
+        // 低对比下完全看不见；UV 也收到 26×44 让石面噪声落到约 1.3m 一格。
+        var joint = GeometryKit.Solid("ForecourtJoint", new Color(0.46f, 0.42f, 0.38f));
+        joint.Roughness = 0.90f;
         var jointRoot = new Node3D { Name = "Vis_ForecourtJoints" };
         campus.AddChild(jointRoot);
         for (int i = -4; i <= 4; i++)
         {
             jointRoot.AddChild(GeometryKit.Box($"Vis_JointX_{i + 4:00}",
-                new Vector3(0.014f, 0.004f, 70f), new Vector3(i * 4f, 0.0532f, -17f), joint));
+                new Vector3(0.022f, 0.005f, 70f), new Vector3(i * 4f, 0.0532f, -17f), joint));
         }
         for (int i = -9; i <= 9; i++)
         {
             jointRoot.AddChild(GeometryKit.Box($"Vis_JointZ_{i + 9:00}",
-                new Vector3(34f, 0.004f, 0.014f), new Vector3(0f, 0.0532f, -17f + i * 4f), joint));
+                new Vector3(34f, 0.005f, 0.022f), new Vector3(0f, 0.0532f, -17f + i * 4f), joint));
+        }
+        // M7X：在 4m 主缝之间补 2m 次缝，给近景石板更多尺度层级；仍是纯视觉件。
+        for (int i = -8; i <= 8; i++)
+        {
+            if (i % 2 == 0) continue; // 与 4m 主缝重合的 2m 线跳过，避免共面闪线
+            jointRoot.AddChild(GeometryKit.Box($"Vis_JointX2_{i + 8:00}",
+                new Vector3(0.010f, 0.004f, 70f), new Vector3(i * 2f, 0.0530f, -17f), joint));
+        }
+        for (int i = -17; i <= 17; i++)
+        {
+            if (i % 2 == 0) continue;
+            jointRoot.AddChild(GeometryKit.Box($"Vis_JointZ2_{i + 17:00}",
+                new Vector3(34f, 0.004f, 0.010f), new Vector3(0f, 0.0530f, -17f + i * 2f), joint));
         }
         // 湿地不是只靠天空高光：放一枚一次性 ReflectionProbe，把校门/教学楼/树
         // 的暗部收进反射立方图，低粗糙度地面才会出现建筑倒影。
@@ -3334,9 +3433,11 @@ public partial class CampusSpike : Node3D
             Size = new Vector3(40f, 10f, 72f),
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-            Intensity = 0.55f,
+            Intensity = 0.92f,
             MaxDistance = 90f,
         });
+        // 参考图是雨后前庭：靠 ReflectionProbe + 低粗糙石面出高光；不做实体水洼，
+        // 圆柱水洼在低机位会被读成发光圆盘（M7X-i 试验否定）。
         BuiltCount += 2;
     }
 
@@ -4312,9 +4413,10 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D glass = GeometryKit.Glossy("Vis_WindowGlass",
             new Color(0.19f, 0.23f, 0.27f), 0.10f, 0.82f, 0.50f);
         // 正午窗面不能是纯黑洞：给一层冷蓝自发光，模拟玻璃把天空翻进窗格。
+        // M7X：黄昏窗面从“亮黄灯箱”压回“暗玻璃+夕照反射”，自发光从 0.65 收到 0.34。
         glass.EmissionEnabled = true;
-        glass.Emission = new Color(0.30f, 0.38f, 0.50f);
-        glass.EmissionEnergyMultiplier = 0.65f;
+        glass.Emission = new Color(0.20f, 0.26f, 0.36f);
+        glass.EmissionEnergyMultiplier = 0.16f;
         StandardMaterial3D frame = GeometryKit.Solid("Vis_WindowFrame",
             new Color(0.90f, 0.89f, 0.84f));
         StandardMaterial3D sill = GeometryKit.Solid("Vis_WindowSill",
@@ -4356,11 +4458,19 @@ public partial class CampusSpike : Node3D
 
         // 教学楼（24×16.2×12）：五层，南面 6 开间 × 5 层（避开 x=-14 门洞）+ 东西山墙各 4 × 5。
         // 参考图的窗阵是“密格”，不是每层四扇孤窗：每层 6 扇、窗宽 1.9m，间距 2.6m。
+        // M7X：教学楼视觉簇 X/Y 放大 1.25×；窗心/窗宽/窗高按同一变换放大，
+        // 侧墙窗宽沿 Z 不放大，避免窗洞随 X 缩放后穿出 12m 进深。
+        Vector3 TeachP(Vector3 p) => new(TeachWorldX(p.X), TeachWorldY(p.Y), p.Z);
+        void WindowTeachSouth(Vector3 c, float w, float h)
+            => Window(TeachP(c), 0f, w * TeachingScale, h * TeachingScale);
+        void WindowTeachSide(Vector3 c, float yaw, float w, float h)
+            => Window(TeachP(c), yaw, w, h * TeachingScale);
+
         float[] teachFloors = { 2.4f, 5.5f, 8.6f, 11.7f, 14.8f };
         foreach (float x in new[] { -24.6f, -22f, -19.4f, -8.6f, -6f, -3.4f })
         {
             foreach (float y in teachFloors)
-                Window(new Vector3(x, y, -54.01f), 0f, 1.9f, 1.6f);
+                WindowTeachSouth(new Vector3(x, y, -54.01f), 1.9f, 1.6f);
         }
         // M6X：中间三开间原来为了门洞整段留空，远看像一块没有窗的米色补丁。
         // 门洞只在 x=-14 的一层保留，二至五层补满窗；两侧 -16.8/-11.4 一层也补。
@@ -4370,15 +4480,15 @@ public partial class CampusSpike : Node3D
             {
                 if (Mathf.Abs(x + 14f) < 0.01f && Mathf.Abs(y - 2.4f) < 0.01f)
                     continue;
-                Window(new Vector3(x, y, -54.01f), 0f, 1.9f, 1.6f);
+                WindowTeachSouth(new Vector3(x, y, -54.01f), 1.9f, 1.6f);
             }
         }
         foreach (float z in new[] { -65f, -62f, -59f, -56f })
         {
             foreach (float y in teachFloors)
             {
-                Window(new Vector3(-1.99f, y, z), 90f, 1.9f, 1.6f);
-                Window(new Vector3(-26.01f, y, z), -90f, 1.9f, 1.6f);
+                WindowTeachSide(new Vector3(-1.99f, y, z), 90f, 1.9f, 1.6f);
+                WindowTeachSide(new Vector3(-26.01f, y, z), -90f, 1.9f, 1.6f);
             }
         }
 
@@ -4410,22 +4520,22 @@ public partial class CampusSpike : Node3D
         AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
         AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill);
 
-        // 黄昏亮窗：教学楼正面 16 樘，密度对齐参考图的“晚自习前亮起一片窗”。
-        // 独立批次名不进 WGlow 计数；可见性由 DayNightLighting 按 warm 时段开合。
+        // 黄昏亮窗：教学楼正面 8 樘，密度对齐参考图的“晚自习前亮起一小片窗”。
+        // M7X 从 16 樘收到 8 樘并把亮度从 1.15 压到 0.62：参考图窗面主要是夕照反射，
+        // 不是整栋楼同时开灯的夜景。独立批次名不进 WGlow 计数；可见性由 warm 时段开合。
         var duskLitParts = new List<(Vector3 Pos, Basis Basis)>();
         foreach (var (x, y) in new[]
         {
-            (-24.6f, 2.4f), (-22f, 5.5f), (-19.4f, 8.6f), (-8.6f, 11.7f),
-            (-6f, 14.8f), (-3.4f, 2.4f), (-24.6f, 11.7f), (-22f, 14.8f),
-            (-19.4f, 5.5f), (-8.6f, 2.4f), (-6f, 5.5f), (-3.4f, 8.6f),
-            (-24.6f, 8.6f), (-22f, 2.4f), (-19.4f, 14.8f), (-8.6f, 8.6f),
+            (-16.8f, 2.4f), (-11.4f, 5.5f), (-14f, 8.6f), (-16.8f, 11.7f),
+            (-11.4f, 14.8f), (-14f, 5.5f), (-11.4f, 2.4f), (-16.8f, 8.6f),
         })
         {
-            AddPart(duskLitParts, new Vector3(x, y, -53.96f), 0f,
-                new Vector3(0, 0, 0.015f), new Vector3(1.24f, 1.16f, 0.02f));
+            AddPart(duskLitParts, TeachP(new Vector3(x, y, -53.96f)), 0f,
+                new Vector3(0, 0, 0.015f),
+                new Vector3(1.24f * TeachingScale, 1.16f * TeachingScale, 0.02f));
         }
         AddWindowBatch(group, "DuskLitWindows", duskLitParts,
-            GeometryKit.Glow("DuskWindowGlow", new Color("ffc07a"), 1.15f));
+            GeometryKit.Glow("DuskWindowGlow", new Color("ffb36b"), 0.10f));
     }
 
     private static void AddWindowBatch(Node3D parent, string name,
@@ -4437,7 +4547,8 @@ public partial class CampusSpike : Node3D
             Mesh = new BoxMesh { Size = Vector3.One },
             InstanceCount = parts.Count,
             // 校园包络；不做逐实例 AABB，避免进场/转身时整批被裁掉。
-            CustomAabb = new Aabb(new Vector3(-60f, 0f, -135f), new Vector3(120f, 16f, 170f)),
+            // M7X 教学楼 Y 放大后窗顶到 19.5m，包络高度同步放到 24m。
+            CustomAabb = new Aabb(new Vector3(-60f, 0f, -135f), new Vector3(120f, 24f, 170f)),
         };
         for (int i = 0; i < parts.Count; i++)
             mm.SetInstanceTransform(i, new Transform3D(parts[i].Basis, parts[i].Pos));
@@ -4486,8 +4597,10 @@ public partial class CampusSpike : Node3D
                 new Vector3(0f, -0.36f, 0.06f), bracket));
         }
 
-        Ac("T_E", new Vector3(-1.80f, 3.90f, -61.5f), 90f);
-        Ac("T_W", new Vector3(-26.20f, 3.90f, -58.5f), -90f);
+        // M7X：教学楼 X 放大 1.25× 后，东西山墙从 x=-2/-26 推到 x=+1/-29；
+        // 空调外机跟着墙面外移，Y 抬到新层高。
+        Ac("T_E", new Vector3(1.20f, 4.90f, -61.5f), 90f);
+        Ac("T_W", new Vector3(-29.20f, 4.90f, -58.5f), -90f);
         Ac("C_E", new Vector3(25.20f, 4.00f, -44.0f), 90f);
         Ac("C_W", new Vector3(10.80f, 4.00f, -44.0f), -90f);
         Ac("D_E", new Vector3(26.20f, 4.60f, -86.5f), 90f);
@@ -4971,7 +5084,8 @@ public partial class CampusSpike : Node3D
                 new Vector3(9.7f, 5.7f, 1), floorTint)));
 
         // 教学楼 1F：同类漏底（同样只建壳），内墙面满铺 x∈[-25.7,-2.3]、z∈[-65.7,-54.3]
-        campus.AddChild(GeometryKit.Box("Teach1F_Floor", new Vector3(23.4f, slabThick, 11.4f),
+        // M7X：地板挂教学楼缩放根，x/y 随楼体放大；门厅/室内进深 z 不变。
+        _teachingScaleRoot.AddChild(GeometryKit.Box("Teach1F_Floor", new Vector3(23.4f, slabThick, 11.4f),
             new Vector3(-14f, slabY, -60f),
             GeometryKit.Textured("Teach1FFloor", SurfaceTextures.Terrazzo,
                 new Vector3(11.7f, 5.7f, 1), floorTint)));

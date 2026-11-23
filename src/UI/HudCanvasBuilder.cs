@@ -23,7 +23,7 @@ namespace DormitoryNotes.UI
             hud.AddChild(topLeft);
 
             // TimeBack 保留原名与“暗玻璃 Panel + 可访问性高对比”口径，改成圆形罗盘底。
-            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(180f, 180f), 90, 0.34f);
+            Panel timeBack = HudTheme.MakeGlassPanel("TimeBack", new Vector2(180f, 180f), 90, 0.07f);
             timeBack.Position = Vector2.Zero;
             topLeft.AddChild(timeBack);
 
@@ -129,7 +129,7 @@ namespace DormitoryNotes.UI
             topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topRight);
 
-            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(300f, 118f), 12, 0.28f);
+            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(300f, 118f), 12, 0.02f);
             statusBack.Position = Vector2.Zero;
             topRight.AddChild(statusBack);
 

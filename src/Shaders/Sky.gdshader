@@ -57,7 +57,7 @@ void sky() {
     vec2 dxz = normalize(d.xz + vec2(1e-5));
     vec2 gxz = normalize(glow_dir.xz + vec2(1e-5));
     float toward_glow = clamp(dot(dxz, gxz), 0.0, 1.0);
-    float hcol_mix = pow(toward_glow, 8.0) * (1.0 - smoothstep(0.02, 0.34, h));
+    float hcol_mix = pow(toward_glow, 20.0) * (1.0 - smoothstep(0.02, 0.30, h));
     vec3 hcol = mix(horizon_away_color, horizon_color, hcol_mix);
     vec3 col = mix(hcol, zenith_color, pow(h, 0.55));
 
@@ -70,19 +70,19 @@ void sky() {
     col += sun_color * sun_disk * 0.05 * sun_energy * above;
     // 参考图的夕阳不是一颗孤立亮点，而是贴着地平线、从楼后漫出来的一大片暖光。
     // 用低频天顶权重铺开，避免只有太阳附近一圈光晕。
-    float low_glow = pow(max(0.0, 1.0 - h * 1.8), 2.5) * pow(toward_glow, 10.0);
-    col += sun_color * low_glow * 0.25 * above;
+    float low_glow = pow(max(0.0, 1.0 - h * 1.8), 2.5) * pow(toward_glow, 18.0);
+    col += sun_color * low_glow * 0.30 * above;
 
     // 构图破口：低空一大片橙粉天光，中心压在楼后；云层在它周围让开。
     float mu_glow = max(dot(d, normalize(glow_dir)), 0.0);
     float glow_alt = pow(max(0.0, 1.0 - h * 1.10), 2.5);
-    float glow_burst = pow(mu_glow, 10.0) * glow_alt * glow_strength;
-    float glow_core = pow(mu_glow, 24.0) * smoothstep(0.0, 0.14, h)
+    float glow_burst = pow(mu_glow, 18.0) * glow_alt * glow_strength * 2.0;
+    float glow_core = pow(mu_glow, 56.0) * smoothstep(0.0, 0.14, h)
         * pow(max(0.0, 1.0 - h * 1.8), 2.0) * glow_strength;
-    col += glow_color * (glow_burst * 0.90 + glow_core * 6.00);
+    col += glow_color * (glow_burst * 0.55 + glow_core * 7.00);
     // 破口是低空地平线现象：必须随仰角衰减，否则 dot 在整条子午线上都接近 1，
     // 会把头顶的云也染成粉色（M7W 首轮过曝的原因）。
-    float glow_hole = smoothstep(0.88, 0.97, mu_glow) * glow_alt
+    float glow_hole = smoothstep(0.935, 0.982, mu_glow) * glow_alt
         * glow_strength;
     // 月亮：低强度光晕 + 小盘。
     float mm = max(dot(d, normalize(moon_dir)), 0.0);
@@ -111,7 +111,7 @@ void sky() {
     float detail = sl_fbm(cuv * 5.4 - wind * 0.55 + vec2(3.7, 8.1));
     float detail2 = sl_fbm(cuv * 12.0 + wind * 1.4 + vec2(11.3, 5.7));
     float shape = base * 0.58 + detail * 0.28 + detail2 * 0.14;
-    float cov = smoothstep(0.30, 0.48, shape) * cloud_cover
+    float cov = smoothstep(0.34, 0.52, shape) * cloud_cover
         * smoothstep(0.010, 0.14, h);
     // 太阳位置 + 构图破口都要留出云洞：参考图的亮橙天光正是从钟楼后的云缝里透出来的。
     float sun_hole = smoothstep(0.72, 0.96, mu) * smoothstep(0.0, 0.25, h);
@@ -119,41 +119,44 @@ void sky() {
 
     // 云底：背光偏冷蓝灰；受光面：暖橙 + 银边（靠太阳方向权重）。
     float sun_prox = pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0);
-    float glow_prox = pow(mu_glow, 24.0) * glow_alt * glow_strength;
-    float glow_near = pow(mu_glow, 10.0) * glow_alt * glow_strength;
-    vec3 cloud_dark = mix(horizon_away_color * 0.04, vec3(0.008, 0.011, 0.020), 0.70);
-    vec3 cloud_lit = mix(horizon_color * 0.10, sun_color * 0.42, 0.40);
+    float glow_prox = pow(mu_glow, 40.0) * glow_alt * glow_strength;
+    float glow_near = pow(mu_glow, 18.0) * glow_alt * glow_strength;
+    vec3 cloud_dark = mix(horizon_away_color * 0.12, vec3(0.020, 0.024, 0.035), 0.62);
+    vec3 cloud_lit = mix(horizon_color * 0.22, sun_color * 0.62, 0.45);
     float density = smoothstep(0.08, 0.34, shape);
     vec3 cloud_col = mix(cloud_lit, cloud_dark,
-        clamp(density * 0.96 + (1.0 - sun_prox) * 0.14, 0.0, 1.0));
+        clamp(density * 0.98 + (1.0 - sun_prox) * 0.10, 0.0, 1.0));
     // 破口核心一小圈云被夕照染成橙粉；范围必须窄，否则整片天空都会发粉。
-    cloud_col += glow_color * glow_prox * 0.55;
-    cloud_col += glow_color * pow(mu_glow, 40.0) * glow_alt * glow_strength * 0.25;
+    cloud_col += glow_color * glow_prox * 0.45;
+    cloud_col += glow_color * pow(mu_glow, 64.0) * glow_alt * glow_strength * 0.15;
     // 破口外一圈：云缘吃到的暖反照，比核心宽但比整片天窄。
-    cloud_col += glow_color * glow_near * 0.18;
+    cloud_col += glow_color * glow_near * 0.08;
+    // 云体内部再吃一层低频明暗，避免整片云压成一个均匀色块。
+    cloud_col *= 0.45 + 0.72 * base + 0.40 * detail;
 
     // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。破口边缘用暖橙而不是银白。
     float rim = max(0.0, smoothstep(0.24, 0.35, shape) - smoothstep(0.38, 0.51, shape));
-    float light_prox = sun_prox + glow_near * 1.6;
-    cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 1.55;
+    float light_prox = sun_prox + glow_near * 0.90;
+    cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 2.30;
+    cloud_col += vec3(0.48, 0.52, 0.60) * rim * 1.10;
 
     col = mix(col, cloud_col, cov);
     // 云体整体压暗：参考图是压城暗云，云心比云隙暗；银边在上面单独保留。
-    col *= 1.0 - 0.72 * cov * smoothstep(0.02, 0.42, h);
-    col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 0.60;
+    col *= 1.0 - 0.68 * cov * smoothstep(0.02, 0.42, h);
+    col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 0.45;
 
     // 黄昏压城：整片天空往石板蓝灰里压，地平线保留暖橙（参考图的冷暖对比）。
     // 破口附近不压，否则夕照会被石板灰洗掉。
-    vec3 storm = mix(vec3(0.012, 0.016, 0.030), vec3(0.10, 0.045, 0.030),
+    vec3 storm = mix(vec3(0.006, 0.009, 0.018), vec3(0.080, 0.034, 0.022),
         pow(max(0.0, 1.0 - h), 6.0));
     col = mix(col, storm, storm_mix * smoothstep(0.0, 0.55, h)
-        * (1.0 - 0.80 * glow_hole));
+        * (1.0 - 0.74 * glow_hole));
 
     // 云洞核心填一块暖橙天光，避免 AgX 把高亮渐变洗成粉紫；
     // 范围仍随仰角收窄，只覆盖钟楼后那一块。
-    float glow_patch = smoothstep(0.90, 0.985, mu_glow)
-        * (1.0 - smoothstep(0.06, 0.34, h)) * glow_strength;
-    vec3 glow_hot = mix(glow_color, vec3(1.0, 0.62, 0.30), 0.35) * 1.15;
+    float glow_patch = smoothstep(0.945, 0.988, mu_glow)
+        * (1.0 - smoothstep(0.05, 0.28, h)) * glow_strength;
+    vec3 glow_hot = mix(glow_color, vec3(1.0, 0.55, 0.20), 0.45) * 1.35;
     col = mix(col, glow_hot, glow_patch * 0.85);
 
     // 地平线以下：地面/海雾，避免出现纯黑。
