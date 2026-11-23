@@ -456,12 +456,12 @@ public partial class CampusSpike : Node3D
 
         StandardMaterial3D granite = GeometryKit.Textured("SouthGateGranite",
             SurfaceTextures.Cement, new Vector3(6.0f, 10.0f, 1f),
-            new Color(0.50f, 0.51f, 0.52f));
+            new Color(0.47f, 0.48f, 0.49f));
         granite.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 
         StandardMaterial3D postStone = GeometryKit.Textured("SouthGatePostStone",
             SurfaceTextures.Cement, new Vector3(5.0f, 10.0f, 1f),
-            new Color(0.47f, 0.48f, 0.49f));
+            new Color(0.45f, 0.46f, 0.47f));
         postStone.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 
         StandardMaterial3D gateCap = GeometryKit.Textured("SouthGateCapStone",
@@ -469,14 +469,30 @@ public partial class CampusSpike : Node3D
             new Color(0.43f, 0.44f, 0.45f));
         gateCap.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
 
-        Pillar(campus, "SouthGate_PostL", new Vector3(1.05f, 5.40f, 1.05f), new Vector3(-8.0f, 2.70f, 1.5f),
+        Pillar(campus, "SouthGate_PostL", new Vector3(0.82f, 3.30f, 0.82f), new Vector3(-8.0f, 1.65f, 1.5f),
             postStone);
-        var postCap = GeometryKit.Box("SouthGate_PostL_Cap", new Vector3(1.38f, 0.22f, 1.38f),
-            new Vector3(-8.0f, 5.52f, 1.5f), gateCap);
-        var postBase = GeometryKit.Box("SouthGate_PostL_Base", new Vector3(1.30f, 0.34f, 1.30f),
+        var postCap = GeometryKit.Box("SouthGate_PostL_Cap", new Vector3(1.10f, 0.22f, 1.10f),
+            new Vector3(-8.0f, 3.41f, 1.5f), gateCap);
+        var postBase = GeometryKit.Box("SouthGate_PostL_Base", new Vector3(1.05f, 0.34f, 1.05f),
             new Vector3(-8.0f, 0.17f, 1.5f), gateCap);
         campus.AddChild(postCap);
         campus.AddChild(postBase);
+        // 参考图左侧是较矮的灯柱式门柱：柱顶一盏暖灯，不参与主体剪影。
+        var gateLampHead = GeometryKit.Box("SouthGate_PostL_Lamp",
+            new Vector3(0.46f, 0.12f, 0.46f), new Vector3(-8.0f, 3.60f, 1.5f),
+            GeometryKit.Glow("GatePostLampGlow", new Color("ffe2ae"), 1.7f));
+        gateLampHead.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        gateLampHead.Layers = 32;
+        campus.AddChild(gateLampHead);
+        campus.AddChild(new OmniLight3D
+        {
+            Name = "SouthGate_PostL_Light",
+            Position = new Vector3(-8.0f, 3.48f, 1.5f),
+            LightColor = new Color("ffd9a4"),
+            LightEnergy = 1.1f,
+            OmniRange = 5.5f,
+            ShadowEnabled = false,
+        });
         // 右柱在竖碑内部，视觉隐藏但保留同名节点/碰撞供审计与门体阻挡。
         campus.AddChild(new Node3D
         {
@@ -566,7 +582,7 @@ public partial class CampusSpike : Node3D
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
         BuildingWithDoor(_teachingScaleRoot, "TeachingBuilding", new Vector3(24, 16.2f, 12), new Vector3(-14, 0, -60),
-            GeometryKit.BuildingWall("BuildingTeaching", new Color("b7b8b3"), 1.5f));
+            GeometryKit.BuildingWall("BuildingTeaching", new Color("a8a59f"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.BuildingWall("BuildingCanteen", new Color("b6b1a5"), 1.2f));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
@@ -1183,7 +1199,7 @@ public partial class CampusSpike : Node3D
         var baseMat = GeometryKit.Solid("FlagBase", new Color(0.55f, 0.55f, 0.52f));
         var flagRed = GeometryKit.Solid("FlagRed", new Color(0.7f, 0.12f, 0.12f));
 
-        var pole = new Node3D { Name = "Flagpole", Position = new Vector3(-13, 0, -24) };
+        var pole = new Node3D { Name = "Flagpole", Position = new Vector3(-24.5f, 0, -30) };
 
         pole.AddChild(GeometryKit.Cylinder("Pole", 11f, 0.32f, new Vector3(0, 5.5f, 0), poleMat));
         var body = new StaticBody3D { Name = "FlagPoleBody", Position = new Vector3(0, 5.5f, 0) };
@@ -4526,8 +4542,8 @@ public partial class CampusSpike : Node3D
         var duskLitParts = new List<(Vector3 Pos, Basis Basis)>();
         foreach (var (x, y) in new[]
         {
-            (-16.8f, 2.4f), (-11.4f, 5.5f), (-14f, 8.6f), (-16.8f, 11.7f),
-            (-11.4f, 14.8f), (-14f, 5.5f), (-11.4f, 2.4f), (-16.8f, 8.6f),
+            (-8.6f, 2.4f), (-6f, 5.5f), (-8.6f, 8.6f),
+            (-22f, 2.4f), (-24.6f, 5.5f), (-6f, 11.7f),
         })
         {
             AddPart(duskLitParts, TeachP(new Vector3(x, y, -53.96f)), 0f,
@@ -4535,7 +4551,7 @@ public partial class CampusSpike : Node3D
                 new Vector3(1.24f * TeachingScale, 1.16f * TeachingScale, 0.02f));
         }
         AddWindowBatch(group, "DuskLitWindows", duskLitParts,
-            GeometryKit.Glow("DuskWindowGlow", new Color("ffb36b"), 0.10f));
+            GeometryKit.Glow("DuskWindowGlow", new Color("ffdfae"), 0.45f));
     }
 
     private static void AddWindowBatch(Node3D parent, string name,
@@ -4688,11 +4704,7 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D band = GeometryKit.Solid("Vis_TeachBand",
             new Color(0.84f, 0.81f, 0.73f));
         StandardMaterial3D pilaster = GeometryKit.Solid("Vis_TeachPilaster",
-            new Color(0.55f, 0.31f, 0.23f));
-        // 参考图中央钟塔是暖砖色；只给塔体，不在立面贴一整块大红板。
-        StandardMaterial3D towerBrick = GeometryKit.TexturedAsset("Vis_TeachClockBrick",
-            Cc0SurfaceTextures.Concrete030, new Vector3(2.0f, 1.5f, 0.2f),
-            new Color(0.66f, 0.40f, 0.32f));
+            new Color(0.48f, 0.30f, 0.245f));
         StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
             new Color(0.70f, 0.71f, 0.70f));
         StandardMaterial3D acGrille = GeometryKit.Solid("Vis_AcGrille",
@@ -4703,6 +4715,9 @@ public partial class CampusSpike : Node3D
             new Color(0.62f, 0.60f, 0.565f));
         StandardMaterial3D dial = GeometryKit.Solid("Vis_ClockDial",
             new Color(0.90f, 0.89f, 0.84f));
+        dial.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        StandardMaterial3D clockStone = GeometryKit.Solid("Vis_ClockStone",
+            new Color(0.50f, 0.47f, 0.42f));
         StandardMaterial3D hand = GeometryKit.Solid("Vis_ClockHand",
             new Color(0.12f, 0.115f, 0.105f));
 
@@ -4755,27 +4770,34 @@ public partial class CampusSpike : Node3D
                 new Vector3(-14f, 0.09f + step * 0.18f, -52.45f + step * 0.18f), band));
         }
 
-        // 屋顶钟楼 + 表盘（五层楼顶 16.2、屋面板顶 16.8）
-        group.AddChild(GeometryKit.Box("Vis_TeachClockTower", new Vector3(3.4f, 2.5f, 0.9f),
-            new Vector3(-14f, 18.05f, -54.0f), towerBrick));
-        // 深色底盘让白表盘在灰色钟楼上读得出来（钟楼正面朝校内 +Z）
-        var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.24f,
-            new Vector3(-14f, 18.05f, -53.49f), hand);
+        // 钟面直接嵌在南立面（参考图没有屋顶塔，钟在四层中段窗间）。
+        // 立面中央 x=-14 处的五层通高是窗阵+砖壁柱，钟盘压在 4 层窗间更接近参考。
+        group.AddChild(GeometryKit.Box("Vis_TeachClockPanel", new Vector3(3.4f, 3.2f, 0.12f),
+            new Vector3(-14f, 13.65f, -53.92f), clockStone));
+        // 深色底盘让白表盘在立面上读得出来（钟面朝校内 +Z）
+        var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.50f,
+            new Vector3(-14f, 13.65f, -53.84f), hand);
         back.RotationDegrees = new Vector3(90f, 0f, 0f);
         group.AddChild(back);
-        var face = GeometryKit.Cylinder("Vis_TeachClockFace", 0.06f, 1.90f,
-            new Vector3(-14f, 18.05f, -53.43f), dial);
+        var face = GeometryKit.Cylinder("Vis_TeachClockFace", 0.06f, 2.24f,
+            new Vector3(-14f, 13.65f, -53.78f), dial);
         face.RotationDegrees = new Vector3(90f, 0f, 0f);
         group.AddChild(face);
         // 时针/分针（10:10 姿态）
-        var hour = GeometryKit.Box("Vis_ClockHour", new Vector3(0.09f, 0.62f, 0.03f),
-            new Vector3(-14f, 18.22f, -53.38f), hand);
+        var hour = GeometryKit.Box("Vis_ClockHour", new Vector3(0.09f, 0.70f, 0.03f),
+            new Vector3(-14f, 13.85f, -53.73f), hand);
         hour.RotationDegrees = new Vector3(0f, 0f, -28f);
         group.AddChild(hour);
-        var minute = GeometryKit.Box("Vis_ClockMinute", new Vector3(0.07f, 0.86f, 0.03f),
-            new Vector3(-13.92f, 18.10f, -53.38f), hand);
+        var minute = GeometryKit.Box("Vis_ClockMinute", new Vector3(0.07f, 0.98f, 0.03f),
+            new Vector3(-13.92f, 13.72f, -53.73f), hand);
         minute.RotationDegrees = new Vector3(0f, 0f, 62f);
         group.AddChild(minute);
+        foreach (var clockPart in group.FindChildren("Vis_TeachClock*", "MeshInstance3D", true, false))
+            if (clockPart is MeshInstance3D towerMesh)
+                towerMesh.Layers = 32;
+        foreach (var clockPart in group.FindChildren("Vis_Clock*", "MeshInstance3D", true, false))
+            if (clockPart is MeshInstance3D clockMesh)
+                clockMesh.Layers = 32;
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)

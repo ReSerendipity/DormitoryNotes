@@ -63,7 +63,7 @@ namespace DormitoryNotes.Spike
             // 9~11) 室外道具组：湖岸长椅 / 步道长椅（#3 西移 2m 后）/ 旗杆
             await RenderAt(camera, "props-bench-lakeside.png", new Vector3(-10f, 2.4f, -80f), new Vector3(-6f, 0.8f, -86f));
             await RenderAt(camera, "props-bench-path.png", new Vector3(-16.5f, 2.2f, -42f), new Vector3(-12f, 0.8f, -46f));
-            await RenderAt(camera, "props-flagpole.png", new Vector3(-7f, 3.2f, -18f), new Vector3(-13f, 5.5f, -24f));
+            await RenderAt(camera, "props-flagpole.png", new Vector3(-18f, 3.2f, -24f), new Vector3(-24.5f, 5.5f, -30f));
             // 宿舍 2F 室内批·阶段 1：1F 前室看楼梯 / 2F 走廊
             await RenderAt(camera, "dorm2f-stair.png", new Vector3(7.6f, 1.7f, -83.3f), new Vector3(12.4f, 2.1f, -83.3f));
             await RenderAt(camera, "dorm2f-corridor.png", new Vector3(24.2f, 4.4f, -83.0f), new Vector3(10.5f, 2.4f, -83.3f));

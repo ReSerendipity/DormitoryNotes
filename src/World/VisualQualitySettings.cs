@@ -24,7 +24,7 @@ namespace DormitoryNotes.World
         public static bool SsilEnabled => false;
         public static bool VolumetricFogEnabled => Current == VisualQuality.High;
 
-        public static float FogSkyAffect => Current == VisualQuality.Low ? 0f : 0.30f;
+        public static float FogSkyAffect => Current == VisualQuality.Low ? 0f : 0.05f;
         public static float FogHeight => Current == VisualQuality.Low ? 0f : 2.0f;
         public static float FogHeightDensity => Current == VisualQuality.Low ? 0f : 0.030f;
         public static float FogAerialPerspective => Current == VisualQuality.Low ? 0f : 0.30f;
@@ -53,7 +53,7 @@ namespace DormitoryNotes.World
                 env.VolumetricFogDensity = 0.013f;
                 env.VolumetricFogAnisotropy = 0.60f;
                 env.VolumetricFogLength = 40f;
-                env.VolumetricFogSkyAffect = 0.15f;
+                env.VolumetricFogSkyAffect = 0.02f;
             }
 
             ApplyFog(env);

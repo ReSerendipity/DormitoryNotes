@@ -116,7 +116,7 @@ namespace DormitoryNotes.Spike
             {
                 avatar.EnableThirdPerson(true);
                 avatar.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 9f), 0f, -0.06f, "over-shoulder");
+                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 9f), 0f, 0.15f, "over-shoulder");
                 avatar.ClearEvidenceWalkPose();
                 avatar.EnableThirdPerson(false);
             }
@@ -125,19 +125,19 @@ namespace DormitoryNotes.Spike
             await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -26f), 0f, 0.06f, "teach-facade");
 
             await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
-            await Shoot(clock, player, camera, 1055, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
+            await Shoot(clock, player, camera, 1070, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
             // M3 参考同构：黄昏越肩，人物左、校门右、教学楼在中
             var avatarDusk = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
             if (avatarDusk != null)
             {
                 avatarDusk.EnableThirdPerson(true);
                 avatarDusk.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 9f), 0f, 0.30f, "over-shoulder-dusk");
+                await Shoot(clock, player, camera, 1070, new Vector3(-2f, 0.85f, 9f), 0f, 0.30f, "over-shoulder-dusk");
                 avatarDusk.ClearEvidenceWalkPose();
                 avatarDusk.EnableThirdPerson(false);
             }
             // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
-            await Shoot(clock, player, camera, 1055, new Vector3(-2f, 1.70f, 9f), 0f, 0.05f, "dusk-campus");
+            await Shoot(clock, player, camera, 1070, new Vector3(-2f, 1.70f, 9f), 0f, 0.05f, "dusk-campus");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
 
 

@@ -5071,9 +5071,9 @@ public partial class P1aSelfTest : Node
         Node3D? flagpole = GetNodeOrNull<Node3D>("../Campus/SceneProps/Flagpole");
         CylinderMesh? poleMesh = flagpole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
         Check(flagpole != null
-              && flagpole.GlobalPosition.DistanceTo(new Vector3(-13, 0, -24)) < 0.01f
+              && flagpole.GlobalPosition.DistanceTo(new Vector3(-24.5f, 0, -30)) < 0.01f
               && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
-            "场景件旗杆落位 (-13,0,-24)，杆 r0.16×h11");
+            "场景件旗杆落位 (-24.5,0,-30)，杆 r0.16×h11");
 
         // 真实物理射线（引擎 DirectSpaceState；纯摆件无交互脚本，验碰撞体在物理空间可命中）
         await WaitP1b(0.1f);
@@ -5082,7 +5082,7 @@ public partial class P1aSelfTest : Node
             "场景件长椅坐面碰撞体可被射线命中（站立面）");
         Check(HitsBody(space, new Vector3(12.5f, 3, -72), "TrashBody"),
             "场景件垃圾桶身碰撞体可被射线命中");
-        Check(HitsBody(space, new Vector3(-13, 12.5f, -24), "FlagPoleBody"),
+        Check(HitsBody(space, new Vector3(-24.5f, 12.5f, -30), "FlagPoleBody"),
             "场景件旗杆碰撞体可被射线命中（杆顶 y11 起算，非从杆内起射）");
 
         // 纯摆件零交互语义：12 个摆件子树里不得挂 InteractableObject（否则会抢焦点）
