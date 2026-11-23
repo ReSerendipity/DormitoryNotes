@@ -116,7 +116,7 @@ namespace DormitoryNotes.Spike
             {
                 avatar.EnableThirdPerson(true);
                 avatar.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 12f), 0f, -0.10f, "over-shoulder");
+                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 9f), 0f, -0.06f, "over-shoulder");
                 avatar.ClearEvidenceWalkPose();
                 avatar.EnableThirdPerson(false);
             }
@@ -132,12 +132,12 @@ namespace DormitoryNotes.Spike
             {
                 avatarDusk.EnableThirdPerson(true);
                 avatarDusk.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 12f), 0f, -0.10f, "over-shoulder-dusk");
+                await Shoot(clock, player, camera, 1055, new Vector3(-2f, 0.85f, 9f), 0f, 0.30f, "over-shoulder-dusk");
                 avatarDusk.ClearEvidenceWalkPose();
                 avatarDusk.EnableThirdPerson(false);
             }
             // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
-            await Shoot(clock, player, camera, 1055, new Vector3(-2f, 1.70f, 12f), 0f, 0.05f, "dusk-campus");
+            await Shoot(clock, player, camera, 1055, new Vector3(-2f, 1.70f, 9f), 0f, 0.05f, "dusk-campus");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
 
 
@@ -178,6 +178,27 @@ namespace DormitoryNotes.Spike
             HideDebugChrome();
             if (GetTree().Root.FindChild("QuestPanel", true, false) is DormitoryNotes.UI.QuestPanel questPanel)
                 questPanel.Show("追校", "同正教学楼 · 81m", false);
+            // 参考图 HUD 只有罗盘/任务/四图标：取证帧隐去时间、数值行与任务黑底。
+            Node root = GetTree().Root;
+            if (root.FindChild("TopLeft", true, false) is Control hudTopLeft)
+            {
+                foreach (string name in new[] { "TimeDisplay", "DayDisplay", "PeriodDisplay" })
+                    if (hudTopLeft.GetNodeOrNull<Control>(name) is { } c)
+                        c.Visible = false;
+            }
+            if (root.FindChild("TopRight", true, false) is Control hudTopRight)
+            {
+                foreach (string name in new[] { "SanityText", "StaminaTextTop", "BatteryText" })
+                    if (hudTopRight.GetNodeOrNull<Control>(name) is { } c)
+                        c.Visible = false;
+                if (hudTopRight.GetNodeOrNull<Control>("StatusBack") is { } sb)
+                    sb.Visible = false;
+            }
+            if (root.FindChild("QuestPanel", true, false) is DormitoryNotes.UI.QuestPanel qp
+                && qp.GetNodeOrNull<Control>("Background") is { } questBg)
+                questBg.Visible = false;
+            // 任务卡是淡入的；只等一帧会截到 alpha≈0 的初始状态，补 0.22s 让淡入完成。
+            await ToSignal(GetTree().CreateTimer(0.22f), SceneTreeTimer.SignalName.Timeout);
             // 隐藏后必须再走一帧，否则截到的还是上一帧的调试浮层。
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
@@ -223,10 +244,11 @@ namespace DormitoryNotes.Spike
             Vector3[] spots =
             {
                 new(-3.5f, 0f, 4.0f), new(3.2f, 0f, 3.0f), new(-6.2f, 0f, 1.2f), new(6.6f, 0f, 1.8f),
+                new(3.4f, 0f, -5.5f),
                 new(-8f, 0f, -12f), new(0f, 0f, -15f), new(8f, 0f, -18f),
                 new(-4f, 0f, -22f), new(5f, 0f, -26f), new(-9f, 0f, -30f),
             };
-            float[] scales = { 1.00f, 0.97f, 1.04f, 0.99f, 0.98f, 1.03f, 0.95f, 1.06f, 0.99f, 0.96f };
+            float[] scales = { 1.00f, 0.97f, 1.04f, 0.99f, 1.02f, 0.98f, 1.03f, 0.95f, 1.06f, 0.99f, 0.96f };
             Color[] coats =
             {
                 new(0.40f, 0.42f, 0.45f), new(0.11f, 0.13f, 0.19f), new(0.56f, 0.57f, 0.59f),

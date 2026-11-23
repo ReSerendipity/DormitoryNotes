@@ -505,7 +505,7 @@ namespace DormitoryNotes.World
             if (_duskFill == null || !IsInstanceValid(_duskFill))
                 _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
             if (_duskFill != null)
-                _duskFill.LightEnergy = warm * 2.6f;
+                _duskFill.LightEnergy = warm * 1.9f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.34f * warm;
 
@@ -546,7 +546,7 @@ namespace DormitoryNotes.World
             // 构图光位：从黄昏机位看，教学楼在 (-14,0,-60)，破口压在楼后偏右；
             // 与真实太阳方位解耦，只负责云洞和地平线暖光。
             skyMat.SetShaderParameter("glow_dir",
-                new Vector3(-0.16f, 0.14f, -0.977f).Normalized());
+                new Vector3(-0.19f, 0.12f, -0.975f).Normalized());
             skyMat.SetShaderParameter("glow_strength", warm);
             skyMat.SetShaderParameter("glow_color", ToVec3(new Color(1.00f, 0.50f, 0.16f)));
             float nightFade = Mathf.Clamp((0.08f - sunStrength) / 0.08f, 0f, 1f);
@@ -557,7 +557,7 @@ namespace DormitoryNotes.World
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
             float cloudCover = 0.30f + 0.10f * sunStrength + 0.72f * warm;
             skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.90f));
-            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.65f, 0f, 0.65f));
+            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.78f, 0f, 0.78f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
@@ -582,7 +582,7 @@ namespace DormitoryNotes.World
             if (minute < _dawnTime + 60)
                 color = new Color(0.55f, 0.62f, 0.75f); // 清晨冷蓝
             else if (minute > _duskTime - 90)
-                color = new Color(0.85f, 0.5f, 0.35f); // 黄昏
+                color = new Color(0.92f, 0.62f, 0.42f); // 黄昏
             else
                 color = new Color(0.95f, 0.93f, 0.88f); // 白天
 
