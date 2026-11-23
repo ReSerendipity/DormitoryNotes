@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.286 - Forward+ - Using Device #0: Intel - Intel(R) Arc(TM) Graphics
+
+[P9] sky=shader background=Sky tonemap=Agx
+DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
+SPIKE_BUILT nodes=1875
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7af-final-teach-facade.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7af-final-in-noon.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7af-final-in-dusk.png size=1920x1080
+WARNING: 7 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)
