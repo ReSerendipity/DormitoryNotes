@@ -147,6 +147,19 @@ namespace DormitoryNotes.Spike
                 return false;
             }
             _torso = model;
+            // M7U：M7Q 把整顶发帽放大 14% 后把 59 束 HairLock 全吞进帽壳，背面变成
+            // 一整块光滑“头盔”。改为只横向 4%、纵向 3%，让发束重新露出轮廓；
+            // 耳朵已在下面按名字隐藏，不再需要靠发帽遮耳。
+            if (model.FindChild("HairCap", true, false) is Node3D hairCap)
+                hairCap.Scale = new Vector3(1.04f, 1.00f, 1.03f);
+            // 参考图的短发把耳朵完全盖住；GLB 的耳片在低模头上是一块肉色圆片，
+            // 直接从渲染里关掉，后脑由 HairCap/HairLock 兜底，不会露洞。
+            foreach (var ear in model.FindChildren("*", "MeshInstance3D", true, false)
+                         .OfType<MeshInstance3D>())
+            {
+                if (ear.Name.ToString().StartsWith("Ear"))
+                    ear.Visible = false;
+            }
 
             // 角色自阴影在低角度夕阳下会产生密集噪点（颈部/裤腿/手背）。
             // 角色本体不投自阴影，地面补一张椭圆软阴影贴片。
@@ -193,8 +206,14 @@ namespace DormitoryNotes.Spike
                     }
                     var copy = (StandardMaterial3D)mat.Duplicate();
                     copy.RimEnabled = true;
-                    copy.Rim = 0.75f;
-                    copy.RimTint = 0.2f;
+                    copy.Rim = 0.30f;
+                    copy.RimTint = 0.12f;
+                    // 参考图的短发有细窄高光带；给发壳/发束加各向异性反射，
+                    // 低模也能读成“发丝”而不是一整块哑光橡皮。
+                    copy.Roughness = 0.42f;
+                    copy.Metallic = 0.0f;
+                    copy.AnisotropyEnabled = true;
+                    copy.Anisotropy = 0.30f;
                     mesh.SetSurfaceOverrideMaterial(i, copy);
                 }
             }
@@ -217,20 +236,53 @@ namespace DormitoryNotes.Spike
                     if (mesh.GetActiveMaterial(i) is not StandardMaterial3D mat)
                         continue;
                     string key = mat.ResourceName;
+                    string meshName = mesh.Name.ToString();
+                    // 鞋和背带跟外套共用材质，但参考图里鞋是深灰、背带是近黑，
+                    // 按网格名分流出独立材质键，避免把整件外套一起压黑。
+                    if (meshName is "LegL_Shoe" or "LegR_Shoe")
+                        key = "MvpShoe";
+                    else if (meshName.StartsWith("BagStrap") || meshName == "ChestStrap")
+                        key = "MvpBagStrap";
                     if (!own.TryGetValue(key, out var copy))
                     {
                         copy = (StandardMaterial3D)mat.Duplicate();
                         switch (key)
                         {
                             case "MvpJacket":
-                                copy.AlbedoColor = new Color(0.62f, 0.64f, 0.66f);
+                                copy.AlbedoColor = new Color(0.56f, 0.60f, 0.64f);
+                                copy.Roughness = 0.92f;
                                 break;
                             case "MvpNavy":
-                                copy.AlbedoColor = new Color(0.085f, 0.10f, 0.15f);
+                                copy.AlbedoColor = new Color(0.075f, 0.09f, 0.135f);
                                 break;
                             case "MvpHair":
+                                copy.AlbedoColor = new Color(0.030f, 0.028f, 0.030f);
+                                break;
                             case "MvpHairCards":
-                                copy.AlbedoColor = new Color(0.10f, 0.085f, 0.075f);
+                                copy.AlbedoColor = new Color(0.115f, 0.092f, 0.075f);
+                                break;
+                            case "MvpBag":
+                                copy.AlbedoColor = new Color(0.030f, 0.034f, 0.042f);
+                                copy.Roughness = 0.72f;
+                                break;
+                            case "MvpBagStrap":
+                                copy.AlbedoColor = new Color(0.025f, 0.030f, 0.038f);
+                                break;
+                            case "MvpShoe":
+                                copy.AlbedoColor = new Color(0.10f, 0.105f, 0.115f);
+                                copy.Roughness = 0.78f;
+                                break;
+                            case "MvpPants":
+                                copy.AlbedoColor = new Color(0.075f, 0.09f, 0.13f);
+                                break;
+                            case "MvpNavy2":
+                                copy.AlbedoColor = new Color(0.07f, 0.085f, 0.13f);
+                                break;
+                            case "MvpWhite":
+                                copy.AlbedoColor = new Color(0.84f, 0.86f, 0.88f);
+                                break;
+                            case "MvpStitch":
+                                copy.AlbedoColor = new Color(0.33f, 0.29f, 0.25f);
                                 break;
                             default:
                                 continue;

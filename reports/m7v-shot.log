@@ -1,0 +1,45 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+ERROR: Cannot find a compatible Vulkan installable client driver (ICD).
+
+vkCreateInstance Failure
+   at: _create_vulkan_instance (drivers/vulkan/rendering_context_driver_vulkan.cpp:885)
+ERROR: Condition "err != OK" is true. Returning: err
+   at: _initialize_instance (drivers/vulkan/rendering_context_driver_vulkan.cpp:750)
+ERROR: Condition "err != OK" is true. Returning: err
+   at: initialize (drivers/vulkan/rendering_context_driver_vulkan.cpp:918)
+D3D12 12_0 - Forward+ - Using Device #0: Microsoft - Microsoft Basic Render Driver
+WARNING: Your video card drivers seem not to support Vulkan, switching to Direct3D 12.
+   at: DisplayServerWindows (platform/windows/display_server_windows.cpp:8103)
+
+[P9] sky=shader background=Sky tonemap=Agx
+DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
+SPIKE_BUILT nodes=1873
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-campus-approach.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-mainblock-view.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-over-shoulder.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-teach-facade.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-in-noon.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-in-dusk.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-over-shoulder-dusk.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-dusk-campus.png size=1920x1080
+P22_HUD found vis=True layer=1 children=13
+P22_HUD topLeft vis=True pos=(18, 18) size=(420, 300) mod=(1, 1, 1, 1)
+P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7v-in-night.png size=1920x1080
+WARNING: 7 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)

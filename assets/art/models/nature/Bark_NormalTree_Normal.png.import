@@ -4,15 +4,16 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3w0bdke1onh0"
 path.s3tc="res://.godot/imported/Bark_NormalTree_Normal.png-23e29998b5ba2729f9c8f540aebf3e0d.s3tc.ctex"
+path.etc2="res://.godot/imported/Bark_NormalTree_Normal.png-23e29998b5ba2729f9c8f540aebf3e0d.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/models/nature/Bark_NormalTree_Normal.png"
-dest_files=["res://.godot/imported/Bark_NormalTree_Normal.png-23e29998b5ba2729f9c8f540aebf3e0d.s3tc.ctex"]
+dest_files=["res://.godot/imported/Bark_NormalTree_Normal.png-23e29998b5ba2729f9c8f540aebf3e0d.s3tc.ctex", "res://.godot/imported/Bark_NormalTree_Normal.png-23e29998b5ba2729f9c8f540aebf3e0d.etc2.ctex"]
 
 [params]
 
