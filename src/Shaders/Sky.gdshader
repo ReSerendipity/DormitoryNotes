@@ -3,9 +3,9 @@
 // 参数由 DayNightLighting.ApplySkybox 按分钟写回；默认值保证无脚本时也可渲染。
 shader_type sky;
 
-uniform vec3 zenith_color : source_color = vec3(0.12, 0.16, 0.30);
+uniform vec3 zenith_color : source_color = vec3(0.050, 0.048, 0.045);
 uniform vec3 horizon_color : source_color = vec3(0.55, 0.66, 0.80);
-uniform vec3 horizon_away_color : source_color = vec3(0.18, 0.22, 0.30);
+uniform vec3 horizon_away_color : source_color = vec3(0.060, 0.058, 0.055);
 uniform vec3 sun_dir = vec3(0.0, 0.35, 0.94);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.85, 0.65);
 uniform float sun_energy = 0.8;
@@ -110,8 +110,8 @@ void sky() {
     float base = sl_fbm(cuv * 1.9 + warp * 0.90 + wind);
     float detail = sl_fbm(cuv * 5.4 - wind * 0.55 + vec2(3.7, 8.1));
     float detail2 = sl_fbm(cuv * 12.0 + wind * 1.4 + vec2(11.3, 5.7));
-    float shape = base * 0.58 + detail * 0.28 + detail2 * 0.14;
-    float cov = smoothstep(0.34, 0.52, shape) * cloud_cover
+    float shape = base * 0.62 + detail * 0.30 + detail2 * 0.08;
+    float cov = smoothstep(0.16, 0.36, shape) * cloud_cover
         * smoothstep(0.010, 0.14, h);
     // 太阳位置 + 构图破口都要留出云洞：参考图的亮橙天光正是从钟楼后的云缝里透出来的。
     float sun_hole = smoothstep(0.72, 0.96, mu) * smoothstep(0.0, 0.25, h);
@@ -121,8 +121,8 @@ void sky() {
     float sun_prox = pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0);
     float glow_prox = pow(mu_glow, 40.0) * glow_alt * glow_strength;
     float glow_near = pow(mu_glow, 18.0) * glow_alt * glow_strength;
-    vec3 cloud_dark = mix(horizon_away_color * 0.12, vec3(0.020, 0.024, 0.035), 0.62);
-    vec3 cloud_lit = mix(horizon_color * 0.22, sun_color * 0.62, 0.45);
+    vec3 cloud_dark = mix(horizon_away_color * 0.06, vec3(0.030, 0.025, 0.020), 0.85);
+    vec3 cloud_lit = mix(horizon_color * 0.18, sun_color * 0.58, 0.48);
     float density = smoothstep(0.08, 0.34, shape);
     vec3 cloud_col = mix(cloud_lit, cloud_dark,
         clamp(density * 0.98 + (1.0 - sun_prox) * 0.10, 0.0, 1.0));
@@ -132,22 +132,38 @@ void sky() {
     // 破口外一圈：云缘吃到的暖反照，比核心宽但比整片天窄。
     cloud_col += glow_color * glow_near * 0.08;
     // 云体内部再吃一层低频明暗，避免整片云压成一个均匀色块。
-    cloud_col *= 0.45 + 0.72 * base + 0.40 * detail;
+    cloud_col *= 0.36 + 0.55 * base + 0.34 * detail;
+    // 云体浮雕：用两个方向的一阶差分把低频云团从平涂灰幕里推出来，
+    // 只改明暗不改覆盖率，避免再次变成一整片均匀灰。
+    float bX = sl_fbm((cuv + vec2(0.040, 0.0)) * 1.9 + warp * 0.90 + wind);
+    float bY = sl_fbm((cuv + vec2(0.0, 0.040)) * 1.9 + warp * 0.90 + wind);
+    float relief = clamp((base - bX) * 1.15 + (base - bY) * 0.75, -0.65, 0.65);
+    cloud_col *= 1.0 + relief * 0.55;
 
     // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。破口边缘用暖橙而不是银白。
-    float rim = max(0.0, smoothstep(0.24, 0.35, shape) - smoothstep(0.38, 0.51, shape));
+    float rim = max(0.0, smoothstep(0.20, 0.30, shape) - smoothstep(0.34, 0.46, shape));
     float light_prox = sun_prox + glow_near * 0.90;
     cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 2.30;
-    cloud_col += vec3(0.48, 0.52, 0.60) * rim * 1.10;
+    cloud_col += vec3(0.55, 0.54, 0.52) * rim * 1.10;
 
     col = mix(col, cloud_col, cov);
     // 云体整体压暗：参考图是压城暗云，云心比云隙暗；银边在上面单独保留。
-    col *= 1.0 - 0.68 * cov * smoothstep(0.02, 0.42, h);
+    col *= 1.0 - 0.76 * cov * smoothstep(0.02, 0.42, h);
+    // 高天补一层大团暗云：低空云带已够密，但越肩机位抬头时仍会露出大片干净蓝灰；
+    // 参考图的高天是压城云盖，这里用低频 base 作为云块，不做全覆盖。
+    float highMass = smoothstep(0.12, 0.55, h)
+        * smoothstep(0.30, 0.52, base) * cloud_cover;
+    col = mix(col, cloud_col * 0.62, highMass * (0.34 + 0.14 * relief));
+    // 高天兜底压暗：越肩抬头时高频云块常常刚好落在低值区，会露出一整片蓝灰。
+    // 用仰角权重叠一层低频暗云，保证上半屏始终是压城天色。
+    float upperMass = smoothstep(0.08, 0.55, h) * cloud_cover
+        * (0.10 + 0.45 * base);
+    col = mix(col, cloud_col * 0.50, clamp(upperMass, 0.0, 0.34));
     col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 0.45;
 
     // 黄昏压城：整片天空往石板蓝灰里压，地平线保留暖橙（参考图的冷暖对比）。
     // 破口附近不压，否则夕照会被石板灰洗掉。
-    vec3 storm = mix(vec3(0.006, 0.009, 0.018), vec3(0.080, 0.034, 0.022),
+    vec3 storm = mix(vec3(0.028, 0.024, 0.020), vec3(0.100, 0.046, 0.026),
         pow(max(0.0, 1.0 - h), 6.0));
     col = mix(col, storm, storm_mix * smoothstep(0.0, 0.55, h)
         * (1.0 - 0.74 * glow_hole));

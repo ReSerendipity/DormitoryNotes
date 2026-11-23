@@ -1735,9 +1735,9 @@ namespace DormitoryNotes.Audit
             Node3D? pole = FindNodeByName(_spike, "Flagpole") as Node3D;
             CylinderMesh? poleMesh = pole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
             Check(pole != null
-                  && pole.GlobalPosition.DistanceTo(new Vector3(-13, 0, -24)) < 0.01f
+                  && pole.GlobalPosition.DistanceTo(new Vector3(-24.5f, 0, -30)) < 0.01f
                   && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
-                "AUD-526", "旗杆落位 (-13,0,-24)，杆 r0.16×h11（源仓尺寸）");
+                "AUD-526", "旗杆落位 (-24.5,0,-30)，杆 r0.16×h11（源仓尺寸）");
 
             Check(CountCollidersUnderPrefixes(_spike, "SeatBody") == 6
                   && CountCollidersUnderPrefixes(_spike, "TrashBody") == 5

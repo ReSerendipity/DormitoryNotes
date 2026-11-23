@@ -67,7 +67,7 @@ namespace DormitoryNotes.World
         [Export] private Color _duskFogColor = new Color(0.58f, 0.34f, 0.22f, 1f);
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
-        [Export] private Color _duskAmbientColor = new Color(0.27f, 0.30f, 0.37f, 1f);
+        [Export] private Color _duskAmbientColor = new Color(0.36f, 0.30f, 0.24f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
         // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
         // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
@@ -92,7 +92,7 @@ namespace DormitoryNotes.World
         /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
-        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 0.92f, 1.02f, 1.25f, 1.32f };
+        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 0.94f, 1.15f, 1.25f, 1.32f };
         private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.18f, 1.26f, 1.24f, 1.12f, 1.08f };
 
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
@@ -505,9 +505,9 @@ namespace DormitoryNotes.World
             if (_duskFill == null || !IsInstanceValid(_duskFill))
                 _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
             if (_duskFill != null)
-                _duskFill.LightEnergy = warm * 1.9f;
+                _duskFill.LightEnergy = warm * 1.45f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
-            env.BackgroundEnergyMultiplier *= 1f - 0.34f * warm;
+            env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
 
             // 黄昏亮窗：白天关，warm 起来后开；独立于 WGlow 旧计数。
             if (_duskLitWindows == null || !IsInstanceValid(_duskLitWindows))
@@ -519,7 +519,7 @@ namespace DormitoryNotes.World
             // 夜间深蓝、白天饱和蓝、晨/昏暖橙地平线；tint 只保留给 BackgroundColor
             // 回退与 P1a 兼容断言。
             float day = Mathf.Clamp((sunStrength - 0.15f) / 0.65f, 0f, 1f);
-            day *= 1f - 0.55f * warm;
+            day *= 1f - 0.88f * warm;
             Color zenith = new Color(0.015f, 0.030f, 0.090f)
                 .Lerp(new Color(0.13f, 0.34f, 0.68f), day);
             Color horizon = new Color(0.050f, 0.080f, 0.160f)
@@ -527,9 +527,9 @@ namespace DormitoryNotes.World
             Color horizonAway = new Color(0.030f, 0.050f, 0.110f)
                 .Lerp(new Color(0.36f, 0.50f, 0.70f), day);
             horizon = horizon.Lerp(new Color(1.00f, 0.34f, 0.16f), warm * 0.85f);
-            horizonAway = horizonAway.Lerp(new Color(0.050f, 0.060f, 0.090f), warm * 0.80f);
+            horizonAway = horizonAway.Lerp(new Color(0.060f, 0.058f, 0.055f), warm);
             // M4：黄昏天顶压成暗蓝灰（参考图上半部几乎是石板色），避免整片粉蓝天。
-            zenith = zenith.Lerp(new Color(0.020f, 0.028f, 0.045f), warm * 0.85f);
+            zenith = zenith.Lerp(new Color(0.045f, 0.043f, 0.040f), warm * 0.95f);
 
             // DirectionalLight3D 的 -Z 是照射方向，太阳在天球上的方向是 +Z。
             Vector3 sunDir = _sun != null
@@ -548,16 +548,16 @@ namespace DormitoryNotes.World
             skyMat.SetShaderParameter("glow_dir",
                 new Vector3(-0.19f, 0.12f, -0.975f).Normalized());
             skyMat.SetShaderParameter("glow_strength", warm);
-            skyMat.SetShaderParameter("glow_color", ToVec3(new Color(1.00f, 0.50f, 0.16f)));
+            skyMat.SetShaderParameter("glow_color", ToVec3(new Color(1.00f, 0.42f, 0.12f)));
             float nightFade = Mathf.Clamp((0.08f - sunStrength) / 0.08f, 0f, 1f);
             skyMat.SetShaderParameter("night_factor", nightFade);
             skyMat.SetShaderParameter("moon_dir",
                 new Vector3(-0.45f, 0.60f, 0.70f).Normalized());
             skyMat.SetShaderParameter("moon_energy", nightFade);
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
-            float cloudCover = 0.30f + 0.10f * sunStrength + 0.72f * warm;
-            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.90f));
-            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.78f, 0f, 0.78f));
+            float cloudCover = 0.34f + 0.10f * sunStrength + 0.82f * warm;
+            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.18f, 0.94f));
+            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.70f, 0f, 0.70f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
@@ -582,7 +582,7 @@ namespace DormitoryNotes.World
             if (minute < _dawnTime + 60)
                 color = new Color(0.55f, 0.62f, 0.75f); // 清晨冷蓝
             else if (minute > _duskTime - 90)
-                color = new Color(0.92f, 0.62f, 0.42f); // 黄昏
+                color = new Color(0.98f, 0.56f, 0.30f); // 黄昏
             else
                 color = new Color(0.95f, 0.93f, 0.88f); // 白天
 

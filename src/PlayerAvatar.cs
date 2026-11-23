@@ -151,14 +151,72 @@ namespace DormitoryNotes.Spike
             // 一整块光滑“头盔”。改为只横向 4%、纵向 3%，让发束重新露出轮廓；
             // 耳朵已在下面按名字隐藏，不再需要靠发帽遮耳。
             if (model.FindChild("HairCap", true, false) is Node3D hairCap)
-                hairCap.Scale = new Vector3(1.04f, 1.00f, 1.03f);
+                hairCap.Scale = new Vector3(0.995f, 1.00f, 1.00f);
             // 参考图的短发把耳朵完全盖住；GLB 的耳片在低模头上是一块肉色圆片，
             // 直接从渲染里关掉，后脑由 HairCap/HairLock 兜底，不会露洞。
             foreach (var ear in model.FindChildren("*", "MeshInstance3D", true, false)
                          .OfType<MeshInstance3D>())
             {
-                if (ear.Name.ToString().StartsWith("Ear"))
+                // 耳片：参考图短发完全盖耳，隐藏肉色圆片。
+                // HairFlyaway：8 张侧后飞发卡片在 38° 越肩视角里会被暖轮廓光点成
+                // 一枚橙点，读成耳钉；发壳 + HairLock 已有足够碎发，直接隐藏。
+                string meshName = ear.Name.ToString();
+                if (meshName.StartsWith("Ear") || meshName.StartsWith("HairFlyaway"))
                     ear.Visible = false;
+            }
+            // 耳侧一小条兜底发片：只遮发缝漏出的皮肤，8mm 厚、11cm 高，
+            // 沿发壳外侧贴片，避免整块方盒读成耳机。
+            var sideHair = GeometryKit.Solid("AvatarSideHair",
+                new Color(0.043f, 0.036f, 0.032f));
+            sideHair.Roughness = 0.86f;
+            sideHair.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                var patch = GeometryKit.Box(
+                    sx < 0 ? "HairSidePatchL" : "HairSidePatchR",
+                    new Vector3(0.008f, 0.110f, 0.080f),
+                    new Vector3(sx * 0.1255f, 1.445f, -0.018f), sideHair);
+                patch.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                patch.Layers = 4;
+                model.AddChild(patch);
+            }
+            // 发帽下缘保持整圈光滑切线；此前在后脑补的碎发薄片在近景里
+            // 会露出几何齿，已回退，不再用薄片切边。
+
+            // 背包可读性补丁：GLB 包体是整块深色，远看只剩轮廓。参考图能读出
+            // 前袋压线、拉链和左上角小反光牌；这些薄片不加碰撞，只挂在角色根节点。
+            var bagTrim = GeometryKit.Solid("AvatarBagTrim",
+                new Color(0.22f, 0.235f, 0.25f));
+            var bagLine = GeometryKit.Solid("AvatarBagLine",
+                new Color(0.15f, 0.16f, 0.18f));
+            var bagPocket = GeometryKit.Solid("AvatarBagPocket",
+                new Color(0.020f, 0.024f, 0.033f));
+            bagPocket.Roughness = 0.94f;
+            var napeCollar = GeometryKit.Solid("AvatarNapeCollar",
+                new Color(0.075f, 0.090f, 0.135f));
+            foreach (var piece in new[]
+            {
+                Box("BagLogoPatch", new Vector3(0.035f, 0.028f, 0.008f),
+                    new Vector3(-0.020f, 1.125f, 0.318f), bagTrim),
+                Box("BagPocketSeam", new Vector3(0.24f, 0.012f, 0.009f),
+                    new Vector3(0f, 1.02f, 0.323f), bagLine),
+                Box("BagZipLine", new Vector3(0.20f, 0.008f, 0.008f),
+                    new Vector3(0f, 0.80f, 0.323f), bagLine),
+                // 参考图的包正面有一只凸起的前袋和压线；补两块薄盒，让大黑包
+                // 在近景里读得出前后层次，而不是纯剪影。
+                Box("BagFrontPocket", new Vector3(0.200f, 0.140f, 0.008f),
+                    new Vector3(0f, 0.950f, 0.330f), bagPocket),
+                Box("BagPocketZip", new Vector3(0.180f, 0.005f, 0.004f),
+                    new Vector3(0f, 0.970f, 0.336f), bagLine),
+                // 参考图后颈有立起的深色衣领；低模头发的发梢到衣领之间会露出
+                // 一块被暖光打亮的脖子皮肤，读成橙色补丁。用薄领片压住颈后。
+                Box("NapeCollar", new Vector3(0.205f, 0.095f, 0.045f),
+                    new Vector3(0f, 1.315f, 0.075f), napeCollar),
+            })
+            {
+                piece.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                piece.Layers = 4;
+                AddChild(piece);
             }
 
             // 角色自阴影在低角度夕阳下会产生密集噪点（颈部/裤腿/手背）。
@@ -198,6 +256,11 @@ namespace DormitoryNotes.Spike
                     continue;
                 }
                 int surfaces = mesh.Mesh.GetSurfaceCount();
+                string meshName = mesh.Name.ToString();
+                // 发壳/发束分开给边缘光：发壳靠较宽的暖边勾体积，发束只给极弱
+                // Rim，避免某一束侧发在黄昏下被点成一枚橙色耳钉（M7X 实测）。
+                bool isCard = meshName.Contains("Lock") || meshName.Contains("Bang")
+                    || meshName.Contains("Flyaway");
                 for (int i = 0; i < surfaces; i++)
                 {
                     if (mesh.GetActiveMaterial(i) is not StandardMaterial3D mat)
@@ -206,12 +269,12 @@ namespace DormitoryNotes.Spike
                     }
                     var copy = (StandardMaterial3D)mat.Duplicate();
                     copy.RimEnabled = true;
-                    copy.Rim = 0.10f;
-                    copy.RimTint = 0.14f;
+                    copy.Rim = isCard ? 0.024f : 0.085f;
+                    copy.RimTint = isCard ? 0.05f : 0.13f;
                     // 参考图的短发有细窄高光带；给发壳/发束加各向异性反射，
                     // 低模也能读成“发丝”而不是一整块哑光橡皮。M7X：再压低高光，
                     // 避免黄昏暖光在发侧烧成一条金色月牙。
-                    copy.Roughness = 0.82f;
+                    copy.Roughness = isCard ? 0.86f : 0.82f;
                     copy.Metallic = 0.0f;
                     copy.AnisotropyEnabled = true;
                     copy.Anisotropy = 0.04f;
@@ -252,35 +315,58 @@ namespace DormitoryNotes.Spike
                         switch (key)
                         {
                             case "MvpJacket":
-                                copy.AlbedoColor = new Color(0.34f, 0.37f, 0.42f);
+                                copy.AlbedoColor = new Color(0.52f, 0.55f, 0.59f);
                                 copy.Roughness = 0.94f;
+                                copy.RimEnabled = true;
+                                copy.Rim = 0.11f;
+                                copy.RimTint = 0.08f;
                                 break;
                             case "MvpNavy":
-                                copy.AlbedoColor = new Color(0.085f, 0.10f, 0.15f);
+                                copy.AlbedoColor = new Color(0.115f, 0.135f, 0.19f);
+                                copy.RimEnabled = true;
+                                copy.Rim = 0.12f;
+                                copy.RimTint = 0.10f;
                                 break;
                             case "MvpHair":
-                                copy.AlbedoColor = new Color(0.030f, 0.028f, 0.030f);
+                                copy.AlbedoColor = new Color(0.040f, 0.036f, 0.036f);
                                 break;
                             case "MvpHairCards":
-                                copy.AlbedoColor = new Color(0.115f, 0.092f, 0.075f);
+                                // 发束比发壳略暖半档，让侧后方的分层在逆光里读出来；
+                                // 但不能太亮，否则单束卡片会像耳饰。
+                                copy.AlbedoColor = new Color(0.040f, 0.032f, 0.026f);
+                                break;
+                            case "MvpSkin":
+                                // 短发后颈/耳侧皮肤在黄昏暖光里容易过亮；压一档并
+                                // 去掉皮肤轮廓光，避免发缝里漏出的皮肤读成橙色耳钉/橙领。
+                                copy.AlbedoColor = new Color(0.22f, 0.16f, 0.13f);
+                                copy.Roughness = 0.80f;
+                                copy.RimEnabled = false;
                                 break;
                             case "MvpBag":
-                                copy.AlbedoColor = new Color(0.015f, 0.018f, 0.024f);
-                                copy.Roughness = 0.95f;
+                                copy.AlbedoColor = new Color(0.018f, 0.021f, 0.028f);
+                                copy.Roughness = 0.92f;
                                 copy.Metallic = 0.0f;
-                                copy.MetallicSpecular = 0.20f;
+                                copy.MetallicSpecular = 0.34f;
+                                // 大黑包在黄昏里会读成一块无细节的洞；用极窄的暖边
+                                // 把包体/拉链/侧袋的轮廓勾回来，强度远低于发壳。
+                                copy.RimEnabled = true;
+                                copy.Rim = 0.08f;
+                                copy.RimTint = 0.08f;
                                 break;
                             case "MvpBagStrap":
                                 copy.AlbedoColor = new Color(0.020f, 0.024f, 0.032f);
                                 copy.Roughness = 0.92f;
                                 copy.MetallicSpecular = 0.25f;
+                                copy.RimEnabled = true;
+                                copy.Rim = 0.06f;
+                                copy.RimTint = 0.06f;
                                 break;
                             case "MvpShoe":
                                 copy.AlbedoColor = new Color(0.10f, 0.105f, 0.115f);
                                 copy.Roughness = 0.78f;
                                 break;
                             case "MvpPants":
-                                copy.AlbedoColor = new Color(0.075f, 0.09f, 0.13f);
+                                copy.AlbedoColor = new Color(0.10f, 0.12f, 0.17f);
                                 break;
                             case "MvpNavy2":
                                 copy.AlbedoColor = new Color(0.07f, 0.085f, 0.13f);
@@ -315,6 +401,19 @@ namespace DormitoryNotes.Spike
                 LightCullMask = 4,
             };
             AddChild(rim);
+            // 参考图人物不是纯剪影：外套在逆光里仍有冷灰布面层次。加一枚只照
+            // 角色的极弱冷填光（角色层 4），从相机一侧把背/袖/包口提起来。
+            var fill = new OmniLight3D
+            {
+                Name = "AvatarFill",
+                Position = new Vector3(0f, 1.15f, 0.62f),
+                LightColor = new Color(0.58f, 0.66f, 0.82f),
+                LightEnergy = 0.22f,
+                OmniRange = 1.45f,
+                ShadowEnabled = false,
+                LightCullMask = 4,
+            };
+            AddChild(fill);
         }
 
         /// <summary>角色自阴影关闭后，用一张椭圆软阴影补回脚下的接地感。</summary>
@@ -371,10 +470,10 @@ namespace DormitoryNotes.Spike
             }
         }
 
-        private const float CamSide = 0.55f;
-        private const float CamHeight = -0.35f;
-        private const float CamDist = 1.65f;
-        private const float CamFov = 38f;
+        private const float CamSide = 0.62f;
+        private const float CamHeight = -0.30f;
+        private const float CamDist = 1.30f;
+        private const float CamFov = 34f;
 
         public bool ThirdPerson => _third;
 
