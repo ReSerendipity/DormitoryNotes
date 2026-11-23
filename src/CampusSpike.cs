@@ -5840,6 +5840,15 @@ public partial class CampusSpike : Node3D
 
         // M3：自建主角（默认隐藏；--third-person 或取证脚本显式开启）
         PlayerAvatar.Attach(player);
+
+        // M6：安卓真机触屏操作层（桌面端不挂，键鼠路径不变）
+        if (DisplayServer.GetName() == "android" || OS.HasFeature("mobile"))
+        {
+            var mobileLayer = new CanvasLayer { Name = "MobileControlsLayer", Layer = 20 };
+            var mobile = new MobileControls { Name = "MobileControls", Player = player };
+            mobileLayer.AddChild(mobile);
+            AddChild(mobileLayer);
+        }
     }
 }
 
