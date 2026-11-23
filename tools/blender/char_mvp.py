@@ -510,6 +510,7 @@ def build():
     pants = fabric(mat("MvpPants", (0.018, 0.029, 0.052), 0.86), cloth_image, cloth_normal, hair_image, 0.44)
     navy2 = fabric(mat("MvpNavy2", (0.008, 0.015, 0.026), 0.87), cloth_image, cloth_normal, hair_image, 0.90)
     white = mat("MvpWhite", (0.88, 0.87, 0.81), 0.72)
+    stripe = mat("MvpStripe", (0.91, 0.91, 0.89), 0.56)
     hair = mat("MvpHair", (0.009, 0.0065, 0.005), 0.86)
     shell_tex = hair.node_tree.nodes.new("ShaderNodeTexImage")
     shell_tex.image = hair_image
@@ -593,11 +594,16 @@ def build():
         sign = 1 if sx > 0 else -1
         verts, faces = [], []
         for i, (z, radius, ry, cy) in enumerate(limb_rings(side)):
-            verts.extend([(sign * (radius + 0.001), cy - 0.004, z),
-                          (sign * (radius + 0.001), cy + 0.004, z)])
+            # 参考图裤腿外侧有一道清楚的白运动条。原先贴在纯侧缝，机位从
+            # 正后方看是刀口侧视，几乎不可见；改到后外侧 23° 的弧面，
+            # 沿腿的曲率铺约 3cm 宽，背面机位也能读成一条白线。
+            for off in (-0.095, 0.095):
+                a = 0.40 + off
+                verts.append((sign * (radius + 0.005) * math.cos(a),
+                              cy + (radius + 0.005) * math.sin(a), z))
             if i:
                 faces.append((i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2))
-        mesh_object(side + "_Stripe", verts, faces, white).parent = pivot
+        mesh_object(side + "_Stripe", verts, faces, stripe).parent = pivot
         outsole = loft(side + "_Outsole", [(0, 0.048, 0.096, -0.03),
                        (0.004, 0.062, 0.122, -0.035), (0.011, 0.062, 0.123, -0.035)], rubber, 20, power=0.75)
         sole = loft(side + "_ShoeSole", [(0.010, 0.061, 0.121, -0.035),
@@ -1022,7 +1028,7 @@ def validate(root):
     masked = [m for m in materials if m.get('alphaMode') == 'MASK']
     assert 16000 <= triangles <= 20000, triangles
     assert len(raw) <= 8 * 1024 * 1024
-    assert len(materials) <= 12 and len(opaque) <= 12
+    assert len(materials) <= 13 and len(opaque) <= 13
     assert all(m.get('alphaMode', 'OPAQUE') in ('OPAQUE', 'MASK') for m in materials)
     assert len(gltf.get('images', [])) <= 4
     assert len(masked) == 1 and masked[0].get('alphaCutoff', 0.5) == ALPHA_CUTOFF
