@@ -13,10 +13,10 @@ HEIGHT = 1.62
 BASE_HEIGHT, BASE_HEAD_WIDTH = 1.62, 0.23
 BASE_BAG_SIZE, BASE_BAG_Y, BASE_BAG_BOTTOM = (0.375, 0.21, 0.465), 0.207, 0.724
 SHOULDER_WIDTH, WAIST_WIDTH, HEM_WIDTH, HEAD_WIDTH = 0.49, 0.28, 0.33, 0.23
-BAG_WIDTH, BAG_DEPTH, BAG_HEIGHT = 0.458, 0.205, 0.505
+BAG_WIDTH, BAG_DEPTH, BAG_HEIGHT = 0.340, 0.190, 0.445
 BAG_Y, BAG_BOTTOM = 0.199, 0.698
 STRAP_WIDTH, STRAP_THICKNESS = 0.034, 0.020
-HAIR_NAPE_Z, HAIR_TIP_WARMTH = 1.300, 0.58
+HAIR_NAPE_Z, HAIR_TIP_WARMTH = 1.300, 0.46
 TEXTILE_TILES = {'jacket': (0.50, 0.50), 'sleeve': (0.75, 0.50),
                  'pants': (0.50, 0.00), 'bag': (0.75, 0.00)}
 HAIR_CARD_COUNT, BANG_CARD_COUNT, FLYAWAY_COUNT = 60, 5, 8
@@ -255,7 +255,7 @@ def make_textures():
     fibers = (0.5 + 0.5 * np.sin(drift * (94 + variant * 7) + np.sin(drift * 23) * 1.6)) ** 8
     clumps = 0.5 + 0.5 * np.cos(drift * 12 + variant)
     warm = np.clip((0.20 - v) / 0.20, 0, 1)[..., None] * HAIR_TIP_WARMTH
-    base, tips = np.array([0.070, 0.064, 0.059]), np.array([0.20, 0.129, 0.082])
+    base, tips = np.array([0.055, 0.049, 0.044]), np.array([0.160, 0.110, 0.075])
     rgb = base * (1 - warm) + tips * warm
     rgb = np.clip(rgb + fibers[..., None] * 0.055 + clumps[..., None] * 0.030, 0, 1)
     tip_line = 0.02 + 0.23 * abs(u - 0.46) ** 1.5 + 0.012 * np.sin(u * 31 + variant)
@@ -510,7 +510,7 @@ def build():
     pants = fabric(mat("MvpPants", (0.018, 0.029, 0.052), 0.86), cloth_image, cloth_normal, hair_image, 0.44)
     navy2 = fabric(mat("MvpNavy2", (0.008, 0.015, 0.026), 0.87), cloth_image, cloth_normal, hair_image, 0.90)
     white = mat("MvpWhite", (0.88, 0.87, 0.81), 0.72)
-    hair = mat("MvpHair", (0.009, 0.0065, 0.005), 0.78)
+    hair = mat("MvpHair", (0.009, 0.0065, 0.005), 0.86)
     shell_tex = hair.node_tree.nodes.new("ShaderNodeTexImage")
     shell_tex.image = hair_image
     shell_tex.extension = 'EXTEND'
@@ -789,7 +789,11 @@ def build():
         rows = []
         for j, t in enumerate((0, 0.06, 0.17, 0.34, 0.52, 0.70, 0.86, 1.0)):
             z = root_z + (tip - root_z) * t
-            lift = -0.004 * (1 - t) ** 4 + 0.0015 + 0.0006 * (i % 3) + 0.001 * math.sin(t * math.pi)
+            # 每隔 4 根留一束在发壳外，给发顶一点真实的束状起伏；
+            # 全部外扩会连成“螺纹帽”，所以只让少量发束露头。
+            tuck = 0.0012 if i % 4 == 0 else 0.0040
+            lift = -tuck * (1 - t) ** 4 + 0.0015 + 0.0006 * (i % 3) + 0.001 * math.sin(t * math.pi)
+            lift += 0.0020 if i % 4 == 0 else 0.0
             rx, ry = hair_radius(z, angle, lift)
             rows.append((z, rx, ry))
         hair_card(f"HairLock{i:02}", angle, 0.18 + 0.025 * math.sin(i * 1.4), rows, cards, hair_radius, i).parent = root
@@ -1119,7 +1123,7 @@ def validate(root):
     assert shoulder_width <= 0.50, shoulder_width
     pack = np.concatenate([world_positions[name] for name in ('Bag', 'BagSideL', 'BagSideR')])
     pack_width = float(np.ptp(pack[:, 0]))
-    assert 0.92 <= pack_width / SHOULDER_WIDTH <= 0.96, pack_width
+    assert 0.66 <= pack_width / SHOULDER_WIDTH <= 0.74, pack_width
     def image_binding(texture_info):
         source = gltf['textures'][texture_info['index']]['source']
         return gltf['images'][source]['name']

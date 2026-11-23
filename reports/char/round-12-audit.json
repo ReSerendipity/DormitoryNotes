@@ -1,14 +1,14 @@
 {
   "round": 12,
-  "iteration": 1,
-  "bytes": 2691740,
+  "iteration": 11,
+  "bytes": 2687840,
   "triangles": 19758,
   "material_count": 12,
   "opaque_materials": 11,
   "texture_rgba8_mip_mib": 17.333333333333332,
   "shoulder_envelope_m": 0.4907488524913788,
-  "pack_envelope_m": 0.45799997448921204,
-  "pack_shoulder_ratio": 0.9346938254881878,
+  "pack_envelope_m": 0.3400000035762787,
+  "pack_shoulder_ratio": 0.6938775583189362,
   "strap_width_m": 0.034,
   "strap_thickness_m": 0.02,
   "neck_exposed_m": 0.08,
@@ -49,7 +49,7 @@
     ],
     [
       -0.15800000727176666,
-      0.3579867482185364
+      0.34635356068611145
     ],
     [
       0.0,
@@ -91,18 +91,18 @@
   "previews": {
     "source": "reimported GLB",
     "seconds": {
-      "front": 2.606,
-      "side": 1.647,
-      "back": 1.973,
-      "head": 1.601,
-      "detail": 1.857,
-      "back-three-quarter": 2.237,
-      "swing-minus-front": 1.553,
-      "swing-minus-side": 1.424,
-      "swing-minus-back": 1.409,
-      "swing-plus-front": 1.427,
-      "swing-plus-side": 1.341,
-      "swing-plus-back": 1.471
+      "front": 1.564,
+      "side": 1.158,
+      "back": 1.224,
+      "head": 1.478,
+      "detail": 1.587,
+      "back-three-quarter": 1.559,
+      "swing-minus-front": 1.166,
+      "swing-minus-side": 1.192,
+      "swing-minus-back": 1.194,
+      "swing-plus-front": 1.222,
+      "swing-plus-side": 1.241,
+      "swing-plus-back": 1.163
     },
     "pose_test_euler_radians": {
       "-1": {
@@ -173,5 +173,5 @@
       }
     }
   },
-  "glb_sha256": "cbab267fa69ef1bdf623f585a2c5919e6b10bca5eed4144987741ed3fcd70de5"
+  "glb_sha256": "32f462b830b5436fb6271916af5ff0e9a85ba851ceb3906aa8f2b7fc709570d0"
 }
