@@ -167,26 +167,11 @@ namespace DormitoryNotes.Spike
                 if (meshName.StartsWith("Ear") || meshName.StartsWith("HairFlyaway"))
                     ear.Visible = false;
             }
-            // HairMiddleVolume 是骨架上的一层光滑发壳，整块隐藏后 bob 会变薄；
-            // 缩到 0.96 让外层 HairLock 卡片露出一点发束分层，又保留发量。
-            if (model.FindChild("HairMiddleVolume", true, false) is MeshInstance3D hairProbe)
-                hairProbe.Scale = hairProbe.Scale * 0.96f;
-            // 耳侧一小条兜底发片：只遮发缝漏出的皮肤，8mm 厚、11cm 高，
-            // 沿发壳外侧贴片，避免整块方盒读成耳机。
-            var sideHair = GeometryKit.Solid("AvatarSideHair",
-                new Color(0.043f, 0.036f, 0.032f));
-            sideHair.Roughness = 0.86f;
-            sideHair.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-            foreach (float sx in new[] { -1f, 1f })
-            {
-                var patch = GeometryKit.Box(
-                    sx < 0 ? "HairSidePatchL" : "HairSidePatchR",
-                    new Vector3(0.008f, 0.110f, 0.080f),
-                    new Vector3(sx * 0.1255f, 1.445f, -0.018f), sideHair);
-                patch.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                patch.Layers = 4;
-                model.AddChild(patch);
-            }
+            // M7AH：曾把 HairMiddleVolume 缩到 0.96 让发束露出，但这会让 cap 与
+            // 中段发壳错位，在背面形成一圈硬接缝。发壳与卡片的层次改由 Blender
+            // 几何直接控制，这里不再缩放。
+            // 耳侧兜底发片（HairSidePatchL/R）已删除：8mm 方盒在越肩视角会读成
+            // 矩形覆盖块。发壳已盖住大部分鬓角，耳位仍有一小块皮肤缺口（已知项）。
             // 发帽下缘保持整圈光滑切线；此前在后脑补的碎发薄片在近景里
             // 会露出几何齿，已回退，不再用薄片切边。HairMiddleVolume 带骨骼父级，
             // 直接改 transform 会整体漂移，已回退。
@@ -220,7 +205,6 @@ namespace DormitoryNotes.Spike
         private static MeshInstance3D Sphere(string name, Vector3 size, Vector3 pos, Material mat)
             => GeometryKit.Sphere(name, size, pos, mat);
 
-        /// <summary>头发材质加边缘光，避免黄昏下变成一整块黑头盔。</summary>
         private static void ApplyHairRim(Node3D model)
         {
             foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
@@ -243,15 +227,23 @@ namespace DormitoryNotes.Spike
                     }
                     var copy = (StandardMaterial3D)mat.Duplicate();
                     copy.RimEnabled = true;
-                    copy.Rim = isCard ? 0.026f : 0.098f;
-                    copy.RimTint = isCard ? 0.055f : 0.145f;
-                    // 参考图的短发有细窄高光带；给发壳/发束加各向异性反射，
-                    // 低模也能读成“发丝”而不是一整块哑光橡皮。M7X：再压低高光，
-                    // 避免黄昏暖光在发侧烧成一条金色月牙。
-                    copy.Roughness = isCard ? 0.86f : 0.82f;
+                    copy.Rim = isCard ? 0.030f : 0.120f;
+                    copy.RimTint = isCard ? 0.080f : 0.180f;
+                    // 参考图的短发有细窄高光带；但发壳最宽处的低粗糙度镜面会把
+                    // 天空地平线反射成一条横贯后脑的亮带（M7AH 实测）。改用高粗糙
+                    // +低镜面，保留暖轮廓光，不再让地平线在发壳上“贴”一条缝。
+                    copy.Roughness = 0.96f;
                     copy.Metallic = 0.0f;
-                    copy.AnisotropyEnabled = true;
-                    copy.Anisotropy = 0.04f;
+                    copy.MetallicSpecular = 0.05f;
+                    copy.AnisotropyEnabled = false;
+                    // 发壳在逆光里容易压成一整块死黑；给一个近黑的极弱自发光，
+                    // 只把发底抬半档，不依赖贴图，也不会把整头发成银白。
+                    copy.EmissionEnabled = true;
+                    copy.Emission = new Color(0.050f, 0.039f, 0.031f);
+                    copy.EmissionTexture = null;
+                    copy.EmissionEnergyMultiplier = 1.0f;
+                    // 发片是单面开口网格，背面剔除可避免正反两层在同一条发束上打架。
+                    copy.CullMode = BaseMaterial3D.CullModeEnum.Back;
                     mesh.SetSurfaceOverrideMaterial(i, copy);
                 }
             }
@@ -304,12 +296,14 @@ namespace DormitoryNotes.Spike
                                 copy.RimTint = 0.10f;
                                 break;
                             case "MvpHair":
-                                copy.AlbedoColor = new Color(0.040f, 0.033f, 0.029f);
+                                copy.AlbedoColor = new Color(0.052f, 0.043f, 0.036f);
+                                copy.NormalEnabled = false;
                                 break;
                             case "MvpHairCards":
                                 // 发束比发壳略暖半档，让侧后方的分层在逆光里读出来；
                                 // 但不能太亮，否则单束卡片会像耳饰。
-                                copy.AlbedoColor = new Color(0.045f, 0.036f, 0.030f);
+                                copy.AlbedoColor = new Color(0.058f, 0.047f, 0.039f);
+                                copy.NormalEnabled = false;
                                 break;
                             case "MvpFace":
                             case "MvpSkin":
