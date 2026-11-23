@@ -736,8 +736,9 @@ def build():
                 faces.append((k - sectors, k, nxt, nxt - sectors))
     cap = mesh_object("HairCap", vertices, faces, hair)
     cap.parent = root
-    hair_profile = [(1.290, 0.079, 0.081), (1.317, 0.111, 0.106),
-                    (1.350, 0.126, 0.131), (1.387, 0.129, 0.140),
+    hair_profile = [(1.283, 0.104, 0.100), (1.302, 0.117, 0.113),
+                    (1.326, 0.125, 0.124), (1.350, 0.126, 0.131),
+                    (1.387, 0.129, 0.140),
                     (1.425, 0.126, 0.145), (1.467, 0.130, 0.149),
                     (1.510, 0.127, 0.144), (1.551, 0.117, 0.130),
                     (1.580, 0.094, 0.107), (1.604, 0.057, 0.068),
@@ -771,11 +772,15 @@ def build():
         vertex.co.x = rx * math.sin(angle)
         vertex.co.y = 0.013 - ry * math.cos(angle)
     vertices, faces = [], []
-    for j, z in enumerate((1.571, 1.529, 1.480, 1.425, 1.367, 1.337)):
+    rings = (1.571, 1.529, 1.480, 1.425, 1.373, 1.352, 1.331, 1.309)
+    for j, z in enumerate(rings):
         for i in range(29):
             a = 0.82 + (math.tau - 1.64) * i / 28
             rx, ry = hair_radius(z, a, -0.0025)
-            vertices.append((rx * math.sin(a), 0.013 - ry * math.cos(a), z + 0.003 * math.sin(a * 3)))
+            # 底缘做不规则的束状缺口，避免一刀切的“头盔下沿”。
+            edge = (0.006 * math.sin(a * 6 + 1.1) + 0.003 * math.sin(a * 11 - 0.4)
+                    if j == len(rings) - 1 else 0.003 * math.sin(a * 3))
+            vertices.append((rx * math.sin(a), 0.013 - ry * math.cos(a), z + edge))
             if i and j:
                 k = j * 29 + i
                 faces.append((k - 30, k - 1, k, k - 29))
@@ -790,8 +795,11 @@ def build():
     for i in range(HAIR_CARD_COUNT):
         angle = 0.74 + (math.tau - 1.48) * i / (HAIR_CARD_COUNT - 1)
         root_z = (1.614, 1.573, 1.521, 1.596, 1.499)[i % 5] - 0.004 * math.sin(i * 1.7)
-        tip = HAIR_NAPE_Z + (0.006, 0.023, 0.036, 0.015, 0.028)[i % 5]
+        tip = HAIR_NAPE_Z + (0.000, 0.018, 0.032, 0.010, 0.025)[i % 5]
         tip += 0.023 * max(0, math.cos(angle)) + 0.007 * math.sin(angle * 2.3)
+        # 每 4 束留一撮更长的发尾，穿出壳底 1–2cm，破掉一刀切的发底缘。
+        if i % 4 == 0:
+            tip -= 0.012
         rows = []
         for j, t in enumerate((0, 0.06, 0.17, 0.34, 0.52, 0.70, 0.86, 1.0)):
             z = root_z + (tip - root_z) * t
@@ -800,6 +808,8 @@ def build():
             tuck = 0.0012 if i % 4 == 0 else 0.0040
             lift = -tuck * (1 - t) ** 4 + 0.0015 + 0.0006 * (i % 3) + 0.001 * math.sin(t * math.pi)
             lift += 0.0020 if i % 4 == 0 else 0.0
+            # 发梢轻微外翻，形成参考图那种“波波头收尾”而不是贴脖子的光滑壳。
+            lift += (0.0035 + (0.0020 if i % 3 == 0 else 0.0)) * t ** 3
             rx, ry = hair_radius(z, angle, lift)
             rows.append((z, rx, ry))
         hair_card(f"HairLock{i:02}", angle, 0.18 + 0.025 * math.sin(i * 1.4), rows, cards, hair_radius, i).parent = root

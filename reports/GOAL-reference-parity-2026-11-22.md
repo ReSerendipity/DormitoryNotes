@@ -492,3 +492,56 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 - 真机画面：任务卡与罗盘同左缘；体力条让到摇杆右侧，不再压「移动」标签；第三人称下裤侧白条在可见一侧可读，窄包/近黑发保持。
 - 静置 12s 后 `m7ae-android-logcat.txt` 7411 行，**无 FATAL / SIGSEGV / Assemblies not found / VkThread**；pid 30063 正常。
 - 移动端仍是 Forward Mobile 口径：天空块状黑云、体积雾/SSAO 不可用；这是画质档位差异，不是本轮引入。
+
+## M7AF 波波头轮廓与发尾层次（2026-11-23 深夜，M7AE 之后）
+
+本轮只动头发：把“贴脖子的光滑头盔”改成有宽度的 bob 轮廓，并把一刀切的底缘拆成不规则发尾；场景、HUD、白条全部冻结。
+
+### 根因
+
+- `hair_profile` 在 1.290 处半径只有 `x=.079 / y=.081`，从 1.350 的 `.126` 一路内收到脖子，形成锥形/头盔下沿。
+- `HairMiddleVolume` 只到 `z=1.337`，底缘基本水平；`HairLock` 发梢 z 在 1.306–1.336，半径小又内收，实际被壳挡住，近看只剩光滑切边。
+- 上一轮把发束 lift 加到 `.0045` 只让发顶束状起伏更明显，没有解决发底宽度。
+
+### 做法
+
+- 下部 profile 改为 `(1.283, .104, .100) → (1.302, .117, .113) → (1.326, .125, .124) → (1.350, .126, .131)`，发底保持接近头宽的 bob 宽度，不再锥形收进脖子。
+- `HairMiddleVolume` 环数 6→8，底环延到 `z=1.309`；底缘按角度加 `6mm+3mm` 双频波动，形成不规则束状缺口，而不是一刀切。
+- `HairLock` 发梢整体下移 6mm；每 4 束再额外 `-12mm`，让约 15 撮发尾穿出壳底 1–2cm；发梢外翻 lift 从 `.0045` 降到 `.0035 + (.0020/3束)`，避免变成“撕碎面条”。
+- 三角数 **19,758 → 19,870**（+112），仍在 20k 审计上限内；i17 GLB **2,690,940 bytes**，19,870 tris，13 材质（12 opaque + 1 masked）。
+
+### 九图与评分
+
+- 九图：`p22-m7af-final-{campus-approach,mainblock-view,over-shoulder,teach-facade,in-noon,in-dusk,over-shoulder-dusk,dusk-campus,in-night}.png`；拼版 `M7AF-contact-sheet-2026-11-23.png`。
+- 人物对照：`m7af-character-compare.png`；Blender 头部/背视 `round-12-head.png`、`round-12-back.png`、`round-12-back-three-quarter.png`（i17）。
+
+| 维度 | 分数 | 立得住的 | 仍差 |
+| --- | --- | --- | --- |
+| 构图/机位 | **4.1/5** | 人物左、校门右、主楼中央；HUD 内缩稳定 | 人物横向占宽仍小于参考；主楼屋顶偏低约 140px |
+| 人物 | **4.2/5** | 发底有 bob 宽度、发梢外翻、壳底不再水平一刀切；裤侧白条与窄包保持 | 头壳仍偏光滑、发顶有竖向束带；近看发尾偏“细丝”；无衣褶/完整 walk cycle |
+| 建筑 | **4.1/5** | 五层窗阵/空调/钟龛/天线完整；两翼连续 | 主楼绝对高度/进深不足；右翼无碰撞 |
+| 天空/光照 | **4.1/5** | 破口云缘暖橙、暗云压顶；主楼暖灰/右翼冷灰 | 云缘暖橙偏弱；AgX 高光偏粉 |
+| HUD | **4.2/5** | 罗盘/任务同左缘，体力条/右下 orb 内缩；移动端体力条避开摇杆 | 图标/字体描边不如参考精致；任务描述在深色建筑前对比度偏低 |
+
+**结论：五维 4.1 / 4.2 / 4.1 / 4.1 / 4.2，均值 4.14；比 M7AE 的 4.12 再升 0.02，人物首次到 4.2。仍属观感达标，不是像素级还原。** 观感相似度约 **73–77%**（经验判断）；像素级材质/贴图相似度约 **36–40%**。
+
+### 门禁
+
+- `m7af-final-test.log`：**573/573 (net9.0)**。
+- `m7af-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`，`SPIKE_BUILT nodes=1875`。
+- i17 审计 `reports/char/round-12-i17-audit.json`：`pack_shoulder_ratio=.6938775583`、`shoulder_envelope=.4907488525`、`pack_envelope=.3400000036`。
+- `project.godot` 提交前还原，不纳入本轮。
+
+### Android（M7AF）
+
+- 23:45 重导 APK：**182,429,052 bytes**（比 M7AE 大 4,096 bytes，对应新 GLB），debug 签名；`[DONE] export`。
+- `adb install --no-incremental -r` **Success**；冷启动/新开局正常，`m7af-android-thirdperson2.png` 可见 bob 发底宽度与发尾。
+- 截图时新局是清晨（任务「起床洗漱，赶去早操」），不是正午，因此只用于确认发壳/装机，不用于光照评分。
+- `m7af-android-logcat.txt` 9571 行，**无 FATAL / SIGSEGV / Assemblies not found / VkThread**；pid 8763 正常。
+- 移动端仍 Forward Mobile 块状云；未变。
+
+### 仍差
+
+- 头部近看：左脸侧发际留出一条皮肤，侧发没有完全盖住耳前；发顶仍有明显竖向束带。
+- 发尾近看偏细丝，参考是更厚的片状发束；下一步若要继续，应做真正的发片分簇，不是继续调壳半径。
+- 人物仍无完整 walk cycle、衣褶与蹲姿骨骼。

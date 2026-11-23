@@ -1,0 +1,679 @@
+C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:50: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+INFO Draco is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_draco_bridge.dll
+INFO MeshOptimizer is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_meshopt_bridge.dll
+23:39:17 | INFO: Starting glTF 2.0 export
+23:39:17 | INFO: Extracting primitive: ArmL_Cuff
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmL_CuffPiping
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmL_FourFingers
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmL_Mesh
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmL_Palm
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmL_SleevePiping
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmL_Thumb
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_Cuff
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_CuffPiping
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_FourFingers
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_Mesh
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_Palm
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_SleevePiping
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ArmR_Thumb
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Bag
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagHandle
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.015
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagLid
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagMainZip
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagPocket
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagPocketSeam
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagSideL
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagSideR
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagSideRimL
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagSideRimR
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch0
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch2
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch3
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch4
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch5
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch6
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch7
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch8
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch9
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch10
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch11
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch12
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch13
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch14
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch15
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch16
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch17
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch18
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch19
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStitch20
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStrapL
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagStrapR
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear0
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear2
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear3
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear4
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear5
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear6
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear7
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagWear8
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagZipBinding
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagZipPull0
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: BagZipPull1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.002
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.003
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.004
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.005
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.006
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.007
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.008
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.009
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.010
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.011
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.012
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.013
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.014
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube.001
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ChestStrap
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Collar
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Sphere.002
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Sphere
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: EarHelix1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: EarHelix-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Sphere.003
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Sphere.001
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Eyelid1-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Eyelid11
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Eyelid-1-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Eyelid-11
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: EyeSocket1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: EyeSocket-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairBang00
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairBang01
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairBang02
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairBang03
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairBang04
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairCap
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway00
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway01
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway02
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway03
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway04
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway05
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway06
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairFlyaway07
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock00
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock01
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock02
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock03
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock04
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock05
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock06
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock07
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock08
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock09
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock10
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock11
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock12
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock13
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock14
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock15
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock16
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock17
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock18
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock19
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock20
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock21
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock22
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock23
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock24
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock25
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock26
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock27
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock28
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock29
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock30
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock31
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock32
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock33
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock34
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock35
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock36
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock37
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock38
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock39
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock40
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock41
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock42
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock43
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock44
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock45
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock46
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock47
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock48
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock49
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock50
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock51
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock52
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock53
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock54
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock55
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock56
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock57
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock58
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairLock59
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HairMiddleVolume
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Head
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: HemPiping
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketHem
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketPocket1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketPocket-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketPocketFlap1
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketPocketFlap-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketSideSeam1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: JacketSideSeam-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Lace0
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Lace1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Lace2
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Lace3
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Mesh
+23:39:17 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Outsole
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Shoe
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_ShoePanel1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_ShoePanel-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_ShoeSole
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_Stripe
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegL_ToeSeam
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Lace0
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Lace1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Lace2
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Lace3
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Mesh
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Outsole
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Shoe
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_ShoePanel1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_ShoePanel-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_ShoeSole
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_Stripe
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LegR_ToeSeam
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LipLower
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: LipUpper
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Neck
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: NoseBridgeTip
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Placket
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ShoulderPiping1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: ShoulderPiping-1
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: StrapBuckleBarL
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: StrapBuckleBarR
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: StrapBuckleL
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: StrapBuckleR
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: StrapStitchL
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: StrapStitchR
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Torso
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Zip
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Extracting primitive: Cube
+23:39:17 | INFO: Primitives created: 1
+23:39:17 | INFO: Finished glTF 2.0 export in 0.6978027820587158 s
+
+ASSET_AUDIT {"round": 12, "iteration": 17, "bytes": 2690940, "triangles": 19870, "material_count": 13, "opaque_materials": 12, "texture_rgba8_mip_mib": 17.333333333333332, "shoulder_envelope_m": 0.4907488524913788, "pack_envelope_m": 0.3400000035762787, "pack_shoulder_ratio": 0.6938775583189362, "strap_width_m": 0.034, "strap_thickness_m": 0.02, "neck_exposed_m": 0.08, "flyaway_cards": 8, "elbow_bend_deg": 10.0, "inward_hair_triangles": 0, "masked_materials": ["MvpHairCards"], "alpha_cutoff": 0.5, "embedded_images": 4, "image_sizes": [["cloth_normal", 1024, 1024], ["hair_atlas", 1024, 1024], ["cloth_orm", 1024, 1024], ["face_atlas", 512, 512]], "bounds_blender_xyz": [[-0.24874211847782135, 0.24856989085674286], [-0.15800000727176666, 0.34635356068611145], [0.0, 1.6200000047683716]], "pivots_gltf_y_up": {"AvatarRoot": [0, 0, 0], "LegL": [-0.105, 0.8, 0], "LegR": [0.105, 0.8, 0], "ArmL": [-0.245, 1.215, 0], "ArmR": [0.245, 1.215, 0]}, "hair_cards": 65, "armature_count": 0, "forward_blender": "-Y", "shoulder_width_exception": "Fixed shoulder pivots retained by user approval", "engine_acceptance": "Pending project owner; Godot was not run"}
+23:39:18 | INFO: Data are loaded, start creating Blender stuff
+23:39:18 | INFO: Blender create Mesh node ArmL_Cuff
+23:39:18 | INFO: Blender create Mesh node ArmL_CuffPiping
+23:39:18 | INFO: Blender create Mesh node ArmL_FourFingers
+23:39:18 | INFO: Blender create Mesh node ArmL_Mesh
+23:39:18 | INFO: Blender create Mesh node ArmL_Palm
+23:39:18 | INFO: Blender create Mesh node ArmL_SleevePiping
+23:39:18 | INFO: Blender create Mesh node ArmL_Thumb
+23:39:18 | INFO: Blender create Mesh node ArmR_Cuff
+23:39:18 | INFO: Blender create Mesh node ArmR_CuffPiping
+23:39:18 | INFO: Blender create Mesh node ArmR_FourFingers
+23:39:18 | INFO: Blender create Mesh node ArmR_Mesh
+23:39:18 | INFO: Blender create Mesh node ArmR_Palm
+23:39:18 | INFO: Blender create Mesh node ArmR_SleevePiping
+23:39:18 | INFO: Blender create Mesh node ArmR_Thumb
+23:39:18 | INFO: Blender create Mesh node Bag
+23:39:18 | INFO: Blender create Mesh node BagHandle
+23:39:18 | INFO: Blender create Mesh node Cube.015
+23:39:18 | INFO: Blender create Mesh node BagLid
+23:39:18 | INFO: Blender create Mesh node BagMainZip
+23:39:18 | INFO: Blender create Mesh node BagPocket
+23:39:18 | INFO: Blender create Mesh node BagPocketSeam
+23:39:18 | INFO: Blender create Mesh node BagSideL
+23:39:18 | INFO: Blender create Mesh node BagSideR
+23:39:18 | INFO: Blender create Mesh node BagSideRimL
+23:39:18 | INFO: Blender create Mesh node BagSideRimR
+23:39:18 | INFO: Blender create Mesh node BagStitch0
+23:39:18 | INFO: Blender create Mesh node BagStitch1
+23:39:18 | INFO: Blender create Mesh node BagStitch2
+23:39:18 | INFO: Blender create Mesh node BagStitch3
+23:39:18 | INFO: Blender create Mesh node BagStitch4
+23:39:18 | INFO: Blender create Mesh node BagStitch5
+23:39:18 | INFO: Blender create Mesh node BagStitch6
+23:39:18 | INFO: Blender create Mesh node BagStitch7
+23:39:18 | INFO: Blender create Mesh node BagStitch8
+23:39:18 | INFO: Blender create Mesh node BagStitch9
+23:39:18 | INFO: Blender create Mesh node BagStitch10
+23:39:18 | INFO: Blender create Mesh node BagStitch11
+23:39:18 | INFO: Blender create Mesh node BagStitch12
+23:39:18 | INFO: Blender create Mesh node BagStitch13
+23:39:18 | INFO: Blender create Mesh node BagStitch14
+23:39:18 | INFO: Blender create Mesh node BagStitch15
+23:39:18 | INFO: Blender create Mesh node BagStitch16
+23:39:18 | INFO: Blender create Mesh node BagStitch17
+23:39:18 | INFO: Blender create Mesh node BagStitch18
+23:39:18 | INFO: Blender create Mesh node BagStitch19
+23:39:18 | INFO: Blender create Mesh node BagStitch20
+23:39:18 | INFO: Blender create Mesh node BagStrapL
+23:39:18 | INFO: Blender create Mesh node BagStrapR
+23:39:18 | INFO: Blender create Mesh node BagWear0
+23:39:18 | INFO: Blender create Mesh node BagWear1
+23:39:18 | INFO: Blender create Mesh node BagWear2
+23:39:18 | INFO: Blender create Mesh node BagWear3
+23:39:18 | INFO: Blender create Mesh node BagWear4
+23:39:18 | INFO: Blender create Mesh node BagWear5
+23:39:18 | INFO: Blender create Mesh node BagWear6
+23:39:18 | INFO: Blender create Mesh node BagWear7
+23:39:18 | INFO: Blender create Mesh node BagWear8
+23:39:18 | INFO: Blender create Mesh node BagZipBinding
+23:39:18 | INFO: Blender create Mesh node BagZipPull0
+23:39:18 | INFO: Blender create Mesh node BagZipPull1
+23:39:18 | INFO: Blender create Mesh node Cube.002
+23:39:18 | INFO: Blender create Mesh node Cube.003
+23:39:18 | INFO: Blender create Mesh node Cube.004
+23:39:18 | INFO: Blender create Mesh node Cube.005
+23:39:18 | INFO: Blender create Mesh node Cube.006
+23:39:18 | INFO: Blender create Mesh node Cube.007
+23:39:18 | INFO: Blender create Mesh node Cube.008
+23:39:18 | INFO: Blender create Mesh node Cube.009
+23:39:18 | INFO: Blender create Mesh node Cube.010
+23:39:18 | INFO: Blender create Mesh node Cube.011
+23:39:18 | INFO: Blender create Mesh node Cube.012
+23:39:18 | INFO: Blender create Mesh node Cube.013
+23:39:18 | INFO: Blender create Mesh node Cube.014
+23:39:18 | INFO: Blender create Mesh node Cube.001
+23:39:18 | INFO: Blender create Mesh node ChestStrap
+23:39:18 | INFO: Blender create Mesh node Collar
+23:39:18 | INFO: Blender create Mesh node Sphere.002
+23:39:18 | INFO: Blender create Mesh node Sphere
+23:39:18 | INFO: Blender create Mesh node EarHelix1
+23:39:18 | INFO: Blender create Mesh node EarHelix-1
+23:39:18 | INFO: Blender create Mesh node Sphere.003
+23:39:18 | INFO: Blender create Mesh node Sphere.001
+23:39:18 | INFO: Blender create Mesh node Eyelid1-1
+23:39:18 | INFO: Blender create Mesh node Eyelid11
+23:39:18 | INFO: Blender create Mesh node Eyelid-1-1
+23:39:18 | INFO: Blender create Mesh node Eyelid-11
+23:39:18 | INFO: Blender create Mesh node EyeSocket1
+23:39:18 | INFO: Blender create Mesh node EyeSocket-1
+23:39:18 | INFO: Blender create Mesh node HairBang00
+23:39:18 | INFO: Blender create Mesh node HairBang01
+23:39:18 | INFO: Blender create Mesh node HairBang02
+23:39:18 | INFO: Blender create Mesh node HairBang03
+23:39:18 | INFO: Blender create Mesh node HairBang04
+23:39:18 | INFO: Blender create Mesh node HairCap
+23:39:18 | INFO: Blender create Mesh node HairFlyaway00
+23:39:18 | INFO: Blender create Mesh node HairFlyaway01
+23:39:18 | INFO: Blender create Mesh node HairFlyaway02
+23:39:18 | INFO: Blender create Mesh node HairFlyaway03
+23:39:18 | INFO: Blender create Mesh node HairFlyaway04
+23:39:18 | INFO: Blender create Mesh node HairFlyaway05
+23:39:18 | INFO: Blender create Mesh node HairFlyaway06
+23:39:18 | INFO: Blender create Mesh node HairFlyaway07
+23:39:18 | INFO: Blender create Mesh node HairLock00
+23:39:18 | INFO: Blender create Mesh node HairLock01
+23:39:18 | INFO: Blender create Mesh node HairLock02
+23:39:18 | INFO: Blender create Mesh node HairLock03
+23:39:18 | INFO: Blender create Mesh node HairLock04
+23:39:18 | INFO: Blender create Mesh node HairLock05
+23:39:18 | INFO: Blender create Mesh node HairLock06
+23:39:18 | INFO: Blender create Mesh node HairLock07
+23:39:18 | INFO: Blender create Mesh node HairLock08
+23:39:18 | INFO: Blender create Mesh node HairLock09
+23:39:18 | INFO: Blender create Mesh node HairLock10
+23:39:18 | INFO: Blender create Mesh node HairLock11
+23:39:18 | INFO: Blender create Mesh node HairLock12
+23:39:18 | INFO: Blender create Mesh node HairLock13
+23:39:18 | INFO: Blender create Mesh node HairLock14
+23:39:18 | INFO: Blender create Mesh node HairLock15
+23:39:18 | INFO: Blender create Mesh node HairLock16
+23:39:18 | INFO: Blender create Mesh node HairLock17
+23:39:18 | INFO: Blender create Mesh node HairLock18
+23:39:18 | INFO: Blender create Mesh node HairLock19
+23:39:18 | INFO: Blender create Mesh node HairLock20
+23:39:18 | INFO: Blender create Mesh node HairLock21
+23:39:18 | INFO: Blender create Mesh node HairLock22
+23:39:18 | INFO: Blender create Mesh node HairLock23
+23:39:18 | INFO: Blender create Mesh node HairLock24
+23:39:18 | INFO: Blender create Mesh node HairLock25
+23:39:18 | INFO: Blender create Mesh node HairLock26
+23:39:18 | INFO: Blender create Mesh node HairLock27
+23:39:18 | INFO: Blender create Mesh node HairLock28
+23:39:18 | INFO: Blender create Mesh node HairLock29
+23:39:18 | INFO: Blender create Mesh node HairLock30
+23:39:18 | INFO: Blender create Mesh node HairLock31
+23:39:18 | INFO: Blender create Mesh node HairLock32
+23:39:18 | INFO: Blender create Mesh node HairLock33
+23:39:18 | INFO: Blender create Mesh node HairLock34
+23:39:18 | INFO: Blender create Mesh node HairLock35
+23:39:18 | INFO: Blender create Mesh node HairLock36
+23:39:18 | INFO: Blender create Mesh node HairLock37
+23:39:18 | INFO: Blender create Mesh node HairLock38
+23:39:18 | INFO: Blender create Mesh node HairLock39
+23:39:18 | INFO: Blender create Mesh node HairLock40
+23:39:18 | INFO: Blender create Mesh node HairLock41
+23:39:18 | INFO: Blender create Mesh node HairLock42
+23:39:18 | INFO: Blender create Mesh node HairLock43
+23:39:18 | INFO: Blender create Mesh node HairLock44
+23:39:18 | INFO: Blender create Mesh node HairLock45
+23:39:18 | INFO: Blender create Mesh node HairLock46
+23:39:18 | INFO: Blender create Mesh node HairLock47
+23:39:18 | INFO: Blender create Mesh node HairLock48
+23:39:18 | INFO: Blender create Mesh node HairLock49
+23:39:18 | INFO: Blender create Mesh node HairLock50
+23:39:18 | INFO: Blender create Mesh node HairLock51
+23:39:18 | INFO: Blender create Mesh node HairLock52
+23:39:18 | INFO: Blender create Mesh node HairLock53
+23:39:18 | INFO: Blender create Mesh node HairLock54
+23:39:18 | INFO: Blender create Mesh node HairLock55
+23:39:18 | INFO: Blender create Mesh node HairLock56
+23:39:18 | INFO: Blender create Mesh node HairLock57
+23:39:18 | INFO: Blender create Mesh node HairLock58
+23:39:18 | INFO: Blender create Mesh node HairLock59
+23:39:18 | INFO: Blender create Mesh node HairMiddleVolume
+23:39:18 | INFO: Blender create Mesh node Head
+23:39:18 | INFO: Blender create Mesh node HemPiping
+23:39:18 | INFO: Blender create Mesh node JacketHem
+23:39:18 | INFO: Blender create Mesh node JacketPocket1
+23:39:18 | INFO: Blender create Mesh node JacketPocket-1
+23:39:18 | INFO: Blender create Mesh node JacketPocketFlap1
+23:39:18 | INFO: Blender create Mesh node JacketPocketFlap-1
+23:39:18 | INFO: Blender create Mesh node JacketSideSeam1
+23:39:18 | INFO: Blender create Mesh node JacketSideSeam-1
+23:39:18 | INFO: Blender create Mesh node LegL_Lace0
+23:39:18 | INFO: Blender create Mesh node LegL_Lace1
+23:39:18 | INFO: Blender create Mesh node LegL_Lace2
+23:39:18 | INFO: Blender create Mesh node LegL_Lace3
+23:39:18 | INFO: Blender create Mesh node LegL_Mesh
+23:39:18 | INFO: Blender create Mesh node LegL_Outsole
+23:39:18 | INFO: Blender create Mesh node LegL_Shoe
+23:39:18 | INFO: Blender create Mesh node LegL_ShoePanel1
+23:39:18 | INFO: Blender create Mesh node LegL_ShoePanel-1
+23:39:18 | INFO: Blender create Mesh node LegL_ShoeSole
+23:39:18 | INFO: Blender create Mesh node LegL_Stripe
+23:39:18 | INFO: Blender create Mesh node LegL_ToeSeam
+23:39:18 | INFO: Blender create Mesh node LegR_Lace0
+23:39:18 | INFO: Blender create Mesh node LegR_Lace1
+23:39:18 | INFO: Blender create Mesh node LegR_Lace2
+23:39:18 | INFO: Blender create Mesh node LegR_Lace3
+23:39:18 | INFO: Blender create Mesh node LegR_Mesh
+23:39:18 | INFO: Blender create Mesh node LegR_Outsole
+23:39:18 | INFO: Blender create Mesh node LegR_Shoe
+23:39:18 | INFO: Blender create Mesh node LegR_ShoePanel1
+23:39:18 | INFO: Blender create Mesh node LegR_ShoePanel-1
+23:39:18 | INFO: Blender create Mesh node LegR_ShoeSole
+23:39:18 | INFO: Blender create Mesh node LegR_Stripe
+23:39:18 | INFO: Blender create Mesh node LegR_ToeSeam
+23:39:18 | INFO: Blender create Mesh node LipLower
+23:39:18 | INFO: Blender create Mesh node LipUpper
+23:39:18 | INFO: Blender create Mesh node Neck
+23:39:18 | INFO: Blender create Mesh node NoseBridgeTip
+23:39:18 | INFO: Blender create Mesh node Placket
+23:39:18 | INFO: Blender create Mesh node ShoulderPiping1
+23:39:18 | INFO: Blender create Mesh node ShoulderPiping-1
+23:39:18 | INFO: Blender create Mesh node StrapBuckleBarL
+23:39:18 | INFO: Blender create Mesh node StrapBuckleBarR
+23:39:18 | INFO: Blender create Mesh node StrapBuckleL
+23:39:18 | INFO: Blender create Mesh node StrapBuckleR
+23:39:18 | INFO: Blender create Mesh node StrapStitchL
+23:39:18 | INFO: Blender create Mesh node StrapStitchR
+23:39:18 | INFO: Blender create Mesh node Torso
+23:39:18 | INFO: Blender create Mesh node Zip
+23:39:18 | INFO: Blender create Mesh node Cube
+23:39:18 | INFO: glTF import finished in 0.36s
+C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:1191: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  world.use_nodes = True
+00:12.578  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-front.png'
+00:15.094  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-side.png'
+00:17.687  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back.png'
+00:20.828  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-head.png'
+00:23.375  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-detail.png'
+00:25.984  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back-three-quarter.png'
+00:28.750  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-minus-front.png'
+00:31.031  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-minus-side.png'
+00:33.453  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-minus-back.png'
+00:35.844  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-plus-front.png'
+00:38.172  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-plus-side.png'
+00:40.797  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-plus-back.png'
+PREVIEW front 2.535 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-front.png
+PREVIEW side 2.505 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-side.png
+PREVIEW back 2.604 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back.png
+PREVIEW head 3.137 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-head.png
+PREVIEW detail 2.541 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-detail.png
+PREVIEW back-three-quarter 2.613 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back-three-quarter.png
+MVP_CHAR_EXPORTED C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit

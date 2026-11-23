@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.reserendipity.dormitorynotes/com.godot.game.GodotAppLauncher }
+Status: ok
+LaunchState: COLD
+Activity: com.reserendipity.dormitorynotes/com.godot.game.GodotApp
+TotalTime: 230
+WaitTime: 233
+Complete
