@@ -583,3 +583,50 @@ i27–i33 改为只留发尾 `HairTip`：26 张宽 tip 发底过直、像头盔�
 - 游戏发片中段接缝根因仍未隔离到单一来源；现有证据指向 cap 与发壳叠加/发片根穿壳。
 - 真正的独立发片分簇未达成：60 张窄 tip 在游戏里出现矩形覆盖块，26/44 张宽 tip 发底过直。
 - 人物仍无完整 walk cycle、衣褶与蹲姿骨骼；肩头袖山颜色偏浅。
+
+## M7AH（2026-11-24）：后脑接缝根因与短发收口
+
+### 根因：不是 alpha/UV/发片穿壳，是发壳镜面反射天空地平线
+
+M7AG 的“后脑横向锯齿接缝”在 i46–i54 期间逐项排除：发卡 lift 改正、cap 下探/前缘放宽、`flow=0`、shell-only、删除 C# 侧 `HairMiddleVolume 0.96` 与两块 8mm 方盒补片，接缝仍在；`Transparency=Disabled`、`NormalEnabled=false`、`SsaoEnabled=false` 都无效。决定性证据有三条：
+
+1. `ShadingMode=Unshaded` 时接缝消失，说明它来自光照/反射，不是几何缺口。
+2. `Roughness=.82/.86`、低镜面、`CullMode=Disabled` 时，发壳最宽处会把天空地平线反射成一条横贯后脑的亮带。
+3. 改 `Roughness=.96`、`MetallicSpecular=.05`、`AnisotropyEnabled=false`、`CullMode=Back` 后接缝消失；代价是头发被压成近黑剪影。
+
+为把发底从纯黑抬半档，试过 `EmissionTexture=AlbedoTexture`，结果整头发灰白（atlas RGB 被自发光整体提亮），不可用；最终改为近黑常量自发光 `Emission=(.050,.039,.031)`，只抬暗部、不改变色相。
+
+### 发型：i60 长发 → i62 过短 → i64 收口
+
+- i60 把 `HAIR_NAPE_Z` 从 1.300 延到 1.258，后颈覆盖改善；i59 尝试 14 行发卡时三角数 21,638 超过 20,000 审计上限，回退 8 行。
+- i62 把发长退回 1.300，游戏里露出约 8cm 后颈，发底像一刀切，偏短。
+- i63 把中段收窄到 `rx=.124/ry=.138`、发底 `1.252`，侧面更接近参考，但游戏里后颈两侧露出一圈皮肤，剪影发底过窄。\n- i64 为终版：`HAIR_NAPE_Z=1.258`，中段保持收窄（最宽 `rx=.127/ry=.142`），发底前三点放宽到 `.108/.114/.118` 盖住后颈；保留 14 圈密环与缩短后的发片 V 形缺口。
+
+### 九图与评分
+
+- 九图：`p22-m7ah-final-{campus-approach,mainblock-view,over-shoulder,teach-facade,in-noon,in-dusk,over-shoulder-dusk,dusk-campus,in-night}.png`；拼版 `M7AH-contact-sheet-2026-11-24.png`。
+- 人物对照：`m7ah-character-compare.png`；Blender 背视/头部：`reports/char/round-12-i64-back.png`、`round-12-i64-head.png`。
+
+| 维度 | 分数 | 立得住的 | 仍差 |
+| --- | --- | --- | --- |
+| 构图/机位 | **4.1/5** | 人物左、校门右、主楼中央；越肩 38° 稳定 | 人物横向占宽仍小于参考；主楼屋顶偏低约 140px |
+| 人物 | **4.2/5** | 后脑横向亮带消失；发长到衣领、后颈覆盖；外套浅灰躯干+藏青袖与参考同向 | 头发仍是近黑 helmet，缺发丝纹理/暖边；右侧鬓角耳位有一小块皮肤缺口；发尾是直切+小锯齿，不是柔和圆弧；无 walk cycle/衣褶/蹲姿 |
+| 建筑 | **4.1/5** | 五层窗阵/空调/钟龛/天线完整；两翼连续 | 主楼绝对高度/进深不足；右翼无碰撞 |
+| 天空/光照 | **4.1/5** | 破口云缘暖橙、暗云压顶；主楼暖灰/右翼冷灰 | 云缘暖橙偏弱；AgX 高光偏粉 |
+| HUD | **4.2/5** | 罗盘/任务同左缘，体力条/右下 orb 内缩；移动端体力条避开摇杆 | 图标/字体描边不如参考精致；任务描述在深色建筑前对比度偏低 |
+
+**结论：五维 4.1 / 4.2 / 4.1 / 4.1 / 4.2，均值 4.14，与 M7AG 持平。** M7AH 的净收益是消除了 M7AG 最刺眼的后脑横向接缝，并把发长/后颈覆盖拉回参考区间；但发丝质感仍是程序化壳+卡片的瓶颈，人物维度没有跨到 4.3。观感相似度约 **75–79%**（经验判断），像素级材质/贴图相似度约 **36–40%**。
+
+### 门禁
+
+- `m7ah-final-test.log`：**573/573 (net9.0)**。
+- `m7ah-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`。
+- i64 GLB：**2,667,144 bytes / 19,478 tris / 65 hair cards / 13 材质**；`pack_shoulder_ratio=.6938775583`、`inward_hair_triangles=0`。
+- Android：`m7ah-android-export.log`，debug APK **182,416,764 bytes**（比 M7AG 大 8,192 bytes）；真机 realme RMX5010（Android 16 / arm64-v8a / 2780×1264）`adb install -r` 成功。主菜单 → 新开局 → 「视」切第三人称 → 黄昏 → 摇杆前进均正常；真机黄昏越肩发壳无横向接缝，头发为近黑 bob。证据：`m7ah-android-menu.png`、`m7ah-android-thirdperson4.png`、`m7ah-android-dusk.png`、`m7ah-android-dusk-crop.png`、`M7AH-android-contact-sheet.png`。移动端天空仍是大块面片云/条带。
+
+### 仍差
+
+- 发丝质感：发壳近黑、无可见纤维；近黑自发光只抬暗部，不能替代真正的发片分簇/发丝高光。
+- 右侧鬓角/耳位皮肤缺口仍在，全帧不明显，2× 裁图可见。
+- 发尾直切+小锯齿；参考是柔和圆弧收尾。
+- 旧未决项仍在：主楼高度/进深、HUD 深色建筑前对比度、右翼碰撞、红旗去留、Release keystore、移动端天空块状云、人物 walk cycle/衣褶/蹲姿、肩头袖山颜色。

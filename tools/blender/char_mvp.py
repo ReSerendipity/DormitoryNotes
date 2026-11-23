@@ -16,7 +16,7 @@ SHOULDER_WIDTH, WAIST_WIDTH, HEM_WIDTH, HEAD_WIDTH = 0.49, 0.28, 0.33, 0.23
 BAG_WIDTH, BAG_DEPTH, BAG_HEIGHT = 0.340, 0.190, 0.445
 BAG_Y, BAG_BOTTOM = 0.199, 0.698
 STRAP_WIDTH, STRAP_THICKNESS = 0.034, 0.020
-HAIR_NAPE_Z, HAIR_TIP_WARMTH = 1.300, 0.46
+HAIR_NAPE_Z, HAIR_TIP_WARMTH = 1.258, 0.46
 TEXTILE_TILES = {'jacket': (0.50, 0.50), 'sleeve': (0.75, 0.50),
                  'pants': (0.50, 0.00), 'bag': (0.75, 0.00)}
 HAIR_CARD_COUNT, BANG_CARD_COUNT, FLYAWAY_COUNT = 60, 5, 8
@@ -258,7 +258,9 @@ def make_textures():
     base, tips = np.array([0.055, 0.049, 0.044]), np.array([0.160, 0.110, 0.075])
     rgb = base * (1 - warm) + tips * warm
     rgb = np.clip(rgb + fibers[..., None] * 0.055 + clumps[..., None] * 0.030, 0, 1)
-    tip_line = 0.02 + 0.23 * abs(u - 0.46) ** 1.5 + 0.012 * np.sin(u * 31 + variant)
+    # 发卡边缘的 V 形透明缺口只占发梢最后约 6%，不再向上吃掉 25% 卡长。
+    # 之前缺口太高，游戏里会在后脑 3/4 高度切出一条锯齿横缝。
+    tip_line = 0.02 + 0.065 * abs(u - 0.46) ** 1.5 + 0.006 * np.sin(u * 31 + variant)
     edge = 0.025 + 0.25 * np.clip((0.27 - v) / 0.27, 0, 1) ** 1.4
     alpha = np.clip((v - tip_line) / 0.028, 0, 1)
     alpha *= np.clip((u - edge) / 0.020, 0, 1) * np.clip((1 - edge - u) / 0.020, 0, 1)
@@ -715,10 +717,16 @@ def build():
 
     vertices, faces = [(0, 0.013, height)], []
     sectors, levels = 32, 9
+    # cap 只覆盖 1.571 以上的头顶；1.571 以下全部交给 HairMiddleVolume，
+    # 两层不再大面积重叠，避免粗三角 cap 从壳里穿出形成锯齿横缝。
+    # 只有正前方（|a| < ~0.82）保留一段下探到 1.525 的刘海底板，防止发缝露头皮。
+    base_limit = math.acos((1.571 - 1.478) / (height - 0.004 - 1.478))
     for j in range(1, levels + 1):
         for i in range(sectors):
             a = i * math.tau / sectors
-            limit = 1.22 + 0.80 * (0.5 - 0.5 * math.cos(a))
+            front_angle = abs(math.atan2(math.sin(a), math.cos(a)))
+            front = 1.0 if front_angle < 0.78 else max(0.0, (0.90 - front_angle) / 0.12)
+            limit = base_limit + (1.35 - base_limit) * front
             phi = limit * j / levels
             vertices.append((0.119 * math.sin(phi) * math.sin(a),
                              0.013 - 0.129 * math.sin(phi) * math.cos(a),
@@ -731,13 +739,15 @@ def build():
                 faces.append((k - sectors, k, nxt, nxt - sectors))
     cap = mesh_object("HairCap", vertices, faces, hair)
     cap.parent = root
-    hair_profile = [(1.283, 0.104, 0.100), (1.302, 0.117, 0.113),
-                    (1.326, 0.125, 0.124), (1.350, 0.126, 0.131),
-                    (1.387, 0.131, 0.140),
-                    (1.425, 0.131, 0.145), (1.467, 0.134, 0.149),
-                    (1.510, 0.127, 0.144), (1.551, 0.117, 0.130),
-                    (1.580, 0.094, 0.107), (1.604, 0.057, 0.068),
-                    (1.616, 0.026, 0.032), (height, 0.002, 0.002)]
+    hair_profile = [(1.236, 0.108, 0.108), (1.252, 0.114, 0.114),
+                    (1.269, 0.118, 0.118), (1.286, 0.120, 0.120),
+                    (1.304, 0.121, 0.121), (1.326, 0.122, 0.121),
+                    (1.350, 0.122, 0.127),
+                    (1.387, 0.124, 0.133),
+                    (1.425, 0.124, 0.138), (1.467, 0.127, 0.142),
+                    (1.510, 0.121, 0.137), (1.551, 0.111, 0.124),
+                    (1.580, 0.089, 0.102), (1.604, 0.054, 0.065),
+                    (1.616, 0.025, 0.031), (height, 0.002, 0.002)]
 
     def hair_radius(z, angle, lift=0):
         profile = np.asarray(hair_profile)
@@ -753,9 +763,10 @@ def build():
             r += (-2 * t ** 3 + 3 * t ** 2) * profile[k + 1, axis]
             r += (t ** 3 - t ** 2) * span * slopes[k + 1]
             radii.append(float(r))
-        tuck = 0.024 * math.exp(-((z - 1.446) / 0.043) ** 2 - (math.cos(angle) / 0.18) ** 2)
-        flow = 0.0048 * math.sin(angle * 6 + z * 15) + 0.0028 * math.sin(angle * 13 - z * 9)
-        flow *= math.exp(-((z - 1.423) / 0.107) ** 2)
+        # 耳廓已经删除，原先“避耳”的内收会在鬓角把头皮露出来，
+        # 因此侧后方不再内收，让中段发壳完整盖住耳位。
+        tuck = 0.0
+        flow = 0.0
         return radii[0] - tuck + lift + flow, radii[1] + lift + flow
 
     for vertex in cap.data.vertices:
@@ -767,7 +778,9 @@ def build():
         vertex.co.x = rx * math.sin(angle)
         vertex.co.y = 0.013 - ry * math.cos(angle)
     vertices, faces = [], []
-    rings = (1.571, 1.529, 1.480, 1.425, 1.373, 1.352, 1.331, 1.309)
+    # 中段发壳用密环，避免 1.425 附近的单圈大四边在侧逆光下读成一条
+    # 横贯后脑的明暗折线；环距约 2cm，轮廓仍由 hair_profile 控制。
+    rings = tuple(np.linspace(1.571, HAIR_NAPE_Z, 14))
     for j, z in enumerate(rings):
         for i in range(29):
             a = 0.82 + (math.tau - 1.64) * i / 28
@@ -790,21 +803,20 @@ def build():
     for i in range(HAIR_CARD_COUNT):
         angle = 0.74 + (math.tau - 1.48) * i / (HAIR_CARD_COUNT - 1)
         root_z = (1.614, 1.573, 1.521, 1.596, 1.499)[i % 5] - 0.004 * math.sin(i * 1.7)
-        tip = HAIR_NAPE_Z + (0.000, 0.018, 0.032, 0.010, 0.025)[i % 5]
-        tip += 0.023 * max(0, math.cos(angle)) + 0.007 * math.sin(angle * 2.3)
+        tip = HAIR_NAPE_Z - (0.000, 0.012, 0.020, 0.006, 0.016)[i % 5]
+        tip -= 0.020 * max(0, math.cos(angle))
+        tip += 0.007 * math.sin(angle * 2.3)
         # 每 4 束留一撮更长的发尾，穿出壳底 1–2cm，破掉一刀切的发底缘。
         if i % 4 == 0:
             tip -= 0.012
         rows = []
         for j, t in enumerate((0, 0.06, 0.17, 0.34, 0.52, 0.70, 0.86, 1.0)):
             z = root_z + (tip - root_z) * t
-            # 每隔 4 根留一束在发壳外，给发顶一点真实的束状起伏；
-            # 全部外扩会连成“螺纹帽”，所以只让少量发束露头。
-            tuck = 0.0012 if i % 4 == 0 else 0.0040
-            lift = -tuck * (1 - t) ** 4 + 0.0015 + 0.0006 * (i % 3) + 0.001 * math.sin(t * math.pi)
-            lift += 0.0020 if i % 4 == 0 else 0.0
-            # 发梢轻微外翻，形成参考图那种“波波头收尾”而不是贴脖子的光滑壳。
-            lift += (0.0035 + (0.0020 if i % 3 == 0 else 0.0)) * t ** 3
+            # 发片必须始终浮在发壳外侧：发片一旦沉进壳内，就会被不透明壳遮住，
+            # 在背面形成锯齿状“接缝”。因此不再用负 tuck，全程保持 2mm 以上外偏移。
+            # 发片全程保持同一个外偏移，不再在 t≈0.5 之后突然外翻；
+            # 外翻会在后脑形成一条被夕阳打亮的横向折线。
+            lift = 0.0042 + 0.0005 * (i % 3)
             rx, ry = hair_radius(z, angle, lift)
             rows.append((z, rx, ry))
         hair_card(f"HairLock{i:02}", angle, 0.18 + 0.025 * math.sin(i * 1.4), rows, cards, hair_radius, i).parent = root

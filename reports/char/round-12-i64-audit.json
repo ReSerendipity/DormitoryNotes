@@ -1,0 +1,177 @@
+{
+  "round": 12,
+  "iteration": 64,
+  "bytes": 2667144,
+  "triangles": 19478,
+  "material_count": 13,
+  "opaque_materials": 12,
+  "texture_rgba8_mip_mib": 17.333333333333332,
+  "shoulder_envelope_m": 0.4907488524913788,
+  "pack_envelope_m": 0.3400000035762787,
+  "pack_shoulder_ratio": 0.6938775583189362,
+  "strap_width_m": 0.034,
+  "strap_thickness_m": 0.02,
+  "neck_exposed_m": 0.08,
+  "flyaway_cards": 8,
+  "elbow_bend_deg": 10.0,
+  "inward_hair_triangles": 0,
+  "masked_materials": [
+    "MvpHairCards"
+  ],
+  "alpha_cutoff": 0.5,
+  "embedded_images": 4,
+  "image_sizes": [
+    [
+      "cloth_normal",
+      1024,
+      1024
+    ],
+    [
+      "hair_atlas",
+      1024,
+      1024
+    ],
+    [
+      "cloth_orm",
+      1024,
+      1024
+    ],
+    [
+      "face_atlas",
+      512,
+      512
+    ]
+  ],
+  "bounds_blender_xyz": [
+    [
+      -0.24874211847782135,
+      0.24856989085674286
+    ],
+    [
+      -0.15800000727176666,
+      0.34635356068611145
+    ],
+    [
+      0.0,
+      1.6200000047683716
+    ]
+  ],
+  "pivots_gltf_y_up": {
+    "AvatarRoot": [
+      0,
+      0,
+      0
+    ],
+    "LegL": [
+      -0.105,
+      0.8,
+      0
+    ],
+    "LegR": [
+      0.105,
+      0.8,
+      0
+    ],
+    "ArmL": [
+      -0.245,
+      1.215,
+      0
+    ],
+    "ArmR": [
+      0.245,
+      1.215,
+      0
+    ]
+  },
+  "hair_cards": 65,
+  "armature_count": 0,
+  "forward_blender": "-Y",
+  "shoulder_width_exception": "Fixed shoulder pivots retained by user approval",
+  "engine_acceptance": "Pending project owner; Godot was not run",
+  "previews": {
+    "source": "reimported GLB",
+    "seconds": {
+      "front": 2.532,
+      "side": 2.393,
+      "back": 2.373,
+      "head": 2.916,
+      "detail": 2.555,
+      "back-three-quarter": 2.381,
+      "swing-minus-front": 2.292,
+      "swing-minus-side": 2.337,
+      "swing-minus-back": 2.633,
+      "swing-plus-front": 2.69,
+      "swing-plus-side": 2.552,
+      "swing-plus-back": 2.304
+    },
+    "pose_test_euler_radians": {
+      "-1": {
+        "LegL": [
+          -0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "LegR": [
+          0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "ArmL": [
+          0.5235987901687622,
+          -0.0,
+          0.0
+        ],
+        "ArmR": [
+          -0.5235987901687622,
+          -0.0,
+          0.0
+        ]
+      },
+      "1": {
+        "LegL": [
+          0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "LegR": [
+          -0.6981316804885864,
+          -0.0,
+          0.0
+        ],
+        "ArmL": [
+          -0.5235987901687622,
+          -0.0,
+          0.0
+        ],
+        "ArmR": [
+          0.5235987901687622,
+          -0.0,
+          0.0
+        ]
+      }
+    },
+    "pose_child_displacements_m": {
+      "-1": {
+        "LegL_Mesh": 0.27440929748090603,
+        "LegR_Mesh": 0.274409307662659,
+        "LegL_Shoe": 0.49741386502387575,
+        "LegR_Shoe": 0.49741387064086373,
+        "ArmL_Mesh": 0.14567017217755027,
+        "ArmR_Mesh": 0.1456701697800384,
+        "ArmL_FourFingers": 0.2995409036101429,
+        "ArmR_FourFingers": 0.2995409519965443
+      },
+      "1": {
+        "LegL_Mesh": 0.274409307662659,
+        "LegR_Mesh": 0.27440929748090603,
+        "LegL_Shoe": 0.49741387064086373,
+        "LegR_Shoe": 0.49741386502387575,
+        "ArmL_Mesh": 0.1456701697800384,
+        "ArmR_Mesh": 0.14567017217755027,
+        "ArmL_FourFingers": 0.2995409519965443,
+        "ArmR_FourFingers": 0.2995409036101429
+      }
+    }
+  },
+  "glb_sha256": "4237bf2ee9fb8d35980fbe91d21b29f51b6104aaad26810be1463caf0dc6082d"
+}
