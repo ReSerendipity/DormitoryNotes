@@ -243,8 +243,8 @@ namespace DormitoryNotes.Spike
                     }
                     var copy = (StandardMaterial3D)mat.Duplicate();
                     copy.RimEnabled = true;
-                    copy.Rim = isCard ? 0.024f : 0.085f;
-                    copy.RimTint = isCard ? 0.05f : 0.13f;
+                    copy.Rim = isCard ? 0.026f : 0.098f;
+                    copy.RimTint = isCard ? 0.055f : 0.145f;
                     // 参考图的短发有细窄高光带；给发壳/发束加各向异性反射，
                     // 低模也能读成“发丝”而不是一整块哑光橡皮。M7X：再压低高光，
                     // 避免黄昏暖光在发侧烧成一条金色月牙。
@@ -291,7 +291,7 @@ namespace DormitoryNotes.Spike
                         switch (key)
                         {
                             case "MvpJacket":
-                                copy.AlbedoColor = new Color(0.52f, 0.55f, 0.59f);
+                                copy.AlbedoColor = new Color(0.390f, 0.410f, 0.440f);
                                 copy.Roughness = 0.94f;
                                 copy.RimEnabled = true;
                                 copy.Rim = 0.11f;
@@ -304,12 +304,12 @@ namespace DormitoryNotes.Spike
                                 copy.RimTint = 0.10f;
                                 break;
                             case "MvpHair":
-                                copy.AlbedoColor = new Color(0.040f, 0.036f, 0.036f);
+                                copy.AlbedoColor = new Color(0.040f, 0.033f, 0.029f);
                                 break;
                             case "MvpHairCards":
                                 // 发束比发壳略暖半档，让侧后方的分层在逆光里读出来；
                                 // 但不能太亮，否则单束卡片会像耳饰。
-                                copy.AlbedoColor = new Color(0.040f, 0.032f, 0.026f);
+                                copy.AlbedoColor = new Color(0.045f, 0.036f, 0.030f);
                                 break;
                             case "MvpFace":
                             case "MvpSkin":
