@@ -164,6 +164,10 @@ namespace DormitoryNotes.Spike
                 if (meshName.StartsWith("Ear") || meshName.StartsWith("HairFlyaway"))
                     ear.Visible = false;
             }
+            // HairMiddleVolume 是骨架上的一层光滑发壳，整块隐藏后 bob 会变薄；
+            // 缩到 0.96 让外层 HairLock 卡片露出一点发束分层，又保留发量。
+            if (model.FindChild("HairMiddleVolume", true, false) is MeshInstance3D hairProbe)
+                hairProbe.Scale = hairProbe.Scale * 0.96f;
             // 耳侧一小条兜底发片：只遮发缝漏出的皮肤，8mm 厚、11cm 高，
             // 沿发壳外侧贴片，避免整块方盒读成耳机。
             var sideHair = GeometryKit.Solid("AvatarSideHair",
@@ -181,43 +185,10 @@ namespace DormitoryNotes.Spike
                 model.AddChild(patch);
             }
             // 发帽下缘保持整圈光滑切线；此前在后脑补的碎发薄片在近景里
-            // 会露出几何齿，已回退，不再用薄片切边。
+            // 会露出几何齿，已回退，不再用薄片切边。HairMiddleVolume 带骨骼父级，
+            // 直接改 transform 会整体漂移，已回退。
 
-            // 背包可读性补丁：GLB 包体是整块深色，远看只剩轮廓。参考图能读出
-            // 前袋压线、拉链和左上角小反光牌；这些薄片不加碰撞，只挂在角色根节点。
-            var bagTrim = GeometryKit.Solid("AvatarBagTrim",
-                new Color(0.22f, 0.235f, 0.25f));
-            var bagLine = GeometryKit.Solid("AvatarBagLine",
-                new Color(0.15f, 0.16f, 0.18f));
-            var bagPocket = GeometryKit.Solid("AvatarBagPocket",
-                new Color(0.020f, 0.024f, 0.033f));
-            bagPocket.Roughness = 0.94f;
-            var napeCollar = GeometryKit.Solid("AvatarNapeCollar",
-                new Color(0.075f, 0.090f, 0.135f));
-            foreach (var piece in new[]
-            {
-                Box("BagLogoPatch", new Vector3(0.035f, 0.028f, 0.008f),
-                    new Vector3(-0.020f, 1.125f, 0.318f), bagTrim),
-                Box("BagPocketSeam", new Vector3(0.24f, 0.012f, 0.009f),
-                    new Vector3(0f, 1.02f, 0.323f), bagLine),
-                Box("BagZipLine", new Vector3(0.20f, 0.008f, 0.008f),
-                    new Vector3(0f, 0.80f, 0.323f), bagLine),
-                // 参考图的包正面有一只凸起的前袋和压线；补两块薄盒，让大黑包
-                // 在近景里读得出前后层次，而不是纯剪影。
-                Box("BagFrontPocket", new Vector3(0.200f, 0.140f, 0.008f),
-                    new Vector3(0f, 0.950f, 0.330f), bagPocket),
-                Box("BagPocketZip", new Vector3(0.180f, 0.005f, 0.004f),
-                    new Vector3(0f, 0.970f, 0.336f), bagLine),
-                // 参考图后颈有立起的深色衣领；低模头发的发梢到衣领之间会露出
-                // 一块被暖光打亮的脖子皮肤，读成橙色补丁。用薄领片压住颈后。
-                Box("NapeCollar", new Vector3(0.205f, 0.095f, 0.045f),
-                    new Vector3(0f, 1.315f, 0.075f), napeCollar),
-            })
-            {
-                piece.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                piece.Layers = 4;
-                AddChild(piece);
-            }
+            // 后颈领片已回退：任何贴片都会在发壳下缘露出横条，改用压暗颈皮肤。
 
             // 角色自阴影在低角度夕阳下会产生密集噪点（颈部/裤腿/手背）。
             // 角色本体不投自阴影，地面补一张椭圆软阴影贴片。
@@ -307,6 +278,8 @@ namespace DormitoryNotes.Spike
                         key = "MvpShoe";
                     else if (meshName.StartsWith("BagStrap") || meshName == "ChestStrap")
                         key = "MvpBagStrap";
+                    else if (meshName.StartsWith("ShoulderPiping"))
+                        key = "MvpNavy2";
                     else if (meshName is "ArmL_Mesh" or "ArmR_Mesh")
                         key = "MvpNavy";
                     if (!own.TryGetValue(key, out var copy))
@@ -335,15 +308,16 @@ namespace DormitoryNotes.Spike
                                 // 但不能太亮，否则单束卡片会像耳饰。
                                 copy.AlbedoColor = new Color(0.040f, 0.032f, 0.026f);
                                 break;
+                            case "MvpFace":
                             case "MvpSkin":
                                 // 短发后颈/耳侧皮肤在黄昏暖光里容易过亮；压一档并
                                 // 去掉皮肤轮廓光，避免发缝里漏出的皮肤读成橙色耳钉/橙领。
-                                copy.AlbedoColor = new Color(0.22f, 0.16f, 0.13f);
+                                copy.AlbedoColor = new Color(0.15f, 0.10f, 0.08f);
                                 copy.Roughness = 0.80f;
                                 copy.RimEnabled = false;
                                 break;
                             case "MvpBag":
-                                copy.AlbedoColor = new Color(0.018f, 0.021f, 0.028f);
+                                copy.AlbedoColor = new Color(0.030f, 0.034f, 0.044f);
                                 copy.Roughness = 0.92f;
                                 copy.Metallic = 0.0f;
                                 copy.MetallicSpecular = 0.34f;
@@ -372,7 +346,7 @@ namespace DormitoryNotes.Spike
                                 copy.AlbedoColor = new Color(0.07f, 0.085f, 0.13f);
                                 break;
                             case "MvpWhite":
-                                copy.AlbedoColor = new Color(0.84f, 0.86f, 0.88f);
+                                copy.AlbedoColor = new Color(0.55f, 0.57f, 0.60f);
                                 break;
                             case "MvpStitch":
                                 copy.AlbedoColor = new Color(0.33f, 0.29f, 0.25f);
@@ -408,7 +382,7 @@ namespace DormitoryNotes.Spike
                 Name = "AvatarFill",
                 Position = new Vector3(0f, 1.15f, 0.62f),
                 LightColor = new Color(0.58f, 0.66f, 0.82f),
-                LightEnergy = 0.22f,
+                LightEnergy = 0.38f,
                 OmniRange = 1.45f,
                 ShadowEnabled = false,
                 LightCullMask = 4,
@@ -472,7 +446,7 @@ namespace DormitoryNotes.Spike
 
         private const float CamSide = 0.62f;
         private const float CamHeight = -0.30f;
-        private const float CamDist = 1.30f;
+        private const float CamDist = 1.50f;
         private const float CamFov = 34f;
 
         public bool ThirdPerson => _third;

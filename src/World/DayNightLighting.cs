@@ -137,6 +137,7 @@ namespace DormitoryNotes.World
         private List<Light3D> _corridorLights = new();
         private MultiMeshInstance3D? _duskLitWindows;
         private OmniLight3D? _duskFill;
+        private OmniLight3D? _duskCoolFill;
         private List<MeshInstance3D> _dormWindowGlow = new();
         private List<MeshInstance3D> _teachWindowGlow = new();
         private List<MeshInstance3D> _gateWindowGlow = new();
@@ -505,7 +506,11 @@ namespace DormitoryNotes.World
             if (_duskFill == null || !IsInstanceValid(_duskFill))
                 _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
             if (_duskFill != null)
-                _duskFill.LightEnergy = warm * 1.45f;
+                _duskFill.LightEnergy = warm * 0.70f;
+            if (_duskCoolFill == null || !IsInstanceValid(_duskCoolFill))
+                _duskCoolFill = GetTree().Root.FindChild("DuskFacadeCool", true, false) as OmniLight3D;
+            if (_duskCoolFill != null)
+                _duskCoolFill.LightEnergy = warm * 1.00f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
 

@@ -360,7 +360,7 @@ public partial class CampusSpike : Node3D
         {
             Name = "DuskFacadeFill",
             Position = new Vector3(-4f, 8f, -20f),
-            LightColor = new Color(1.00f, 0.66f, 0.44f),
+            LightColor = new Color(1.00f, 0.72f, 0.54f),
             LightEnergy = 0f,
             ShadowEnabled = false,
             OmniRange = 70f,
@@ -369,6 +369,22 @@ public partial class CampusSpike : Node3D
             LightCullMask = 0xFFFFFFDB,
         };
         AddChild(duskFill);
+        BuiltCount++;
+
+        // 参考图教学楼是冷灰混凝土、白窗框；只靠暖填光会把整面墙染成粉色。
+        // 第二盏冷填光只负责把墙/窗框拉回中性，能量同样由黄昏权重驱动。
+        var duskCoolFill = new OmniLight3D
+        {
+            Name = "DuskFacadeCool",
+            Position = new Vector3(0f, 6.5f, -40f),
+            LightColor = new Color(0.56f, 0.66f, 0.84f),
+            LightEnergy = 0f,
+            ShadowEnabled = false,
+            OmniRange = 85f,
+            LightSpecular = 0f,
+            LightCullMask = 0xFFFFFFDB,
+        };
+        AddChild(duskCoolFill);
         BuiltCount++;
 
         var environment = new Environment
@@ -582,7 +598,7 @@ public partial class CampusSpike : Node3D
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧
         // 3.2m 门厅过渡；原先 Building() 的整箱碰撞把门洞做成实心，门厅语义区不可达。
         BuildingWithDoor(_teachingScaleRoot, "TeachingBuilding", new Vector3(24, 16.2f, 12), new Vector3(-14, 0, -60),
-            GeometryKit.BuildingWall("BuildingTeaching", new Color("a8a59f"), 1.5f));
+            GeometryKit.BuildingWall("BuildingTeaching", new Color("969a99"), 1.5f));
         Building(campus, "Canteen", new Vector3(14, 5, 10), new Vector3(18, 0, -45),
             GeometryKit.BuildingWall("BuildingCanteen", new Color("b6b1a5"), 1.2f));
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
@@ -4434,9 +4450,17 @@ public partial class CampusSpike : Node3D
         glass.Emission = new Color(0.20f, 0.26f, 0.36f);
         glass.EmissionEnergyMultiplier = 0.16f;
         StandardMaterial3D frame = GeometryKit.Solid("Vis_WindowFrame",
-            new Color(0.90f, 0.89f, 0.84f));
+            new Color(0.86f, 0.85f, 0.80f));
+        // 参考图窗框在逆光立面里仍是清楚的浅灰白；仅靠环境光会掉成深灰。
+        // 给极低自发光抬一档，夜里也不会变成灯条。
+        frame.EmissionEnabled = true;
+        frame.Emission = new Color(0.50f, 0.49f, 0.45f);
+        frame.EmissionEnergyMultiplier = 0.22f;
         StandardMaterial3D sill = GeometryKit.Solid("Vis_WindowSill",
-            new Color(0.86f, 0.84f, 0.78f));
+            new Color(0.84f, 0.82f, 0.76f));
+        sill.EmissionEnabled = true;
+        sill.Emission = new Color(0.46f, 0.44f, 0.40f);
+        sill.EmissionEnergyMultiplier = 0.18f;
 
         var glassParts = new List<(Vector3 Pos, Basis Basis)>();
         var frameParts = new List<(Vector3 Pos, Basis Basis)>();
@@ -4704,7 +4728,7 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D band = GeometryKit.Solid("Vis_TeachBand",
             new Color(0.84f, 0.81f, 0.73f));
         StandardMaterial3D pilaster = GeometryKit.Solid("Vis_TeachPilaster",
-            new Color(0.48f, 0.30f, 0.245f));
+            new Color(0.395f, 0.375f, 0.345f));
         StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
             new Color(0.70f, 0.71f, 0.70f));
         StandardMaterial3D acGrille = GeometryKit.Solid("Vis_AcGrille",
@@ -4728,8 +4752,8 @@ public partial class CampusSpike : Node3D
                 new Vector3(-14f, y, -53.92f), band));
         }
 
-        // 六道竖向砖红壁柱（避开窗洞与门洞，五层通高）；参考图靠这些暖砖竖条
-        // 把整面米色墙切开，不然就是一张贴了窗的纸。
+        // 六道竖向壁柱（避开窗洞与门洞，五层通高）；参考图靠这些竖条
+        // 把整面墙切开，不然就是一张贴了窗的纸。M7AA 从中性砖红改浅灰褐。
         foreach (float x in new[] { -23.6f, -18.2f, -15.4f, -12.7f, -9.8f, -4.4f })
         {
             group.AddChild(GeometryKit.Box("Vis_TeachPilaster", new Vector3(0.42f, 15.7f, 0.22f),
@@ -4770,34 +4794,134 @@ public partial class CampusSpike : Node3D
                 new Vector3(-14f, 0.09f + step * 0.18f, -52.45f + step * 0.18f), band));
         }
 
-        // 钟面直接嵌在南立面（参考图没有屋顶塔，钟在四层中段窗间）。
-        // 立面中央 x=-14 处的五层通高是窗阵+砖壁柱，钟盘压在 4 层窗间更接近参考。
-        group.AddChild(GeometryKit.Box("Vis_TeachClockPanel", new Vector3(3.4f, 3.2f, 0.12f),
-            new Vector3(-14f, 13.65f, -53.92f), clockStone));
+        // 参考图钟面所在的中央体量是凸出的浅灰竖体，但它与主立面同材质、
+        // 有连续窗带，不能做成一整块空白板。这里改为只给钟面做浅凸的
+        // 竖向钟龛（3.9m 宽），保留窗阵节奏，避免再次读成电梯井。
+        StandardMaterial3D clockReveal = GeometryKit.Solid("Vis_TeachClockReveal",
+            new Color(0.70f, 0.68f, 0.64f));
+        group.AddChild(GeometryKit.Box("Vis_TeachClockPanel", new Vector3(3.90f, 3.70f, 0.16f),
+            new Vector3(-14f, 13.65f, -53.96f), clockReveal));
+        group.AddChild(GeometryKit.Box("Vis_TeachClockPlate", new Vector3(3.10f, 2.95f, 0.10f),
+            new Vector3(-14f, 13.65f, -53.86f), clockStone));
         // 深色底盘让白表盘在立面上读得出来（钟面朝校内 +Z）
-        var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.50f,
-            new Vector3(-14f, 13.65f, -53.84f), hand);
+        var back = GeometryKit.Cylinder("Vis_TeachClockBack", 0.06f, 2.15f,
+            new Vector3(-14f, 13.65f, -53.80f), hand);
         back.RotationDegrees = new Vector3(90f, 0f, 0f);
         group.AddChild(back);
-        var face = GeometryKit.Cylinder("Vis_TeachClockFace", 0.06f, 2.24f,
-            new Vector3(-14f, 13.65f, -53.78f), dial);
+        var face = GeometryKit.Cylinder("Vis_TeachClockFace", 0.06f, 1.95f,
+            new Vector3(-14f, 13.65f, -53.73f), dial);
         face.RotationDegrees = new Vector3(90f, 0f, 0f);
         group.AddChild(face);
         // 时针/分针（10:10 姿态）
-        var hour = GeometryKit.Box("Vis_ClockHour", new Vector3(0.09f, 0.70f, 0.03f),
-            new Vector3(-14f, 13.85f, -53.73f), hand);
+        var hour = GeometryKit.Box("Vis_ClockHour", new Vector3(0.08f, 0.60f, 0.03f),
+            new Vector3(-14f, 13.82f, -53.68f), hand);
         hour.RotationDegrees = new Vector3(0f, 0f, -28f);
         group.AddChild(hour);
-        var minute = GeometryKit.Box("Vis_ClockMinute", new Vector3(0.07f, 0.98f, 0.03f),
-            new Vector3(-13.92f, 13.72f, -53.73f), hand);
+        var minute = GeometryKit.Box("Vis_ClockMinute", new Vector3(0.06f, 0.86f, 0.03f),
+            new Vector3(-13.92f, 13.72f, -53.68f), hand);
         minute.RotationDegrees = new Vector3(0f, 0f, 62f);
         group.AddChild(minute);
+
+        // 参考图楼顶有一根细天线；它只在天空剪影上占几像素，但能把盒体轮廓破掉。
+        group.AddChild(GeometryKit.Box("Vis_TeachAntenna", new Vector3(0.07f, 3.6f, 0.07f),
+            new Vector3(-14f, 22.0f, -54.0f), hand));
+        group.AddChild(GeometryKit.Box("Vis_TeachAntennaArm", new Vector3(1.30f, 0.05f, 0.05f),
+            new Vector3(-14f, 22.6f, -54.0f), hand));
+        group.AddChild(GeometryKit.Box("Vis_TeachAntennaTip", new Vector3(0.10f, 0.10f, 0.10f),
+            new Vector3(-14f, 23.8f, -54.0f), hand));
         foreach (var clockPart in group.FindChildren("Vis_TeachClock*", "MeshInstance3D", true, false))
             if (clockPart is MeshInstance3D towerMesh)
                 towerMesh.Layers = 32;
         foreach (var clockPart in group.FindChildren("Vis_Clock*", "MeshInstance3D", true, false))
             if (clockPart is MeshInstance3D clockMesh)
                 clockMesh.Layers = 32;
+
+        // 参考图不是一栋 30m 独立盒子，而是中央五层主楼 + 两侧四层长翼。
+        // 补两段纯视觉侧翼：左翼与主楼同一立面衔接；右翼隔着主路，
+        // 退到食堂后方，避免压到 x±3 的主路。均不挂碰撞、不改 BuiltCount 语义。
+        Material wingWall = GeometryKit.Solid("Vis_WingWall",
+            new Color(0.600f, 0.600f, 0.575f));
+        StandardMaterial3D wingBand = GeometryKit.Solid("Vis_WingBand",
+            new Color(0.80f, 0.78f, 0.72f));
+        StandardMaterial3D wingFrame = GeometryKit.Solid("Vis_WingFrame",
+            new Color(0.82f, 0.81f, 0.77f));
+        wingFrame.EmissionEnabled = true;
+        wingFrame.Emission = new Color(0.46f, 0.45f, 0.41f);
+        wingFrame.EmissionEnergyMultiplier = 0.20f;
+        StandardMaterial3D wingGlass = GeometryKit.Glossy("Vis_WingGlass",
+            new Color(0.155f, 0.195f, 0.245f), 0.12f, 0.82f, 0.45f);
+        wingGlass.EmissionEnabled = true;
+        wingGlass.Emission = new Color(0.18f, 0.24f, 0.33f);
+        wingGlass.EmissionEnergyMultiplier = 0.14f;
+        StandardMaterial3D wingAc = GeometryKit.Solid("Vis_WingAc",
+            new Color(0.66f, 0.67f, 0.66f));
+        StandardMaterial3D wingSeam = GeometryKit.Solid("Vis_WingSeam",
+            new Color(0.455f, 0.445f, 0.425f));
+
+        void WingWindow(float x, float y, float z)
+        {
+            group.AddChild(GeometryKit.Box("Vis_WingFramePlate", new Vector3(1.52f, 1.62f, 0.05f),
+                new Vector3(x, y, z - 0.012f), wingFrame));
+            group.AddChild(GeometryKit.Box("Vis_WingGlassPane", new Vector3(1.34f, 1.44f, 0.02f),
+                new Vector3(x, y, z + 0.020f), wingGlass));
+        }
+
+        void Wing(string tag, Vector3 center, float width, float height, float frontZ,
+            float[] windowY, float[] windowX, float[] bandY)
+        {
+            group.AddChild(GeometryKit.Box($"Vis_WingBody_{tag}",
+                new Vector3(width, height, 12f), center, wingWall));
+            group.AddChild(GeometryKit.Box($"Vis_WingParapet_{tag}",
+                new Vector3(width + 0.36f, 0.34f, 0.46f),
+                new Vector3(center.X, height + 0.15f, frontZ - 0.04f), wingBand));
+            foreach (float by in bandY)
+                group.AddChild(GeometryKit.Box($"Vis_WingBand_{tag}",
+                    new Vector3(width, 0.16f, 0.18f),
+                    new Vector3(center.X, by, frontZ + 0.03f), wingBand));
+            for (int i = 1; i < windowX.Length; i += 2)
+            {
+                float sx = (windowX[i - 1] + windowX[i]) * 0.5f;
+                group.AddChild(GeometryKit.Box($"Vis_WingSeam_{tag}",
+                    new Vector3(0.07f, height, 0.06f),
+                    new Vector3(sx, center.Y, frontZ + 0.015f), wingSeam));
+            }
+            foreach (float wy in windowY)
+                foreach (float wx in windowX)
+                    WingWindow(wx, wy, frontZ + 0.06f);
+            for (int i = 0; i < windowX.Length; i += 2)
+            {
+                float ax = windowX[i];
+                group.AddChild(GeometryKit.Box($"Vis_WingAc_{tag}",
+                    new Vector3(0.78f, 0.52f, 0.30f),
+                    new Vector3(ax, windowY[0] - 1.06f, frontZ + 0.12f), wingAc));
+            }
+        }
+
+        // 左翼：local x -42..-26，贴主楼左缘；front z=-60.0（主立面后 6m）。
+        float[] leftX = { -40.6f, -38.3f, -36.0f, -33.7f, -31.4f, -29.1f, -26.8f };
+        Wing("L", new Vector3(-34f, 6.5f, -66f), 16f, 13f, -60f,
+            new[] { 2.35f, 5.55f, 8.75f, 11.70f }, leftX,
+            new[] { 3.40f, 6.60f, 9.80f });
+
+        // 左翼东侧山墙正对相机，只有正立面窗会读成一整块灰板。
+        // 补 3 列 ×4 层侧窗与侧向线脚，让它像教学楼而不是挡墙。
+        foreach (float by in new[] { 3.40f, 6.60f, 9.80f })
+            group.AddChild(GeometryKit.Box("Vis_WingSideBand_L", new Vector3(0.20f, 0.16f, 12f),
+                new Vector3(-25.96f, by, -66f), wingBand));
+        foreach (float wy in new[] { 2.35f, 5.55f, 8.75f, 11.70f })
+            foreach (float wz in new[] { -69.0f, -65.5f, -62.0f })
+            {
+                group.AddChild(GeometryKit.Box("Vis_WingSideFrame_L", new Vector3(0.05f, 1.62f, 1.52f),
+                    new Vector3(-25.972f, wy, wz), wingFrame));
+                group.AddChild(GeometryKit.Box("Vis_WingSideGlass_L", new Vector3(0.02f, 1.44f, 1.34f),
+                    new Vector3(-25.938f, wy, wz), wingGlass));
+            }
+
+        // 右翼：local x +9..+25，避开 x±3 主路；front z=-58，食堂后方只露上半。
+        float[] rightX = { +10.2f, +12.5f, +14.8f, +17.1f, +19.4f, +21.7f, +24.0f };
+        Wing("R", new Vector3(17f, 6.5f, -64f), 16f, 13f, -58f,
+            new[] { 2.35f, 5.55f, 8.75f, 11.70f }, rightX,
+            new[] { 3.40f, 6.60f, 9.80f });
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)
