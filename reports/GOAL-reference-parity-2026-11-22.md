@@ -162,4 +162,4 @@
 - **校名/双门楼**：南围墙外门仍是 `M1/M5` 的“实验中学”横梁门（另一地点，不是参考主校门）；“第一中学 / 住校手记 / 实验中学”三种校名是否统一，仍未拍板。
 - **第三人称正式化**：低机位 `CamHeight=-.35` 相机 y≈0.50，可能贴地；P22 取证机位是否作为正式默认第三人称，尚未验收。
 - **`mainblock-view` 左前景**：操场红色跑道弧段在低机位被切成红色斜片，非参考内容；本轮不改场景，记录为后续“画面净化”项。
-- **Android**：`builds/android/DormitoryNotes.apk` 仍是 M7W/M7X 之前的旧包；无 USB 真机，AVD SwiftShader 会被 SystemUI ANR 强杀、窗口化会让本机执行环境离线，移动端可玩性仍无客观证据。
+- **Android**：M7X 已重新导出 `builds/android/DormitoryNotes.apk`（182,408,336 bytes，2026-11-23 13:59，debug 签名 DN `CN=Godot`，包名 `com.reserendipity.dormitorynotes`，minSdk 24 / target 36 / arm64-v8a 静态校验通过；日志 `m7x-android-export.log`）。但无 USB 真机，AVD SwiftShader 会被 SystemUI ANR 强杀、窗口化会让本机执行环境离线，**移动端运行证据仍缺失**。
