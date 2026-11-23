@@ -17,6 +17,9 @@ namespace DormitoryNotes.Spike
         private float _time;
         private bool _third;
         private bool _poseLocked;
+        private float _camSide = CamSide;
+        private float _camHeight = CamHeight;
+        private float _camDist = CamDist;
 
         public static PlayerAvatar? Attach(FirstPersonController owner)
         {
@@ -428,6 +431,10 @@ namespace DormitoryNotes.Spike
 
         public void EnableThirdPerson(bool on)
         {
+            // 取证/桌面机位：35° 长焦越肩，位置随参考图收紧到 1.86m。
+            _camSide = CamSide;
+            _camHeight = CamHeight;
+            _camDist = CamDist;
             _third = on;
             Visible = on;
             if (on)
@@ -444,10 +451,39 @@ namespace DormitoryNotes.Spike
             }
         }
 
+        /// <summary>
+        /// 移动端第三人称：不走参考图的 34° 长焦贴背机位，改用 60°、4m 的常规越肩，
+        /// 角色约占屏高 1/3，留出摇杆和路面的可视空间。
+        /// </summary>
+        public void SetMobileThirdPerson(bool on)
+        {
+            _camSide = MobileCamSide;
+            _camHeight = MobileCamHeight;
+            _camDist = MobileCamDist;
+            _third = on;
+            Visible = on;
+            if (on)
+            {
+                _camera.Position = new Vector3(MobileCamSide, MobileCamHeight, MobileCamDist);
+                _camera.Rotation = new Vector3(0f, 0f, 0f);
+                _camera.Fov = MobileCamFov;
+            }
+            else
+            {
+                _camera.Position = new Vector3(0f, 1.62f, 0f);
+                _camera.Rotation = Vector3.Zero;
+                _camera.Fov = 68f;
+            }
+        }
+
         private const float CamSide = 0.62f;
         private const float CamHeight = -0.30f;
         private const float CamDist = 1.86f;
         private const float CamFov = 34f;
+        private const float MobileCamSide = 0.50f;
+        private const float MobileCamHeight = 0.55f;
+        private const float MobileCamDist = 4.00f;
+        private const float MobileCamFov = 60f;
 
         public bool ThirdPerson => _third;
 
@@ -493,18 +529,18 @@ namespace DormitoryNotes.Spike
         private void UpdateCameraCollision()
         {
             var space = _owner.GetWorld3D().DirectSpaceState;
-            Vector3 from = _owner.GlobalPosition + new Vector3(CamSide, CamHeight, 0f);
-            Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(CamSide, CamHeight, CamDist);
+            Vector3 from = _owner.GlobalPosition + new Vector3(_camSide, _camHeight, 0f);
+            Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(_camSide, _camHeight, _camDist);
             var query = PhysicsRayQueryParameters3D.Create(from, want, uint.MaxValue,
                 new Godot.Collections.Array<Rid> { _owner.GetRid() });
             var hit = space.IntersectRay(query);
-            float z = CamDist;
+            float z = _camDist;
             if (hit.Count > 0)
             {
                 var point = (Vector3)hit["position"];
-                z = Mathf.Max(0.5f, CamDist - (want - point).Length() - 0.18f);
+                z = Mathf.Max(0.5f, _camDist - (want - point).Length() - 0.18f);
             }
-            _camera.Position = new Vector3(CamSide, CamHeight, z);
+            _camera.Position = new Vector3(_camSide, _camHeight, z);
         }
 
         public override void _Process(double delta)

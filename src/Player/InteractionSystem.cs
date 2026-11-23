@@ -36,6 +36,9 @@ namespace DormitoryNotes.Player
         /// <summary>自检直驱：本帧是否触发一次 E 交互（沿语义，消费后自清零）。</summary>
         public bool SelfTestInteractEdge { get; set; }
 
+        /// <summary>移动端「用」键沿：由 MobileControls 写入，消费后自清零。</summary>
+        public bool MobileInteractEdge { get; set; }
+
         private InteractableObject? _currentTarget;
         private bool _interactKeyWasPressed;
 
@@ -80,6 +83,12 @@ namespace DormitoryNotes.Player
                 bool injected = SelfTestInteractEdge;
                 SelfTestInteractEdge = false;
                 return injected;
+            }
+
+            if (MobileInteractEdge)
+            {
+                MobileInteractEdge = false;
+                return true;
             }
 
             bool pressed = Input.IsPhysicalKeyPressed(Key.E);

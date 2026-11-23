@@ -22,8 +22,9 @@ namespace DormitoryNotes.Core
         private float _sanityStep = 30f;
         private bool _showOverlay = true;
 
-        /// <summary>开发态门（Unity Editor/Development Build 的 Godot 对应物）。</summary>
-        public static bool IsDevBuild => OS.IsDebugBuild();
+        /// <summary>开发态门（Unity Editor/Development Build 的 Godot 对应物）；安卓调试包不挂，避免触屏实机被调试面板挡住。</summary>
+        public static bool IsDevBuild => OS.IsDebugBuild() && !OS.HasFeature("mobile") &&
+                                         DisplayServer.GetName() != "android";
 
         // 无限体力开关的本地副本：真实状态在 PlayerStats（Core 不能引用 Player 程序集，
         // 只能靠事件通知），这里只用于面板显示与取反。

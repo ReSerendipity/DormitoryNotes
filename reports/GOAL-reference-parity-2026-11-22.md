@@ -324,3 +324,57 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 3. **天空**：云缘暖橙再略增，但只动 `glow_near` 项，不改 storm 顶。
 4. Android 等用户通告后再重导、真机验证。
 
+
+## M7AC 安卓真机触屏层（2026-11-23 夜，realme RMX5010 / Android 16）
+
+用户通告“安卓设备连接了”后，M7AC 不再等后续：真机已接通并完成首次可操作验证。**视觉五维分不变**，本轮只补移动端可玩性与证据。
+
+### 真机与包
+
+- 设备：realme RMX5010，Android 16（SDK 36），arm64-v8a，物理 1264×2780，横屏逻辑 2780×1264，密度 560；ADB 序列 `dc57ebe3`，已授权 `device`。
+- 包：`builds/android/DormitoryNotes.apk`，debug 签名，182,424,956 bytes；包名 `com.reserendipity.dormitorynotes`，version 0.7.0 / code 1，minSdk 24 / targetSdk 36，arm64-v8a。
+- 安装：先 `adb uninstall` 再 `adb install --no-incremental`，Success；冷启动 `am start -W` Success，logcat 见 `SPIKE_BUILT nodes=1875`。
+- 主菜单真实按钮矩形（游戏 viewport 2375×1080 / 屏幕 2780×1264，缩放 1.1705）：新开局 `(1057.5,434,260,52)` → 屏幕 `(1390,538)`；继续 `(1390,617)`；读档 `(1390,697)`；设置 `(1390,777)`；退出 `(1390,857)`。
+- 确认卡“确定”屏幕约 `(1285,708)`；此前失败是按聊天缩略图估坐标，不是按钮失效。
+
+### 触屏层
+
+- 新增 `src/UI/MobileControls.cs`，仅在 Android/mobile 由 `CampusSpike.SpawnPlayer()` 创建；主菜单/暂停隐藏，Playing 显示。
+- 左下摇杆：中心 `(170, Size.Y-190)`，外 108 / 内 46；左半屏按下拖动写 `MobileMoveInput`。
+- 右半屏拖动写 `AddMobileLook`，与鼠标增量共用 yaw/pitch。
+- 功能键：`视`、`用`、`跳`、`跑`、`蹲`，右上 `Ⅱ` 暂停；按圆形命中。
+- Android 返回键：`GetTree().QuitOnGoBack=false`，`PausePanel._UnhandledInput` 消费 `ui_cancel` 或 `Key.Back`，且 `MobileControls` 不再重复监听 `NotificationWMGoBackRequest`——一次返回只 toggle 一次。
+- 移动端不挂 DEBUG 面板门控：`OS.IsDebugBuild() && !OS.HasFeature("mobile") && DisplayServer.GetName() != "android"`。
+- HUD 文案随平台切换：主菜单底部 `返回键 / 右上Ⅱ 暂停`，暂停面板 `返回键 继续游戏 · 回主菜单不重置世界`；桌面仍为 Esc。
+
+### 第三人称机位
+
+- 桌面/P22 取证保持 `CamSide .62 / CamHeight -.30 / CamDist 1.86 / CamFov 34`，不改参考图收敛。
+- 移动端“视”键改走 `PlayerAvatar.SetMobileThirdPerson()`：`CamSide .50 / CamHeight .55 / CamDist 4.00 / CamFov 60`；角色约占屏高 35–37%，留出摇杆与路面，不再沿用 34° 贴背长焦。
+- `UpdateCameraCollision()` 改用实例字段 `_camSide/_camHeight/_camDist`，碰撞回缩按同一套距离计算。
+
+### 实机验收（`M7AC-mobile-contact-sheet-2026-11-23.png`）
+
+- 主菜单：`m7ac-menu5.png`，无 DEBUG 面板；底部提示已是返回键文案。
+- 第一人称：`m7ac-playing3.png`，摇杆/跳/用/蹲/跑/视/暂停全部可见。
+- 第三人称：`m7ac-thirdperson2.png`，角色缩到约屏高 1/3；`m7ac-move2.png` 摇杆推进、`m7ac-look2.png` 右半屏拖动均生效。
+- 返回键：`m7ac-backpause2.png` 进入暂停，提示 `返回键 继续游戏…`；再按 `m7ac-backresume.png` 回到 Playing，第三人称保持。
+- 按键：`m7ac-jump2.png` 跳键触发；`m7ac-crouch2.png` 蹲键切换（无蹲姿骨骼，只有镜头/胶囊高度变化）。
+- `adb logcat` 无 FATAL；Vulkan 为 `Forward Mobile / Adreno 830`，SSAO、Volumetric fog 在移动端保持不可用警告。
+
+### 门禁
+
+- `m7ac-build5.log`：**0 错误 / 36 警告**。
+- `m7ac-final-test.log`：**573/573 (net9.0)**。
+- `m7ac-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`，`SPIKE_BUILT nodes=1875`。
+- `m7ac-android-debug-export4.log`：debug APK 导出成功；`m7ac-android-install-full.log`：Success；`m7ac-launch-logcat.txt`：冷启动成功。
+
+### 风险与未完成
+
+- **Release 包仍未生成**：`--export-release` 因无 release keystore 失败；当前只能出 debug 签名 APK。是否配置本地 release keystore 未拍板。
+- **首次导出踩坑**：不设 `DOTNET_ROOT/PATH` 时 Godot headless 找不到 .NET 9 SDK，APK 只 105MB、无程序集，启动即 `ERROR: .NET: Assemblies not found` 并在 VkThread SIGSEGV；重设环境后 182MB、含程序集，正常。以后 Android 导出必须带 `DOTNET_ROOT=C:\Users\user\.dotnet9` 与 PATH。
+- **蹲姿**：`ToggleCrouchMobile()` 只改碰撞/镜头高度，人物无蹲下骨骼姿势；观感上角色高度变化不明显。
+- **相机手感**：4m/60° 只做了静态与短推拉验证；长走廊、贴墙、上下台阶的碰撞回缩未系统走测。
+- **控件遮挡**：右上 `Ⅱ` 与 HUD 右上图标暂未重叠；小屏/挖孔屏未验证。
+- **移动端画质**：Forward Mobile 下 SSAO / 体积雾不可用，观感与桌面 Forward+ 有差异。
+- `project.godot` 已还原为提交前版本，不纳入 M7AC。

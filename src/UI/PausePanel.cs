@@ -93,7 +93,11 @@ namespace DormitoryNotes.UI
         /// </summary>
         public override void _UnhandledInput(InputEvent e)
         {
-            if (!e.IsActionPressed("ui_cancel"))
+            // Android 返回键不保证映射进 ui_cancel：Key.Back 也要走同一条暂停开关。
+            // 只在这里处理一次，MobileControls 不再重复监听通知，避免一次返回被 toggle 两次。
+            bool isBack = e is InputEventKey back && back.Pressed && !back.Echo &&
+                          (back.Keycode == Key.Back || back.PhysicalKeycode == Key.Back);
+            if (!e.IsActionPressed("ui_cancel") && !isBack)
                 return;
             if (e is InputEventKey key && key.Echo)
                 return;

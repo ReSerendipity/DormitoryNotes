@@ -31,6 +31,15 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     public bool IsCrouching { get; private set; }
 
+    /// <summary>移动端触屏输入：由 MobileControls 写入；桌面端保持零值。</summary>
+    public Vector2 MobileMoveInput { get; set; }
+    public bool MobileSprintHeld { get; set; }
+    /// <summary>移动端跳跃沿，_PhysicsProcess 消费后清零。</summary>
+    public bool MobileJumpEdge { get; set; }
+
+    private bool _mobileInput;
+    private bool _thirdPerson;
+
     private float _yaw;
     private float _pitch;
     private Camera3D _camera = null!;
@@ -43,6 +52,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     public override void _Ready()
     {
+        _mobileInput = DisplayServer.GetName() == "android" || OS.HasFeature("mobile");
         _camera = GetNode<Camera3D>("Camera3D");
         _yaw = Rotation.Y;
         _standCameraY = _camera.Position.Y;
@@ -126,7 +136,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventMouseMotion mm && Input.MouseMode == Input.MouseModeEnum.Captured)
+        if (e is InputEventMouseMotion mm && !_mobileInput && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             _yaw -= mm.Relative.X * MouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - mm.Relative.Y * MouseSensitivity, -1.4f, 1.4f);
@@ -141,6 +151,31 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         }
         // Esc/光标解锁归暂停状态机（PausePanel）：本类不再直接改 MouseMode，
         // 否则会出现「状态仍 Playing 但指针已解锁」的半态（源仓光标由状态驱动）。
+    }
+
+    /// <summary>移动端右半屏拖动视角；与鼠标增量同一条 yaw/pitch 路径。</summary>
+    public void AddMobileLook(Vector2 relative)
+    {
+        _yaw -= relative.X * MouseSensitivity;
+        _pitch = Mathf.Clamp(_pitch - relative.Y * MouseSensitivity, -1.4f, 1.4f);
+        Rotation = new Vector3(0, _yaw, 0);
+        _camera.Rotation = new Vector3(_pitch, 0, 0);
+    }
+
+    public void ToggleCrouchMobile()
+    {
+        SetCrouching(!IsCrouching);
+    }
+
+    /// <summary>移动端视角切换：默认第一人称，点「视」切第三人称越肩。</summary>
+    public void ToggleMobileThirdPerson()
+    {
+        PlayerAvatar? avatar = GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+        if (avatar == null)
+            return;
+        _thirdPerson = !avatar.ThirdPerson;
+        // 移动端单独一套 60°/4m 机位；不再沿用参考图的 34° 贴背长焦。
+        avatar.SetMobileThirdPerson(_thirdPerson);
     }
 
     /// <summary>自检走点用：把朝向直接对准 dir（绕过鼠标，等价鼠标转向的语义终态）。</summary>
@@ -163,6 +198,13 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             input = SelfTestMoveInput;
             sprint = true; // 自检走点用跑速压缩 headless 帧数
             jump = false;
+        }
+        else if (_mobileInput)
+        {
+            input = MobileMoveInput;
+            sprint = MobileSprintHeld;
+            jump = MobileJumpEdge || Input.IsPhysicalKeyPressed(Key.Space);
+            MobileJumpEdge = false;
         }
         else
         {
@@ -224,9 +266,12 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         float targetCameraY = IsCrouching ? _standCameraY - CrouchEyeDrop : _standCameraY;
         float factor = Mathf.Clamp(CrouchTransitionSpeed * dt, 0f, 1f);
         _currentCameraY = Mathf.Lerp(_currentCameraY, targetCameraY, factor);
-        Vector3 cameraPosition = _camera.Position;
-        cameraPosition.Y = _currentCameraY;
-        _camera.Position = cameraPosition;
+        if (!_thirdPerson)
+        {
+            Vector3 cameraPosition = _camera.Position;
+            cameraPosition.Y = _currentCameraY;
+            _camera.Position = cameraPosition;
+        }
 
         if (_capsuleShape != null && _collisionShape != null)
         {

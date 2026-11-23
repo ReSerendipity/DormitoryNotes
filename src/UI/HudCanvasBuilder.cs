@@ -11,6 +11,10 @@ namespace DormitoryNotes.UI
     /// </summary>
     public static class HudCanvasBuilder
     {
+        // 触屏端不预设键盘/鼠标：底部提示换成返回键与右上暂停键，避免出现 Esc 误导。
+        private static bool MobileUi =>
+            DisplayServer.GetName() == "android" || OS.HasFeature("mobile");
+
         /// <summary>建造整个 HUD（HUD 层 + Panels 层的 NoticePanel），返回总控。</summary>
         public static HUDManager Build(Node parent)
         {
@@ -691,7 +695,7 @@ namespace DormitoryNotes.UI
 
             Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Center);
             HudTheme.PlaceBottomCenter(hint, 34f, 600f, 24f);
-            hint.Text = "Esc 打开暂停菜单";
+            hint.Text = MobileUi ? "返回键 / 右上Ⅱ 暂停" : "Esc 打开暂停菜单";
             box.AddChild(hint);
 
             // 二次确认（覆盖自动档/退出）：源仓 Confirm 同款，PanelFactory 统一实现
@@ -744,7 +748,9 @@ namespace DormitoryNotes.UI
                 0f, -142f, 260f, 52f);
 
             Label hint = PanelFactory.MakeCenteredLabel(box, "Hint",
-                "Esc 继续游戏 · 回主菜单不重置世界", 14, 0f, -230f, 700f, 24f);
+                MobileUi ? "返回键 继续游戏 · 回主菜单不重置世界"
+                    : "Esc 继续游戏 · 回主菜单不重置世界",
+                14, 0f, -230f, 700f, 24f);
 
             var panel = new PausePanel { Name = "PausePanelNode" };
             host.AddChild(panel);
