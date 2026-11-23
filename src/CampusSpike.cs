@@ -341,6 +341,22 @@ public partial class CampusSpike : Node3D
         AddChild(sun);
         BuiltCount++;
 
+        // 参考图的夕照是美术光：楼在背光面仍被暖橙填亮。单盏主方向光不能改
+        // 朝向（会破坏阴影方向），补一盏无阴影暖点光只负责黄昏填光，能量由
+        // DayNightLighting 按 warm 写入，白天为 0。
+        var duskFill = new OmniLight3D
+        {
+            Name = "DuskFacadeFill",
+            Position = new Vector3(-4f, 8f, -20f),
+            LightColor = new Color(1.00f, 0.46f, 0.26f),
+            LightEnergy = 0f,
+            ShadowEnabled = false,
+            OmniRange = 70f,
+            LightSpecular = 0f,
+        };
+        AddChild(duskFill);
+        BuiltCount++;
+
         var environment = new Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
@@ -416,14 +432,14 @@ public partial class CampusSpike : Node3D
             new Color(0.96f, 0.97f, 1f));
 
         StandardMaterial3D granite = GeometryKit.Solid("SouthGateGranite",
-            new Color(0.40f, 0.46f, 0.54f));
+            new Color(0.52f, 0.60f, 0.74f));
         granite.Roughness = 0.92f;
         granite.EmissionEnabled = true;
-        granite.Emission = new Color(0.045f, 0.050f, 0.062f);
-        granite.EmissionEnergyMultiplier = 0.10f;
+        granite.Emission = new Color(0.080f, 0.100f, 0.140f);
+        granite.EmissionEnergyMultiplier = 0.55f;
 
         StandardMaterial3D postStone = GeometryKit.Solid("SouthGatePostStone",
-            new Color(0.40f, 0.46f, 0.54f));
+            new Color(0.52f, 0.60f, 0.74f));
         postStone.Roughness = 0.95f;
 
         Pillar(campus, "SouthGate_PostL", new Vector3(0.8f, 3.2f, 0.8f), new Vector3(-5, 1.6f, 0),
@@ -3284,12 +3300,31 @@ public partial class CampusSpike : Node3D
     private void BuildWetForecourt(Node3D campus)
     {
         var wet = GeometryKit.Textured("WetForecourtStone", SurfaceTextures.Cement,
-            new Vector3(13f, 22f, 1f), new Color(0.98f, 0.95f, 0.91f, 1f));
-        wet.Roughness = 0.16f;
-        wet.Metallic = 0.12f;
-        wet.MetallicSpecular = 0.60f;
+            new Vector3(13f, 22f, 1f), new Color(0.92f, 0.91f, 0.90f, 1f));
+        wet.Roughness = 0.56f;
+        wet.Metallic = 0.02f;
+        wet.MetallicSpecular = 0.22f;
+        wet.ClearcoatEnabled = true;
+        wet.Clearcoat = 0.06f;
+        wet.ClearcoatRoughness = 0.40f;
         campus.AddChild(GeometryKit.Box("Vis_WetForecourt", new Vector3(34f, 0.06f, 70f),
             new Vector3(0f, 0.02f, -17f), wet));
+        // 参考图前庭是石板铺装，不是一整片灰面；用细缝把 34×70 分成 4m 石板，
+        // 只抬 6mm 不参与碰撞，近景才有铺装尺度。
+        var joint = GeometryKit.Solid("ForecourtJoint", new Color(0.55f, 0.52f, 0.50f));
+        joint.Roughness = 0.78f;
+        var jointRoot = new Node3D { Name = "Vis_ForecourtJoints" };
+        campus.AddChild(jointRoot);
+        for (int i = -4; i <= 4; i++)
+        {
+            jointRoot.AddChild(GeometryKit.Box($"Vis_JointX_{i + 4:00}",
+                new Vector3(0.014f, 0.004f, 70f), new Vector3(i * 4f, 0.0532f, -17f), joint));
+        }
+        for (int i = -9; i <= 9; i++)
+        {
+            jointRoot.AddChild(GeometryKit.Box($"Vis_JointZ_{i + 9:00}",
+                new Vector3(34f, 0.004f, 0.014f), new Vector3(0f, 0.0532f, -17f + i * 4f), joint));
+        }
         // 湿地不是只靠天空高光：放一枚一次性 ReflectionProbe，把校门/教学楼/树
         // 的暗部收进反射立方图，低粗糙度地面才会出现建筑倒影。
         campus.AddChild(new ReflectionProbe
@@ -3299,7 +3334,7 @@ public partial class CampusSpike : Node3D
             Size = new Vector3(40f, 10f, 72f),
             BoxProjection = true,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
-            Intensity = 1.0f,
+            Intensity = 0.55f,
             MaxDistance = 90f,
         });
         BuiltCount += 2;

@@ -14,6 +14,9 @@ namespace DormitoryNotes.Spike
     public partial class P22GateShot : Node
     {
         private string _tag = "shot";
+        private int _skip;
+        private int _take = -1;
+        private int _shotIndex;
 
         public static bool IsRequested()
         {
@@ -36,9 +39,23 @@ namespace DormitoryNotes.Spike
             return "shot";
         }
 
+        private static int ParseIntArg(string prefix, int fallback)
+        {
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg.StartsWith(prefix) && int.TryParse(arg.Substring(prefix.Length), out int value))
+                    return value;
+            }
+            return fallback;
+        }
+
         public override void _Ready()
         {
             _tag = ParseTag();
+            // Intel Arc/D3D12 连续九张 1080p 截图会在第 7 张附近丢设备；
+            // 允许分段取证：--p22-skip=N --p22-take=M，两次进程各拍一段。
+            _skip = ParseIntArg("--p22-skip=", 0);
+            _take = ParseIntArg("--p22-take=", -1);
             _ = Run();
         }
 
@@ -77,6 +94,7 @@ namespace DormitoryNotes.Spike
             }
 
             SpawnCrowdBacks();
+
 
             // DebugTool 在自己的 _Ready 里会把 DebugOverlay 重新置可见；等它建完再关，
             // 否则第一张 campus-approach 会把左侧整列调试文本一起截进去。
@@ -134,6 +152,9 @@ namespace DormitoryNotes.Spike
             int step = minute - clock.CurrentTime;
             if (step > 0)
                 clock.AdvanceMinutes(step);
+            int index = _shotIndex++;
+            if (index < _skip || (_take >= 0 && index >= _skip + _take))
+                return;
             player.ApplySave(position, yaw);
             camera.Rotation = new Vector3(pitch, 0f, 0f);
             await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
