@@ -143,8 +143,8 @@ void sky() {
     // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。破口边缘用暖橙而不是银白。
     float rim = max(0.0, smoothstep(0.20, 0.30, shape) - smoothstep(0.34, 0.46, shape));
     float light_prox = sun_prox + glow_near * 0.90;
-    cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 2.30;
-    cloud_col += vec3(0.55, 0.54, 0.52) * rim * 1.10;
+    cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 2.55;
+    cloud_col += vec3(0.52, 0.49, 0.44) * rim * 0.95;
 
     col = mix(col, cloud_col, cov);
     // 云体整体压暗：参考图是压城暗云，云心比云隙暗；银边在上面单独保留。
