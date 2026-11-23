@@ -19,6 +19,7 @@ namespace DormitoryNotes.UI
         public static HUDManager Build(Node parent)
         {
             var hud = new HUDManager { Name = "HUDCanvas", Layer = 1 };
+            bool mobile = DisplayServer.GetName() == "android" || OS.HasFeature("mobile");
 
             // ── 左上：参考图罗盘 + 时间 + 任务（TopLeft 420×300，左缘内 120px、顶缘内 28px）──
             var topLeft = new Control { Name = "TopLeft" };
@@ -93,8 +94,11 @@ namespace DormitoryNotes.UI
             battery.Text = "手电 100%";
 
             // ── 底部左侧体力条（保持 220×8 的可断言 Fill 宽度，锚点改左下）──
+            // 桌面按参考图内缩 132px；移动端摇杆占左下，体力条让到摇杆右侧 330px，避免压住「移动」标签。
+            float staminaLeft = mobile ? 330f : 132f;
+            float staminaFrameLeft = mobile ? 328f : 130f;
             var barBack = HudTheme.MakeColorRect("StaminaBar", new Color(0f, 0f, 0f, 0.55f));
-            HudTheme.PlaceBottomLeft(barBack, 132f, 38f, 220f, 8f);
+            HudTheme.PlaceBottomLeft(barBack, staminaLeft, 38f, 220f, 8f);
             hud.AddChild(barBack);
 
             var fill = HudTheme.MakeColorRect("Fill", new Color(0.90f, 0.92f, 0.94f));
@@ -104,7 +108,7 @@ namespace DormitoryNotes.UI
 
             // P9-D1：体力条 1px 圆角外框（透明底，只画边；Fill 仍是可断言的 ColorRect）
             Panel barFrame = HudTheme.MakeGlassPanel("StaminaFrame", new Vector2(224f, 12f), 6, 0f);
-            HudTheme.PlaceBottomLeft(barFrame, 130f, 36f, 224f, 12f);
+            HudTheme.PlaceBottomLeft(barFrame, staminaFrameLeft, 36f, 224f, 12f);
             hud.AddChild(barFrame);
 
             var staminaGlyph = new HudGlyph
@@ -118,7 +122,7 @@ namespace DormitoryNotes.UI
             staminaGlyph.Position = new Vector2(-36f, -10f);
 
             Label staminaValue = HudTheme.MakeLabel("StaminaValue", 15, HorizontalAlignment.Left);
-            HudTheme.PlaceBottomLeft(staminaValue, 132f, 54f, 220f, 22f);
+            HudTheme.PlaceBottomLeft(staminaValue, staminaLeft, 54f, 220f, 22f);
             staminaValue.Text = "100%";
             hud.AddChild(staminaValue);
 
@@ -210,7 +214,8 @@ namespace DormitoryNotes.UI
             // 早期版本另建无子节点的 QuestPanelNode 只调它自己的 modulate，背景与文字是兄弟节点，
             // 淡出实际不生效——面板既清不掉、开局也会留一块空的黑色底框（试玩缺陷 2/3）。
             var questRoot = new QuestPanel { Name = "QuestPanel" };
-            HudTheme.PlaceTopLeft(questRoot, 18f, 196f, 380f, 78f);
+            // 任务卡左缘与罗盘对齐；顶缘 208 = 罗盘顶 28 + 直径 180，避免压住罗盘下缘。
+            HudTheme.PlaceTopLeft(questRoot, 120f, 208f, 380f, 78f);
             questRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             questRoot.Size = new Vector2(380f, 78f);
             hud.AddChild(questRoot);

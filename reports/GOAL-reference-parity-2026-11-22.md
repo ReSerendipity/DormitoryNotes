@@ -454,13 +454,15 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 参考 1600×1067 图里罗盘/任务左缘约 120px、右上四图标距右缘约 165px、体力条左缘约 120px；此前 HUD 贴边 18px，是 HUD 只能到 4.0 的主因。
 
 - `TopLeft`：`18,18 → 120,28`；`TopRight`：右/上 `18,18 → 120,28`。
-- `StaminaBar` 左 `58 → 132`；`StaminaFrame` `56 → 130`；`StaminaValue` `58 → 132`。
+- `QuestPanel`：`18,196 → 120,208`，任务卡左缘与罗盘对齐，顶缘落在罗盘底部（28+180）之下，不再贴着屏幕左缘。
+- 桌面 `StaminaBar` 左 `58 → 132`；`StaminaFrame` `56 → 130`；`StaminaValue` `58 → 132`。
+- 移动端体力条不跟桌面 132：让到摇杆右侧 `330/328`，避免压住摇杆下的「移动」标签；桌面仍按参考内缩。
 - 右下跑/蹲 orb：右 `28 → 110`。
 - 只改锚点偏移，不动字号/图标尺寸/节点路径；P22 仍隐藏调试浮层与右上状态底。
 
 ### 九图与评分
 
-- 九图：`p22-m7ae-final3-{campus-approach,mainblock-view,over-shoulder,teach-facade,in-noon,in-dusk,over-shoulder-dusk,dusk-campus,in-night}.png`；拼版 `M7AE-contact-sheet-2026-11-23.png`。
+- 九图：`p22-m7ae-final4-{campus-approach,mainblock-view,over-shoulder,teach-facade,in-noon,in-dusk,over-shoulder-dusk,dusk-campus,in-night}.png`；拼版 `M7AE-contact-sheet-2026-11-23.png`（final4，任务卡已对齐罗盘）。
 - 人物对照：`m7ae-character-compare-final.png`（参考 `ref-c1-character.png` 与 `over-shoulder-dusk` 裁剪并排；参考裁剪只到中 thigh，不等高比对应只看上半身层次，不用于判断腿长）。
 
 | 维度 | 分数 | 立得住的 | 仍差 |
@@ -469,20 +471,24 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 | 人物 | **4.1/5** | 裤腿白条在游戏帧两侧可读，冷白不再被夕阳染成橙边；窄包/近黑发/浅灰外套保持 | 发壳仍偏光滑、发梢卡片切边；无衣褶/完整 walk cycle；外套在暖光下偏奶白 |
 | 建筑 | **4.1/5** | 五层窗阵/空调/钟龛/天线完整；两翼连续 | 主楼绝对高度/进深不足；右翼无碰撞；缺砖砌竖带/连廊 |
 | 天空/光照 | **4.1/5** | 破口云缘暖橙、暗云压顶；主楼暖灰/右翼冷灰 | 云缘暖橙仍偏弱；AgX 高光偏粉 |
-| HUD | **4.1/5** | 罗盘/任务/右上图标/体力条/右下 orb 均已内缩到参考比例；无调试浮层 | 图标/字体描边仍不如参考精致；右图标距右缘仍略小于参考 |
+| HUD | **4.2/5** | 罗盘/任务/右上图标/体力条/右下 orb 均已内缩；任务卡与罗盘同左缘；移动端体力条避开摇杆；无调试浮层 | 图标/字体描边仍不如参考精致；右图标距右缘仍略小于参考；任务描述在深色建筑前对比度偏低 |
 
-**结论：五维 4.1 / 4.1 / 4.1 / 4.1 / 4.1，均值 4.10；比 M7AD 的 4.06 提高 0.04，主要来自人物白条与 HUD 内缩。仍属擦线达标，不是像素级还原。** 观感相似度约 **72–76%**（经验判断）；像素级材质/贴图相似度约 **36–40%**。
+**结论：五维 4.1 / 4.1 / 4.1 / 4.1 / 4.2，均值 4.12；比 M7AD 的 4.06 提高 0.06，主要来自人物白条与 HUD 内缩/任务对齐。仍属擦线达标，不是像素级还原。** 观感相似度约 **72–76%**（经验判断）；像素级材质/贴图相似度约 **36–40%**。
 
 ### 门禁
 
-- `m7ae-build4.log`：C# 最终 **0 错误**（HUD 内缩后重编）。
-- `m7ae-final-test.log`：**573/573 (net9.0)**。
-- `m7ae-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`，`SPIKE_BUILT nodes=1875`。
+- `m7ae-build6.log`：C# 最终 **0 错误**（任务卡对齐 + 移动端体力条让位后重编）。
+- `m7ae-final2-test.log`：**573/573 (net9.0)**。
+- `m7ae-final2-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`，`SPIKE_BUILT nodes=1875`。
 - i15 审计 `reports/char/round-12-i15-audit.json`：`pack_shoulder_ratio=.6938775583`、`shoulder_envelope=.4907488525`、`pack_envelope=.3400000036`。
 - `project.godot` 已在提交前还原为 HEAD 版本，不纳入本轮。
 
-### Android
+### Android（M7AE 真机复核）
 
-- 22:36 已重导 debug APK：`builds/android/DormitoryNotes.apk`，**182,424,956 bytes**，`m7ae-android-debug-export.log` 显示 `[DONE] export`。
-- 但本轮 **未完成真机复核**：`adb devices -l` 为空，`adb kill-server/start-server` 后仍无设备，`adb mdns services` 也没有无线调试条目；`adb install` 进入 `- waiting for device -` 后停止。手机当前未连 USB / 未开 USB 调试，属外部阻塞，不伪造安装结果。
-- 待手机重新连接后执行 `adb install --no-incremental -r builds\android\DormitoryNotes.apk`，再补第三人称与 HUD 内缩的移动端证据。
+- 设备重新连接后 `adb devices -l` 认出 `dc57ebe3 / RMX5010`；`adb install --no-incremental -r builds\android\DormitoryNotes.apk` **Success**，保留应用数据。
+- 23:02 最终 APK：**182,424,956 bytes**，debug 签名；`m7ae-android-debug-export3.log` 显示 `[DONE] dotnet_publish_project` + `[DONE] export`。包名 `com.reserendipity.dormitorynotes`、0.7.0、minSdk 24 / target 36 不变。
+- 冷启动 `am start -W` Success，Activity `com.godot.game.GodotApp`；`继续` 读档进入第 1 天 12:30，点「视」切第三人称 60°/4m。
+- 证据：`m7ae-android-menu2.png`、`m7ae-android-thirdperson2.png`、`M7AE-android-contact-sheet.png`、`m7ae-android-topleft-crop.png`、`m7ae-android-character-crop.png`。
+- 真机画面：任务卡与罗盘同左缘；体力条让到摇杆右侧，不再压「移动」标签；第三人称下裤侧白条在可见一侧可读，窄包/近黑发保持。
+- 静置 12s 后 `m7ae-android-logcat.txt` 7411 行，**无 FATAL / SIGSEGV / Assemblies not found / VkThread**；pid 30063 正常。
+- 移动端仍是 Forward Mobile 口径：天空块状黑云、体积雾/SSAO 不可用；这是画质档位差异，不是本轮引入。
