@@ -206,14 +206,15 @@ namespace DormitoryNotes.Spike
                     }
                     var copy = (StandardMaterial3D)mat.Duplicate();
                     copy.RimEnabled = true;
-                    copy.Rim = 0.30f;
-                    copy.RimTint = 0.12f;
+                    copy.Rim = 0.16f;
+                    copy.RimTint = 0.18f;
                     // 参考图的短发有细窄高光带；给发壳/发束加各向异性反射，
-                    // 低模也能读成“发丝”而不是一整块哑光橡皮。
-                    copy.Roughness = 0.42f;
+                    // 低模也能读成“发丝”而不是一整块哑光橡皮。M7W：压低高光，
+                    // 避免黄昏暖光在发侧烧成一条金色月牙。
+                    copy.Roughness = 0.78f;
                     copy.Metallic = 0.0f;
                     copy.AnisotropyEnabled = true;
-                    copy.Anisotropy = 0.30f;
+                    copy.Anisotropy = 0.04f;
                     mesh.SetSurfaceOverrideMaterial(i, copy);
                 }
             }
@@ -243,13 +244,15 @@ namespace DormitoryNotes.Spike
                         key = "MvpShoe";
                     else if (meshName.StartsWith("BagStrap") || meshName == "ChestStrap")
                         key = "MvpBagStrap";
+                    else if (meshName is "ArmL_Mesh" or "ArmR_Mesh")
+                        key = "MvpNavy";
                     if (!own.TryGetValue(key, out var copy))
                     {
                         copy = (StandardMaterial3D)mat.Duplicate();
                         switch (key)
                         {
                             case "MvpJacket":
-                                copy.AlbedoColor = new Color(0.56f, 0.60f, 0.64f);
+                                copy.AlbedoColor = new Color(0.38f, 0.41f, 0.45f);
                                 copy.Roughness = 0.92f;
                                 break;
                             case "MvpNavy":
@@ -262,11 +265,15 @@ namespace DormitoryNotes.Spike
                                 copy.AlbedoColor = new Color(0.115f, 0.092f, 0.075f);
                                 break;
                             case "MvpBag":
-                                copy.AlbedoColor = new Color(0.030f, 0.034f, 0.042f);
-                                copy.Roughness = 0.72f;
+                                copy.AlbedoColor = new Color(0.015f, 0.018f, 0.024f);
+                                copy.Roughness = 0.95f;
+                                copy.Metallic = 0.0f;
+                                copy.MetallicSpecular = 0.20f;
                                 break;
                             case "MvpBagStrap":
-                                copy.AlbedoColor = new Color(0.025f, 0.030f, 0.038f);
+                                copy.AlbedoColor = new Color(0.020f, 0.024f, 0.032f);
+                                copy.Roughness = 0.92f;
+                                copy.MetallicSpecular = 0.25f;
                                 break;
                             case "MvpShoe":
                                 copy.AlbedoColor = new Color(0.10f, 0.105f, 0.115f);

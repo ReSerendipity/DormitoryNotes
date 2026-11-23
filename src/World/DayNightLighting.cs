@@ -67,7 +67,7 @@ namespace DormitoryNotes.World
         [Export] private Color _duskFogColor = new Color(0.58f, 0.34f, 0.22f, 1f);
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
-        [Export] private Color _duskAmbientColor = new Color(0.33f, 0.35f, 0.41f, 1f);
+        [Export] private Color _duskAmbientColor = new Color(0.27f, 0.30f, 0.37f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
         // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
         // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
@@ -92,8 +92,8 @@ namespace DormitoryNotes.World
         /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
-        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 1.05f, 1.22f, 1.32f, 1.32f };
-        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.18f, 1.18f, 1.16f, 1.10f, 1.08f };
+        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 0.92f, 1.02f, 1.25f, 1.32f };
+        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.18f, 1.26f, 1.24f, 1.12f, 1.08f };
 
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
         // 户外可亮点光是最大点光池；近距离圈满强度、圈外平滑熄灭，中间 SmoothStep 防跳变。
@@ -136,6 +136,7 @@ namespace DormitoryNotes.World
         private List<Light3D> _streetLights = new();
         private List<Light3D> _corridorLights = new();
         private MultiMeshInstance3D? _duskLitWindows;
+        private OmniLight3D? _duskFill;
         private List<MeshInstance3D> _dormWindowGlow = new();
         private List<MeshInstance3D> _teachWindowGlow = new();
         private List<MeshInstance3D> _gateWindowGlow = new();
@@ -494,13 +495,17 @@ namespace DormitoryNotes.World
             float duskWarm = 0f;
             if (minute >= _duskTime - 120 && minute <= _nightTime)
             {
-                duskWarm = minute <= _duskTime + 30
+                duskWarm = minute <= _duskTime
                     ? Mathf.SmoothStep(0f, 1f,
-                        Mathf.InverseLerp(_duskTime - 120, _duskTime + 30, minute))
+                        Mathf.InverseLerp(_duskTime - 180, _duskTime - 30, minute))
                     : 1f - Mathf.SmoothStep(0f, 1f,
-                        Mathf.InverseLerp(_duskTime + 30, _nightTime, minute));
+                        Mathf.InverseLerp(_duskTime, _nightTime, minute));
             }
             float warm = Mathf.Max(dawnWarm, duskWarm);
+            if (_duskFill == null || !IsInstanceValid(_duskFill))
+                _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
+            if (_duskFill != null)
+                _duskFill.LightEnergy = warm * 2.6f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.34f * warm;
 
@@ -521,8 +526,8 @@ namespace DormitoryNotes.World
                 .Lerp(new Color(0.62f, 0.78f, 0.94f), day);
             Color horizonAway = new Color(0.030f, 0.050f, 0.110f)
                 .Lerp(new Color(0.36f, 0.50f, 0.70f), day);
-            horizon = horizon.Lerp(new Color(0.98f, 0.48f, 0.26f), warm * 0.75f);
-            horizonAway = horizonAway.Lerp(new Color(0.12f, 0.10f, 0.14f), warm * 0.65f);
+            horizon = horizon.Lerp(new Color(1.00f, 0.34f, 0.16f), warm * 0.85f);
+            horizonAway = horizonAway.Lerp(new Color(0.050f, 0.060f, 0.090f), warm * 0.80f);
             // M4：黄昏天顶压成暗蓝灰（参考图上半部几乎是石板色），避免整片粉蓝天。
             zenith = zenith.Lerp(new Color(0.020f, 0.028f, 0.045f), warm * 0.85f);
 
@@ -538,6 +543,12 @@ namespace DormitoryNotes.World
             skyMat.SetShaderParameter("sun_dir", sunDir);
             skyMat.SetShaderParameter("sun_color", ToVec3(sunColor));
             skyMat.SetShaderParameter("sun_energy", sunStrength);
+            // 构图光位：从黄昏机位看，教学楼在 (-14,0,-60)，破口压在楼后偏右；
+            // 与真实太阳方位解耦，只负责云洞和地平线暖光。
+            skyMat.SetShaderParameter("glow_dir",
+                new Vector3(-0.16f, 0.14f, -0.977f).Normalized());
+            skyMat.SetShaderParameter("glow_strength", warm);
+            skyMat.SetShaderParameter("glow_color", ToVec3(new Color(1.00f, 0.50f, 0.16f)));
             float nightFade = Mathf.Clamp((0.08f - sunStrength) / 0.08f, 0f, 1f);
             skyMat.SetShaderParameter("night_factor", nightFade);
             skyMat.SetShaderParameter("moon_dir",
@@ -545,9 +556,8 @@ namespace DormitoryNotes.World
             skyMat.SetShaderParameter("moon_energy", nightFade);
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
             float cloudCover = 0.30f + 0.10f * sunStrength + 0.72f * warm;
-            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.95f));
-            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.35f, 0f, 0.35f));
-            skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(warm * 1.8f, 0f, 1f));
+            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.15f, 0.90f));
+            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.65f, 0f, 0.65f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
