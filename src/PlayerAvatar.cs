@@ -139,7 +139,11 @@ namespace DormitoryNotes.Spike
             }
             model.Name = "MvpModel";
             model.RotationDegrees = new Vector3(0f, 180f, 0f); // Blender -Y 朝前 → Godot -Z 朝前
+            // M7AL：参考人物肩宽/发帽宽明显大于当前瘦高剪影，但身高已经对上。
+            // 只做横向 1.18、纵深 1.06 的整体缩放，不拉高；脚底原点不变。
+            model.Scale = new Vector3(AvatarWidthScale, 1f, AvatarDepthScale);
             AddChild(model);
+            ScaleHeadCluster(model);
             _legL = model.FindChild("LegL", true, false) as Node3D;
             _legR = model.FindChild("LegR", true, false) as Node3D;
             _armL = model.FindChild("ArmL", true, false) as Node3D;
@@ -190,6 +194,39 @@ namespace DormitoryNotes.Spike
             ApplyHairRim(model);
             ApplyUniformPalette(model);
             return true;
+        }
+
+        /// <summary>
+        /// M7AL：GLB 的头/发/五官都是 AvatarRoot 的直接子网格，没有头骨父级。
+        /// 把它们临时收到一个位于头部中心的新父节点下，再统一放大，避免逐网格缩放
+        /// 因原点在脚底而把发帽拉成悬空月牙；颈部和领口不参与，保持接缝。
+        /// </summary>
+        private static void ScaleHeadCluster(Node3D model)
+        {
+            var headRoot = new Node3D
+            {
+                Name = "HeadScaleRoot",
+                Position = new Vector3(0f, 1.52f, 0.02f),
+            };
+            model.AddChild(headRoot);
+
+            string[] headPrefixes =
+            {
+                "Head", "Hair", "Eyelid", "EyeSocket", "Lip", "NoseBridgeTip",
+            };
+            foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false)
+                         .OfType<MeshInstance3D>())
+            {
+                string name = mesh.Name.ToString();
+                bool isHeadPart = headPrefixes.Any(name.StartsWith);
+                if (!isHeadPart)
+                {
+                    continue;
+                }
+                mesh.Reparent(headRoot, true);
+            }
+            headRoot.Scale = new Vector3(AvatarHeadWidthScale, AvatarHeadHeightScale,
+                AvatarHeadDepthScale);
         }
 
         private Node3D Limb(string name, Vector3 pos, float height, float radius, Material mat, float centerOffset = 0f)
@@ -424,7 +461,7 @@ namespace DormitoryNotes.Spike
             var blob = new MeshInstance3D
             {
                 Name = "BlobShadow",
-                Mesh = new PlaneMesh { Size = new Vector2(0.90f, 0.64f) },
+                Mesh = new PlaneMesh { Size = new Vector2(1.14f, 0.68f) },
                 MaterialOverride = material,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Position = new Vector3(0f, 0.012f, 0f),
@@ -487,6 +524,13 @@ namespace DormitoryNotes.Spike
         private const float MobileCamHeight = 0.55f;
         private const float MobileCamDist = 4.00f;
         private const float MobileCamFov = 60f;
+        // M7AL：参考人物的肩+背包横向剪影比当前模型宽约 18%，腿围保持克制。
+        private const float AvatarWidthScale = 1.18f;
+        private const float AvatarDepthScale = 1.06f;
+        // 头部再单独放大，追平参考图 bob 发帽的相对宽度；高度只微调，避免颈缝。
+        private const float AvatarHeadWidthScale = 1.12f;
+        private const float AvatarHeadHeightScale = 1.03f;
+        private const float AvatarHeadDepthScale = 1.08f;
 
         public bool ThirdPerson => _third;
 
