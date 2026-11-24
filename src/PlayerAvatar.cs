@@ -47,7 +47,7 @@ namespace DormitoryNotes.Spike
             // 胶囊中心在 y=0.85，脚底在 -0.85：本节点原点放在脚底
             Position = new Vector3(0f, -0.85f, 0f);
 
-            if (TryLoadMvpModel())
+            if (TryLoadAiModel() || TryLoadMvpModel())
             {
                 Visible = false;
                 return;
@@ -118,6 +118,90 @@ namespace DormitoryNotes.Spike
         }
 
         private bool _procedural;
+        private bool _aiModel;
+        private AnimationPlayer? _aiAnim;
+        private readonly Dictionary<string, StandardMaterial3D> _aiMats = new();
+
+        /// <summary>
+        /// M7AS：团结 Cowork 生成并绑骨的写实主角（avatar_ai.glb）。
+        /// 19,142 tris / 1 材质 / 52 骨 Mixamo / 2s 步行动画；原生身高 1.565m，
+        /// 统一放大到 1.7m 保持与旧主角一致的越肩取景。
+        /// 动画版 GLB 缺 metallic-roughness 贴图，glTF 默认 metallic=1 会把裤面
+        /// 读成亮塑胶，这里强制金属 0、粗糙度 .86。
+        /// </summary>
+        private bool TryLoadAiModel()
+        {
+            const string path = "res://assets/art/avatar_ai.glb";
+            if (!ResourceLoader.Exists(path))
+            {
+                return false;
+            }
+            var packed = ResourceLoader.Load<PackedScene>(path);
+            if (packed == null || packed.Instantiate() is not Node3D model)
+            {
+                return false;
+            }
+            model.Name = "AiModel";
+            model.RotationDegrees = new Vector3(0f, 180f, 0f); // 生成资产面朝 +Z → Godot -Z 朝前
+            model.Scale = Vector3.One * AiModelScale;
+            model.Position = AiModelOffset;
+            AddChild(model);
+
+            foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
+            {
+                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                mesh.Layers = 4; // 与旧主角一致：只吃太阳与角色轮廓光
+                if (mesh.Mesh == null)
+                {
+                    continue;
+                }
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (mesh.GetActiveMaterial(i) is not StandardMaterial3D mat)
+                    {
+                        continue;
+                    }
+                    if (!_aiMats.TryGetValue(mat.ResourceName, out var copy))
+                    {
+                        copy = (StandardMaterial3D)mat.Duplicate();
+                        copy.Metallic = 0f;
+                        copy.Roughness = 0.86f;
+                        copy.MetallicSpecular = 0.32f;
+                        // M7AT：袖子藏青烘在 COLOR_0（白肩→藏青袖平滑过渡），必须启用顶点色。
+                        copy.VertexColorUseAsAlbedo = true;
+                        if (mat.ResourceName == "AiPack")
+                        {
+                            // 背包贴图本身接近纯黑；给极弱的灰色自发光把轮廓从夜里提起来。
+                            copy.EmissionEnabled = true;
+                            copy.Emission = new Color(0.045f, 0.05f, 0.06f);
+                            copy.EmissionEnergyMultiplier = 1.0f;
+                            copy.Roughness = 0.95f;
+                        }
+                        _aiMats[mat.ResourceName] = copy;
+                    }
+                    mesh.SetSurfaceOverrideMaterial(i, copy);
+                }
+            }
+
+            _aiAnim = model.FindChildren("*", "AnimationPlayer", true, false)
+                .OfType<AnimationPlayer>().FirstOrDefault();
+            if (_aiAnim != null && _aiAnim.GetAnimationList().Length > 0)
+            {
+                _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
+                _aiAnim.Seek(0.0f, true);
+                _aiAnim.Pause();
+            }
+            else
+            {
+                _aiAnim = null;
+            }
+
+            _aiModel = true;
+            AddBlobShadow();
+            AddRimLight();
+            Visible = false;
+            return true;
+        }
 
         /// <summary>M3-MVP：优先加载 Blender 资产 avatar_mvp.glb（找不到才退回基元替身）。</summary>
         private bool TryLoadMvpModel()
@@ -469,6 +553,37 @@ namespace DormitoryNotes.Spike
             AddChild(blob);
         }
 
+        /// <summary>把 AI 步行动画定格到指定时间（取证姿势/回到待机首帧）。</summary>
+        private void SeekAiWalk(float time)
+        {
+            if (_aiAnim == null || _aiAnim.GetAnimationList().Length == 0)
+            {
+                return;
+            }
+            _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
+            _aiAnim.Seek(time, true);
+            _aiAnim.Pause();
+        }
+
+        /// <summary>AI 主角只有一条 2s 步行循环：静止冻在第 0 帧，移动按速度调速。</summary>
+        private void UpdateAiWalk(float speed)
+        {
+            if (_aiAnim == null)
+            {
+                return;
+            }
+            if (speed < 0.05f)
+            {
+                _aiAnim.SpeedScale = 0f;
+                return;
+            }
+            _aiAnim.SpeedScale = Mathf.Clamp(0.85f + speed * 0.12f, 0.85f, 1.6f);
+            if (!_aiAnim.IsPlaying())
+            {
+                _aiAnim.Play();
+            }
+        }
+
         public void EnableThirdPerson(bool on)
         {
             // 取证/桌面机位：34° 长焦越肩；M7AM 把主角推到约 78% 屏高、画面左侧。
@@ -537,6 +652,10 @@ namespace DormitoryNotes.Spike
         private const float AvatarHeadWidthScale = 1.12f;
         private const float AvatarHeadHeightScale = 1.03f;
         private const float AvatarHeadDepthScale = 1.08f;
+        // M7AS：AI 主角原生身高 1.565m，统一放大到 1.7m；偏移来自同机位 A/B 实测
+        // （脚底抬 8.6mm，横向/纵深按包围盒中心归零）。
+        private const float AiModelScale = 1.0863f;
+        private static readonly Vector3 AiModelOffset = new(-0.0009f, 0.0086f, 0.0326f);
 
         public bool ThirdPerson => _third;
 
@@ -546,11 +665,16 @@ namespace DormitoryNotes.Spike
         /// </summary>
         public void ApplyEvidenceWalkPose(float phase = 1.15f, float amp = 0.36f)
         {
+            _poseLocked = true;
+            if (_aiModel)
+            {
+                SeekAiWalk(0.6f);
+                return;
+            }
             if (_legL == null || _legR == null || _armL == null || _armR == null)
             {
                 return;
             }
-            _poseLocked = true;
             float swing = Mathf.Sin(phase) * amp;
             _legL.Rotation = new Vector3(swing, 0f, 0f);
             _legR.Rotation = new Vector3(-swing, 0f, 0f);
@@ -565,6 +689,11 @@ namespace DormitoryNotes.Spike
         public void ClearEvidenceWalkPose()
         {
             _poseLocked = false;
+            if (_aiModel)
+            {
+                SeekAiWalk(0f);
+                return;
+            }
             if (_legL != null)
             {
                 _legL.Rotation = Vector3.Zero;
@@ -604,11 +733,16 @@ namespace DormitoryNotes.Spike
             }
 
             UpdateCameraCollision();
+            float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
             if (_poseLocked)
             {
                 return;
             }
-            float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
+            if (_aiModel)
+            {
+                UpdateAiWalk(speed);
+                return;
+            }
             _time += (float)delta * (4.6f + speed * 0.9f);
             float amp = Mathf.Min(0.55f, speed / 6f);
             float swing = Mathf.Sin(_time) * amp;
