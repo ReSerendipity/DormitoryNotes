@@ -183,8 +183,10 @@ namespace DormitoryNotes.World
         private void CollectStreetlights()
         {
             _streetLights = CollectLightsByName(_streetlightNameContains, _lightChildName);
-            // 灯头发光材质：取任一 L<name>_Head 的共享 Glow 实例（名字含 Lamp 且
-            // EmissionEnabled 的 MeshInstance3D；窗口光 WGlow* 不含 Lamp，不误收）。
+            // 灯头发光材质：取路灯规范名「…Lamp…_Head」的共享 Glow 实例。
+            // M7Z（ff07183）给校门矮门柱加了自发光片「SouthGate_PostL_Lamp」——旧判据只查
+            // 名字含 Lamp，会先命中它：结果路灯灯头白昼不熄、门柱灯反被当成路灯开关。
+            // 路灯灯头几何统一以 _Head 结尾（Lamp_00_Head…），门柱灯不满足，故用后辍收口。
             _lampGlowMaterial = FindLampGlowRecursive(GetTree().Root);
             // P15：灯下光斑与路灯配对（坏灯本就没有 pool，配不上对的自然跳过）。
             CollectLampPools();
@@ -223,7 +225,8 @@ namespace DormitoryNotes.World
 
         private static StandardMaterial3D? FindLampGlowRecursive(Node node)
         {
-            if (node.Name.ToString().Contains("Lamp") && node is MeshInstance3D mesh
+            string name = node.Name.ToString();
+            if (node is MeshInstance3D mesh && name.Contains("Lamp") && name.EndsWith("_Head")
                 && mesh.MaterialOverride is StandardMaterial3D mat && mat.EmissionEnabled)
                 return mat;
             foreach (var child in node.GetChildren())

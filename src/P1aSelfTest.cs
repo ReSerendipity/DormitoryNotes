@@ -1110,9 +1110,12 @@ public partial class P1aSelfTest : Node
         game.StartNewGame();
         await WaitP1b(0.5f);
         Check(EffectiveAlpha(hud.QuestPanel!) > 0.95f
-              && hud.GetNode<Label>("QuestPanel/QuestTitle").Text == "任务目标"
+              && QuestTitleText(hud.GetNode<Label>("QuestPanel/QuestTitle")) == "任务目标"
               && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "起床洗漱，赶去早操 (0/1)",
-            "新开局首帧任务面板即有标题与目标（进入 Playing 时补发当前任务槽）");
+            $"新开局首帧任务面板即有标题与目标（进入 Playing 时补发当前任务槽；"
+            + $"实 alpha={EffectiveAlpha(hud.QuestPanel!):F2} "
+            + $"title=「{hud.GetNode<Label>("QuestPanel/QuestTitle").Text}」 "
+            + $"desc=「{hud.GetNode<Label>("QuestPanel/QuestDesc").Text}」）");
 
         hudHost.Free(); quest.Free(); anchors.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
@@ -1150,8 +1153,8 @@ public partial class P1aSelfTest : Node
 
         game.StartNewGame();
         await WaitP1b(0.5f);
-        Check(title.Text == "任务目标" && desc.Text == "起床洗漱，赶去早操 (0/1)",
-            "缺陷 6 前置：新开局面板显示黎明任务");
+        Check(QuestTitleText(title) == "任务目标" && desc.Text == "起床洗漱，赶去早操 (0/1)",
+            $"缺陷 6 前置：新开局面板显示黎明任务（实 title=「{title.Text}」 desc=「{desc.Text}」）");
 
         // 读档前残留态：完成提示（QuestCompletedEvent → ShowCompleted：标题「… 已完成」、描述清空）
         EventBus.Publish(new QuestCompletedEvent("任务目标"));
@@ -1163,9 +1166,11 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new GameLoadedEvent(game.CurrentDay, clock.CurrentTime, "自动档"));
         await WaitP1b(0.5f);
         Check(EffectiveAlpha(hud.QuestPanel!) > 0.95f
-              && title.Text == "任务目标"
+              && QuestTitleText(title) == "任务目标"
               && desc.Text == "起床洗漱，赶去早操 (0/1)",
-            "读档后重播当前时段任务，不残留「已完成」提示（任务不入档为源仓同构设计）");
+            $"读档后重播当前时段任务，不残留「已完成」提示（任务不入档为源仓同构设计；"
+            + $"实 alpha={EffectiveAlpha(hud.QuestPanel!):F2} "
+            + $"title=「{title.Text}」 desc=「{desc.Text}」）");
 
         hudHost.Free(); quest.Free(); anchors.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
@@ -1266,6 +1271,13 @@ public partial class P1aSelfTest : Node
     {
         await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
     }
+
+    /// <summary>
+    /// 任务面板标题的语义文本。7fe65c0（HUD 任务卡）给标题加了装饰前缀「◆ 」，
+    /// 断言只钉语义标题，不钉装饰符——否则 UI 换个符号就把门禁打红。
+    /// </summary>
+    private static string QuestTitleText(Label label) =>
+        label.Text.StartsWith("◆ ") ? label.Text[2..] : label.Text;
 
     /// <summary>
     /// 有效透明度：沿父链累乘 Modulate.A（等价源仓 CanvasGroup 的层级继承）。
@@ -2603,9 +2615,11 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new QuestStartedEvent("任务目标", "回宿舍午休 (0/1)", "宿舍入口", false));
         await WaitP1b(0.5f);
         Check(hud.QuestPanel != null && hud.QuestPanel.Modulate.A > 0.95f
-              && hud.GetNode<Label>("QuestPanel/QuestTitle").Text == "任务目标"
+              && QuestTitleText(hud.GetNode<Label>("QuestPanel/QuestTitle")) == "任务目标"
               && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "回宿舍午休 (0/1)",
-            "P1e 任务弹窗 0.3s 淡入完成+标题描述");
+            $"P1e 任务弹窗 0.3s 淡入完成+标题描述（实 alpha={hud.QuestPanel?.Modulate.A:F2} " +
+            $"title=「{hud.GetNode<Label>("QuestPanel/QuestTitle").Text}」 " +
+            $"desc=「{hud.GetNode<Label>("QuestPanel/QuestDesc").Text}」）");
         // 试玩缺陷 4：底板 α 与源仓同值 0.62 时，夜间贴墙的世界亮暗分界线会透过底板
         // 落成一块斜四边形压住描述行（A/B 实测透射后仍保留 0.38× 世界对比度）。
         // 面板层修法=底板提到 ≥0.9，世界贡献 ≤8% 不再成块；断言防止回退到低不透明度。
@@ -3182,8 +3196,10 @@ public partial class P1aSelfTest : Node
         MeshInstance3D lamp0Head = GetNode<MeshInstance3D>("../Campus/Lamp_00_Head");
         StandardMaterial3D lampGlowMat = (StandardMaterial3D)lamp0Head.MaterialOverride!;
         OmniLight3D lamp3 = GetNode<OmniLight3D>("../Campus/Lamp_03_Head/Light");
-        OmniLight3D corridor = GetNode<OmniLight3D>("../Campus/教学楼_走廊灯_00/Light");
-        var wGlowTeach = GetNode<MeshInstance3D>("../Campus/WGlowT_0");
+        // M7X（b39ffd2）把教学楼视觉簇收进 Campus/TeachingScaleRoot（scale 1.25 + X 偏移）：
+        // 走廊灯与教学楼窗光片不再直接挂 Campus，路径按新父级解析。
+        OmniLight3D corridor = GetNode<OmniLight3D>("../Campus/TeachingScaleRoot/教学楼_走廊灯_00/Light");
+        var wGlowTeach = GetNode<MeshInstance3D>("../Campus/TeachingScaleRoot/WGlowT_0");
         var wGlowDorm = GetNode<MeshInstance3D>("../Campus/WGlowD_0");
         Node3D spikePlayer = GetNode<Node3D>("../Player");
         // 前段测试的 SpawnAnchors.Clear() 把 spike 玩家的注册一并清了（静态表跨段误伤）——
@@ -3233,8 +3249,11 @@ public partial class P1aSelfTest : Node
         Check(Mathf.IsEqualApprox(sun.LightEnergy, 1.15f, 0.01f)
               && sun.LightColor.R > sun.LightColor.B, // 白天暖白档（多拍 0.5 权重收敛）
             "P1f 白昼太阳：能量 1.15（max×1）+暖白色档（P10 组 2 后重钉）");
-        Check(sun.RotationDegrees.X < 0 && Mathf.IsEqualApprox(sun.RotationDegrees.X, -48f, 1.5f),
-            "P1f 白昼太阳角度：正午顶点仰角 48°（-X 前向等价，源仓 Euler 直译）");
+        // M6W（82e03bf）把日落基线仰角 8°→5°（黄昏曝光收口），正午顶点随之 48°→45°。
+        // 公式源：elevation = sin(dayProgress·π)·40 + 5（src/World/DayNightLighting.cs）。
+        Check(sun.RotationDegrees.X < 0 && Mathf.IsEqualApprox(sun.RotationDegrees.X, -45f, 1.5f),
+            $"P1f 白昼太阳角度：正午顶点仰角 45°（-X 前向等价，M6W 8→5 后重钉；"
+            + $"实={sun.RotationDegrees.X:F2}）");
         Check(Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.R, 0.55f, 0.01f)
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.G, 0.66f, 0.01f)
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.B, 0.80f, 0.01f)
@@ -3262,6 +3281,12 @@ public partial class P1aSelfTest : Node
               && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.G, 0.92f, 0.01f)
               && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.B, 0.88f, 0.01f),
             "P1f 白昼路灯：Emission 关+白瓷底材 0.93/0.92/0.88（P9-A1 重钉，贴图转灯帽）");
+        // M7Z（ff07183）门柱灯是常量自发光，不参与路灯昼夜开关。M7AN 修「灯头材质收集
+        // 被 SouthGate_PostL_Lamp 劫持」后必须仍亮：若它白昼被关，说明收集又收错了对象。
+        var gateLampMat = (StandardMaterial3D)GetNode<MeshInstance3D>(
+            "../Campus/SouthGate_PostL_Lamp").MaterialOverride!;
+        Check(gateLampMat.EmissionEnabled,
+            "P1f 白昼校门门柱灯常亮（不随路灯昼夜开关；防灯头材质收集再被门柱灯劫持）");
         Check(!fogParticles.Visible,
             "P1f 白昼贴地雾贴片隐藏（终版复验 #2：白色圆斑与灯头同一昼夜开关，非只关 Emission）");
         Check(!wGlowTeach.Visible && !wGlowDorm.Visible,
@@ -4168,8 +4193,8 @@ public partial class P1aSelfTest : Node
             "P2w 接单提示（真文案）");
         Check(board.ActiveCount == 1 && board.ActiveErrandId == "errand_breakfast",
             "P2w 跑腿板挂单 errand_breakfast");
-        Check(questTitle!.Text == "帮周远带早餐",
-            "P2w HUD 任务面板实时渲染真跑腿标题（P1e QuestPanel 消费端）");
+        Check(QuestTitleText(questTitle!) == "帮周远带早餐",
+            $"P2w HUD 任务面板实时渲染真跑腿标题（P1e QuestPanel 消费端；实=「{questTitle!.Text}」）");
 
         // —— 交付口：空手拒绝 → 取物 → 交付结算 ——
         dialogue.DebugAdvance(); // errand_take 无后继 → 对话收束回 Playing
@@ -5145,7 +5170,8 @@ public partial class P1aSelfTest : Node
     private void TestInteriorFloorCoverage()
     {
         var dormFloor = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm1F_Floor");
-        var teachFloor = GetNodeOrNull<MeshInstance3D>("../Campus/Teach1F_Floor");
+        // M7X（b39ffd2）起教学楼地板挂 TeachingScaleRoot（与楼体同一缩放根）
+        var teachFloor = GetNodeOrNull<MeshInstance3D>("../Campus/TeachingScaleRoot/Teach1F_Floor");
         float dormTop = FloorTop(dormFloor);
         float teachTop = FloorTop(teachFloor);
 
