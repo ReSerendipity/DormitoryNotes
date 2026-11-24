@@ -811,3 +811,32 @@ M7AK 的九图里，主角仍是瘦高剪影：肩、背包、发帽的横向占
 - 头发近看仍是近黑 helmet，发尾是直切+锯齿；参考是带暖棕高光的碎发。
 - 主角在越肩画面里的绝对占比仍小于参考；`1.58m` 相机会切脚，需要重新设计相机高度/FOV，而不是继续拉宽角色。
 - 建筑绝对高度/进深、右碑宽度、右翼碰撞、红旗去留、Release keystore 仍是旧未决项。
+
+## M7AM（2026-11-24）：结局页 UI + 第三人称相机（`p22-m7am-final` 九图）
+
+### 相机
+
+- 用 A/B 两轮矩阵替代上一轮“收距离切脚”的做法：A `side .75 / height -.38 / dist 1.62 / fov 34` 主角约 84% 屏高，过大；B `side .75 / height -.30 / dist 1.72 / fov 34 / pitch .20` 主角约 79% 屏高、横向中心 31%，脚未切。
+- 最终 `CamSide=.75 / CamHeight=-.30 / CamDist=1.72 / CamFov=34 / CamPitch=.20`；`FirstPersonController` 增加 `_cameraPitchOffset`，第三人称启用时叠加 +.20，关闭/移动端归零。
+- `reports/m7am-ref-vs-final.png`（按原始比例对照，参考 1600×1067、M7AM 1600×900）：M7AM 人物头顶 18.3% / 脚底 97.3%（屏高 79%）、横向中心 31%；参考约 22.4% / 98.9%（屏高 76.5%）、横向中心 31%。横向对齐，人物比参考高约 2.5 个百分点，脚底留白略少；背景天空仍偏暗、树框景仍缺。
+- 评分（经验判断）：**4.20 / 4.25 / 4.10 / 4.20 / 4.20，均值 4.19**，比 M7AL 4.18 提高 0.01；加分只来自构图/相机。观感相似度约 76–80%，像素级材质/贴图相似度仍约 36–40%。
+
+### 结局面板
+
+- `EndingPanel` 改为 `EndingPanelView` 节点束；`ShowEnding` 仍写完整 `Basis` 文本但隐藏节点，四项数值改为暗玻璃卡，线索脚注与「返回主菜单」按钮独立。未改任何台词；`TagFor()` 只加轨号/眉签。
+- 版式：1920×1080、页眉 18pt、标题 80pt 展示字体、眉签 17pt、正文 24pt/880 左对齐、四卡 210×160、线索 14pt、按钮 340×64、页脚 12pt；运行时渐变做暖光/暗角，顶部底部短金线。
+- host `MouseFilter=Stop`；打开 `GrabFocus()`、关闭 `ReleaseFocus()`，`_UnhandledInput` 兜底 `ui_accept`；host 隐藏时连全屏层一起收起，避免结局关闭后吞主菜单点击。P1e 真实 Viewport 点击通过：`P1E_ENDING_CLICK_OK state=MainMenu`；随后主菜单「设置」点击 `P1E_MAINMENU_CLICK_OK`。
+- 150% + 高对比实拍 `reports/m7am-ending-page-a11y.png` 无重叠；数值卡改用固定深玻璃底板，避免旧 `p9_bg_alpha` 在高对比档变成浅灰块。
+- `m7am-ending-before-after.png` 显示旧版黑底小字/灰按钮与新版结束页的差异。
+
+### 门禁
+
+- build 0 errors / 36 既有 warnings；unit **573/573 (net9.0)**；audit **210 checks / na=1 / failures=0 / 48 groups**。
+- P1a 全量仍未绿：3 条任务面板断言、P1e 任务弹窗、P1f 节点缺失 + NRE (`P1aSelfTest.cs:3255`)；发生在 Ending 段之前，结局面板的真实点击由 P1e 补证，不能据此宣称 P1a 通过。
+- 已本地提交 `5fe7527`，未 push；未做 Android 导出/真机验证。P1a 全量仍未绿，完整交接见 `reports/M7AM-handover-2026-11-24.md`。
+
+### 仍差
+
+- 结局页标题的展示字体在 Windows 回退到宋体，风格像纪念页；是否保留待看图。
+- 远程 CU 鼠标点击在面板改前失败；`MouseFilter=Stop` 后尚未用真实 OS 鼠标复测，当前只证明 Viewport 输入链路正常。
+- 主菜单/暂停/设置页仍是旧版灰色按钮，与新版结束页风格不统一；本轮范围只到结束页。
