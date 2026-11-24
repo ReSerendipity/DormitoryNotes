@@ -1,0 +1,67 @@
+# M7AU 主角对比与仓库整理（2026-11-25）
+
+承接 M7AS（另一会话接入 AI 写实主角 `avatar_ai.glb`）。本轮两件事：① 判断 AI 主角与 MVP 主角谁更接近参考图 `reports/ref-target-1600.jpg`；② 收敛工作区 WIP，合并分支、提交并推送。
+
+---
+
+## 1. 结论（一句话）
+
+**现在这一版：MVP 主角更像参考图；AI 主角底子（写实度）更好，但被"配色 + 0.6s 取证帧缩放/离地 + 背包造型"三件事拖住。**
+
+| 维度 | MVP 主角 | AI 主角 | 更接近参考图 |
+| --- | --- | --- | --- |
+| 读感/配色（浅灰外套身、藏青袖、白侧条裤、白鞋） | 有（浅灰身 + 藏青袖 + 白侧条 + 白鞋） | 无（白衬衫 + 黑紧身裤 + 黑鞋） | **MVP** |
+| 发型（黑色及肩 bob） | 黑色、轮廓对，但块状 | 深棕、发丝质感好，色调偏棕 | 平手（形 AI / 色 MVP） |
+| 背包（带侧袋的黑色硬壳包） | 有侧袋、有体积 | 一整块近黑平板，无口袋体积 | **MVP** |
+| 人体比例/写实度 | 块状低模（大头短腿） | 自然人体比例、关节过渡自然 | **AI** |
+| 同机位屏占/落地 | 1.62m、脚底贴地 | t=0 时 1.68m 贴地；t=0.6 时 1.40m、离地 0.16m | 待修（见 §3） |
+
+判断依据：在 1600×900 越肩机位下，参考图主角的可识别特征是"浅灰校服外套 + 藏青袖 + 黑色 bob + 黑色硬壳背包 + 白鞋"。MVP 把这些**颜色块和剪影关系**都对上了，只是几何粗糙；AI 主角把**人体真实度**做到了 MVP 到不了的水平，但衣服配色、背包造型、取证帧比例与参考图不符，远看更像"白衬衫黑裤的写实女生"，不像"第一中学的校服主角"。
+
+## 2. 证据
+
+- **同机位 A/B**：`reports/p22-cmpai-over-shoulder-dusk.png`（AI 主角已接管运行时）对 `reports/p22-m7am-final-over-shoulder-dusk.png`（MVP），机位代码未变（`CamSide 0.75 / CamHeight -0.30 / CamDist 1.72 / Fov 34`），差异只来自模型本身。
+- **全身 lineup + 1.7m 标尺实测**（`tools/avatar_lineup.gd`，复现命令见 §6）：
+  - `reports/m7as-avatar-lineup-t0.png`（t=0）：MVP 1.62m、AI 1.68m，两者脚底均贴地。
+  - `reports/m7as-avatar-lineup.png`（t=0.6，P22 取证帧）：MVP 1.62m 不变；**AI 缩到 1.40m（0.83×）、脚底离地 0.16m**——这就是"AI 主角看起来又小又飘"的直接原因。
+  - 量取口径：324 px/m（标尺 132→682），头顶点按背景色差扫描，脚底按腿列最低暗像素。
+- **贴图**：`assets/art/..._tripo_model_basecolor.jpg` 图集里大面积纯黑 + 白块，背包区域近黑，远距读感只剩"黑块 + 白色腰线"，浅灰外套身与藏青袖的对比丢失。
+- **模型规格**（`src/PlayerAvatar.cs` 注释与实测）：19,142 tris / 1 材质 / 52 骨 Mixamo / 2s 步行；原生高 1.565m，`AiModelScale=1.0863` 拉到 1.7m；`AiModelOffset=(-0.0009, 0.0086, 0.0326)`。
+
+## 3. AI 主角要"更像"，按顺序补三件事
+
+1. **修 0.6s 取证帧的缩放/离地**（收益最大、成本最低）。步行循环的 root 轨道带位移与缩放，seek 到 0.6s 时角色被压到 0.83×、抬离地面 0.16m。做法二选一：导入后剥掉 root 平移/缩放轨（只留原地循环）；或在 `SeekAiWalk()` 后按实测做补偿。修完 P22 九图的取景才会与 MVP 口径一致。
+2. **把校服配色烘进 basecolor**：浅灰外套身 + 藏青袖 + 裤侧白条 + 白鞋。现在顶点色只做了"白肩→藏青袖"过渡，裤子和鞋仍是纯黑，参考图最关键的颜色块没落上。
+3. **背包重做**：现资产是一块近黑平板，参考图是带侧袋、有厚度的硬壳包；建议单独拆一件 Mesh + 硬表面材质，顺带解决夜间只剩黑块的问题。
+
+## 4. 仓库整理（本轮实际动作）
+
+- **分支**：新建 `m7as-ai-avatar`（仅含 M7AS 代码与资产），`git merge --no-ff` 回 `main`。仓库此前只有 `main` 一条分支，这是唯一可合并的线；其余零散 WIP 直接落在 `main`。
+- **提交**（`git log --oneline`）：
+  - `3fdd4a0` chore(repo): 取证产物按类型忽略，WIP 收敛到 30 项以内
+  - `faf8df3` feat(M7AS): 接入 AI 写实主角，缺失资产时回退 MVP（分支提交）
+  - `1f5cd5e` Merge branch m7as-ai-avatar
+  - `3bfa173` chore(assets): 补齐 Godot UID sidecar 与校门贴图 .import
+  - `7431c17` chore(tools): 入库角色诊断脚本
+  - 本报告 + 证据图（紧随其后一笔）
+- **WIP 收敛**：整理前 `1 个已修改 + 3696 个未跟踪`（其中 `reports` 3658 个 / 3,294.1 MB），整理后仅剩 2 个 `reports/save_auto_*.json` 未跟踪。
+- **`.gitignore` 新规则**：`reports/**/*.png|jpg|jpeg|log|import`、`reports/char/`、`reports/*.txt|py`、`assets/art/gate_campus_*.png`（`assets/art/gate/` 下原件已入库，运行时走 `gate_campus.glb` 内嵌贴图）、`__pycache__/`、`*.pyc`、`.codely-cli/`。**约定变更**：以后每轮最终证据需 `git add -f reports/<文件>` 显式指定，否则被忽略。
+
+## 5. 门禁（整理后工作区，含 M7AS 改动）
+
+| 项 | 命令 | 结果 |
+| --- | --- | --- |
+| 构建 | `dotnet build DormitoryNotesGodot.csproj -v q` | 0 errors / 36 warnings |
+| 单测 | `dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q` | 573/573，0 失败 |
+| P1a 自检 | `godot --headless --path .` | `P1A_PASS checks=1080`，exit 0 |
+
+日志：`reports/m7au-unit-test.log`、`reports/m7au-p1a-selftest.log`（已 force-add 入库）。
+
+## 6. 复现与遗留
+
+- 复现 lineup：`godot --windowed --resolution 1200x800 --path . --script res://tools/avatar_lineup.gd` → `reports/m7as-avatar-lineup*.png`（脚本内 `seek(0.6)` / `seek(0.0)` 切换取证帧与待机帧）。
+- 复现 AI 同机位九图：`godot --windowed --resolution 1600x900 --path . -- --p22-shot --p22-tag=cmpai`（本次只入库 `over-shoulder-dusk` 一张，其余 8 张按新规则留在本地）。
+- 遗留：
+  - `reports/save_auto_before_m7ak.json`、`reports/save_auto_after_restore.json` 仍未跟踪（存档夹具，用途待确认，未擅自入库）。
+  - `assets/art/gate_campus_*.png` 与 `assets/art/gate/*` 中 4 张 byte-identical（granite_albedo/dark、granite_normal、iron_albedo），仅 rough 两张不同；按导出中间副本忽略，**未删除**，若 M7X 的 Blender 重导流程依赖它们需重新评估。
+  - AI 主角"三件事"未做，属 M7AT 范围。
