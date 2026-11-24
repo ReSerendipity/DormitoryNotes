@@ -471,16 +471,17 @@ namespace DormitoryNotes.Spike
 
         public void EnableThirdPerson(bool on)
         {
-            // 取证/桌面机位：35° 长焦越肩，位置随参考图收紧到 1.86m。
+            // 取证/桌面机位：34° 长焦越肩；M7AM 把主角推到约 78% 屏高、画面左侧。
             _camSide = CamSide;
             _camHeight = CamHeight;
             _camDist = CamDist;
             _third = on;
             Visible = on;
+            _owner.SetCameraPitchOffset(on ? CamPitch : 0f);
             if (on)
             {
                 _camera.Position = new Vector3(CamSide, CamHeight, CamDist);
-                _camera.Rotation = new Vector3(0f, 0f, 0f);
+                _camera.Rotation = new Vector3(CamPitch, 0f, 0f);
                 _camera.Fov = CamFov;
             }
             else
@@ -502,6 +503,7 @@ namespace DormitoryNotes.Spike
             _camDist = MobileCamDist;
             _third = on;
             Visible = on;
+            _owner.SetCameraPitchOffset(0f); // 移动端常规越肩不做固定俯仰偏移
             if (on)
             {
                 _camera.Position = new Vector3(MobileCamSide, MobileCamHeight, MobileCamDist);
@@ -516,10 +518,14 @@ namespace DormitoryNotes.Spike
             }
         }
 
-        private const float CamSide = 0.62f;
+        // M7AM 相机重设：先保完整脚部，再收距离/提高侧移，让主角从“远景小人”回到
+        // 参考图那种约 78% 屏高、明显偏左的越肩构图。证据截图与真实第三人称共用
+        // CamPitch，避免 P22 取证帧与玩家实际看到的角度不一致。
+        private const float CamSide = 0.75f;
         private const float CamHeight = -0.30f;
-        private const float CamDist = 1.86f;
+        private const float CamDist = 1.72f;
         private const float CamFov = 34f;
+        private const float CamPitch = 0.20f;
         private const float MobileCamSide = 0.50f;
         private const float MobileCamHeight = 0.55f;
         private const float MobileCamDist = 4.00f;

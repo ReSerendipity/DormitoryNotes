@@ -46,6 +46,23 @@ namespace DormitoryNotes.UI
             return font;
         }
 
+        /// <summary>
+        /// 展示字体（M7AM 结局面板）：只用于结局标题与数值，给收尾页一点“成绩单/纪念页”
+        /// 的纸质气质。系统有宋体/思源宋体时用衬线，缺字体退回黑体，不引入外部资源。
+        /// 仍走 SystemFont，换字体包时与 <see cref="CreateUiFont"/> 一起替换。
+        /// </summary>
+        public static Font CreateDisplayFont()
+        {
+            return new SystemFont
+            {
+                FontNames = new[]
+                {
+                    "Noto Serif CJK SC", "Source Han Serif SC", "STSong", "SimSun", "宋体",
+                    "Microsoft YaHei", "SimHei", "Noto Sans CJK SC",
+                },
+            };
+        }
+
         /// <summary>源仓默认白字（建造段 AddText 的字色）。</summary>
         public static readonly Color TextColor = new(0.92f, 0.92f, 0.92f, 1f);
 

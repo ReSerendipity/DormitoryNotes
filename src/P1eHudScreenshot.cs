@@ -154,16 +154,50 @@ namespace DormitoryNotes.Spike
             endingShot.ShowEnding(Core.EndingTrack.E4_Numb, 40f, 55f, 3, 61);
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), EndingShotPath);
-            endingShot.ContinueToMainMenu(); // → MainMenu，接主菜单态
+
+            // M7AM 真实 GUI 点击回归：从按钮中心注入一次左键按下+抬起，而不是直接调方法。
+            var endingButton = endingShot.GetNode<Button>("../Box/ContinueButton");
+            ClickViewport(endingButton.GetGlobalRect().GetCenter());
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (endingShot.IsOpen)
+            {
+                GD.PrintErr("P1E_ENDING_CLICK_FAILED panel_still_open");
+                endingShot.ContinueToMainMenu(); // 仅保截图序列继续，失败已显式打印
+            }
+            else
+            {
+                GD.Print($"P1E_ENDING_CLICK_OK state={game.CurrentState}");
+            }
             UI.EndingPanel.ClearEndingState(); // 不留脏标记（截图轮的演示结局）
 
             // 主菜单初始态（ContinueToMainMenu 已切 MainMenu：GameStateChangedEvent → Show）
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), MainMenuShotPath);
 
+            // M7AM 追加：结局 host 收起后，主菜单的鼠标不能被残留全屏 Stop 层吞掉。
+            var settingsButton = mainMenuShot.GetNode<Button>("../Box/SettingsButton");
+            ClickViewport(settingsButton.GetGlobalRect().GetCenter());
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            if (!settings.IsOpen)
+            {
+                GD.PrintErr("P1E_MAINMENU_CLICK_FAILED settings_still_closed");
+                settings.Open();
+            }
+            else
+            {
+                GD.Print("P1E_MAINMENU_CLICK_OK");
+            }
+            settings.Close();
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+
             // P9-D3 可访问性实拍：150% + 高对比（只改本进程内存态，不写 user:// 配置）
             UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
             UI.HudTheme.SetHighContrast(GetTree().Root, true);
+            endingShot.ShowEnding(Core.EndingTrack.E4_Numb, 40f, 55f, 3, 61);
+            await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), EndingA11yShotPath);
+            endingShot.ContinueToMainMenu();
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
             settings.Open();
             await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), A11ySettingsShotPath);
@@ -186,6 +220,7 @@ namespace DormitoryNotes.Spike
         private static string A11yGameplayShotPath => ReportPaths.ShotFile("p1e-a11y-hud-150.png");
         private static string A11ySettingsShotPath => ReportPaths.ShotFile("p1e-a11y-settings-150.png");
         private static string A11yMainMenuShotPath => ReportPaths.ShotFile("p1e-a11y-mainmenu-150.png");
+        private static string EndingA11yShotPath => ReportPaths.ShotFile("p1e-a11y-ending-150.png");
 
         private static void SaveShot(Godot.Image image, string path)
         {
@@ -193,6 +228,23 @@ namespace DormitoryNotes.Spike
             GD.Print(err == Godot.Error.Ok
                 ? $"P1E_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
                 : $"P1E_SHOT_FAILED {err}");
+        }
+
+        /// <summary>按控件当前屏幕矩形中心投递一次真实左键按下+抬起（M7AM 按钮回归）。</summary>
+        private void ClickViewport(Vector2 position)
+        {
+            var down = new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = true,
+                Position = position, GlobalPosition = position,
+            };
+            GetViewport().PushInput(down, true);
+            var up = new InputEventMouseButton
+            {
+                ButtonIndex = MouseButton.Left, Pressed = false,
+                Position = position, GlobalPosition = position,
+            };
+            GetViewport().PushInput(up, true);
         }
 
         private static string DialogueShotPath => ReportPaths.ShotFile("p1e-dialogue-screenshot.png");

@@ -2837,9 +2837,10 @@ public partial class P1aSelfTest : Node
             "P1e 判定依据快照（四项数值+名次/总人数/社交）");
         Check(game.CurrentState == GameState.Cutscene, "P1e 结局展示切 Cutscene");
         Check(endingPanel.HasReached, "P1e Persist 写入结局标记（存档方案 A：独立小存档）");
-        endingPanel.ContinueToMainMenu();
+        var continueButton = GetNode<Button>("PanelsCanvas/EndingPanel/Box/ContinueButton");
+        ClickControl(continueButton); // 真实 GUI 命中/分发，不走 ContinueToMainMenu 直接调用
         Check(!endingBox.Visible && game.CurrentState == GameState.MainMenu,
-            "P1e 「学期结束，感谢试玩」收起面板回主菜单");
+            "P1e 结局按钮真实左键点击：收起面板并回主菜单（命中/焦点路径）");
         endingPanel.Replay();
         Check(endingBox.Visible
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《收场》",
