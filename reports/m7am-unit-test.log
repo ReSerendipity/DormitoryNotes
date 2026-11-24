@@ -1,0 +1,7 @@
+C:\Users\user\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+VSTest 版本 17.14.2 (x64)
+
+正在启动测试执行，请稍候...
+总共 1 个测试文件与指定模式相匹配。
+
+已通过! - 失败:     0，通过:   573，已跳过:     0，总计:   573，持续时间: 310 ms - DormitoryNotesGodot.Tests.dll (net9.0)

@@ -530,39 +530,284 @@ namespace DormitoryNotes.UI
             return save;
         }
 
-        /// <summary>结局面板（源仓 CreateEndingPanel 段逐值直译）：
-        /// 全屏 Box 1920×1080 黑 96%；Header 20pt (0,390)；标题 54pt (0,300)；
-        /// 判定依据 20pt 左对齐 (0,150) 900×190；正文 24pt (0,-90) 1100×300；按钮 (0,-390)。</summary>
+        /// <summary>
+        /// 结局面板（M7AM 页面重设计）：判定数值/文案/信号接线保持不变，只重排视觉。
+        /// 1920×1080 基准：页眉—标题—编号签—正文—四格数值卡—线索脚注—主按钮。
+        /// Basis 保留为隐藏的完整判定快照（自检/读屏兼容），视觉数值由四张卡承载。
+        /// </summary>
         public static EndingPanel BuildEndingPanel(CanvasLayer panels)
         {
             var host = new Control { Name = "EndingPanel" };
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
+            // 结局是模态收尾页：显示时拦住底层点击，隐藏时 Godot 自然不再命中。
+            host.MouseFilter = Control.MouseFilterEnum.Stop;
             panels.AddChild(host);
 
-            // 源仓 NewRect 中心锚 1920×1080 + StretchFull ＝ 全屏盒（四边恰为屏缘）
-            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.03f, 0.03f, 0.04f, 0.96f));
+            Control box = MakeBox(host, "Box", 1920f, 1080f,
+                new Color(0.015f, 0.020f, 0.025f, 0.965f));
 
-            PanelFactory.MakeCenteredLabel(box, "Header", "学期结束", 20, 0f, 390f, 600f, 30f);
+            // 氛围层：标题后的暖光 + 四周暗角。两层都是运行时渐变纹理，零外部资源。
+            MakeGradientLayer(box, "TitleGlow",
+                GradientTexture2D.FillEnum.Radial,
+                new Color(0.91f, 0.64f, 0.29f, 0.10f),
+                new Color(0.91f, 0.64f, 0.29f, 0f),
+                new Vector2(0.5f, 0.26f), new Vector2(1.18f, 1.10f));
+            MakeGradientLayer(box, "Vignette",
+                GradientTexture2D.FillEnum.Radial,
+                new Color(0f, 0f, 0f, 0f),
+                new Color(0f, 0f, 0f, 0.62f),
+                new Vector2(0.5f, 0.44f), new Vector2(1.18f, 1.18f));
 
-            Label title = PanelFactory.MakeCenteredLabel(box, "Title", "", 54, 0f, 300f, 1200f, 80f);
+            // 细线框：顶部/底部短横线 + 两侧极淡竖线，给大留白一个边界。
+            ColorRect topRule = HudTheme.MakeColorRect("TopRule",
+                new Color(0.91f, 0.64f, 0.29f, 0.24f));
+            HudTheme.PlaceTopCenter(topRule, 54f, 120f, 1f);
+            box.AddChild(topRule);
+            ColorRect bottomRule = HudTheme.MakeColorRect("BottomRule",
+                new Color(0.91f, 0.64f, 0.29f, 0.24f));
+            HudTheme.PlaceTopCenter(bottomRule, 1022f, 120f, 1f);
+            box.AddChild(bottomRule);
+            foreach (float x in new[] { 118f, 1801f })
+            {
+                ColorRect sideRule = HudTheme.MakeColorRect("SideRule",
+                    new Color(0.78f, 0.82f, 0.85f, 0.055f));
+                HudTheme.PlaceTopLeft(sideRule, x, 150f, 1f, 760f);
+                box.AddChild(sideRule);
+            }
 
-            Label basis = PanelFactory.MakeCenteredLabel(box, "Basis", "", 20,
-                0f, 150f, 900f, 190f, HorizontalAlignment.Left);
+            Label header = PanelFactory.MakeCenteredLabel(box, "Header", "学期结束",
+                18, 0f, 440f, 600f, 28f);
+            header.AddThemeColorOverride("font_color", new Color(0.62f, 0.63f, 0.62f, 0.92f));
 
-            Label body = PanelFactory.MakeCenteredLabel(box, "Body", "", 24,
-                0f, -90f, 1100f, 300f, HorizontalAlignment.Left);
-            // 源仓 AddText enableWordWrapping=true：多句正文在 1100×300 内自动换行
+            Label title = PanelFactory.MakeCenteredLabel(box, "Title", "",
+                80, 0f, 350f, 1200f, 150f);
+            title.AddThemeFontOverride("font", HudTheme.CreateDisplayFont());
+            title.AddThemeColorOverride("font_color", new Color(0.96f, 0.92f, 0.84f, 1f));
+            title.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.36f));
+            title.AddThemeConstantOverride("shadow_offset_x", 1);
+            title.AddThemeConstantOverride("shadow_offset_y", 2);
+
+            Label trackTag = PanelFactory.MakeCenteredLabel(box, "TrackTag", "",
+                17, 0f, 256f, 700f, 26f);
+            trackTag.AddThemeColorOverride("font_color", new Color(0.91f, 0.64f, 0.29f, 0.95f));
+
+            ColorRect titleRule = HudTheme.MakeColorRect("TitleRule",
+                new Color(0.91f, 0.64f, 0.29f, 0.55f));
+            HudTheme.PlaceTopCenter(titleRule, 320f, 72f, 2f);
+            box.AddChild(titleRule);
+
+            Label basis = PanelFactory.MakeCenteredLabel(box, "Basis", "",
+                20, 0f, 55f, 900f, 210f, HorizontalAlignment.Left);
+            basis.Visible = false; // 完整判定快照保留，页面视觉由下方四张卡承担
+
+            Label body = PanelFactory.MakeCenteredLabel(box, "Body", "",
+                24, 0f, 55f, 880f, 250f, HorizontalAlignment.Left);
+            body.AddThemeColorOverride("font_color", new Color(0.82f, 0.82f, 0.80f, 0.96f));
+            body.AddThemeConstantOverride("line_spacing", 8);
+            body.VerticalAlignment = VerticalAlignment.Top;
             basis.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
-            Button continueButton = PanelFactory.MakeCenteredButton(box, "ContinueButton",
-                "学期结束，感谢试玩", 0f, -390f, 360f, 56f);
+            ColorRect bodyAccent = HudTheme.MakeColorRect("BodyAccent",
+                new Color(0.91f, 0.64f, 0.29f, 0.34f));
+            HudTheme.PlaceTopLeft(bodyAccent, 498f, 360f, 3f, 220f);
+            box.AddChild(bodyAccent);
+
+            // 四格数值卡：值取 ShowEnding 的真实参数，标签/脚注只解释展示口径。
+            Label pressureValue; Label pressureCaption;
+            Label sanityValue; Label sanityCaption;
+            Label rankValue; Label rankCaption;
+            Label socialValue; Label socialCaption;
+            AddEndingStatCard(box, "Pressure", "压抑峰值", "峰值 · 崩溃线",
+                -351f, out pressureValue, out pressureCaption);
+            AddEndingStatCard(box, "Sanity", "理智谷值", "谷值 · 崩溃线",
+                -117f, out sanityValue, out sanityCaption);
+            AddEndingStatCard(box, "Rank", "期末排名", "班级排名 · 百分位",
+                117f, out rankValue, out rankCaption);
+            AddEndingStatCard(box, "Social", "社交参与", "社交参与 · 次数",
+                351f, out socialValue, out socialCaption);
+
+            Label clueText = PanelFactory.MakeCenteredLabel(box, "ClueText", "",
+                14, 0f, -312f, 880f, 28f);
+            clueText.AddThemeColorOverride("font_color", new Color(0.66f, 0.67f, 0.66f, 0.92f));
+
+            Button continueButton = MakeEndingButton(box, "ContinueButton",
+                "返回主菜单");
+            HudTheme.PlaceCenter(continueButton, 392f, 340f, 64f);
+
+            Label footer = PanelFactory.MakeCenteredLabel(box, "Footer",
+                "DORMITORY NOTES  /  END OF SEMESTER", 12, 0f, -484f, 700f, 20f);
+            footer.AddThemeColorOverride("font_color", new Color(0.50f, 0.52f, 0.52f, 0.55f));
 
             var ending = new EndingPanel { Name = "EndingPanelNode" };
             host.AddChild(ending);
-            ending.Bind(box, title, basis, body, continueButton);
+            ending.Bind(new EndingPanelView
+            {
+                Host = host,
+                PanelRoot = box,
+                Title = title,
+                Basis = basis,
+                Body = body,
+                TrackTag = trackTag,
+                PressureValue = pressureValue,
+                PressureCaption = pressureCaption,
+                SanityValue = sanityValue,
+                SanityCaption = sanityCaption,
+                RankValue = rankValue,
+                RankCaption = rankCaption,
+                SocialValue = socialValue,
+                SocialCaption = socialCaption,
+                ClueText = clueText,
+                ContinueButton = continueButton,
+            });
             return ending;
+        }
+
+        /// <summary>结局面板的数值卡：暗玻璃底 + 上下两层标签，返回值与口径标签。</summary>
+        private static void AddEndingStatCard(Control box, string name, string labelText,
+            string captionPrefix, float xOffset, out Label value, out Label caption)
+        {
+            Panel card = MakeEndingStatCardBackground(name);
+            HudTheme.PlaceCenter(card, 185f, 210f, 160f);
+            card.OffsetLeft += xOffset;
+            card.OffsetRight += xOffset;
+            box.AddChild(card);
+
+            Label label = HudTheme.MakeLabel(name + "Label", 12, HorizontalAlignment.Center);
+            HudTheme.PlaceTopCenter(label, 12f, 190f, 20f);
+            label.Text = labelText;
+            label.AddThemeColorOverride("font_color", new Color(0.70f, 0.71f, 0.70f, 0.92f));
+            card.AddChild(label);
+
+            value = HudTheme.MakeLabel(name + "Value", 36, HorizontalAlignment.Center);
+            value.AddThemeFontOverride("font", HudTheme.CreateDisplayFont());
+            value.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.68f, 1f));
+            value.VerticalAlignment = VerticalAlignment.Center;
+            HudTheme.PlaceTopCenter(value, 34f, 196f, 72f);
+            card.AddChild(value);
+
+            caption = HudTheme.MakeLabel(name + "Caption", 11, HorizontalAlignment.Center);
+            caption.AddThemeColorOverride("font_color", new Color(0.62f, 0.64f, 0.64f, 0.88f));
+            HudTheme.PlaceTopCenter(caption, 112f, 194f, 24f);
+            caption.Text = captionPrefix;
+            card.AddChild(caption);
+        }
+
+        /// <summary>
+        /// 数值卡底板：固定深玻璃色，不挂 p9 可访问性底衬元数据——否则 150% 高对比档
+        /// 会把透明白底抬成一整块浅灰，和结局面板的暗色语境脱节。
+        /// </summary>
+        private static Panel MakeEndingStatCardBackground(string name)
+        {
+            float bgAlpha = HudTheme.HighContrast ? 0.82f : 0.55f;
+            float borderAlpha = HudTheme.HighContrast ? 0.52f : 0.22f;
+            var style = new StyleBoxFlat
+            {
+                BgColor = new Color(HudTheme.PanelBg.R, HudTheme.PanelBg.G, HudTheme.PanelBg.B, bgAlpha),
+                BorderColor = new Color(HudTheme.PanelBorder.R, HudTheme.PanelBorder.G,
+                    HudTheme.PanelBorder.B, borderAlpha),
+                BorderWidthLeft = 1,
+                BorderWidthTop = 1,
+                BorderWidthRight = 1,
+                BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 10,
+                CornerRadiusTopRight = 10,
+                CornerRadiusBottomLeft = 10,
+                CornerRadiusBottomRight = 10,
+            };
+            var panel = new Panel
+            {
+                Name = name,
+                Size = new Vector2(210f, 160f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            panel.AddThemeStyleboxOverride("panel", style);
+            return panel;
+        }
+
+        /// <summary>结局主按钮：暖色描边 + 深色半透明底，hover/pressed/focus 各有独立态。</summary>
+        private static Button MakeEndingButton(Control parent, string name, string label)
+        {
+            var button = new Button
+            {
+                Name = name,
+                Text = label,
+                Flat = false,
+                FocusMode = Control.FocusModeEnum.All,
+            };
+            button.AnchorLeft = 0.5f; button.AnchorTop = 0.5f;
+            button.AnchorRight = 0.5f; button.AnchorBottom = 0.5f;
+            button.AddThemeStyleboxOverride("normal",
+                MakeEndingButtonStyle(new Color(0.91f, 0.64f, 0.29f, 0.10f), 0.42f));
+            button.AddThemeStyleboxOverride("hover",
+                MakeEndingButtonStyle(new Color(0.91f, 0.64f, 0.29f, 0.18f), 0.76f));
+            button.AddThemeStyleboxOverride("pressed",
+                MakeEndingButtonStyle(new Color(0.91f, 0.64f, 0.29f, 0.26f), 0.90f));
+            button.AddThemeStyleboxOverride("focus",
+                MakeEndingButtonStyle(new Color(0.91f, 0.64f, 0.29f, 0.14f), 0.90f, 2));
+            button.AddThemeStyleboxOverride("disabled",
+                MakeEndingButtonStyle(new Color(0.20f, 0.20f, 0.20f, 0.10f), 0.20f));
+            button.AddThemeFontOverride("font", HudTheme.CreateUiFont());
+            button.AddThemeFontSizeOverride("font_size", HudTheme.ScaledFontSize(20));
+            button.SetMeta("p9_base_font", 20);
+            foreach (string slot in new[] { "font_color", "font_hover_color", "font_pressed_color",
+                "font_focus_color", "font_disabled_color" })
+            {
+                button.AddThemeColorOverride(slot, new Color(0.98f, 0.92f, 0.80f, 1f));
+            }
+            parent.AddChild(button);
+            return button;
+        }
+
+        private static StyleBoxFlat MakeEndingButtonStyle(Color bg, float borderAlpha,
+            int borderWidth = 1)
+        {
+            return new StyleBoxFlat
+            {
+                BgColor = bg,
+                BorderColor = new Color(0.91f, 0.64f, 0.29f, borderAlpha),
+                BorderWidthLeft = borderWidth,
+                BorderWidthTop = borderWidth,
+                BorderWidthRight = borderWidth,
+                BorderWidthBottom = borderWidth,
+                CornerRadiusTopLeft = 10,
+                CornerRadiusTopRight = 10,
+                CornerRadiusBottomLeft = 10,
+                CornerRadiusBottomRight = 10,
+            };
+        }
+
+        /// <summary>运行时渐变纹理层（标题暖光/暗角），铺满结局盒；不引入图片资产。</summary>
+        private static TextureRect MakeGradientLayer(Control parent, string name,
+            GradientTexture2D.FillEnum fill, Color inner, Color outer,
+            Vector2 fillFrom, Vector2 fillTo)
+        {
+            var gradient = new Gradient
+            {
+                Colors = new[] { inner, outer },
+                Offsets = new[] { 0f, 1f },
+            };
+            var texture = new GradientTexture2D
+            {
+                Gradient = gradient,
+                Width = 512,
+                Height = 512,
+                Fill = fill,
+                FillFrom = fillFrom,
+                FillTo = fillTo,
+                Repeat = GradientTexture2D.RepeatEnum.None,
+            };
+            var rect = new TextureRect
+            {
+                Name = name,
+                Texture = texture,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            rect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            parent.AddChild(rect);
+            return rect;
         }
 
         /// <summary>背包面板（源仓 CreateInventoryPanel 段逐值直译）：

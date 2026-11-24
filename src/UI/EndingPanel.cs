@@ -5,9 +5,34 @@ using DormitoryNotes.Core.Events;
 namespace DormitoryNotes.UI
 {
     /// <summary>
+    /// 结局面板的可视节点束（M7AM 页面重设计）。建造器负责布局与样式，
+    /// 面板只负责把判定结果写进对应标签；Basis 保留为完整判定快照（自检/读屏兼容），
+    /// 视觉上的四项数值由 PressureValue/SanityValue/RankValue/SocialValue 四张卡承载。
+    /// </summary>
+    public sealed class EndingPanelView
+    {
+        public Control Host = null!;
+        public Control PanelRoot = null!;
+        public Label Title = null!;
+        public Label Basis = null!;
+        public Label Body = null!;
+        public Label TrackTag = null!;
+        public Label PressureValue = null!;
+        public Label PressureCaption = null!;
+        public Label SanityValue = null!;
+        public Label SanityCaption = null!;
+        public Label RankValue = null!;
+        public Label RankCaption = null!;
+        public Label SocialValue = null!;
+        public Label SocialCaption = null!;
+        public Label ClueText = null!;
+        public Button ContinueButton = null!;
+    }
+
+    /// <summary>
     /// 结局面板（SYS-01b / 设计稿 §1~§3，P1e 第 15 批直迁）：
     /// 期末考试出分 → EndingRules.Resolve 判定 → 全屏遮罩展示结局标题、
-    /// 四项数值快照与占位正文 → 「学期结束，感谢试玩」回主菜单。
+    /// 四项数值快照与占位正文 → 「返回主菜单」结束页。
     ///
     /// 触发挂点：AcademicSystem 在期末大考结算时广播的 ExamRankedEvent（Kind=FinalExam）。
     /// 判定线常量与判定表全在 EndingRules，本类只读 Manager 当前值并跟踪会话峰值/谷值，
@@ -20,14 +45,12 @@ namespace DormitoryNotes.UI
     /// 社交账本：P2 场景接线·块 4（第 31 批）起接 SocialEventDirector.TriggeredCount——
     /// 源仓「Instance != null ? TriggeredCount : 0」的 null 回退分支保留为 Director
     /// 缺席兜底（OnExamRanked 内，自检各段不挂 Director 时取 0 同前）。
+    /// M7AM：页面视觉重排，判定/持久化/回主菜单逻辑零变化；ContinueButton 增加
+    /// 真实 Viewport 点击自检与打开时聚焦，键盘/鼠标都能收尾。
     /// </summary>
     public partial class EndingPanel : Control
     {
-        private Control? _panelRoot;
-        private Label? _titleText;
-        private Label? _basisText;
-        private Label? _bodyText;
-        private Button? _continueButton;
+        private EndingPanelView? _view;
 
         private const string PrefsPath = "user://ending_state.cfg";
         private const string PrefsSection = "ending";
@@ -64,25 +87,24 @@ namespace DormitoryNotes.UI
                 Instance = null;
         }
 
-        public void Bind(Control panelRoot, Label title, Label basis, Label body, Button continueButton)
+        public void Bind(EndingPanelView view)
         {
-            _panelRoot = panelRoot;
-            _titleText = title;
-            _basisText = basis;
-            _bodyText = body;
-            _continueButton = continueButton;
+            _view = view;
 
             // 信号订阅在 Bind 尾（_Ready 早于 Bind 的既证时序坑）；源仓 Awake 的
             // 默认隐藏由建造器 Bind 后补
-            if (_continueButton != null)
-                _continueButton.Pressed += ContinueToMainMenu;
+            if (view.ContinueButton != null)
+                view.ContinueButton.Pressed += ContinueToMainMenu;
             EventBus.Subscribe<ExamRankedEvent>(OnExamRanked);
             EventBus.Subscribe<PressureValueChangedEvent>(OnPressureChanged);
             EventBus.Subscribe<SanityChangedEvent>(OnSanityChanged);
 
             EnsureBaseline(); // 源仓 Start 里的基线初始化
-            if (_panelRoot != null)
-                _panelRoot.Visible = false;
+            if (view.PanelRoot != null)
+                view.PanelRoot.Visible = false;
+            // host 是全屏模态层；隐藏时必须连 host 一起收起，否则 MouseFilter=Stop
+            // 会在结局关闭后继续吞掉主菜单/暂停页的鼠标点击。
+            view.Host.Visible = false;
         }
 
         /// <summary>
@@ -156,19 +178,37 @@ namespace DormitoryNotes.UI
         public void ShowEnding(EndingTrack track, float pressurePeak, float sanityMin,
             int rank, int socialCount)
         {
-
             _isOpen = true;
             LastTrack = track;
 
-            if (_titleText != null)
-                _titleText.Text = EndingContent.TitleFor(track);
-            if (_basisText != null)
-                _basisText.Text = EndingContent.BasisText(pressurePeak, sanityMin, rank, socialCount);
-            if (_bodyText != null)
-                _bodyText.Text = EndingContent.BodyFor(track);
+            EndingPanelView? view = _view;
+            if (view != null)
+            {
+                view.Title.Text = EndingContent.TitleFor(track);
+                view.Basis.Text = EndingContent.BasisText(pressurePeak, sanityMin, rank, socialCount);
+                view.Body.Text = EndingContent.BodyFor(track);
+                view.TrackTag.Text = EndingContent.TagFor(track);
 
-            if (_panelRoot != null)
-                _panelRoot.Visible = true;
+                int total = GameConstants.ClassSize + 1;
+                int safeRank = Mathf.Clamp(rank, 1, total);
+                float percent = EndingRules.ExamRankPercent(safeRank);
+                view.PressureValue.Text = $"{pressurePeak:0.#}";
+                view.PressureCaption.Text = $"峰值 · 崩溃线 {EndingRules.CollapsePressureLine:0}";
+                view.SanityValue.Text = $"{sanityMin:0.#}";
+                view.SanityCaption.Text = $"谷值 · 崩溃线 {EndingRules.CollapseSanityLine:0}";
+                view.RankValue.Text = $"{safeRank} / {total}";
+                view.RankCaption.Text = $"排名 · 百分位 {percent:0.#}%";
+                view.SocialValue.Text = $"{socialCount}";
+                view.SocialCaption.Text = "社交参与 · 次数";
+                view.ClueText.Text = Core.ClueSystem.Instance != null
+                    ? Core.ClueSystem.Instance.BasisText()
+                    : "线索证据：暂无记录";
+
+                view.Host.Visible = true;
+                view.PanelRoot.Visible = true;
+                if (DisplayServer.GetName() != "headless" && view.ContinueButton.IsInsideTree())
+                    view.ContinueButton.GrabFocus();
+            }
 
             Persist(track, pressurePeak, sanityMin, rank, socialCount);
 
@@ -176,6 +216,21 @@ namespace DormitoryNotes.UI
 
             if (DisplayServer.GetName() != "headless")
                 Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+
+        /// <summary>
+        /// 键盘兜底：按钮已获焦时 Enter 由 Button 自身处理；焦点丢失时仍允许
+        /// ui_accept 收尾。鼠标真实点击走 Button.Pressed，不在本处模拟。
+        /// </summary>
+        public override void _UnhandledInput(InputEvent @event)
+        {
+            if (!_isOpen)
+                return;
+            if (@event.IsActionPressed("ui_accept"))
+            {
+                ContinueToMainMenu();
+                GetViewport().SetInputAsHandled();
+            }
         }
 
         private static void Persist(EndingTrack track, float pressurePeak, float sanityMin,
@@ -226,12 +281,17 @@ namespace DormitoryNotes.UI
                 PrefsGetInt(EndingFlowRules.SocialCountKey, 0));
         }
 
-        /// <summary>「学期结束，感谢试玩」：收起面板回主菜单，结局标记保留供「继续」重演。</summary>
+        /// <summary>「返回主菜单」：收起面板回主菜单，结局标记保留供「继续」重演。</summary>
         public void ContinueToMainMenu()
         {
             _isOpen = false;
-            if (_panelRoot != null)
-                _panelRoot.Visible = false;
+            if (_view != null)
+            {
+                _view.PanelRoot.Visible = false;
+                _view.Host.Visible = false;
+                if (_view.ContinueButton.IsInsideTree())
+                    _view.ContinueButton.ReleaseFocus();
+            }
 
             GameManager.Instance?.ReturnToMainMenu();
         }

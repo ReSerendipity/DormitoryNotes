@@ -49,6 +49,13 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     private float _standShapeY;
     private float _standCameraY;
     private float _currentCameraY;
+    // M7AM：第三人称机位的固定俯仰偏移；移动端/第一人称归零。
+    private float _cameraPitchOffset;
+
+    public void SetCameraPitchOffset(float offset)
+    {
+        _cameraPitchOffset = offset;
+    }
 
     public override void _Ready()
     {
@@ -137,7 +144,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         PlayerMover.Teleport(this, position, rotationY);
         _yaw = Mathf.DegToRad(rotationY);
         _pitch = 0f;
-        _camera.Rotation = Vector3.Zero;
+        _camera.Rotation = new Vector3(_cameraPitchOffset, 0f, 0f);
         Velocity = Vector3.Zero;
     }
 
@@ -148,7 +155,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             _yaw -= mm.Relative.X * MouseSensitivity;
             _pitch = Mathf.Clamp(_pitch - mm.Relative.Y * MouseSensitivity, -1.4f, 1.4f);
             Rotation = new Vector3(0, _yaw, 0);
-            _camera.Rotation = new Vector3(_pitch, 0, 0);
+            _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
         }
         else if (e is InputEventKey key && key.Pressed && !key.Echo
                  && (key.Keycode == Key.C || key.PhysicalKeycode == Key.C))
@@ -166,7 +173,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         _yaw -= relative.X * MouseSensitivity;
         _pitch = Mathf.Clamp(_pitch - relative.Y * MouseSensitivity, -1.4f, 1.4f);
         Rotation = new Vector3(0, _yaw, 0);
-        _camera.Rotation = new Vector3(_pitch, 0, 0);
+        _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
     }
 
     public void ToggleCrouchMobile()

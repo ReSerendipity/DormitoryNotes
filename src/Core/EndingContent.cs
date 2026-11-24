@@ -34,6 +34,23 @@ namespace DormitoryNotes.Core
             }
         }
 
+        /// <summary>
+        /// 结局面板的轻量编号签（M7AM 页面重设计）：只把枚举轨号与既有轨名做成
+        /// “结局 04 · 麻木收束”的眉签，不改任何剧情文案、不新增剧情信息。
+        /// </summary>
+        public static string TagFor(EndingTrack track)
+        {
+            switch (track)
+            {
+                case EndingTrack.E1_Collapse: return "结局 01 · 长夜";
+                case EndingTrack.E2_Companied: return "结局 02 · 有人陪着";
+                case EndingTrack.E3_Ordinary: return "结局 03 · 普通学期";
+                case EndingTrack.E4_Numb: return "结局 04 · 麻木收束";
+                case EndingTrack.E5_Echo: return "结局 05 · 臆想回响";
+                default: return "结局";
+            }
+        }
+
         public static string BodyFor(EndingTrack track)
         {
             switch (track)

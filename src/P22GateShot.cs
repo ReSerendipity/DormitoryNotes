@@ -116,7 +116,7 @@ namespace DormitoryNotes.Spike
             {
                 avatar.EnableThirdPerson(true);
                 avatar.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 9f), 0f, 0.15f, "over-shoulder");
+                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 9f), 0f, 0.20f, "over-shoulder");
                 avatar.ClearEvidenceWalkPose();
                 avatar.EnableThirdPerson(false);
             }
