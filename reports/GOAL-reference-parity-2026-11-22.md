@@ -630,3 +630,43 @@ M7AG 的“后脑横向锯齿接缝”在 i46–i54 期间逐项排除：发卡 
 - 右侧鬓角/耳位皮肤缺口仍在，全帧不明显，2× 裁图可见。
 - 发尾直切+小锯齿；参考是柔和圆弧收尾。
 - 旧未决项仍在：主楼高度/进深、HUD 深色建筑前对比度、右翼碰撞、红旗去留、Release keystore、移动端天空块状云、人物 walk cycle/衣褶/蹲姿、肩头袖山颜色。
+
+## M7AI（2026-11-24）：Android 天空大块三角面定位与移动端收口
+
+### 现象与排除
+
+M7AH 真机黄昏的“大块面片云/条带”不是普通云层风格，而是整个天空被切成大块三角色阶。逐项试错：
+
+1. 在 `Sky.gdshader` 顶部加 `precision highp float;`：Godot 天空着色器不接受该声明，直接编译失败、天空全黑，已回退。
+2. 只降高频云细节 `detail_strength=.16`：三角面仍在，说明不是高频噪声精度。
+3. `RadianceSize=512` + `ProcessMode=Realtime`：三角面仍在，不是低分辨率 radiance 立方体。
+4. 移动端关闭体积雾、`FogSkyAffect=0`：三角面仍在，不是 froxel 雾切片。
+5. `renderer/rendering_method.mobile="forward_plus"`：真机掉到 31fps 并自动降中档，三角面仍在，不是 Mobile 渲染器专属。
+6. 关闭全部云层（`cloud_amount=0`）：大块硬三角消失，剩下干净的暗天渐变，确认根因是天空噪声在移动端被按低精度/低多边形方式采样，而非雾或云贴图。
+
+### 收口方案
+
+- `Sky.gdshader` 新增 `cloud_amount` 系数，只作用于 `cov`、`rim`、`highMass`、`upperMass`；桌面默认 `1.0`，画面与 M7AH 逐像素不变。
+- `VisualEnvironment.CreateSky()` 在 `OS.HasFeature("mobile")` 时把 `cloud_amount` 写为 `0.0`：移动端退到纯净渐变天，保留天顶/地平线冷暖、夕照破口、太阳/月亮/星点，不再出现三角面。
+- `VisualQualitySettings` 移动端强制关闭体积雾，`FogSkyAffect=0`；真机回到 **60.0fps / High**，不再触发 31fps 降档。
+- 未改桌面云层、雾、色调与人物；桌面 `p22-m7ai-final-over-shoulder-dusk.png` 与 M7AH 终版一致。
+
+### 证据
+
+- 改前：`m7ai-android-game1.png`（大块三角面）。
+- 改后：`m7ai-android-final.png`（纯净渐变天，60fps）。
+- 对照拼版：`M7AI-android-sky-before-after.png`。
+- 真机：realme RMX5010，Android 16 / arm64-v8a / 2780×1264，`adb install -r` 成功；新开局 → 第一人称晨间，HUD/建筑/路面正常。
+
+### 门禁
+
+- `m7ai-final-test.log`：**573/573 (net9.0)**。
+- `m7ai-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`。
+- Android debug APK **182,416,764 bytes**，与 M7AH 同尺寸；`adb logcat` 记录 `[P9] quality=High average=60.0fps`。
+- `project.godot` 已还原，不纳入提交。
+
+### 仍差
+
+- 移动端为了消除三角面，暂时牺牲了全部云层；与桌面/参考的压城暗云不再同构，后续若要恢复，需要改用逐片元全屏天空或移动端专用低多边形云方案。
+- 纯净渐变天顶部仍有一条较暗的横向天带，来自天空本身的分段插值；当前读感接近暗云压顶，可接受，但不是真正的云。
+- 桌面五维仍为 **4.1 / 4.2 / 4.1 / 4.1 / 4.2，均值 4.14**；本轮不改桌面画面，分数不动。

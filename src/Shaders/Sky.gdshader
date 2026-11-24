@@ -20,6 +20,9 @@ uniform float moon_energy = 0.0;
 uniform float night_factor = 0.0;
 uniform float cloud_cover = 0.25;
 uniform float storm_mix = 0.0;
+// 移动端天空片元方向在部分 GPU 上按低精度插值，噪声云会被撕成大块三角面；
+// 该系数让移动端退到纯净渐变天（保留太阳/月亮/星点与夕照破口）。
+uniform float cloud_amount = 1.0;
 
 float sl_hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -112,7 +115,7 @@ void sky() {
     float detail2 = sl_fbm(cuv * 12.0 + wind * 1.4 + vec2(11.3, 5.7));
     float shape = base * 0.62 + detail * 0.30 + detail2 * 0.08;
     float cov = smoothstep(0.16, 0.36, shape) * cloud_cover
-        * smoothstep(0.010, 0.14, h);
+        * smoothstep(0.010, 0.14, h) * cloud_amount;
     // 太阳位置 + 构图破口都要留出云洞：参考图的亮橙天光正是从钟楼后的云缝里透出来的。
     float sun_hole = smoothstep(0.72, 0.96, mu) * smoothstep(0.0, 0.25, h);
     cov *= mix(1.0, 0.15, sun_hole) * mix(1.0, 0.04, glow_hole);
@@ -141,7 +144,8 @@ void sky() {
     cloud_col *= 1.0 + relief * 0.55;
 
     // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。破口边缘用暖橙而不是银白。
-    float rim = max(0.0, smoothstep(0.20, 0.30, shape) - smoothstep(0.34, 0.46, shape));
+    float rim = max(0.0, smoothstep(0.20, 0.30, shape) - smoothstep(0.34, 0.46, shape))
+        * cloud_amount;
     float light_prox = sun_prox + glow_near * 0.90;
     cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 2.55;
     cloud_col += vec3(0.52, 0.49, 0.44) * rim * 0.95;
@@ -152,11 +156,11 @@ void sky() {
     // 高天补一层大团暗云：低空云带已够密，但越肩机位抬头时仍会露出大片干净蓝灰；
     // 参考图的高天是压城云盖，这里用低频 base 作为云块，不做全覆盖。
     float highMass = smoothstep(0.12, 0.55, h)
-        * smoothstep(0.30, 0.52, base) * cloud_cover;
+        * smoothstep(0.30, 0.52, base) * cloud_cover * cloud_amount;
     col = mix(col, cloud_col * 0.62, highMass * (0.34 + 0.14 * relief));
     // 高天兜底压暗：越肩抬头时高频云块常常刚好落在低值区，会露出一整片蓝灰。
     // 用仰角权重叠一层低频暗云，保证上半屏始终是压城天色。
-    float upperMass = smoothstep(0.08, 0.55, h) * cloud_cover
+    float upperMass = smoothstep(0.08, 0.55, h) * cloud_cover * cloud_amount
         * (0.10 + 0.45 * base);
     col = mix(col, cloud_col * 0.50, clamp(upperMass, 0.0, 0.34));
     col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 0.45;
