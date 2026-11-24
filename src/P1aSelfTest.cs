@@ -1273,6 +1273,18 @@ public partial class P1aSelfTest : Node
     }
 
     /// <summary>
+    /// 解析场景件并登记一条「在树」断言：缺失时只记一条失败，不抛 NRE 中断整条断言链。
+    /// M7AN：P1f 的 `GetNode` 曾因路径过期抛 NRE，把 `_Ready` 第 69–98 行 30 个测试块
+    /// 全部吞掉且无任何日志——此处起改为「解析失败＝一条断言红」，后续块照常跑。
+    /// </summary>
+    private T? RequireNode<T>(NodePath path, string label) where T : Node
+    {
+        T? node = GetNodeOrNull<T>(path);
+        Check(node != null, $"{label} 在树（{path}）");
+        return node;
+    }
+
+    /// <summary>
     /// 任务面板标题的语义文本。7fe65c0（HUD 任务卡）给标题加了装饰前缀「◆ 」，
     /// 断言只钉语义标题，不钉装饰符——否则 UI 换个符号就把门禁打红。
     /// </summary>
@@ -3198,8 +3210,10 @@ public partial class P1aSelfTest : Node
         OmniLight3D lamp3 = GetNode<OmniLight3D>("../Campus/Lamp_03_Head/Light");
         // M7X（b39ffd2）把教学楼视觉簇收进 Campus/TeachingScaleRoot（scale 1.25 + X 偏移）：
         // 走廊灯与教学楼窗光片不再直接挂 Campus，路径按新父级解析。
-        OmniLight3D corridor = GetNode<OmniLight3D>("../Campus/TeachingScaleRoot/教学楼_走廊灯_00/Light");
-        var wGlowTeach = GetNode<MeshInstance3D>("../Campus/TeachingScaleRoot/WGlowT_0");
+        OmniLight3D? corridor = RequireNode<OmniLight3D>(
+            "../Campus/TeachingScaleRoot/教学楼_走廊灯_00/Light", "P1f 教学楼走廊灯");
+        MeshInstance3D? wGlowTeach = RequireNode<MeshInstance3D>(
+            "../Campus/TeachingScaleRoot/WGlowT_0", "P1f 教学楼窗光片");
         var wGlowDorm = GetNode<MeshInstance3D>("../Campus/WGlowD_0");
         Node3D spikePlayer = GetNode<Node3D>("../Player");
         // 前段测试的 SpawnAnchors.Clear() 把 spike 玩家的注册一并清了（静态表跨段误伤）——
@@ -3271,7 +3285,8 @@ public partial class P1aSelfTest : Node
         Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.42f, 0.02f)
               && Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightEnergy, 1f, 0.02f),
             "P1f 白昼环境光：昼夜基线色 0.42/0.50/0.62 + 常规能量 1（P10 组 1 后重钉）");
-        Check(lamp0.LightEnergy == 0f && lamp3.LightEnergy == 0f && corridor.LightEnergy == 0f,
+        Check(lamp0.LightEnergy == 0f && lamp3.LightEnergy == 0f
+              && corridor != null && corridor.LightEnergy == 0f,
             "P1f 白昼灯：路灯×2/走廊灯全灭（昼夜开关）");
         // P9-A1（2026-11-18，P9-10 授权销账）：灯头底材由 PaintedMetal003 贴图
         // （蓝白大理石）改为中性白瓷 0.93/0.92/0.88；贴图转由灯帽承载，
@@ -3289,7 +3304,7 @@ public partial class P1aSelfTest : Node
             "P1f 白昼校门门柱灯常亮（不随路灯昼夜开关；防灯头材质收集再被门柱灯劫持）");
         Check(!fogParticles.Visible,
             "P1f 白昼贴地雾贴片隐藏（终版复验 #2：白色圆斑与灯头同一昼夜开关，非只关 Emission）");
-        Check(!wGlowTeach.Visible && !wGlowDorm.Visible,
+        Check(wGlowTeach != null && !wGlowTeach.Visible && !wGlowDorm.Visible,
             "P1f 白昼窗光灭（E1 黄昏起亮口径）");
 
         // —— 深夜 23:00：太阳熄/夜空/路灯亮/走廊灯亮/宿舍窗亮教学楼窗灭 ——
@@ -3308,7 +3323,7 @@ public partial class P1aSelfTest : Node
               && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.013f, 0.0005f)
               && worldEnv.Environment.FogEnabled,
             "P1f 深夜雾：基线/TotalFog 直写 0.013+指数雾开启（写回通路白昼段已证）");
-        Check(Mathf.IsEqualApprox(corridor.LightEnergy, 0.85f, 0.01f),
+        Check(corridor != null && Mathf.IsEqualApprox(corridor.LightEnergy, 0.85f, 0.01f),
             "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
         Check(lampGlowMat.EmissionEnabled,
             "P1f 深夜路灯：灯头 Emission 开启（与白昼关闭成对）");
@@ -3319,7 +3334,7 @@ public partial class P1aSelfTest : Node
             "P5 坏灯：深夜仍不发光（LightOff 精确名不被收集，源仓 broken 态同口径）");
         Check(fogParticles.Visible,
             "P1f 深夜贴地雾贴片恢复可见（与白昼隐藏成对）");
-        Check(!wGlowTeach.Visible && wGlowDorm.Visible,
+        Check(wGlowTeach != null && !wGlowTeach.Visible && wGlowDorm.Visible,
             "P1f 深夜窗光分档：教学楼 22:30 灭 / 宿舍 23:30 前亮（E1 灵魂断言）");
         // 路灯距离分层（M5·B3 A案-1）：传送后推进 1 分钟强制 tier 立即刷
         // （Refresh→ApplyStreetlightTiers 同步用新玩家位置，零节流等待）
