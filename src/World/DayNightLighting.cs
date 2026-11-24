@@ -563,6 +563,9 @@ namespace DormitoryNotes.World
             float cloudCover = 0.34f + 0.10f * sunStrength + 0.82f * warm;
             skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.18f, 0.94f));
             skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.70f, 0f, 0.70f));
+            // 流星烟带只在黄昏出现；移动端的 meteor_amount 已在
+            // VisualEnvironment 里写 0，不会被这里重新打开。
+            skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(duskWarm, 0f, 1f));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
