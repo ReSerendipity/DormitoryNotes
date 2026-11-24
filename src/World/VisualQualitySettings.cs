@@ -22,9 +22,13 @@ namespace DormitoryNotes.World
         // P9 性能批（2026-11-19）：SSIL 在 1920×1080 核显上实测约 -5.4 fps
         // （40.4→46.0），高档改为 SSAO-only；参数保留，后续换硬件可单独复查。
         public static bool SsilEnabled => false;
-        public static bool VolumetricFogEnabled => Current == VisualQuality.High;
+        // Android 真机（realme RMX5010 / Mali）实测：体积雾在移动端会把天空
+        // 撕成大块三角 froxel，且帧率成本高；移动端统一关闭，雾仍由指数雾承担。
+        public static bool VolumetricFogEnabled =>
+            Current == VisualQuality.High && !OS.HasFeature("mobile");
 
-        public static float FogSkyAffect => Current == VisualQuality.Low ? 0f : 0.05f;
+        public static float FogSkyAffect =>
+            Current == VisualQuality.Low || OS.HasFeature("mobile") ? 0f : 0.05f;
         public static float FogHeight => Current == VisualQuality.Low ? 0f : 2.0f;
         public static float FogHeightDensity => Current == VisualQuality.Low ? 0f : 0.030f;
         public static float FogAerialPerspective => Current == VisualQuality.Low ? 0f : 0.30f;

@@ -20,9 +20,17 @@ namespace DormitoryNotes.World
                 return null;
             }
 
+            var skyMaterial = new ShaderMaterial { Shader = shader };
+            if (OS.HasFeature("mobile"))
+            {
+                // 真机（realme RMX5010）上天空噪声被 GPU 精度撕成大块三角面；
+                // 移动端退到纯净渐变天，保留夕照破口与星月，桌面端仍用全云层。
+                skyMaterial.SetShaderParameter("cloud_amount", 0.0f);
+            }
+
             return new Sky
             {
-                SkyMaterial = new ShaderMaterial { Shader = shader },
+                SkyMaterial = skyMaterial,
                 // 天空参数按分钟更新，Incremental 分帧烘焙 radiance，避免每帧重算。
                 ProcessMode = Sky.ProcessModeEnum.Incremental,
                 RadianceSize = Sky.RadianceSizeEnum.Size256,
