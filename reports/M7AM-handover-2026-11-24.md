@@ -1,5 +1,9 @@
 # M7AM 交接文档：结局面板 UI 重设计 + 第三人称相机收口
 
+> 后续：本文 §3 / §6 的 P1a 结论已过期。P1a 已在 M7AN 修绿（`P1A_PASS checks=1077`），
+> 6 条失败判定为基线既有（引入提交均早于 `25adc79`），详见
+> `reports/M7AN-p1a-baseline-repair-2026-11-24.md`。
+
 - 日期：2026-11-24
 - 仓库：`C:\Users\user\repo\DormitoryNotes`
 - 分支：`main`
