@@ -3,7 +3,8 @@
 - 仓库：`C:\Users\user\repo\DormitoryNotes`
 - 分支：`main`，本轮基准：`e909b80`（M7AM 文档提交）
 - 对照基准：`25adc79`（M7AL，M7AM 的父提交）
-- 结论：**P1a 全量已绿（`P1A_PASS checks=1078`）**。M7AM 那 6 条失败全部是**基线既有**（引入提交都在 25adc79 之前），M7AM 没有引入其中任何一条；修法是「1 个真实功能 bug + 5 处过期断言/路径」，不是放宽门禁。
+- 收尾时间：2026-11-25 凌晨（跨日；文件名沿用开工日 11-24）
+- 结论：**P1a 全量已绿（`P1A_PASS checks=1080`）**。M7AM 那 6 条失败全部是**基线既有**（引入提交都在 25adc79 之前），M7AM 没有引入其中任何一条；修法是「1 个真实功能 bug + 5 处过期断言/路径 + 1 处门禁加固」，不是放宽门禁。
 
 ---
 
@@ -64,6 +65,10 @@ M7AM 交接文档说「结局按钮的 P1a 断言尚未执行到」。实测不�
 
 这条写进交接，是因为它比「某条断言没跑到」更危险：**门禁红在一个会中断链条的位置，等于后面一大段门禁静默失效**。
 
+### 2.4 加固：单点缺失不再中断整条链
+
+`RequireNode<T>(path, label)`：`GetNodeOrNull` + 一条「在树」断言，缺了只记一条红，不抛 NRE。P1f 的走廊灯/教学楼窗光改走它，四处依赖断言加 `!= null` 守卫。之后再出现路径漂移，症状是**一条可读的失败**（带节点路径），不是静默中断 + 后面 30 块集体消失。
+
 ---
 
 ## 3. 门禁结果（本轮实测）
@@ -73,11 +78,12 @@ M7AM 交接文档说「结局按钮的 P1a 断言尚未执行到」。实测不�
 | 构建 | `dotnet build DormitoryNotesGodot.csproj -v q` | **0 errors / 36 既有 warning** | `reports/m7an-build.log` |
 | 单元测试 | `dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q` | **573 / 573** | `reports/m7an-unit-test.log` |
 | 场景审计 | `godot --headless --path . -- --audit` | `checks=210 na=1 failures=0 groups=48/48` | `reports/m7an-audit.log` |
-| P1a 全量 | `godot --headless --path .` | **`P1A_PASS checks=1078`** | `reports/m7an-selftest-run4.log` |
+| P1a 全量 | `godot --headless --path .` | **`P1A_PASS checks=1080`** | `reports/m7an-selftest-run6.log` |
 | P1e 截图/点击 | `godot --windowed --resolution 1600x900 --position 0,0 --path . -- --p1e-shot` | `P1E_ENDING_CLICK_OK state=MainMenu`、`P1E_MAINMENU_CLICK_OK` | `reports/m7an-p1e-shot.log` |
 | P22 九图 | `godot --windowed --resolution 1600x900 --path . -- --p22-shot --p22-tag=m7an-final` | 九图全出 | `reports/m7an-p22-final.log` |
 | P1a 基线对照 | 同上，路径换成 25adc79 worktree | 6 条失败逐字复现 | `reports/m7an-baseline-25adc79-selftest.log` |
 | 干净快照复验 | 在 `ff62f8c` 的 detached worktree 上跑 P1a | **`P1A_PASS checks=1078`**（不含并行会话的 WIP） | `reports/m7an-clean-snapshot-selftest.log` |
+| 加固后干净复验 | `e378f72` worktree + 本轮 P1f 加固，冷缓存导入后跑 | **`P1A_PASS checks=1080`** | `reports/m7an-clean-snapshot-2-selftest.log` |
 
 ### 3.1 复验陷阱：空 `.godot` 缓存会让 P2 NPC 模型断言假红
 
@@ -90,9 +96,15 @@ M7AM 交接文档说「结局按钮的 P1a 断言尚未执行到」。实测不�
 
 这不是代码问题，是**复验手册缺了一步**：新克隆/新 worktree 直接跑 P1a 会看到与代码无关的 P2 假红。
 
+### 3.2 并发导入导致的偶发假红（已复跑排除）
+
+加固后第一次运行（`m7an-selftest-run5.log`）出现 3 条 P1d 夜巡断言失败；同一二进制立刻复跑（`run6`）全绿。原因：那次运行期间另一个会话正在导入 `avatar_ai.glb`（`.godot/imported` 被同时改写），资源装载抖动影响了 1.2s 级别的时序断言。随后在完全独立的干净 worktree 上复验也是 `P1A_PASS checks=1080`，可排除代码因素。
+
+> 教训：**同一工作区不要和导入/编辑器进程并行跑门禁**。要么串行，要么用独立 worktree。
+
 仍**没做**（不要误读成全绿）：
 
-- 真实 OS 鼠标点结局按钮（远程 CU 注入问题的真机复测）。
+- 真实 OS 鼠标点结局按钮（远程 CU 注入问题的真机复测）。**本轮主动推迟**：共享工作区已切到对方的 AI 主角，且 `user://`（`AppData\Roaming\Godot\app_userdata\DormitoryNotes`）与对方共用，贸然开窗口可能覆盖对方试玩档，测到的也不是本轮构建。等对方收口后再做，或另开独立 user:// 目录。
 - Android 导出/真机。
 - 自然时间 8 天通关。
 - 主菜单/暂停/设置统一（需用户确认范围）、展示字体拍板。
@@ -103,16 +115,17 @@ M7AM 交接文档说「结局按钮的 P1a 断言尚未执行到」。实测不�
 
 - **没有改相机、没有改结局面板、没有改台词**：M7AM 的代码与证据仍是当前口径。
 - 工作区里有**另一个会话未提交的 M7AS 改动**：`src/PlayerAvatar.cs`（`TryLoadAiModel()` 优先加载 `assets/art/avatar_ai.glb`）+ 未跟踪的 `assets/art/avatar_ai.glb`（1.77 MB）。本轮**没有提交、没有回退、没有改动**它们。
-  - 现状是「惰性」的：`avatar_ai.glb` 没有 `.import` 旁车文件，`.godot/imported` 里也没有它的产物，`ResourceLoader.Exists()` 为 false，运行时仍走 `TryLoadMvpModel()`。本轮截图与 M7AM 的差异均值 ≈ 2（天空/人群噪声量级），不是换主角。
-  - 但代码已编译进二进制：谁执行一次编辑器导入（或 `--editor --quit`），主角就会切到 AI 模型。这是另一条线的工作，别和本轮混在一起提交。
+  - 本轮截图与门禁（run1–run4）拍摄时它还**惰性**：`avatar_ai.glb` 没有 `.import` 旁车文件，运行时仍走 `TryLoadMvpModel()`；本轮九图与 M7AM 的差异均值 ≈ 2（天空/人群噪声量级）。
+  - **2026-11-25 00:31 对方完成导入**：`assets/art/avatar_ai.glb.import` 已生成，`.godot/imported` 有 6 个产物。也就是说**共享工作区现在跑到主角是 AI 模型**，`src/PlayerAvatar.cs` 仍处于未提交状态。此后共享工作区的任何截图/门禁都不再等同 M7AN 口径；本轮结论只以 `e378f72` 干净快照的复验为准。
+  - 这是另一条线的工作，别和本轮混在一起提交。
 - 这个仓库正在被多个会话推进，**同一工作区并发写**：本轮启动时 `PlayerAvatar.cs` 的 mtime 仍在我之后被改过。后续如果要串行推进，建议先把 M7AS 收进独立分支或提交，再开 M7AO。
 
 ---
 
 ## 5. 下一步（按优先级）
 
-1. **真实 OS 鼠标复测**：启动桌面窗口 → 到结局 → 用真鼠标点「返回主菜单」。P1e 只证明 Viewport 输入链路。
-2. **P1a 的守护方式要改**：`TestP1fLighting` 里的 `GetNode<T>()` 失败会抛 NRE 并中断整条链。建议后续把 P1f 的节点解析改成 `GetNodeOrNull` + `Check`，让单条失败不再吞掉后面 30 个块。
+1. **真实 OS 鼠标复测**：启动桌面窗口 → 到结局 → 用真鼠标点「返回主菜单」。P1e 只证明 Viewport 输入链路。本轮推迟原因见 §4（共享工作区已换主角 + `user://` 共用）。
+2. **P1a 守护方式已改（本轮完成）**：P1f 节点解析改 `RequireNode`（`GetNodeOrNull` + 一条断言），单点缺失不再吞掉后面 30 块。剩余风险：其他测试块仍可能抛异常中断链，后续可把 `_Ready` 的 await 逐个包进 try/catch 计数。
 3. **UI 家族范围**：MainMenu/Pause/Settings 是否按结束页语言统一——需用户拍板，别自作主张扩范围。
 4. **字体拍板**：Windows 回退 SimSun 的观感是否保留。
 5. **Android**：重出 APK + 真机验证移动端相机与结局页触控。
@@ -127,7 +140,11 @@ M7AM 交接文档说「结局按钮的 P1a 断言尚未执行到」。实测不�
 | `reports/m7an-selftest-run1.log` | 修前在 e909b80 的复现（同 6 条） |
 | `reports/m7an-selftest-run2.log` | 修到一半：剩 2 条（灯头材质 + P2w 标题） |
 | `reports/m7an-selftest-run3.log` | 中途通过版（`checks=1077`，加门柱灯断言前） |
-| `reports/m7an-selftest-run4.log` | 终版 `P1A_PASS checks=1078` |
+| `reports/m7an-selftest-run4.log` | 加门柱灯断言后 `checks=1078` |
+| `reports/m7an-selftest-run5.log` | 加固首跑：3 条 P1d 偶发假红（并发导入，见 §3.2） |
+| `reports/m7an-selftest-run6.log` | 终版 `P1A_PASS checks=1080` |
+| `reports/m7an-clean-snapshot-selftest.log` | `ff62f8c` 干净快照 `checks=1078` |
+| `reports/m7an-clean-snapshot-2-selftest.log` | `e378f72`+加固 干净快照 `checks=1080` |
 | `reports/m7an-build.log` | 0 errors / 36 warnings |
 | `reports/m7an-unit-test.log` | 573/573 |
 | `reports/m7an-audit.log` | 210 checks / na=1 / failures=0 |
