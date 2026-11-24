@@ -241,12 +241,20 @@ namespace DormitoryNotes.UI
             questTitle.Position = new Vector2(2f, 4f);
             questTitle.Size = new Vector2(366f, 28f);
             questTitle.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.34f, 1f));
+            // 任务卡没有常驻底板（参考图是直接压在天上），深色建筑前靠细描边
+            // 保住文字边缘；只加 4px 半透明黑边，不改字号/位置。
+            questTitle.AddThemeConstantOverride("outline_size", 4);
+            questTitle.AddThemeColorOverride("font_outline_color",
+                new Color(0f, 0f, 0f, 0.55f));
             questRoot.AddChild(questTitle);
 
             Label questDesc = HudTheme.MakeLabel("QuestDesc", 14, HorizontalAlignment.Left);
             questDesc.Position = new Vector2(4f, 35f);
             questDesc.Size = new Vector2(360f, 38f);
             questDesc.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.88f, 1f));
+            questDesc.AddThemeConstantOverride("outline_size", 3);
+            questDesc.AddThemeColorOverride("font_outline_color",
+                new Color(0f, 0f, 0f, 0.50f));
             questRoot.AddChild(questDesc);
 
             questRoot.Bind(questTitle, questDesc);
@@ -333,6 +341,9 @@ namespace DormitoryNotes.UI
             Label distText = HudTheme.MakeLabel("DistanceText", 14, HorizontalAlignment.Left);
             distText.Position = Vector2.Zero;
             distText.Size = new Vector2(300f, 24f);
+            distText.AddThemeConstantOverride("outline_size", 3);
+            distText.AddThemeColorOverride("font_outline_color",
+                new Color(0f, 0f, 0f, 0.50f));
             // 占位文案（源仓同款：出生点在门外约 81m，走近后由事件接管）
             distText.Text = "教学楼入口 81m";
             distRoot.AddChild(distText);

@@ -698,3 +698,65 @@ M7AH 真机黄昏的“大块面片云/条带”不是普通云层风格，而�
 - `dotnet test`：573/573 通过。
 - `godot --headless -- --audit`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`。
 - APK 182,416,764 bytes；`project.godot` 已还原，不纳入提交。
+
+## M7AK（2026-11-24）：黄昏流星烟带回归 + 任务文字描边
+
+### 背景
+
+参考图最显眼的天空锚点，是从左上斜贯到钟楼后方的一条粗烟带：暗烟、暖橙弹头，烟团有体积。旧 M4b/M6W 的 great-circle 直带被读成“横贯天空的粉色光带”，M7W 已删除。本轮不复活旧方案，改为在方向球的方位角/仰角坐标里画弯曲烟带；只允许黄昏出现，移动端保持纯净渐变天。
+
+### 实现
+
+- `Sky.gdshader` 新增 `meteor_amount` / `meteor_strength` 两个 uniform，以及 `sl_meteor_trail()`：
+  - 6 个折线控制点，从屏外左上 `(-0.78, 0.68)` 收到钟楼后 `(0.16, 0.25)`；每段做点到线段最近距离采样，避免出现折角。
+  - 尾部宽 `0.082`、头部窄 `0.012`，按 `pow(bt, 0.72)` 收窄；低频胀缩 `bulge`、正弦+噪声横向摆动、`puff` 低频团块，让烟带不是等宽直筒。
+  - 暗烟芯 + 灰褐外晕 + 贴边断续余烬；两条细伴烟不勾亮边，避免再次读成平行橙线。
+  - 弹头两层：`0.016` 暖橙盘 + `0.0045` 亮芯，位置固定在折线末点。
+- `VisualEnvironment.CreateSky()`：移动端写 `meteor_amount=0.0f`，与 `cloud_amount=0` 一起保持纯净渐变天。
+- `DayNightLighting.ApplySkybox()`：`meteor_strength = clamp(duskWarm, 0, 1)`，正午/夜间为 0，只在黄昏出现。
+- `HudCanvasBuilder`：`QuestTitle` / `QuestDesc` / `DistanceText` 增加半透明黑描边（4/3px，α .55/.50），任务卡仍不铺底板，贴近参考的“文字直接压天空”。
+
+### 迭代
+
+- probe1：烟带太淡，弹头藏在主楼后。
+- probe2：弹头太大太圆，像第二个太阳。
+- probe3：尾部橙色描边过强，出现“烟圈/甜甜圈”。
+- debugtrail：红色调试几何确认是“尾部圆头 + 长带 + 弹头”，尾部圆头来自 p0 落在屏内。
+- probe4：p0 移出屏外，烟带变长，但整体偏橙、偏直。
+- probe5：压暗、收细，仍太均匀。
+- probe6：两条伴烟勾亮边，出现三条平行橙线，失败。
+- probe7：去掉伴烟亮边，只留暗烟，层次自然。
+- probe8：尾部加宽到 `0.082→0.012`，HUD 描边生效。
+- probe9：加入低频横向摆动与 `puff` 团块，烟带不再等宽直筒。
+- probe10/probe11：给弹头前加“灼热芯”，结果变成一根橙色雪茄，过长过亮，已回退。
+- probe12：最终版，保留 probe9 的烟团扰动，弹头回到孤立亮点。
+
+### 结果与评分
+
+- `p22-m7ak-final-*` 九图：0–8 全部重渲染；`M7AK-contact-sheet-2026-11-24.png` 3×3 拼版。
+- 黄昏越肩：暗棕烟带从左上贯到右翼屋顶，弹头是小橙点，HUD 任务文字在天空与深色建筑前均可读。
+- 正午 `mainblock-view` / `in-noon` / `in-night`：无流星，说明 `meteor_strength` 只在黄昏生效。
+- 移动端：`meteor_amount=0`，不出现烟带；纯净渐变天保持。
+
+**结论：桌面五维 4.15 / 4.2 / 4.1 / 4.2 / 4.2，均值 4.17；比 M7AI/M7AJ 的 4.14 提高 0.03。** 加分只来自构图（左上天空锚点回归）与天空（黄昏层次）；烟带仍比参考平滑、蓬松烟团不足，弹头仍略像小太阳，不能据此宣称像素级还原。观感相似度约 **75–79%**（经验判断），像素级材质/贴图相似度约 **36–40%**。
+
+### 门禁
+
+- `m7ak-final-test.log`：**573/573 (net9.0)**。
+- `m7ak-final-audit.log`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`。
+- Android debug APK **182,416,764 bytes**；已确认 APK 内 `assets/src/Shaders/Sky.gdshader` 含 `sl_meteor_trail`/`float puff`、不含已回退的 `float burn`。
+- 真机 realme RMX5010（Android 16 / arm64-v8a / 2780×1264）：主菜单 → 继续第 3 天 23:30 存档 → 左侧摇杆上拖，人物前进并触发近门对白；`[P9] quality=High average=60.0fps (>=45)`。
+- 测试前后 `save_auto.json` 均为 1158 bytes，SHA256 `54B1FBC2…984B4D78` 一致，已恢复原存档；跳跃未重测，沿用 M7AJ 用户确认。
+- `project.godot` 已还原，不纳入提交。
+
+### 仍差
+
+- 烟带比参考平滑：参考是多股被风撕开的蓬松烟团，当前仍是单条程序化带 + 两条弱伴烟；靠近弹头的暖烟过渡不足。
+- 弹头是两层圆形亮斑，缺少参考的拉长火舌/光晕；再加强会读成第二个太阳，本轮停在当前强度。
+- 移动端为消除三角面仍无云、无流星，和桌面黄昏不同构。
+- HUD 只加描边，没有底板；任务标题在极亮天空边缘仍偏细。
+- 旧未决项不变：主楼绝对高度/进深、右碑宽度、右翼碰撞、红旗去留、Release keystore、人物 walk cycle/衣褶/蹲姿、鬓角皮肤缺口、发尾直切、头发近黑 helmet。
+
+### 工程注意
+
+- P22 截图前必须设置 `DOTNET_ROOT=C:\Users\user\.dotnet9` 并把该目录放到 `PATH` 最前；否则 Godot 只找到系统 .NET 8，日志出现 `Failed to load project assembly` / `Cannot instantiate C# script`，进程会停在空场景且不产出截图。

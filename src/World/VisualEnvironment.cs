@@ -26,6 +26,7 @@ namespace DormitoryNotes.World
                 // 真机（realme RMX5010）上天空噪声被 GPU 精度撕成大块三角面；
                 // 移动端退到纯净渐变天，保留夕照破口与星月，桌面端仍用全云层。
                 skyMaterial.SetShaderParameter("cloud_amount", 0.0f);
+                skyMaterial.SetShaderParameter("meteor_amount", 0.0f);
             }
 
             return new Sky

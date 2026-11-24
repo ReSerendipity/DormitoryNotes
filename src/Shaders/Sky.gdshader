@@ -23,6 +23,10 @@ uniform float storm_mix = 0.0;
 // 移动端天空片元方向在部分 GPU 上按低精度插值，噪声云会被撕成大块三角面；
 // 该系数让移动端退到纯净渐变天（保留太阳/月亮/星点与夕照破口）。
 uniform float cloud_amount = 1.0;
+// 参考图最显眼的天空锚点：从左上斜贯到钟楼后的流星烟带。
+// 桌面端默认开启，移动端在 VisualEnvironment 里写 0，保持纯净渐变天。
+uniform float meteor_amount = 1.0;
+uniform float meteor_strength = 0.0;
 
 float sl_hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -50,6 +54,107 @@ float sl_fbm(vec2 p) {
         amp *= 0.5;
     }
     return sum;
+}
+
+// 流星烟带（桌面端）：在方向球上按“方位角/仰角”画一条从尾到头的
+// 五段折线，宽度从尾部的宽烟收窄到弹头。只做暗烟芯 + 贴边余烬，
+// 不再铺成横贯天空的粉色光带。
+void sl_meteor_trail(vec3 d, inout vec3 col) {
+    vec2 p = vec2(atan(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0)));
+    vec2 pts[6];
+    pts[0] = vec2(-0.78, 0.68);
+    pts[1] = vec2(-0.58, 0.54);
+    pts[2] = vec2(-0.36, 0.42);
+    pts[3] = vec2(-0.12, 0.31);
+    pts[4] = vec2(0.04, 0.27);
+    pts[5] = vec2(0.16, 0.25);
+
+    float best = 1e9;
+    float bt = 1.0;
+    float bestA = 1e9;
+    float btA = 0.0;
+    float bestB = 1e9;
+    float btB = 0.0;
+    vec2 pA = p + vec2(0.016, 0.014);
+    vec2 pB = p - vec2(0.014, 0.016);
+    for (int i = 0; i < 5; i++) {
+        vec2 a = pts[i];
+        vec2 b = pts[i + 1];
+        vec2 ab = b - a;
+        float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        float dist = length(p - (a + ab * h));
+        float t = (float(i) + h) / 5.0;
+        if (dist < best) {
+            best = dist;
+            bt = t;
+        }
+        float hA = clamp(dot(pA - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        float dA = length(pA - (a + ab * hA));
+        if (dA < bestA) {
+            bestA = dA;
+            btA = (float(i) + hA) / 5.0;
+        }
+        float hB = clamp(dot(pB - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        float dB = length(pB - (a + ab * hB));
+        if (dB < bestB) {
+            bestB = dB;
+            btB = (float(i) + hB) / 5.0;
+        }
+    }
+
+    // 尾部宽、头部窄；低频胀缩让烟团有鼓包，噪声只扰动边缘。
+    float baseW = mix(0.082, 0.012, pow(bt, 0.72));
+    float bulge = 0.72 + 0.40 * sl_noise2(vec2(bt * 13.0, 2.3));
+    float w = baseW * bulge;
+    float wobble = ((sl_noise2(vec2(bt * 34.0, 7.3)) - 0.5) * 1.05
+        + sin(bt * 10.0 + 0.8) * 0.30 + sin(bt * 4.4 + 2.1) * 0.16) * w;
+    best = max(0.0, best + wobble);
+    float band = smoothstep(w * 1.38, w * 0.30, best);
+    float core = smoothstep(w * 0.66, 0.0, best);
+    float turb = 0.55 + 0.45 * sl_noise2(vec2(bt * 24.0, 3.7));
+    float puff = 0.62 + 0.38 * smoothstep(0.22, 0.78,
+        sl_noise2(vec2(bt * 8.0, 6.4)));
+    float smoke = band * (0.42 + 0.58 * core) * (0.75 + 0.25 * turb) * puff;
+
+    float heat = smoothstep(0.35, 1.0, bt);
+    vec3 smokeCol = mix(vec3(0.010, 0.008, 0.007), vec3(0.060, 0.026, 0.015),
+        heat * 0.45);
+    // 外圈灰褐烟晕：只在不这么黑的暗云上勾出烟的体积，不形成亮环。
+    float halo = smoothstep(w * 2.6, w * 0.80, best);
+    col = mix(col, vec3(0.075, 0.047, 0.036),
+        halo * 0.14 * (1.0 - heat * 0.35) * meteor_amount * meteor_strength);
+    col = mix(col, smokeCol, clamp(smoke * 1.0, 0.0, 0.96)
+        * meteor_amount * meteor_strength);
+    // 烟带贴边的余烬：窄、断续，只给烟团勾一点暖边。
+    float rim = smoothstep(w * 0.70, w * 0.95, best)
+        - smoothstep(w * 1.02, w * 1.35, best);
+    float rimNoise = 0.35 + 0.65 * sl_noise2(vec2(bt * 42.0, 5.1));
+    col += vec3(0.88, 0.30, 0.10) * rim * rimNoise
+        * (0.04 + heat * 0.28) * meteor_amount * meteor_strength;
+    col += vec3(0.32, 0.19, 0.13) * rim * rimNoise
+        * (0.05 + heat * 0.06) * meteor_amount * meteor_strength;
+
+    // 两条更细的伴烟：只在中段出现，向弹头方向淡出；不勾亮边，
+    // 否则在暗云上会读成三条平行橙线。
+    float wA = mix(0.060, 0.010, pow(btA, 0.72));
+    float sideA = smoothstep(wA * 1.45, wA * 0.30, bestA);
+    float fadeA = smoothstep(0.06, 0.20, btA) * (1.0 - smoothstep(0.58, 0.88, btA));
+    col = mix(col, vec3(0.036, 0.026, 0.021), sideA * 0.52 * fadeA
+        * meteor_amount * meteor_strength);
+
+    float wB = mix(0.066, 0.010, pow(btB, 0.72));
+    float sideB = smoothstep(wB * 1.45, wB * 0.30, bestB);
+    float fadeB = smoothstep(0.10, 0.26, btB) * (1.0 - smoothstep(0.60, 0.90, btB));
+    col = mix(col, vec3(0.032, 0.023, 0.018), sideB * 0.44 * fadeB
+        * meteor_amount * meteor_strength);
+
+    float hd = length(p - pts[5]);
+    float head = smoothstep(0.016, 0.0, hd);
+    float headCore = smoothstep(0.0045, 0.0, hd);
+    col += vec3(1.0, 0.30, 0.055) * head * 1.35
+        * meteor_amount * meteor_strength;
+    col += vec3(1.0, 0.73, 0.38) * headCore * 3.2
+        * meteor_amount * meteor_strength;
 }
 
 void sky() {
@@ -178,6 +283,10 @@ void sky() {
         * (1.0 - smoothstep(0.05, 0.28, h)) * glow_strength;
     vec3 glow_hot = mix(glow_color, vec3(1.0, 0.55, 0.20), 0.45) * 1.35;
     col = mix(col, glow_hot, glow_patch * 0.85);
+
+    if (meteor_amount > 0.001 && meteor_strength > 0.001) {
+        sl_meteor_trail(d, col);
+    }
 
     // 地平线以下：地面/海雾，避免出现纯黑。
     if (d.y < 0.0) {
