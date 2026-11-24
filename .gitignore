@@ -42,3 +42,25 @@ reports/scene-props-batch/
 
 # gdUnit4Net adapter 运行时暂存类（每次 dotnet test 自动生成，产物不入库）
 tests/Integration/gdunit4_testadapter_v5/
+
+# ── 本地取证产物（M7AU 整理）────────────────────────────────────────────
+# 迭代截图/日志按轮次堆积，当前约 3.3GB（p22 1699 张、char 938 张等），默认不入库。
+# 每轮真正要留档的最终证据，用 `git add -f reports/<文件>` 逐条指定；已被跟踪的历史图不受影响。
+reports/**/*.png
+reports/**/*.jpg
+reports/**/*.jpeg
+reports/**/*.log
+reports/**/*.import
+reports/char/
+reports/*.txt
+reports/*.py
+
+# 校门贴图导出中间副本（assets/art/gate/ 下原件已入库；运行时走 gate_campus.glb 内嵌贴图）
+assets/art/gate_campus_*.png
+assets/art/gate_campus_*.png.import
+
+# 本地工具缓存 / CLI 配置
+__pycache__/
+*.pyc
+.codely-cli/
+
