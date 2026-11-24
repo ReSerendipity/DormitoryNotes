@@ -80,8 +80,15 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         EventBus.Publish(new PlayerPostureChangedEvent(IsCrouching));
         if (DisplayServer.GetName() != "headless")
         {
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            // 移动端只隐藏光标、不请求系统指针捕获；触控由 MobileControls 的
+            // ScreenTouch/ScreenDrag 处理，桌面端仍保持 Captured。
+            Input.MouseMode = _mobileInput
+                ? Input.MouseModeEnum.Hidden
+                : Input.MouseModeEnum.Captured;
         }
+
+        if (_mobileInput)
+            CallDeferred(nameof(ApplyMobileDefaultView));
     }
 
     public override void _EnterTree()
@@ -167,7 +174,17 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         SetCrouching(!IsCrouching);
     }
 
-    /// <summary>移动端视角切换：默认第一人称，点「视」切第三人称越肩。</summary>
+    /// <summary>移动端默认进入第三人称：与参考构图一致，也避免新开局被误认为“角色不见了”。</summary>
+    private void ApplyMobileDefaultView()
+    {
+        PlayerAvatar? avatar = GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+        if (avatar == null)
+            return;
+        _thirdPerson = true;
+        avatar.SetMobileThirdPerson(true);
+    }
+
+    /// <summary>移动端视角切换：点「视」在第一人称与第三人称越肩之间切换。</summary>
     public void ToggleMobileThirdPerson()
     {
         PlayerAvatar? avatar = GetNodeOrNull<PlayerAvatar>("PlayerAvatar");

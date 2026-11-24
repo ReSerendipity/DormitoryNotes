@@ -31,6 +31,10 @@ namespace DormitoryNotes.UI
         private float _joyRadius = 110f;
         private float _knobRadius = 48f;
         private Vector2 _joyKnob;
+        // Control 挂在 CanvasLayer 下时，首帧 Size 可能仍为 0；LayoutPads 会退回
+        // viewport 尺寸计算按钮位置，但命中判定若继续读 Size 就会全部落空。
+        // 这里缓存实际布局尺寸，绘制与命中都只认这一份。
+        private Vector2 _layoutSize;
         private int _joyPointer = -1;
         private int _lookPointer = -1;
         private int _sprintPointer = -1;
@@ -74,6 +78,7 @@ namespace DormitoryNotes.UI
             Vector2 size = Size;
             if (size.X <= 0f || size.Y <= 0f)
                 size = GetViewportRect().Size;
+            _layoutSize = size;
 
             _joyCenter = new Vector2(170f, size.Y - 190f);
             _joyRadius = 108f;
@@ -157,12 +162,15 @@ namespace DormitoryNotes.UI
                 return;
             }
 
-            if (position.X < Size.X * 0.46f && position.Y > Size.Y * 0.34f)
+            if (_layoutSize == Vector2.Zero)
+                LayoutPads();
+
+            if (position.X < _layoutSize.X * 0.46f && position.Y > _layoutSize.Y * 0.34f)
             {
                 _joyPointer = index;
                 UpdateJoystick(position);
             }
-            else if (position.X > Size.X * 0.30f)
+            else if (position.X > _layoutSize.X * 0.30f)
             {
                 _lookPointer = index;
             }

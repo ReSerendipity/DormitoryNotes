@@ -670,3 +670,31 @@ M7AH 真机黄昏的“大块面片云/条带”不是普通云层风格，而�
 - 移动端为了消除三角面，暂时牺牲了全部云层；与桌面/参考的压城暗云不再同构，后续若要恢复，需要改用逐片元全屏天空或移动端专用低多边形云方案。
 - 纯净渐变天顶部仍有一条较暗的横向天带，来自天空本身的分段插值；当前读感接近暗云压顶，可接受，但不是真正的云。
 - 桌面五维仍为 **4.1 / 4.2 / 4.1 / 4.1 / 4.2，均值 4.14**；本轮不改桌面画面，分数不动。
+
+## M7AJ 移动端触控：左侧摇杆与右下按钮全失效
+
+### 根因
+
+- 真机日志显示 `ScreenTouch.position` 已是 2375×1080 的布局逻辑坐标，但 `MobileControls.Size=(0,0)`。
+- `OnTouchDown` 用 `Size.X*0.46 / Size.Y*0.34` 判定左摇杆，条件恒不成立；因此左侧摇杆永远起不来。没点中圆形按钮的触摸又全部落入 `position.X > Size.X*0.30` 的视角分支，表现为只能转视角、点不到控件。
+- 摇杆与按钮的绘制中心实际由 `LayoutPads()` 回退到 viewport 尺寸算出，画面看起来正常，掩盖了命中判定仍读 `Size=0` 的问题。
+
+### 修复
+
+- `MobileControls` 新增 `_layoutSize`，`LayoutPads()` 缓存实际布局尺寸；`OnTouchDown` 的摇杆/视角分支改用该尺寸，为零时补调布局。按钮仍按 `LayoutPads()` 算出的圆形中心判定，本轮保留并实测可用。
+- 删除鼠标事件兜底：真机日志证明同一次点按会先到鼠标事件、约 2ms 后到 ScreenTouch；保留兜底会让「视/蹲/暂停」这类开关一次点按执行两次、瞬间切回，看起来像按钮没反应。现在只处理 ScreenTouch/ScreenDrag。
+- 移动端默认第三人称，`Input.MouseMode=Hidden`；桌面保持 Captured 与第一人称。删除 `[M7AJ] touch` 调试打印。
+
+### 真机验证
+
+- realme RMX5010 / 2780×1264，`adb install -r` 后继续第 2 天 12:30 存档。
+- 左侧摇杆滑动：人物从校门口明显前进到道路中段，时间从 12:30 推进到 12:50。
+- 点「视」一次：第三人称 → 第一人称；再点一次恢复第三人称，无重复触发。
+- 点「蹲」按钮有响应；蹲姿动画缺失仍是旧问题，不在本轮触控修复范围。
+- 证据：`m7aj-before-move.png`、`m7aj-after-move.png`、`m7aj-view-once.png`、`m7aj-view-back.png`、`m7aj-crouch.png`。
+
+### 门禁
+
+- `dotnet test`：573/573 通过。
+- `godot --headless -- --audit`：`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`。
+- APK 182,416,764 bytes；`project.godot` 已还原，不纳入提交。
