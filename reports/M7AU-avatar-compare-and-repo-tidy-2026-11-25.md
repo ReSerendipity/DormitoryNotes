@@ -45,6 +45,7 @@
   - `7431c17` chore(tools): 入库角色诊断脚本
   - 本报告 + 证据图（紧随其后一笔）
 - **WIP 收敛**：整理前 `1 个已修改 + 3696 个未跟踪`（其中 `reports` 3658 个 / 3,294.1 MB），整理后仅剩 2 个 `reports/save_auto_*.json` 未跟踪。
+- **推送**：`git push origin main` → `d24b3ce..4163b9e main -> main`；本地 `main` 与 `origin/main` 同为 `4163b9e`（本轮 6 个提交全部推送，含此前 M7AN 的 28 个积压提交）。特性分支 `m7as-ai-avatar` 仅保留在本地。
 - **`.gitignore` 新规则**：`reports/**/*.png|jpg|jpeg|log|import`、`reports/char/`、`reports/*.txt|py`、`assets/art/gate_campus_*.png`（`assets/art/gate/` 下原件已入库，运行时走 `gate_campus.glb` 内嵌贴图）、`__pycache__/`、`*.pyc`、`.codely-cli/`。**约定变更**：以后每轮最终证据需 `git add -f reports/<文件>` 显式指定，否则被忽略。
 
 ## 5. 门禁（整理后工作区，含 M7AS 改动）
