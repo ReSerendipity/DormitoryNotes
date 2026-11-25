@@ -53,6 +53,11 @@ func _init():
 		if c is AnimationPlayer:
 			found = c
 	if found != null and found.get_animation_list().size() > 0:
+		# 与运行时 PlayerAvatar.StripRootMotion 同口径：删掉 Hips 位移轨（M7AU）
+		var anim = found.get_animation(found.get_animation_list()[0])
+		for i in range(anim.get_track_count() - 1, -1, -1):
+			if anim.track_get_type(i) == Animation.TYPE_POSITION_3D and str(anim.track_get_path(i)).ends_with(":Hips"):
+				anim.remove_track(i)
 		found.play(found.get_animation_list()[0])
 		found.seek(0.0, true)
 		found.pause()
@@ -74,8 +79,17 @@ func _init():
 	for i in range(4):
 		await process_frame
 	var img = get_root().get_viewport().get_texture().get_image()
-	img.save_png("res://reports/m7as-avatar-lineup-t0.png")
-	print("LINEUP_SAVED ", img.get_size())
+	img.save_png("res://reports/m7au-avatar-lineup-t0.png")
+	print("LINEUP_SAVED t0 ", img.get_size())
+	if found != null and found.get_animation_list().size() > 0:
+		found.play(found.get_animation_list()[0])
+		found.seek(0.6, true)
+		found.pause()
+	for i in range(3):
+		await process_frame
+	var img2 = get_root().get_viewport().get_texture().get_image()
+	img2.save_png("res://reports/m7au-avatar-lineup-t06.png")
+	print("LINEUP_SAVED t06 ", img2.get_size())
 	quit()
 
 

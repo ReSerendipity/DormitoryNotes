@@ -93,3 +93,45 @@
 - 相机距 1.72m，被推远 0.44m 后视觉比例 `1.72/2.16 ≈ 0.80×`（标尺实测 0.83×）；同时是迈步中姿势，脚底离地 0.16m。**所以"变小"是透视位移，不是被缩放。**
 - 更严重的是循环播放：每 2s 前移 2.32m 再回弹 → 实际行走会"滑步 + 每两秒跳回"，比取证帧更该修。
 - **修法（未实施，待确认后改）**：载入后删掉 `TRACK 0`（或把 56 个 key 全部钉到 rest 值 `(0, 0, -0.875768)`），保留 41 条旋转轨即可得到真·原地循环。验证脚本：`tools/inspect_ai_anim.gd`。
+
+---
+
+## 8. 修复实施与复验（按确认执行）
+
+### 8.1 root motion 已修
+
+- `src/PlayerAvatar.cs` 新增 `StripRootMotion(AnimationPlayer)`，在 `TryLoadAiModel()` 里 `Play/Seek` 之前调用：倒序遍历轨道，删除类型为 `Position3D` 且路径以 `:Hips` 结尾的轨（本资产命中 1 条），其余 41 条旋转轨保留。
+- 运行日志（P22 / P1a 均可见）：`M7AU: AI 主角动画剥离 1 条 Hips 位移轨（root motion），改回原地循环`。
+- `tools/avatar_lineup.gd` 同步同一口径（删 `:Hips` 位移轨），保证以后 lineup 截图与运行时一致。
+
+### 8.2 复验数据（1.7m 标尺，324 px/m）
+
+| 帧 | 修前 | 修后 |
+| --- | --- | --- |
+| t=0 待机 | AI 1.68m / 离地 0.00m | AI 1.69m / 离地 0.00m |
+| t=0.6 取证帧 | AI 1.40m（0.83×）/ 离地 0.16m | **AI 1.69m / 离地 0.00m** |
+
+- 同帧 MVP 基线 1.62m、贴地，两次量取一致。
+- P22 重出 `reports/p22-m7au-*.png`（tag `m7au`）：主角回到画面左侧、体型与 MVP 同级，不再"又小又飘"；只把 `over-shoulder-dusk` 一张按新规则 force-add 入库。
+- 对比图：`reports/m7au-avatar-lineup-t0.png`、`reports/m7au-avatar-lineup-t06.png`。
+
+### 8.3 门禁（修复后）
+
+| 项 | 结果 |
+| --- | --- |
+| 构建 | 0 errors |
+| 单测 | 573/573 |
+| P1a | `P1A_PASS checks=1080`，exit 0 |
+
+日志：`reports/m7au-p1a-afterfix.log`、`reports/m7au-unit-afterfix.log`。
+
+### 8.4 其余收尾结论
+
+- `reports/save_auto_before_m7ak.json`、`reports/save_auto_after_restore.json`：按确认**入库**。
+- `C:\Users\user\repo\_m7an_verify2`（空目录）：第二次删除仍失败，报 `being used by another process`；目录为空、无 git 注册，暂留，等占用进程退出后再删。
+- `assets/art/gate/granite_rough.png` 异常查证：
+  - 与 `granite_normal.png` **字节完全相同**（MD5 `8459…`、20,726 B、8-bit RGBA）。
+  - 用 Godot `Image.load_from_file` 解码后取样 (0,0)、(512,512)、(1023,1023) 三点均为 `(0,0,0,1)` 纯黑 —— 这对文件不具备可用的贴图内容（GDI+ 读出来也是全黑）。
+  - `gate.py` 的 `save()` 逻辑本身正确（rough 走 `np.repeat(rough[...,None],3,-1)` + Non-Color，normal 单独保存），因此更像一次写坏/覆盖，而非脚本 bug（**推断**）。
+  - `gate_campus.glb` 内嵌的 `granite_rough` 是另一份（16,321 B、8-bit RGB、MD5 `21F5…`），运行时用的就是它，P22 渲染里花岗岩质感正常 → **运行时不受影响**（确定）。
+  - 建议：要彻底修，重跑 `blender -b -P tools/blender/gate.py` 重新生成 6 张贴图与 GLB；这会重写 6MB 生产资产，**未执行**，等批准。
