@@ -187,6 +187,7 @@ namespace DormitoryNotes.Spike
                 .OfType<AnimationPlayer>().FirstOrDefault();
             if (_aiAnim != null && _aiAnim.GetAnimationList().Length > 0)
             {
+                StripRootMotion(_aiAnim);
                 _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
                 _aiAnim.Seek(0.0f, true);
                 _aiAnim.Pause();
@@ -201,6 +202,37 @@ namespace DormitoryNotes.Spike
             AddRimLight();
             Visible = false;
             return true;
+        }
+
+        /// <summary>
+        /// M7AU：Tripo 的「原地步行」动作在 Hips 上还烘了一条 root 位移轨
+        /// （Armature/Skeleton3D:Hips POSITION，56 keys，2s 累计前进 2.32m）。
+        /// 循环播放会表现为每两秒"滑步 + 回弹"，取证帧（0.6s）则被推到 0.44m 外，
+        /// 视觉缩到 0.8× 并伴随迈步抬脚。这里直接删掉该轨，骨骼回 rest 位，
+        /// 得到真·原地循环；41 条旋转轨（步行动作本体）全部保留。
+        /// </summary>
+        private static void StripRootMotion(AnimationPlayer player)
+        {
+            var anim = player.GetAnimation(player.GetAnimationList()[0]);
+            if (anim == null)
+            {
+                return;
+            }
+            int removed = 0;
+            for (int i = anim.GetTrackCount() - 1; i >= 0; i--)
+            {
+                // 只删 Hips 的位移轨；该资产没有 Hips 缩放轨，旋转轨不能动
+                if (anim.TrackGetType(i) == Animation.TrackType.Position3D &&
+                    anim.TrackGetPath(i).ToString().EndsWith(":Hips"))
+                {
+                    anim.RemoveTrack(i);
+                    removed++;
+                }
+            }
+            if (removed > 0)
+            {
+                GD.Print($"M7AU: AI 主角动画剥离 {removed} 条 Hips 位移轨（root motion），改回原地循环");
+            }
         }
 
         /// <summary>M3-MVP：优先加载 Blender 资产 avatar_mvp.glb（找不到才退回基元替身）。</summary>
