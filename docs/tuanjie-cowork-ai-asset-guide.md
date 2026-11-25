@@ -143,7 +143,15 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
 ## 6. 积分与额度机制（务必先读）
 
 - 该程序**每天 300 免费积分**（用户口径，已记入项目记忆）。
-- 历史账目：2026-11-23 试跑 450；2026-11-24 主角链路 530（150+35+60+225+60），余额约 1,420。
+- 历史账目：2026-11-23 试跑 450；2026-11-24 主角链路 530（150+35+60+225+60），余额约 1,420；
+  2026-11-25 主角 v2 全链路 495（建模 150 + 绑骨 225 + 动作 60 + 重贴图 60）。
+- **余额唯一可查处（2026-11-26 实测）**：Cowork 是 TJ Codely 的客户端，App 内没有余额显示；
+  左下角个人信息 →「积分」/「升级套餐」都会跳浏览器 `https://codely.tuanjie.cn/dashboard/usage`
+  （用量管理页），那里才看得到「赠送积分 + 订阅积分 + 增值包积分 = 总积分」和每日签到进度。
+- 2026-11-26 界面核对：总积分 **1,525**（全部来自赠送积分，订阅/增值包 0）。相对 11-25 推算的
+  1,225 多 300，即每日 300 额度又进了一批（签到卡显示「本月已签到 21/30」），差额属额度发放而非记账错误。
+- **积分有到期日**：截图里两批各 300，分别到期 2026-11-28（已用 275/300）与 2026-11-30（0/300），
+  攒着不用会作废——当天该花就花，别攒到月末。
 - 计费发生在**提交生成任务**时，不在下载时。失败/不满意的任务不退积分——所以：
   1. 执行前把参数（面数/精度/骨骼规范/英文动作描述）确认清楚；
   2. 不确定的先问用户或先做零成本验证（Blender/引擎侧能做的都不要花积分）；
@@ -202,11 +210,15 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
   文件缺失时自动回退到 `avatar_ai.glb`。配色走 Blender 侧零积分顶点色
   （`tools/blender/recolor_avatar_v2.py`），**没有 PBR 贴图**，是「认得出哪套衣服」的近似。
 - 2026-11-25 二次更新（重贴图落地）：`assets/art/tuanjie_avatar_v2_texwalk.glb`
-  （3,983,964 B，19,846 tris / 52 骨 / 2.5s 动作 / **basecolor+normal+roughness 三贴图**）
+  （3,983,964 B，19,846 tris / 52 骨 / **2.0s** 动作 / **basecolor+normal+roughness 三贴图**）
   现为 `TryLoadAiModel()` 的**第一优先**，其次是顶点色 `tuanjie_avatar_v2_walk.glb`，
   最后回退 `avatar_ai.glb`。加载日志 `M7AW`。生成链路：
   Tripo 重贴图 60 → 解包 4 张 2048² 贴图 → 按多边形序号把 UV/贴图迁到 walk 骨架
   （`tools/blender/transfer_uv_from_textured.py`）。实机证据 `reports/p22-v2tex5-over-shoulder.png`。
+- 2026-11-25 三次更新（循环时长修复 + 旁挂贴图入库）：按 §5 第 7 条在**两次 FBX 导入之后**设 30fps 重导，
+  引擎读数回到 `len=2.0 / 52 骨 / 19,846 tris`，实机 `reports/p22-v2tex7-over-shoulder.png`，提交 `6d2043a`。
+  **Godot 导入 GLB 会把内嵌贴图抽成 `.glb` 旁的 `*_tripo_model_basecolor.jpg / normal.jpg / roughness.png`
+  并让场景直接引用它们**——这三张必须与 `.glb` 一起入库，删了会 `Resource file not found` 并静默回退顶点色版。
 - 实机证据：`reports/p22-m7au-over-shoulder-dusk.png`、`p22-m7au-over-shoulder.png`、
   `p22-m7au-char-closeup.png`、三联对比 `reports/m7at-recolor-compare.png`。
 - 已知未修：裤侧白条、背包光板细节、同框 NPC 仍是旧卡通模型、近景肩缝少量白斑。
@@ -223,7 +235,11 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
 6. 交付格式：Blender 转 GLB（`export_apply=False` + `export_animations=True`）。
 7. **重贴图产物别直接转 GLB**（蒙皮会错位），用 `transfer_uv_from_textured.py`
    把 UV+贴图迁到绑骨/动作那套骨架上，再导出 GLB。
-7. 引擎接入：强制 `Metallic=0`；蒙皮网格包围盒用本地值；loop 自行设。
-8. 配色不满意：先顶点色/整岛材质零积分修；要真 PBR 再花 60 重贴图——它不会丢骨架，
+8. 引擎接入：强制 `Metallic=0`；蒙皮网格包围盒用本地值；loop 自行设。
+9. 配色不满意：先顶点色/整岛材质零积分修；要真 PBR 再花 60 重贴图——它不会丢骨架，
    但产物要按 §7 第 4 条做 UV/贴图迁移。
-9. 每一步提交前核对参数并确认当日额度预算（300/天），失败不退分。
+10. 每一步提交前核对参数并确认当日额度预算（300/天），失败不退分。
+11. **别在卡片 hover 工具栏上盲点图标**（2026-11-26 实测）：生成记录卡片悬停后从左到右是
+    `[不明小图标]`、`再次生成，回到快速生成`、`恢复`、绿色 `下载 FBX`；「恢复」是**第三个**（箱子带向上箭头），
+    第二个（环形箭头）是「再次生成」。曾把「下载」点成「废弃」，误删后可在顶部「已废弃」筛选视图里
+    用第三个图标恢复（提示条「已恢复 1 条记录」）。
