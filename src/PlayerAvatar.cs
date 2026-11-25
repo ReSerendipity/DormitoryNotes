@@ -123,15 +123,37 @@ namespace DormitoryNotes.Spike
         private readonly Dictionary<string, StandardMaterial3D> _aiMats = new();
 
         /// <summary>
-        /// M7AS：团结 Cowork 生成并绑骨的写实主角（avatar_ai.glb）。
-        /// 19,142 tris / 1 材质 / 52 骨 Mixamo / 2s 步行动画；原生身高 1.565m，
-        /// 统一放大到 1.7m 保持与旧主角一致的越肩取景。
-        /// 动画版 GLB 缺 metallic-roughness 贴图，glTF 默认 metallic=1 会把裤面
-        /// 读成亮塑胶，这里强制金属 0、粗糙度 .86。
+        /// M7AS / M7AV：团结 Cowork 生成并绑骨的写实主角。
+        /// 先试 v2（2026-11-25 重跑：19,846 tris / 52 骨 Mixamo / 2.0s 步行动画 /
+        /// COLOR_0 顶点色配色），资源不存在再退回旧的 avatar_ai.glb（19,142 tris）。
+        /// 两个资产原生身高 1.56~1.59m，各自按原生高度放大到 1.7m，
+        /// 保持与旧主角一致的越肩取景。动画版 GLB 缺 metallic-roughness 贴图，
+        /// glTF 默认 metallic=1 会把裤面读成亮塑胶，这里强制金属 0、粗糙度 .86。
         /// </summary>
         private bool TryLoadAiModel()
         {
-            const string path = "res://assets/art/avatar_ai.glb";
+            // M7AW：Tripo 重贴图（60 积分）把 4 张 2048 贴图贴回同一套 52 骨骨架，
+            // 骨架与 2s 动作都保留，故优先用带贴图版本；缺失再退回顶点色版。
+            if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_texwalk.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
+            {
+                GD.Print("M7AW: 主角使用团结 Cowork v2 资产（Tripo 贴图 + Rodin 骨架）");
+                return true;
+            }
+            if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_walk.glb", V2ModelScale))
+            {
+                GD.Print("M7AV: 主角使用团结 Cowork v2 资产（顶点色配色）");
+                return true;
+            }
+            return TryLoadCharacterModel("res://assets/art/avatar_ai.glb", AiModelScale);
+        }
+
+        private bool TryLoadCharacterModel(string path, float scale)
+        {
+            return TryLoadCharacterModel(path, scale, new Vector3(0f, 180f, 0f));
+        }
+
+        private bool TryLoadCharacterModel(string path, float scale, Vector3 rotationDegrees)
+        {
             if (!ResourceLoader.Exists(path))
             {
                 return false;
@@ -142,8 +164,8 @@ namespace DormitoryNotes.Spike
                 return false;
             }
             model.Name = "AiModel";
-            model.RotationDegrees = new Vector3(0f, 180f, 0f); // 生成资产面朝 +Z → Godot -Z 朝前
-            model.Scale = Vector3.One * AiModelScale;
+            model.RotationDegrees = rotationDegrees; // 生成资产朝向各异，按资产给基变换（含直立矫正）
+            model.Scale = Vector3.One * scale;
             model.Position = AiModelOffset;
             AddChild(model);
 
@@ -687,6 +709,12 @@ namespace DormitoryNotes.Spike
         // M7AS：AI 主角原生身高 1.565m，统一放大到 1.7m；偏移来自同机位 A/B 实测
         // （脚底抬 8.6mm，横向/纵深按包围盒中心归零）。
         private const float AiModelScale = 1.0863f;
+        /// <summary>v2 资产原生高 1.589m（Blender 静止姿态 bbox），放大到 1.7m。</summary>
+        private const float V2ModelScale = 1.070f;
+        /// <summary>Tripo 重贴图版 GLB 在 Blender 里做了数据级 +90°X 与 1.57 缩放，导出后与顶点色版同朝向，
+        /// 原生身高 1.586m，放大到 1.7m。</summary>
+        private const float TexturedModelScale = 1.072f;
+        private static readonly Vector3 TexturedModelRotation = new(0f, 180f, 0f);
         private static readonly Vector3 AiModelOffset = new(-0.0009f, 0.0086f, 0.0326f);
 
         public bool ThirdPerson => _third;
