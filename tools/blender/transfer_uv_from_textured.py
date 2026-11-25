@@ -22,7 +22,11 @@ report_path = argv[3] if len(argv) > 3 else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # 1) 先导入 walk（这一步出来的骨架/朝向是引擎里已验证 OK 的）
+#    FBX 里是 60 帧的 UniMate 走路循环，按 30fps 解释才是原始的 2.0s；
+#    Blender 默认 24fps 会把它拖成 2.5s，这里强制设回 30fps。
 bpy.ops.import_scene.fbx(filepath=walk_fbx)
+bpy.context.scene.render.fps = 30
+bpy.context.scene.render.fps_base = 1.0
 walk_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
 walk_arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 dest = walk_meshes[0]
@@ -119,6 +123,9 @@ for act in list(bpy.data.actions):
         bpy.data.actions.remove(act)
 
 # 5) 导出 GLB（沿用 recolor 脚本验证过的参数）
+#    帧率必须在两次 FBX 导入之后、导出之前设：导入第二个 FBX 会把场景 fps 改回去。
+bpy.context.scene.render.fps = 30
+bpy.context.scene.render.fps_base = 1.0
 for ob in bpy.data.objects:
     ob.select_set(ob.name == dest.name or ob.name == walk_arm.name)
 bpy.context.view_layer.objects.active = walk_arm

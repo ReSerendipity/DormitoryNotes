@@ -136,6 +136,9 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
    `xxx_tripo_model_basecolor.jpg / normal.jpg / roughness.png`，**导入场景直接引用这些外部文件**，
    删掉就 `Resource file not found` → 场景加载失败。**这三个文件必须和 .glb 一起入库**，
    不要当临时产物清理。
+8. **动作时长会被场景帧率改写**：UniMate 的走路循环是 60 帧，按 **30fps** 才是 2.0s；
+   Blender 默认 24fps 会导成 2.5s（引擎里走路看起来变慢）。转 GLB 时**在两次 FBX 导入之后、导出之前**
+   设 `scene.render.fps = 30`（导入第二个 FBX 会把 fps 改回去，提前设无效）。
 
 ## 6. 积分与额度机制（务必先读）
 
