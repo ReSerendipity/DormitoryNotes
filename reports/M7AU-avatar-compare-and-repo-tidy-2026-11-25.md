@@ -66,3 +66,30 @@
   - `reports/save_auto_before_m7ak.json`、`reports/save_auto_after_restore.json` 仍未跟踪（存档夹具，用途待确认，未擅自入库）。
   - `assets/art/gate_campus_*.png` 与 `assets/art/gate/*` 中 4 张 byte-identical（granite_albedo/dark、granite_normal、iron_albedo），仅 rough 两张不同；按导出中间副本忽略，**未删除**，若 M7X 的 Blender 重导流程依赖它们需重新评估。
   - AI 主角"三件事"未做，属 M7AT 范围。
+
+---
+
+## 7. 验证结论（追加）
+
+### 7.1 `assets/art/gate_campus_*.png` 是否被 M7X 重导流程依赖 —— **否**
+
+- **反解证据**：直接解析 `gate_campus.glb` 的 JSON/BIN 分块，把 6 张内嵌贴图逐字节导出算 MD5，与这 6 个 loose PNG **6/6 完全一致**（granite_albedo `5B94…`、granite_albedo_dark `B5B3…`、granite_normal `8459…`、granite_rough `21F5…`、iron_albedo `34FE…`、iron_rough `E102…`）。即它们是「从 GLB 反解出来的副本」，不是独立源料。
+- **脚本证据**：`tools/blender/gate.py` 只往 `assets/art/gate/`（`TEX_DIR`）写 PNG，全文没有任何 `gate_campus_*.png` 读取；运行时唯一引用是 `src/CampusSpike.cs:4087` 加载 `gate_campus.glb`。
+- **时间线**：`gate_campus.glb` 13:52 生成 → 14:06 出现 6 张 `gate_campus_*.png`（6 张同一时刻，典型批量反解）→ 14:48 `gate.py` 重写 `assets/art/gate/*.png` 与 GLB。
+- **结论**：`.gitignore` 忽略它们是安全的；删除也不影响运行。当前**未删除**。
+
+### 7.2 附带发现：`assets/art/gate/granite_rough.png` 与 `granite_normal.png` 字节相同
+
+两张 MD5 都是 `8459…`（20,726 B），而 GLB 内嵌的 `granite_rough` 是另一份（`21F5…`，16,321 B）。运行时走内嵌贴图，**不影响渲染**；但若以后有人拿 loose PNG 重新打包 GLB，粗糙度会被法线图顶掉。
+
+### 7.3 AI 主角 0.6s 帧"缩水 + 离地"的真正成因 —— **Hips 位置轨带 root motion**（原判断"root 轨道带缩放"需修正）
+
+- 动画共 **42 条轨**：41 条旋转 + 1 条位置；唯一的 SCALE 轨是腿骨常量 `(1.000012, 1, 1.000127)`，**没有缩放动画**。
+- `TRACK 0 = Armature/Skeleton3D:Hips POSITION`，56 keys：
+  - t=0：`(0, 0, -0.875768)`
+  - t≈0.4：`(0.000187, 0.444082, -0.836245)`
+  - t=2.0：`(-0.119205, 2.323428, -0.84339)`
+- 经 Armature `+90°X` 与模型 `180° yaw` 换算，等价于**向远离相机的方向前进**：0.6s ≈ 0.44m、2s ≈ 2.32m。
+- 相机距 1.72m，被推远 0.44m 后视觉比例 `1.72/2.16 ≈ 0.80×`（标尺实测 0.83×）；同时是迈步中姿势，脚底离地 0.16m。**所以"变小"是透视位移，不是被缩放。**
+- 更严重的是循环播放：每 2s 前移 2.32m 再回弹 → 实际行走会"滑步 + 每两秒跳回"，比取证帧更该修。
+- **修法（未实施，待确认后改）**：载入后删掉 `TRACK 0`（或把 56 个 key 全部钉到 rest 值 `(0, 0, -0.875768)`），保留 41 条旋转轨即可得到真·原地循环。验证脚本：`tools/inspect_ai_anim.gd`。
