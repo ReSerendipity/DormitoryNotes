@@ -4442,13 +4442,9 @@ public partial class CampusSpike : Node3D
         var group = new Node3D { Name = "Vis_FacadeWindows" };
         parent.AddChild(group);
 
-        StandardMaterial3D glass = GeometryKit.Glossy("Vis_WindowGlass",
-            new Color(0.19f, 0.23f, 0.27f), 0.10f, 0.82f, 0.50f);
-        // 正午窗面不能是纯黑洞：给一层冷蓝自发光，模拟玻璃把天空翻进窗格。
-        // M7X：黄昏窗面从“亮黄灯箱”压回“暗玻璃+夕照反射”，自发光从 0.65 收到 0.34。
-        glass.EmissionEnabled = true;
-        glass.Emission = new Color(0.20f, 0.26f, 0.36f);
-        glass.EmissionEnergyMultiplier = 0.16f;
+        // M7BC：窗玻璃从「纯色深蓝平板」换成程序化天光渐变（上沿偏亮、下沿落暗），
+        // 正面平光下每樘窗自带一条竖向明暗，不再读成贴在墙上的色块。
+        Material glass = BuildWindowGlass();
         StandardMaterial3D frame = GeometryKit.Solid("Vis_WindowFrame",
             new Color(0.86f, 0.85f, 0.80f));
         // 参考图窗框在逆光立面里仍是清楚的浅灰白；仅靠环境光会掉成深灰。
@@ -4559,7 +4555,7 @@ public partial class CampusSpike : Node3D
 
         AddWindowBatch(group, "Vis_WinGlassBatch", glassParts, glass);
         AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
-        AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill);
+        AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill, castShadow: false);
 
         // 黄昏亮窗：教学楼正面 8 樘，密度对齐参考图的“晚自习前亮起一小片窗”。
         // M7X 从 16 樘收到 8 樘并把亮度从 1.15 压到 0.62：参考图窗面主要是夕照反射，
@@ -4579,8 +4575,10 @@ public partial class CampusSpike : Node3D
             GeometryKit.Glow("DuskWindowGlow", new Color("ffdfae"), 0.45f));
     }
 
+    private static Material BuildWindowGlass() => GeometryKit.WindowGlass();
+
     private static void AddWindowBatch(Node3D parent, string name,
-        List<(Vector3 Pos, Basis Basis)> parts, Material mat)
+        List<(Vector3 Pos, Basis Basis)> parts, Material mat, bool castShadow = true)
     {
         var mm = new MultiMesh
         {
@@ -4599,6 +4597,11 @@ public partial class CampusSpike : Node3D
             Name = name,
             Multimesh = mm,
             MaterialOverride = mat,
+            // M7BC：窗台是 0.16m 外挑的薄板，正午顶光会在下一层窗顶投出一片「黑叶子」，
+            // 111 樘整齐重复像墙面污渍；只保留受光，不投影（窗框/玻璃仍投影）。
+            CastShadow = castShadow
+                ? GeometryInstance3D.ShadowCastingSetting.On
+                : GeometryInstance3D.ShadowCastingSetting.Off,
         });
     }
 
@@ -4730,8 +4733,6 @@ public partial class CampusSpike : Node3D
             new Color(0.84f, 0.81f, 0.73f));
         StandardMaterial3D pilaster = GeometryKit.Solid("Vis_TeachPilaster",
             new Color(0.395f, 0.375f, 0.345f));
-        StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
-            new Color(0.70f, 0.71f, 0.70f));
         StandardMaterial3D acGrille = GeometryKit.Solid("Vis_AcGrille",
             new Color(0.16f, 0.17f, 0.18f));
         StandardMaterial3D acBracket = GeometryKit.Solid("Vis_AcBracket",
@@ -4752,6 +4753,18 @@ public partial class CampusSpike : Node3D
             group.AddChild(GeometryKit.Box("Vis_TeachBand", new Vector3(23.6f, 0.16f, 0.14f),
                 new Vector3(-14f, y, -53.92f), band));
         }
+
+        // M7BC：檐口压顶——原来屋顶是一刀切的盒体边，天际线没有任何厚度。
+        // 24.4×0.34×0.50 压顶外挑（前 0.30 / 左右各 0.25），下面压一条 3cm 暗线当投影，
+        // 侧翼本来就有同款 parapet（0.36×0.34×0.46），主楼补上后两头读作同一栋楼。
+        StandardMaterial3D parapet = GeometryKit.Solid("Vis_TeachParapet",
+            new Color(0.80f, 0.78f, 0.72f));
+        StandardMaterial3D parapetShadow = GeometryKit.Solid("Vis_TeachParapetShadow",
+            new Color(0.30f, 0.29f, 0.275f));
+        group.AddChild(GeometryKit.Box("Vis_TeachParapetCap", new Vector3(24.4f, 0.34f, 0.50f),
+            new Vector3(-14f, 16.37f, -53.95f), parapet));
+        group.AddChild(GeometryKit.Box("Vis_TeachParapetLine", new Vector3(24.4f, 0.035f, 0.50f),
+            new Vector3(-14f, 16.185f, -53.95f), parapetShadow));
 
         // 六道竖向壁柱（避开窗洞与门洞，五层通高）；参考图靠这些竖条
         // 把整面墙切开，不然就是一张贴了窗的纸。M7AA 从中性砖红改浅灰褐。
@@ -4776,25 +4789,56 @@ public partial class CampusSpike : Node3D
         group.AddChild(GeometryKit.Box("Vis_TeachCanopyEdge", new Vector3(8.6f, 0.30f, 0.16f),
             new Vector3(-14f, 2.80f, -51.92f), concrete));
 
-        // 南立面空调外机 16 台（窗下四层各 4 台）
+        // 南立面空调外机 16 台（二至五层窗下各 4 台）
+        // M7BC：原来 y 取 2.02/5.12/8.22/11.32——窗心 2.4/5.5/8.6/11.7 + 窗高 1.6×1.25=2.0，
+        // 窗底就在窗心下 1.0，这批外机其实整台骑在窗玻璃上（放大后读成「白眼」）。
+        // 现在挂到每层窗台下方：窗心 − 1.39（窗底 1.0 + 窗台 0.09 + 机身半高 0.30）。
+        // 机身深度从 0.34 收到 0.22：抬头看时底面是一条 0.22m 的暗带，
+        // 0.34m 时会在下一层窗顶上映出一条 0.8×0.2m 的「黑眉毛」，16 台重复像墙上的污渍。
+        StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
+            new Color(0.600f, 0.610f, 0.600f));
+        acBody.EmissionEnabled = true;
+        acBody.Emission = new Color(0.30f, 0.31f, 0.30f);
+        acBody.EmissionEnergyMultiplier = 0.05f;
+        StandardMaterial3D acShadow = GeometryKit.Solid("Vis_AcShadowPlate",
+            new Color(0.245f, 0.250f, 0.245f));
+        StandardMaterial3D acPipe = GeometryKit.Solid("Vis_AcDrainPipe",
+            new Color(0.400f, 0.405f, 0.395f));
+
+        static void NoShadow(MeshInstance3D mi)
+            => mi.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+
         foreach (float x in new[] { -22f, -19f, -9f, -6f })
         {
-            foreach (float y in new[] { 2.02f, 5.12f, 8.22f, 11.32f })
+            foreach (float y in new[] { 4.11f, 7.21f, 10.31f, 13.41f })
             {
-                group.AddChild(GeometryKit.Box("Vis_TeachAC", new Vector3(0.85f, 0.60f, 0.34f),
-                    new Vector3(x, y, -53.66f), acBody));
-                var fan = GeometryKit.Cylinder("Vis_TeachACFan", 0.02f, 0.44f,
-                    new Vector3(x, y, -53.46f), acGrille);
-                fan.RotationDegrees = new Vector3(90f, 0f, 0f);
-                group.AddChild(fan);
-                group.AddChild(GeometryKit.Box("Vis_TeachACBracket", new Vector3(0.92f, 0.06f, 0.50f),
-                    new Vector3(x, y - 0.35f, -53.62f), acBracket));
+                var body = GeometryKit.Box("Vis_TeachAC", new Vector3(0.85f, 0.60f, 0.22f),
+                    new Vector3(x, y, -53.74f), acBody);
+                NoShadow(body);
+                group.AddChild(body);
+                // 判废：风扇盘（Φ0.88 圆柱）投出的椭圆和「黑眉毛」叠在一起，整排像长斑，已撤。
+                // 判废：0.92m 通长托板从下往上看是一整条黑板，改成两根 0.10m 悬臂。
+                foreach (float armOffset in new[] { -0.30f, 0.30f })
+                {
+                    var arm = GeometryKit.Box("Vis_TeachACArm", new Vector3(0.10f, 0.05f, 0.30f),
+                        new Vector3(x + armOffset, y - 0.31f, -53.76f), acBracket);
+                    NoShadow(arm);
+                    group.AddChild(arm);
+                }
+                var pipe = GeometryKit.Cylinder("Vis_TeachACDrain", 0.02f, 1.10f,
+                    new Vector3(x + 0.30f, y - 0.92f, -53.80f), acPipe);
+                NoShadow(pipe);
+                group.AddChild(pipe);
             }
         }
 
         // 入口雨棚（门洞上沿 2.4 + 0.25）——M6Y 加宽成门廊，两柱落地，教学楼不再是一块平板
-        group.AddChild(GeometryKit.Box("Vis_TeachCanopy", new Vector3(8.4f, 0.18f, 2.1f),
-            new Vector3(-14f, 2.86f, -52.95f), concrete));
+        // M7BC：顶板从 0.18 加到 0.30（原来正面看只有一条白线），底面压一条 3cm 暗色檐底，
+        // 门廊才有「板厚 + 板下阴影」。
+        group.AddChild(GeometryKit.Box("Vis_TeachCanopy", new Vector3(8.4f, 0.30f, 2.1f),
+            new Vector3(-14f, 2.92f, -52.95f), concrete));
+        group.AddChild(GeometryKit.Box("Vis_TeachCanopySoffit", new Vector3(8.36f, 0.03f, 2.06f),
+            new Vector3(-14f, 2.755f, -52.95f), acShadow));
         foreach (float x in new[] { -17.5f, -10.5f })
         {
             group.AddChild(GeometryKit.Box("Vis_TeachPorticoColumn", new Vector3(0.34f, 2.78f, 0.34f),
@@ -4856,8 +4900,10 @@ public partial class CampusSpike : Node3D
         // 参考图不是一栋 30m 独立盒子，而是中央五层主楼 + 两侧四层长翼。
         // 补两段纯视觉侧翼：左翼与主楼同一立面衔接；右翼隔着主路，
         // 退到食堂后方，避免压到 x±3 的主路。均不挂碰撞、不改 BuiltCount 语义。
-        Material wingWall = GeometryKit.Solid("Vis_WingWall",
-            new Color(0.460f, 0.450f, 0.430f));
+        // M7BC：侧翼原本是「深灰纯色板 + 近黑板窗」，跟主楼不是一个建筑。
+        // 墙换主楼同款程序化外墙（浅灰 + 颗粒/潮渍/雨痕），窗共用天光渐变玻璃。
+        Material wingWall = GeometryKit.BuildingWall("BuildingWing",
+            new Color(0.560f, 0.590f, 0.600f), 1.4f);
         StandardMaterial3D wingBand = GeometryKit.Solid("Vis_WingBand",
             new Color(0.80f, 0.78f, 0.72f));
         StandardMaterial3D wingFrame = GeometryKit.Solid("Vis_WingFrame",
@@ -4865,15 +4911,7 @@ public partial class CampusSpike : Node3D
         wingFrame.EmissionEnabled = true;
         wingFrame.Emission = new Color(0.46f, 0.45f, 0.41f);
         wingFrame.EmissionEnergyMultiplier = 0.20f;
-        StandardMaterial3D wingGlass = GeometryKit.Solid("Vis_WingGlassDark",
-            new Color(0.024f, 0.030f, 0.040f));
-        wingGlass.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
-        wingGlass.Roughness = 0.90f;
-        wingGlass.Metallic = 0f;
-        wingGlass.MetallicSpecular = 0.10f;
-        wingGlass.Roughness = 0.90f;
-        wingGlass.Metallic = 0f;
-        wingGlass.MetallicSpecular = 0.10f;
+        Material wingGlass = BuildWindowGlass();
         StandardMaterial3D wingAc = GeometryKit.Solid("Vis_WingAc",
             new Color(0.66f, 0.67f, 0.66f));
         StandardMaterial3D wingSeam = GeometryKit.Solid("Vis_WingSeam",
