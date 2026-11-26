@@ -302,6 +302,13 @@ if pb_spine and pb_foot and pb_toe:
 else:
     report["pack"] = "skipped: missing bones"
 
+# 6b) 裤侧白条：两种做法都判废（2026-11-26 实机）
+#   a) 几何面片（0.8cm 厚 / 2cm 宽，绑 UpLeg+Leg）：侧视干净，但后视会在裤腿外缘伸出两条
+#      2cm 的白鳍，膝弯处还断成两截；
+#   b) 材质岛（把最外侧一窄条裤面换白材质）：腿只有 ~200 面，选面必然锯齿；
+#      带宽收到 ±1.3cm 会断成虚线，补两圈邻接面又会外溢成整片灰裤腿。
+#   结论：这条细节要真做，得换更高密度的裤腿网格或在贴图上画，本轮不做。
+
 # 7) 只保留 walk 骨架自己的动作
 keep = None
 if walk_arm.animation_data and walk_arm.animation_data.action:
