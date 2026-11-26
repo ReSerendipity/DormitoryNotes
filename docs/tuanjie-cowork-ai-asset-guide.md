@@ -241,12 +241,20 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
   切到 `tuanjie_avatar_v2_uni.glb`（缺失才回退），每人一套材质覆写（vertex color + 5 档乘色 + 缩放 ×1.07）
   与「同一动作 seek 不同相位后暂停」。坑：`pack_shell` 深色写在 `albedo_color`（无贴图），
   覆写要乘不能赋值，否则 NPC 背白色书包。
+- 2026-11-26 七次更新（**发壳去头盔感**）：`paint_uniform_v2.py` §6c 在下缘加 13 片锥形发梢
+  （根宽 2.0–2.8cm、厚 4.5mm、长 3–9cm、各自外翻/侧偏不同，长度统一 ×0.8 避免搭到领口），
+  独立材质 `hair_shell`（albedo 0.048/0.028/0.022、rough 0.55、metallic 0），100% 绑 `Head`，作第三材质槽。
+  新规格 **3,892,632 B**（+156 tris）。判废：整圈双层发片（半径 1.02→1.14 倍）
+  侧视是一块深色硬壳旗子从鲍伯后面翘出去，已撤并写进脚本注释。
+  限制：头发那一片镜面高光来自贴图 roughness，几何改不动；要真哑光只能重烘 roughness。
 - 实机证据：`reports/p22-m7au-over-shoulder-dusk.png`、`p22-m7au-over-shoulder.png`、
   `p22-m7au-char-closeup.png`、三联对比 `reports/m7at-recolor-compare.png`；
   校服版九图 `reports/M7AY-contact-sheet-2026-11-26.png`、`reports/M7AZ-contact-sheet-2026-11-26.png`、
-  主角特写 `reports/p22-m7az-over-shoulder-dusk.png`、诊断四视角 `reports/inspect-uni-*.png`。
-- 已知未修：裤侧白条（贴图相乘提不亮）、鞋是黑色（原贴图深色）、发壳仍像头盔、背包在越肩机位下偏宽
-  （侧袋多出 2cm 与手臂相贴）、同框 NPC 仍是旧模型、浅灰外套在黄昏暖光下偏棕。
+  `reports/M7BB-contact-sheet-2026-11-26.png`、主角特写 `reports/p22-m7az-over-shoulder-dusk.png`、
+  `reports/p22-m7bb-hair2-over-shoulder.png`、诊断四视角 `reports/inspect-uni-*.png`。
+- 已知未修：裤侧白条（贴图相乘提不亮）、鞋是黑色（原贴图深色）、
+  **头发的镜面高光仍是连续一整片**（贴图 roughness 决定）、正脸刘海仍是一整片平直发帘、
+  背包在越肩机位下偏宽（侧袋多出 2cm 与手臂相贴）、浅灰外套在黄昏暖光下偏棕。
 - 全部中间产物在 `builds/ai-probe/`（gitignore）；过程记忆见
   `~/.trae-cn/memory/.../project_memory.md` 的 2026-11-23/24/26 各节。
 

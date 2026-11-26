@@ -12,6 +12,8 @@
 2. **硬壳双肩包**：程序化倒角盒体（主壳 0.21×0.12×0.30 m + 侧袋×2 + 顶提手 + 上盖分缝 +
    前袋贴片，共 8 块），100% 权重绑到 Spine2，并入同一蒙皮网格作第二个材质槽
    （近黑、粗糙 0.80）。
+3. **发梢去头盔感**：鲍伯头下缘 13 片锥形发梢（长度/外翻/侧偏各不同），独立材质 `hair_shell`，
+   100% 权重绑 Head，作第三材质槽——把「一条硬直边」打成参差发尾。
 
 blender -b --factory-startup --python tools/blender/paint_uniform_v2.py -- \
     <walk.fbx> <textured.fbx> <out.glb> <report.json>
@@ -292,13 +294,14 @@ if pb_spine and pb_foot and pb_toe:
     }
 
     # 并入主网格：顶点组按名合并，材质槽自动追加
+    tris_before_pack = len(dest.data.polygons)
     for ob in bpy.data.objects:
         ob.select_set(False)
     pack.select_set(True)
     dest.select_set(True)
     bpy.context.view_layer.objects.active = dest
     bpy.ops.object.join()
-    report["pack_joined_tris"] = len(dest.data.polygons) - 19846
+    report["pack_joined_tris"] = len(dest.data.polygons) - tris_before_pack
 else:
     report["pack"] = "skipped: missing bones"
 
@@ -308,6 +311,101 @@ else:
 #   b) 材质岛（把最外侧一窄条裤面换白材质）：腿只有 ~200 面，选面必然锯齿；
 #      带宽收到 ±1.3cm 会断成虚线，补两圈邻接面又会外溢成整片灰裤腿。
 #   结论：这条细节要真做，得换更高密度的裤腿网格或在贴图上画，本轮不做。
+
+# 6c) 发壳去头盔感：鲍伯头下缘挂一圈参差发梢
+#     原始头是一整块光滑圆壳（高光是一整片），下缘是一条笔直的硬边，实机读作「头盔」。
+#     做法：沿下缘按角度放 13 片锥形发梢，长度/外翻/侧偏互不相同（最长 9cm 在颈后），
+#     薄片贴着头发面往下垂，只把「硬直边」打成参差；单独材质 hair_shell，100% 绑 Head。
+#     判废记录：试过「整圈双层发片」（半径外扩 1.02→1.14 倍）——侧视是一块深色硬壳旗子
+#     从鲍伯后面翘出去，比原来的头盔更假，已撤。
+pb_head = walk_arm.pose.bones.get("Head")
+if pb_head:
+    import math
+
+    head_center = Vector((pb_head.head.x, 1.380, -0.014))
+    a_x, a_z = 0.104, 0.114
+    hair_specs = [
+        # (角度°, 长度, 外翻, 侧偏, 起始高度, 根宽)
+        (106, 0.038, 0.008, 0.006, 1.386, 0.020),
+        (118, 0.052, 0.010, -0.008, 1.388, 0.022),
+        (132, 0.044, 0.012, 0.008, 1.388, 0.024),
+        (145, 0.066, 0.014, -0.006, 1.392, 0.026),
+        (158, 0.048, 0.012, 0.010, 1.390, 0.022),
+        (168, 0.078, 0.016, -0.008, 1.394, 0.026),
+        (176, 0.056, 0.014, 0.004, 1.392, 0.028),
+        (184, 0.090, 0.018, 0.010, 1.396, 0.028),
+        (192, 0.058, 0.014, -0.004, 1.392, 0.026),
+        (202, 0.080, 0.016, 0.008, 1.394, 0.026),
+        (215, 0.050, 0.012, -0.010, 1.390, 0.022),
+        (228, 0.064, 0.014, 0.006, 1.392, 0.024),
+        (242, 0.040, 0.010, -0.006, 1.386, 0.020),
+    ]
+    locks = []
+    for ang, length, out, curl, top_y, w in hair_specs:
+        rad = math.radians(ang)
+        n = Vector((math.sin(rad), 0.0, math.cos(rad)))
+        t = Vector((math.cos(rad), 0.0, -math.sin(rad)))
+        base = Vector((head_center.x + a_x * n.x * 0.98,
+                       top_y,
+                       head_center.z + a_z * n.z * 0.98))
+        mesh = bpy.data.meshes.new("HairLockMesh")
+        bm = bmesh.new()
+        down = Vector((0.0, -1.0, 0.0))
+        w0, th0 = w * 0.5, 0.0045
+        w1, th1 = w * 0.40, 0.002
+        # 长度整体收 0.8：第一版最长 9cm 直接搭在校服领口上，读作「假发边」，不是发梢。
+        tip = base + n * out + t * curl + down * (length * 0.8)
+        vs = []
+        for sign_w, sign_n in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            vs.append(bm.verts.new(base + t * (w0 * sign_w) + n * (th0 * sign_n)))
+        for sign_w, sign_n in ((1, 1), (-1, 1), (-1, -1), (1, -1)):
+            vs.append(bm.verts.new(tip + t * (w1 * sign_w) + n * (th1 * sign_n)))
+        bm.faces.new((vs[0], vs[1], vs[2], vs[3]))
+        bm.faces.new((vs[7], vs[6], vs[5], vs[4]))
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((vs[i], vs[j], vs[4 + j], vs[4 + i]))
+        bm.to_mesh(mesh)
+        bm.free()
+        ob = bpy.data.objects.new("HairLock", mesh)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.matrix_world = dest.matrix_world
+        locks.append(ob)
+
+    for ob in bpy.data.objects:
+        ob.select_set(False)
+    for ob in locks:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = locks[0]
+    bpy.ops.object.join()
+    hair = locks[0]
+    hair.name = "HairTufts"
+
+    hair_mat = bpy.data.materials.new("hair_shell")
+    hair_mat.use_nodes = True
+    hbs = next(n for n in hair_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    hbs.inputs["Base Color"].default_value = (0.048, 0.028, 0.022, 1.0)
+    hbs.inputs["Metallic"].default_value = 0.0
+    hbs.inputs["Roughness"].default_value = 0.55
+    hair.data.materials.append(hair_mat)
+    hair_uv = hair.data.uv_layers.new(name="UVMap")
+    for loop in hair.data.loops:
+        hair_uv.data[loop.index].uv = (0.5, 0.5)
+    hair_col = hair.data.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
+    for v in hair.data.vertices:
+        hair_col.data[v.index].color = (1.0, 1.0, 1.0, 1.0)
+    hvg = hair.vertex_groups.new(name="Head")
+    hvg.add([v.index for v in hair.data.vertices], 1.0, "REPLACE")
+
+    for ob in bpy.data.objects:
+        ob.select_set(False)
+    hair.select_set(True)
+    dest.select_set(True)
+    bpy.context.view_layer.objects.active = dest
+    bpy.ops.object.join()
+    report["hair_locks"] = len(hair_specs)
+else:
+    report["hair_locks"] = "skipped: no Head bone"
 
 # 7) 只保留 walk 骨架自己的动作
 keep = None
