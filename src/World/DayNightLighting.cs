@@ -138,6 +138,9 @@ namespace DormitoryNotes.World
         private MultiMeshInstance3D? _duskLitWindows;
         private OmniLight3D? _duskFill;
         private OmniLight3D? _duskCoolFill;
+        /// <summary>M7BD：窗玻璃共享材质（Vis_WinGlassBatch 的 MaterialOverride），
+        /// 黄昏反照由 ApplySkybox 的 warm 权重写 dusk_mix，避免再刷一层时间曲线。</summary>
+        private ShaderMaterial? _windowGlassMaterial;
         private List<MeshInstance3D> _dormWindowGlow = new();
         private List<MeshInstance3D> _teachWindowGlow = new();
         private List<MeshInstance3D> _gateWindowGlow = new();
@@ -562,6 +565,19 @@ namespace DormitoryNotes.World
             skyMat.SetShaderParameter("moon_dir",
                 new Vector3(-0.45f, 0.60f, 0.70f).Normalized());
             skyMat.SetShaderParameter("moon_energy", nightFade);
+            // M7BD：黄昏窗面反照。M7BC 的玻璃只有天光渐变 + 常量自发光，17:50 读成
+            // 一排冷蓝屏；参考图的窗是暖天台翻进玻璃（上沿橙、下沿暗）。
+            // 与天空同一份 warm 权重驱动，白昼/夜里 warm=0 自动回落，不改昼夜曲线。
+            if (_windowGlassMaterial == null || !IsInstanceValid(_windowGlassMaterial))
+            {
+                _windowGlassMaterial = GetTree().Root.FindChild("Vis_WinGlassBatch", true, false)
+                    is MeshInstance3D glassBatch
+                    && glassBatch.MaterialOverride is ShaderMaterial glassMat
+                        ? glassMat
+                        : null;
+            }
+            if (_windowGlassMaterial != null)
+                _windowGlassMaterial.SetShaderParameter("dusk_mix", warm * 0.85f);
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
             float cloudCover = 0.34f + 0.10f * sunStrength + 0.82f * warm;
             skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.18f, 0.94f));

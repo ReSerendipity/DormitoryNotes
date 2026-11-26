@@ -115,6 +115,19 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             HideDebugChrome();
 
+            // M7BD 排查用：`--p22-hideac` 隐掉 16 台外机（机臂/冷凝管一起），
+            // 用来判断窗顶那排「黑眉毛」是外机自身还是它的投影。
+            if (HasUserArg("--p22-hideac")
+                && GetTree().Root.FindChild("Vis_TeachFacade", true, false) is Node3D facade)
+            {
+                foreach (Node child in facade.GetChildren())
+                {
+                    string n = child.Name.ToString();
+                    if (n.Contains("TeachAC") && child is Node3D ac)
+                        ac.Visible = false;
+                }
+            }
+
             FirstPersonController player = GetNode<FirstPersonController>("../Player");
             Camera3D camera = player.GetNode<Camera3D>("Camera3D");
 
@@ -152,7 +165,10 @@ namespace DormitoryNotes.Spike
             // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
             await Shoot(clock, player, camera, 1070, new Vector3(-2f, 1.70f, 9f), 0f, 0.05f, "dusk-campus");
             await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
-
+            // M7BD：夜景主楼机位。原 in-night 是校门机位（楼体不在画内），
+            // 窗玻璃加了常量自发光后一直没在夜里验过——需要一张同轴夜景才能判断
+            // 111 樘窗是「亮着的教室」还是「一排蓝色屏幕」。
+            await Shoot(clock, player, camera, 1290, new Vector3(-14f, 1.7f, -30f), 0f, 0.09f, "night-mainblock");
 
 
 

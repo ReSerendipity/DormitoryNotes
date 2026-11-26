@@ -4798,6 +4798,8 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
             new Color(0.600f, 0.610f, 0.600f));
         acBody.EmissionEnabled = true;
+        // M7BD 判废：仰视窗顶的「黑眉毛」不是外机底面（自发光从 0.05 抬到 0.16 后放大对照无变化，
+        // 用 --p22-hideac 隐掉全部外机也仍在），是别处几何投在墙上的影，故自发光回调 0.05。
         acBody.Emission = new Color(0.30f, 0.31f, 0.30f);
         acBody.EmissionEnergyMultiplier = 0.05f;
         StandardMaterial3D acShadow = GeometryKit.Solid("Vis_AcShadowPlate",
