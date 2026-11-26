@@ -237,6 +237,10 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
   新规格 **19,142 tris body + 480 tris pack / 52 骨 / 3,871,552 B**，九图 `M7AZ-contact-sheet-2026-11-26.png`。
   注意：**同一份 walk.fbx 在不同轮次导入出的面数可能不同**（19,846 → 19,142），
   UV 逐多边形拷贝仍应保持 `mismatch=0`，判据看 mismatch 而不是面数。
+- 2026-11-26 六次更新（**取证人流换同款**）：`P22GateShot.SpawnCrowdBacks()` 从 `avatar_mvp.glb`
+  切到 `tuanjie_avatar_v2_uni.glb`（缺失才回退），每人一套材质覆写（vertex color + 5 档乘色 + 缩放 ×1.07）
+  与「同一动作 seek 不同相位后暂停」。坑：`pack_shell` 深色写在 `albedo_color`（无贴图），
+  覆写要乘不能赋值，否则 NPC 背白色书包。
 - 实机证据：`reports/p22-m7au-over-shoulder-dusk.png`、`p22-m7au-over-shoulder.png`、
   `p22-m7au-char-closeup.png`、三联对比 `reports/m7at-recolor-compare.png`；
   校服版九图 `reports/M7AY-contact-sheet-2026-11-26.png`、`reports/M7AZ-contact-sheet-2026-11-26.png`、
