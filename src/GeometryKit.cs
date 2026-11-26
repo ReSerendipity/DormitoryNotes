@@ -114,6 +114,32 @@ public static class GeometryKit
 
     public const string BuildingWallShaderPath = "res://src/Shaders/BuildingWall.gdshader";
 
+    public const string WindowGlassShaderPath = "res://src/Shaders/WindowGlass.gdshader";
+
+    /// <summary>
+    /// M7BC：窗玻璃程序化材质（上亮下暗的天光渐变 + 顶部反光条），按名共享。
+    /// 同 BuildingWall：三栋楼/两翼所有窗户共用一份 ShaderMaterial，
+    /// AUD-541「静态几何必须挂共享材质」才成立；shader 缺失时回退 Solid 深蓝。
+    /// </summary>
+    public static Material WindowGlass(string name = "Vis_WindowGlass")
+    {
+        if (ShaderCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        Shader? shader = GD.Load<Shader>(WindowGlassShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[M7BC] window glass shader not found: {WindowGlassShaderPath}; fallback to Solid");
+            return Solid(name + "_Fallback", new Color(0.19f, 0.23f, 0.27f));
+        }
+
+        var mat = new ShaderMaterial { Shader = shader };
+        ShaderCache[name] = mat;
+        return mat;
+    }
+
     /// <summary>P11-5：tools/blender/gen_wall_detail.py 生成的灰泥细节图（1024²、均值 0.5）。</summary>
     public const string WallDetailTexturePath = "res://assets/art/surfaces/GEN_PlasterDetail_1024.png";
 
