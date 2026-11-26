@@ -935,3 +935,34 @@ M7AW 的九图却显示「白蓬外套 + 棕裤、没有背包」，与参考（
 
 - 人物 **4.15/5**（较 M7AX 的 4.10 提 0.05：背包有分件、手不再是白手套）。
 - 其余四维不变，**五维 4.20 / 4.15 / 4.15 / 4.20 / 4.20，均值 4.14**；仍未宣布目标达成。
+
+## M7BA（2026-11-26）：取证人群换成 v2 校服资产
+
+### 问题
+
+`P22GateShot.SpawnCrowdBacks()` 一直用旧的 `avatar_mvp.glb`（M5 时期的低模，材质名 `MvpJacket / MvpNavy / MvpHair`）。
+主角换成团结 v2 之后，同一张图里出现「前景真模型 + 背景卡通模型」两套画风，九图的 1/3/7/8 号机位最明显。
+
+### 做法
+
+- 人群改为优先加载 `assets/art/tuanjie_avatar_v2_uni.glb`（`ResourceLoader.Exists` 判断，缺失才回退 `avatar_mvp`）。
+- 每人一份材质覆写：`vertex_color_use_as_albedo = true`、`roughness 0.86`（`pack_shell` 0.80）、
+  乘色变体 5 档（白 / 冷 / 暖 / 中性 / 偏暗），缩放 ×1.07 与主角同口径。
+- **踩坑**：`pack_shell` 的深色写在 `albedo_color` 里（它没有贴图），第一版直接 `copy.AlbedoColor = tint`
+  会把它变白，实机看到「NPC 背白色书包」；必须 `mat.AlbedoColor * tint` 相乘。
+- 走位用同一个走路动作按序号 `Play → Seek(phase) → Pause`：不站桩，也不会各走各的漂移。
+
+### 结果
+
+- `p22-m7ba-over-shoulder.png` / `dusk-campus.png`：前后景同一套校服，背包同为深色硬壳；
+  远景 11 人纵深错开，身高与主角一致。
+- 九图 tag `m7ba`，拼版 `reports/M7BA-contact-sheet-2026-11-26.png`；门禁全绿
+  （单测 573/573、audit 210-0、`SPIKE_PASS`、`DORM2F_WALK 4/4`、`P1A_PASS 1080`），日志 `reports/m7ba-selftest.log`。
+- 五维自评不变：**4.20 / 4.15 / 4.15 / 4.20 / 4.20**——这一刀是「一致性」修补，不是新增维度得分；
+  但九图的「两套画风」破绽没有了。
+
+### 仍未修 / 新发现
+
+- 人群只有明度变体，没有换色系（v2 的 COLOR_0 已经烘死在校服配色里）；参考图里那种「白衬衫 + 深裤」的
+  另一个变体做不到——顶点色只能压暗。
+- 11 × 19,142 tris ≈ 21 万三角面，仅取证模式使用；**没有做移动端性能实测**，上 Android 前要量一次。

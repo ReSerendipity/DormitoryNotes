@@ -227,12 +227,16 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// M5 参考构图的人群背影片：复用已验证的 avatar_mvp.glb 作为同款学生，
-        /// 只摆位不带动画/碰撞，六人沿前庭纵深错开，给校门机位提供近中景人尺度。
+        /// M5 参考构图的人群背影片。M7BA：优先用团结 v2 校服资产（与主角同一套模型），
+        /// 避免「前景真模型 + 背景卡通模型」割裂；资产缺失时退回旧的 avatar_mvp.glb。
+        /// 只摆位不带动画/碰撞，按序号锁一个不同的中步相位，给校门机位提供近中景人尺度。
         /// </summary>
         private void SpawnCrowdBacks()
         {
-            const string path = "res://assets/art/avatar_mvp.glb";
+            const string v2Path = "res://assets/art/tuanjie_avatar_v2_uni.glb";
+            const string oldPath = "res://assets/art/avatar_mvp.glb";
+            bool useV2 = ResourceLoader.Exists(v2Path);
+            string path = useV2 ? v2Path : oldPath;
             if (!ResourceLoader.Exists(path))
                 return;
             var packed = ResourceLoader.Load<PackedScene>(path);
@@ -257,6 +261,13 @@ namespace DormitoryNotes.Spike
             {
                 new(0.20f, 0.16f, 0.13f), new(0.10f, 0.085f, 0.075f), new(0.30f, 0.24f, 0.19f),
             };
+            // v2 资产自带 COLOR_0 校服配色，NPC 只能整层乘色（乘在顶点色之上），
+            // 所以变体控制在「同款校服不同明度/冷暖」而不是换色系。
+            Color[] v2Tints =
+            {
+                new(1.00f, 1.00f, 1.00f), new(0.80f, 0.85f, 0.94f), new(1.00f, 0.93f, 0.86f),
+                new(0.88f, 0.90f, 0.90f), new(0.72f, 0.74f, 0.80f),
+            };
             for (int i = 0; i < spots.Length; i++)
             {
                 if (packed.Instantiate() is not Node3D model)
@@ -264,6 +275,60 @@ namespace DormitoryNotes.Spike
                 model.Name = "CrowdBack_" + i;
                 model.Position = spots[i];
                 model.RotationDegrees = new Vector3(0f, 180f, 0f);
+                float phase = i * 1.7f + 0.4f;
+                if (useV2)
+                {
+                    // 与主角同口径（PlayerAvatar.V2ModelScale）放大，人流身高才不会比主角矮一头。
+                    model.Scale = Vector3.One * (scales[i] * 1.07f);
+                    Color tint = v2Tints[i % v2Tints.Length];
+                    var v2Own = new Dictionary<string, BaseMaterial3D>();
+                    foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false)
+                                 .OfType<MeshInstance3D>())
+                    {
+                        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                        mesh.Layers = 3;
+                        var srcMesh = mesh.Mesh;
+                        if (srcMesh == null)
+                            continue;
+                        for (int s = 0; s < srcMesh.GetSurfaceCount(); s++)
+                        {
+                            if (mesh.GetActiveMaterial(s) is not BaseMaterial3D mat)
+                                continue;
+                            string key = mat.ResourceName;
+                            if (!v2Own.TryGetValue(key, out var copy))
+                            {
+                                copy = (BaseMaterial3D)mat.Duplicate();
+                                copy.VertexColorUseAsAlbedo = true;
+                                copy.Roughness = key == "pack_shell" ? 0.80f : 0.86f;
+                                // 必须乘而不是赋值：pack_shell 的深色是写在 albedo_color 里的
+                                // （它没有贴图），直接赋值会把它变白，实机看到 NPC 背白色书包。
+                                copy.AlbedoColor = mat.AlbedoColor * tint;
+                                if (copy is StandardMaterial3D sm)
+                                {
+                                    sm.Metallic = 0f;
+                                    sm.MetallicSpecular = 0.16f;
+                                }
+                                v2Own[key] = copy;
+                            }
+                            mesh.SetSurfaceOverrideMaterial(s, copy);
+                        }
+                    }
+                    // 同一个走路动作按序号 seek 到不同相位再暂停：人流不站桩，也不会各走各的漂移。
+                    foreach (var ap in model.FindChildren("*", "AnimationPlayer", true, false)
+                                 .OfType<AnimationPlayer>())
+                    {
+                        string[] list = ap.GetAnimationList();
+                        if (list.Length == 0)
+                            continue;
+                        double len = ap.GetAnimation(list[0]).Length;
+                        ap.Play(list[0]);
+                        ap.Seek(phase % Mathf.Max(len, 0.1f), true);
+                        ap.Pause();
+                        break;
+                    }
+                }
+                else
+                {
                 model.Scale = Vector3.One * scales[i];
                 // M5：三名 NPC 变体（外套深灰/藏青/浅灰 × 发色深棕/近黑/栗色），
                 // 避免整条校门人流是同一个模型；每个 clone 复制一份材质，互不串色。
@@ -304,7 +369,6 @@ namespace DormitoryNotes.Spike
                     }
                 }
                 // 人流不能全像站桩：每个 clone 按序号锁一个不同的中步相位。
-                float phase = i * 1.7f + 0.4f;
                 float swing = Mathf.Sin(phase) * 0.30f;
                 if (model.FindChild("LegL", true, false) is Node3D legL
                     && model.FindChild("LegR", true, false) is Node3D legR
@@ -315,6 +379,7 @@ namespace DormitoryNotes.Spike
                     legR.Rotation = new Vector3(-swing, 0f, 0f);
                     armL.Rotation = new Vector3(-swing * 0.8f, 0f, 0f);
                     armR.Rotation = new Vector3(swing * 0.8f, 0f, 0f);
+                }
                 }
                 group.AddChild(model);
             }
