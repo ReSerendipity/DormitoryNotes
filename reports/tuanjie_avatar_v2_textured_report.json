@@ -1,0 +1,108 @@
+{
+  "input": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured.fbx",
+  "output": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured.glb",
+  "objects": [
+    {
+      "name": "Armature",
+      "type": "ARMATURE",
+      "scale": [
+        1.0,
+        0.9999998211860657,
+        0.9999998211860657
+      ],
+      "bones": 52
+    },
+    {
+      "name": "tripo_node_07f584cb",
+      "type": "MESH",
+      "scale": [
+        1.0,
+        0.9999999403953552,
+        0.9999999403953552
+      ],
+      "verts": 14116,
+      "polys": 19846,
+      "materials": [
+        "tripo_mat_07f584cb"
+      ],
+      "has_skin": true,
+      "world_bbox": [
+        [
+          -0.32132527232170105,
+          -0.2744813561439514,
+          -0.7785893678665161
+        ],
+        [
+          0.29186367988586426,
+          0.18371880054473877,
+          0.8361802697181702
+        ]
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "tripo_mat_07f584cb",
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL",
+        "NORMAL_MAP",
+        "TEX_IMAGE",
+        "TEX_IMAGE",
+        "TEX_IMAGE",
+        "TEX_IMAGE"
+      ],
+      "metallic": 0.0,
+      "roughness_linked": true
+    }
+  ],
+  "textures": [
+    {
+      "name": "tripo_model_basecolor",
+      "size": [
+        2048,
+        2048
+      ],
+      "has_data": true,
+      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_basecolor.jpg"
+    },
+    {
+      "name": "tripo_model_metallic",
+      "size": [
+        2048,
+        2048
+      ],
+      "has_data": true,
+      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_metallic.jpg"
+    },
+    {
+      "name": "tripo_model_normal",
+      "size": [
+        2048,
+        2048
+      ],
+      "has_data": true,
+      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_normal.jpg"
+    },
+    {
+      "name": "tripo_model_roughness",
+      "size": [
+        2048,
+        2048
+      ],
+      "has_data": true,
+      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_roughness.jpg"
+    }
+  ],
+  "animations": [
+    {
+      "name": "Armature|Armature|Armature|Reconstructed_Action",
+      "fcurves": 529,
+      "range": [
+        1.0,
+        49.0
+      ]
+    }
+  ],
+  "glb_size": 3980688
+}

@@ -59,6 +59,9 @@ reports/*.py
 assets/art/gate_campus_*.png
 assets/art/gate_campus_*.png.import
 
+# raw 源料目录由 .gdignore 屏蔽（Godot 不导入），其下 .import 侧车无意义，不入库
+assets/art/raw/**/*.import
+
 # 本地工具缓存 / CLI 配置
 __pycache__/
 *.pyc
