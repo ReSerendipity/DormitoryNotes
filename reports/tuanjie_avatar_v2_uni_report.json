@@ -1,0 +1,55 @@
+{
+  "dest": {
+    "name": "model.001",
+    "polys": 19846,
+    "verts": 15647
+  },
+  "src": {
+    "name": "tripo_node_07f584cb",
+    "polys": 19846,
+    "verts": 14116
+  },
+  "uv_index_copied": 19846,
+  "uv_index_mismatch": 0,
+  "images": [
+    "tripo_model_basecolor",
+    "tripo_model_metallic",
+    "tripo_model_normal",
+    "tripo_model_roughness"
+  ],
+  "color": {
+    "domain": "POINT",
+    "attr": "Col",
+    "dominant_counts": {
+      "jacket": 4611,
+      "sleeve": 2100,
+      "leg": 4129,
+      "keep": 4807
+    }
+  },
+  "pack_back_z": -0.188,
+  "pack": {
+    "center": [
+      0.0003,
+      1.057,
+      -0.198
+    ],
+    "size": [
+      0.21,
+      0.12,
+      0.3
+    ],
+    "forward": [
+      0.0983,
+      0.0,
+      0.9952
+    ]
+  },
+  "pack_joined_tris": 30,
+  "keep_action": "Armature|Armature|Reconstructed_Action",
+  "materials_out": [
+    "tripo_tex_material",
+    "pack_shell"
+  ],
+  "glb_size": 4118468
+}
