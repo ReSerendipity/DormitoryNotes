@@ -61,7 +61,14 @@ func _init():
 				copy.vertex_color_use_as_albedo = true
 				copy.roughness = 0.86
 				if mat.resource_name == "pack_shell":
-					copy.roughness = 0.80
+					# M7BE：背包背面那块「浅灰卡片」是平直面 + 低粗糙 + 高光共同读出来的，
+					# 素材里本来就没有 basecolor 贴图。这里与 PlayerAvatar.cs 的 pack_shell
+					# 分支保持同一组数值：贴图置空、底色压黑、粗糙拉高、镜面压到 0.05。
+					copy.albedo_texture = null
+					copy.albedo_color = Color(0.012, 0.013, 0.016)
+					copy.roughness = 0.92
+					if copy is StandardMaterial3D:
+						(copy as StandardMaterial3D).metallic_specular = 0.05
 				mi.set_surface_override_material(i, copy)
 	var ap = null
 	for c in model.get_children():

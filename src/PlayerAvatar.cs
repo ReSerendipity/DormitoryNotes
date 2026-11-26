@@ -215,11 +215,15 @@ namespace DormitoryNotes.Spike
                         }
                         else if (mat.ResourceName == "pack_shell")
                         {
-                            // M7AX 程序化硬壳包：哑光壳面 0.80 比默认 .86 有「硬壳」读感但不会
-                            // 在黄昏斜光下反射成一块亮灰板；再给极弱冷灰自发光避免夜间全黑。
-                            copy.Roughness = 0.80f;
+                            // M7BE：这块硬壳素材里没有 basecolor 贴图，背面平直面上那块「浅灰卡片」
+                            // 是低粗糙 + 0.16 镜面在正对镜头的平面上打出的高光（像素实测该面均值
+                            // 0.18，压镜面后 0.07）。清贴图、底色压黑、粗糙 0.92、镜面 0.05，
+                            // 卡片消失，壳面读作哑光硬壳；再给极弱冷灰自发光避免夜间全黑。
+                            copy.AlbedoTexture = null;
+                            copy.AlbedoColor = new Color(0.012f, 0.013f, 0.016f);
+                            copy.Roughness = 0.92f;
                             if (copy is StandardMaterial3D packStd)
-                                packStd.MetallicSpecular = 0.16f;
+                                packStd.MetallicSpecular = 0.05f;
                             copy.EmissionEnabled = true;
                             copy.Emission = new Color(0.014f, 0.016f, 0.020f);
                             copy.EmissionEnergyMultiplier = 1.0f;
