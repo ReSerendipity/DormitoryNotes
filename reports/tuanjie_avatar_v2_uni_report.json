@@ -51,11 +51,16 @@
   },
   "pack_joined_tris": 240,
   "hair_locks": 19,
+  "face_lines": 4,
+  "lip_tint_verts": 0,
+  "face_skin_polys": 1429,
   "keep_action": "Armature|Armature|Reconstructed_Action",
   "materials_out": [
     "tripo_tex_material",
     "pack_shell",
-    "hair_shell"
+    "hair_shell",
+    "face_line",
+    "face_skin"
   ],
-  "glb_size": 3920856
+  "glb_size": 3935144
 }
