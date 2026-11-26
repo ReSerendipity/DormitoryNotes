@@ -49,6 +49,16 @@ namespace DormitoryNotes.Spike
             return fallback;
         }
 
+        private static bool HasUserArg(string flag)
+        {
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg == flag)
+                    return true;
+            }
+            return false;
+        }
+
         public override void _Ready()
         {
             _tag = ParseTag();
@@ -93,7 +103,10 @@ namespace DormitoryNotes.Spike
                 quest.ForceQuest("追校", "同正教学楼", "教学楼入口", teach, 8f);
             }
 
-            SpawnCrowdBacks();
+            // M7BB：A/B 量人群成本——`--p22-nocrowd` 时不铺人群，用 RENDER_TOTAL_PRIMITIVES_IN_FRAME
+            // 的差值回答「11 个 v2 学生到底多画多少面」。
+            if (!HasUserArg("--p22-nocrowd"))
+                SpawnCrowdBacks();
 
 
             // DebugTool 在自己的 _Ready 里会把 DebugOverlay 重新置可见；等它建完再关，
@@ -208,6 +221,7 @@ namespace DormitoryNotes.Spike
             GD.Print(err == Error.Ok
                 ? $"P22_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
                 : $"P22_SHOT_FAILED {err}");
+            GD.Print($"P22_PRIMS {label} prims={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)}");
         }
 
         private void HideDebugChrome()
