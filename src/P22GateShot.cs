@@ -329,14 +329,24 @@ namespace DormitoryNotes.Spike
                             {
                                 copy = (BaseMaterial3D)mat.Duplicate();
                                 copy.VertexColorUseAsAlbedo = true;
-                                copy.Roughness = key == "pack_shell" ? 0.80f : 0.86f;
-                                // 必须乘而不是赋值：pack_shell 的深色是写在 albedo_color 里的
-                                // （它没有贴图），直接赋值会把它变白，实机看到 NPC 背白色书包。
-                                copy.AlbedoColor = mat.AlbedoColor * tint;
+                                copy.Roughness = key == "pack_shell" ? 0.92f : 0.86f;
+                                if (key == "pack_shell")
+                                {
+                                    // M7BE：与 PlayerAvatar 同口径——壳面没有贴图，压镜面消掉竖直背面
+                                    // 那块「浅灰卡片」。NPC 只换 tint，不改这组结构参数。
+                                    copy.AlbedoTexture = null;
+                                    copy.AlbedoColor = new Color(0.012f, 0.013f, 0.016f) * tint;
+                                }
+                                else
+                                {
+                                    // 必须乘而不是赋值：深色是写在 albedo_color 里的（没有贴图），
+                                    // 直接赋值会把它变白，实机看到 NPC 背白色书包。
+                                    copy.AlbedoColor = mat.AlbedoColor * tint;
+                                }
                                 if (copy is StandardMaterial3D sm)
                                 {
                                     sm.Metallic = 0f;
-                                    sm.MetallicSpecular = 0.16f;
+                                    sm.MetallicSpecular = key == "pack_shell" ? 0.05f : 0.16f;
                                 }
                                 v2Own[key] = copy;
                             }

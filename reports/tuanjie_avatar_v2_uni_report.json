@@ -50,12 +50,12 @@
     ]
   },
   "pack_joined_tris": 240,
-  "hair_locks": 13,
+  "hair_locks": 19,
   "keep_action": "Armature|Armature|Reconstructed_Action",
   "materials_out": [
     "tripo_tex_material",
     "pack_shell",
     "hair_shell"
   ],
-  "glb_size": 3892632
+  "glb_size": 3920856
 }
