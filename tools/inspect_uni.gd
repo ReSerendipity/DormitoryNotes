@@ -60,6 +60,13 @@ func _init():
 				var copy: BaseMaterial3D = mat.duplicate()
 				copy.vertex_color_use_as_albedo = true
 				copy.roughness = 0.86
+				if mat.resource_name == "face_skin":
+					# M7BF：与 PlayerAvatar 同口径——头/颈面片去掉连续镜面反光。
+					copy.roughness = 0.95
+					if copy is StandardMaterial3D:
+						(copy as StandardMaterial3D).metallic_specular = 0.06
+				if mat.resource_name == "face_line":
+					copy.roughness = 0.62
 				if mat.resource_name == "pack_shell":
 					# M7BE：背包背面那块「浅灰卡片」是平直面 + 低粗糙 + 高光共同读出来的，
 					# 素材里本来就没有 basecolor 贴图。这里与 PlayerAvatar.cs 的 pack_shell

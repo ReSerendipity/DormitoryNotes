@@ -213,6 +213,19 @@ namespace DormitoryNotes.Spike
                             copy.EmissionEnergyMultiplier = 1.0f;
                             copy.Roughness = 0.95f;
                         }
+                        else if (mat.ResourceName == "face_skin")
+                        {
+                            // M7BF：头部面片单独一槽，只削高光——额头那片连续镜面反光是
+                            // 「塑料脸」的主要来源。贴图与顶点色照用，所以只动粗糙度/镜面。
+                            copy.Roughness = 0.95f;
+                            if (copy is StandardMaterial3D faceStd)
+                                faceStd.MetallicSpecular = 0.06f;
+                        }
+                        else if (mat.ResourceName == "face_line")
+                        {
+                            // M7BF：几何眉毛/上睫毛，别跟着身体那套 0.86 粗糙走。
+                            copy.Roughness = 0.62f;
+                        }
                         else if (mat.ResourceName == "pack_shell")
                         {
                             // M7BE：这块硬壳素材里没有 basecolor 贴图，背面平直面上那块「浅灰卡片」

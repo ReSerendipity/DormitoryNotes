@@ -430,6 +430,135 @@ if pb_head:
 else:
     report["hair_locks"] = "skipped: no Head bone"
 
+# 6d) 面部细节：几何眉毛 + 上睫毛（M7BF，2026-11-26）
+#     贴图里这张脸只有 ~10px 的涂出来的眼睛/嘴：没有眉毛、没有上眼线，特写下读作
+#     「贴纸脸」。贴图是 Tripo 打散的图集（脸被拆在多个岛里），在贴图上画不可控，
+#     所以改成加几何：两条眉毛弧 + 两条上睫毛带，单独材质 face_line，100% 绑 Head。
+#     坐标来自「相机射线 + 网格求交」的实测（眼睛 y≈1.436、间距 7cm、脸中线 x≈-0.018）；
+#     z 由 obj.ray_cast 沿 -Z 打回面部曲面再外推 1.5mm，避免穿模/悬空。
+#     尺寸：眉宽 3.0cm、弧高 3.5mm、厚 2.2mm；睫毛宽 3.2cm、抬到虹膜上沿 +9mm、厚 2.6mm。
+face_eyes = [(-0.053, 1.436), (0.017, 1.436)]
+if pb_head and report.get("hair_locks") not in (None, "skipped: no Head bone"):
+    import math
+
+    def surf_z(x, y):
+        bpy.context.view_layer.update()
+        hit, loc, nrm, idx = dest.ray_cast(Vector((x, y, 0.40)), Vector((0.0, 0.0, -1.0)))
+        if hit:
+            return loc.z
+        best = -9.9
+        for v in dest.data.vertices:
+            if abs(v.co.x - x) < 0.012 and abs(v.co.y - y) < 0.012 and v.co.z > best:
+                best = v.co.z
+        return best if best > -5.0 else 0.095
+
+    def ribbon(name, pts, thick, mat):
+        """pts: [(x, y)] 沿曲线的点列；生成一条贴着曲面的薄带（面朝 +Z）。"""
+        mesh = bpy.data.meshes.new(name + "Mesh")
+        bm = bmesh.new()
+        rows = ([], [])  # 上沿 / 下沿
+        for (x, y) in pts:
+            z = surf_z(x, y) + 0.0015
+            rows[0].append(bm.verts.new(Vector((x, y + thick * 0.5, z))))
+            rows[1].append(bm.verts.new(Vector((x, y - thick * 0.5, z))))
+        for i in range(len(pts) - 1):
+            bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
+        bm.to_mesh(mesh)
+        bm.free()
+        ob = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.matrix_world = dest.matrix_world
+        ob.data.materials.append(mat)
+        return ob
+
+    line_mat = bpy.data.materials.new("face_line")
+    line_mat.use_nodes = True
+    lbs = next(n for n in line_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    lbs.inputs["Base Color"].default_value = (0.030, 0.021, 0.016, 1.0)
+    lbs.inputs["Metallic"].default_value = 0.0
+    lbs.inputs["Roughness"].default_value = 0.62
+
+    face_parts = []
+    for (ex, ey) in face_eyes:
+        # 眉毛：从内(靠中线)到外，轻微上拱；两端收细，避免读成两道刻痕
+        brow_pts = []
+        for i in range(7):
+            t = i / 6.0
+            x = ex - 0.014 + 0.028 * t
+            y = ey + 0.0102 - 0.0024 * (2.0 * t - 1.0) ** 2 + 0.0009 * t
+            brow_pts.append((x, y))
+        face_parts.append(ribbon("BrowL" if ex < 0 else "BrowR", brow_pts, 0.0018, line_mat))
+
+        # 上睫毛：贴虹膜上沿，中间抬得最高
+        lash_pts = []
+        for i in range(9):
+            t = i / 8.0
+            x = ex - 0.0166 + 0.0332 * t
+            y = ey + 0.0038 + 0.0034 * math.sin(math.pi * t)
+            lash_pts.append((x, y))
+        face_parts.append(ribbon("LashL" if ex < 0 else "LashR", lash_pts, 0.0032, line_mat))
+
+    for ob in bpy.data.objects:
+        ob.select_set(False)
+    for ob in face_parts:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = face_parts[0]
+    bpy.ops.object.join()
+    face = face_parts[0]
+    face.name = "FaceLines"
+    face_uv = face.data.uv_layers.new(name="UVMap")
+    for loop in face.data.loops:
+        face_uv.data[loop.index].uv = (0.5, 0.5)
+    face_col = face.data.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
+    for v in face.data.vertices:
+        face_col.data[v.index].color = (1.0, 1.0, 1.0, 1.0)
+    fvg = face.vertex_groups.new(name="Head")
+    fvg.add([v.index for v in face.data.vertices], 1.0, "REPLACE")
+
+    for ob in bpy.data.objects:
+        ob.select_set(False)
+    face.select_set(True)
+    dest.select_set(True)
+    bpy.context.view_layer.objects.active = dest
+    bpy.ops.object.join()
+    report["face_lines"] = 2 + 2
+
+    # 嘴唇降饱和：试过两版（半径 2cm 时鼻底整块变粉，收到 1.3cm 后仍把鼻下缘带红 9 个色阶），
+    # 顶点色是整顶点插值，唇这种 3cm 宽的细节压不住边界 —— 判废，不做；嘴唇保持贴图原色。
+    report["lip_tint_verts"] = 0
+
+    # 脸部单材质：头部面片（100% 绑 Head 的 tripo 面）拆到第四材质槽 face_skin，
+    # 只改粗糙度/镜面（0.95 / 0.05），削掉额头那片「塑料反光」；贴图与顶点色不变。
+    head_vg = dest.vertex_groups.get("Head")
+    if head_vg is not None:
+        face_polys = []
+        for p in dest.data.polygons:
+            if p.material_index != 0:
+                continue
+            center = Vector((0.0, 0.0, 0.0))
+            all_head = True
+            for vi in p.vertices:
+                center += dest.data.vertices[vi].co
+                groups = dest.data.vertices[vi].groups
+                if not any(g.group == head_vg.index and g.weight > 0.9 for g in groups):
+                    all_head = False
+                    break
+            center /= max(1, len(p.vertices))
+            if all_head and center.y > 1.30 and center.z > -0.06:
+                face_polys.append(p.index)
+        base_mat = dest.data.materials[0]
+        face_mat = base_mat.copy()
+        face_mat.name = "face_skin"
+        fbs = next(n for n in face_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        fbs.inputs["Roughness"].default_value = 0.95
+        dest.data.materials.append(face_mat)
+        slot = len(dest.data.materials) - 1
+        for pi in face_polys:
+            dest.data.polygons[pi].material_index = slot
+        report["face_skin_polys"] = len(face_polys)
+else:
+    report["face_lines"] = "skipped: no Head bone"
+
 # 7) 只保留 walk 骨架自己的动作
 keep = None
 if walk_arm.animation_data and walk_arm.animation_data.action:
