@@ -241,6 +241,15 @@ namespace DormitoryNotes.Spike
                             copy.Emission = new Color(0.014f, 0.016f, 0.020f);
                             copy.EmissionEnergyMultiplier = 1.0f;
                         }
+                        else if (mat.ResourceName == "head_skin")
+                        {
+                            // M7BG：写实头（Tripo H3.1，2048 basecolor/normal + 1024 roughness）自带
+                            // 皮肤微高光，按身体那套 0.86 粗糙 + 0.32 镜面会读出「磨砂塑料」。
+                            // 只调粗糙度与镜面，贴图/顶点色照用，避免破坏皮肤细节。
+                            copy.Roughness = 0.78f;
+                            if (copy is StandardMaterial3D headStd)
+                                headStd.MetallicSpecular = 0.16f;
+                        }
                         _aiMats[mat.ResourceName] = copy;
                     }
                     mesh.SetSurfaceOverrideMaterial(i, copy);

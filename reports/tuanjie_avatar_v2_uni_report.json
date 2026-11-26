@@ -1,27 +1,74 @@
 {
+  "asset": "assets/art/tuanjie_avatar_v2_uni.glb",
+  "variant": "M7BG-realistic-head",
+  "note": "头部换成团结 Tripo H3.1 写实头颈肩半身像（1,477,996 三角面 → DECIMATE 到 45,000），身体沿用旧 v2 资产；旧几何眉眼/发梢随旧头上部一起删除。",
+  "glb_size": 7205396,
+  "prev_glb_size": 3935144,
   "dest": {
     "name": "tripo_node_62c1e151.001",
-    "polys": 19142,
-    "verts": 15101
+    "polys": 61801,
+    "verts": 44293
   },
-  "src": {
-    "name": "tripo_node_62c1e151",
-    "polys": 19142,
-    "verts": 10998
+  "verts_by_material": {
+    "tripo_tex_material": 14503,
+    "pack_shell": 786,
+    "head_skin": 29004
   },
-  "uv_index_copied": 19142,
-  "uv_index_mismatch": 0,
-  "images": [
-    "713f0fdf-an_object_walks_forward_in_place_with_a_natural-re",
-    "713f0fdf-an_object_walks_forward_in_place_with_a_natural-re.001",
-    "tripo_model_basecolor",
-    "tripo_model_metallic",
-    "tripo_model_normal",
-    "tripo_model_roughness"
+  "materials_out": [
+    "tripo_tex_material",
+    "pack_shell",
+    "head_skin"
   ],
+  "tris_by_material": {
+    "tripo_tex_material": 18850,
+    "pack_shell": 480,
+    "head_skin": 42471
+  },
+  "vertex_color": {
+    "tripo_tex_material": "COLOR_0 保留（白肩→藏青袖渐变）",
+    "pack_shell": "COLOR_0 全白（1,1,1）",
+    "head_skin": "COLOR_0 全白（1,1,1），不会替 Tripo 贴图染色"
+  },
+  "images": [
+    "tripo_model_basecolor",
+    "tripo_model_normal",
+    "tripo_model_roughness",
+    "head_basecolor",
+    "head_normal",
+    "head_roughness"
+  ],
+  "image_sizes": {
+    "head_basecolor": 2048,
+    "head_normal": 2048,
+    "head_roughness": 1024
+  },
+  "skins": {
+    "name": "Armature",
+    "joints": 53
+  },
+  "animations": [
+    {
+      "name": "Armature|Armature|Reconstructed_Action",
+      "channels": 159
+    }
+  ],
+  "keep_action": "Armature|Armature|Reconstructed_Action",
+  "head_source": {
+    "engine": "Tripo H3.1（团结 Cowork 高模·丰富细节）",
+    "raw_tris": 1477996,
+    "decimated_tris": 44999,
+    "scale": 0.2666,
+    "chin_z": 1.362,
+    "y_offset": 0.012
+  },
+  "neck_fix": {
+    "taper": "z<1.352 的非头发顶点向颈轴线性收窄，1.310 以下系数 0.72",
+    "collar_plug": "1.148–1.322 的领口内衬（布面，取自毛衣正面 texel + 顶点色）",
+    "old_skin_removed": 202
+  },
   "color": {
-    "domain": "POINT",
-    "attr": "Col",
+    "domain": "CORNER",
+    "attr": "Color",
     "dominant_counts": {
       "jacket": 5868,
       "sleeve": 1621,
@@ -50,17 +97,18 @@
     ]
   },
   "pack_joined_tris": 240,
-  "hair_locks": 19,
-  "face_lines": 4,
+  "retired_slots": {
+    "hair_locks": 0,
+    "face_lines": 0,
+    "face_skin_polys": 0,
+    "prev_hair_locks": 19,
+    "prev_face_lines": 4,
+    "prev_face_skin_polys": 1429
+  },
   "lip_tint_verts": 0,
-  "face_skin_polys": 1429,
-  "keep_action": "Armature|Armature|Reconstructed_Action",
-  "materials_out": [
-    "tripo_tex_material",
-    "pack_shell",
-    "hair_shell",
-    "face_line",
-    "face_skin"
-  ],
-  "glb_size": 3935144
+  "material_overrides": {
+    "default": "metallic 0 / specular 0.32 / roughness 0.86 / vertex_color_use_as_albedo true",
+    "head_skin": "roughness 0.78 / specular 0.16",
+    "pack_shell": "no albedo tex / albedo 0.012,0.013,0.016 / roughness 0.92 / specular 0.05 / emission 0.014,0.016,0.020"
+  }
 }
