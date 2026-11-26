@@ -1,17 +1,19 @@
 {
   "dest": {
-    "name": "model.001",
-    "polys": 19846,
-    "verts": 15647
+    "name": "tripo_node_62c1e151.001",
+    "polys": 19142,
+    "verts": 15101
   },
   "src": {
-    "name": "tripo_node_07f584cb",
-    "polys": 19846,
-    "verts": 14116
+    "name": "tripo_node_62c1e151",
+    "polys": 19142,
+    "verts": 10998
   },
-  "uv_index_copied": 19846,
+  "uv_index_copied": 19142,
   "uv_index_mismatch": 0,
   "images": [
+    "713f0fdf-an_object_walks_forward_in_place_with_a_natural-re",
+    "713f0fdf-an_object_walks_forward_in_place_with_a_natural-re.001",
     "tripo_model_basecolor",
     "tripo_model_metallic",
     "tripo_model_normal",
@@ -21,35 +23,37 @@
     "domain": "POINT",
     "attr": "Col",
     "dominant_counts": {
-      "jacket": 4611,
-      "sleeve": 2100,
-      "leg": 4129,
-      "keep": 4807
+      "jacket": 5868,
+      "sleeve": 1621,
+      "leg": 3502,
+      "hand": 1080,
+      "keep": 3030
     }
   },
-  "pack_back_z": -0.188,
+  "pack_back_z": -0.2327,
+  "pack_parts": 8,
   "pack": {
     "center": [
-      0.0003,
-      1.057,
-      -0.198
+      0.0018,
+      1.0339,
+      -0.2352
     ],
     "size": [
-      0.21,
-      0.12,
-      0.3
+      0.185,
+      0.105,
+      0.265
     ],
     "forward": [
-      0.0983,
+      -0.0229,
       0.0,
-      0.9952
+      0.9997
     ]
   },
-  "pack_joined_tris": 30,
+  "pack_joined_tris": -464,
   "keep_action": "Armature|Armature|Reconstructed_Action",
   "materials_out": [
     "tripo_tex_material",
     "pack_shell"
   ],
-  "glb_size": 4118468
+  "glb_size": 3871552
 }

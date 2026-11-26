@@ -9,8 +9,9 @@
    - 大腿/小腿 → 深灰长裤（0.16,0.17,0.20 sRGB）
    - 头/手/脚/鞋 → 不染色（白 = 1.0，保留原贴图）
    权重按骨骼蒙皮权重逐顶点混合，肘/胯过渡自然。
-2. **硬壳双肩包**：程序化倒角盒体（0.30×0.16×0.40 m），100% 权重绑到 Spine2，
-   并入同一蒙皮网格作第二个材质槽（近黑、粗糙 0.55）。
+2. **硬壳双肩包**：程序化倒角盒体（主壳 0.21×0.12×0.30 m + 侧袋×2 + 顶提手 + 上盖分缝 +
+   前袋贴片，共 8 块），100% 权重绑到 Spine2，并入同一蒙皮网格作第二个材质槽
+   （近黑、粗糙 0.80）。
 
 blender -b --factory-startup --python tools/blender/paint_uniform_v2.py -- \
     <walk.fbx> <textured.fbx> <out.glb> <report.json>
@@ -42,6 +43,8 @@ PALETTE = {
     "jacket": srgb_to_linear((0.62, 0.64, 0.66)),
     "sleeve": srgb_to_linear((0.15, 0.18, 0.27)),
     "leg": srgb_to_linear((0.38, 0.39, 0.42)),
+    # 原贴图的手是纯白（像白手套），实机每个机位都抢眼；这里乘一层肤色把它压成手
+    "hand": srgb_to_linear((0.90, 0.74, 0.66)),
     "keep": (1.0, 1.0, 1.0),
 }
 
@@ -54,6 +57,8 @@ def bucket_of(group_name):
         return "sleeve"
     if name.endswith("UpLeg") or (name.endswith("Leg") and "UpLeg" not in name):
         return "leg"
+    if "Hand" in name:
+        return "hand"
     return "keep"
 
 
@@ -139,9 +144,9 @@ color_attr = dest.data.color_attributes.get("Col")
 if color_attr is None:
     color_attr = dest.data.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
 group_names = {g.index: g.name for g in dest.vertex_groups}
-bucket_counts = {"jacket": 0, "sleeve": 0, "leg": 0, "keep": 0}
+bucket_counts = {"jacket": 0, "sleeve": 0, "leg": 0, "hand": 0, "keep": 0}
 for v in dest.data.vertices:
-    acc = {"jacket": 0.0, "sleeve": 0.0, "leg": 0.0, "keep": 0.0}
+    acc = {"jacket": 0.0, "sleeve": 0.0, "leg": 0.0, "hand": 0.0, "keep": 0.0}
     for g in v.groups:
         name = group_names.get(g.group, "")
         acc[bucket_of(name)] += g.weight
@@ -152,7 +157,7 @@ for v in dest.data.vertices:
     rest = total - acc["sleeve"]
     col = [PALETTE["sleeve"][i] * m for i in range(3)]
     if rest > 1e-6:
-        for bucket in ("jacket", "leg", "keep"):
+        for bucket in ("jacket", "leg", "hand", "keep"):
             share = acc[bucket] / rest
             for i in range(3):
                 col[i] += PALETTE[bucket][i] * share * (1.0 - m)
@@ -186,9 +191,9 @@ if pb_spine and pb_foot and pb_toe:
     lateral = up.cross(forward).normalized()
     # 尺寸按身体实测：0.26 宽 × 0.13 厚 × 0.34 高，顶边压到颈部下方 5cm，
     # 后背贴合外套背面（背表面约 z=-0.196），留 2cm 嵌入避免悬浮。
-    pack_w, pack_d, pack_h = 0.21, 0.12, 0.30
+    pack_w, pack_d, pack_h = 0.185, 0.105, 0.265
     pb_head = walk_arm.pose.bones.get("Head")
-    top_y = (pb_head.head.y - 0.12) if pb_head else (pb_spine.head.y + 0.16)
+    top_y = (pb_head.head.y - 0.165) if pb_head else (pb_spine.head.y + 0.11)
     # 后背表面取 Spine2 强权重顶点的最靠后 z（网格局部坐标 = 骨架空间，Y-up）；
     # 包体再往里嵌 2cm，避免侧视出现「背包漂浮」。
     # 后背是弧面：只取包体中点上下 12cm 带内的 Spine2 顶点求「最深点」。
@@ -211,19 +216,6 @@ if pb_spine and pb_foot and pb_toe:
     report["pack_back_z"] = round(back_z, 4)
     dest.evaluated_get(dg).to_mesh_clear()
 
-    mesh = bpy.data.meshes.new("PackMesh")
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    for vert in bm.verts:
-        vert.co.x *= pack_w
-        vert.co.y *= pack_d
-        vert.co.z *= pack_h
-    bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=0.028, segments=2,
-                    affect="EDGES", clamp_overlap=True)
-    bm.to_mesh(mesh)
-    bm.free()
-    pack = bpy.data.objects.new("Pack", mesh)
-    bpy.context.scene.collection.objects.link(pack)
     # dest 和骨架同带 +90°X 变换；先按骨架局部轴摆盒体，再套 dest 的世界矩阵，
     # join 时才会落到正确位置（否则会被重复旋转一次）。
     # 深度已经嵌入 5cm，不再额外前倾，避免肩线处翘边。
@@ -233,7 +225,48 @@ if pb_spine and pb_foot and pb_toe:
         (lateral.z, forward.z, up.z, center.z),
         (0.0, 0.0, 0.0, 1.0),
     ))
-    pack.matrix_world = dest.matrix_world @ basis
+    pack_world = dest.matrix_world @ basis
+
+    # M7AZ：包体从「一块板」拆成主壳 + 侧袋×2 + 顶提手×3 + 上盖分缝 + 前袋贴片。
+    # 每块单独倒角再合并——合到一个 bmesh 里统一倒角会让 7mm 的分缝被 clamp 掉。
+    # 局部坐标：x = 横向（left 为 +），y = 深度（+ 朝身体，- 是外侧），z = 竖直。
+    parts = [
+        ("PackShell", (pack_w, pack_d, pack_h), (0.0, 0.0, 0.0), 0.024),
+        ("PackPocketL", (0.022, 0.078, 0.130), (0.102, 0.004, -0.040), 0.008),
+        ("PackPocketR", (0.022, 0.078, 0.130), (-0.102, 0.004, -0.040), 0.008),
+        ("PackHandleL", (0.014, 0.022, 0.044), (0.038, 0.0, 0.152), 0.005),
+        ("PackHandleR", (0.014, 0.022, 0.044), (-0.038, 0.0, 0.152), 0.005),
+        ("PackHandleBar", (0.090, 0.022, 0.015), (0.0, 0.0, 0.174), 0.005),
+        ("PackLidSeam", (0.189, 0.109, 0.006), (0.0, 0.0, 0.088), 0.002),
+        ("PackOutPocket", (0.100, 0.012, 0.085), (0.0, -0.058, -0.062), 0.006),
+    ]
+    shells = []
+    for name, size, off, bev in parts:
+        mesh = bpy.data.meshes.new(name + "Mesh")
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        for vert in bm.verts:
+            vert.co.x *= size[0]
+            vert.co.y *= size[1]
+            vert.co.z *= size[2]
+        bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=bev, segments=2,
+                        affect="EDGES", clamp_overlap=True)
+        bm.to_mesh(mesh)
+        bm.free()
+        ob = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.matrix_world = pack_world @ Matrix.Translation(Vector(off))
+        shells.append(ob)
+
+    for ob in bpy.data.objects:
+        ob.select_set(False)
+    for ob in shells:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = shells[0]
+    bpy.ops.object.join()
+    pack = shells[0]
+    pack.name = "Pack"
+    report["pack_parts"] = len(parts)
 
     pack_mat = bpy.data.materials.new("pack_shell")
     pack_mat.use_nodes = True

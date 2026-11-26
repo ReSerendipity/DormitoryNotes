@@ -217,11 +217,11 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
   **Godot 导入 GLB 会把内嵌贴图抽成 `.glb` 旁的 `*_tripo_model_basecolor.jpg / normal.jpg / roughness.png`
   并让场景直接引用它们**——这三张必须与 `.glb` 一起入库，删了会 `Resource file not found` 并静默回退。
 - 2026-11-26 四次更新（**校服配色 + 硬壳双肩包**）：`assets/art/tuanjie_avatar_v2_uni.glb`
-  （4,118,468 B，mesh `model.002` 两 primitive：body 19,846 tris + `pack_shell` 60 tris，
-  52 骨 / 159 channels 动作）。现为 `TryLoadAiModel()` **第一优先**，日志 `M7AX`；
+  （首版 4,118,468 B / body 19,846 tris + `pack_shell` 60 tris，
+  52 骨 / 159 channels 动作；最新规格见五次更新）。现为 `TryLoadAiModel()` **第一优先**，日志 `M7AX`；
   顺序 `uni → texwalk → avatar_ai`。生成链路 `tools/blender/paint_uniform_v2.py`：
-  沿用已验证的 walk.fbx + textured.fbx 逐多边形拷 UV（实测 `uv_index_copied=19846 / mismatch=0`），
-  再按骨骼蒙皮权重把顶点分成 jacket / sleeve / leg / keep 四类上色，最后程序化倒角盒体
+  沿用已验证的 walk.fbx + textured.fbx 逐多边形拷 UV（实测 `uv_index_copied=19142 / mismatch=0`），
+  再按骨骼蒙皮权重把顶点分成 jacket / sleeve / leg / hand / keep 五类上色，最后程序化倒角盒体
   绑 `Spine2` 作第二材质槽 `pack_shell`。
   - **顶点色是和贴图线性相乘，只能压暗、不能提亮**——所以白色球鞋、裤侧白条这类「比原贴图更亮」
     的目标用这条管线做不到，要还原只能换贴图或整岛材质。
@@ -231,12 +231,18 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
   - `VertexColorUseAsAlbedo` 只在**运行时覆写材质后**生效；`godot --headless --load-glb` 式的
     inspect 脚本要复刻同一套覆写（`tools/inspect_uni.gd`）才看得到配色，`tools/inspect_mat.gd`
     可打印每 surface 材质类名/albedo/rough/vcol。
+- 2026-11-26 五次更新（背包分件 + 肤色手）：背包由 1 个盒体改成 8 件（主壳 0.185×0.105×0.265 +
+  左右侧袋 + 顶提手 + 上盖分缝 + 外侧前袋贴片），每件单独倒角再合并；顶点色新增 `hand` 桶
+  （骨骼名含 `Hand`，乘肤色 0.90,0.74,0.66 sRGB，把原贴图的纯白手压成手色，1,080 顶点）。
+  新规格 **19,142 tris body + 480 tris pack / 52 骨 / 3,871,552 B**，九图 `M7AZ-contact-sheet-2026-11-26.png`。
+  注意：**同一份 walk.fbx 在不同轮次导入出的面数可能不同**（19,846 → 19,142），
+  UV 逐多边形拷贝仍应保持 `mismatch=0`，判据看 mismatch 而不是面数。
 - 实机证据：`reports/p22-m7au-over-shoulder-dusk.png`、`p22-m7au-over-shoulder.png`、
   `p22-m7au-char-closeup.png`、三联对比 `reports/m7at-recolor-compare.png`；
-  校服版九图 `reports/M7AY-contact-sheet-2026-11-26.png`、主角特写
-  `reports/p22-m7ay-over-shoulder-dusk.png`、诊断四视角 `reports/inspect-uni-*.png`。
-- 已知未修：裤侧白条（贴图相乘提不亮）、鞋是黑色（原贴图深色）、发壳仍像头盔、背包偏平板
-  （无侧袋/顶提手）、同框 NPC 仍是旧模型、浅灰外套在黄昏暖光下偏棕。
+  校服版九图 `reports/M7AY-contact-sheet-2026-11-26.png`、`reports/M7AZ-contact-sheet-2026-11-26.png`、
+  主角特写 `reports/p22-m7az-over-shoulder-dusk.png`、诊断四视角 `reports/inspect-uni-*.png`。
+- 已知未修：裤侧白条（贴图相乘提不亮）、鞋是黑色（原贴图深色）、发壳仍像头盔、背包在越肩机位下偏宽
+  （侧袋多出 2cm 与手臂相贴）、同框 NPC 仍是旧模型、浅灰外套在黄昏暖光下偏棕。
 - 全部中间产物在 `builds/ai-probe/`（gitignore）；过程记忆见
   `~/.trae-cn/memory/.../project_memory.md` 的 2026-11-23/24/26 各节。
 
