@@ -76,6 +76,11 @@ func _init():
 					copy.roughness = 0.92
 					if copy is StandardMaterial3D:
 						(copy as StandardMaterial3D).metallic_specular = 0.05
+				if mat.resource_name == "head_skin":
+					# M7BG：写实头单独一槽，与 PlayerAvatar.cs 同口径（粗糙 0.78 / 镜面 0.16）。
+					copy.roughness = 0.78
+					if copy is StandardMaterial3D:
+						(copy as StandardMaterial3D).metallic_specular = 0.16
 				mi.set_surface_override_material(i, copy)
 	var ap = null
 	for c in model.get_children():
