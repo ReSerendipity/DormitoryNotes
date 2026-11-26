@@ -120,7 +120,7 @@ namespace DormitoryNotes.Spike
         private bool _procedural;
         private bool _aiModel;
         private AnimationPlayer? _aiAnim;
-        private readonly Dictionary<string, StandardMaterial3D> _aiMats = new();
+        private readonly Dictionary<string, BaseMaterial3D> _aiMats = new();
 
         /// <summary>
         /// M7AS / M7AV：团结 Cowork 生成并绑骨的写实主角。
@@ -132,6 +132,13 @@ namespace DormitoryNotes.Spike
         /// </summary>
         private bool TryLoadAiModel()
         {
+            // M7AX：在 texwalk 上补了校服顶点色（COLOR_0）+ 硬壳双肩包（pack_shell 第二材质槽），
+            // 骨架/动作/贴图仍沿用同一套，故优先级最高；缺失再退回不带配色的 texwalk。
+            if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_uni.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
+            {
+                GD.Print("M7AX: 主角使用团结 v2 校服配色 + 双肩包资产");
+                return true;
+            }
             // M7AW：Tripo 重贴图（60 积分）把 4 张 2048 贴图贴回同一套 52 骨骨架，
             // 骨架与 2s 动作都保留，故优先用带贴图版本；缺失再退回顶点色版。
             if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_texwalk.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
@@ -179,16 +186,23 @@ namespace DormitoryNotes.Spike
                 }
                 for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 {
-                    if (mesh.GetActiveMaterial(i) is not StandardMaterial3D mat)
+                    // glTF 带 metallic-roughness 贴图时导入器给的是 ORMMaterial3D（BaseMaterial3D 子类），
+                    // 早期只认 StandardMaterial3D 会让材质覆写整段被跳过（顶点色/金属 0 都没生效）。
+                    if (mesh.GetActiveMaterial(i) is not BaseMaterial3D mat)
                     {
                         continue;
                     }
                     if (!_aiMats.TryGetValue(mat.ResourceName, out var copy))
                     {
-                        copy = (StandardMaterial3D)mat.Duplicate();
-                        copy.Metallic = 0f;
+                        copy = (BaseMaterial3D)mat.Duplicate();
+                        // ORMMaterial3D 没有 Metallic 标量（金属度来自 ORM 贴图通道），
+                        // 只有 StandardMaterial3D 才需要显式压金属度。
+                        if (copy is StandardMaterial3D stdMat)
+                        {
+                            stdMat.Metallic = 0f;
+                            stdMat.MetallicSpecular = 0.32f;
+                        }
                         copy.Roughness = 0.86f;
-                        copy.MetallicSpecular = 0.32f;
                         // M7AT：袖子藏青烘在 COLOR_0（白肩→藏青袖平滑过渡），必须启用顶点色。
                         copy.VertexColorUseAsAlbedo = true;
                         if (mat.ResourceName == "AiPack")
@@ -198,6 +212,17 @@ namespace DormitoryNotes.Spike
                             copy.Emission = new Color(0.045f, 0.05f, 0.06f);
                             copy.EmissionEnergyMultiplier = 1.0f;
                             copy.Roughness = 0.95f;
+                        }
+                        else if (mat.ResourceName == "pack_shell")
+                        {
+                            // M7AX 程序化硬壳包：哑光壳面 0.80 比默认 .86 有「硬壳」读感但不会
+                            // 在黄昏斜光下反射成一块亮灰板；再给极弱冷灰自发光避免夜间全黑。
+                            copy.Roughness = 0.80f;
+                            if (copy is StandardMaterial3D packStd)
+                                packStd.MetallicSpecular = 0.16f;
+                            copy.EmissionEnabled = true;
+                            copy.Emission = new Color(0.014f, 0.016f, 0.020f);
+                            copy.EmissionEnergyMultiplier = 1.0f;
                         }
                         _aiMats[mat.ResourceName] = copy;
                     }

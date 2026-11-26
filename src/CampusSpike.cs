@@ -4523,6 +4523,7 @@ public partial class CampusSpike : Node3D
                 WindowTeachSouth(new Vector3(x, y, -54.01f), 1.9f, 1.6f);
             }
         }
+        // M7AY：侧翼楼梯塔撤稿，三条竖窗一并不再生成（塔体已不在，窗会悬空）。
         foreach (float z in new[] { -65f, -62f, -59f, -56f })
         {
             foreach (float y in teachFloors)
@@ -4759,6 +4760,21 @@ public partial class CampusSpike : Node3D
             group.AddChild(GeometryKit.Box("Vis_TeachPilaster", new Vector3(0.42f, 15.7f, 0.22f),
                 new Vector3(x, 8.0f, -53.88f), pilaster));
         }
+
+        // M7AY：参考图的立面靠「砖砌基座」建立层次——通长砖红两段（门洞留缺口）。
+        // 侧翼外凸楼梯塔试过一版（2.8×12.6×0.9 带三条竖窗）：正午顶光下既没有侧面投影，
+        // 颜色又和墙面接近，实机读成一块贴在立面上的浅色板（与 M7W 的「电梯井」同病），
+        // 故撤回塔体，只保留基座与雨棚前檐这两项有明确收益的改动。
+        StandardMaterial3D brickBase = GeometryKit.Solid("Vis_TeachBrickBase",
+            new Color(0.405f, 0.235f, 0.185f));
+        foreach (float bx in new[] { -20.5f, -7.5f })
+        {
+            group.AddChild(GeometryKit.Box("Vis_TeachBrickPlinth", new Vector3(11.0f, 1.15f, 0.30f),
+                new Vector3(bx, 0.575f, -53.85f), brickBase));
+        }
+        // 门廊雨棚加一道前檐边梁：原来 0.18 薄板在黄昏逆光里几乎没有厚度
+        group.AddChild(GeometryKit.Box("Vis_TeachCanopyEdge", new Vector3(8.6f, 0.30f, 0.16f),
+            new Vector3(-14f, 2.80f, -51.92f), concrete));
 
         // 南立面空调外机 16 台（窗下四层各 4 台）
         foreach (float x in new[] { -22f, -19f, -9f, -6f })

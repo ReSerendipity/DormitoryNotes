@@ -201,29 +201,44 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
 - 背包/肩宽比例等审计只针对 Blender 管线，AI 资产需在实机取证图中人工评估；
 - 移动端内存：2048² 贴图 ×2–4 张的成本要确认。
 
-## 9. 本项目当前状态速查（2026-11-25）
+## 9. 本项目当前状态速查（2026-11-26）
 
 - AI 主角已接入：`assets/art/avatar_ai.glb`（1,896,256 B，含 COLOR_0 顶点色藏青袖），
-  加载入口 `src/PlayerAvatar.cs` 的 `TryLoadAiModel()`（优先于旧 `avatar_mvp.glb`，可随时回退）。
+  加载入口 `src/PlayerAvatar.cs` 的 `TryLoadAiModel()`（最末一档兜底旧资产）。
 - 2026-11-25 更新：`assets/art/tuanjie_avatar_v2_walk.glb`（1,164,616 B，19,846 tris /
-  52 骨 Mixamo / 2.0s 动画 / COLOR_0 顶点色）已由 `TryLoadAiModel()` **优先加载**，
-  文件缺失时自动回退到 `avatar_ai.glb`。配色走 Blender 侧零积分顶点色
+  52 骨 Mixamo / 2.0s 动画 / COLOR_0 顶点色）——配色走 Blender 侧零积分顶点色
   （`tools/blender/recolor_avatar_v2.py`），**没有 PBR 贴图**，是「认得出哪套衣服」的近似。
 - 2026-11-25 二次更新（重贴图落地）：`assets/art/tuanjie_avatar_v2_texwalk.glb`
-  （3,983,964 B，19,846 tris / 52 骨 / **2.0s** 动作 / **basecolor+normal+roughness 三贴图**）
-  现为 `TryLoadAiModel()` 的**第一优先**，其次是顶点色 `tuanjie_avatar_v2_walk.glb`，
-  最后回退 `avatar_ai.glb`。加载日志 `M7AW`。生成链路：
-  Tripo 重贴图 60 → 解包 4 张 2048² 贴图 → 按多边形序号把 UV/贴图迁到 walk 骨架
-  （`tools/blender/transfer_uv_from_textured.py`）。实机证据 `reports/p22-v2tex5-over-shoulder.png`。
+  （3,983,964 B，19,846 tris / 52 骨 / **2.0s** 动作 / **basecolor+normal+roughness 三贴图**）。
+  生成链路：Tripo 重贴图 60 → 解包 4 张 2048² 贴图 → 按多边形序号把 UV/贴图迁到 walk 骨架
+  （`tools/blender/transfer_uv_from_textured.py`）。
 - 2026-11-25 三次更新（循环时长修复 + 旁挂贴图入库）：按 §5 第 7 条在**两次 FBX 导入之后**设 30fps 重导，
   引擎读数回到 `len=2.0 / 52 骨 / 19,846 tris`，实机 `reports/p22-v2tex7-over-shoulder.png`，提交 `6d2043a`。
   **Godot 导入 GLB 会把内嵌贴图抽成 `.glb` 旁的 `*_tripo_model_basecolor.jpg / normal.jpg / roughness.png`
-  并让场景直接引用它们**——这三张必须与 `.glb` 一起入库，删了会 `Resource file not found` 并静默回退顶点色版。
+  并让场景直接引用它们**——这三张必须与 `.glb` 一起入库，删了会 `Resource file not found` 并静默回退。
+- 2026-11-26 四次更新（**校服配色 + 硬壳双肩包**）：`assets/art/tuanjie_avatar_v2_uni.glb`
+  （4,118,468 B，mesh `model.002` 两 primitive：body 19,846 tris + `pack_shell` 60 tris，
+  52 骨 / 159 channels 动作）。现为 `TryLoadAiModel()` **第一优先**，日志 `M7AX`；
+  顺序 `uni → texwalk → avatar_ai`。生成链路 `tools/blender/paint_uniform_v2.py`：
+  沿用已验证的 walk.fbx + textured.fbx 逐多边形拷 UV（实测 `uv_index_copied=19846 / mismatch=0`），
+  再按骨骼蒙皮权重把顶点分成 jacket / sleeve / leg / keep 四类上色，最后程序化倒角盒体
+  绑 `Spine2` 作第二材质槽 `pack_shell`。
+  - **顶点色是和贴图线性相乘，只能压暗、不能提亮**——所以白色球鞋、裤侧白条这类「比原贴图更亮」
+    的目标用这条管线做不到，要还原只能换贴图或整岛材质。
+  - 该骨架是 FBX 导入的 **Y-up 空间**（armature 自带 +90°X，`up=(0,1,0)`）：算朝向要取
+    「双脚 Foot→ToeBase 水平分量平均」（单脚偏约 20°），盒体矩阵先按骨架局部轴构造再乘
+    `dest.matrix_world`，否则 join 时被重复旋转。
+  - `VertexColorUseAsAlbedo` 只在**运行时覆写材质后**生效；`godot --headless --load-glb` 式的
+    inspect 脚本要复刻同一套覆写（`tools/inspect_uni.gd`）才看得到配色，`tools/inspect_mat.gd`
+    可打印每 surface 材质类名/albedo/rough/vcol。
 - 实机证据：`reports/p22-m7au-over-shoulder-dusk.png`、`p22-m7au-over-shoulder.png`、
-  `p22-m7au-char-closeup.png`、三联对比 `reports/m7at-recolor-compare.png`。
-- 已知未修：裤侧白条、背包光板细节、同框 NPC 仍是旧卡通模型、近景肩缝少量白斑。
+  `p22-m7au-char-closeup.png`、三联对比 `reports/m7at-recolor-compare.png`；
+  校服版九图 `reports/M7AY-contact-sheet-2026-11-26.png`、主角特写
+  `reports/p22-m7ay-over-shoulder-dusk.png`、诊断四视角 `reports/inspect-uni-*.png`。
+- 已知未修：裤侧白条（贴图相乘提不亮）、鞋是黑色（原贴图深色）、发壳仍像头盔、背包偏平板
+  （无侧袋/顶提手）、同框 NPC 仍是旧模型、浅灰外套在黄昏暖光下偏棕。
 - 全部中间产物在 `builds/ai-probe/`（gitignore）；过程记忆见
-  `~/.trae-cn/memory/.../project_memory.md` 的 2026-11-23/24 各节。
+  `~/.trae-cn/memory/.../project_memory.md` 的 2026-11-23/24/26 各节。
 
 ## 10. 快速操作清单（给下一个 Agent 的 TL;DR）
 
