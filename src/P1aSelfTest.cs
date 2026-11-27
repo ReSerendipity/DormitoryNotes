@@ -3662,7 +3662,7 @@ public partial class P1aSelfTest : Node
             "P2 草稿全量重跑 upsert=0（不会把运行时选项挤掉）");
         Check(errors.Count == 0, "P2 草稿重跑仍零错误");
 
-        // —— 落库形态抽查：入口行位 / 占位冻结 / 枢纽行门控 ——
+        // —— 落库形态抽查：入口行位 / 占位清零 / 枢纽行门控 ——
         int placeholderTotal = 0;
         foreach (ContentDrafts.DialogueRegistration reg in ContentDrafts.RegisteredDialogues())
         {
@@ -3675,7 +3675,7 @@ public partial class P1aSelfTest : Node
                 if (line.Text.Contains("占位"))
                     placeholderTotal++;
         }
-        Check(placeholderTotal == 6, "P2 落库占位句=冻结 6 句（摘/增属剧情线决策）");
+        Check(placeholderTotal == 0, "P2 落库占位句=0（清占位收口）");
 
         DialogueLineData hubL = ContentPipeline.FindLine(library.DialogueById("dlg_roommate_b"), "hubL")!;
         DialogueLineData dutyhub = ContentPipeline.FindLine(library.DialogueById("dlg_roommate_c"), "dutyhub")!;

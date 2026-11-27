@@ -275,7 +275,7 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
-        public void Dialogues_AppliedShapeMatchesDrafts_PlaceholderFrozenAtSix()
+        public void Dialogues_AppliedShapeMatchesDrafts_NoPlaceholders()
         {
             var (library, _, _) = BuildStandard();
             int placeholderTotal = 0;
@@ -292,8 +292,8 @@ namespace DormitoryNotesGodot.Tests
                 }
             }
 
-            // 落库态占位句=冻结清单 6 句（摘/增属剧情线决策）
-            Assert.Equal(6, placeholderTotal);
+            // 落库态占位句已清零（2026-11-28 收口）
+            Assert.Equal(0, placeholderTotal);
         }
 
         // ── 跑腿选项落库形态（Unity EnsureErrandChoices 插补顺序与门控字段）──

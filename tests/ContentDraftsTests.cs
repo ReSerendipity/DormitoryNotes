@@ -202,27 +202,21 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
-        public void DialogueLines_PlaceholderSentences_FrozenAtSix()
+        public void DialogueLines_NoPlaceholderSentencesRemain()
         {
-            // 占位 6 句现状冻结（管线预检拒新增；摘/增均属剧情线决策）——逐 LineId 对账
-            var expected = new HashSet<string>
-            {
-                "dlg_roommate_a:press", "dlg_roommate_a:errand_done", "dlg_roommate_a:meal_done",
-                "dlg_roommate_a:seat_done", "dlg_roommate_a:hw_done", "dlg_roommate_b:c"
-            };
-            var actual = new HashSet<string>();
+            // 落库占位句已清零（2026-11-28）：管线仍拒绝新增占位句，存量 6 句已全部清掉
+            var offenders = new List<string>();
 
             foreach (string dialogueId in RegisteredIds)
             {
                 foreach (var line in ContentDrafts.DialogueLines(dialogueId))
                 {
                     if (line.Text.Contains("占位"))
-                        Assert.True(actual.Add($"{dialogueId}:{line.LineId}"),
-                            $"占位句超出冻结清单：{dialogueId}:{line.LineId}");
+                        offenders.Add($"{dialogueId}:{line.LineId}");
                 }
             }
 
-            Assert.Equal(expected, actual);
+            Assert.Empty(offenders);
         }
 
         [Fact]

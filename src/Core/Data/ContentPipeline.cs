@@ -82,8 +82,8 @@ namespace DormitoryNotes.Core.Data
         /// <summary>
         /// 按 LineId 幂等 upsert 一批对话行，返回本轮补入/同步的行数（第二轮必须为 0）。
         /// 预检逐行自拒并记入 errors：空 LineId、空 Text、同批重复 LineId、跳转目标（含选项）
-        /// 指向"既不在资产、也不在本批"的死路、**新增**行带"占位"标记（占位 6 句现状冻结，
-        /// 不许拿占位凑红线句数；已存在行的原占位句由草稿原样保真、不受此限）。
+        /// 指向"既不在资产、也不在本批"的死路、**新增**行带"占位"标记（落库占位句已清零，
+        /// 新内容不许再拿占位凑数）。
         /// </summary>
         public static int UpsertDialogue(DialogueData? dialogue, IReadOnlyList<DialogueLineData>? draft,
             List<string>? errors = null)
@@ -159,7 +159,7 @@ namespace DormitoryNotes.Core.Data
                 {
                     if (line.Text.Contains("占位"))
                     {
-                        errors?.Add($"[ContentPipeline] 新草稿行「{line.LineId}」带\"占位\"标记——新内容必须直接给可用正文（占位句 6 句现状冻结，摘/增均属剧情线决策）");
+                        errors?.Add($"[ContentPipeline] 新草稿行「{line.LineId}」带\"占位\"标记——新内容必须直接给可用正文（落库占位句已清零，不许再引入）");
                         continue;
                     }
                     dialogue.Lines.Add(line);
@@ -374,10 +374,9 @@ namespace DormitoryNotes.Core.Data
                 changed = true;
             }
 
-            // 占位文本，待剧情主线定稿替换
             string acceptDefault = "他揉了揉眼睛：「行，那我等着。过了时候我可不收了。」\n" +
                                    "（跑腿：在对应时段内去取物品，再回来交给他。过期作废）";
-            string deliverDefault = "他接过去，含混地说了句谢了。\n（占位文本，待剧情主线定稿替换）";
+            string deliverDefault = "他接过去，含混地说了句谢了。";
 
             if (EnsureErrandReplyLine(dialogue, acceptLineId, "周远",
                     acceptText ?? acceptDefault))
