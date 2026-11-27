@@ -42,6 +42,11 @@ namespace DormitoryNotes.World
         [Export] private int _noonTime = 720;   // 12:00 正午
         [Export] private int _duskTime = 1080;  // 18:00 黄昏
         [Export] private int _nightTime = 1260;  // 21:00 夜幕
+        // M7BK：白天档→黄昏档的过渡长度（分钟）。原来 18:00 一到 ambient/fog/skyTint
+        // 从白天档整帧跳到黄昏档，`--p22-duskpair` 里是肉眼可见的「拉幕」；
+        // 现在在 [_duskTime - _duskBlendMinutes, _duskTime) 内平滑推到黄昏 t=0 的值，
+        // 1080 进黄昏分支时数值连续（黄昏分支 t=0 就是这三个常量）。
+        [Export] private int _duskBlendMinutes = 45;  // 17:15 起暖、18:00 接上黄昏档
 
         [ExportGroup("雾气")]
         [Export] private float _dayFogDensity = 0.004f;
@@ -418,11 +423,23 @@ namespace DormitoryNotes.World
                 sunStrength = Mathf.Lerp(1f, 0f, t);
                 fogDensity = Mathf.Lerp(_dayFogDensity, _nightFogDensity, t);
                 streetlightsOn = t > 0.4f;
-                fogColor = _duskFogColor.Lerp(_nightFogColor, t);
-                ambientColor = _duskAmbientColor.Lerp(_nightAmbientColor, t);
-                skyTint = t < 0.5f
-                    ? _daySkyTint.Lerp(_duskSkyTint, t * 2f)
-                    : _duskSkyTint.Lerp(_nightSkyTint, (t - 0.5f) * 2f);
+                // M7BK：原来 t=0（18:00 那一帧）直接跳到黄昏档三色，17:59→18:00 是
+                // 一分钟内的「拉幕」。现在进黄昏的头 _duskBlendMinutes 分钟从白天档推到
+                // 黄昏档——1080 的取值等于白天档（与 1079 连续），18:30 才到黄昏档，
+                // 再按原节奏走向夜。为什么不在 1080 之前就转暖：17:50 的机位（校门/立面）
+                // 全靠环境光撑着，提前转暖会把下部压成一片橙黑（本轮判废的 A 方案）。
+                float span = _duskBlendMinutes / (float)(_nightTime - _duskTime);
+                float s1 = Mathf.SmoothStep(0f, 1f, Mathf.Clamp(span <= 0f ? 1f : t / span, 0f, 1f));
+                float s2 = Mathf.Clamp(span >= 1f ? 0f : (t - span) / (1f - span), 0f, 1f);
+                fogColor = s1 < 1f
+                    ? _dayFogColor.Lerp(_duskFogColor, s1)
+                    : _duskFogColor.Lerp(_nightFogColor, s2);
+                ambientColor = s1 < 1f
+                    ? _dayAmbientColor.Lerp(_duskAmbientColor, s1)
+                    : _duskAmbientColor.Lerp(_nightAmbientColor, s2);
+                skyTint = s1 < 1f
+                    ? _daySkyTint.Lerp(_duskSkyTint, s1)
+                    : _duskSkyTint.Lerp(_nightSkyTint, s2);
             }
             else
             {

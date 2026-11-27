@@ -91,6 +91,11 @@ namespace DormitoryNotes.Spike
                 _ = RunDuskPairProbe();
                 return;
             }
+            if (HasUserArg("--p22-duskcurve"))
+            {
+                _ = RunDuskCurveProbe();
+                return;
+            }
             _ = Run();
         }
 
@@ -160,6 +165,27 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
             GD.Print($"P22_DUSK shot2 minute={clock.CurrentTime}");
             await SaveBrowShot($"p22-{_tag}-dusk-1800");
+            GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BK 黄昏色温曲线取证：`--p22-duskcurve`。同一机位（duskpair 那台）在
+        /// 17:15 / 17:35 / 17:50 / 18:00 各拍一张，用来验「18:00 那一刀硬切」是否被抹平。
+        /// 每推完一个时刻立刻冻时钟（M7BJ 的坑：1.2s 的截图窗口足够跨过一条时间边界）。
+        /// </summary>
+        private async Task RunDuskCurveProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            player.ApplySave(new Vector3(-2f, 1.70f, 9f), 0f);
+            camera.Rotation = new Vector3(0.05f, 0f, 0f);
+            foreach (int minute in new[] { 1035, 1055, 1070, 1080, 1095, 1110 })
+            {
+                clock.AdvanceMinutes(minute - clock.CurrentTime);
+                clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+                await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+                GD.Print($"P22_DUSKCURVE minute={clock.CurrentTime}");
+                await SaveBrowShot($"p22-{_tag}-duskcurve-{minute}");
+            }
             GetTree().Quit(0);
         }
 
