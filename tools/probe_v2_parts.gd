@@ -3,7 +3,7 @@ extends SceneTree
 # 用法：godot --headless --path . --script tools/probe_v2_parts.gd
 
 func _initialize() -> void:
-	var packed := load("res://assets/art/tuanjie_avatar_v2_uni.glb") as PackedScene
+	var packed := load("res://assets/art/ai_avatar_v2_uni.glb") as PackedScene
 	var model := packed.instantiate() as Node3D
 	root.add_child(model)
 	for mesh in model.find_children("*", "MeshInstance3D", true, false):

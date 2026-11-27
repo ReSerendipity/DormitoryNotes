@@ -209,7 +209,7 @@ namespace DormitoryNotes.Spike
             player.ApplySave(new Vector3(0f, 0.85f, 9f), 0f);
             camera.Rotation = new Vector3(0.05f, 0f, 0f);
 
-            var packed = ResourceLoader.Load<PackedScene>("res://assets/art/tuanjie_avatar_v2_uni.glb");
+            var packed = ResourceLoader.Load<PackedScene>("res://assets/art/ai_avatar_v2_uni.glb");
             if (packed == null)
             {
                 GD.Print("M7BS crowd asset missing");
@@ -1153,13 +1153,13 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// M5 参考构图的人群背影片。M7BA：优先用团结 v2 校服资产（与主角同一套模型），
+        /// M5 参考构图的人群背影片。M7BA：优先用 AI v2 校服资产（与主角同一套模型），
         /// 避免「前景真模型 + 背景卡通模型」割裂；资产缺失时退回旧的 avatar_mvp.glb。
         /// 只摆位不带动画/碰撞，按序号锁一个不同的中步相位，给校门机位提供近中景人尺度。
         /// </summary>
         private void SpawnCrowdBacks()
         {
-            const string v2Path = "res://assets/art/tuanjie_avatar_v2_uni.glb";
+            const string v2Path = "res://assets/art/ai_avatar_v2_uni.glb";
             const string oldPath = "res://assets/art/avatar_mvp.glb";
             bool useV2 = ResourceLoader.Exists(v2Path);
             string path = useV2 ? v2Path : oldPath;

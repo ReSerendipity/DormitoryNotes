@@ -1,12 +1,12 @@
 extends SceneTree
-# 打印团结 v2 资产导入后的每个 surface 材质实参，确认
+# 打印AI v2 资产导入后的每个 surface 材质实参，确认
 # 1) 第二面（背包）材质是否为 ORMMaterial3D / 基色是否真的近黑
 # 2) COLOR_0 是否存在
 #
 # godot --headless --path . --script res://tools/inspect_mat.gd
 
 func _init():
-	var packed = load("res://assets/art/tuanjie_avatar_v2_uni.glb")
+	var packed = load("res://assets/art/ai_avatar_v2_uni.glb")
 	if packed == null:
 		print("INSPECT_MAT 载入失败")
 		quit()

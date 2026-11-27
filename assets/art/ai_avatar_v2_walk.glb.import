@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c5naergr7numl"
-path="res://.godot/imported/tuanjie_avatar_v2_uni.glb-b9e0da8957f0cbae541e73ca4ccdbf04.scn"
+uid="uid://bpgjtg1e7jvsg"
+path="res://.godot/imported/ai_avatar_v2_walk.glb-5803b9f68ddc8b1a6137b4207e92b4ef.scn"
 
 [deps]
 
-source_file="res://assets/art/tuanjie_avatar_v2_uni.glb"
-dest_files=["res://.godot/imported/tuanjie_avatar_v2_uni.glb-b9e0da8957f0cbae541e73ca4ccdbf04.scn"]
+source_file="res://assets/art/ai_avatar_v2_walk.glb"
+dest_files=["res://.godot/imported/ai_avatar_v2_walk.glb-5803b9f68ddc8b1a6137b4207e92b4ef.scn"]
 
 [params]
 

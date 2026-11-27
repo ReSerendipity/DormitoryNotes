@@ -26,7 +26,7 @@ var _printed_header := false
 
 
 func _initialize() -> void:
-	var rel := "res://assets/art/tuanjie_avatar_v2_texwalk.glb"
+	var rel := "res://assets/art/ai_avatar_v2_texwalk.glb"
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		rel = args[0]
