@@ -548,7 +548,7 @@ namespace DormitoryNotes.Core.Data
                 deliverLabel: "把早餐交给他",
                 acceptText: "他揉了揉眼睛：「行，那我等着。过了早饭点我可不吃了。」\n" +
                             "（跑腿：早餐时段内去食堂窗口取一份早餐，再回来交给他。过期作废）",
-                deliverText: "他把餐盘接过去，先喝了口粥，含混地说了句谢了，下回帮你占座。\n（占位文本，待剧情主线定稿替换）"))
+                deliverText: "他把餐盘接过去，先喝了口粥，含混地说了句谢了，下回帮你占座。"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandBringMealId, "meal_take", "meal_done",
@@ -556,7 +556,7 @@ namespace DormitoryNotes.Core.Data
                 deliverLabel: "把便当交给他",
                 acceptText: "他点点头：「中午我走不开，麻烦你了。过了饭点我可不收。」\n" +
                             "（跑腿：午餐时段内去食堂便当柜取一份便当，再回来交给他。过期作废）",
-                deliverText: "他接过保温桶，揭开盖看了一眼：「还是热的。谢了。」\n（占位文本，待剧情主线定稿替换）"))
+                deliverText: "他接过保温桶，揭开盖看了一眼：「还是热的。谢了。」"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandReserveSeatId, "seat_take", "seat_done",
@@ -564,7 +564,7 @@ namespace DormitoryNotes.Core.Data
                 deliverLabel: "把占座条交给他",
                 acceptText: "他拍拍你肩：「下午自习室没位子，午休帮我把占座条带回来。」\n" +
                             "（跑腿：午休时段去教学楼步道取一张占座条，再回来交给他。过期作废）",
-                deliverText: "他把占座条压在桌角，冲你比了个 OK。\n（占位文本，待剧情主线定稿替换）"))
+                deliverText: "他把占座条压在桌角，冲你比了个 OK。"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandCopyHomeworkId, "hw_take", "hw_done",
@@ -572,7 +572,7 @@ namespace DormitoryNotes.Core.Data
                 deliverLabel: "把作业纸交给他",
                 acceptText: "他递来一支笔：「晚自习前把作业补了，自由活动时段去取纸。」\n" +
                             "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给他。过期作废）",
-                deliverText: "他翻了翻你补的作业，挑眉：「字比我的还工整。」\n（占位文本，待剧情主线定稿替换）"))
+                deliverText: "他翻了翻你补的作业，挑眉：「字比我的还工整。」"))
                 report.ErrandChoicesChanged++;
 
             // T5b 两趟：接单口=枢纽行（hubL/dutyhub，自带 2 个常驻普通选项保推进——

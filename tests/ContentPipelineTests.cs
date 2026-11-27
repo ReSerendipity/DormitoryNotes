@@ -143,7 +143,7 @@ namespace DormitoryNotesGodot.Tests
                 ContentDrafts.Line("b", "周远", "先占个位，回头再写\n（占位文本，待剧情主线定稿替换）")
             }, errors);
 
-            // 新行带"占位"标记即拒——占位 6 句现状冻结，不许拿占位凑红线句数
+            // 新行带"占位"标记即拒——落库占位已清零，不许再引入
             Assert.Equal(0, changed);
             Assert.Contains(errors, e => e.Contains("占位"));
         }
@@ -195,8 +195,7 @@ namespace DormitoryNotesGodot.Tests
             // M4·T3：周远 13→30 句（支线纵向加深——start 选项位已被跑腿门控占满，
             // 新内容只能挂 press/brush/food 链深处）。本用例模拟**落库态**（资产 Lines=草稿全量）
             // → upsert 必须 0 改动，这是 Setup 第 2 轮起 0 补入的单元级对应。
-            // （"新行禁占位"预检刻意只打 Add 分支——A 草稿的原占位句属落库现状冻结，
-            // 不是本轮新增，首跑红教训见源仓 proto.53。）
+            // （"新行禁占位"预检刻意只打 Add 分支——落库占位已清零，此条保留防回归。）
             var draft = ContentDrafts.DialogueLines("dlg_roommate_a");
             Assert.Equal(30, draft.Count);
             // Lines[0] 必须就是入口行——DialogueSystem 渲染 Lines[0] 而非按 id 找 start
@@ -506,7 +505,7 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal("他揉了揉眼睛：「行，那我等着。过了时候我可不收了。」\n" +
                          "（跑腿：在对应时段内去取物品，再回来交给他。过期作废）",
                 ContentPipeline.FindLine(dialogue, "take")!.Text);
-            Assert.Equal("他接过去，含混地说了句谢了。\n（占位文本，待剧情主线定稿替换）",
+            Assert.Equal("他接过去，含混地说了句谢了。",
                 ContentPipeline.FindLine(dialogue, "done")!.Text);
             Assert.Equal("答应他：去取了东西再回来交给他",
                 ContentPipeline.FindLine(dialogue, "start")!.Choices[0].Label);
