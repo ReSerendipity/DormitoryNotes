@@ -1687,6 +1687,63 @@ M7BG 换成 Tripo 写实头 + 团结 v2 身体后整套材质重来，白条丢�
 - 五维数字不变（4.20 / 4.45 / 4.35 / 4.20 / 4.20）；本条欠账销账，但**宽度 3.4cm、亮度、夜间 0.10 自发光
   仍是经验判断**，若本人觉得偏亮/偏细，改常量即可（`StripeHalfWidth` / `EmissionEnergyMultiplier`）。
 
+## M7BN（2026-11-27）：安卓真机——白条上机 · 夜景亮窗 · 帧距实测
+
+### 由来
+
+结论节欠账第 7、8 条：`builds/android/DormitoryNotes.apk` 还是 11-24 的旧包（M7BG 之前），
+M7BH–M7BM 的夜景窗光与白条从没上过手机；移动端性能也一直没有客观数字
+（取证模式 `Engine.MaxFps=10`，`--print-fps` 量不出来）。
+
+### 做法
+
+- 用现成预设重导 debug 包：`godot --headless --path . --export-debug "Android" builds/android/DormitoryNotes.apk`，
+  net9.0 / arm64-v8a / ETC2+ASTC 口径不变。**13:13 出包 203,552,946 B**（debug 比 11-24 的 182 MB 大，
+  主要是 M7BG 的写实头三张 2048 贴图与 libmonosgen）。
+- `adb install --no-incremental -r` 保留应用数据（**6 s** 完成）；设备 `dc57ebe3 / RMX5010`，
+  Android 16（SDK 36），1264×2780 @120Hz。
+- 启动：显式 `am start -n .../GodotApp` 被 Android 12+ 的「未导出 Activity」拒（SecurityException），
+  改走 `monkey -p <pkg> -c android.intent.category.LAUNCHER 1`。
+- 帧距量法：`atrace -t 6 -b 16384 gfx` 抓 trace，解析渲染线程 `VkThread` 的 `queueBuffer`
+  时间戳（同一帧常连排两条，<2ms 聚类合并），新工具 `tools/atrace_fps.py` 出 fps / 中位 / p95 / >20ms 占比。
+  **`dumpsys SurfaceFlinger --latency` 在本机不适用**：BLAST 层只回一行刷新周期，没有历史帧。
+
+### 结果
+
+- **白条上机**：19:0x 晚自习截图里，角色左腿外缝有一条连续冷白条（`reports/M7BM-android-legs-night.png` 3× 放大）。
+  手机是 60°/4m 的移动端越肩，人物在屏上比桌面取证小得多，条宽约 5px——远看读作白边，
+  近看有像素级断续（AA + ETC2），属于移动端分辨率下的正常读法，不判废。
+- **夜景亮窗上机**：19:05 的 `m7bm-android-windows.png` 里教学楼主楼与两翼亮着成片暖窗，
+  窗下墙面有一圈暖光溢出，和桌面九图的读法一致；此前手机从未见过这套窗光。
+- **帧距（120Hz vsync 上限）**：
+
+| 场景 | fps | 中位 | p95 | max | >20ms | >33ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 夜景、亮窗全灭（02:3x） | 119.9 | 7.75 ms | 11.12 ms | 22.55 ms | 0.3% | 0.0% |
+| 夜景、25 块亮窗全亮（19:0x） | 119.5 | 8.02 ms | 10.93 ms | 22.81 ms | 0.4% | 0.0% |
+
+  两段都顶在 120Hz，没有掉到 60Hz 档；**25 块亮窗 + 23 盏 Spill 的代价约 +0.27ms 中位帧距**（经验判断）。
+
+### 顺手收的一件事：`reports/` 退出 Godot 导入图
+
+`reports/` 下有 2,899 张取证截图与日志的 `.import`。没有 `.gdignore` 时 Godot 每次导出都要
+重新扫/重导它们（新包导出在 0% 之前卡在 `reimport | p22-*.png` 好几分钟）。加 `reports/.gdignore`
+后导出直接进打包。**已验证这些图并没有被打进 APK**（包内 768 条目无 p22），所以这一条只买导出时间，
+不改变包体；运行时也没有任何代码读 `res://reports`（只有 dev 探针往里写）。
+
+### 门禁
+
+- 本轮只加工具与文档，未改游戏代码：沿用 M7BM 的四门禁结果（build 0 错 / 36 警告、583/583、
+  audit `checks=210 na=1 failures=0`、`SPIKE_PASS built=1873`、`DORM2F_WALK 4/4`、`P1A_PASS checks=1080`）。
+- 真机无 FATAL：启动、读档、切第三人称、跨 16 小时游戏时间（02:3x → 19:0x）全程未崩；
+  期间 `adb shell input keyevent` 的 F12/Insert 没被判读（Godot 没收到硬件键），
+  时间推进只能靠自然流速（1 游戏分钟 / 1 真实秒），所以取证是等出来的，不是跳出来的。
+
+### 评分（经验判断）
+
+- 五维数字不变（4.20 / 4.45 / 4.35 / 4.20 / 4.20）。欠账 7、8 销账：手机上有夜景亮窗、有白条、有帧距数字。
+- 移动端仍缺：低端机档位（本机是 120Hz 中高端）、发热 10 分钟后的稳态、以及 60Hz 屏机型的表现。
+
 ## 结论（2026-11-27，本人确认后）
 
 - **本人 2026-11-27 已同意 M7BG 的三项**（写实头 × 低多边形身体的画风落差、GLB 3.93→7.21 MB、
@@ -1708,8 +1765,9 @@ M7BG 换成 Tripo 写实头 + 团结 v2 身体后整套材质重来，白条丢�
   6. ~~窗顶「黑眉毛」来源未定~~ → **M7BI 已解决**：真凶是 `Vis_TeachACDrain` 的
      `Cylinder(height, diameter)` 参数写反，16+16 块 Φ1.1×2cm 水平圆盘；已改 0.36m 短排水嘴。
      M7BD「已排除外机」的结论作废（`--p22-hideac` 因几何原语无节点名，当年一台也没关掉）；
-  7. 移动端性能无实测（`--print-fps` 在取证模式恒 10，这条路量不出真实帧率）；
-     桌面端的相对量已可用 `--p22-perf`（viewport 渲染计时，M7BI 起）；
+  7. ~~移动端性能无实测（`--print-fps` 在取证模式恒 10，这条路量不出真实帧率）~~ → **M7BN 已量**：
+     真机 RMX5010 / Android 16 / 120Hz，夜景亮窗全灭 119.9fps（中位 7.75ms）、25 块全亮 119.5fps
+     （中位 8.02ms），两段 >33ms 帧均为 0；仍缺低端机、60Hz 屏与发热 10 分钟后的稳态；
   8. ~~M7BH 的亮窗没有光溢出~~ → **M7BI 已解决**：23 盏 `Spill` 点光（主楼 14 + 两翼 9），
      亮玻璃改 Unshaded 消掉受光亮核；**M7BJ 补齐宿舍两片**（Unshaded 1.2 + Spill，顺手修了
      pane 盖住十字窗挺的 0.5mm 深度问题）；

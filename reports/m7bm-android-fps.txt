@@ -1,0 +1,18 @@
+M7BN Android 真机帧距实测（RMX5010 / Android 16 / 1264×2780 @120Hz）
+
+包：com.reserendipity.dormitorynotes 0.7.0 (versionCode 1, minSdk 24, targetSdk 36)
+构建：2026-11-27 13:13 debug APK 203,552,946 B（`reports/m7bm-android-export.log`，含 M7BG 写实头 + M7BJ–M7BM 全部改动）
+装法：adb install --no-incremental -r（保留应用数据），6 s 完成
+量法：adb shell atrace -t 6 -b 16384 gfx → 解析 VkThread 的 queueBuffer 时间戳（`tools/atrace_fps.py`）
+说明：SurfaceFlinger --latency 对 BLAST 层不返历史（只回一行刷新周期 16666666 ns），所以走 atrace。
+      屏幕当前模式 120Hz，因此「120fps」= 顶到 vsync 上限，不是上限本身。
+
+A. 夜景、亮窗全灭（02:3x，`reports/m7bm-atrace.txt`）
+   frames=718 span=5.99s fps=119.9 median=7.75ms p95=11.12ms max=22.55ms >20ms=0.3% >33ms=0.0%
+
+B. 夜景、25 块亮窗全亮（19:0x 晚自习，`reports/m7bm-atrace-lit.txt`）
+   frames=716 span=5.99s fps=119.5 median=8.02ms p95=10.93ms max=22.81ms >20ms=0.4% >33ms=0.0%
+
+结论（经验判断）：25 块亮窗 + 23 盏 Spill 点光在真机上的代价约 +0.27ms 中位帧距，
+两段都稳在 120Hz vsync，没有掉到 60Hz 档（>20ms 帧占比 <0.5%，无 >33ms 帧）。
+电话机位是移动端第三人称 60°/4m，屏幕 2.2:1 全屏（无 letterbox，底部 42px 是导航栏）。
