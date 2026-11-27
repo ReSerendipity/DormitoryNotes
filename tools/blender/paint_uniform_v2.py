@@ -1,4 +1,4 @@
-"""在已验证的 texwalk 链路上，给团结 v2 主角补「校服配色 + 硬壳双肩包」。
+"""在已验证的 texwalk 链路上，给AI v2 主角补「校服配色 + 硬壳双肩包」。
 
 链路与 transfer_uv_from_textured.py 相同：walk.fbx（Rodin 绑骨 + UniMate 走路）
 → 按多边形序号拷 Tripo 重贴图 UV/贴图 → 本脚本再叠加两步：

@@ -17,7 +17,7 @@ func _initialize() -> void:
 		bone_name = args[0]
 	if args.size() >= 2:
 		angle_deg = float(args[1])
-	var packed := load("res://assets/art/tuanjie_avatar_v2_uni.glb") as PackedScene
+	var packed := load("res://assets/art/ai_avatar_v2_uni.glb") as PackedScene
 	model = packed.instantiate() as Node3D
 	model.scale = Vector3.ONE * 1.07
 	model.rotation_degrees = Vector3(0, 180, 0)

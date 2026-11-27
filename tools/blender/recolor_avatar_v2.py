@@ -1,4 +1,4 @@
-"""Zero-credit colouring pass for tuanjie_avatar_v2_walk.fbx.
+"""Zero-credit colouring pass for ai_avatar_v2_walk.fbx.
 
 Bakes an outfit palette into COLOR_0 by dominant bone + geometry position,
 then renders three check views and exports a GLB with the skeleton and action.

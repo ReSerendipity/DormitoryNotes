@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://sbps35efexkc"
-path="res://.godot/imported/tuanjie_avatar_v2_texwalk_tripo_model_normal.jpg-6bd486323709bee1e4d8226625266c29.ctex"
+uid="uid://ddeytiblx1uxx"
+path="res://.godot/imported/ai_avatar_v2_uni_head_normal.jpg-3969ac5d002974c170eb62a90b2d668a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "a20e9fc7068491c6a5dea05e64e2d852"
+"md5": "cb02ca85ac34c3b0c75f4c2c359cd337"
 }
 
 [deps]
 
-source_file="res://assets/art/tuanjie_avatar_v2_texwalk_tripo_model_normal.jpg"
-dest_files=["res://.godot/imported/tuanjie_avatar_v2_texwalk_tripo_model_normal.jpg-6bd486323709bee1e4d8226625266c29.ctex"]
+source_file="res://assets/art/ai_avatar_v2_uni_head_normal.jpg"
+dest_files=["res://.godot/imported/ai_avatar_v2_uni_head_normal.jpg-3969ac5d002974c170eb62a90b2d668a.ctex"]
 
 [params]
 

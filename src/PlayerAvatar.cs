@@ -161,7 +161,7 @@ namespace DormitoryNotes.Spike
         private const float GaitAccel = 7f;
 
         /// <summary>
-        /// M7AS / M7AV：团结 Cowork 生成并绑骨的写实主角。
+        /// M7AS / M7AV：AI 生成并绑骨的写实主角。
         /// 先试 v2（2026-11-25 重跑：19,846 tris / 52 骨 Mixamo / 2.0s 步行动画 /
         /// COLOR_0 顶点色配色），资源不存在再退回旧的 avatar_ai.glb（19,142 tris）。
         /// 两个资产原生身高 1.56~1.59m，各自按原生高度放大到 1.7m，
@@ -172,21 +172,21 @@ namespace DormitoryNotes.Spike
         {
             // M7AX：在 texwalk 上补了校服顶点色（COLOR_0）+ 硬壳双肩包（pack_shell 第二材质槽），
             // 骨架/动作/贴图仍沿用同一套，故优先级最高；缺失再退回不带配色的 texwalk。
-            if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_uni.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
+            if (TryLoadCharacterModel("res://assets/art/ai_avatar_v2_uni.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
             {
-                GD.Print("M7AX: 主角使用团结 v2 校服配色 + 双肩包资产");
+                GD.Print("M7AX: 主角使用 AI v2 校服配色 + 双肩包资产");
                 return true;
             }
             // M7AW：Tripo 重贴图（60 积分）把 4 张 2048 贴图贴回同一套 52 骨骨架，
             // 骨架与 2s 动作都保留，故优先用带贴图版本；缺失再退回顶点色版。
-            if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_texwalk.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
+            if (TryLoadCharacterModel("res://assets/art/ai_avatar_v2_texwalk.glb", V2ModelScale, new Vector3(0f, 180f, 0f)))
             {
-                GD.Print("M7AW: 主角使用团结 Cowork v2 资产（Tripo 贴图 + Rodin 骨架）");
+                GD.Print("M7AW: 主角使用 AI v2 资产（Tripo 贴图 + Rodin 骨架）");
                 return true;
             }
-            if (TryLoadCharacterModel("res://assets/art/tuanjie_avatar_v2_walk.glb", V2ModelScale))
+            if (TryLoadCharacterModel("res://assets/art/ai_avatar_v2_walk.glb", V2ModelScale))
             {
-                GD.Print("M7AV: 主角使用团结 Cowork v2 资产（顶点色配色）");
+                GD.Print("M7AV: 主角使用 AI v2 资产（顶点色配色）");
                 return true;
             }
             return TryLoadCharacterModel("res://assets/art/avatar_ai.glb", AiModelScale);

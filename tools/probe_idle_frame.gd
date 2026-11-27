@@ -9,7 +9,7 @@ var ap: AnimationPlayer
 var t := 0.0
 
 func _initialize() -> void:
-	var packed := load("res://assets/art/tuanjie_avatar_v2_uni.glb") as PackedScene
+	var packed := load("res://assets/art/ai_avatar_v2_uni.glb") as PackedScene
 	model = packed.instantiate() as Node3D
 	model.scale = Vector3.ONE * 1.07
 	model.rotation_degrees = Vector3(0, 180, 0)

@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jxbauqv6ytpx"
-path="res://.godot/imported/tuanjie_avatar_v2_uni_head_roughness.png-a7f69fbc6e4484b5db5dfd2b1415950b.ctex"
+path="res://.godot/imported/ai_avatar_v2_uni_head_roughness.png-baf2b7ea2e59f943e3ade33a84eef188.ctex"
 metadata={
 "vram_texture": false
 }
@@ -13,8 +13,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/art/tuanjie_avatar_v2_uni_head_roughness.png"
-dest_files=["res://.godot/imported/tuanjie_avatar_v2_uni_head_roughness.png-a7f69fbc6e4484b5db5dfd2b1415950b.ctex"]
+source_file="res://assets/art/ai_avatar_v2_uni_head_roughness.png"
+dest_files=["res://.godot/imported/ai_avatar_v2_uni_head_roughness.png-baf2b7ea2e59f943e3ade33a84eef188.ctex"]
 
 [params]
 

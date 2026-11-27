@@ -2,7 +2,7 @@ extends SceneTree
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	var path := "res://assets/art/tuanjie_avatar_v2_texwalk.glb"
+	var path := "res://assets/art/ai_avatar_v2_texwalk.glb"
 	for a in args:
 		if a.begins_with("res://"):
 			path = a

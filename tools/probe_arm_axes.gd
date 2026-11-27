@@ -23,7 +23,7 @@ func _initialize() -> void:
 		axis_name = args[1].to_upper()
 	if args.size() >= 3:
 		angle_deg = float(args[2])
-	var packed := load("res://assets/art/tuanjie_avatar_v2_uni.glb") as PackedScene
+	var packed := load("res://assets/art/ai_avatar_v2_uni.glb") as PackedScene
 	model = packed.instantiate() as Node3D
 	model.scale = Vector3.ONE * 1.07
 	model.rotation_degrees = Vector3(0, 180, 0)

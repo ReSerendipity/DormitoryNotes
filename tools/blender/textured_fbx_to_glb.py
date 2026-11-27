@@ -1,4 +1,4 @@
-"""把团结 Cowork「重贴图」输出的 FBX（内含 4 张 2048 贴图 + 52 骨 + 2s 动作）转成 GLB。
+"""把AI 资产工具「重贴图」输出的 FBX（内含 4 张 2048 贴图 + 52 骨 + 2s 动作）转成 GLB。
 
 用法：
   blender -b --factory-startup --python tools/blender/textured_fbx_to_glb.py -- <in.fbx> <out.glb> <tex_dir> [report.json]

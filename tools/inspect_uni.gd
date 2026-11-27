@@ -1,11 +1,11 @@
 extends SceneTree
-# 诊断用：把团结 v2 资产放到中性光下拍 正面/背面/左侧/上半身特写，用来分辨
+# 诊断用：把AI v2 资产放到中性光下拍 正面/背面/左侧/上半身特写，用来分辨
 # 「白色蓬起的那块」到底是外套还是内置背包，并核对顶点色分区是否合理。
 #
 # godot --windowed --resolution 900x1100 --path . --script res://tools/inspect_uni.gd
 
 func _init():
-	var path := "res://assets/art/tuanjie_avatar_v2_uni.glb"
+	var path := "res://assets/art/ai_avatar_v2_uni.glb"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--model="):
 			path = "res://" + a.substr(8)
