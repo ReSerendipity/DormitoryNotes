@@ -1,0 +1,5 @@
+11-27 23:25:22.174 29181  1286 I godot   : P22_DEVICE_PROBE soc= os=36.V.2a20db9-4ff7c3-520e61 refresh=60hz vsync=Enabled viewport=2375x1080 adapter=Adreno (TM) 830
+11-27 23:25:42.327 29181  1286 I godot   : P22_DEVICE_CROWDPERF v2_gpu=12.93,12.91,12.94 cap_gpu=12.60,12.87,12.91 v2_wall=16.64,16.84,16.65 cap_wall=16.63,16.63,16.81 delta_gpu=+0.33,+0.04,+0.02 delta_wall=+0.02,+0.21,-0.17
+11-27 23:25:46.531 29181  1286 I godot   : P22_DEVICE_SCALE scale=1.10 viewport=2159x982 mpix=2.12 gpu=13.33 wall=16.80
+11-27 23:25:50.741 29181  1286 I godot   : P22_DEVICE_SCALE scale=0.75 viewport=3167x1440 mpix=4.56 gpu=13.22 wall=16.83
+11-27 23:25:54.963 29181  1286 I godot   : P22_DEVICE_SCALE scale=0.60 viewport=3958x1800 mpix=7.12 gpu=13.55 wall=16.81

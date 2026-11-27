@@ -60,14 +60,23 @@ apksigner sign --ks %APPDATA%\Godot\keystores\debug.keystore --ks-key-alias andr
 | t(s) | GPU ms | 墙上 ms | fps |
 |---|---|---|---|
 | 31 | 13.12 | 16.81 | 59.5 |
+| 63 | 13.09 | 16.82 | 59.5 |
 | 95 | 12.87 | 16.65 | 60.0 |
+| 126 | 13.15 | 16.81 | 59.5 |
 | 158 | 13.17 | 16.71 | 59.8 |
+| 190 | 13.33 | 16.64 | 60.1 |
 | 221 | 12.91 | 17.18 | 58.2 |
+| 253 | 13.03 | 16.82 | 59.5 |
 | 285 | 13.16 | 16.64 | 60.1 |
+| 317 | 13.35 | 16.64 | 60.1 |
 | 348 | 12.85 | 16.81 | 59.5 |
+| 380 | 13.15 | 16.63 | 60.1 |
 | 412 | 13.02 | 16.81 | 59.5 |
+| 443 | 12.70 | 16.82 | 59.5 |
 | 475 | 12.76 | 16.65 | 60.1 |
+| 507 | 13.35 | 16.62 | 60.2 |
 | 538 | 13.28 | 16.64 | 60.1 |
+| 570 | 13.10 | 16.81 | 59.5 |
 | 602 | 13.35 | 16.63 | 60.1 |
 
 - 19 个采样点（每 30s 一条）**GPU 毫秒 12.70–13.35（均值 13.05，峰谷 ±0.33）**，帧率 **58.2–60.2**：
@@ -77,15 +86,46 @@ apksigner sign --ks %APPDATA%\Godot\keystores\debug.keystore --ks-key-alias andr
 - 口径：这一轮是**应用被钉在 60fps** 的负载（GPU 13/16.6ms，约 78% 占用），不是满负载烤机；
   换成 120fps 负载（GPU 需 8.3ms）热量只会更低。
 
+## 结果四（M7CC）：60Hz 档与低端机代理
+
+**60Hz 档**：不用做——设备本来就跑在这档上。
+
+- `P22_DEVICE_PROBE refresh=60hz vsync=Enabled`：应用在 120Hz 面板上仍按 60fps 出帧，
+  系统层 `requestedFrameRate=0`、`WindowSetVsyncMode(Disabled)` 不生效，`classes.dex` 里也没有 `setFrameRate`。
+  也就是说**「60Hz 档」就是本机现状**，帧率 58.2–60.2、GPU 13/16.6ms，余量 3.6ms（约 21%）。
+
+**低端机**：没有硬件，改用「加像素」做代理，结论是**这条路对低端机没用**——
+
+| content_scale_factor | 3D 视口 | 兆像素 | GPU ms |
+|---|---|---|---|
+| 1.10 | 2159×982 | 2.12 | 13.33 |
+| 0.854（基线） | 2375×1080 | 2.57 | 12.93 |
+| 0.75 | 3167×1440 | 4.56 | 13.22 |
+| 0.60 | 3958×1800 | 7.12 | 13.55 |
+
+像素量拉到 **3.4 倍**（2.12 → 7.12 MP），GPU 毫秒只从 13.33 涨到 13.55（+0.22，1.6%）。
+说明这一帧**不是填充率瓶颈**，是提交/几何侧的固定成本（draw call、蒙皮、阴影 pass 的固定开销）。
+
+两条推论：
+
+1. **给低端机降分辨率没有收益**（0.60 那一档已经是 4K 级像素，仍然 13.5ms 不动）。
+   要压成本只能减 draw call / 减人群 / 拉近 LOD 距离。
+2. 反过来说，**v2 与胶囊的 0 差值**也不是「蒙皮免费」，而是两者都被同一批固定开销盖住了；
+   再往下算人群成本得先拆 draw call（本批没做）。
+
 ## 证据与复跑
 
-- 探针代码：`src/P22GateShot.cs`（`RunDeviceCrowdProbe` / `MeasureDeviceSegment`）、`export_presets.cfg`（`preset.2`）
-- 日志：`reports/m7cb-soak.log`；四门禁 `reports/m7cb-{build,test,audit,selftest}.log`
+- 探针代码：`src/P22GateShot.cs`（`RunDeviceCrowdProbe` / `MeasureDeviceSegment` / 缩放扫段）、`export_presets.cfg`（`preset.2`）
+- 日志：`reports/m7cb-soak.log`、`reports/m7cc-probe.log`；四门禁 `reports/m7cb-{build,test,audit,selftest}.log`
+- 复跑前必须先 `$env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"`，否则编辑器编不出程序集
+  （只报 `System.Runtime 9.0` 加载失败、导出的 APK 里一个 .dll 都没有，装上去开机 SIGSEGV）。
 - 复跑：`godot --headless --path . --export-release "Android Probe" builds/android/DormitoryNotes-probe.apk`
-  → 补签 → `adb install -r` → 启动即自动跑完 A/B（≥10 分钟含 soak）→ `adb logcat -s godot:V | grep P22_DEVICE`
+  → 补签 → `adb install -r` → 启动即自动跑完 A/B + 缩放扫（带 `p22soak` 才是 10 分钟）
+  → `adb logcat -s godot:V | grep P22_DEVICE`
 
 ## 没做
 
-- 低端机、60Hz 屏两档没硬件可测（本机 8 Elite 级 + 120Hz 面板）。
+- 低端机真机（Adreno 6xx/7xx 级）没测；上面只是本机的像素代理，不能当低端机结论。
 - 120Hz 申请没做（要原生插件改 `Surface.setFrameRate` 或导出模板），见上文根因推断。
 - 探针只在「操场近档」一个机位；教学楼夜景、宿舍走廊这些人多的场景没进这一批。
+- draw call 拆分没做（知道瓶颈在提交侧，但没数出人群占多少 draw call）。
