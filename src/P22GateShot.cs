@@ -81,7 +81,119 @@ namespace DormitoryNotes.Spike
                 _ = RunSpillPerfProbe();
                 return;
             }
+            if (HasUserArg("--p22-dorm"))
+            {
+                _ = RunStillProbe("dorm-night", 1380, new Vector3(16f, 1.7f, -70f), 0f, 0.05f);
+                return;
+            }
+            if (HasUserArg("--p22-duskpair"))
+            {
+                _ = RunDuskPairProbe();
+                return;
+            }
             _ = Run();
+        }
+
+        /// <summary>
+        /// M7BJ 单张取证：`--p22-dorm` 用。布好取证局（GameManager/Time/昼夜/环境）+ 指定时刻/机位，
+        /// 只出一张图。九图机位不含宿舍与 18:00 边界，这两处要单独取证。
+        /// </summary>
+        private async Task RunStillProbe(string label, int minute, Vector3 pos, float yaw, float pitch)
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.AdvanceMinutes(minute - clock.CurrentTime);
+            player.ApplySave(pos, yaw);
+            camera.Rotation = new Vector3(pitch, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+            await SaveBrowShot($"p22-{_tag}-{label}");
+            GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BJ 换批边界取证：`--p22-duskpair`。同一机位拍 17:59（黄昏组）与 18:00（WGlow 接管）两张，
+        /// 用来证明两组窗光位置重合、切换只多亮几间而不是「换了一批窗」。
+        /// </summary>
+        private async Task RunDuskPairProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            player.ApplySave(new Vector3(-2f, 1.70f, 9f), 0f);
+            camera.Rotation = new Vector3(0.05f, 0f, 0f);
+            clock.AdvanceMinutes(GameConstants.WindowGlowOnMinute - 1 - clock.CurrentTime);
+            // 取证时钟必须冻住：TimeManager 自己会按真实时间走分钟，等 1.2s 再截图就可能
+            // 已经跨到 18:00（18:00 一到黄昏组被 WGlow 顶掉，这张「17:59」就成了假证据）。
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            // `--p22-hidedusk`：把黄昏那批关掉再拍同一时刻，差分就是「黄昏组占了哪几格窗」。
+            bool hideDusk = HasUserArg("--p22-hidedusk");
+            if (GetTree().Root.FindChild("DuskLitWindows", true, false) is Node3D duskNode)
+            {
+                GD.Print($"P22_DUSK found visible={duskNode.Visible} children={duskNode.GetChildCount()}");
+                foreach (Node child in duskNode.GetChildren())
+                {
+                    if (child is MeshInstance3D pane)
+                        GD.Print($"P22_DUSK pane {pane.Name} vis={pane.IsVisibleInTree()} " +
+                            $"pos={pane.GlobalPosition} aabb={pane.GetAabb()} mat={pane.MaterialOverride?.ResourceName}");
+                }
+                if (GetTree().Root.FindChild("WGlowT_0", true, false) is MeshInstance3D refPane)
+                    GD.Print($"P22_REF WGlowT_0 vis={refPane.IsVisibleInTree()} pos={refPane.GlobalPosition} " +
+                        $"aabb={refPane.GetAabb()} mat={refPane.MaterialOverride?.ResourceName}");
+                // 对照版：把每块 pane 自己关掉（只关组节点的 Visible 会被 DayNightLighting
+                // 的下一次 Refresh 顶回来，之前那次「无黄昏组」就是这么白拍的）。
+                if (hideDusk)
+                {
+                    duskNode.Visible = false;
+                    foreach (Node child in duskNode.GetChildren())
+                    {
+                        if (child is Node3D pane)
+                            pane.Visible = false;
+                    }
+                    GD.Print("P22_DUSK hidden (panes Visible=false)");
+                }
+            }
+            else
+            {
+                GD.Print("P22_DUSK not-found");
+            }
+            await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+            GD.Print($"P22_DUSK shot1 minute={clock.CurrentTime}");
+            await SaveBrowShot($"p22-{_tag}-dusk-1759");
+            clock.AdvanceMinutes(1);
+            await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+            GD.Print($"P22_DUSK shot2 minute={clock.CurrentTime}");
+            await SaveBrowShot($"p22-{_tag}-dusk-1800");
+            GetTree().Quit(0);
+        }
+
+        /// <summary>取证局通用布景：有主场景节点就复用，没有就地补一份。</summary>
+        private async Task<(TimeManager Clock, FirstPersonController Player, Camera3D Camera)> PrepareProbeScene()
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GameManager? game = GetNodeOrNull<GameManager>("../GameManager");
+            TimeManager? clock = GetNodeOrNull<TimeManager>("../TimeManager");
+            if (game == null)
+            {
+                game = new GameManager { Name = "ProbeGameManager" };
+                AddChild(game);
+            }
+            if (clock == null)
+            {
+                clock = new TimeManager { Name = "ProbeClock" };
+                AddChild(clock);
+            }
+            game.StartNewGame();
+            if (GetNodeOrNull<World.DayNightLighting>("../DayNightLighting") == null)
+                AddChild(new World.DayNightLighting { Name = "ProbeLighting" });
+            if (GetNodeOrNull<World.EnvironmentManager>("../EnvironmentManager") == null)
+                AddChild(new World.EnvironmentManager { Name = "ProbeEnvironment" });
+
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            HideDebugChrome();
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = false;
+
+            FirstPersonController player = GetNode<FirstPersonController>("../Player");
+            Camera3D camera = player.GetNode<Camera3D>("Camera3D");
+            return (clock, player, camera);
         }
 
         /// <summary>

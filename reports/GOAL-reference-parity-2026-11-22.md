@@ -1442,6 +1442,75 @@ M7BH 结论节欠账第 8 条（亮窗没有光溢出，近看是「发光贴片
   偏小偏歪的米色矩形，18:00 一到又被 `WGlow` 的 25 块真亮窗替换——这是 17:50 与 18:00
   之间一次「换批」跳变，下次按 M7BH 的办法把它也铺进窗阵即可。
 
+## M7BJ（2026-11-27）：黄昏亮窗归位 + 宿舍两片接光源口径
+
+### 由来
+
+M7BI 结论节欠账第 9 条（黄昏 `DuskLitWindows` 仍是 6 块手写坐标的覆盖片，17:50→18:00 有一次「换批」跳变），
+与第 8 条末尾的括注（宿舍两片 `WGlowD_0/1` 没挂 Spill）。两条都属「亮窗口径不统一」，同一轮收掉。
+
+### 做法 A：黄昏组改成「窗阵里的确定性子集」
+
+- 旧：6 组手写坐标的 `MultiMesh` 覆盖片（1.24×1.16，比窗洞小一圈、位置也偏），18:00 被 `WGlow` 的 25 块
+  替换时位置不重合，读作「换了一批窗」。
+- 新：`Node3D{Name="DuskLitWindows"}` + 逐块 `MeshInstance3D`，坐标／尺寸／深度**全部取自与 `WGlow` 同一套量**：
+  `for (int i = 0; i < teachLit.Count; i += 3)` 取 5 块，`Box(1.74, 1.44, 0.012)` 落在 `(lx, ly, -53.990)`，
+  材质 `GlowUnshaded("DuskWindowGlow", ffdfae, 0.45)`——比 WGlow 的 1.15 暗一档，读作「天还没黑透」。
+- 命名保留 `DuskLitWindows`：`DayNightLighting` 按名找、只切 `Visible`；这 5 块**不进** WGlow 25 件的计数
+  （AUD-411 不变）。逐块而非 `MultiMesh` 的好处是每块有名字，`--p22-hidedusk` 可逐块隐藏做对照。
+
+### 做法 B：可见性加 `minute < 1080`
+
+- `DayNightLighting._duskLitWindows` 字段类型 `MultiMeshInstance3D?` → `Node3D?`，
+  查找改 `FindChild("DuskLitWindows", true, false) as Node3D`。
+- 可见性 `warm > 0.18f` → `warm > 0.18f && minute < GameConstants.WindowGlowOnMinute`。
+- 为什么必须加：`warm` 在 990(16:30)…1260(21:00) 之间 smoothstep，**19:34** 才降到 0.18 以下；
+  旧条件下 18:00–19:34 有 90 多分钟黄昏组与 WGlow 同时可见，而现在两者**同坐标同深度**，
+  会直接 z-fighting 闪。加前置条件后 1080 一到黄昏组让位，与 WGlow 起亮同一分钟交接。
+
+### 做法 C：宿舍两片接进同一口径
+
+- `Glow("WindowGlow", ffdca8, 3f)`（受光）→ `GlowUnshaded("WindowGlowDorm", ffdca8, 1.2f)`
+  + `AttachWindowSpill(dormPane0/1)`，并 `campus.AddChild`。
+- **亮度 3.0 → 1.2**：Unshaded 下窗面输出≈albedo+emission，3.0 会把窗面推到过曝，近看是一块死白（判废）；
+  1.2 与教学楼 `WindowGlowLitMaterial` 的 1.15 同一档。
+- **深度判废一次**：pane 原在 `z=-78.988`，与竖挺前脸 `-78.9825` 只差 0.5mm 且 **pane 反而更近**，
+  十字窗挺被整块盖住，亮窗读成「一块空白发光矩形」。退到 `-78.9905` 后十字挺回来。
+  教学楼没这问题：窗料 z 厚 0.035 < 框料 0.04，`-53.984` 比挺的 `-53.9825` 远 1.5mm，余量是正的。
+
+### 判废记录（本轮最贵的坑）
+
+- **「panes 不渲染」是假象**：`--p22-duskpair` 用 `TimeManager.AdvanceMinutes` 推到 1079，
+  但时钟按真实时间继续走，1.2s 后截图时已跨到 **1080**——17:59 那张实际拍的是 18:00
+  （黄昏组已被顶掉、WGlow 亮着）。所以红材质对照、逐块关 `Visible` 全都「看不到」，
+  因为那 5 块当时根本没开；换 `MultiMesh`、换父级、换材质都无效，坑不在几何。
+- 修法：`AdvanceMinutes` 后立刻 `clock.ProcessMode = Node.ProcessModeEnum.Disabled` 冻住时钟，
+  并在每次 `SaveBrowShot` 前打印 `minute=`。冻住后按 5 个已投影窗心坐标
+  （(640,522)、(763,571)、(809,425)、(893,571)、(935,376)）采样，on/off 差 ≈ **+55/通道**，证明黄昏组确实在画。
+- 教训：探针里任何「按分钟」的时间点，推进完必须冻时钟；1s 的截图窗口足够跨过一条可见性边界。
+
+### 结果与门禁
+
+- 九图齐（`reports/p22-m7bj-*.png`，index 0–9 共 10 张）。关键证据三张：
+  - `M7BJ-dusk-before-after.png`：17:50 旧 6 块覆盖片（偏小偏歪、横跨窗挺）→ 新 5 块坐在窗洞里、十字挺完整；
+  - `M7BJ-dusk-seam-pair.png`：17:59 黄昏组 5 块 / 18:00 WGlow 接管，亮的两格位置严格重合，
+    只多亮几间、亮度抬一档，不再「换批」；
+  - `M7BJ-dorm-lit-window.png`：宿舍 23:00 定稿（1.2 + Spill），窗面均匀、十字挺可见、墙面一圈暖光。
+- 门禁四项与 M7BI/M7BH 基线一致：build **0 错 / 36 警告**；单测 **573/573 (net9.0)**；
+  audit `SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`、`SPIKE_BUILT nodes=1873`；
+  全链 `SPIKE_PASS built=1873 waypoints=5 walked=101.9m on_floor=True`、`DORM2F_WALK 4/4`、`P1A_PASS checks=1080`。
+  日志 `reports/m7bj-{build,test,audit,selftest}.log`。
+
+### 评分（经验判断，不改已确认口径）
+
+- 建筑维度：17:50–18:00 之间不再有「换批」跳变，宿舍亮窗有了光源感（窗面均匀 + 墙面暖光）；
+  按增量可到 4.40–4.44，五维数字仍按本人已确认的 **4.20 / 4.45 / 4.35 / 4.20 / 4.20** 记账。
+- 观察到但**本轮不动**：18:00 那一刻环境光本身是硬切（`M7BJ-dusk-seam-pair.png` 左右两半对比极明显：
+  17:59 冷紫、18:00 暖橙且整体压暗）。这是 D6 既有昼夜口径，改它要动整条 day/night 插值曲线，
+  不属「窗光归位」范围，记为下一轮候选。
+- 由此撤回上一轮的一个猜测：`--p22-duskpair` 两张环境光差异**不是**探针自建 `EnvironmentManager`
+  互相覆盖——冻住时钟后差异照旧，就是 18:00 的环境切换本身。
+
 ## 结论（2026-11-27，本人确认后）
 
 - **本人 2026-11-27 已同意 M7BG 的三项**（写实头 × 低多边形身体的画风落差、GLB 3.93→7.21 MB、
@@ -1463,7 +1532,11 @@ M7BH 结论节欠账第 8 条（亮窗没有光溢出，近看是「发光贴片
   7. 移动端性能无实测（`--print-fps` 在取证模式恒 10，这条路量不出真实帧率）；
      桌面端的相对量已可用 `--p22-perf`（viewport 渲染计时，M7BI 起）；
   8. ~~M7BH 的亮窗没有光溢出~~ → **M7BI 已解决**：23 盏 `Spill` 点光（主楼 14 + 两翼 9），
-     亮玻璃改 Unshaded 消掉受光亮核；宿舍两片未挂（机位拍不到，进宿舍区再补）；
-  9. 黄昏亮窗 `DuskLitWindows` 仍是 6 块硬编码覆盖片（尺寸/位置都比窗洞小且偏），
-     17:50→18:00 有一次「换批」跳变（M7BI 新确认，未修）。
+     亮玻璃改 Unshaded 消掉受光亮核；**M7BJ 补齐宿舍两片**（Unshaded 1.2 + Spill，顺手修了
+     pane 盖住十字窗挺的 0.5mm 深度问题）；
+  9. ~~黄昏亮窗 `DuskLitWindows` 仍是 6 块硬编码覆盖片~~ → **M7BJ 已解决**：改为 `teachLit` 里
+     `i += 3` 的 5 块确定性子集，与 WGlow 同坐标/同尺寸/同深度，可见性加 `minute < 1080`
+     掐掉 18:00–19:34 的重合窗口。
+  10. 18:00 的环境光是硬切（D6 既有口径，M7BJ 取证时确认，未修）：改它需要重做整条
+      day/night 插值曲线，列为下一轮候选。
 

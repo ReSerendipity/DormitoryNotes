@@ -135,7 +135,7 @@ namespace DormitoryNotes.World
         private WorldEnvironment? _skyEnvironment;
         private List<Light3D> _streetLights = new();
         private List<Light3D> _corridorLights = new();
-        private MultiMeshInstance3D? _duskLitWindows;
+        private Node3D? _duskLitWindows;
         private OmniLight3D? _duskFill;
         private OmniLight3D? _duskCoolFill;
         /// <summary>M7BD：窗玻璃共享材质（Vis_WinGlassBatch 的 MaterialOverride），
@@ -521,11 +521,15 @@ namespace DormitoryNotes.World
             env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
 
             // 黄昏亮窗：白天关，warm 起来后开；独立于 WGlow 旧计数。
+            // M7BJ：黄昏这一批现在是「WGlow 同一批窗格里的子集」，两组会在 18:00 之后
+            // 共面重合（warm 到 19:30 左右才降到 0.18 以下），所以黄昏组只开到入夜窗光
+            // 接管那一刻为止：1080 起交给 WGlow 全套，避免同位置两片 z-fighting 闪。
             if (_duskLitWindows == null || !IsInstanceValid(_duskLitWindows))
                 _duskLitWindows = GetTree().Root.FindChild("DuskLitWindows", true, false)
-                    as MultiMeshInstance3D;
+                    as Node3D;
             if (_duskLitWindows != null)
-                _duskLitWindows.Visible = warm > 0.18f;
+                _duskLitWindows.Visible =
+                    warm > 0.18f && minute < GameConstants.WindowGlowOnMinute;
             // 天空用自己的调色板，不再直接复用 BackgroundColor 的分档色：
             // 夜间深蓝、白天饱和蓝、晨/昏暖橙地平线；tint 只保留给 BackgroundColor
             // 回退与 P1a 兼容断言。

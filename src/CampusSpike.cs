@@ -2085,11 +2085,18 @@ public partial class CampusSpike : Node3D
         // 宿舍楼南立面窗光 ×2（z=-79 面；对齐 2F 窗 y=6.4）。
         // M7BH：x 从 11/21 改 11/23——21 落在 19 与 23 两樘之间的实墙上，夜里是一块悬空光斑；
         // z 从 -78.93 收到 -78.988（窗玻璃前 3mm），不再离墙 5cm 悬浮。
-        GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f);
-        campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(1.42f, 1.26f, 0.012f),
-            new Vector3(11, 6.4f, -78.988f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
-        campus.AddChild(GeometryKit.Box("WGlowD_1", new Vector3(1.42f, 1.26f, 0.012f),
-            new Vector3(23, 6.4f, -78.988f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        // M7BJ：宿舍两片也接进「光源口径」——Unshaded（不吃光、不打亮核）+ 挂 Spill 点光，
+        // 与教学楼 23 盏同一套参数。亮度从 3.0 收到 1.2：Unshaded 下输出≈albedo+emission，
+        // 原来的 3.0 会把窗面推到过曝（近看是一块死白），1.2 与教学楼 1.15 同一档。
+        Material dormLit = GlowUnshaded("WindowGlowDorm", new Color("ffdca8"), 1.2f);
+        var dormPane0 = GeometryKit.Box("WGlowD_0", new Vector3(1.42f, 1.26f, 0.012f),
+            new Vector3(11, 6.4f, -78.9905f), dormLit);
+        AttachWindowSpill(dormPane0);
+        campus.AddChild(dormPane0);
+        var dormPane1 = GeometryKit.Box("WGlowD_1", new Vector3(1.42f, 1.26f, 0.012f),
+            new Vector3(23, 6.4f, -78.9905f), dormLit);
+        AttachWindowSpill(dormPane1);
+        campus.AddChild(dormPane1);
         BuiltCount += 2;
     }
 
@@ -4584,37 +4591,43 @@ public partial class CampusSpike : Node3D
         AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
         AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill, castShadow: false);
 
-        // 黄昏亮窗：教学楼正面 8 樘，密度对齐参考图的“晚自习前亮起一小片窗”。
-        // M7X 从 16 樘收到 8 樘并把亮度从 1.15 压到 0.62：参考图窗面主要是夕照反射，
-        // 不是整栋楼同时开灯的夜景。独立批次名不进 WGlow 计数；可见性由 warm 时段开合。
-        var duskLitParts = new List<(Vector3 Pos, Basis Basis)>();
-        foreach (var (x, y) in new[]
+        // 黄昏亮窗（M7BJ）：原先 6 块手写坐标的覆盖片（1.24×1.16，比窗洞小一圈、位置也偏），
+        // 17:50 会在窗格里露出一块偏小偏歪的米色矩形，18:00 又被 WGlow 的 25 块真亮窗替换，
+        // 等于「换批」时跳一下。现在改成「WGlow 同一批窗格里的确定性子集」：
+        // 同一坐标、同一尺寸、同一深度，18:00 由 WGlow 全套接手时位置严格重合——
+        // 只多亮几间、亮度抬一档，读作「晚自习陆续开灯」，不再换批。
+        // 名字仍是 DuskLitWindows（DayNightLighting 按名找、只切 Visible；不进 WGlow 计数）。
+        var duskGroup = new Node3D { Name = "DuskLitWindows" };
+        _teachingScaleRoot.AddChild(duskGroup);
+        Material duskGlass = GlowUnshaded("DuskWindowGlow", new Color("ffdfae"), 0.45f);
+        for (int i = 0; i < teachLit.Count; i += 3)
         {
-            (-8.6f, 2.4f), (-6f, 5.5f), (-8.6f, 8.6f),
-            (-22f, 2.4f), (-24.6f, 5.5f), (-6f, 11.7f),
-        })
-        {
-            AddPart(duskLitParts, TeachP(new Vector3(x, y, -53.96f)), 0f,
-                new Vector3(0, 0, 0.015f),
-                new Vector3(1.24f * TeachingScale, 1.16f * TeachingScale, 0.02f));
+            var (lx, ly) = teachLit[i];
+            // 逐块 MeshInstance3D（不用 MultiMesh）：与 WGlow 同一套几何/深度，
+            // 父级 TeachingScaleRoot 归一，18:00 后两组位置严格重合。
+            var pane = GeometryKit.Box($"DuskPane_{i}", new Vector3(1.74f, 1.44f, 0.012f),
+                new Vector3(lx, ly, -53.990f), duskGlass);
+            pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            duskGroup.AddChild(pane);
         }
-        AddWindowBatch(group, "DuskLitWindows", duskLitParts,
-            GeometryKit.Glow("DuskWindowGlow", new Color("ffdfae"), 0.45f));
     }
 
     /// <summary>
-    /// M7BI 夜景亮玻璃材质：GeometryKit.Glow 缓存 + Unshaded。
-    /// 亮玻璃是「光源」不是「受光面」——挂上光溢出点光后，受光材质会在每块窗正中
-    /// 打出一颗随灯距变化的亮核（像灯罩里的灯泡）；Unshaded 只吃 albedo+emission，
-    /// 窗面亮度恒定，墙面那圈暖光仍由 AttachWindowSpill 的点光负责。
+    /// M7BI/M7BJ：窗光发光面统一走 Unshaded——「亮着灯的窗」是光源，不是受光面。
+    /// 受光的 StandardMaterial3D 一旦被近处点光（Spill）照到，窗面正中就会浮出一颗
+    /// 随灯距变化的亮核（像灯罩里的灯泡）；Unshaded 只吃 albedo+emission，亮度恒定，
+    /// 墙面那圈暖光仍由 AttachWindowSpill 的点光负责。
     /// </summary>
-    private static Material WindowGlowLitMaterial()
+    private static Material GlowUnshaded(string name, Color color, float energy)
     {
-        Material lit = GeometryKit.Glow("WindowGlowLit", new Color("ffdca8"), 1.15f);
+        Material lit = GeometryKit.Glow(name, color, energy);
         if (lit is StandardMaterial3D std)
             std.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
         return lit;
     }
+
+    private static Material WindowGlowLitMaterial()
+        => GlowUnshaded("WindowGlowLit", new Color("ffdca8"), 1.15f);
 
     /// <summary>
     /// M7BI 夜景光溢出：给一块亮玻璃挂一盏低能量暖色 OmniLight3D。
