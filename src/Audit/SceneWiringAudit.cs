@@ -1848,7 +1848,14 @@ namespace DormitoryNotes.Audit
 
                 if (child is MeshInstance3D mesh)
                 {
-                    into.Add(mesh);
+                    // M7BY：蒙皮网格不进「应合批集合」。人群换成 v2 骨骼模型后，每名学生身上
+                    // 有一张带 Skin 的 tripo 网格，材质是导入的原生材质、不在 GeometryKit 缓存里；
+                    // 但蒙皮网格本来就不可能静态合批（逐帧骨骼变换），拿共享材质判据去量它，
+                    // 量的是错对象。按 Skeleton 路径识别，纯静态件一条不受影响。
+                    if (string.IsNullOrEmpty(mesh.Skeleton))
+                    {
+                        into.Add(mesh);
+                    }
                 }
 
                 CollectBatchSet(child, root, into);
