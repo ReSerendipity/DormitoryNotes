@@ -2236,6 +2236,12 @@ groundY 上——下半身埋进操场 0.75m，30m 外读成一根根矮桩。�
 - **120Hz 不做**：Godot 的 `DisplayServer` 没有申请刷新率的 API（只有只读的 `ScreenGetRefreshRate`），
   申请得写原生插件并开 gradle 构建；且 120Hz 要 ≤8.3ms 而现在 12.9ms、瓶颈在 2895 dc 的提交侧——
   先合 draw call 再说，顺序反过来是白工。
+- **M7CE 立面合批**：新增 `VisualMeshBatcher`，把 `Vis_TeachFacade` 里同材质的纯色基元烘成 ArrayMesh。
+  整帧 dc **2895 → 1860（−36%）**，该分组 **574 → 25 mesh**；桌面同机位 3425 → 1951。
+  截图 A/B 差与「同配置跑两遍」的噪声同量级（mean 0.31 vs 0.24–0.30），**视觉读不出差别**。
+- **但 GPU 没降**（12.9 → 12.3–12.8ms，同一噪声带；图元数 1.74M 不变）：省的是提交侧 CPU，
+  真机被 vsync 钉住量不出墙上收益。**「先合 dc 再谈 120Hz」的假设被这条证伪**——GPU 瓶颈是
+  图元/着色，不是 draw call 数；要冲 120Hz 得降图元或减 pass。
 - 怎么绕过「包不可调试、`am start` 被拒、`monkey --es args` 到不了引擎」：用同一 `CN=Godot` 证书
   导 debug 包覆盖安装（保数据）→ `run-as` 灌两份只改 `PlayerPosition` 的存档 → 再装回 release 包
   读数。整条路径与三条死路、原始 trace 名都记在 `reports/m7ca-device-fps.md`。

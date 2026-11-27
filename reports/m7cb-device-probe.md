@@ -151,6 +151,30 @@ apksigner sign --ks %APPDATA%\Godot\keystores\debug.keystore --ks-key-alias andr
    就算申请到 120Hz，帧也只会变成「每 16.6ms 出一帧但节拍抖」，不是真 120。
    → **先合并 draw call 到把 GPU 压进 8.3ms，再谈申请高刷**；在那之前做插件是白工。
 
+## 结果六（M7CE）：立面合批——dc 掉 36%，GPU 不动
+
+做法：新增 `src/VisualMeshBatcher.cs`，在 `BuildTeachingFacadeProps` 末尾把这一组里
+「同材质 + 同层 + 同投影设置」的纯色基元（BoxMesh/CylinderMesh）烘成一张 ArrayMesh。
+跳过：有子节点的（挂 Spill 灯的亮窗 pane）、名字 `WGlow*`（P1f 要求是父节点直接子节点）、
+多 surface / 非 PrimitiveMesh、没有 MaterialOverride 的。
+
+| 指标 | 合批前 | 合批后 |
+|---|---|---|
+| 整帧 draw call（场景档） | 2895 | **1860（−36%）** |
+| `Vis_TeachFacade` 分桶 | 574 mesh | **25 mesh** |
+| 桌面同机位 draw call | 3425 | **1951（−43%）** |
+| 设备 GPU 毫秒 | 12.93–13.05 | **12.27–12.84（同一噪声带内）** |
+| 图元数 | 1,739,648 | 1,739,648（不变） |
+
+- **视觉**：同机位 A/B 截图（`reports/p22-m7ce-facade-{nobatch,batch}.png`），
+  像素差 mean 0.31 / >8 的像素 0.13%，与「同配置跑两遍」的噪声（mean 0.24–0.30 / 0.117–0.122%）
+  同一量级——**读不出差别**。
+- **收益在哪**：GPU 毫秒和图元数都没变，说明省下的是提交侧（CPU/驱动线程）的工作；
+  真机被 vsync 钉在 60fps，这一项**量不出墙上收益**，只能在低端机/更多 NPC 时兑现。
+  `TimeProcess` 监控只统计脚本 step（0.02ms），也不适合当这个的标尺。
+- **没解决 120Hz**：瓶颈是 GPU 12.9ms（要 ≤8.3ms），合批不降 GPU；要动的是图元/着色，
+  不是 draw call 数。这一条把「先合 dc 再谈高刷」的假设证伪了——顺序得改成「先降 GPU」。
+
 ## 证据与复跑
 
 - 探针代码：`src/P22GateShot.cs`（`RunDeviceCrowdProbe` / `MeasureDeviceSegment` / 缩放扫段）、`export_presets.cfg`（`preset.2`）

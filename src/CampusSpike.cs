@@ -5326,6 +5326,14 @@ public partial class CampusSpike : Node3D
                 WingLitPane(rightX[col], wingY[row], -54.4f, WingRightGlowSalt, row, col);
             }
         }
+
+        // M7CE：这一组是「一窗一节点」建出来的（574 个 draw call，占全帧 20%），件又全是纯色基元。
+        // 按材质合批后每组只剩一个 MeshInstance；亮窗 pane（挂灯）与钟面（Layers 32）自动跳过。
+        // 桌面 A/B 用环境变量 P22_NOBATCH=1 关掉（手机上读不到，永远合批）。
+        if (System.Environment.GetEnvironmentVariable("P22_NOBATCH") != "1")
+        {
+            VisualMeshBatcher.Batch(group);
+        }
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)

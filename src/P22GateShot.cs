@@ -477,9 +477,9 @@ namespace DormitoryNotes.Spike
             {
                 SetCrowdMode(mode);
                 await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
-                (float dc, float obj, float prim) = await MeasureFrameCounters(40);
+                (float dc, float obj, float prim, float cpu) = await MeasureFrameCounters(40);
                 GD.Print($"P22_DEVICE_DRAWCALL stage={(mode == 0 ? "scene" : mode == 1 ? "v2" : "cap")} " +
-                    $"dc={dc:F1} obj={obj:F1} prim={prim:F1}");
+                    $"dc={dc:F1} obj={obj:F1} prim={prim:F1} cpu_ms={cpu:F2}");
             }
             SetCrowdMode(1);
 
@@ -559,22 +559,25 @@ namespace DormitoryNotes.Spike
             return d;
         }
 
-        /// <summary>数每帧的 draw call / 物件数 / 图元数（40 帧平均）。</summary>
-        private async Task<(float Dc, float Obj, float Prim)> MeasureFrameCounters(int frames)
+        /// <summary>数每帧的 draw call / 物件数 / 图元数 / 脚本 CPU 毫秒（40 帧平均）。</summary>
+        private async Task<(float Dc, float Obj, float Prim, float Cpu)> MeasureFrameCounters(int frames)
         {
             for (int i = 0; i < 8; i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
-            double dc = 0, obj = 0, prim = 0;
+            double dc = 0, obj = 0, prim = 0, cpu = 0;
             for (int i = 0; i < frames; i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 dc += Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
                 obj += Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
                 prim += Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+                // vsync 会把手感钉在 16.6ms，CPU 侧只能用引擎自己的计时看差
+                cpu += Performance.GetMonitor(Performance.Monitor.TimeProcess)
+                    + Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess);
             }
-            return ((float)(dc / frames), (float)(obj / frames), (float)(prim / frames));
+            return ((float)(dc / frames), (float)(obj / frames), (float)(prim / frames), (float)(cpu / frames));
         }
 
         /// <summary>0 = 人群整体隐藏，1 = 全 v2，2 = 全胶囊。</summary>
@@ -1509,7 +1512,8 @@ namespace DormitoryNotes.Spike
             GD.Print(err == Error.Ok
                 ? $"P22_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
                 : $"P22_SHOT_FAILED {err}");
-            GD.Print($"P22_PRIMS {label} prims={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)}");
+            GD.Print($"P22_PRIMS {label} prims={Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame)} " +
+                $"dc={Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)}");
         }
 
         private void HideDebugChrome()
