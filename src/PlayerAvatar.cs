@@ -1063,19 +1063,19 @@ namespace DormitoryNotes.Spike
         // 「大腿前摆 + 小腿回折 + 脚背补偿」的旋转，把屈膝做出来；再把最低那个脚踝
         // 拉回站立时的踝高，身体随整体下沉——脚不穿地、也不浮空。
         // 旋转方向按骨骼实测（tools/probe_axes.gd）：绕局部 X 正转 = 腿向前摆。
-        private const float CrouchBlendSpeed = 6f;
-        private const float CrouchThighDeg = 40f;
-        private const float CrouchKneeDeg = 80f;
-        private const float CrouchLiftSpeed = 14f;
-        private const float CrouchSpineDeg = 10f;
-        private const float CrouchSpine1Deg = 6f;
+        private const float CrouchBlendSpeed = Player.CrouchPose.BlendSpeed;
+        private const float CrouchThighDeg = Player.CrouchPose.ThighDeg;
+        private const float CrouchKneeDeg = Player.CrouchPose.KneeDeg;
+        private const float CrouchLiftSpeed = Player.CrouchPose.LiftSpeed;
+        private const float CrouchSpineDeg = Player.CrouchPose.SpineDeg;
+        private const float CrouchSpine1Deg = Player.CrouchPose.Spine1Deg;
         // 蹲行收臂：绕**骨架空间**的 X 轴转，不是骨骼局部轴。
         // 左右手臂骨的局部轴并不镜像（tools/probe_arm_axes.gd 实测：右侧 Z+ 会把手臂甩到身后，
         // 左侧 Z+ 才是抬到胸前），所以局部轴只能一侧一侧地对；骨架 X 是同一条横轴，
         // 绕它转两只手一起往前抬，天然对称。手臂下垂时要往前摆＝绕骨架 **−X**（模型整体转了 180°，
         // 骨架 +X 落在人物的 −X 上；第一版用 +X，实测手往身后甩了 22cm）。
-        private const float CrouchUpperArmDeg = 10f;
-        private const float CrouchElbowDeg = 70f;
+        private const float CrouchUpperArmDeg = Player.CrouchPose.UpperArmDeg;
+        private const float CrouchElbowDeg = Player.CrouchPose.ElbowDeg;
         // 站立定格帧：扫完整条 2s 步行循环（tools/probe_idle_frame.gd），
         // t=0.25 时两脚踝都在 0.140、差 0.000，是唯一「双脚都在地上」的 passing 相；
         // 用 rest 姿态站立会让手臂张成 A-pose，所以站立也借这一帧。

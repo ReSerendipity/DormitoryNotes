@@ -58,6 +58,47 @@ public static class UniformVariants
 
     public static Vector3 DarkTintOf(int variant) => Palettes[Mod(variant)].Dark;
 
+    /// <summary>
+    /// 单个顶点色的重写规则（纯函数，M7BZ 抽出给单测）：不碰任何 Godot 对象。
+    /// 判据与 Apply/Retint 完全同一条路径——藏青拼色块相对原色乘算、近白主体向目标色插值、
+    /// 皮肤与鞋底（y &lt; 0.15）原样返回、variant 0 整条短路。
+    /// </summary>
+    public static Color RetintColor(Color c, float y, int variant, out bool changed)
+    {
+        changed = false;
+        variant = Mod(variant);
+        if (variant == 0)
+        {
+            return c;
+        }
+
+        Palette v = Palettes[variant];
+        bool navy = c.R >= FamilyRMin && c.R <= FamilyRMax
+            && c.G >= FamilyGMin && c.G <= FamilyGMax
+            && c.B >= FamilyBMin && c.B <= FamilyBMax;
+        if (navy)
+        {
+            changed = true;
+            return new Color(
+                Mathf.Clamp(c.R * v.Dark.X, 0f, 1f),
+                Mathf.Clamp(c.G * v.Dark.Y, 0f, 1f),
+                Mathf.Clamp(c.B * v.Dark.Z, 0f, 1f),
+                c.A);
+        }
+        bool white = c.R >= WhiteMin && c.G >= WhiteMin && c.B >= WhiteMin && y >= MinBodyY;
+        if (!white)
+        {
+            return c;
+        }
+        changed = true;
+        float t = v.BodyPull;
+        return new Color(
+            Mathf.Lerp(c.R, v.Body.R, t),
+            Mathf.Lerp(c.G, v.Body.G, t),
+            Mathf.Lerp(c.B, v.Body.B, t),
+            c.A);
+    }
+
     /// <summary>把模型外套换成第 variant 号配色。variant 0 是原色，返回 0。</summary>
     public static int Apply(Node3D model, int variant)
     {
@@ -158,7 +199,6 @@ public static class UniformVariants
     {
         rewritten = 0;
         var result = new ArrayMesh();
-        Palette v = Palettes[variant];
         bool touched = false;
         for (int s = 0; s < mesh.GetSurfaceCount(); s++)
         {
@@ -176,7 +216,11 @@ public static class UniformVariants
                     var copy = new Color[colors.Length];
                     for (int i = 0; i < colors.Length; i++)
                     {
-                        copy[i] = Retint(colors[i], verts[i].Y, v, ref rewritten);
+                        copy[i] = RetintColor(colors[i], verts[i].Y, variant, out bool oneChanged);
+                        if (oneChanged)
+                        {
+                            rewritten++;
+                        }
                     }
                     arrays[(int)Mesh.ArrayType.Color] = copy;
                     touched = true;
@@ -186,35 +230,6 @@ public static class UniformVariants
             result.SurfaceSetMaterial(result.GetSurfaceCount() - 1, mesh.SurfaceGetMaterial(s));
         }
         return touched ? result : null;
-    }
-
-    /// <summary>两路重写：近白主体向目标色插值、藏青拼色块乘色；其余（皮肤/裤子/鞋）原样。</summary>
-    private static Color Retint(Color c, float y, Palette v, ref int changed)
-    {
-        bool navy = c.R >= FamilyRMin && c.R <= FamilyRMax
-            && c.G >= FamilyGMin && c.G <= FamilyGMax
-            && c.B >= FamilyBMin && c.B <= FamilyBMax;
-        if (navy)
-        {
-            changed++;
-            return new Color(
-                Mathf.Clamp(c.R * v.Dark.X, 0f, 1f),
-                Mathf.Clamp(c.G * v.Dark.Y, 0f, 1f),
-                Mathf.Clamp(c.B * v.Dark.Z, 0f, 1f),
-                c.A);
-        }
-        bool white = c.R >= WhiteMin && c.G >= WhiteMin && c.B >= WhiteMin && y >= MinBodyY;
-        if (!white)
-        {
-            return c;
-        }
-        changed++;
-        float t = v.BodyPull;
-        return new Color(
-            Mathf.Lerp(c.R, v.Body.R, t),
-            Mathf.Lerp(c.G, v.Body.G, t),
-            Mathf.Lerp(c.B, v.Body.B, t),
-            c.A);
     }
 
     private static int Mod(int v) => ((v % Count) + Count) % Count;
