@@ -121,13 +121,23 @@ namespace DormitoryNotes.Spike
 
         private bool _procedural;
         private bool _aiModel;
+        private Node3D? _aiModelNode;
         private AnimationPlayer? _aiAnim;
         private Skeleton3D? _skel;
         private int _hipsBone = -1;
         private int _footBoneL = -1;
         private int _footBoneR = -1;
+        private int _upLegBoneL = -1;
+        private int _upLegBoneR = -1;
+        private int _shinBoneL = -1;
+        private int _shinBoneR = -1;
+        private float _ankleRestHeight = float.NaN;
+        private float _crouchBlend;
+        private float _crouchOffset;
+        private bool _crouchPosed;
         private float _gaitScale;
         private bool _gaitIdle = true;
+        private bool _idleHold = true;
         private bool _gaitLegacy;
         private readonly Dictionary<string, BaseMaterial3D> _aiMats = new();
 
@@ -197,6 +207,7 @@ namespace DormitoryNotes.Spike
             model.Scale = Vector3.One * scale;
             model.Position = AiModelOffset;
             AddChild(model);
+            _aiModelNode = model;
 
             foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>())
             {
@@ -291,9 +302,8 @@ namespace DormitoryNotes.Spike
                 {
                     _aiAnim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
                 }
-                _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
-                _aiAnim.Seek(0.0f, true);
-                _aiAnim.Pause();
+                SeekAiWalk(IdlePoseSeconds);
+                _idleHold = false;
             }
             else
             {
@@ -307,6 +317,15 @@ namespace DormitoryNotes.Spike
                 _hipsBone = _skel.FindBone("Hips");
                 _footBoneL = _skel.FindBone("LeftFoot");
                 _footBoneR = _skel.FindBone("RightFoot");
+                _upLegBoneL = _skel.FindBone("LeftUpLeg");
+                _upLegBoneR = _skel.FindBone("RightUpLeg");
+                _shinBoneL = _skel.FindBone("LeftLeg");
+                _shinBoneR = _skel.FindBone("RightLeg");
+                // 站立踝高不在这里算：模型刚挂上、变换还没传播，量出来是错的（实测 -0.024），
+                // 改到 ApplyCrouchPose 里用真实姿态量一次（见 _ankleRestHeight 的惰性初始化）。
+                // M7BP：蹲姿要在 AnimationPlayer 写完之后再改骨骼，
+                // 否则每帧都会被动画覆盖（实测见 tools/probe_ik_priority.gd）。
+                ProcessPriority = 1000;
             }
 
             _aiModel = true;
@@ -950,7 +969,11 @@ namespace DormitoryNotes.Spike
             AddChild(blob);
         }
 
-        /// <summary>把 AI 步行动画定格到指定时间（取证姿势/回到待机首帧）。</summary>
+        /// <summary>
+        /// 把 AI 步行动画定格到指定时间（取证姿势/回到待机首帧）。
+        /// M7BP：定格用「保持播放 + speed_scale=0」而不是 Pause/Stop——
+        /// 暂停后动画不再每帧重写姿态，蹲姿叠加的骨骼旋转会逐帧累积（膝盖反而被拉直）。
+        /// </summary>
         private void SeekAiWalk(float time)
         {
             if (_aiAnim == null || _aiAnim.GetAnimationList().Length == 0)
@@ -959,7 +982,7 @@ namespace DormitoryNotes.Spike
             }
             _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
             _aiAnim.Seek(time, true);
-            _aiAnim.Pause();
+            _aiAnim.SpeedScale = 0f;
         }
 
         /// <summary>
@@ -1001,21 +1024,134 @@ namespace DormitoryNotes.Spike
                 if (!_gaitIdle)
                 {
                     _gaitIdle = true;
-                    _aiAnim.Stop();
-                    SeekAiWalk(0f);
+                    // M7BP：站立定格在 passing 相（双脚都在地上），不再是第 0 帧的半跨步；
+                    // 保持 speed_scale=0 播放，动画每帧重写姿态，蹲姿叠加才不会累积。
+                    _idleHold = false;
+                    SeekAiWalk(IdlePoseSeconds);
                 }
                 return;
             }
             _gaitIdle = false;
+            _idleHold = false;
             _aiAnim.SpeedScale = _gaitScale;
             if (!_aiAnim.IsPlaying())
             {
-                _aiAnim.Play();
+                // Stop() 之后不带名字的 Play() 起不来（实测 playing 一直是 false，
+                // 姿态于是逐帧累积），必须显式给动画名。
+                _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
             }
         }
 
         /// <summary>A/B 取证用：切回旧的速度→倍率映射（`--p22-stride-legacy` 同款）。</summary>
         public void SetGaitLegacy(bool legacy) => _gaitLegacy = legacy;
+
+        // —— M7BP 蹲姿屈膝 ——
+        // 第三人称蹲下原先只有速度变化、姿态完全不变（第一人称也只是视点降 0.8m；
+        // 胶囊底一直贴着地面，模型并没有沉进地里）。这里在动画写完之后再叠加一段
+        // 「大腿前摆 + 小腿回折 + 脚背补偿」的旋转，把屈膝做出来；再把最低那个脚踝
+        // 拉回站立时的踝高，身体随整体下沉——脚不穿地、也不浮空。
+        // 旋转方向按骨骼实测（tools/probe_axes.gd）：绕局部 X 正转 = 腿向前摆。
+        private const float CrouchBlendSpeed = 6f;
+        private const float CrouchThighDeg = 52f;
+        private const float CrouchKneeDeg = 104f;
+        private const float CrouchLiftSpeed = 14f;
+        // 站立定格帧：扫完整条 2s 步行循环（tools/probe_idle_frame.gd），
+        // t=0.25 时两脚踝都在 0.140、差 0.000，是唯一「双脚都在地上」的 passing 相；
+        // 用 rest 姿态站立会让手臂张成 A-pose，所以站立也借这一帧。
+        private const float IdlePoseSeconds = 0.25f;
+
+        private void ApplyCrouchPose(float delta)
+        {
+            if (_skel == null || _aiModelNode == null)
+                return;
+            // 怠速：动画保持播放但 speed_scale=0（每帧重写姿态，叠加的旋转才不会累积）
+            if (_idleHold)
+            {
+                _skel.ResetBonePoses();
+            }
+            // 第一次调用时（还没加任何蹲姿）量一次 rest 姿态的最低踝高，作为钉地基准
+            if (float.IsNaN(_ankleRestHeight))
+            {
+                _skel.ResetBonePoses();
+                float probe = LowestAnkleY();
+                if (float.IsNaN(probe))
+                    return;
+                _ankleRestHeight = probe;
+            }
+            float want = _owner.IsCrouching && !_poseLocked ? 1f : 0f;
+            _crouchBlend = Mathf.MoveToward(_crouchBlend, want, CrouchBlendSpeed * delta);
+            bool posing = _crouchBlend > 0.0005f;
+            // 站立定格帧是步行循环的最高点（脚离地 4.5cm），站立时也要钉地
+            bool grounding = posing || Mathf.Abs(_gaitScale) < 0.02f;
+            if (!posing && !grounding && Mathf.Abs(_crouchOffset) <= 0.0005f)
+            {
+                if (_crouchPosed)
+                {
+                    _crouchOffset = 0f;
+                    _aiModelNode.Position = AiModelOffset;
+                    _crouchPosed = false;
+                }
+                return;
+            }
+
+            float thigh = Mathf.DegToRad(CrouchThighDeg) * _crouchBlend;
+            float knee = Mathf.DegToRad(CrouchKneeDeg) * _crouchBlend;
+            BendBone(_upLegBoneL, thigh);
+            BendBone(_upLegBoneR, thigh);
+            BendBone(_shinBoneL, -knee);
+            BendBone(_shinBoneR, -knee);
+            // 脚背补偿：小腿回了 knee，脚要保持原来的朝向就得转回来
+            BendBone(_footBoneL, knee - thigh);
+            BendBone(_footBoneR, knee - thigh);
+
+            if (grounding)
+            {
+                float lowest = LowestAnkleY();
+                if (!float.IsNaN(lowest))
+                {
+                    // LowestAnkleY 已经含当前 offset，所以 need 是「还差多少」，
+                    // 按比例累加（直接赋值会变成残差归零、身体停在半路）。
+                    float need = _ankleRestHeight - lowest;
+                    _crouchOffset += need * Mathf.Clamp(CrouchLiftSpeed * delta, 0f, 1f);
+                }
+            }
+            else
+            {
+                // 正常走路时放开钉地，免得把步态的起伏压平
+                _crouchOffset = Mathf.MoveToward(_crouchOffset, 0f, CrouchLiftSpeed * delta);
+            }
+            _crouchPosed = true;
+            _aiModelNode.Position = AiModelOffset + new Vector3(0f, _crouchOffset, 0f);
+        }
+
+        /// <summary>在当前姿态上叠加一段绕骨骼局部 X 的旋转（不动动画本身）。</summary>
+        private void BendBone(int bone, float radians)
+        {
+            if (_skel == null || bone < 0 || Mathf.Abs(radians) < 0.00001f)
+                return;
+            Quaternion q = _skel.GetBonePoseRotation(bone);
+            _skel.SetBonePoseRotation(bone, q * new Quaternion(Vector3.Right, radians));
+        }
+
+        /// <summary>两只脚踝在本节点（原点在脚底）坐标系里的最低高度。</summary>
+        private float LowestAnkleY()
+        {
+            if (_skel == null || _footBoneL < 0 || _footBoneR < 0)
+                return float.NaN;
+            Transform3D skelToAvatar = GlobalTransform.AffineInverse() * _skel.GlobalTransform;
+            float l = (skelToAvatar * _skel.GetBoneGlobalPose(_footBoneL).Origin).Y;
+            float r = (skelToAvatar * _skel.GetBoneGlobalPose(_footBoneR).Origin).Y;
+            return Mathf.Min(l, r);
+        }
+
+        private void ResetCrouchPose()
+        {
+            _crouchBlend = 0f;
+            _crouchOffset = 0f;
+            _crouchPosed = false;
+            if (_aiModelNode != null)
+                _aiModelNode.Position = AiModelOffset;
+        }
 
         /// <summary>当前播放倍率（取证打印用，负数表示倒退）。</summary>
         public float GaitScale => _gaitScale;
@@ -1031,6 +1167,64 @@ namespace DormitoryNotes.Spike
             Transform3D xform = _skel.GlobalTransform;
             left = xform * _skel.GetBoneGlobalPose(_footBoneL).Origin;
             right = xform * _skel.GetBoneGlobalPose(_footBoneR).Origin;
+            return true;
+        }
+
+        /// <summary>M7BP 取证：一侧腿的髋/膝/踝世界坐标与膝角（度）。</summary>
+        public bool TryGetLegWorld(bool left, out Vector3 hip, out Vector3 knee, out Vector3 ankle, out float kneeDeg)
+        {
+            hip = knee = ankle = Vector3.Zero;
+            kneeDeg = 0f;
+            if (_skel == null)
+            {
+                return false;
+            }
+            int up = left ? _upLegBoneL : _upLegBoneR;
+            int shin = left ? _shinBoneL : _shinBoneR;
+            int foot = left ? _footBoneL : _footBoneR;
+            if (up < 0 || shin < 0 || foot < 0)
+            {
+                return false;
+            }
+            Transform3D xform = _skel.GlobalTransform;
+            hip = xform * _skel.GetBoneGlobalPose(up).Origin;
+            knee = xform * _skel.GetBoneGlobalPose(shin).Origin;
+            ankle = xform * _skel.GetBoneGlobalPose(foot).Origin;
+            Vector3 a = hip - knee;
+            Vector3 b = ankle - knee;
+            if (a.LengthSquared() < 0.000001f || b.LengthSquared() < 0.000001f)
+            {
+                return false;
+            }
+            kneeDeg = Mathf.RadToDeg(a.AngleTo(b));
+            return true;
+        }
+
+        /// <summary>M7BP 取证：蹲姿混合值与身体下沉量（米，负值=下沉）。</summary>
+        public float CrouchBlend => _crouchBlend;
+        public float CrouchOffset => _crouchOffset;
+
+        /// <summary>M7BP 调试：当前姿态下最低脚踝（本节点空间）与站立踝高。</summary>
+        public float DebugLowestAnkleY => LowestAnkleY();
+        public float DebugAnkleRestHeight => _ankleRestHeight;
+        public bool DebugAnimPlaying => _aiAnim?.IsPlaying() ?? false;
+        public bool DebugIdleHold => _idleHold;
+        public float DebugGaitScale => _gaitScale;
+
+        /// <summary>M7BP 取证：头骨世界坐标（蹲下后整体高度变化）。</summary>
+        public bool TryGetHeadWorld(out Vector3 head)
+        {
+            head = Vector3.Zero;
+            if (_skel == null)
+            {
+                return false;
+            }
+            int bone = _skel.FindBone("Head");
+            if (bone < 0)
+            {
+                return false;
+            }
+            head = _skel.GlobalTransform * _skel.GetBoneGlobalPose(bone).Origin;
             return true;
         }
 
@@ -1147,7 +1341,11 @@ namespace DormitoryNotes.Spike
             _poseLocked = false;
             if (_aiModel)
             {
-                SeekAiWalk(0f);
+                // M7BP：清姿势回到站立定格（passing 相，双脚在地），不要 rest 的 A-pose
+                SeekAiWalk(IdlePoseSeconds);
+                _idleHold = false;
+                _gaitIdle = true;
+                _gaitScale = 0f;
                 return;
             }
             if (_legL != null)
@@ -1185,6 +1383,11 @@ namespace DormitoryNotes.Spike
         {
             if (!_third)
             {
+                // 第一人称下主角不可见：蹲姿复位，切回第三人称时不会带着旧姿态
+                if (_crouchPosed || _crouchBlend > 0f)
+                {
+                    ResetCrouchPose();
+                }
                 return;
             }
 
@@ -1197,6 +1400,7 @@ namespace DormitoryNotes.Spike
             if (_aiModel)
             {
                 UpdateAiWalk(_owner.Velocity, (float)delta);
+                ApplyCrouchPose((float)delta);
                 return;
             }
             _time += (float)delta * (4.6f + speed * 0.9f);

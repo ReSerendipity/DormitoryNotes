@@ -1798,8 +1798,9 @@ M7BH–M7BM 的夜景窗光与白条从没上过手机；移动端性能也一�
   `(h−H)/2`，胶囊底始终在身体原点 −0.85，所以脚底一直贴地；真正的缺口是
   **第三人称里蹲下完全没有姿态变化**（只有第一人称视点降 0.8m）。
 - 屈膝要两骨 IK（髋/膝/踝，腿长 0.381 + 0.375m），骨架名与 rest 位置已量好
-  （Hips/LeftUpLeg/LeftLeg/LeftFoot，−Z 为竖直向上）；本轮为控制风险没动，
-  留给下一轮用 `set_bone_global_pose_override` 做。
+  （Hips/LeftUpLeg/LeftLeg/LeftFoot，−Z 为竖直向上）；本轮为控制风险没动。
+  → **M7BP 已补上**：引擎 `TwoBoneIK3D` 在动画播放时会被写回，最终用「高优先级节点在动画后
+  叠加骨骼旋转 + 钉地补偿」实现，详见下一节。
 
 ### 门禁
 
@@ -1815,6 +1816,64 @@ M7BH–M7BM 的夜景窗光与白条从没上过手机；移动端性能也一�
 - `reports/p22-m7bo-gait-crouch.png`（蹲行：步频对了，姿态仍是站立——留给 IK）
 - `reports/p22-m7bo-over-shoulder.png`（九图 over-shoulder 复验）
 - `tools/probe_stride.gd`、`--p22-stride` 的 `M7BO stride ...` 日志行（在 `reports/m7bo-selftest.log`）
+
+## M7BP（2026-11-27）：蹲下真的屈膝了——动画之后叠加骨骼旋转，再把最低脚踝钉回地面
+
+### 问题
+
+第三人称蹲下只改速度（1.5 m/s）和胶囊高度，姿态一动不动；第一人称也只是视点降 0.8m。
+M7BO 已纠正「模型沉地」的旧说法：胶囊底一直贴地。缺的是**屈膝姿态**本身。
+
+### 引擎 IK 走不通（记录，避免下次再试）
+
+- Godot 4.7.2 有 `TwoBoneIK3D`（`SkeletonModifier3D` 子类）。实测：动画**播放中**它改不动骨骼，
+  只有 `AnimationPlayer.stop()` 之后才生效——修饰器在动画之前跑，每帧被 AnimationPlayer 写回。
+- 试过：`AnimationPlayer.process_priority = -100`、`Skeleton3D.process_priority = 100`、
+  把 AnimationPlayer 挪成兄弟节点第一个、改成 MANUAL + 手动 `advance()`——全部无效。
+- 有效做法：自己建一个高优先级节点（`ProcessPriority = 1000`）在动画之后直接写骨骼，
+  改动留得住（膝位移 0.27m，稳定不累积）。所以本轮不用 IK 节点，直接叠加旋转。
+
+### 改动（`src/PlayerAvatar.cs`）
+
+- 缓存 `LeftUpLeg/RightUpLeg/LeftLeg/RightLeg/LeftFoot/RightFoot`；`ProcessPriority = 1000`。
+- `ApplyCrouchPose`：大腿 +52°、小腿 −104°、脚背 +(104−52)°（绕骨骼局部 X；
+  方向由 `tools/probe_axes.gd` 实测：正转＝腿向前）。
+- 垂直补偿：把最低脚踝钉回 rest 踝高（0.108m，运行时 `ResetBonePoses()` 后量一次），
+  身体随整体下沉；蹲行时同样生效，站立时也生效（站立定格帧本身离地 4.5cm）。
+- **站立定格换了帧**：原来用步行循环第 0 帧（抬手抬腿的半跨步），现在用 `t=0.25`
+  （`tools/probe_idle_frame.gd` 扫完 2s：两脚踝都在 0.140、差 0.000，唯一的 passing 相）；
+  rest 姿态会让手臂张成 A-pose，所以站立借这一帧。
+- 定格从 `Pause()`/`Stop()` 改成「保持播放 + `speed_scale=0`」：暂停后动画不再重写姿态，
+  叠加的旋转会逐帧累积（实测膝盖被越拉越直、脚飞起来）。
+- `Play()` 必须带动画名：`Stop()` 之后无参 `Play()` 起不来（playing 一直 false）。
+- 顺带：`ClearEvidenceWalkPose` 也回 passing 相，不再停在第 0 帧。
+
+### 数（`--p22-crouch`，校园实景，1080p）
+
+| 状态 | 膝角 L/R | 头高 | 最低脚踝 | offset |
+| --- | --- | --- | --- | --- |
+| 站 | 158.3 / 151.2 | 1.374 | 0.108 | −0.046 |
+| 蹲立 | 54.3 / 49.6 | 0.985 | 0.108 | −0.435 |
+| 蹲行 1.5 m/s | 53.7 / 47.1 | 0.973 | 0.100 | −0.456 |
+
+（膝角＝髋→膝 与 踝→膝 的夹角，180°＝直腿；头高/踝高都相对地面。）
+
+### 门禁
+
+build 0 错 / 36 警告；583/583；`SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48`；
+`SPIKE_PASS built=1873 walked=101.9m on_floor=True`；`DORM2F_WALK 4/4`；`P1A_PASS checks=1080`
+——与基线逐字一致。
+
+### 证据
+
+- `reports/p22-m7bp-crouch-stand.png` / `-idle.png` / `-side.png` / `-walk.png`
+- `reports/m7bp-crouch.log`（三态指标）、`m7bp-build/test/audit/selftest.log`
+- `tools/probe_axes.gd`（骨轴符号）、`tools/probe_idle_frame.gd`（站立定格扫描）
+
+### 还没做
+
+- 蹲姿只有腿，**上身没有前倾**、手臂没改，侧看更像「深蹲」而不是「潜行蹲」。
+- 蹲行时最低脚踝有 ±3~5cm 浮动（钉地按帧追，步态相位会带一点起伏）。
 
 ## 结论（2026-11-27，本人确认后）
 
@@ -1856,6 +1915,8 @@ M7BH–M7BM 的夜景窗光与白条从没上过手机；移动端性能也一�
       0.73m 反解（`speed/0.73`，上限 3.2×）、clip 改线性循环、Hips 位移轨改去趋势保住 6.8cm 起伏；
       蹲行滑步比 0.53→**0.06**、走 0.77→**0.45**、跑 0.83→**0.66**。
       **走/跑的残余滑步是物理冲突**：只有一条 2s 慢走 clip，零滑步需要 run clip 或降移动速度；
-  13. 蹲姿屈膝未做：第三人称蹲下没有姿态变化（脚底其实一直贴地，旧说法「整体下沉」不准确），
-      要两骨 IK（腿长 0.381+0.375m，骨架名/rest 已量好），留给下一轮。
+  13. ~~蹲姿屈膝未做：第三人称蹲下没有姿态变化~~ → **M7BP 已解决**：动画之后叠加骨骼旋转
+      （大腿 +52°/小腿 −104°/脚背补偿），再把最低脚踝钉回 rest 踝高 0.108m；
+      膝角 155°→50°、头高 1.374→0.985、脚踝仍 0.108（不穿地不浮空）。
+      引擎 `TwoBoneIK3D` 在动画播放时被覆盖、走不通，原因记在 M7BP 节。
 
