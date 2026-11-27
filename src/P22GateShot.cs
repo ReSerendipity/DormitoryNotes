@@ -66,7 +66,323 @@ namespace DormitoryNotes.Spike
             // 允许分段取证：--p22-skip=N --p22-take=M，两次进程各拍一段。
             _skip = ParseIntArg("--p22-skip=", 0);
             _take = ParseIntArg("--p22-take=", -1);
+            if (HasUserArg("--p22-brow"))
+            {
+                _ = RunBrowProbe();
+                return;
+            }
+            if (HasUserArg("--p22-brow2"))
+            {
+                _ = RunBrowProbe2();
+                return;
+            }
+            if (HasUserArg("--p22-perf"))
+            {
+                _ = RunSpillPerfProbe();
+                return;
+            }
             _ = Run();
+        }
+
+        /// <summary>
+        /// M7BI 光溢出成本 A/B：`--p22-perf`。同一进程、同一机位（21:30 night-mainblock），
+        /// 先量 30 帧「灯开」的 GPU 毫秒，再把 23 盏 Spill 点光隐藏量 30 帧「灯关」。
+        /// 用 RenderingServer 的 viewport 渲染计时（与 MaxFps/vsync 无关），比 --print-fps 可信。
+        /// 判据：两段差值落在噪声内（或灯关更快），即本轮夜景光溢出不吃帧。
+        /// </summary>
+        private async Task RunSpillPerfProbe()
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GameManager? game = GetNodeOrNull<GameManager>("../GameManager");
+            TimeManager? clock = GetNodeOrNull<TimeManager>("../TimeManager");
+            if (game == null)
+            {
+                game = new GameManager { Name = "PerfGameManager" };
+                AddChild(game);
+            }
+            if (clock == null)
+            {
+                clock = new TimeManager { Name = "PerfClock" };
+                AddChild(clock);
+            }
+            game.StartNewGame();
+            if (GetNodeOrNull<World.DayNightLighting>("../DayNightLighting") == null)
+                AddChild(new World.DayNightLighting { Name = "PerfLighting" });
+            if (GetNodeOrNull<World.EnvironmentManager>("../EnvironmentManager") == null)
+                AddChild(new World.EnvironmentManager { Name = "PerfEnvironment" });
+
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            HideDebugChrome();
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = false;
+
+            FirstPersonController player = GetNode<FirstPersonController>("../Player");
+            Camera3D camera = player.GetNode<Camera3D>("Camera3D");
+            clock.AdvanceMinutes(1290 - clock.CurrentTime);
+            player.ApplySave(new Vector3(-14f, 1.7f, -30f), 0f);
+            camera.Rotation = new Vector3(0.09f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            var spills = new List<Light3D>();
+            CollectSpills(GetTree().Root, spills);
+            GD.Print($"P22_PERF spills={spills.Count}");
+
+            // 预热 60 帧：Arc 集显在空转后会掉频，头一段永远偏慢；不预热就量等于量时钟爬坡。
+            for (int i = 0; i < 60; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            // 交替八段（关→开→关→开…）×20 帧：Arc 集显在这几秒里仍在掉频/爬频，
+            // 单段对比会被漂移吃掉（实测首段永远偏快 2–4ms），所以再按「段序」做一次线性去漂移。
+            var blocks = new List<(int Index, bool On, float Ms)>();
+            for (int i = 0; i < 8; i++)
+            {
+                bool on = i % 2 == 1;
+                foreach (Light3D light in spills)
+                    light.Visible = on;
+                blocks.Add((i, on, await MeasureGpuMs(20)));
+            }
+            foreach (Light3D light in spills)
+                light.Visible = true;
+
+            string detail = string.Join(" ", blocks.Select(b => $"{(b.On ? "on" : "off")}={b.Ms:F2}"));
+            // 块均值对段序做最小二乘，残差里的 on/off 差就是去掉漂移后的灯成本。
+            double n = blocks.Count;
+            double sumX = blocks.Sum(b => (double)b.Index), sumY = blocks.Sum(b => (double)b.Ms);
+            double sumXY = blocks.Sum(b => (double)b.Index * b.Ms), sumXX = blocks.Sum(b => (double)b.Index * b.Index);
+            double slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+            double intercept = (sumY - slope * sumX) / n;
+            double resOn = blocks.Where(b => b.On).Average(b => b.Ms - (intercept + slope * b.Index));
+            double resOff = blocks.Where(b => !b.On).Average(b => b.Ms - (intercept + slope * b.Index));
+            GD.Print($"P22_PERF gpu_ms {detail}");
+            GD.Print($"P22_PERF drift slope={slope:+0.000;-0.000}ms/段 resid_on={resOn:F2} resid_off={resOff:F2} delta={resOn - resOff:+0.00;-0.00}");
+
+            GetTree().Quit(0);
+        }
+
+        private async Task<float> MeasureGpuMs(int frames)
+        {
+            Rid viewport = GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+            // 预热：前几帧含材质/阴影/聚簇刷新，不进均值。
+            for (int i = 0; i < 8; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            double sum = 0;
+            for (int i = 0; i < frames; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                sum += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+            }
+            return (float)(sum / frames);
+        }
+
+        private static void CollectSpills(Node node, List<Light3D> found)
+        {
+            if (node is Light3D light && node.Name.ToString() == "Spill")
+                found.Add(light);
+            foreach (Node child in node.GetChildren())
+                CollectSpills(child, found);
+        }
+
+        /// <summary>
+        /// M7BI 第二轮排查：`--p22-brow2`。把 Vis_TeachFacade / Vis_FacadeWindows 的
+        /// 直接子节点逐个单独隐藏，每个出一张同机位图；哪一张的暗斑消失，哪一件就是来源。
+        /// 第一轮按「类」关（AC/壁柱/线脚…）时单个类都没效果，说明来源要么在别的类里，
+        /// 要么是「类内某一具体件」，所以这一轮按「件」关。
+        /// </summary>
+        private async Task RunBrowProbe2()
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            GameManager? game = GetNodeOrNull<GameManager>("../GameManager");
+            TimeManager? clock = GetNodeOrNull<TimeManager>("../TimeManager");
+            if (game == null)
+            {
+                game = new GameManager { Name = "BrowGameManager" };
+                AddChild(game);
+            }
+            if (clock == null)
+            {
+                clock = new TimeManager { Name = "BrowClock" };
+                AddChild(clock);
+            }
+            game.StartNewGame();
+            if (GetNodeOrNull<World.DayNightLighting>("../DayNightLighting") == null)
+                AddChild(new World.DayNightLighting { Name = "BrowLighting" });
+            if (GetNodeOrNull<World.EnvironmentManager>("../EnvironmentManager") == null)
+                AddChild(new World.EnvironmentManager { Name = "BrowEnvironment" });
+
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            HideDebugChrome();
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = false;
+
+            FirstPersonController player = GetNode<FirstPersonController>("../Player");
+            Camera3D camera = player.GetNode<Camera3D>("Camera3D");
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            player.ApplySave(new Vector3(-14f, 1.7f, -26f), 0f);
+            camera.Rotation = new Vector3(0.06f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            await SaveBrowShot("p22-brow2-base");
+
+            var targets = new List<Node3D>();
+            foreach (string groupName in new[] { "Vis_TeachFacade", "Vis_FacadeWindows" })
+            {
+                if (GetTree().Root.FindChild(groupName, true, false) is not Node3D group)
+                    continue;
+                foreach (Node child in group.GetChildren())
+                {
+                    if (child is Node3D node3D)
+                        targets.Add(node3D);
+                }
+            }
+            GD.Print($"P22_BROW2 targets={targets.Count}");
+            int index = 0;
+            foreach (Node3D target in targets)
+            {
+                string label = new string(target.Name.ToString()
+                    .Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray());
+                string aabb = target is VisualInstance3D vi
+                    ? $"aabb={vi.GetAabb().Size} at={vi.GetAabb().Position}"
+                    : "aabb=-";
+                GD.Print($"P22_BROW2 {index:00} {target.Name} pos={target.GlobalPosition} {aabb}");
+                target.Visible = false;
+                await SaveBrowShot($"p22-brow2-{index:00}-{label}");
+                target.Visible = true;
+                index++;
+            }
+
+            GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BI 排查模式：`--p22-brow`。在 teach-facade 机位连拍，每张只关一类嫌疑件
+        /// （或一种渲染项：太阳阴影 / SSAO），用「暗斑消失的那一张」给窗顶「黑眉毛」定位。
+        /// 单因证据比猜参数可靠：M7BC 曾按「窗台投影」改过一次，M7BD 又排除了外机，
+        /// 两轮都没落到真凶上，就是因为一直在猜而不是逐类关。
+        /// 图落 reports/p22-brow-<序号>-<项>.png。
+        /// </summary>
+        private async Task RunBrowProbe()
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            GameManager? game = GetNodeOrNull<GameManager>("../GameManager");
+            TimeManager? clock = GetNodeOrNull<TimeManager>("../TimeManager");
+            if (game == null)
+            {
+                game = new GameManager { Name = "BrowGameManager" };
+                AddChild(game);
+            }
+            if (clock == null)
+            {
+                clock = new TimeManager { Name = "BrowClock" };
+                AddChild(clock);
+            }
+            game.StartNewGame();
+            if (GetNodeOrNull<World.DayNightLighting>("../DayNightLighting") == null)
+                AddChild(new World.DayNightLighting { Name = "BrowLighting" });
+            if (GetNodeOrNull<World.EnvironmentManager>("../EnvironmentManager") == null)
+                AddChild(new World.EnvironmentManager { Name = "BrowEnvironment" });
+
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            HideDebugChrome();
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = false;
+
+            FirstPersonController player = GetNode<FirstPersonController>("../Player");
+            Camera3D camera = player.GetNode<Camera3D>("Camera3D");
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            player.ApplySave(new Vector3(-14f, 1.7f, -26f), 0f);
+            camera.Rotation = new Vector3(0.06f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            Godot.Environment? env = FindDescendant<WorldEnvironment>(GetTree().Root)?.Environment;
+            DirectionalLight3D? sun = FindDescendant<DirectionalLight3D>(GetTree().Root);
+
+            await SaveBrowShot("p22-brow-0-base");
+
+            if (sun != null)
+            {
+                sun.ShadowEnabled = false;
+                await SaveBrowShot("p22-brow-1-nosunshadow");
+                sun.ShadowEnabled = true;
+            }
+            if (env != null)
+            {
+                bool ssao = env.SsaoEnabled;
+                env.SsaoEnabled = false;
+                await SaveBrowShot("p22-brow-2-nossao");
+                env.SsaoEnabled = ssao;
+            }
+
+            (string Label, string Token)[] classes =
+            {
+                ("glass", "Vis_WinGlassBatch"),
+                ("frame", "Vis_WinFrameBatch"),
+                ("sill", "Vis_WinSillBatch"),
+                ("dusk-lit", "DuskLitWindows"),
+                ("ac", "Vis_TeachAC"),
+                ("pilaster", "Vis_TeachPilaster"),
+                ("band", "Vis_TeachBand"),
+                ("facade-props", "Vis_TeachFacade"),
+            };
+            int seq = 3;
+            foreach ((string label, string token) in classes)
+            {
+                var hidden = new List<Node3D>();
+                HideByName(GetTree().Root, token, hidden);
+                await SaveBrowShot($"p22-brow-{seq}-hide-{label}");
+                foreach (Node3D item in hidden)
+                    item.Visible = true;
+                seq++;
+            }
+
+            GetTree().Quit(0);
+        }
+
+        private static void HideByName(Node node, string token, List<Node3D> hidden)
+        {
+            if (node.Name.ToString().Contains(token) && node is Node3D node3D)
+            {
+                // 整棵子树一起关（父节点关掉后子节点不渲染）；逐个记下以便原样恢复。
+                if (node3D.Visible)
+                {
+                    node3D.Visible = false;
+                    hidden.Add(node3D);
+                }
+            }
+            foreach (Node child in node.GetChildren())
+                HideByName(child, token, hidden);
+        }
+
+        private static T? FindDescendant<T>(Node node) where T : Node
+        {
+            if (node is T match)
+                return match;
+            foreach (Node child in node.GetChildren())
+            {
+                if (FindDescendant<T>(child) is T found)
+                    return found;
+            }
+            return null;
+        }
+
+        private async Task SaveBrowShot(string stem)
+        {
+            // 关掉一个类之后必须走两帧，否则截到的还是上一帧的画面。
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            string path = ReportPaths.ShotFile($"{stem}.png");
+            Image image = GetViewport().GetTexture().GetImage();
+            Error err = image.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"P22_BROW_SAVED {path}"
+                : $"P22_BROW_FAILED {stem} {err}");
         }
 
         private async Task Run()
