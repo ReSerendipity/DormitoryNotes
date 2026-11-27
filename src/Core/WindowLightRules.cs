@@ -51,6 +51,35 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
+        /// M7BL：这一格窗的起亮时刻（当日分钟）。原来 18:00 全组同一分钟一起亮，
+        /// 25 块「啪」地一声全开；现在按格错开，顺序由节点序号确定性给出
+        /// （同一份场景每轮一致，不用随机数，审计才钉得住）。
+        ///
+        /// 两个例外必须为 0 偏移：
+        /// ① 教学组 0/3/6/9/12 这 5 格正是黄昏组 `DuskLitWindows` 占的格子
+        ///    （`CampusSpike` 按 `teachLit` 的 i += 3 取的），18:00 黄昏组让位给 WGlow，
+        ///    这几格要是晚亮就会先黑一下再亮，比不换批更难看；
+        /// ② 门房组只有一格，没有错开的余地。
+        /// </summary>
+        public static int OnMinuteForPiece(WindowLightGroup group, int pieceIndex, int staggerMinutes)
+        {
+            if (staggerMinutes <= 0 || pieceIndex < 0)
+                return GameConstants.WindowGlowOnMinute;
+            if (group == WindowLightGroup.Teaching)
+            {
+                if (pieceIndex < 14 && pieceIndex % 3 == 0)
+                    return GameConstants.WindowGlowOnMinute;
+                return GameConstants.WindowGlowOnMinute + 1 + pieceIndex * 5 % staggerMinutes;
+            }
+            if (group == WindowLightGroup.Dormitory)
+            {
+                // 宿舍只有两片：第二片晚 2 分钟，夜里看着像自己那间先开灯。
+                return GameConstants.WindowGlowOnMinute + (pieceIndex * 2 > staggerMinutes ? staggerMinutes : pieceIndex * 2);
+            }
+            return GameConstants.WindowGlowOnMinute;
+        }
+
+        /// <summary>
         /// 确定性抽亮：同一 (salt, row, column) 恒得同一结论。
         /// salt 由调用方按立面给定（教学楼＝楼号×3、宿舍正面 12、背面 14），
         /// 让相邻立面不至于亮出同一列形状。

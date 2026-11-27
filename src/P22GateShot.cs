@@ -96,6 +96,11 @@ namespace DormitoryNotes.Spike
                 _ = RunDuskCurveProbe();
                 return;
             }
+            if (HasUserArg("--p22-windowramp"))
+            {
+                _ = RunWindowRampProbe();
+                return;
+            }
             _ = Run();
         }
 
@@ -185,6 +190,41 @@ namespace DormitoryNotes.Spike
                 await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
                 GD.Print($"P22_DUSKCURVE minute={clock.CurrentTime}");
                 await SaveBrowShot($"p22-{_tag}-duskcurve-{minute}");
+            }
+            GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BL 亮窗陆续起亮取证：`--p22-windowramp`。同机位（duskpair 那台）拍
+        /// 18:00 / 18:06 / 18:12 / 18:18，看亮窗是不是一块块加上去（而不是整批同点）。
+        /// </summary>
+        private async Task RunWindowRampProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            player.ApplySave(new Vector3(-2f, 1.70f, 9f), 0f);
+            camera.Rotation = new Vector3(0.05f, 0f, 0f);
+            foreach (int minute in new[] { 1080, 1086, 1092, 1098, 1110 })
+            {
+                clock.AdvanceMinutes(minute - clock.CurrentTime);
+                clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+                await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+                int lit = 0;
+                foreach (string n in new[] { "WGlowT_", "WGlowD_", "WGlowG_" })
+                {
+                    // 只统计，不参与判定：日志里给出「此刻亮了几块」，方便与报告对数。
+                    foreach (Node node in GetTree().Root.FindChildren(n + "*", "", true, false))
+                        if (node is MeshInstance3D m && m.IsVisibleInTree())
+                            lit++;
+                }
+                GD.Print($"P22_RAMP minute={clock.CurrentTime} lit={lit}");
+                if (minute == 1080)
+                {
+                    foreach (string n in new[] { "WGlowT_", "WGlowD_", "WGlowG_" })
+                        foreach (Node node in GetTree().Root.FindChildren(n + "*", "", true, false))
+                            if (node is MeshInstance3D m)
+                                GD.Print($"P22_RAMP_PIECE {m.Name} vis={m.IsVisibleInTree()}");
+                }
+                await SaveBrowShot($"p22-{_tag}-windowramp-{minute}");
             }
             GetTree().Quit(0);
         }
