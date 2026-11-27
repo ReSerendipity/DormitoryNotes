@@ -4544,7 +4544,7 @@ public partial class CampusSpike : Node3D
         // 之后（z=-53.990：玻璃面 -53.991 之前 1mm，窗框面 -53.980 之后），不悬空、不盖框。
         // 挂 TeachingScaleRoot：局部坐标即放大前的窗心，父级自带 1.25 缩放，
         // 且 WGlowT_0 必须是该根的直接子节点（P1f 的路径断言）。
-        Material litGlass = GeometryKit.Glow("WindowGlowLit", new Color("ffdca8"), 1.15f);
+        Material litGlass = WindowGlowLitMaterial();
         int litSeq = 0;
         foreach (var (lx, ly) in teachLit)
         {
@@ -4552,6 +4552,7 @@ public partial class CampusSpike : Node3D
                 new Vector3(lx, ly, -53.990f), litGlass);
             pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             _teachingScaleRoot.AddChild(pane);
+            AttachWindowSpill(pane);
             litSeq++;
         }
 
@@ -4599,6 +4600,48 @@ public partial class CampusSpike : Node3D
         }
         AddWindowBatch(group, "DuskLitWindows", duskLitParts,
             GeometryKit.Glow("DuskWindowGlow", new Color("ffdfae"), 0.45f));
+    }
+
+    /// <summary>
+    /// M7BI 夜景亮玻璃材质：GeometryKit.Glow 缓存 + Unshaded。
+    /// 亮玻璃是「光源」不是「受光面」——挂上光溢出点光后，受光材质会在每块窗正中
+    /// 打出一颗随灯距变化的亮核（像灯罩里的灯泡）；Unshaded 只吃 albedo+emission，
+    /// 窗面亮度恒定，墙面那圈暖光仍由 AttachWindowSpill 的点光负责。
+    /// </summary>
+    private static Material WindowGlowLitMaterial()
+    {
+        Material lit = GeometryKit.Glow("WindowGlowLit", new Color("ffdca8"), 1.15f);
+        if (lit is StandardMaterial3D std)
+            std.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        return lit;
+    }
+
+    /// <summary>
+    /// M7BI 夜景光溢出：给一块亮玻璃挂一盏低能量暖色 OmniLight3D。
+    /// 灯是亮玻璃节点的子节点——昼夜开关继续走 MeshInstance3D.Visible 的继承可见性，
+    /// `DayNightLighting` 只收 MeshInstance3D 的既有口径不用改，灯随窗一起亮/灭。
+    /// 参数口径（实拍 A/B 见 M7BI 报告）：
+    /// - Range 2.4m < 窗心离地高度（一层 3.0m）：再大点光会穿过无阴影墙体，
+    ///   在地面刷出一圈与墙无关的亮斑；
+    /// - energy：只把窗四周墙面染暖，不把窗框/玻璃打成白线（A/B 定档见报告）；
+    /// - 不投影：23 盏带阴影的点光在 Forward+ 下没有必要，也会让窗框自己投出黑边。
+    /// </summary>
+    private static void AttachWindowSpill(MeshInstance3D pane, float energy = 0.55f)
+    {
+        pane.AddChild(new OmniLight3D
+        {
+            Name = "Spill",
+            // 灯压在玻璃面前 0.26m（局部 z 不被 TeachingScaleRoot 的 Z=1 缩放），
+            // 离墙太近会把窗框/玻璃打出一颗高光核，太远则墙面只剩一团散光。
+            Position = new Vector3(0f, -0.18f, 0.26f),
+            LightColor = new Color(1f, 0.78f, 0.52f),
+            LightEnergy = energy,
+            OmniRange = 2.4f,
+            OmniAttenuation = 1.4f,
+            ShadowEnabled = false,
+            // 高光清零：窗玻璃是发光面不是受光面，留 specular 会在十字中梃上打出一颗白点。
+            LightSpecular = 0f,
+        });
     }
 
     private static Material BuildWindowGlass() => GeometryKit.WindowGlass();
@@ -4824,8 +4867,11 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D acBody = GeometryKit.Solid("Vis_AcBody",
             new Color(0.600f, 0.610f, 0.600f));
         acBody.EmissionEnabled = true;
-        // M7BD 判废：仰视窗顶的「黑眉毛」不是外机底面（自发光从 0.05 抬到 0.16 后放大对照无变化，
-        // 用 --p22-hideac 隐掉全部外机也仍在），是别处几何投在墙上的影，故自发光回调 0.05。
+        // M7BD 判废（M7BI 更正）：当时用 --p22-hideac「隐掉全部外机」暗斑仍在，据此排除了外机。
+        // 但 GeometryKit 原语不带节点名（树里是 @MeshInstance3D@NN），那次的按名隐藏其实一个也没关，
+        // 「已排除」不成立。M7BI 用逐件隐藏抓到真凶：外机排水管的 height/diameter 写反，
+        // 变成 Φ1.1 的横圆盘（见下），盘底不受光就是那块暗斑。自发光 0.05→0.16 无变化也与此吻合
+        // ——暗斑是盘底自身的受光结果，不是外机机身的投影。
         acBody.Emission = new Color(0.30f, 0.31f, 0.30f);
         acBody.EmissionEnergyMultiplier = 0.05f;
         StandardMaterial3D acShadow = GeometryKit.Solid("Vis_AcShadowPlate",
@@ -4853,8 +4899,16 @@ public partial class CampusSpike : Node3D
                     NoShadow(arm);
                     group.AddChild(arm);
                 }
-                var pipe = GeometryKit.Cylinder("Vis_TeachACDrain", 0.02f, 1.10f,
-                    new Vector3(x + 0.30f, y - 0.92f, -53.80f), acPipe);
+                // M7BI：这行的 height/diameter 原来写反了（Cylinder(名, 0.02f, 1.10f)），
+                // 于是每台外机下方挂的是一块 Φ1.1×2cm 的「横圆盘」而不是排水管：盘底朝下
+                // 永远不受光，从地面往上看就是窗顶那块 0.9×0.3m 的暗斑（M7BD 记的「黑眉毛」），
+                // 16 台 × 4 层整齐重复，正是「墙上污渍」的由来。
+                // 修正口径：不补 1.1m 通长竖管（会从窗框正中穿过去，读成玻璃上的裂纹），
+                // 只留 0.36m 短排水嘴——上端接外机底（-0.30）、下端停在窗顶（-0.66）之上。
+                // 旁注：GeometryKit 原语不写节点名（树里是 @MeshInstance3D@NN），所以
+                // --p22-hideac 按名字隐藏从未真正生效——M7BD「已排除空调外机」的结论作废。
+                var pipe = GeometryKit.Cylinder("Vis_TeachACDrain", 0.36f, 0.02f,
+                    new Vector3(x + 0.30f, y - 0.48f, -53.80f), acPipe);
                 NoShadow(pipe);
                 group.AddChild(pipe);
             }
@@ -5027,7 +5081,7 @@ public partial class CampusSpike : Node3D
         // 逐格问 WindowLightRules.IsCellLit(salt, row, col)，点到哪格就在那格窗里嵌一块
         // 与玻璃同尺寸的发光面（前于玻璃、框条仍在外侧压边），夜里读作「这间教室开着灯」。
         // 主楼那 14 格在 BuildFacadeWindows 里落（那边的窗是用 MultiMesh 批的）。
-        Material litGlass = GeometryKit.Glow("WindowGlowLit", new Color("ffdca8"), 1.15f);
+        Material litGlass = WindowGlowLitMaterial();
         int litSeq = 0;
         void WingLitPane(float x, float y, float frontZ, int salt, int row, int col)
         {
@@ -5042,6 +5096,7 @@ public partial class CampusSpike : Node3D
                 Position = new Vector3(x, y, frontZ + 0.092f),
             };
             group.AddChild(pane);
+            AttachWindowSpill(pane);
             litSeq++;
         }
 

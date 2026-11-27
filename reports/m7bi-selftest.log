@@ -1,0 +1,146 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+
+[P9] sky=shader background=Sky tonemap=Agx
+DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
+M7AU: AI 主角动画剥离 1 条 Hips 位移轨（root motion），改回原地循环
+M7AX: 主角使用团结 v2 校服配色 + 双肩包资产
+[Punishment] 自由时段锁 +2（不及格补课），现存 2
+[Duty] 周六检查：不合格，清洁度 40
+[Academic] 周测结算：50 分（及格），班级第 29 名，学业分 50.2
+[Academic] 期末考试结算：57 分（及格），班级第 24 名，学业分 57.4
+SPIKE_BUILT nodes=1873
+SPIKE_WP reached=1/5 pos=(0, 0.87749994, 3.1333332) walked=0.8m t=0.2s
+SPIKE_WP reached=2/5 pos=(0, 0.91006875, -28.898502) walked=32.8m t=5.1s
+WARNING: [Errand] 锚点 key「npc:roommate_a」已被 NPC_Roommate_A 占用，改由 P1dNpcInteractable 接管——请检查是否有两个物体用了同一个 key
+   at: void DormitoryNotes.Core.ErrandAnchors.Register(string, Godot.Node3D) (res://src/Core/ErrandAnchors.cs:41)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushWarning(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:396)
+       [1] void DormitoryNotes.Core.ErrandAnchors.Register(string, Godot.Node3D) (C:\Users\user\repo\DormitoryNotes\src\Core\ErrandAnchors.cs:41)
+       [2] void DormitoryNotes.NPC.NpcDialogueInteractable._Ready() (C:\Users\user\repo\DormitoryNotes\src\NPC\NpcDialogueInteractable.cs:37)
+       [3] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [4] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [5] bool DormitoryNotes.Core.InteractableObject.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (C:\Users\user\repo\DormitoryNotes\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\DormitoryNotes.Core.InteractableObject_ScriptMethods.generated.cs:80)
+       [6] bool DormitoryNotes.NPC.NpcDialogueInteractable.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (C:\Users\user\repo\DormitoryNotes\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\DormitoryNotes.NPC.NpcDialogueInteractable_ScriptMethods.generated.cs:70)
+       [7] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+       [8] void Godot.NativeInterop.NativeFuncs.godotsharp_method_bind_ptrcall(nint, nint, System.Void**, System.Void*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Godot.SourceGenerators.Internal/Godot.SourceGenerators.Internal.UnmanagedCallbacksGenerator/Godot.NativeInterop.NativeFuncs.generated.cs:380)
+       [9] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [10] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [11] void DormitoryNotes.Spike.P1aSelfTest+<TestP1dNpc>d__94.MoveNext() (C:\Users\user\repo\DormitoryNotes\src\P1aSelfTest.cs:2192)
+       [12] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [13] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext()
+       [14] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, System.Threading.Tasks.Task&)
+       [15] void System.Threading.Tasks.Task.RunContinuations(object)
+       [16] bool System.Threading.Tasks.Task`1.TrySetResult(TResult)
+       [17] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1.SetExistingTaskResult(System.Threading.Tasks.Task`1[TResult], TResult)
+       [18] void DormitoryNotes.Spike.P1aSelfTest+<WaitP1b>d__56.MoveNext() (C:\Users\user\repo\DormitoryNotes\src\P1aSelfTest.cs:1273)
+       [19] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [20] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext()
+       [21] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)
+SPIKE_WP reached=3/5 pos=(-13.408976, 0.8502054, -51.0293) walked=58.7m t=9.1s
+SPIKE_WP reached=4/5 pos=(-1.1769731, 0.90982586, -51.923267) walked=71.1m t=11.0s
+[P1eDiag] noticeText=第一条提示 alpha=1.00
+SPIKE_WP reached=5/5 pos=(15.339851, 0.85084164, -77.08542) walked=101.9m t=15.9s
+SPIKE_PASS built=1873 waypoints=5 walked=101.9m time=15.9s final_pos=(15.339851, 0.85084164, -77.08542) on_floor=True
+S4_SAVEZONE 1F hall kind=DormitoryHall floor=0 zone=True canSave=True
+S4_SAVEZONE 1F stair kind=DormitoryStairwell floor=0 zone=True canSave=True
+S4_SAVEZONE 1F stair-boundary kind=DormitoryStairwell floor=0
+S4_SAVEZONE 2F corridor kind=DormitoryCorridor floor=1 zone=True canSave=True
+[P2Content] 27 资产物化：物品 12 / 跑腿 6 / 事件 120（冲突 60 / 和解 60）/ 对话 19 / NPC 6；二轮幂等 True
+[Quest] 时段 Dawn 的任务未配置目标点，已跳过
+[Quest] 时段 MorningExercise 的任务未配置目标点，已跳过
+[Quest] 时段 MorningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 Breakfast 的任务未配置目标点，已跳过
+[Quest] 时段 Lunch 的任务未配置目标点，已跳过
+[Quest] 时段 NoonBreak 的任务未配置目标点，已跳过
+[Quest] 时段 MorningClass 的任务未配置目标点，已跳过
+[Quest] 时段 AfternoonClass 的任务未配置目标点，已跳过
+[Quest] 时段 EveningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 DormitoryDuty 的任务未配置目标点，已跳过
+[Quest] 时段 DormStudy 的任务未配置目标点，已跳过
+[Quest] 时段 LightsOut 的任务未配置目标点，已跳过
+[Quest] 周末任务 Saturday AfternoonClass 的目标点未配置，已跳过
+[Quest] 周末任务 Sunday FreeTime 的目标点未配置，已跳过
+[SocialEvent] 第1天 Conflict 「conflict_money」 信任-3 理智-1.0 压抑+3.0
+[SocialEvent] 第1天 Conflict 「conflict_quarrel」 信任-4 理智-2.0 压抑+5.0
+[Quest] 时段 Dawn 的任务未配置目标点，已跳过
+[Quest] 时段 MorningExercise 的任务未配置目标点，已跳过
+[Quest] 时段 MorningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 NoonBreak 的任务未配置目标点，已跳过
+[Quest] 时段 MorningClass 的任务未配置目标点，已跳过
+[Quest] 时段 AfternoonClass 的任务未配置目标点，已跳过
+[Quest] 时段 EveningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 DormitoryDuty 的任务未配置目标点，已跳过
+[Quest] 时段 DormStudy 的任务未配置目标点，已跳过
+[Quest] 时段 LightsOut 的任务未配置目标点，已跳过
+[Quest] 周末任务 Saturday AfternoonClass 的目标点未配置，已跳过
+[Quest] 周末任务 Sunday FreeTime 的目标点未配置，已跳过
+[Errand] errand_breakfast 过期作废（第3天接单，现在第3天 MorningClass）
+DORM2F_WALK start=(8.00,0.90,-80.80) end=(20.28,3.85,-83.15) max_y=3.85 waypoints=4/4 fell=False
+DORM2F_ROOM_WALK end=(23.20,3.85,-86.13) waypoints=2/2 fell=False
+DORM2F_WATER_WALK end=(23.05,3.85,-81.23) waypoints=2/2 fell=False
+S4_DORM2F_LIGHTS bulb0=(10.42, 5.66, -83) bulb1=(21.58, 5.66, -83) energy=0.85 range=7
+[Quest] 时段 Dawn 的任务未配置目标点，已跳过
+[Quest] 时段 MorningExercise 的任务未配置目标点，已跳过
+[Quest] 时段 MorningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 Breakfast 的任务未配置目标点，已跳过
+[Quest] 时段 Lunch 的任务未配置目标点，已跳过
+[Quest] 时段 NoonBreak 的任务未配置目标点，已跳过
+[Quest] 时段 MorningClass 的任务未配置目标点，已跳过
+[Quest] 时段 AfternoonClass 的任务未配置目标点，已跳过
+[Quest] 时段 EveningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 DormitoryDuty 的任务未配置目标点，已跳过
+[Quest] 时段 DormStudy 的任务未配置目标点，已跳过
+[Quest] 时段 LightsOut 的任务未配置目标点，已跳过
+[Quest] 周末任务 Saturday AfternoonClass 的目标点未配置，已跳过
+[Quest] 周末任务 Sunday FreeTime 的目标点未配置，已跳过
+[Curfew] 熄灯后未就寝被记，宿舍分 95
+[SocialEvent] 第1天 Conflict 「conflict_nightwatch」 信任-3 理智-1.0 压抑+4.0
+[Punishment] 自由时段锁 +2（DebugTool 强制不及格），现存 2
+[Quest] 时段 Dawn 的任务未配置目标点，已跳过
+[Quest] 时段 MorningExercise 的任务未配置目标点，已跳过
+[Quest] 时段 MorningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 Breakfast 的任务未配置目标点，已跳过
+[Quest] 时段 Lunch 的任务未配置目标点，已跳过
+[Quest] 时段 NoonBreak 的任务未配置目标点，已跳过
+[Quest] 时段 MorningClass 的任务未配置目标点，已跳过
+[Quest] 时段 AfternoonClass 的任务未配置目标点，已跳过
+[Quest] 时段 EveningStudy 的任务未配置目标点，已跳过
+[Quest] 时段 DormitoryDuty 的任务未配置目标点，已跳过
+[Quest] 时段 DormStudy 的任务未配置目标点，已跳过
+[Quest] 时段 LightsOut 的任务未配置目标点，已跳过
+[Quest] 周末任务 Saturday AfternoonClass 的目标点未配置，已跳过
+[Quest] 周末任务 Sunday FreeTime 的目标点未配置，已跳过
+WARNING: [Spawn] 锚点 key「player」已被 Player 占用，改由 P1gSavePlayer 接管——请检查是否有两个物体用了同一个 key
+   at: void DormitoryNotes.Core.SpawnAnchors.Register(string, Godot.Node3D) (res://src/Core/SpawnAnchors.cs:58)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushWarning(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:396)
+       [1] void DormitoryNotes.Core.SpawnAnchors.Register(string, Godot.Node3D) (C:\Users\user\repo\DormitoryNotes\src\Core\SpawnAnchors.cs:58)
+       [2] void DormitoryNotes.Spike.FirstPersonController._Ready() (C:\Users\user\repo\DormitoryNotes\src\FirstPersonController.cs:85)
+       [3] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [4] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [5] bool Godot.CollisionObject3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/CollisionObject3D.cs:607)
+       [6] bool Godot.PhysicsBody3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/PhysicsBody3D.cs:239)
+       [7] bool Godot.CharacterBody3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/CharacterBody3D.cs:799)
+       [8] bool DormitoryNotes.Spike.FirstPersonController.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (C:\Users\user\repo\DormitoryNotes\.godot\mono\temp\obj\Debug\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\DormitoryNotes.Spike.FirstPersonController_ScriptMethods.generated.cs:170)
+       [9] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+       [10] void Godot.NativeInterop.NativeFuncs.godotsharp_method_bind_ptrcall(nint, nint, System.Void**, System.Void*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Godot.SourceGenerators.Internal/Godot.SourceGenerators.Internal.UnmanagedCallbacksGenerator/Godot.NativeInterop.NativeFuncs.generated.cs:380)
+       [11] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [12] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [13] void DormitoryNotes.Spike.P1aSelfTest+<TestP1gSavePlayerPosition>d__62.MoveNext() (C:\Users\user\repo\DormitoryNotes\src\P1aSelfTest.cs:1344)
+       [14] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder.Start<TStateMachine>(TStateMachine&)
+       [15] System.Threading.Tasks.Task DormitoryNotes.Spike.P1aSelfTest.TestP1gSavePlayerPosition()
+       [16] void DormitoryNotes.Spike.P1aSelfTest+<_Ready>d__3.MoveNext() (C:\Users\user\repo\DormitoryNotes\src\P1aSelfTest.cs:97)
+       [17] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [18] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, System.Threading.Tasks.Task&)
+       [19] void System.Threading.Tasks.Task.RunContinuations(object)
+       [20] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()
+       [21] void DormitoryNotes.Spike.P1aSelfTest+<TestWiringRound>d__164.MoveNext() (C:\Users\user\repo\DormitoryNotes\src\P1aSelfTest.Wiring.cs:175)
+       [22] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [23] void System.Threading.Tasks.AwaitTaskContinuation.RunCallback(System.Threading.ContextCallback, object, System.Threading.Tasks.Task&)
+       [24] void System.Threading.Tasks.Task.RunContinuations(object)
+       [25] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()
+       [26] void DormitoryNotes.Spike.P1aSelfTest+<WaitP1b>d__56.MoveNext() (C:\Users\user\repo\DormitoryNotes\src\P1aSelfTest.cs:1273)
+       [27] void System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, object)
+       [28] void System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1.MoveNext()
+       [29] void Godot.SignalAwaiter.SignalCallback(nint, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_bool*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/SignalAwaiter.cs:65)
+P1A_PASS checks=1080
