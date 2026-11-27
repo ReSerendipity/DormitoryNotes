@@ -1250,8 +1250,12 @@ namespace DormitoryNotes.Audit
 
         private void AuditWindowGlow()
         {
-            Check(CountByPrefix(_spike, "WGlow") == 4, "AUD-411",
-                $"夜景窗光覆盖片 4 片（实={CountByPrefix(_spike, "WGlow")}）");
+            // M7BH：从「4 张固定覆盖片」改为「按 WindowLightRules 20% 抽亮嵌进窗格」——
+            // 宿舍 2 片（WGlowD_0/1）+ 主楼南立面 14 格（WGlowT_0..13）+ 两翼 9 格
+            // （WGlowT_W14..22，salt 4/5），合计 25 件。数字由规则与窗阵布局共同决定，
+            // 改布局/改 salt 时要同步这里（与旧版「4 片」同口径：钉住场景清单）。
+            Check(CountByPrefix(_spike, "WGlow") == 25, "AUD-411",
+                $"夜景窗光 25 件＝宿舍 2 + 主楼 14 + 两翼 9（实={CountByPrefix(_spike, "WGlow")}）");
             bool allGlow = true;
             foreach (string name in new[] { "WGlowT_0", "WGlowT_1", "WGlowD_0", "WGlowD_1" })
             {
