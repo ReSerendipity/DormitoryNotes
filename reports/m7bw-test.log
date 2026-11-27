@@ -1,0 +1,8 @@
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  DormitoryNotesGodot -> C:\Users\user\repo\DormitoryNotes\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
+  DormitoryNotesGodot.Tests -> C:\Users\user\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll
+C:\Users\user\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+总共 1 个测试文件与指定模式相匹配。
+
+已通过! - 失败:     0，通过:   583，已跳过:     0，总计:   583，持续时间: 164 ms - DormitoryNotesGodot.Tests.dll (net9.0)
