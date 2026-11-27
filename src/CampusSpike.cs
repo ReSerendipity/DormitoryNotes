@@ -5066,6 +5066,12 @@ public partial class CampusSpike : Node3D
             new Color(0.66f, 0.67f, 0.66f));
         StandardMaterial3D wingSeam = GeometryKit.Solid("Vis_WingSeam",
             new Color(0.455f, 0.445f, 0.425f));
+        // M7BW：两翼原来只有横带 + 竖缝 + 窗，参考图的立面是「窗下墙凹槽 + 端部壁柱」的
+        // 水平节奏；补窗台条与窗下凹板，再给外端加一道壁柱把长翼收头。
+        StandardMaterial3D wingSill = GeometryKit.Solid("Vis_WingSill",
+            new Color(0.790f, 0.780f, 0.745f));
+        StandardMaterial3D wingPier = GeometryKit.Solid("Vis_WingPier",
+            new Color(0.700f, 0.706f, 0.696f));
 
         void WingWindow(float x, float y, float z)
         {
@@ -5096,16 +5102,36 @@ public partial class CampusSpike : Node3D
                 group.AddChild(GeometryKit.Box($"Vis_WingBand_{tag}",
                     new Vector3(width, 0.16f, 0.18f),
                     new Vector3(center.X, by, frontZ + 0.03f), wingBand));
-            for (int i = 1; i < windowX.Length; i += 2)
+            // M7BW：原来只有每隔一个窗间放一根 0.07 暗缝，远看两翼是一片平墙；
+            // 改成每个窗间一根 0.34 宽浅色壁柱（窗间净距 0.78，两侧各留 0.22），
+            // 立面才有参考图那种「竖向分格」。柱身比墙浅一档，靠受光自己出边。
+            for (int i = 1; i < windowX.Length; i++)
             {
                 float sx = (windowX[i - 1] + windowX[i]) * 0.5f;
-                group.AddChild(GeometryKit.Box($"Vis_WingSeam_{tag}",
-                    new Vector3(0.07f, height, 0.06f),
-                    new Vector3(sx, center.Y, frontZ + 0.015f), wingSeam));
+                group.AddChild(GeometryKit.Box($"Vis_WingPierMid_{tag}",
+                    new Vector3(0.36f, height, 0.16f),
+                    new Vector3(sx, center.Y, frontZ + 0.03f), wingPier));
             }
             foreach (float wy in windowY)
                 foreach (float wx in windowX)
                     WingWindow(wx, wy, frontZ + 0.06f);
+            // 窗台条 + 台下阴影缝：第一版做的是 0.42m 高的深灰凹板，30m 外读成每扇窗底下
+            // 挂了一个灰盒子（像暖气罩），不是参考图的窗下墙；改成 0.09m 的暗缝，
+            // 只负责把窗台「抬」起来，墙面仍是一整片。
+            foreach (float wy in windowY)
+                foreach (float wx in windowX)
+                {
+                    group.AddChild(GeometryKit.Box($"Vis_WingSill_{tag}",
+                        new Vector3(1.66f, 0.07f, 0.16f),
+                        new Vector3(wx, wy - 0.845f, frontZ + 0.10f), wingSill));
+                    group.AddChild(GeometryKit.Box($"Vis_WingSillShadow_{tag}",
+                        new Vector3(1.34f, 0.09f, 0.05f),
+                        new Vector3(wx, wy - 0.925f, frontZ + 0.045f), wingSeam));
+                }
+            // 外端壁柱：长翼不能一刀切在空气里；0.60 宽只收在翼的外端，内端贴着主楼/连桥。
+            float outerX = center.X < 0f ? center.X - width * 0.5f + 0.30f : center.X + width * 0.5f - 0.30f;
+            group.AddChild(GeometryKit.Box($"Vis_WingPier_{tag}", new Vector3(0.60f, height, 0.24f),
+                new Vector3(outerX, center.Y, frontZ + 0.04f), wingPier));
             for (int i = 0; i < windowX.Length; i += 2)
             {
                 float ax = windowX[i];
