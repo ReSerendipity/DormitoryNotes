@@ -4,7 +4,7 @@ Vulkan 1.3.286 - Forward+ - Using Device #0: Intel - Intel(R) Arc(TM) Graphics
 [P9] sky=shader background=Sky tonemap=Agx
 DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
 M7AU: AI 主角动画剥离 1 条 Hips 位移轨（root motion），改回原地循环
-M7AX: 主角使用团结 v2 校服配色 + 双肩包资产
+M7AX: 主角使用 AI v2 校服配色 + 双肩包资产
 SPIKE_BUILT nodes=1873
 P22_RAMP minute=1080 lit=6
 P22_RAMP_PIECE WGlowT_0 vis=True
