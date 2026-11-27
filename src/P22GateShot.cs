@@ -116,6 +116,11 @@ namespace DormitoryNotes.Spike
                 _ = RunCrouchProbe();
                 return;
             }
+            if (HasUserArg("--p22-crowd"))
+            {
+                _ = RunCrowdVariantProbe();
+                return;
+            }
             _ = Run();
         }
 
@@ -175,9 +180,68 @@ namespace DormitoryNotes.Spike
             GetTree().Quit(0);
         }
 
-        /// <summary>打印一帧蹲姿指标：膝角、踝高、头高、下沉量。</summary>
-        private static void DumpCrouchPose(PlayerAvatar avatar, FirstPersonController player, string label)
+        /// <summary>
+        /// M7BS 配色变体取证：`--p22-crowd`。正午、把五套配色并排摆在相机前，
+        /// 主角隐藏、人群不铺——只比校服本身。每套打印重写的顶点数与乘算色偏。
+        /// </summary>
+        private async Task RunCrowdVariantProbe()
         {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar != null)
+            {
+                avatar.Visible = false;
+            }
+            player.ApplySave(new Vector3(0f, 0.85f, 9f), 0f);
+            camera.Rotation = new Vector3(0.05f, 0f, 0f);
+
+            var packed = ResourceLoader.Load<PackedScene>("res://assets/art/tuanjie_avatar_v2_uni.glb");
+            if (packed == null)
+            {
+                GD.Print("M7BS crowd asset missing");
+                GetTree().Quit(1);
+                return;
+            }
+            var group = new Node3D { Name = "CrowdVariantProbe" };
+            AddChild(group);
+            for (int i = 0; i < DormitoryNotes.NPC.UniformVariants.Count; i++)
+            {
+                var model = packed.Instantiate<Node3D>();
+                model.Name = "Variant_" + i;
+                model.Position = new Vector3((i - 2) * 0.95f, 0f, 4.2f);
+                model.RotationDegrees = Vector3.Zero; // 资产原生朝 +Z，正对相机
+                model.Scale = Vector3.One * 1.07f;
+                group.AddChild(model);
+                int rewritten = DormitoryNotes.NPC.UniformVariants.Apply(model, i);
+                DormitoryNotes.NPC.UniformVariants.ApplyLook(model, Colors.White);
+                foreach (var anim in model.FindChildren("*", "AnimationPlayer", true, false)
+                             .OfType<AnimationPlayer>())
+                {
+                    string[] list = anim.GetAnimationList();
+                    if (list.Length == 0)
+                    {
+                        continue;
+                    }
+                    anim.Play(list[0]);
+                    anim.Seek(0.25, true);
+                    anim.Pause();
+                    break;
+                }
+                Vector3 tint = DormitoryNotes.NPC.UniformVariants.DarkTintOf(i);
+                GD.Print($"M7BS variant {i} {DormitoryNotes.NPC.UniformVariants.Names[i]} " +
+                    $"rewritten={rewritten} tint=({tint.X:F2},{tint.Y:F2},{tint.Z:F2})");
+            }
+            await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
+            await SaveBrowShot($"p22-{_tag}-crowd-variants");
+            GetTree().Quit(0);
+        }
+
+        /// <summary>打印一帧蹲姿指标：膝角、踝高、头高、下沉量。</summary>
+        private static void DumpCrouchPose(PlayerAvatar avatar, FirstPersonController player, string label)        {
             float floorY = player.GlobalPosition.Y - 0.85f;
             avatar.TryGetFootWorld(out Vector3 footL, out Vector3 footR);
             avatar.TryGetLegWorld(true, out _, out _, out _, out float kneeL);
@@ -1088,10 +1152,12 @@ namespace DormitoryNotes.Spike
             };
             // v2 资产自带 COLOR_0 校服配色，NPC 只能整层乘色（乘在顶点色之上），
             // 所以变体控制在「同款校服不同明度/冷暖」而不是换色系。
+            // M7BS：真正的配色变体改走顶点色——外套/领口按 NPC.UniformVariants 重写 COLOR_0，
+            // 这里的 tint 退化成「亮度抖动」，不再参与色相，免得和配色变体互相打架。
             Color[] v2Tints =
             {
-                new(1.00f, 1.00f, 1.00f), new(0.80f, 0.85f, 0.94f), new(1.00f, 0.93f, 0.86f),
-                new(0.88f, 0.90f, 0.90f), new(0.72f, 0.74f, 0.80f),
+                new(1.00f, 1.00f, 1.00f), new(0.94f, 0.94f, 0.94f), new(1.03f, 1.03f, 1.03f),
+                new(0.97f, 0.97f, 0.97f), new(0.90f, 0.90f, 0.90f),
             };
             for (int i = 0; i < spots.Length; i++)
             {
@@ -1105,49 +1171,18 @@ namespace DormitoryNotes.Spike
                 {
                     // 与主角同口径（PlayerAvatar.V2ModelScale）放大，人流身高才不会比主角矮一头。
                     model.Scale = Vector3.One * (scales[i] * 1.07f);
+                    // M7BS：配色变体（只改外套/领口顶点色），与亮度 tint 正交。
+                    DormitoryNotes.NPC.UniformVariants.Apply(model, i);
                     Color tint = v2Tints[i % v2Tints.Length];
-                    var v2Own = new Dictionary<string, BaseMaterial3D>();
                     foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false)
                                  .OfType<MeshInstance3D>())
                     {
                         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                         mesh.Layers = 3;
-                        var srcMesh = mesh.Mesh;
-                        if (srcMesh == null)
-                            continue;
-                        for (int s = 0; s < srcMesh.GetSurfaceCount(); s++)
-                        {
-                            if (mesh.GetActiveMaterial(s) is not BaseMaterial3D mat)
-                                continue;
-                            string key = mat.ResourceName;
-                            if (!v2Own.TryGetValue(key, out var copy))
-                            {
-                                copy = (BaseMaterial3D)mat.Duplicate();
-                                copy.VertexColorUseAsAlbedo = true;
-                                copy.Roughness = key == "pack_shell" ? 0.92f : 0.86f;
-                                if (key == "pack_shell")
-                                {
-                                    // M7BE：与 PlayerAvatar 同口径——壳面没有贴图，压镜面消掉竖直背面
-                                    // 那块「浅灰卡片」。NPC 只换 tint，不改这组结构参数。
-                                    copy.AlbedoTexture = null;
-                                    copy.AlbedoColor = new Color(0.012f, 0.013f, 0.016f) * tint;
-                                }
-                                else
-                                {
-                                    // 必须乘而不是赋值：深色是写在 albedo_color 里的（没有贴图），
-                                    // 直接赋值会把它变白，实机看到 NPC 背白色书包。
-                                    copy.AlbedoColor = mat.AlbedoColor * tint;
-                                }
-                                if (copy is StandardMaterial3D sm)
-                                {
-                                    sm.Metallic = 0f;
-                                    sm.MetallicSpecular = key == "pack_shell" ? 0.05f : 0.16f;
-                                }
-                                v2Own[key] = copy;
-                            }
-                            mesh.SetSurfaceOverrideMaterial(s, copy);
-                        }
                     }
+                    // M7BS：材质那套（顶点色开光、壳面压镜面）抽进 UniformVariants，
+                    // 取证探针与人群共用一条路径，免得两处口径漂移。
+                    DormitoryNotes.NPC.UniformVariants.ApplyLook(model, tint);
                     // 同一个走路动作按序号 seek 到不同相位再暂停：人流不站桩，也不会各走各的漂移。
                     foreach (var ap in model.FindChildren("*", "AnimationPlayer", true, false)
                                  .OfType<AnimationPlayer>())
