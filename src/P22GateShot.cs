@@ -471,6 +471,26 @@ namespace DormitoryNotes.Spike
                 $"delta_gpu={a1.Gpu - b1.Gpu:+0.00;-0.00},{a2.Gpu - b2.Gpu:+0.00;-0.00},{a3.Gpu - b3.Gpu:+0.00;-0.00} " +
                 $"delta_wall={a1.Wall - b1.Wall:+0.00;-0.00},{a2.Wall - b2.Wall:+0.00;-0.00},{a3.Wall - b3.Wall:+0.00;-0.00}");
 
+            if (OS.HasFeature("p22probe"))
+            {
+                // M7CC：没有低端机可测，就用「加像素」当代理——同一台机器把渲染分辨率抬高，
+                // 看 GPU 毫秒随像素量的斜率，换算成低端 GPU 会掉到多少。
+                // 注意：content_scale_factor 是「窗口 / 系数」，调大反而把 3D 视口调小，
+                // 所以要加像素得往 0.75、0.60 走（视口变成 3167×1440、3958×1800）。
+                float baseScale = GetWindow().ContentScaleFactor;
+                foreach (float scale in new[] { 1.10f, 0.75f, 0.60f })
+                {
+                    GetWindow().ContentScaleFactor = scale;
+                    await ToSignal(GetTree().CreateTimer(2.5f), SceneTreeTimer.SignalName.Timeout);
+                    (float gpu, float wall) = await MeasureDeviceSegment(true, 90);
+                    Vector2 px = GetViewport().GetVisibleRect().Size;
+                    GD.Print($"P22_DEVICE_SCALE scale={scale:F2} viewport={px.X:F0}x{px.Y:F0} " +
+                        $"mpix={px.X * px.Y / 1e6f:F2} gpu={gpu:F2} wall={wall:F2}");
+                }
+                GetWindow().ContentScaleFactor = baseScale;
+                await ToSignal(GetTree().CreateTimer(1.5f), SceneTreeTimer.SignalName.Timeout);
+            }
+
             if (OS.HasFeature("p22soak"))
             {
                 ulong start = Time.GetTicksMsec();

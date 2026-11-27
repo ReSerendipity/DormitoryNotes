@@ -2222,6 +2222,14 @@ groundY 上——下半身埋进操场 0.75m，30m 外读成一根根矮桩。�
   读数。整条路径、三条死路、原始 trace 名都记在 `reports/m7ca-device-fps.md`；
   探针口径与热稳态见 `reports/m7cb-device-probe.md`。
 - **M7BN 的「119.9 / 119.5fps」同属这个 2× 口径**，按 59–60fps 读才成立。
+- **M7CC 热稳态**：`p22soak` 跑满 10 分钟，19 个采样点 GPU **12.70–13.35ms**（均值 13.05，±0.33）、
+  fps 58.2–60.2，**没有降频台阶**；电池 27.5 → 32.4℃，未触过热阈值。
+- **M7CC 60Hz 档 / 低端机**：本机本来就被系统钉在 60fps，「60Hz 档」即现状，不用另做。
+  低端机无硬件，改用像素代理：`content_scale_factor` 0.60→1.10 把 3D 视口从 2.12 拉到 7.12 MP
+  （3.4 倍像素），GPU 只从 13.33 升到 13.55ms（+1.6%）——**这一帧不是填充率瓶颈**，
+  是提交/几何侧固定开销。给低端机降分辨率没用，要压成本只能减 draw call / 减人群 / 拉近 LOD。
+- 一个踩坑：导出探针包前不设 `DOTNET_ROOT`，编辑器编不出程序集，APK 里一个 `.dll` 都没有，
+  装上去开机 SIGSEGV（`libgodot_android.so` VkThread）；设了才正常打进 171 个 dll。
 - 怎么绕过「包不可调试、`am start` 被拒、`monkey --es args` 到不了引擎」：用同一 `CN=Godot` 证书
   导 debug 包覆盖安装（保数据）→ `run-as` 灌两份只改 `PlayerPosition` 的存档 → 再装回 release 包
   读数。整条路径与三条死路、原始 trace 名都记在 `reports/m7ca-device-fps.md`。
