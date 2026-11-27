@@ -23,6 +23,13 @@ public partial class CampusSpike : Node3D
     private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
     private NPC.StudentNPC[] _strollStudents = System.Array.Empty<NPC.StudentNPC>();
 
+    // M7BY：人群近档 v2 模型。PackedScene 只加载一次，22 个实例共享网格与材质源；
+    // 配色/校服变体靠 UniformVariants（按 RID×variant 缓存，5 份重建）。
+    private PackedScene? _crowdV2Scene;
+    private bool _crowdV2Tried;
+    private int _crowdVisualIndex;
+    private CrowdLod? _crowdLod;
+
     // M7X：参考图的教学楼在画面里占高约 35%，当前 16.2m 楼体在 54m 前庭后只有 24%。
     // 不搬楼、不缩前庭（会连带碰撞/室内/任务），只把教学楼视觉簇绕自身中线做
     // X/Y 各 1.25 倍放大：底边 y=0、正面 z=-54、门厅中心 x=-14 均保持不变；
@@ -1544,7 +1551,10 @@ public partial class CampusSpike : Node3D
         return students.ToArray();
     }
 
-    /// <summary>人群学生（胶囊三件套体构；无交互件；共享材质直用——调暗走克隆）。</summary>
+    /// <summary>
+    /// 人群学生（M7BY）：近档 v2 真模型 + 远档胶囊三件套，由 CrowdLod 按 26m 切换。
+    /// 无交互件；共享材质直用——调暗走克隆。资产缺失时胶囊常显，行为/路径/断言不变。
+    /// </summary>
     private StudentNPC BuildCrowdStudent(Node3D group, string name, Vector3[] path)
     {
         var root = new StudentNPC { Name = name, Position = path[0] };
@@ -1554,22 +1564,96 @@ public partial class CampusSpike : Node3D
         var skin = GeometryKit.Solid("CrowdSkin", new Color(0.78f, 0.68f, 0.58f));
         var pack = GeometryKit.Solid("CrowdPack", new Color(0.2f, 0.22f, 0.26f));
 
+        var simple = new Node3D { Name = "Simple", Visible = false };
+        // 远档胶囊要按「脚在地面」摆：胶囊网格是中心锚点，抬 0.85 才不让下半身埋进操场
+        // （旧版人群就是埋了 0.75m，30m 外读成一根根矮桩，也是这轮换 v2 时才发现）。
+        simple.Position = new Vector3(0f, 0.85f, 0f);
+        root.AddChild(simple);
         var body = new MeshInstance3D { Name = "Body" };
         body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
         body.MaterialOverride = uniform;
-        root.AddChild(body);
+        simple.AddChild(body);
         var head = new MeshInstance3D { Name = "Head" };
         head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
         head.Position = new Vector3(0, 0.95f, 0);
         head.MaterialOverride = skin;
-        root.AddChild(head);
+        simple.AddChild(head);
         var backpack = new MeshInstance3D { Name = "Backpack" };
         backpack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
         backpack.Position = new Vector3(0, 0.28f, 0.24f);
         backpack.MaterialOverride = pack;
-        root.AddChild(backpack);
+        simple.AddChild(backpack);
 
+        Node3D? detail = TryBuildCrowdV2Visual(_crowdVisualIndex++);
+        if (detail == null)
+        {
+            simple.Visible = true;
+            return root;
+        }
+
+        root.AddChild(detail);
+        if (_crowdLod == null)
+        {
+            _crowdLod = new CrowdLod { Name = "CrowdLod" };
+            group.AddChild(_crowdLod);
+        }
+        _crowdLod.Register(root, detail, simple);
         return root;
+    }
+
+    /// <summary>
+    /// M7BY：把 v2 资产装成一名人群学生的近档视觉。与 p22 取证人群同一口径
+    /// （1.07 放大、配色变体、静态步行帧）：人群在走，脚必须落在步行帧上，
+    /// 所以按序号错开相位 Seek 后再 Pause，避免 22 个人同一帧、像立牌。
+    /// </summary>
+    private Node3D? TryBuildCrowdV2Visual(int index)
+    {
+        if (!_crowdV2Tried)
+        {
+            _crowdV2Tried = true;
+            const string path = "res://assets/art/ai_avatar_v2_uni.glb";
+            if (ResourceLoader.Exists(path))
+                _crowdV2Scene = ResourceLoader.Load<PackedScene>(path);
+            if (_crowdV2Scene == null)
+                GD.PushWarning($"M7BY: 人群 v2 资产缺失（{path}），人群沿用胶囊替身");
+        }
+        if (_crowdV2Scene == null || _crowdV2Scene.Instantiate() is not Node3D model)
+            return null;
+
+        model.Name = "Detail";
+        // 与主角同口径：v2 模型自身朝 +Z，挂 180° 才和节点 -Z 前向一致。
+        model.RotationDegrees = new Vector3(0f, 180f, 0f);
+        float heightBias = 0.96f + (index % 5) * 0.02f;
+        model.Scale = Vector3.One * (1.07f * heightBias);
+        UniformVariants.Apply(model, index);
+        float bright = 1.00f + ((index % 3) - 1) * 0.04f;
+        UniformVariants.ApplyLook(model, new Color(bright, bright, bright));
+
+        foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mesh)
+                continue;
+            // 人群不投影：22 套骨骼阴影会把黄昏的低角度太阳切成一片碎影，成本也不划算。
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            mesh.Layers = 3;
+        }
+
+        foreach (Node node in model.FindChildren("*", "AnimationPlayer", true, false))
+        {
+            if (node is not AnimationPlayer player)
+                continue;
+            string[] clips = player.GetAnimationList();
+            if (clips.Length > 0)
+            {
+                double length = player.GetAnimation(clips[0]).Length;
+                player.Play(clips[0]);
+                player.Seek((0.3 + index * 0.19) % Mathf.Max(length, 0.1), true);
+                player.Pause();
+            }
+            break;
+        }
+
+        return model;
     }
 
     /// <summary>

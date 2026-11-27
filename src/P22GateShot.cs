@@ -131,6 +131,16 @@ namespace DormitoryNotes.Spike
                 _ = RunLinkProbe();
                 return;
             }
+            if (HasUserArg("--p22-crowdlod"))
+            {
+                _ = RunCrowdLodProbe();
+                return;
+            }
+            if (HasUserArg("--p22-crowdperf"))
+            {
+                _ = RunCrowdPerfProbe();
+                return;
+            }
             _ = Run();
         }
 
@@ -248,6 +258,143 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
             await SaveBrowShot($"p22-{_tag}-crowd-variants");
             GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BY 人群 LOD 取证：`--p22-crowdlod`。
+        /// 同一批 22 名玩法人群，先站到操场环里（6m，近档 v2 模型），再退回主路（34m，远档胶囊），
+        /// 两次都打印 detail/simple 可见计数——两档之和恒等于 22 才说明没漏人、没重影。
+        /// </summary>
+        private async Task RunCrowdLodProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar != null)
+            {
+                avatar.Visible = false;
+            }
+
+            // 操场环心 (-36,-28) 半径 13，0 号学生正落在 (-23,0.1,-28)
+            player.ApplySave(new Vector3(-23f, 1.7f, -22.2f), 0f);
+            camera.Rotation = new Vector3(0.02f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            DumpCrowdLod("near");
+            await SaveBrowShot($"p22-{_tag}-crowd-near");
+
+            player.ApplySave(new Vector3(-23f, 1.7f, 6f), 0f);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            DumpCrowdLod("far");
+            await SaveBrowShot($"p22-{_tag}-crowd-far");
+
+            GetTree().Quit(0);
+        }
+
+        private void DumpCrowdLod(string phase)
+        {            var crowd = new List<DormitoryNotes.NPC.StudentNPC>();
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is DormitoryNotes.NPC.StudentNPC student)
+                {
+                    crowd.Add(student);
+                }
+            }
+
+            int modelled = 0, detailOn = 0, simpleOn = 0;
+            foreach (DormitoryNotes.NPC.StudentNPC student in crowd)
+            {
+                Node3D? detail = student.GetNodeOrNull<Node3D>("Detail");
+                Node3D? simple = student.GetNodeOrNull<Node3D>("Simple");
+                if (detail != null)
+                {
+                    modelled++;
+                    if (detail.Visible)
+                    {
+                        detailOn++;
+                    }
+                }
+                if (simple != null && simple.Visible)
+                {
+                    simpleOn++;
+                }
+            }
+
+            GD.Print($"M7BY crowd {phase} students={crowd.Count} modelled={modelled} " +
+                $"detailOn={detailOn} simpleOn={simpleOn}");
+        }
+
+        /// <summary>
+        /// M7BY 人群换装的成本 A/B：`--p22-crowdperf`。机位压在操场环里正对人群，
+        /// 同一进程交替量「22 套 v2 蒙皮模型」和「22 个胶囊替身」各两段 GPU 毫秒。
+        /// LOD 管理器先停掉，否则它 0.25s 一次会把我们强制的可见性改回去。
+        /// 判据：两轮配对差同号且量级一致，才认这个差值；第一轮偏快是集显爬频，不能单独引用。
+        /// </summary>
+        private async Task RunCrowdPerfProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar != null)
+            {
+                avatar.Visible = false;
+            }
+            player.ApplySave(new Vector3(-23f, 1.7f, -20f), 0f);
+            camera.Rotation = new Vector3(0.02f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
+
+            if (GetTree().Root.FindChild("CrowdLod", true, false) is Node3D lod)
+            {
+                lod.SetProcess(false);
+            }
+            // 冻结行走：不冻的话每段看到的人群位置都不同（学生沿环/路线走出画），
+            // 量到的是「画面里有多少人」，不是「一套人是什么模型」。
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is DormitoryNotes.NPC.StudentNPC walker)
+                {
+                    walker.SetProcess(false);
+                }
+            }
+
+            // 预热 180 帧：这个机位正对操场，头 ~8s 的 GPU 毫秒会从 65 掉到 35（着色器/阴影图逐级就绪），
+            // 按 spill 探针的 60 帧预热会把整段测量留在「还没就绪」的那一档里，三组配对出现假差。
+            for (int i = 0; i < 180; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+
+            // 三组配对、顺序交替（v2/cap、cap/v2、v2/cap）：单组的先后偏差会被反向那组抵掉。
+            float a1 = await MeasureWithCrowd(true);
+            float b1 = await MeasureWithCrowd(false);
+            float b2 = await MeasureWithCrowd(false);
+            float a2 = await MeasureWithCrowd(true);
+            float a3 = await MeasureWithCrowd(true);
+            float b3 = await MeasureWithCrowd(false);
+            GD.Print($"P22_CROWDPERF v2={a1:F2},{a2:F2},{a3:F2} capsule={b1:F2},{b2:F2},{b3:F2} " +
+                $"delta={a1 - b1:+0.00;-0.00},{a2 - b2:+0.00;-0.00},{a3 - b3:+0.00;-0.00}");
+            GetTree().Quit(0);
+        }
+
+        private async Task<float> MeasureWithCrowd(bool detail)
+        {
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is not DormitoryNotes.NPC.StudentNPC student
+                    || student.GetNodeOrNull<Node3D>("Detail") is not Node3D detailNode
+                    || student.GetNodeOrNull<Node3D>("Simple") is not Node3D simpleNode)
+                {
+                    continue;
+                }
+                detailNode.Visible = detail;
+                simpleNode.Visible = !detail;
+            }
+            return await MeasureGpuMs(30);
         }
 
         /// <summary>
