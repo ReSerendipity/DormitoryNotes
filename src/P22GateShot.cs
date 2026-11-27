@@ -20,6 +20,10 @@ namespace DormitoryNotes.Spike
 
         public static bool IsRequested()
         {
+            // M7CB：手机上传不进命令行参数（am start 被非导出 Activity 拒、monkey --es args 引擎不读），
+            // 所以设备端探针改用导出特性门：导出预设里写 custom_features="p22probe,p22soak"。
+            if (OS.HasFeature("p22probe") || OS.HasFeature("p22soak"))
+                return true;
             foreach (string arg in OS.GetCmdlineUserArgs())
             {
                 if (arg == "--p22-shot")
@@ -66,6 +70,12 @@ namespace DormitoryNotes.Spike
             // 允许分段取证：--p22-skip=N --p22-take=M，两次进程各拍一段。
             _skip = ParseIntArg("--p22-skip=", 0);
             _take = ParseIntArg("--p22-take=", -1);
+            // 设备端（特性门）优先：这一支不吃任何命令行参数，桌面端不会走到。
+            if (OS.HasFeature("p22probe") && !HasUserArg("--p22-shot"))
+            {
+                _ = RunDeviceCrowdProbe();
+                return;
+            }
             if (HasUserArg("--p22-brow"))
             {
                 _ = RunBrowProbe();
@@ -395,6 +405,117 @@ namespace DormitoryNotes.Spike
                 simpleNode.Visible = !detail;
             }
             return await MeasureGpuMs(30);
+        }
+
+        /// <summary>
+        /// M7CB 真机人群成本：导出特性 `p22probe` 触发（手机上传不进命令行参数，只能靠特性门）。
+        /// 机位与 `--p22-crowdperf` 相同（操场环内正对人群），但手机和桌面有两处不同：
+        /// ① GPU 爬频靠时间不靠帧数，预热按 10 秒算；② vsync 会把手感钉在 8.3ms，
+        /// 所以同时记 RenderingServer 的 GPU 计时（与 vsync 无关）和关 vsync 后的墙上时间。
+        /// 存档根目录重定向到 `user://p22_probe_saves`，不进玩家真存档。
+        /// 带 `p22soak` 特性时再加 10 分钟热稳态，每 30s 打一条，看降频后的漂移。
+        /// </summary>
+        private async Task RunDeviceCrowdProbe()
+        {
+            if (GetNodeOrNull<SaveSystem>("../SaveSystem") is SaveSystem save)
+            {
+                save.DebugSetRootDir("user://p22_probe_saves");
+            }
+            DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            Engine.MaxFps = 0;
+
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar != null)
+            {
+                avatar.Visible = false;
+            }
+            player.ApplySave(new Vector3(-23f, 1.7f, -20f), 0f);
+            camera.Rotation = new Vector3(0.02f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
+
+            if (GetTree().Root.FindChild("CrowdLod", true, false) is Node3D lod)
+            {
+                lod.SetProcess(false);
+            }
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is DormitoryNotes.NPC.StudentNPC walker)
+                {
+                    walker.SetProcess(false);
+                }
+            }
+
+            Vector2 size = GetViewport().GetVisibleRect().Size;
+            GD.Print($"P22_DEVICE_PROBE soc={OS.GetProcessorName()} os={OS.GetVersion()} " +
+                $"refresh={DisplayServer.ScreenGetRefreshRate():F0}hz vsync={DisplayServer.WindowGetVsyncMode()} " +
+                $"viewport={size.X:F0}x{size.Y:F0} adapter={RenderingServer.GetVideoAdapterName()}");
+
+            // 手机 GPU 爬频比集显慢：桌面 180 帧（≈5.4s）是「着色器和阴影图就绪」口径，不够。
+            await ToSignal(GetTree().CreateTimer(10.0f), SceneTreeTimer.SignalName.Timeout);
+
+            (float Gpu, float Wall) a1 = await MeasureDeviceSegment(true, 90);
+            (float Gpu, float Wall) b1 = await MeasureDeviceSegment(false, 90);
+            (float Gpu, float Wall) b2 = await MeasureDeviceSegment(false, 90);
+            (float Gpu, float Wall) a2 = await MeasureDeviceSegment(true, 90);
+            (float Gpu, float Wall) a3 = await MeasureDeviceSegment(true, 90);
+            (float Gpu, float Wall) b3 = await MeasureDeviceSegment(false, 90);
+            GD.Print($"P22_DEVICE_CROWDPERF v2_gpu={a1.Gpu:F2},{a2.Gpu:F2},{a3.Gpu:F2} " +
+                $"cap_gpu={b1.Gpu:F2},{b2.Gpu:F2},{b3.Gpu:F2} " +
+                $"v2_wall={a1.Wall:F2},{a2.Wall:F2},{a3.Wall:F2} " +
+                $"cap_wall={b1.Wall:F2},{b2.Wall:F2},{b3.Wall:F2} " +
+                $"delta_gpu={a1.Gpu - b1.Gpu:+0.00;-0.00},{a2.Gpu - b2.Gpu:+0.00;-0.00},{a3.Gpu - b3.Gpu:+0.00;-0.00} " +
+                $"delta_wall={a1.Wall - b1.Wall:+0.00;-0.00},{a2.Wall - b2.Wall:+0.00;-0.00},{a3.Wall - b3.Wall:+0.00;-0.00}");
+
+            if (OS.HasFeature("p22soak"))
+            {
+                ulong start = Time.GetTicksMsec();
+                while (Time.GetTicksMsec() - start < 600_000UL)
+                {
+                    await ToSignal(GetTree().CreateTimer(30.0f), SceneTreeTimer.SignalName.Timeout);
+                    (float gpu, float wall) = await MeasureDeviceSegment(true, 90);
+                    float fps = wall > 0.01f ? 1000f / wall : 0f;
+                    GD.Print($"P22_DEVICE_SOAK t={(Time.GetTicksMsec() - start) / 1000} " +
+                        $"gpu={gpu:F2} wall={wall:F2} fps={fps:F1}");
+                }
+            }
+            GetTree().Quit(0);
+        }
+
+        /// <summary>设备端一段测量：切换全 v2 / 全胶囊，返回（GPU 毫秒，墙上毫秒/帧）。</summary>
+        private async Task<(float Gpu, float Wall)> MeasureDeviceSegment(bool detail, int frames)
+        {
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is not DormitoryNotes.NPC.StudentNPC student
+                    || student.GetNodeOrNull<Node3D>("Detail") is not Node3D detailNode
+                    || student.GetNodeOrNull<Node3D>("Simple") is not Node3D simpleNode)
+                {
+                    continue;
+                }
+                detailNode.Visible = detail;
+                simpleNode.Visible = !detail;
+            }
+
+            Rid viewport = GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+            for (int i = 0; i < 12; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            double gpu = 0;
+            ulong t0 = Time.GetTicksUsec();
+            for (int i = 0; i < frames; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                gpu += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+            }
+            ulong t1 = Time.GetTicksUsec();
+            return ((float)(gpu / frames), (t1 - t0) / 1000f / frames);
         }
 
         /// <summary>
