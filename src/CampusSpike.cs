@@ -35,6 +35,12 @@ public partial class CampusSpike : Node3D
     private static float TeachWorldX(float x) => TeachingScaleOffsetX + TeachingScale * x;
     private static float TeachWorldY(float y) => TeachingScale * y;
 
+    // M7BH：夜景抽亮的散列 salt（WindowLightRules 的「楼号×3」口径：教学楼=3，
+    // 左翼/右翼各 4/5，让三段立面不至于亮出同一列形状）。
+    private const int TeachGlowSalt = 3;
+    private const int WingLeftGlowSalt = 4;
+    private const int WingRightGlowSalt = 5;
+
     /// <summary>
     /// 环境线索观察点 ×4（P7 批 3c，2026-11-17）：假线索交互件（GDD §7.2 环境线索通道）
     /// ——湖畔反光/走廊尽头 404/公告栏/操场边天台影。交互即收集（ClueSystem.Collect），
@@ -2071,19 +2077,20 @@ public partial class CampusSpike : Node3D
             BuiltCount++;
         }
 
-        // 教学楼南立面窗光 ×2（z=-54 面；P9-C1 与开窗对齐：1.45×1.3，不再盖两樘）
-        // M7X：窗光片挂教学楼缩放根，位置/尺寸随窗阵放大；亮度从 3.0 收到 1.5。
-        _teachingScaleRoot.AddChild(GeometryKit.Box("WGlowT_0", new Vector3(1.45f, 1.30f, 0.06f),
-            new Vector3(-19, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 0.35f)));
-        _teachingScaleRoot.AddChild(GeometryKit.Box("WGlowT_1", new Vector3(1.45f, 1.30f, 0.06f),
-            new Vector3(-9, 5.5f, -53.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 0.35f)));
+        // 教学楼南立面窗光：M7BH 起不在这里建固定覆盖片——改为 BuildFacadeWindows 里按
+        // WindowLightRules 的 20% 抽亮，把「亮玻璃」逐格嵌进真实窗框（WGlowT_0..13）。
+        // 旧的两片固定片（x=-19/-9、y=5.5、1.45×1.30）在 M7X 楼体放大 1.25× 后与窗格
+        // 错位 0.4–0.5m，21:30 整栋楼只有两块偏着的发光矩形，等于抽亮规则没落地。
 
-        // 宿舍楼南立面窗光 ×2（z=-79 面；对齐 2F 窗 y=6.4）
-        campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(1.45f, 1.25f, 0.06f),
-            new Vector3(11, 6.4f, -78.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
-        campus.AddChild(GeometryKit.Box("WGlowD_1", new Vector3(1.45f, 1.25f, 0.06f),
-            new Vector3(21, 6.4f, -78.93f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
-        BuiltCount += 4;
+        // 宿舍楼南立面窗光 ×2（z=-79 面；对齐 2F 窗 y=6.4）。
+        // M7BH：x 从 11/21 改 11/23——21 落在 19 与 23 两樘之间的实墙上，夜里是一块悬空光斑；
+        // z 从 -78.93 收到 -78.988（窗玻璃前 3mm），不再离墙 5cm 悬浮。
+        GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f);
+        campus.AddChild(GeometryKit.Box("WGlowD_0", new Vector3(1.42f, 1.26f, 0.012f),
+            new Vector3(11, 6.4f, -78.988f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        campus.AddChild(GeometryKit.Box("WGlowD_1", new Vector3(1.42f, 1.26f, 0.012f),
+            new Vector3(23, 6.4f, -78.988f), GeometryKit.Glow("WindowGlow", new Color("ffdca8"), 3f)));
+        BuiltCount += 2;
     }
 
     // ──────────────────────────────────────────────
@@ -4503,20 +4510,23 @@ public partial class CampusSpike : Node3D
             => Window(TeachP(c), yaw, w, h * TeachingScale);
 
         float[] teachFloors = { 2.4f, 5.5f, 8.6f, 11.7f, 14.8f };
-        foreach (float x in new[] { -24.6f, -22f, -19.4f, -8.6f, -6f, -3.4f })
-        {
-            foreach (float y in teachFloors)
-                WindowTeachSouth(new Vector3(x, y, -54.01f), 1.9f, 1.6f);
-        }
         // M6X：中间三开间原来为了门洞整段留空，远看像一块没有窗的米色补丁。
         // 门洞只在 x=-14 的一层保留，二至五层补满窗；两侧 -16.8/-11.4 一层也补。
-        foreach (float x in new[] { -16.8f, -14f, -11.4f })
+        // M7BH：9 个开间按「列优先」一次铺完（原先是 6 开间 + 3 开间两段），
+        // 同时把 WindowLightRules 抽亮的格子记进 teachLit——列号/行号就是抽亮的输入，
+        // 夜景亮玻璃直接落在这些窗格里（不再用两张悬空的固定覆盖片）。
+        float[] teachSouthX = { -24.6f, -22f, -19.4f, -16.8f, -14f, -11.4f, -8.6f, -6f, -3.4f };
+        var teachLit = new List<(float X, float Y)>();
+        for (int col = 0; col < teachSouthX.Length; col++)
         {
-            foreach (float y in teachFloors)
+            for (int row = 0; row < teachFloors.Length; row++)
             {
+                float x = teachSouthX[col], y = teachFloors[row];
                 if (Mathf.Abs(x + 14f) < 0.01f && Mathf.Abs(y - 2.4f) < 0.01f)
                     continue;
                 WindowTeachSouth(new Vector3(x, y, -54.01f), 1.9f, 1.6f);
+                if (Core.WindowLightRules.IsCellLit(TeachGlowSalt, row, col))
+                    teachLit.Add((x, y));
             }
         }
         // M7AY：侧翼楼梯塔撤稿，三条竖窗一并不再生成（塔体已不在，窗会悬空）。
@@ -4527,6 +4537,22 @@ public partial class CampusSpike : Node3D
                 WindowTeachSide(new Vector3(-1.99f, y, z), 90f, 1.9f, 1.6f);
                 WindowTeachSide(new Vector3(-26.01f, y, z), -90f, 1.9f, 1.6f);
             }
+        }
+
+        // ── E1 夜景亮玻璃：主楼南立面（M7BH）──────────────────────────────────
+        // 把 20% 抽亮真正接进窗阵：点到的格子嵌一块与玻璃同尺寸的发光面，压在中梃/框条
+        // 之后（z=-53.990：玻璃面 -53.991 之前 1mm，窗框面 -53.980 之后），不悬空、不盖框。
+        // 挂 TeachingScaleRoot：局部坐标即放大前的窗心，父级自带 1.25 缩放，
+        // 且 WGlowT_0 必须是该根的直接子节点（P1f 的路径断言）。
+        Material litGlass = GeometryKit.Glow("WindowGlowLit", new Color("ffdca8"), 1.15f);
+        int litSeq = 0;
+        foreach (var (lx, ly) in teachLit)
+        {
+            var pane = GeometryKit.Box($"WGlowT_{litSeq}", new Vector3(1.74f, 1.44f, 0.012f),
+                new Vector3(lx, ly, -53.990f), litGlass);
+            pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _teachingScaleRoot.AddChild(pane);
+            litSeq++;
         }
 
         // 食堂（14×5×10）：南面 3 开间 × 1 层 + 东西山墙各 2。
@@ -4969,8 +4995,9 @@ public partial class CampusSpike : Node3D
 
         // 左翼：local x -42..-26，贴主楼左缘；front z=-60.0（主立面后 6m）。
         float[] leftX = { -40.6f, -38.3f, -36.0f, -33.7f, -31.4f, -29.1f, -26.8f };
+        float[] wingY = { 2.35f, 5.55f, 8.75f, 11.70f };
         Wing("L", new Vector3(-34f, 6.5f, -66f), 16f, 13f, -60f,
-            new[] { 2.35f, 5.55f, 8.75f, 11.70f }, leftX,
+            wingY, leftX,
             new[] { 3.40f, 6.60f, 9.80f });
 
         // 左翼东侧山墙正对相机，只有正立面窗会读成一整块灰板。
@@ -4978,7 +5005,7 @@ public partial class CampusSpike : Node3D
         foreach (float by in new[] { 3.40f, 6.60f, 9.80f })
             group.AddChild(GeometryKit.Box("Vis_WingSideBand_L", new Vector3(0.20f, 0.16f, 12f),
                 new Vector3(-25.96f, by, -66f), wingBand));
-        foreach (float wy in new[] { 2.35f, 5.55f, 8.75f, 11.70f })
+        foreach (float wy in wingY)
             foreach (float wz in new[] { -69.0f, -65.5f, -62.0f })
             {
                 group.AddChild(GeometryKit.Box("Vis_WingSideFrame_L", new Vector3(0.05f, 1.62f, 1.52f),
@@ -4991,8 +5018,41 @@ public partial class CampusSpike : Node3D
         // 避开 x±3 主路；front z=-58，食堂后方只露上半。
         float[] rightX = { +0.8f, +3.1f, +5.4f, +7.7f, +10.0f, +12.3f, +14.6f };
         Wing("R", new Vector3(7.8f, 6.5f, -64f), 16f, 13f, -58f,
-            new[] { 2.35f, 5.55f, 8.75f, 11.70f }, rightX,
+            wingY, rightX,
             new[] { 3.40f, 6.60f, 9.80f });
+
+        // ── E1 夜景亮玻璃：两翼（M7BH）──────────────────────────────────────────
+        // 旧做法是 4 张固定覆盖片：夜间整栋教学楼只有 2 块偏移的发光矩形，20% 抽亮规则
+        // 只落在覆盖片上、没落到窗阵（M7BD 记录的欠账）。这里把规则接进真实窗格：
+        // 逐格问 WindowLightRules.IsCellLit(salt, row, col)，点到哪格就在那格窗里嵌一块
+        // 与玻璃同尺寸的发光面（前于玻璃、框条仍在外侧压边），夜里读作「这间教室开着灯」。
+        // 主楼那 14 格在 BuildFacadeWindows 里落（那边的窗是用 MultiMesh 批的）。
+        Material litGlass = GeometryKit.Glow("WindowGlowLit", new Color("ffdca8"), 1.15f);
+        int litSeq = 0;
+        void WingLitPane(float x, float y, float frontZ, int salt, int row, int col)
+        {
+            if (!Core.WindowLightRules.IsCellLit(salt, row, col))
+                return;
+            var pane = new MeshInstance3D
+            {
+                Name = $"WGlowT_W{litSeq}",
+                Mesh = new BoxMesh { Size = new Vector3(1.26f, 1.36f, 0.012f) },
+                MaterialOverride = litGlass,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = new Vector3(x, y, frontZ + 0.092f),
+            };
+            group.AddChild(pane);
+            litSeq++;
+        }
+
+        for (int row = 0; row < wingY.Length; row++)
+        {
+            for (int col = 0; col < leftX.Length; col++)
+            {
+                WingLitPane(leftX[col], wingY[row], -60f, WingLeftGlowSalt, row, col);
+                WingLitPane(rightX[col], wingY[row], -58f, WingRightGlowSalt, row, col);
+            }
+        }
     }
 
     private void Building(Node3D parent, string name, Vector3 size, Vector3 basePos, Material mat)
