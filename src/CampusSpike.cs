@@ -4877,42 +4877,54 @@ public partial class CampusSpike : Node3D
         // 这版改成把中央三开间「读成一段砖体」：中央四道壁柱换砖加厚（0.42→0.60，外凸 8cm）、
         // 四道楼层线脚在中央 8.9m 内换砖并外凸 4cm、女儿墙压顶中央一段换砖。
         // 墙面/窗洞/门洞/碰撞一律不动，所以审计口径与 P1a 断言不受影响。
-        StandardMaterial3D brickMass = GeometryKit.Solid("Vis_TeachBrickMass",
-            new Color(0.405f, 0.235f, 0.185f));
+        //
+        // M7BU：M7BT 的砖体在黄昏被暖光拉平（色相差只剩一半，见 p22-m7bt-dusk-facade.png）。
+        // 对照参考图（ref-c2-building.png）发现方向做反了：参考里的中央钟塔是**比两翼亮的
+        // 米白体量**，不是更暗的砖。黄昏压掉的是色相，压不掉明度差——所以改回明度对比：
+        // 同一组壁柱/窗间墙从砖红换成浅石（0.885 对两翼墙 0.560），同时把窗间墙从 1.06
+        // 加高到 1.46、底部补一条基带，让中央 8.9m 内的灰墙只剩窗洞本身（壁柱 0.60 正好
+        // 盖满 2.6−1.9=0.7m 的窗间缝）。仍不加体量、不动碰撞。
+        StandardMaterial3D towerStone = GeometryKit.Solid("Vis_TeachTowerStone",
+            new Color(0.885f, 0.868f, 0.822f));
         foreach (float x in new[] { -18.2f, -15.4f, -12.7f, -9.8f })
         {
             // 中间两道正好穿进钟龛（x −15.95..−12.05、y 11.80..15.50）：
-            // 在龛的高度断开，让石灰龛板留在前面，不然后加的砖会把钟盘底座整块压掉。
+            // 在龛的高度断开，让石灰龛板留在前面，不然后加的浅石会把钟盘底座整块压掉。
             bool clockBay = Mathf.Abs(x + 15.4f) < 0.01f || Mathf.Abs(x + 12.7f) < 0.01f;
             if (clockBay)
             {
-                group.AddChild(GeometryKit.Box("Vis_TeachBrickPilaster", new Vector3(0.60f, 11.65f, 0.30f),
-                    new Vector3(x, 5.975f, -53.84f), brickMass));
-                group.AddChild(GeometryKit.Box("Vis_TeachBrickPilaster", new Vector3(0.60f, 0.35f, 0.30f),
-                    new Vector3(x, 15.675f, -53.84f), brickMass));
+                group.AddChild(GeometryKit.Box("Vis_TeachTowerPilaster", new Vector3(0.60f, 11.65f, 0.30f),
+                    new Vector3(x, 5.975f, -53.84f), towerStone));
+                group.AddChild(GeometryKit.Box("Vis_TeachTowerPilaster", new Vector3(0.60f, 0.35f, 0.30f),
+                    new Vector3(x, 15.675f, -53.84f), towerStone));
             }
             else
             {
-                group.AddChild(GeometryKit.Box("Vis_TeachBrickPilaster", new Vector3(0.60f, 15.7f, 0.30f),
-                    new Vector3(x, 8.0f, -53.84f), brickMass));
+                group.AddChild(GeometryKit.Box("Vis_TeachTowerPilaster", new Vector3(0.60f, 15.7f, 0.30f),
+                    new Vector3(x, 8.0f, -53.84f), towerStone));
             }
         }
+        // 窗间墙高度取「窗顶 3.4 / 下层窗底 4.5」的整段 1.5：M7BT 的 1.06 会在窗上下
+        // 各留 0.22m 灰墙，近看是一圈没刷到的边；加满后中央区只剩 9 个窗洞是灰的。
         foreach (float y in new[] { 3.95f, 7.05f, 10.15f })
         {
-            // 窗间墙高度（窗顶 3.4 / 下层窗底 4.5）：不是细线脚，是要把「墙」读出来
-            group.AddChild(GeometryKit.Box("Vis_TeachBrickSpandrel", new Vector3(8.9f, 1.06f, 0.20f),
-                new Vector3(-14f, y, -53.86f), brickMass));
+            group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(8.9f, 1.46f, 0.20f),
+                new Vector3(-14f, y, -53.86f), towerStone));
         }
         // 13.25 那道被钟龛截断：分左右两段，绕开 x −15.95..−12.05
         foreach (float sx in new[] { -17.165f, -10.835f })
         {
-            group.AddChild(GeometryKit.Box("Vis_TeachBrickSpandrel", new Vector3(2.37f, 1.06f, 0.20f),
-                new Vector3(sx, 13.25f, -53.86f), brickMass));
+            group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(2.37f, 1.46f, 0.20f),
+                new Vector3(sx, 13.25f, -53.86f), towerStone));
         }
-        group.AddChild(GeometryKit.Box("Vis_TeachBrickSpandrel", new Vector3(8.9f, 0.42f, 0.20f),
-            new Vector3(-14f, 15.97f, -53.86f), brickMass));
-        group.AddChild(GeometryKit.Box("Vis_TeachBrickParapet", new Vector3(8.9f, 0.36f, 0.54f),
-            new Vector3(-14f, 16.37f, -53.93f), brickMass));
+        // 基带：砖基座顶 1.15 → 一层窗底 1.6 之间那条灰墙，不加就是浅石带下的一截「断脚」
+        group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(8.9f, 0.50f, 0.20f),
+            new Vector3(-14f, 1.38f, -53.86f), towerStone));
+        // 顶带：一层层高 14.8+0.8=15.6 到女儿墙 16.2，M7BT 的 0.42 只盖到 15.76
+        group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(8.9f, 0.62f, 0.20f),
+            new Vector3(-14f, 15.90f, -53.86f), towerStone));
+        group.AddChild(GeometryKit.Box("Vis_TeachTowerParapet", new Vector3(8.9f, 0.36f, 0.54f),
+            new Vector3(-14f, 16.37f, -53.93f), towerStone));
 
         // 南立面空调外机 16 台（二至五层窗下各 4 台）
         // M7BC：原来 y 取 2.02/5.12/8.22/11.32——窗心 2.4/5.5/8.6/11.7 + 窗高 1.6×1.25=2.0，
