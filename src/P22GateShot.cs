@@ -121,6 +121,11 @@ namespace DormitoryNotes.Spike
                 _ = RunCrowdVariantProbe();
                 return;
             }
+            if (HasUserArg("--p22-facade"))
+            {
+                _ = RunFacadeProbe();
+                return;
+            }
             _ = Run();
         }
 
@@ -237,6 +242,19 @@ namespace DormitoryNotes.Spike
             }
             await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
             await SaveBrowShot($"p22-{_tag}-crowd-variants");
+            GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BT 立面单张：`--p22-facade`。正午、教学楼正立面机位（与默认批的 teach-facade 同机位），
+        /// 只拍一张，用来快速迭代「砖砌中央体量」这类纯立面改动。
+        /// </summary>
+        private async Task RunFacadeProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            int minute = ParseIntArg("--p22-minute=", 720);
+            await Shoot(clock, player, camera, minute, new Vector3(-14f, 1.7f, -26f), 0f, 0.06f,
+                $"p22-{_tag}-facade");
             GetTree().Quit(0);
         }
 
