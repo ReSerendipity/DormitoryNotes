@@ -2230,6 +2230,12 @@ groundY 上——下半身埋进操场 0.75m，30m 外读成一根根矮桩。�
   是提交/几何侧固定开销。给低端机降分辨率没用，要压成本只能减 draw call / 减人群 / 拉近 LOD。
 - 一个踩坑：导出探针包前不设 `DOTNET_ROOT`，编辑器编不出程序集，APK 里一个 `.dll` 都没有，
   装上去开机 SIGSEGV（`libgodot_android.so` VkThread）；设了才正常打进 171 个 dll。
+- **M7CD draw call 归因**：整帧 **2895 dc**，22 套 v2 只加 **15 个（0.5%）**、胶囊反而加 84 个；
+  最大单块是 `Vis_TeachFacade` **574 个 dc（20%）**，其次是宿舍 2F 房间 54 / 水房 30、车 7×15。
+  所以「给低端机减人群」是零收益，**要压成本先合立面、再把车改 MultiMesh**。
+- **120Hz 不做**：Godot 的 `DisplayServer` 没有申请刷新率的 API（只有只读的 `ScreenGetRefreshRate`），
+  申请得写原生插件并开 gradle 构建；且 120Hz 要 ≤8.3ms 而现在 12.9ms、瓶颈在 2895 dc 的提交侧——
+  先合 draw call 再说，顺序反过来是白工。
 - 怎么绕过「包不可调试、`am start` 被拒、`monkey --es args` 到不了引擎」：用同一 `CN=Godot` 证书
   导 debug 包覆盖安装（保数据）→ `run-as` 灌两份只改 `PlayerPosition` 的存档 → 再装回 release 包
   读数。整条路径与三条死路、原始 trace 名都记在 `reports/m7ca-device-fps.md`。

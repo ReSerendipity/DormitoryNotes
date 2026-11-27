@@ -113,10 +113,48 @@ apksigner sign --ks %APPDATA%\Godot\keystores\debug.keystore --ks-key-alias andr
 2. 反过来说，**v2 与胶囊的 0 差值**也不是「蒙皮免费」，而是两者都被同一批固定开销盖住了；
    再往下算人群成本得先拆 draw call（本批没做）。
 
+## 结果五（M7CD）：draw call 归因——人群只占 0.5%，钱花在校园本体
+
+同一机位、同一帧，`Performance.Monitor.RenderTotalDrawCallsInFrame` 等三档对拍：
+
+| 档 | draw call | 物件 | 图元 |
+|---|---|---|---|
+| 场景（人群隐藏） | **2895** | 2896 | 1,739,624 |
+| 全 v2（22 套蒙皮） | 2910 | 2911 | 2,507,661 |
+| 全胶囊 | 2979 | 2980 | 2,078,816 |
+
+- **22 套 v2 只加 15 个 draw call（+0.5%）、+76.8 万图元**；胶囊反而更贵（+84 个 dc，每颗胶囊一套独立材质）。
+  GPU 差 0 就这么来的：人群不在提交侧的关键路径上。
+- 2895 个 dc 里最大的单块（按 `Campus` 下一层分桶，前 12 名）：
+
+| 桶 | 网格 | surface |
+|---|---|---|
+| `TeachingScaleRoot/Vis_TeachFacade` | 574 | 574 |
+| `Dorm2F_Interior/宿舍楼_F2_RoomL0` | 54 | 54 |
+| `Dorm2F_Interior/宿舍楼_F2_WaterRoom` | 30 | 30 |
+| `TeachingScaleRoot/FacadeDetailsTeach` | 21 | 21 |
+| `SceneContent/Car_0..6`（7 辆，每辆 15） | 105 | 105 |
+| `Dorm2F_Interior/Dorm2F_Stair` | 13 | 13 |
+
+- 结论：**教学楼立面一块就 574 个 dc（占全帧 20%）**，是「一窗一节点」建出来的必然结果；
+  车 7 辆 ×15 也是同构复制。要压成本，先合立面、再把车改 MultiMesh，这两条各能吃掉几百个 dc。
+- 反过来说，**给低端机减人群、拉近 LOD 都是零收益**（人群 0.5%），这也解释了 M7CC 里
+  3.4 倍像素和 0.5% 人群都动不了 13ms。
+
+## 120Hz：不做，两个否定理由都硬
+
+1. **没有 API**：GodotSharp 的 `DisplayServer` 只有 `ScreenGetRefreshRate`（只读），
+   没有任何申请刷新率的入口；`WindowSetVsyncMode(Disabled)` 在 Android 直接回退成 Enabled。
+   要申请只能走原生插件（`Window.setFrameRate` / `Surface.setFrameRate`），
+   而插件要求开 gradle 构建（`android_source.zip` 在模板目录里，本机 JDK 21 + gradle 8.14 齐备，能干）。
+2. **GPU 预算不够**：120Hz 要 ≤8.3ms，现在是 12.9ms，且瓶颈是 2895 个 dc 的提交侧。
+   就算申请到 120Hz，帧也只会变成「每 16.6ms 出一帧但节拍抖」，不是真 120。
+   → **先合并 draw call 到把 GPU 压进 8.3ms，再谈申请高刷**；在那之前做插件是白工。
+
 ## 证据与复跑
 
 - 探针代码：`src/P22GateShot.cs`（`RunDeviceCrowdProbe` / `MeasureDeviceSegment` / 缩放扫段）、`export_presets.cfg`（`preset.2`）
-- 日志：`reports/m7cb-soak.log`、`reports/m7cc-probe.log`；四门禁 `reports/m7cb-{build,test,audit,selftest}.log`
+- 日志：`reports/m7cb-soak.log`、`reports/m7cc-probe.log`、`reports/m7cd-probe.log`；四门禁 `reports/m7cb-{build,test,audit,selftest}.log`
 - 复跑前必须先 `$env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"`，否则编辑器编不出程序集
   （只报 `System.Runtime 9.0` 加载失败、导出的 APK 里一个 .dll 都没有，装上去开机 SIGSEGV）。
 - 复跑：`godot --headless --path . --export-release "Android Probe" builds/android/DormitoryNotes-probe.apk`

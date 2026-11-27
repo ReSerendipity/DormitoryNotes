@@ -1,0 +1,20 @@
+11-27 23:57:20.828 18697 22972 I godot   : P22_DEVICE_PROBE soc= os=36.V.2a20db9-4ff7c3-520e61 refresh=60hz vsync=Enabled viewport=2375x1080 adapter=Adreno (TM) 830
+11-27 23:57:40.994 18697 22972 I godot   : P22_DEVICE_CROWDPERF v2_gpu=12.70,12.73,13.07 cap_gpu=12.49,12.47,13.43 v2_wall=16.66,16.63,16.83 cap_wall=16.64,16.64,16.63 delta_gpu=+0.22,+0.26,-0.36 delta_wall=+0.02,-0.01,+0.21
+11-27 23:57:42.189 18697 22972 I godot   : P22_DEVICE_DRAWCALL stage=scene dc=2895.0 obj=2896.0 prim=1739624.0
+11-27 23:57:43.386 18697 22972 I godot   : P22_DEVICE_DRAWCALL stage=v2 dc=2910.0 obj=2911.0 prim=2507661.0
+11-27 23:57:44.599 18697 22972 I godot   : P22_DEVICE_DRAWCALL stage=cap dc=2979.0 obj=2980.0 prim=2078816.0
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=TeachingScaleRoot/Vis_TeachFacade meshes=574 surfaces=574
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=Dorm2F_Interior/宿舍楼_F2_RoomL0 meshes=54 surfaces=54
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=Dorm2F_Interior/宿舍楼_F2_WaterRoom meshes=30 surfaces=30
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=TeachingScaleRoot/FacadeDetailsTeach meshes=21 surfaces=21
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_0 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_1 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_2 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_3 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_4 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_5 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=SceneContent/Car_6 meshes=15 surfaces=15
+11-27 23:57:44.682 18697 22972 I godot   : P22_DEVICE_DCTOP name=Dorm2F_Interior/Dorm2F_Stair meshes=13 surfaces=13
+11-27 23:57:48.792 18697 22972 I godot   : P22_DEVICE_SCALE scale=1.10 viewport=2159x982 mpix=2.12 gpu=12.90 wall=16.82
+11-27 23:57:52.984 18697 22972 I godot   : P22_DEVICE_SCALE scale=0.75 viewport=3167x1440 mpix=4.56 gpu=13.05 wall=16.82
+11-27 23:57:57.173 18697 22972 I godot   : P22_DEVICE_SCALE scale=0.60 viewport=3958x1800 mpix=7.12 gpu=12.93 wall=16.64
