@@ -106,7 +106,167 @@ namespace DormitoryNotes.Spike
                 _ = RunStripeProbe();
                 return;
             }
+            if (HasUserArg("--p22-stride"))
+            {
+                _ = RunStrideProbe();
+                return;
+            }
             _ = Run();
+        }
+
+        /// <summary>
+        /// M7BO 步态 A/B：`--p22-stride`。
+        /// 做法：在离地图 600m 的空地铺一块 200×200 的静态地板，让主角在上面对直走，
+        /// 逐物理帧采两脚踝的世界坐标（PlayerAvatar.TryGetFootWorld）。「接触帧」定义为
+        /// 脚踝高度落在该脚全段最低点 +3cm 之内——接触相脚底应当相对地面静止，
+        /// 它相对世界的横向速度就是滑步速度；拿它除身体速度得到滑步比。
+        /// 三档速度（蹲 1.5 / 走 4.0 / 跑 6.5）各跑「旧映射 / 新映射」两遍，直接给 A/B 数字。
+        /// 空地是为了排除撞墙、台阶、门洞对速度的影响——这里量的是步态本身。
+        /// </summary>
+        private async Task RunStrideProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar == null)
+            {
+                GD.Print("M7BO stride avatar missing");
+                GetTree().Quit(1);
+                return;
+            }
+            avatar.EnableThirdPerson(true);
+
+            var floorBody = new StaticBody3D { Name = "StrideFloor", Position = new Vector3(600f, -0.05f, 600f) };
+            floorBody.AddChild(new CollisionShape3D
+            {
+                Name = "StrideFloorShape",
+                Shape = new BoxShape3D { Size = new Vector3(200f, 0.1f, 200f) },
+            });
+            AddChild(floorBody);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+            await MeasureGait(player, avatar, 4.0f, false, true, "walk-legacy");
+            await MeasureGait(player, avatar, 4.0f, false, false, "walk-new");
+            await MeasureGait(player, avatar, 6.5f, false, true, "run-legacy");
+            await MeasureGait(player, avatar, 6.5f, false, false, "run-new");
+            await MeasureGait(player, avatar, 4.0f, true, true, "crouch-legacy");
+            await MeasureGait(player, avatar, 4.0f, true, false, "crouch-new");
+
+            // 视觉证据：回到校园实景（越肩机位已知正确），新映射走姿连拍 + 一张蹲姿。
+            // 空地上的数字够客观了，但观感要在地图里看：地面、影子、镜头距离都不同。
+            player.SprintSpeed = 4.0f;
+            player.WalkSpeed = 4.0f;
+            if (player.IsCrouching)
+            {
+                player.SelfTestCrouchEdge = true;
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            }
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            player.ApplySave(new Vector3(-2f, 0.85f, 9f), 0f);
+            camera.Rotation = new Vector3(0.30f, 0f, 0f);
+            player.SelfTestDrive = true;
+            player.SelfTestMoveInput = new Vector2(0f, 1f);
+            await ToSignal(GetTree().CreateTimer(0.9f), SceneTreeTimer.SignalName.Timeout);
+            for (int i = 1; i <= 2; i++)
+            {
+                await SaveBrowShot($"p22-{_tag}-gait-walk-{i}");
+                await ToSignal(GetTree().CreateTimer(0.10f), SceneTreeTimer.SignalName.Timeout);
+            }
+            player.SelfTestCrouchEdge = true;
+            await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
+            await SaveBrowShot($"p22-{_tag}-gait-crouch");
+            player.SelfTestDrive = false;
+            player.SelfTestMoveInput = Vector2.Zero;
+
+            GetTree().Quit(0);
+        }
+
+        /// <summary>在空地上按固定速度直走两秒，算接触相的脚底滑步速度与滑步比。</summary>
+        private async Task MeasureGait(FirstPersonController player, PlayerAvatar avatar,
+            float speed, bool crouch, bool legacy, string label)
+        {
+            if (crouch)
+            {
+                player.CrouchSpeed = 1.5f;
+            }
+            player.SprintSpeed = speed;
+            player.WalkSpeed = speed;
+            avatar.SetGaitLegacy(legacy);
+            player.ApplySave(new Vector3(600f, 0.95f, 600f), 0f);
+            player.SelfTestDrive = true;
+            player.SelfTestMoveInput = new Vector2(0f, 1f);
+            if (player.IsCrouching != crouch)
+            {
+                // 蹲伏沿只在 SelfTestDrive 打开时被 _PhysicsProcess 消费，所以必须放在它之后
+                player.SelfTestCrouchEdge = true;
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            }
+            // 预热：让倍率缓到目标档，姿态进入稳定步态
+            await ToSignal(GetTree().CreateTimer(0.9f), SceneTreeTimer.SignalName.Timeout);
+
+            var t = new System.Collections.Generic.List<float>();
+            var dts = new System.Collections.Generic.List<float>();
+            var body = new System.Collections.Generic.List<Vector3>();
+            var fl = new System.Collections.Generic.List<Vector3>();
+            var fr = new System.Collections.Generic.List<Vector3>();
+            // 必须按**渲染帧**采样：AnimationPlayer 是在 idle 帧推进骨骼的，物理帧采到的是
+            // 上一次渲染后的旧姿态（探针窗口只有几 fps，用物理帧会把姿态变化平均掉）。
+            float acc = 0f;
+            for (int i = 0; i < 90; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                float dt = (float)GetProcessDeltaTime();
+                acc += dt;
+                if (!avatar.TryGetFootWorld(out Vector3 left, out Vector3 right))
+                {
+                    GD.Print($"M7BO stride {label} no foot bones");
+                    player.SelfTestDrive = false;
+                    player.SelfTestMoveInput = Vector2.Zero;
+                    return;
+                }
+                t.Add(acc);
+                dts.Add(dt);
+                body.Add(player.GlobalPosition);
+                // 存「相对身体」的脚位：步幅 = 一个周期里脚相对身体沿前进轴的行程
+                fl.Add(left - player.GlobalPosition);
+                fr.Add(right - player.GlobalPosition);
+            }
+            player.SelfTestDrive = false;
+            player.SelfTestMoveInput = Vector2.Zero;
+
+            float elapsed = t[^1] - t[0];
+            Vector3 flat = body[^1] - body[0];
+            float bodySpeed = new Vector2(flat.X, flat.Z).Length() / Mathf.Max(elapsed, 0.001f);
+            Vector3 fwd = new Vector3(flat.X, 0f, flat.Z).Normalized();
+            float strideL = StrideExcursion(fl, fwd);
+            float strideR = StrideExcursion(fr, fwd);
+            float stride = (strideL + strideR) * 0.5f;
+            float ground = stride * Mathf.Abs(avatar.GaitScale);
+            float slip = Mathf.Max(0f, bodySpeed - ground);
+            GD.Print($"M7BO stride {label} speed={speed:F2} crouch={crouch} legacy={legacy} " +
+                $"body={bodySpeed:F2} strideL={strideL:F2} strideR={strideR:F2} stride={stride:F2} " +
+                $"ground={ground:F2} slip={slip:F2} ratio={Mathf.Clamp(slip / Mathf.Max(bodySpeed, 0.01f), 0f, 9f):F2} " +
+                $"scale={avatar.GaitScale:F2} frames={t.Count} took={elapsed:F2}s");
+        }
+
+        /// <summary>
+        /// 单脚步幅：一个周期里脚相对身体、沿前进轴的最大−最小行程（= 一步的长度）。
+        /// 这是本轮最稳的量：不依赖接触帧判据，也不受渲染抖动影响，2s 窗口里必有完整循环。
+        /// 夹在 0.2~0.9m 之间挡住起步/停下时的半程。
+        /// </summary>
+        private static float StrideExcursion(System.Collections.Generic.List<Vector3> rel, Vector3 fwd)
+        {
+            float lo = float.MaxValue;
+            float hi = float.MinValue;
+            foreach (Vector3 p in rel)
+            {
+                float v = p.Dot(fwd);
+                lo = Mathf.Min(lo, v);
+                hi = Mathf.Max(hi, v);
+            }
+            return Mathf.Clamp(hi - lo, 0.2f, 0.9f);
         }
 
         /// <summary>

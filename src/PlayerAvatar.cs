@@ -43,6 +43,8 @@ namespace DormitoryNotes.Spike
         {
             _owner = owner;
             _camera = owner.GetNode<Camera3D>("Camera3D");
+            // A/B 用：`--p22-stride-legacy` 保留旧 SpeedScale 映射，量「改前」的滑步
+            _gaitLegacy = OS.GetCmdlineUserArgs().Contains("--p22-stride-legacy");
 
             // 胶囊中心在 y=0.85，脚底在 -0.85：本节点原点放在脚底
             Position = new Vector3(0f, -0.85f, 0f);
@@ -120,7 +122,27 @@ namespace DormitoryNotes.Spike
         private bool _procedural;
         private bool _aiModel;
         private AnimationPlayer? _aiAnim;
+        private Skeleton3D? _skel;
+        private int _hipsBone = -1;
+        private int _footBoneL = -1;
+        private int _footBoneR = -1;
+        private float _gaitScale;
+        private bool _gaitIdle = true;
+        private bool _gaitLegacy;
         private readonly Dictionary<string, BaseMaterial3D> _aiMats = new();
+
+        // —— M7BO 步态：实测数据见 tools/probe_stride.gd ——
+        // v2 资产只有一条 2.0s 步行循环，脚踝相对髋部的前后行程 0.712m(L)/0.754m(R)，
+        // 取 0.73m 当步幅 → clip 自带地速 2×0.73/2.0 = 0.73 m/s。
+        // 原来的 SpeedScale = 0.85 + speed×0.12 与位移无关（4.0m/s 时只播 1.33×），
+        // 脚底相当于以 3m/s 往后滑；现在按「真实地速 ÷ clip 地速」反解，并给 3.2 的上限，
+        // 4.0m/s 走 ≈ 3.2 步/秒，和慢跑步频同档。
+        private const float WalkClipSeconds = 2.0f;
+        private const float WalkClipStepMeters = 0.73f;
+        private const float WalkClipGroundSpeed = 2f * WalkClipStepMeters / WalkClipSeconds;
+        private const float GaitMinScale = 0.9f;
+        private const float GaitMaxScale = 3.2f;
+        private const float GaitAccel = 7f;
 
         /// <summary>
         /// M7AS / M7AV：团结 Cowork 生成并绑骨的写实主角。
@@ -263,6 +285,12 @@ namespace DormitoryNotes.Spike
             if (_aiAnim != null && _aiAnim.GetAnimationList().Length > 0)
             {
                 StripRootMotion(_aiAnim);
+                // M7BO：导入的 clip 是 loop=none，走路时每 2s 播完会「停一帧再从头开始」，
+                // 表现为每两秒一次抽帧。这里显式设成线性循环。
+                foreach (string name in _aiAnim.GetAnimationList())
+                {
+                    _aiAnim.GetAnimation(name).LoopMode = Animation.LoopModeEnum.Linear;
+                }
                 _aiAnim.Play(_aiAnim.GetAnimationList()[0]);
                 _aiAnim.Seek(0.0f, true);
                 _aiAnim.Pause();
@@ -270,6 +298,15 @@ namespace DormitoryNotes.Spike
             else
             {
                 _aiAnim = null;
+            }
+
+            _skel = model.FindChildren("*", "Skeleton3D", true, false)
+                .OfType<Skeleton3D>().FirstOrDefault();
+            if (_skel != null)
+            {
+                _hipsBone = _skel.FindBone("Hips");
+                _footBoneL = _skel.FindBone("LeftFoot");
+                _footBoneR = _skel.FindBone("RightFoot");
             }
 
             _aiModel = true;
@@ -519,11 +556,11 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// M7AU：Tripo 的「原地步行」动作在 Hips 上还烘了一条 root 位移轨
-        /// （Armature/Skeleton3D:Hips POSITION，56 keys，2s 累计前进 2.32m）。
-        /// 循环播放会表现为每两秒"滑步 + 回弹"，取证帧（0.6s）则被推到 0.44m 外，
-        /// 视觉缩到 0.8× 并伴随迈步抬脚。这里直接删掉该轨，骨骼回 rest 位，
-        /// 得到真·原地循环；41 条旋转轨（步行动作本体）全部保留。
+        /// M7AU：Tripo 的「原地步行」动作在 Hips 上带了一条位移轨，循环播放会"滑步 + 回弹"。
+        /// M7BO 修正：不能整条删——v2 资产的这条轨只剩 6.8cm 竖直起伏 + 4cm 横向摆
+        /// （老 avatar_ai 那版才是 2s 累计 2.32m 的真 root motion），整条删掉等于把走路的重心起伏
+        /// 一起抹平，走姿才读成"平移滑行"。现在改为**去趋势**：按时间线性扣掉首尾差，
+        /// 循环点对齐不跳，竖直起伏与横向摆全部保留。
         /// </summary>
         private static void StripRootMotion(AnimationPlayer player)
         {
@@ -532,20 +569,34 @@ namespace DormitoryNotes.Spike
             {
                 return;
             }
-            int removed = 0;
+            int fixedTracks = 0;
             for (int i = anim.GetTrackCount() - 1; i >= 0; i--)
             {
-                // 只删 Hips 的位移轨；该资产没有 Hips 缩放轨，旋转轨不能动
-                if (anim.TrackGetType(i) == Animation.TrackType.Position3D &&
-                    anim.TrackGetPath(i).ToString().EndsWith(":Hips"))
+                // 只处理 Hips 的位移轨；该资产没有 Hips 缩放轨，旋转轨不能动
+                if (anim.TrackGetType(i) != Animation.TrackType.Position3D ||
+                    !anim.TrackGetPath(i).ToString().EndsWith(":Hips"))
                 {
-                    anim.RemoveTrack(i);
-                    removed++;
+                    continue;
                 }
+                int keys = anim.TrackGetKeyCount(i);
+                if (keys < 2)
+                {
+                    continue;
+                }
+                Vector3 first = anim.TrackGetKeyValue(i, 0).AsVector3();
+                Vector3 drift = anim.TrackGetKeyValue(i, keys - 1).AsVector3() - first;
+                float length = Mathf.Max((float)anim.Length, 0.001f);
+                for (int k = 0; k < keys; k++)
+                {
+                    float t = (float)anim.TrackGetKeyTime(i, k);
+                    Vector3 v = anim.TrackGetKeyValue(i, k).AsVector3() - drift * (t / length);
+                    anim.TrackSetKeyValue(i, k, v);
+                }
+                fixedTracks++;
             }
-            if (removed > 0)
+            if (fixedTracks > 0)
             {
-                GD.Print($"M7AU: AI 主角动画剥离 {removed} 条 Hips 位移轨（root motion），改回原地循环");
+                GD.Print($"M7BO: Hips 位移轨 {fixedTracks} 条改为去趋势（保 6.8cm 起伏，循环点对齐）");
             }
         }
 
@@ -911,23 +962,76 @@ namespace DormitoryNotes.Spike
             _aiAnim.Pause();
         }
 
-        /// <summary>AI 主角只有一条 2s 步行循环：静止冻在第 0 帧，移动按速度调速。</summary>
-        private void UpdateAiWalk(float speed)
+        /// <summary>
+        /// AI 主角只有一条 2.0s 步行循环。M7BO 起不再用「速度→拍脑袋倍率」的经验映射，
+        /// 而是按实测步幅把播放倍率反解成「真实地速 ÷ clip 地速」：
+        /// 蹲行 1.5m/s ≈ 2.05×（几乎不滑），走 4.0m/s 顶到 3.2× 上限。
+        /// 倒退时给负倍率反向播；停步时缓到 0 再定格循环首帧，避免停在半跨步。
+        /// </summary>
+        private void UpdateAiWalk(Vector3 velocity, float delta)
         {
             if (_aiAnim == null)
             {
                 return;
             }
-            if (speed < 0.05f)
+            float speed = new Vector2(velocity.X, velocity.Z).Length();
+            float target;
+            if (_gaitLegacy)
             {
-                _aiAnim.SpeedScale = 0f;
+                // A/B 对照组：M7BL 及以前的映射，供 --p22-stride 量化「改前」
+                target = speed < 0.05f ? 0f : Mathf.Clamp(0.85f + speed * 0.12f, 0.85f, 1.6f);
+            }
+            else if (speed < 0.05f)
+            {
+                target = 0f;
+            }
+            else
+            {
+                target = Mathf.Clamp(speed / WalkClipGroundSpeed, GaitMinScale, GaitMaxScale);
+                if (velocity.Dot(-_owner.GlobalTransform.Basis.Z) < -0.05f)
+                {
+                    target = -target;
+                }
+            }
+
+            _gaitScale = Mathf.MoveToward(_gaitScale, target, GaitAccel * delta);
+            if (Mathf.Abs(_gaitScale) < 0.02f)
+            {
+                _gaitScale = 0f;
+                if (!_gaitIdle)
+                {
+                    _gaitIdle = true;
+                    _aiAnim.Stop();
+                    SeekAiWalk(0f);
+                }
                 return;
             }
-            _aiAnim.SpeedScale = Mathf.Clamp(0.85f + speed * 0.12f, 0.85f, 1.6f);
+            _gaitIdle = false;
+            _aiAnim.SpeedScale = _gaitScale;
             if (!_aiAnim.IsPlaying())
             {
                 _aiAnim.Play();
             }
+        }
+
+        /// <summary>A/B 取证用：切回旧的速度→倍率映射（`--p22-stride-legacy` 同款）。</summary>
+        public void SetGaitLegacy(bool legacy) => _gaitLegacy = legacy;
+
+        /// <summary>当前播放倍率（取证打印用，负数表示倒退）。</summary>
+        public float GaitScale => _gaitScale;
+
+        /// <summary>M7BO 取证：两只脚踝骨的世界坐标（脚底贴地判据用）。</summary>
+        public bool TryGetFootWorld(out Vector3 left, out Vector3 right)
+        {
+            left = right = Vector3.Zero;
+            if (_skel == null || _footBoneL < 0 || _footBoneR < 0)
+            {
+                return false;
+            }
+            Transform3D xform = _skel.GlobalTransform;
+            left = xform * _skel.GetBoneGlobalPose(_footBoneL).Origin;
+            right = xform * _skel.GetBoneGlobalPose(_footBoneR).Origin;
+            return true;
         }
 
         public void EnableThirdPerson(bool on)
@@ -1092,7 +1196,7 @@ namespace DormitoryNotes.Spike
             }
             if (_aiModel)
             {
-                UpdateAiWalk(speed);
+                UpdateAiWalk(_owner.Velocity, (float)delta);
                 return;
             }
             _time += (float)delta * (4.6f + speed * 0.9f);
