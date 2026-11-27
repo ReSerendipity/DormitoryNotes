@@ -841,20 +841,20 @@ M7AK 的九图里，主角仍是瘦高剪影：肩、背包、发帽的横向占
 - 远程 CU 鼠标点击在面板改前失败；`MouseFilter=Stop` 后尚未用真实 OS 鼠标复测，当前只证明 Viewport 输入链路正常。
 - 主菜单/暂停/设置页仍是旧版灰色按钮，与新版结束页风格不统一；本轮范围只到结束页。
 
-## M7AW → M7AX / M7AY（2026-11-25 ~ 11-26）：主角换成团结 Cowork 绑定资产 + 教学楼砖基座
+## M7AW → M7AX / M7AY（2026-11-25 ~ 11-26）：主角换成 AI 资产工具 绑定资产 + 教学楼砖基座
 
-前几轮（M7AU–M7AW）只记在 `docs/tuanjie-cowork-ai-asset-guide.md` 与当轮 handover 里，这里补齐主线结论。
+前几轮（M7AU–M7AW）只记在 `历史 AI 资产记录` 与当轮 handover 里，这里补齐主线结论。
 
 ### 为什么换资产
 
 M7AM 的人物 4.25 是「低模 + 顶点色」能到的上限：发壳像头盔、没有衣褶，是模型结构的限制，
-不是继续调材质能解决的。11-25 起改用团结 Cowork 的 Tripo 重贴图 + Rodin 绑骨产物
+不是继续调材质能解决的。11-25 起改用 AI 资产工具 的 Tripo 重贴图 + Rodin 绑骨产物
 （19,846 tris / 52 骨 / basecolor+normal+roughness 三张 2048²），按 §7 第 4 条把 UV/贴图迁到绑骨骨架。
 M7AW 的九图却显示「白蓬外套 + 棕裤、没有背包」，与参考（浅灰外套身 / 藏青袖 / 深色硬壳双肩包）差得远。
 
 ### 主角（M7AX）：顶点色相乘 + 程序化硬壳包
 
-- 新资产 `assets/art/tuanjie_avatar_v2_uni.glb`（4,118,468 B），`TryLoadAiModel()` 第一优先，
+- 新资产 `assets/art/ai_avatar_v2_uni.glb`（4,118,468 B），`TryLoadAiModel()` 第一优先，
   顺序 `uni → texwalk → avatar_ai`，日志 `M7AX`。
 - 生成脚本 `tools/blender/paint_uniform_v2.py`：沿用已验证的 walk.fbx + textured.fbx 逐多边形拷 UV
   （`uv_index_copied=19846 / mismatch=0`），再按骨骼蒙皮权重分 jacket / sleeve / leg / keep 四类上色，
@@ -941,11 +941,11 @@ M7AW 的九图却显示「白蓬外套 + 棕裤、没有背包」，与参考（
 ### 问题
 
 `P22GateShot.SpawnCrowdBacks()` 一直用旧的 `avatar_mvp.glb`（M5 时期的低模，材质名 `MvpJacket / MvpNavy / MvpHair`）。
-主角换成团结 v2 之后，同一张图里出现「前景真模型 + 背景卡通模型」两套画风，九图的 1/3/7/8 号机位最明显。
+主角换成 AI v2 之后，同一张图里出现「前景真模型 + 背景卡通模型」两套画风，九图的 1/3/7/8 号机位最明显。
 
 ### 做法
 
-- 人群改为优先加载 `assets/art/tuanjie_avatar_v2_uni.glb`（`ResourceLoader.Exists` 判断，缺失才回退 `avatar_mvp`）。
+- 人群改为优先加载 `assets/art/ai_avatar_v2_uni.glb`（`ResourceLoader.Exists` 判断，缺失才回退 `avatar_mvp`）。
 - 每人一份材质覆写：`vertex_color_use_as_albedo = true`、`roughness 0.86`（`pack_shell` 0.80）、
   乘色变体 5 档（白 / 冷 / 暖 / 中性 / 偏暗），缩放 ×1.07 与主角同口径。
 - **踩坑**：`pack_shell` 的深色写在 `albedo_color` 里（它没有贴图），第一版直接 `copy.AlbedoColor = tint`
@@ -1161,7 +1161,7 @@ M7AW 的九图却显示「白蓬外套 + 棕裤、没有背包」，与参考（
 - build 0 错 / 36 既有警告；单测 **573/573 (net9.0)**；audit `checks=210 na=1 failures=0 groups=48/48 unimplemented=0`
   + `SPIKE_BUILT nodes=1875`；全链 `SPIKE_PASS built=1875 waypoints=5 walked=101.9m on_floor=True`、
   `DORM2F_WALK 4/4`、`P1A_PASS checks=1080`。日志 `reports/m7be-audit.log`、`reports/m7be-selftest.log`。
-- 重新导入：删 `.godot/imported/tuanjie_avatar_v2_uni*` → `--headless --import` 等 50s；
+- 重新导入：删 `.godot/imported/ai_avatar_v2_uni*` → `--headless --import` 等 50s；
   旁挂三张 `.ctex` 与 `.import` 随 GLB 一起入库。
 - 拼版重出：`reports/CharacterThreeView-2026-11-26.png`（1064×1396，2×2）已用新版四机位覆盖。
 - 实机抽两机位：`p22-m7be-over-shoulder.png`、`p22-m7be-teach-facade.png`。
@@ -1235,7 +1235,7 @@ M7BF 之后特写仍被判「贴纸脸」。本人要求「重新做资产或者
 
 ### 生成
 
-- 真入口是桌面端团结 Cowork（网页端 `codely.tuanjie.cn` 未登录只有营销页）；引擎 **Tripo H3.1
+- 真入口是桌面端 AI 资产工具（网页端 `AI 资产工具控制台` 未登录只有营销页）；引擎 **Tripo H3.1
   （高模·丰富细节；带参考图 200 积分）**。参考图 `builds/head/ref_front.png`
   （image_gen seedream_5.5，1024×1280，写实少女短发）。
 - 产出 1,477,996 三角面头颈肩半身像（内嵌 2048² basecolor/normal/roughness/metallic），
@@ -1243,7 +1243,7 @@ M7BF 之后特写仍被判「贴纸脸」。本人要求「重新做资产或者
 
 ### 合并（`builds/head/merge_v26.py` 定稿）
 
-- 旧身体取 `git show HEAD:assets/art/tuanjie_avatar_v2_uni.glb`（v19 覆盖前的 3,935,144 B），
+- 旧身体取 `git show HEAD:assets/art/ai_avatar_v2_uni.glb`（v19 覆盖前的 3,935,144 B），
   只删 Head/Neck 权重 >0.5 且 z>1.190 的旧头皮肤面。
 - 新头 SCALE 0.2666 / 下巴 z=1.362 / Y 偏移 +0.012；删 bust（z<1.318 且距颈轴 >0.072）、
   删藏青（z<1.36 且 b>r\*1.15 且 b>0.12）、删底盖（max z<1.3020）。
@@ -1283,11 +1283,11 @@ M7BF 之后特写仍被判「贴纸脸」。本人要求「重新做资产或者
 
 ### 结果与门禁
 
-- 资产 `assets/art/tuanjie_avatar_v2_uni.glb` **7,205,396 B**；3 个材质槽
+- 资产 `assets/art/ai_avatar_v2_uni.glb` **7,205,396 B**；3 个材质槽
   （`tripo_tex_material` 18,850 tris / `pack_shell` 480 / `head_skin` 42,471），GLB 内 44,293 顶点、
   53 关节、1 条动画 159 通道、6 张图（body 三张 + head 三张）。
 - `hair_shell` / `face_line` / `face_skin` 三个槽面数为 0（随旧头上部一起消失）：
-  M7BF 的 19 片发梢与 4 条几何眉眼不再存在，报告 `reports/tuanjie_avatar_v2_uni_report.json` 已重写。
+  M7BF 的 19 片发梢与 4 条几何眉眼不再存在，报告 `资产报告（已移除）` 已重写。
 - 材质覆写：`head_skin` 单独一槽（roughness 0.78 / metallic_specular 0.16），
   `src/PlayerAvatar.cs` 与 `tools/inspect_uni.gd` 同口径；`pack_shell` 沿用 M7BE 那组。
 - 门禁：build 0 错 / 36 警告、单测 **573/573**、audit `checks=210 na=1 failures=0 groups=48/48`
@@ -1617,7 +1617,7 @@ M7BK 结论节新记的第 11 条：25 块亮窗仍在 1080 同一分钟一起�
 ### 由来
 
 结论节欠账第 2 条：M7AE 的裤侧白条是 Blender 里在旧 MVP 身体上单独铺的 `MvpStripe` 材质岛，
-M7BG 换成 Tripo 写实头 + 团结 v2 身体后整套材质重来，白条丢失。这是本轮最后一条具体视觉欠账。
+M7BG 换成 Tripo 写实头 + AI v2 身体后整套材质重来，白条丢失。这是本轮最后一条具体视觉欠账。
 
 ### 先测，再决定路线
 
@@ -1758,7 +1758,7 @@ M7BH–M7BM 的夜景窗光与白条从没上过手机；移动端性能也一�
 
 ### 量出来的数（`tools/probe_stride.gd`，Godot 内逐帧驱动 AnimationPlayer 采样）
 
-- `tuanjie_avatar_v2_uni.glb`（运行时实际用的那个）：52 骨、1 条动画、长度 **2.000s**、`loop=0`、40 轨。
+- `ai_avatar_v2_uni.glb`（运行时实际用的那个）：52 骨、1 条动画、长度 **2.000s**、`loop=0`、40 轨。
 - 脚踝相对髋部的前后行程 **0.712m(L) / 0.754m(R)**（骨架里前进轴是 Y，竖直是 −Z），取 **0.73m/步**。
 - clip 自带地速 = 2×0.73/2.0 = **0.73 m/s**。
 - Hips 位移轨范围 x/y/z = 0.040 / 0.041 / **0.068**，首帧 (0,0,−0.898)、末帧 (0.005,−0.0004,−0.873)

@@ -6,7 +6,7 @@ namespace DormitoryNotes.Core.Data
     /// 社交短事件清单（D3 / F-0013-D3）。与 <see cref="ErrandCatalog"/> 同一套做法：
     /// 运行时按内容取样（ADR-0003 数据驱动）。
     /// Godot 迁移注记（P2 第 1 批）：ScriptableObject→纯 C# 类（P1a 数据先例）。
-    /// 源仓"单独成文件"的动机同 ErrandCatalog（团结引擎 SO 文件名约束），Godot 侧
+    /// 源仓"单独成文件"的动机同 ErrandCatalog（源 Unity 工程的 SO 文件名约束），Godot 侧
     /// 不存在该病；体检逻辑沿用 P1a 已直迁的 SocialEventRules.DescribeCatalogProblems
     /// 单一真源，本类只做目录容器。资产实例由 ContentAssets 幂等物化（全量重写表）。
     /// </summary>

@@ -5,7 +5,7 @@ Vulkan 1.3.286 - Forward+ - Using Device #0: Intel - Intel(R) Arc(TM) Graphics
 DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
 M7BM stripe surf=3 verts=112 tris=108 rings R/L=28/28 min=(-0.160,0.150,-0.033) max=(0.162,0.690,0.003)
 M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
-M7AX: 主角使用团结 v2 校服配色 + 双肩包资产
+M7AX: 主角使用 AI v2 校服配色 + 双肩包资产
 SPIKE_BUILT nodes=1873
 M7BP crouch stand blend=0.00 offset=-0.046 ankleL=0.108 ankleR=0.108 kneeL=158.3 kneeR=151.2 head=1.374 crouch=False lowestLocal=0.108 restAnkle=0.108 playing=True idleHold=False gait=0.00
 P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bp-crouch-stand.png

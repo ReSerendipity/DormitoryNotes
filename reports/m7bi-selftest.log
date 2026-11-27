@@ -3,7 +3,7 @@ Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
 [P9] sky=shader background=Sky tonemap=Agx
 DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
 M7AU: AI 主角动画剥离 1 条 Hips 位移轨（root motion），改回原地循环
-M7AX: 主角使用团结 v2 校服配色 + 双肩包资产
+M7AX: 主角使用 AI v2 校服配色 + 双肩包资产
 [Punishment] 自由时段锁 +2（不及格补课），现存 2
 [Duty] 周六检查：不合格，清洁度 40
 [Academic] 周测结算：50 分（及格），班级第 29 名，学业分 50.2
