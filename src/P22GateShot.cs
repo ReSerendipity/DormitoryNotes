@@ -126,6 +126,11 @@ namespace DormitoryNotes.Spike
                 _ = RunFacadeProbe();
                 return;
             }
+            if (HasUserArg("--p22-link"))
+            {
+                _ = RunLinkProbe();
+                return;
+            }
             _ = Run();
         }
 
@@ -255,6 +260,20 @@ namespace DormitoryNotes.Spike
             int minute = ParseIntArg("--p22-minute=", 720);
             await Shoot(clock, player, camera, minute, new Vector3(-14f, 1.7f, -26f), 0f, 0.06f,
                 $"p22-{_tag}-facade");
+            GetTree().Quit(0);
+        }
+
+        /// <summary>
+        /// M7BV 右翼连桥取证：`--p22-link`。
+        /// 正面机位（--p22-facade）离缺口 30m，2.25m 的世界缝只有十几个像素，看不出连廊；
+        /// 这里从主路西侧 3/4 角拍，能同时看到连廊正面、底面与右翼西墙，才判得出「是不是连上了」。
+        /// </summary>
+        private async Task RunLinkProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            int minute = ParseIntArg("--p22-minute=", 990);
+            await Shoot(clock, player, camera, minute, new Vector3(-9f, 1.7f, -44f), -22f, 0.24f,
+                $"p22-{_tag}-link");
             GetTree().Quit(0);
         }
 
