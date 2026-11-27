@@ -471,6 +471,48 @@ namespace DormitoryNotes.Spike
                 $"delta_gpu={a1.Gpu - b1.Gpu:+0.00;-0.00},{a2.Gpu - b2.Gpu:+0.00;-0.00},{a3.Gpu - b3.Gpu:+0.00;-0.00} " +
                 $"delta_wall={a1.Wall - b1.Wall:+0.00;-0.00},{a2.Wall - b2.Wall:+0.00;-0.00},{a3.Wall - b3.Wall:+0.00;-0.00}");
 
+            // M7CD：draw call 归因。GPU 毫秒对像素不敏感（M7CC 已证），这一帧的成本在提交侧，
+            // 所以直接数三档的 draw call / 物件数 / 图元数：场景底 / 全 v2 / 全胶囊。
+            foreach (int mode in new[] { 0, 1, 2 })
+            {
+                SetCrowdMode(mode);
+                await ToSignal(GetTree().CreateTimer(0.4f), SceneTreeTimer.SignalName.Timeout);
+                (float dc, float obj, float prim) = await MeasureFrameCounters(40);
+                GD.Print($"P22_DEVICE_DRAWCALL stage={(mode == 0 ? "scene" : mode == 1 ? "v2" : "cap")} " +
+                    $"dc={dc:F1} obj={obj:F1} prim={prim:F1}");
+            }
+            SetCrowdMode(1);
+
+            // M7CD：把 dc 归到大件上——按「根节点下第一层子节点」分桶，数可见 MeshInstance3D 与 surface 数。
+            if (OS.HasFeature("p22probe"))
+            {
+                var buckets = new System.Collections.Generic.Dictionary<string, (int Meshes, int Surfaces)>();
+                Node root = GetTree().Root;
+                foreach (Node n in root.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    if (n is not MeshInstance3D mi || !mi.IsVisibleInTree() || mi.Mesh == null)
+                    {
+                        continue;
+                    }
+                    // 相机/灯光挂在 scene root 下，真正的校园件在 root/scene/Campus/*；取 Campus 的直接子节点分桶。
+                    Node top = mi;
+                    while (top.GetParent() != null && Depth(top.GetParent(), root) > 3)
+                    {
+                        top = top.GetParent();
+                    }
+                    string key = top.GetParent() == null ? top.Name.ToString()
+                        : $"{top.GetParent().Name}/{top.Name}";
+                    buckets.TryGetValue(key, out (int Meshes, int Surfaces) cur);
+                    buckets[key] = (cur.Meshes + 1, cur.Surfaces + mi.Mesh.GetSurfaceCount());
+                }
+                foreach (System.Collections.Generic.KeyValuePair<string, (int Meshes, int Surfaces)> kv
+                    in System.Linq.Enumerable.Take(
+                        System.Linq.Enumerable.OrderByDescending(buckets, p => p.Value.Surfaces), 12))
+                {
+                    GD.Print($"P22_DEVICE_DCTOP name={kv.Key} meshes={kv.Value.Meshes} surfaces={kv.Value.Surfaces}");
+                }
+            }
+
             if (OS.HasFeature("p22probe"))
             {
                 // M7CC：没有低端机可测，就用「加像素」当代理——同一台机器把渲染分辨率抬高，
@@ -504,6 +546,52 @@ namespace DormitoryNotes.Spike
                 }
             }
             GetTree().Quit(0);
+        }
+
+        private static int Depth(Node node, Node root)
+        {
+            int d = 0;
+            while (node != null && node != root)
+            {
+                node = node.GetParent();
+                d++;
+            }
+            return d;
+        }
+
+        /// <summary>数每帧的 draw call / 物件数 / 图元数（40 帧平均）。</summary>
+        private async Task<(float Dc, float Obj, float Prim)> MeasureFrameCounters(int frames)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            double dc = 0, obj = 0, prim = 0;
+            for (int i = 0; i < frames; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                dc += Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+                obj += Performance.GetMonitor(Performance.Monitor.RenderTotalObjectsInFrame);
+                prim += Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+            }
+            return ((float)(dc / frames), (float)(obj / frames), (float)(prim / frames));
+        }
+
+        /// <summary>0 = 人群整体隐藏，1 = 全 v2，2 = 全胶囊。</summary>
+        private void SetCrowdMode(int mode)
+        {
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is not DormitoryNotes.NPC.StudentNPC student
+                    || student.GetNodeOrNull<Node3D>("Detail") is not Node3D detailNode
+                    || student.GetNodeOrNull<Node3D>("Simple") is not Node3D simpleNode)
+                {
+                    continue;
+                }
+                student.Visible = mode != 0;
+                detailNode.Visible = mode == 1;
+                simpleNode.Visible = mode == 2;
+            }
         }
 
         /// <summary>设备端一段测量：切换全 v2 / 全胶囊，返回（GPU 毫秒，墙上毫秒/帧）。</summary>
