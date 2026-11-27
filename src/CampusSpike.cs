@@ -4871,6 +4871,49 @@ public partial class CampusSpike : Node3D
         group.AddChild(GeometryKit.Box("Vis_TeachCanopyEdge", new Vector3(8.6f, 0.30f, 0.16f),
             new Vector3(-14f, 2.80f, -51.92f), concrete));
 
+        // M7BT：砖砌中央体量（只做分层，不加轮廓）。
+        // M7W 的 6.9×17.3 中央开间被读成「空白电梯井」、M7AY 的外凸楼梯塔在正午顶光下
+        // 没有侧面投影又读成「贴在立面上的板」——两次判废都说明：加体量在这个光照前提下不成立。
+        // 这版改成把中央三开间「读成一段砖体」：中央四道壁柱换砖加厚（0.42→0.60，外凸 8cm）、
+        // 四道楼层线脚在中央 8.9m 内换砖并外凸 4cm、女儿墙压顶中央一段换砖。
+        // 墙面/窗洞/门洞/碰撞一律不动，所以审计口径与 P1a 断言不受影响。
+        StandardMaterial3D brickMass = GeometryKit.Solid("Vis_TeachBrickMass",
+            new Color(0.405f, 0.235f, 0.185f));
+        foreach (float x in new[] { -18.2f, -15.4f, -12.7f, -9.8f })
+        {
+            // 中间两道正好穿进钟龛（x −15.95..−12.05、y 11.80..15.50）：
+            // 在龛的高度断开，让石灰龛板留在前面，不然后加的砖会把钟盘底座整块压掉。
+            bool clockBay = Mathf.Abs(x + 15.4f) < 0.01f || Mathf.Abs(x + 12.7f) < 0.01f;
+            if (clockBay)
+            {
+                group.AddChild(GeometryKit.Box("Vis_TeachBrickPilaster", new Vector3(0.60f, 11.65f, 0.30f),
+                    new Vector3(x, 5.975f, -53.84f), brickMass));
+                group.AddChild(GeometryKit.Box("Vis_TeachBrickPilaster", new Vector3(0.60f, 0.35f, 0.30f),
+                    new Vector3(x, 15.675f, -53.84f), brickMass));
+            }
+            else
+            {
+                group.AddChild(GeometryKit.Box("Vis_TeachBrickPilaster", new Vector3(0.60f, 15.7f, 0.30f),
+                    new Vector3(x, 8.0f, -53.84f), brickMass));
+            }
+        }
+        foreach (float y in new[] { 3.95f, 7.05f, 10.15f })
+        {
+            // 窗间墙高度（窗顶 3.4 / 下层窗底 4.5）：不是细线脚，是要把「墙」读出来
+            group.AddChild(GeometryKit.Box("Vis_TeachBrickSpandrel", new Vector3(8.9f, 1.06f, 0.20f),
+                new Vector3(-14f, y, -53.86f), brickMass));
+        }
+        // 13.25 那道被钟龛截断：分左右两段，绕开 x −15.95..−12.05
+        foreach (float sx in new[] { -17.165f, -10.835f })
+        {
+            group.AddChild(GeometryKit.Box("Vis_TeachBrickSpandrel", new Vector3(2.37f, 1.06f, 0.20f),
+                new Vector3(sx, 13.25f, -53.86f), brickMass));
+        }
+        group.AddChild(GeometryKit.Box("Vis_TeachBrickSpandrel", new Vector3(8.9f, 0.42f, 0.20f),
+            new Vector3(-14f, 15.97f, -53.86f), brickMass));
+        group.AddChild(GeometryKit.Box("Vis_TeachBrickParapet", new Vector3(8.9f, 0.36f, 0.54f),
+            new Vector3(-14f, 16.37f, -53.93f), brickMass));
+
         // 南立面空调外机 16 台（二至五层窗下各 4 台）
         // M7BC：原来 y 取 2.02/5.12/8.22/11.32——窗心 2.4/5.5/8.6/11.7 + 窗高 1.6×1.25=2.0，
         // 窗底就在窗心下 1.0，这批外机其实整台骑在窗玻璃上（放大后读成「白眼」）。
