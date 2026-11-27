@@ -101,7 +101,50 @@ namespace DormitoryNotes.Spike
                 _ = RunWindowRampProbe();
                 return;
             }
+            if (HasUserArg("--p22-stripe"))
+            {
+                _ = RunStripeProbe();
+                return;
+            }
             _ = Run();
+        }
+
+        /// <summary>
+        /// M7BM 裤侧白条取证：`--p22-stripe`。走「越肩机位 + 事后裁腿」而不是把相机硬怼到腿边——
+        /// 相机是 Player 的子节点，FirstPersonController 每帧还在写它的 Y（第三人称标志在
+        /// controller 里是另一个字段），硬摆机位会被抢回去，拍出来是天空/空气（试过两轮）。
+        /// 这里复用九图 over-shoulder 的已知正确机位：一张走姿（腿一前一后，验骨权重有没有跟上）、
+        /// 一张站姿、一张 21:30 夜景（验弱自发光在夜里会不会变成荧光条），腿在 1080p 里约 500px 高，够看。
+        /// </summary>
+        private async Task RunStripeProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            avatar?.EnableThirdPerson(true);
+
+            async Task Shot(string label)
+            {
+                player.ApplySave(new Vector3(-2f, 0.85f, 9f), 0f);
+                camera.Rotation = new Vector3(0.30f, 0f, 0f);
+                await ToSignal(GetTree().CreateTimer(1.0f), SceneTreeTimer.SignalName.Timeout);
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                await SaveBrowShot($"p22-{_tag}-stripe-{label}");
+            }
+
+            avatar?.ApplyEvidenceWalkPose(1.15f);
+            await Shot("walk-noon");
+            avatar?.ClearEvidenceWalkPose();
+            await Shot("stand-noon");
+
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(1290 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            await Shot("stand-night");
+
+            GetTree().Quit(0);
         }
 
         /// <summary>

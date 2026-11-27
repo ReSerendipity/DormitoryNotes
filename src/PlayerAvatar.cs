@@ -256,6 +256,8 @@ namespace DormitoryNotes.Spike
                 }
             }
 
+            AddPantsStripe(model);
+
             _aiAnim = model.FindChildren("*", "AnimationPlayer", true, false)
                 .OfType<AnimationPlayer>().FirstOrDefault();
             if (_aiAnim != null && _aiAnim.GetAnimationList().Length > 0)
@@ -275,6 +277,245 @@ namespace DormitoryNotes.Spike
             AddRimLight();
             Visible = false;
             return true;
+        }
+
+        // —— M7BM 裤侧白条：沿裤面自造一条窄带 ——
+        // 为什么不做贴图/材质岛：v2 资产是 Tripo 单网格三槽（body/pack/head），body 那张
+        // 2048 basecolor 是多视图烘焙的图集、外缝正好压在 chart 边上，往上画会跨岛串色；
+        // 也没有独立「裤子」槽可以换材质。所以取裤腿外缝附近的顶点当控制点，
+        // 按高度分箱、挤压出一条 offset 4mm 的窄带，骨权重抄最近的源顶点，
+        // 作为**同一 MeshInstance3D 的追加 surface**——Skin 天然共用，走跑时跟着腿变形。
+        private const float StripeBottom = 0.14f;
+        private const float StripeTop = 0.70f;
+        private const float StripeLegAxisX = 0.095f;
+        private const float StripeLegAxisZ = -0.015f;
+        private const float StripeHalfAngle = 0.30f;
+        private const float StripeHalfWidth = 0.017f;
+        private const float StripeNormalOffset = 0.004f;
+
+        private static void AddPantsStripe(Node3D model)
+        {
+            MeshInstance3D? body = null;
+            int surface = -1;
+            foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false)
+                .OfType<MeshInstance3D>())
+            {
+                if (mesh.Mesh == null)
+                    continue;
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (mesh.GetActiveMaterial(i)?.ResourceName == "tripo_tex_material")
+                    {
+                        body = mesh;
+                        surface = i;
+                        break;
+                    }
+                }
+                if (body != null)
+                    break;
+            }
+
+            if (body?.Mesh is not ArrayMesh source || surface < 0)
+                return;
+
+            var arrays = source.SurfaceGetArrays(surface);
+            var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            if (verts.Length == 0)
+                return;
+            var bones = arrays[(int)Mesh.ArrayType.Bones].AsInt32Array();
+            var weights = arrays[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+
+            var stripeVerts = new List<Vector3>();
+            var stripeNormals = new List<Vector3>();
+            var stripeBones = new List<int>();
+            var stripeWeights = new List<float>();
+            var stripeIndices = new List<int>();
+            var sideRings = new int[2];
+
+            for (int side = 0; side < 2; side++)
+            {
+                float sign = side == 0 ? 1f : -1f;
+                int bins = Mathf.CeilToInt((StripeTop - StripeBottom) / 0.02f);
+                var ringRadius = new float[bins];
+                var srcVert = new int[bins];
+                var bestAngle = new float[bins];
+                for (int i = 0; i < bins; i++)
+                {
+                    srcVert[i] = -1;
+                    bestAngle[i] = StripeHalfAngle + 1f;
+                }
+
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 p = verts[i];
+                    if (p.Y < StripeBottom || p.Y > StripeTop)
+                        continue;
+                    float ax = sign * p.X;
+                    if (ax < 0.03f)
+                        continue;
+                    float dx = ax - StripeLegAxisX;
+                    float dz = p.Z - StripeLegAxisZ;
+                    float ang = Mathf.Abs(Mathf.Atan2(dz, dx));
+                    if (ang > StripeHalfAngle)
+                        continue;
+                    int bin = Mathf.FloorToInt((p.Y - StripeBottom) / 0.02f);
+                    if (bin < 0 || bin >= bins)
+                        continue;
+                    // 取「离外缝最正」的那个顶点当该高度的表面点：窗口内最大半径会把
+                    // 垂在腿边的手/胯部外扩一起抓进来（手正好落在 0.3 rad 边界上）。
+                    if (ang < bestAngle[bin])
+                    {
+                        bestAngle[bin] = ang;
+                        ringRadius[bin] = Mathf.Sqrt(dx * dx + dz * dz);
+                        srcVert[bin] = i;
+                    }
+                }
+
+                // 空箱用左右邻接线性补齐，再做一次 1-2-1 平滑：裤腿是连续曲面，
+                // 分层顶点的疏密不该在条纹上读成锯齿。
+                int firstValid = -1;
+                int lastValid = -1;
+                for (int b = 0; b < bins; b++)
+                {
+                    if (srcVert[b] < 0)
+                        continue;
+                    if (firstValid < 0)
+                        firstValid = b;
+                    lastValid = b;
+                }
+                if (firstValid < 0 || lastValid <= firstValid)
+                    continue;
+                for (int b = firstValid; b <= lastValid; b++)
+                {
+                    if (srcVert[b] >= 0)
+                        continue;
+                    int prev = b - 1;
+                    while (prev >= firstValid && srcVert[prev] < 0)
+                        prev--;
+                    int next = b + 1;
+                    while (next <= lastValid && srcVert[next] < 0)
+                        next++;
+                    if (prev >= firstValid && next <= lastValid)
+                    {
+                        float t = (b - prev) / (float)(next - prev);
+                        ringRadius[b] = Mathf.Lerp(ringRadius[prev], ringRadius[next], t);
+                        srcVert[b] = t < 0.5f ? srcVert[prev] : srcVert[next];
+                    }
+                    else if (prev >= firstValid)
+                    {
+                        ringRadius[b] = ringRadius[prev];
+                        srcVert[b] = srcVert[prev];
+                    }
+                    else
+                    {
+                        ringRadius[b] = ringRadius[next];
+                        srcVert[b] = srcVert[next];
+                    }
+                }
+                var smoothed = new float[bins];
+                for (int b = firstValid; b <= lastValid; b++)
+                {
+                    float left = b > firstValid ? ringRadius[b - 1] : ringRadius[b];
+                    float right = b < lastValid ? ringRadius[b + 1] : ringRadius[b];
+                    smoothed[b] = 0.25f * left + 0.5f * ringRadius[b] + 0.25f * right;
+                }
+
+                var rings = new List<(float Y, float R, int Src)>();
+                for (int b = firstValid; b <= lastValid; b++)
+                {
+                    float r = smoothed[b];
+                    if (r < 0.03f || r > 0.16f)
+                        continue;
+                    rings.Add((StripeBottom + (b + 0.5f) * 0.02f, r, srcVert[b]));
+                }
+                if (rings.Count < 2)
+                    continue;
+                sideRings[side] = rings.Count;
+
+                int baseIndex = stripeVerts.Count;
+                foreach ((float y, float radius, int src) in rings)
+                {
+                    float outer = radius + StripeNormalOffset;
+                    float halfArc = StripeHalfWidth / Mathf.Max(radius, 0.02f);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float theta = k == 0 ? -halfArc : halfArc;
+                        float ct = Mathf.Cos(theta);
+                        float st = Mathf.Sin(theta);
+                        stripeVerts.Add(new Vector3(
+                            sign * (StripeLegAxisX + outer * ct), y, StripeLegAxisZ + outer * st));
+                        stripeNormals.Add(new Vector3(sign * ct, 0f, st).Normalized());
+                        for (int b = 0; b < 4; b++)
+                        {
+                            int vi = src * 4 + b;
+                            stripeBones.Add(src >= 0 && vi < bones.Length ? bones[vi] : 0);
+                            stripeWeights.Add(src >= 0 && vi < weights.Length
+                                ? weights[vi]
+                                : (b == 0 ? 1f : 0f));
+                        }
+                    }
+                }
+
+                for (int r = 0; r + 1 < rings.Count; r++)
+                {
+                    int a0 = baseIndex + r * 2;
+                    int a1 = a0 + 1;
+                    int b0 = a0 + 2;
+                    int b1 = a0 + 3;
+                    stripeIndices.Add(a0);
+                    stripeIndices.Add(a1);
+                    stripeIndices.Add(b1);
+                    stripeIndices.Add(a0);
+                    stripeIndices.Add(b1);
+                    stripeIndices.Add(b0);
+                }
+            }
+
+            if (stripeIndices.Count == 0)
+                return;
+
+            var stripeArrays = new Godot.Collections.Array();
+            stripeArrays.Resize((int)Mesh.ArrayType.Max);
+            stripeArrays[(int)Mesh.ArrayType.Vertex] = stripeVerts.ToArray();
+            stripeArrays[(int)Mesh.ArrayType.Normal] = stripeNormals.ToArray();
+            stripeArrays[(int)Mesh.ArrayType.Bones] = stripeBones.ToArray();
+            stripeArrays[(int)Mesh.ArrayType.Weights] = stripeWeights.ToArray();
+            stripeArrays[(int)Mesh.ArrayType.Index] = stripeIndices.ToArray();
+
+            var rebuilt = new ArrayMesh();
+            for (int s = 0; s < source.GetSurfaceCount(); s++)
+            {
+                rebuilt.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, source.SurfaceGetArrays(s));
+                Material? surfaceMat = source.SurfaceGetMaterial(s);
+                if (surfaceMat != null)
+                    rebuilt.SurfaceSetMaterial(rebuilt.GetSurfaceCount() - 1, surfaceMat);
+            }
+            rebuilt.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, stripeArrays);
+
+            var stripeMat = new StandardMaterial3D
+            {
+                ResourceName = "MvpStripeV2",
+                AlbedoColor = new Color(0.90f, 0.91f, 0.90f),
+                Roughness = 0.58f,
+                Metallic = 0f,
+                MetallicSpecular = 0.18f,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+                EmissionEnabled = true,
+                Emission = new Color(0.46f, 0.48f, 0.50f),
+                EmissionEnergyMultiplier = 0.10f,
+            };
+            rebuilt.SurfaceSetMaterial(rebuilt.GetSurfaceCount() - 1, stripeMat);
+            body.Mesh = rebuilt;
+
+            Vector3 lo = stripeVerts[0], hi = stripeVerts[0];
+            foreach (Vector3 v in stripeVerts)
+            {
+                lo = lo.Min(v);
+                hi = hi.Max(v);
+            }
+            GD.Print($"M7BM stripe surf={rebuilt.GetSurfaceCount() - 1} verts={stripeVerts.Count} " +
+                $"tris={stripeIndices.Count / 3} rings R/L={sideRings[0]}/{sideRings[1]} " +
+                $"min=({lo.X:F3},{lo.Y:F3},{lo.Z:F3}) max=({hi.X:F3},{hi.Y:F3},{hi.Z:F3})");
         }
 
         /// <summary>
