@@ -66,6 +66,8 @@ namespace DormitoryNotes.World
         [Export] private string _windowGlowDormContains = "WGlowD";
         [Export] private string _windowGlowTeachContains = "WGlowT";
         [Export] private string _windowGlowGateContains = "WGlowG";
+        // M7BL：亮窗起亮错开的总宽度（分钟）。0 = 退回「整组 18:00 同点亮」的老口径。
+        [Export] private int _windowStaggerMinutes = 18;
 
         [ExportGroup("氛围基线（美术 B 期）：写入 AtmosphereState，由 EnvironmentManager 合成")]
         [Export] private Color _dayFogColor = new Color(0.56f, 0.66f, 0.80f, 1f);
@@ -753,18 +755,50 @@ namespace DormitoryNotes.World
         /// </summary>
         private void ApplyWindowGlow(int minute)
         {
-            SetWindowGlow(_dormWindowGlow, WindowLightGroup.Dormitory, minute);
-            SetWindowGlow(_teachWindowGlow, WindowLightGroup.Teaching, minute);
-            SetWindowGlow(_gateWindowGlow, WindowLightGroup.Gatehouse, minute);
+            SetWindowGlow(_dormWindowGlow, WindowLightGroup.Dormitory, minute, _windowStaggerMinutes);
+            SetWindowGlow(_teachWindowGlow, WindowLightGroup.Teaching, minute, _windowStaggerMinutes);
+            SetWindowGlow(_gateWindowGlow, WindowLightGroup.Gatehouse, minute, 0);
         }
 
-        private static void SetWindowGlow(List<MeshInstance3D> group, WindowLightGroup kind, int minute)
+        /// <summary>
+        /// M7BL：亮窗按格错开起亮（`WindowLightRules.OnMinuteForPiece`）。序号从节点名尾部取
+        /// （`WGlowT_7` → 7、`WGlowD_0` → 0），取不到就按 0 偏移——即退回「整组同点亮」，
+        /// 不会因为改名让夜里的灯集体失踪。
+        /// </summary>
+        private static void SetWindowGlow(List<MeshInstance3D> group, WindowLightGroup kind, int minute,
+            int staggerMinutes)
         {
-            bool lit = WindowLightRules.IsGroupLit(kind, minute);
+            if (!WindowLightRules.IsGroupLit(kind, minute))
+            {
+                foreach (MeshInstance3D r in group)
+                    r.Visible = false;
+                return;
+            }
+
             foreach (MeshInstance3D r in group)
             {
-                r.Visible = lit;
+                int onMinute = WindowLightRules.OnMinuteForPiece(kind, WindowPieceIndex(r), staggerMinutes);
+                r.Visible = minute >= onMinute;
             }
+        }
+
+        /// <summary>
+        /// M7BL：从节点名尾部取序号。主楼 `WGlowT_7` → 7；两翼 `WGlowT_W3` → 14+3 = 17
+        /// （两翼在 `WindowLightRules` 里排在主楼 14 格之后，这样「黄昏那 5 格零偏移」
+        /// 的例外只作用在主楼，不会把两翼的 W0/W3/W6 也钉在 18:00）。
+        /// 取不到数就按 0 偏移——退回「整组同点亮」，不会因为改名让夜里的灯集体失踪。
+        /// </summary>
+        private static int WindowPieceIndex(MeshInstance3D piece)
+        {
+            string name = piece.Name.ToString();
+            int underscore = name.LastIndexOf('_');
+            if (underscore < 0)
+                return 0;
+
+            string tail = name[(underscore + 1)..];
+            if (tail.StartsWith('W') && int.TryParse(tail[1..], out int wing))
+                return 14 + wing;
+            return int.TryParse(tail, out int index) ? index : 0;
         }
 
         /// <summary>
