@@ -111,7 +111,83 @@ namespace DormitoryNotes.Spike
                 _ = RunStrideProbe();
                 return;
             }
+            if (HasUserArg("--p22-crouch"))
+            {
+                _ = RunCrouchProbe();
+                return;
+            }
             _ = Run();
+        }
+
+        /// <summary>
+        /// M7BP 蹲姿取证：`--p22-crouch`。同一机位连拍「站 / 蹲立 / 蹲行」三帧，
+        /// 每帧打印膝角、两脚踝离地高度、头高与身体下沉量——
+        /// 蹲姿要同时满足「膝角明显弯」和「最低脚踝仍在踝高」两条，缺一条就是假蹲。
+        /// </summary>
+        private async Task RunCrouchProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar == null)
+            {
+                GD.Print("M7BP crouch avatar missing");
+                GetTree().Quit(1);
+                return;
+            }
+            avatar.EnableThirdPerson(true);
+            // 越肩机位（34°/1.72m）会把蹲下的腿裁出画外，取证改用移动端全身机位
+            avatar.SetMobileThirdPerson(true);
+            player.ApplySave(new Vector3(-2f, 0.85f, 9f), 0f);
+            camera.Rotation = new Vector3(0.10f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
+
+            DumpCrouchPose(avatar, player, "stand");
+            await SaveBrowShot($"p22-{_tag}-crouch-stand");
+
+            if (!player.IsCrouching)
+            {
+                // 蹲伏沿只在 SelfTestDrive 打开时被 _PhysicsProcess 消费
+                player.SelfTestDrive = true;
+                player.SelfTestCrouchEdge = true;
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                player.SelfTestDrive = false;
+            }
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            DumpCrouchPose(avatar, player, "idle");
+            await SaveBrowShot($"p22-{_tag}-crouch-idle");
+
+            // 侧面：模型绕 Y 转 90°，相机（Player 的子节点）不动，正好看膝弯
+            avatar.RotationDegrees = new Vector3(0f, 90f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.2f), SceneTreeTimer.SignalName.Timeout);
+            await SaveBrowShot($"p22-{_tag}-crouch-side");
+            avatar.RotationDegrees = Vector3.Zero;
+
+            player.SelfTestDrive = true;
+            player.SelfTestMoveInput = new Vector2(0f, 1f);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            DumpCrouchPose(avatar, player, "walk");
+            await SaveBrowShot($"p22-{_tag}-crouch-walk");
+            player.SelfTestDrive = false;
+            player.SelfTestMoveInput = Vector2.Zero;
+
+            GetTree().Quit(0);
+        }
+
+        /// <summary>打印一帧蹲姿指标：膝角、踝高、头高、下沉量。</summary>
+        private static void DumpCrouchPose(PlayerAvatar avatar, FirstPersonController player, string label)
+        {
+            float floorY = player.GlobalPosition.Y - 0.85f;
+            avatar.TryGetFootWorld(out Vector3 footL, out Vector3 footR);
+            avatar.TryGetLegWorld(true, out _, out _, out _, out float kneeL);
+            avatar.TryGetLegWorld(false, out _, out _, out _, out float kneeR);
+            avatar.TryGetHeadWorld(out Vector3 head);
+            GD.Print($"M7BP crouch {label} blend={avatar.CrouchBlend:F2} offset={avatar.CrouchOffset:F3} " +
+                $"ankleL={footL.Y - floorY:F3} ankleR={footR.Y - floorY:F3} " +
+                $"kneeL={kneeL:F1} kneeR={kneeR:F1} head={head.Y - floorY:F3} crouch={player.IsCrouching} " +
+                $"lowestLocal={avatar.DebugLowestAnkleY:F3} restAnkle={avatar.DebugAnkleRestHeight:F3} " +
+                $"playing={avatar.DebugAnimPlaying} idleHold={avatar.DebugIdleHold} gait={avatar.DebugGaitScale:F2}");
         }
 
         /// <summary>
@@ -753,6 +829,25 @@ namespace DormitoryNotes.Spike
             return null;
         }
 
+        /// <summary>截当前帧并按角色屏幕位置裁一块（全身取证用，越肩近景拍不到腿）。</summary>
+        private async Task SaveCropShot(string stem, Camera3D camera, Node3D target, Vector2I size)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Image image = GetViewport().GetTexture().GetImage();
+            Vector2 screen = camera.UnprojectPosition(target.GlobalPosition + new Vector3(0f, 0.75f, 0f));
+            int w = Mathf.Min(size.X, image.GetWidth());
+            int h = Mathf.Min(size.Y, image.GetHeight());
+            int x = Mathf.Clamp((int)screen.X - w / 2, 0, image.GetWidth() - w);
+            int y = Mathf.Clamp((int)screen.Y - h / 2, 0, image.GetHeight() - h);
+            Image crop = image.GetRegion(new Rect2I(x, y, w, h));
+            string path = ReportPaths.ShotFile($"{stem}.png");
+            Error err = crop.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"P22_CROP_SAVED {path} at=({x},{y},{w},{h}) screen={screen}"
+                : $"P22_CROP_FAILED {stem} {err}");
+        }
+
         private async Task SaveBrowShot(string stem)
         {
             // 关掉一个类之后必须走两帧，否则截到的还是上一帧的画面。
@@ -1123,6 +1218,7 @@ namespace DormitoryNotes.Spike
         }
     }
 }
+
 
 
 
