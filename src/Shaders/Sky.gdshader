@@ -103,12 +103,18 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     }
 
     // 尾部宽、头部窄；低频胀缩让烟团有鼓包，噪声只扰动边缘。
-    float baseW = mix(0.082, 0.012, pow(bt, 0.72));
-    float bulge = 0.72 + 0.40 * sl_noise2(vec2(bt * 13.0, 2.3));
+    // M7BX：参考图的烟柱是横贯天空的粗黑柱（尾部约占画面高度两成），原来 0.082 的
+    // 尾宽在 75° FOV 下只有五十几像素，读成一条细线。这里加宽到 0.130、头部 0.020，
+    // 再放大鼓包与摆动幅度，让边缘起伏撑得起这个宽度。
+    float baseW = mix(0.130, 0.020, pow(bt, 0.72));
+    float bulge = 0.70 + 0.55 * sl_noise2(vec2(bt * 13.0, 2.3));
     float w = baseW * bulge;
-    float wobble = ((sl_noise2(vec2(bt * 34.0, 7.3)) - 0.5) * 1.05
-        + sin(bt * 10.0 + 0.8) * 0.30 + sin(bt * 4.4 + 2.1) * 0.16) * w;
+    float wobble = ((sl_noise2(vec2(bt * 34.0, 7.3)) - 0.5) * 1.35
+        + sin(bt * 10.0 + 0.8) * 0.34 + sin(bt * 4.4 + 2.1) * 0.20) * w;
     best = max(0.0, best + wobble);
+    // M7BX：烟带是 5 段折线求距离，加宽以后折点会显成「台阶」。除沿程摆动外再叠一层
+    // 二维域扰动（p 空间），把多边形拐角打碎成烟团边缘。
+    best = max(0.0, best + (sl_noise2(p * 42.0 + vec2(bt * 3.1, 4.1)) - 0.5) * w * 0.55);
     float band = smoothstep(w * 1.38, w * 0.30, best);
     float core = smoothstep(w * 0.66, 0.0, best);
     float turb = 0.55 + 0.45 * sl_noise2(vec2(bt * 24.0, 3.7));
@@ -123,14 +129,14 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     float halo = smoothstep(w * 2.6, w * 0.80, best);
     col = mix(col, vec3(0.075, 0.047, 0.036),
         halo * 0.14 * (1.0 - heat * 0.35) * meteor_amount * meteor_strength);
-    col = mix(col, smokeCol, clamp(smoke * 1.0, 0.0, 0.96)
+    col = mix(col, smokeCol, clamp(smoke * 1.12, 0.0, 0.97)
         * meteor_amount * meteor_strength);
     // 烟带贴边的余烬：窄、断续，只给烟团勾一点暖边。
     float rim = smoothstep(w * 0.70, w * 0.95, best)
         - smoothstep(w * 1.02, w * 1.35, best);
     float rimNoise = 0.35 + 0.65 * sl_noise2(vec2(bt * 42.0, 5.1));
     col += vec3(0.88, 0.30, 0.10) * rim * rimNoise
-        * (0.04 + heat * 0.28) * meteor_amount * meteor_strength;
+        * (0.05 + heat * 0.42) * meteor_amount * meteor_strength;
     col += vec3(0.32, 0.19, 0.13) * rim * rimNoise
         * (0.05 + heat * 0.06) * meteor_amount * meteor_strength;
 
