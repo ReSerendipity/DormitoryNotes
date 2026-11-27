@@ -185,7 +185,7 @@ namespace DormitoryNotes.Spike
             avatar.TryGetHeadWorld(out Vector3 head);
             GD.Print($"M7BP crouch {label} blend={avatar.CrouchBlend:F2} offset={avatar.CrouchOffset:F3} " +
                 $"ankleL={footL.Y - floorY:F3} ankleR={footR.Y - floorY:F3} " +
-                $"kneeL={kneeL:F1} kneeR={kneeR:F1} head={head.Y - floorY:F3} crouch={player.IsCrouching} " +
+                $"kneeL={kneeL:F1} kneeR={kneeR:F1} head={head.Y - floorY:F3} headZ={head.Z - player.GlobalPosition.Z:F3} crouch={player.IsCrouching} " +
                 $"lowestLocal={avatar.DebugLowestAnkleY:F3} restAnkle={avatar.DebugAnkleRestHeight:F3} " +
                 $"playing={avatar.DebugAnimPlaying} idleHold={avatar.DebugIdleHold} gait={avatar.DebugGaitScale:F2}");
         }

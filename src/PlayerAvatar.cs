@@ -131,6 +131,8 @@ namespace DormitoryNotes.Spike
         private int _upLegBoneR = -1;
         private int _shinBoneL = -1;
         private int _shinBoneR = -1;
+        private int _spineBone = -1;
+        private int _spine1Bone = -1;
         private float _ankleRestHeight = float.NaN;
         private float _crouchBlend;
         private float _crouchOffset;
@@ -321,6 +323,8 @@ namespace DormitoryNotes.Spike
                 _upLegBoneR = _skel.FindBone("RightUpLeg");
                 _shinBoneL = _skel.FindBone("LeftLeg");
                 _shinBoneR = _skel.FindBone("RightLeg");
+                _spineBone = _skel.FindBone("Spine");
+                _spine1Bone = _skel.FindBone("Spine1");
                 // 站立踝高不在这里算：模型刚挂上、变换还没传播，量出来是错的（实测 -0.024），
                 // 改到 ApplyCrouchPose 里用真实姿态量一次（见 _ankleRestHeight 的惰性初始化）。
                 // M7BP：蹲姿要在 AnimationPlayer 写完之后再改骨骼，
@@ -1052,9 +1056,11 @@ namespace DormitoryNotes.Spike
         // 拉回站立时的踝高，身体随整体下沉——脚不穿地、也不浮空。
         // 旋转方向按骨骼实测（tools/probe_axes.gd）：绕局部 X 正转 = 腿向前摆。
         private const float CrouchBlendSpeed = 6f;
-        private const float CrouchThighDeg = 52f;
-        private const float CrouchKneeDeg = 104f;
+        private const float CrouchThighDeg = 40f;
+        private const float CrouchKneeDeg = 80f;
         private const float CrouchLiftSpeed = 14f;
+        private const float CrouchSpineDeg = 10f;
+        private const float CrouchSpine1Deg = 6f;
         // 站立定格帧：扫完整条 2s 步行循环（tools/probe_idle_frame.gd），
         // t=0.25 时两脚踝都在 0.140、差 0.000，是唯一「双脚都在地上」的 passing 相；
         // 用 rest 姿态站立会让手臂张成 A-pose，所以站立也借这一帧。
@@ -1103,6 +1109,10 @@ namespace DormitoryNotes.Spike
             // 脚背补偿：小腿回了 knee，脚要保持原来的朝向就得转回来
             BendBone(_footBoneL, knee - thigh);
             BendBone(_footBoneR, knee - thigh);
+            // M7BQ：上身前倾一点，否则侧看是「深蹲」不是「潜行蹲」。
+            // 只动两节脊柱，头不单独补——补错方向反而会仰头。
+            BendBone(_spineBone, Mathf.DegToRad(CrouchSpineDeg) * _crouchBlend);
+            BendBone(_spine1Bone, Mathf.DegToRad(CrouchSpine1Deg) * _crouchBlend);
 
             if (grounding)
             {
@@ -1418,4 +1428,5 @@ namespace DormitoryNotes.Spike
         }
     }
 }
+
 
