@@ -1612,6 +1612,81 @@ M7BK 结论节新记的第 11 条：25 块亮窗仍在 1080 同一分钟一起�
 - 「有人气」这一项观感有增量：18:00–18:18 之间窗外一块块亮起来，比一次性全亮更像真的晚自习。
   五维数字不变（仍 4.20 / 4.45 / 4.35 / 4.20 / 4.20）。
 
+## M7BM（2026-11-27）：裤侧白条换到 v2 身体上重建
+
+### 由来
+
+结论节欠账第 2 条：M7AE 的裤侧白条是 Blender 里在旧 MVP 身体上单独铺的 `MvpStripe` 材质岛，
+M7BG 换成 Tripo 写实头 + 团结 v2 身体后整套材质重来，白条丢失。这是本轮最后一条具体视觉欠账。
+
+### 先测，再决定路线
+
+用新工具 `tools/glb_probe.py`（纯 Python 解 GLB，不依赖 Blender）量过 v2 资产：
+
+- 结构：1 mesh / 3 primitive → surface0 `tripo_tex_material`（14,503 v）、surface1 `pack_shell`（786 v）、
+  surface2 `head_skin`（29,004 v）。**没有独立的「裤子」槽**，换材质岛这条路直接断。
+- 图集：`tripo_model_basecolor` 2048²，多视图烘焙、整体偏黑；按 UV 采样所有高度带 median lum 都在
+  0.08–0.11，说明衣服明暗是**贴图 × 顶点色**共同给的，往图集上画白不会变白。
+- UV 落点：外缝正好压在 chart 边（`reports/uv-overlay.png`），按 UV 精确画条会跨岛串色。
+- 结论：**「画进贴图」判废**，改走「沿裤面自身造一条窄 ribbon」——作为**同一个 MeshInstance3D 的追加 surface**，
+  与身体共用 `Skin`，走跑时跟着腿变形（这也是它能跟上动画的原因）。
+
+### 做法
+
+- 在 `PlayerAvatar.TryLoadCharacterModel` 的材质覆写之后调 `AddPantsStripe(model)`：
+  找到 body 槽 → 取 surface0 的 `Vertex`/`Bones`/`Weights` 数组 → 生成左右两条 ribbon →
+  新建 `ArrayMesh`（逐 surface 复制原 arrays + 原材质），把 ribbon 作为第 4 个 surface 追加，
+  再换回 `body.Mesh`。原 surface 索引不变，材质覆写列表不用动。
+- 逐 2cm 高度分箱，在「腿轴 ±(0.095, -0.015) 的外缝 ±0.30 rad」窗口里取**离外缝最正**的那个顶点，
+  用它与轴心的距离当该高度的表面半径；空箱线性补齐，再做一次 1-2-1 平滑。
+- 铺点：`x = ±(0.095 + (r+0.004)·cosθ)`、`z = -0.015 + (r+0.004)·sinθ`，`θ = ±0.017/r`
+  （半宽 1.7cm ≈ 3.4cm 条宽）；Y ∈ [0.14, 0.70]（腿踝上沿到胯下）。骨权重抄该分箱源顶点的 4 组 weights。
+- 材质 `MvpStripeV2`：Albedo `(0.90,0.91,0.90)`、Roughness `.58`、MetallicSpecular `.18`、
+  CullMode `Disabled`、Emission `(0.46,0.48,0.50)` × **0.10**。
+- 实测生成的条带：**verts 112 / tris 108 / rings R+L = 28+28**，bbox `x ∈ [-0.160, 0.162]`、
+  `y ∈ [0.150, 0.690]`，左右对称。
+
+### 踩坑与判废
+
+- **第一版用窗口内顶点的平均值当环心，判废**：平均值落在腿里面，4mm 外移顶不出裤面，
+  截图里读成断续白斑、下段还跑到小腿正面（`p22-m7bm-stripe-stand-noon.png` 前一版）。
+  改成「取离外缝最近的顶点半径 + 按轴心解析铺点」后连续、贴面。
+- **条纹会抓到手，判废过一版窗口**：手垂在腿侧，正好落在 0.30 rad 边界上，用「窗口内最大半径」
+  会把手的半径当腿面。改成「角度最接近 0」而不是「半径最大」后消失。
+- **把相机硬怼到腿边取证失败两次**：相机是 `Player` 的子节点，`FirstPersonController` 每帧仍在写
+  相机 Y（第三人称标志在 controller 里是另一个字段，`PlayerAvatar.EnableThirdPerson` 动不到它），
+  硬摆机位会被抢回去，拍出来是天空/空气。改用九图 over-shoulder 的已知机位 + 事后裁腿。
+- 自发光先试 0.18：夜景里白条比白衬衫还亮、读作荧光条，压到 **0.10** 后与衬衫同档。
+
+### 取证
+
+- `--p22-stripe` 新探针（`src/P22GateShot.cs`）：越肩机位拍走姿 / 站姿 / 21:30 夜景三张，
+  原图 `reports/p22-m7bm-stripe-{walk-noon,stand-noon,stand-night}.png`。
+- 裁腿放大：`reports/M7BM-legs-{stand-noon,walk-noon,stand-night}.png`；
+  三连 `reports/M7BM-stripe-views.png`（站姿正午 / 走姿正午 / 站姿夜景）；
+  前后对照 `reports/M7BM-pants-stripe-before-after.png`（m7bl vs m7bm 同机位裁腿）。
+- 九图重出 `reports/p22-m7bm-*.png`（分两段：0–5、6–9）。与 m7bl 逐张 `mean|Δ|`：
+  campus-approach 1.09 / mainblock-view 0.48 / over-shoulder **4.73** / teach-facade 2.32 /
+  in-noon 1.79 / in-dusk 3.10 / over-shoulder-dusk **4.76** / dusk-campus 1.32 / in-night 3.18 /
+  night-mainblock 2.14。差值看 `facade-m7bm-diff.png` 是**纯边缘轮廓**（云与 AA 抖动，不是结构变化）；
+  两张 over-shoulder 高出来的是白条本身。
+
+### 门禁
+
+- build **0 错 / 36 警告**；单测 **583/583 (net9.0)**（本轮纯几何/材质，未加用例）。
+- audit `SCENE_AUDIT_PASS checks=210 na=1 failures=0 groups=48/48 unimplemented=0`、`SPIKE_BUILT nodes=1873`；
+  全链 `SPIKE_PASS built=1873 walked=101.9m on_floor=True`、`DORM2F_WALK 4/4`、`P1A_PASS checks=1080`。
+  日志 `reports/m7bm-{build,test,audit,selftest}.log`。
+- 新工具 `tools/glb_probe.py --legs`：复现「腿轴 + 外缝半径」的测量（r ≈ 0.05 膝 / 0.065 胯），
+  参数与 `AddPantsStripe` 同口径，供以后改宽/改高度时先量再改。
+
+### 评分（经验判断）
+
+- 人物维度有实打实的增量：越肩帧里右腿外缝有一条连续冷白条，走姿时跟着腿弯，
+  与参考图的校服白边同一读法；夜景不是荧光条。
+- 五维数字不变（4.20 / 4.45 / 4.35 / 4.20 / 4.20）；本条欠账销账，但**宽度 3.4cm、亮度、夜间 0.10 自发光
+  仍是经验判断**，若本人觉得偏亮/偏细，改常量即可（`StripeHalfWidth` / `EmissionEnergyMultiplier`）。
+
 ## 结论（2026-11-27，本人确认后）
 
 - **本人 2026-11-27 已同意 M7BG 的三项**（写实头 × 低多边形身体的画风落差、GLB 3.93→7.21 MB、
@@ -1623,7 +1698,10 @@ M7BK 结论节新记的第 11 条：25 块亮窗仍在 1080 同一分钟一起�
 - 仍然存在、且不打算用遮挡糊过去的欠账（后续继续修，不影响上面的「达成」判定）：
   1. ~~夜间亮窗只有 4 片覆盖片~~ → **M7BH 已解决**：主楼 14 格 + 两翼 9 格按 20% 抽亮落进窗阵，
      宿舍两片也归位到一个真实窗格上；
-  2. 裤侧白条仍缺（几何面片与材质岛两条路都判废）；
+  2. ~~裤侧白条仍缺（几何面片与材质岛两条路都判废）~~ → **M7BM 已解决**：v2 资产没有独立裤子槽、
+     图集是多视图烘焙且外缝压在 chart 边，「画进贴图」判废；改为运行期沿腿面实测半径生成 ribbon，
+     作为 body 的第 4 个 surface 共用 `Skin`（verts 112 / tris 108，左右各 28 环），
+     走姿跟着腿弯、夜景不荧光（emission 0.10）。宽度/亮度仍是经验判断；
   3. 头发的镜面高光由新头自带的 2048 roughness 贴图决定，几何改不动；
   4. 19 片发梢随旧头一起删掉了，新发型是 Tripo 生成的整块短发（没有独立发束，也就不再有「细齿」问题）；
   5. 写实头 × 低多边形身体的画风落差**已由本人拍板接受**；面部细节由 2048 贴图 + 几何共同给出；
