@@ -2,6 +2,7 @@
 
 > 治理定位：`delivery=service`、`lifecycle=active`（`governance/desired-state.json`）。
 > 本文按 2026-11-03 的实际目录结构生成；数据流与边界须由维护者在实现变更时同步复核。
+> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策），§2 文件计数仍为 11-03 口径。
 
 ## 1. 定位
 
@@ -40,6 +41,8 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
 - 不承担其他仓的职责；跨仓协作只走文档与接口约定。
 - 运行时不把密钥写入仓库或日志。
 - 不入库：密钥 / token / 口令 / 连接串、本机绝对路径、`local/` 与 `AGENTS.md`、构建产物。
+  `local/` 例外仅两项：`local/agents/GOTCHAS.md` 与 `local/agents/REVISION_LOG.md`
+  （§13.1 / ADR-0019 四段式，`.gitignore` 白名单登记）。
 - 治理正文只在 `ReSerendipity/.github/governance`，本仓不复制规则正文。
 
 ## 6. 变更影响面
@@ -50,3 +53,17 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
 | CI 与门禁 | 本仓 `README.md` 的测试命令；治理仓 §20 远端载体口径 | `audit-drift.py` |
 | 依赖清单 | 锁文件与 `.github/dependabot.yml` 的生态段 | Dependabot / `lock-consistency` |
 | README 展示图 | §8.1 真实性红线（图必须来自真实运行） | 治理仓 `readme-image-provenance` |
+
+## 7. 资产管线（2026-11-28 建模政策，硬约束）
+
+- **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；
+  C# 只保留碰撞体、语义区、锚点、合批与灯光（细则见 README「建模政策」节）。
+- Blender 源文件入库 `art/src/<category>/*.blend`；单位 1 unit = 1 m、pivot 底面中心、
+  正面朝 -Z、禁止非均匀缩放。
+- 材质走 glTF PBR，单件 ≤2 槽、实例共享；重复件「单 mesh 单材质」以便 MultiMesh。
+- 碰撞不用 trimesh：代码包围盒/凸包表驱动 `StaticBody3D`。
+- 存量盘点与迁移批次：`reports/modeling-audit-2026-11-28.md`、
+  `reports/blender-migration/`（进行中，产物由对应会话提交）。
+- AI 资产工具链（团结 Cowork，与团结引擎无关）：口径、价格与坑见
+  `docs/tuanjie-cowork-ai-asset-guide.md`；现行主角资产 `assets/art/ai_avatar_v2_*.glb`
+  即该链路产物（绑骨/动作/贴图迁移细节见指南 §4/§7）。
