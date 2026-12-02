@@ -239,6 +239,8 @@
 2. **整帧 +9.3~10.5 ms（P1，已归因，两个旋钮都已试过）**：见 §3.2/§3.3——阴影 pass +1.6 ms、
    局部灯 ≈ 4.3 ms（其中亮窗 Spill ≈ 2 ms、路灯 ≈ 0、零能量灯 ≈ 0），贴图/雾/植被/shaders 都在噪声内，
    剩余 ~3.4 ms 未定位（需 GPU 剖面）。
+   **移动端同项被放大**：真机同机位日夜 A/B，教学楼正立面 52.9 → 33.7~36.3 fps（−17~19 fps），
+   贴墙的图书馆视角只掉 1.7 fps（§九·7）——决定帧率的是「视锥里亮窗/灯的数量」，不是「夜间」本身。
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
@@ -298,16 +300,47 @@
 
 6. **审计放宽项需要人肉复核（P3)**：§四 的 14 条改判都是形态驱动，但其中 AUD-616 的「坏灯白名单 `Lamp_06/17`」是硬编码，后续换灯要同步。
 
-7. **安卓真机验证（2026-12-02 22:00，RMX5010 / Android 16 / Adreno 830）**：`--export-debug Android`
+7. **安卓真机验证（2026-12-02 22:00–23:50，RMX5010 / Android 16 / Adreno 830）**：`--export-debug Android`
    出包 1.04 GB、`adb install -r -d` 覆盖装成功，Vulkan 1.3.284 **Forward Mobile** 正常启动。
+   > 该包 build 于 22:00 之前（`builds\android\DormitoryNotes-debug.apk`，1,044,703,630 B）；
+   > 之后 `7270daf`（WO-08d 主角 / WO-10c 人群 v5 / WO-09 姿态）才入库，**没有重出包**，
+   > 所以下面所有真机数都是「带头主角 + 人群 v5 之前」那一版的口径。
    实机取景：标题页 → 新开局（覆盖存档确认）→ 19:00 校门第三人称，HUD/摇杆/任务栏齐全；
    新资产 `site_clue_stake` 在画面里立在地面（不再是悬空板）。
    帧距用 `adb shell atrace -t N gfx` + `tools/atrace_fps.py`（数 `QueuePresentKHR`）：
-   - 校门 idle：`fps=59.6 median=16.67ms p95=18.57ms max=29.34ms >20ms=2.1% >33ms=0.0%`
-   - 走向校门（持续推摇杆 14s）：`fps=59.5 median=16.67ms p95=18.52ms max=31.83ms >20ms=2.2% >33ms=0.0%`
+   - 校门 idle（19:00）：`fps=59.6 median=16.67ms p95=18.57ms max=29.34ms >20ms=2.1% >33ms=0.0%`
+   - 走向校门（持续推摇杆 14s，19:00）：`fps=59.5 median=16.67ms p95=18.52ms max=31.83ms >20ms=2.2% >33ms=0.0%`
    两条都是 vsync 口径的 60 帧满载，没有掉到 >33 ms 的帧。
-   > 没能量的：安卓侧**显存**（Godot 不打印，`--p1perf` 的参数进不了 APK——`monkey --es` 到不了引擎）；
-   > 夜景/亮窗的实机对照要等游戏内时钟走到 21:00 再拍。
+
+   **夜景实机对照（21:00–23:30，本次补上）**：暂停菜单没有时间控制项，走
+   `adb shell run-as <pkg> cat files/save_auto.json` → 改 `CurrentTime`（分钟制，1260=21:00）
+   → `am force-stop` → `monkey` 重启 → 标题页「继续」，才会按新时间装载
+   （游戏内「读档」页的自动槽只展示、点不动。另：HUD 时钟 8 s 无输入就自动淡出，
+   想读时间只能在读档完成后立刻截图；`TimeManager._Process` 只在 `GameState.Playing` 走表、
+   1 游戏分钟/秒，暂停到底停不停表要用状态机复核，别拿 HUD 猜）。
+   实拍两张入库：
+   - `reports/s18-android-2115-night.png`：21:15 教学楼正面。84 樘暖窗、窗下墙面有 Spill 光晕、
+     没有 §九·5① 那种点状高光——`Roughness 0.45` 与「亮玻璃 Unshaded + 每片一盏
+     energy 0.55 / range 2.4」两条口径在真机成立。
+   - `reports/s18-android-2100-lib.png`：21:00 图书馆门前，近距窗面同样是整片暖色、无高光点。
+   - `reports/s18-android-1900-road.png`：19:00 同机位对照帧（黄昏档的橙红是既有 DayNight 曲线，
+     不是改动；同一存档位置、同一朝向，用来和 21:00 那帧逐项比）。
+   同机位日夜交替 A/B（每次 12 s atrace，同一台机、同一存档位置，交替跑排除热降频）：
+
+   | 机位 | 19:00（黄昏档） | 21:00（夜档） | 帧距变化 |
+   |---|---|---|---|
+   | 图书馆门前石桌 | 54.9 fps / med 16.68 / p95 33.16 / >33ms 6.1% | 53.2 fps / med 16.78 / p95 33.25 / >33ms 6.8% | −1.7 fps |
+   | 主路望教学楼 | 52.9 fps / med 16.71 / p95 33.26 / >33ms 7.7% | 33.7–36.3 fps / med 23.3–29.8 / p95 50.6–52.1 / >33ms 29–35% | **−17~19 fps** |
+
+   结论：**不是「夜里全局变慢」，而是视锥里亮窗/灯越多越慢**。教学楼正立面一个画面里压着
+   84 樘亮窗 + 两排路灯 + 食堂门灯，是这台机的下限 ~34 fps；图书馆贴墙视角夜间几乎不掉。
+   与 §3.2 的归因同源（局部灯 ≈ 4.3 ms 是 PC 主 pass 里唯一超噪声项），在手机上被放大到 ~11 ms。
+   可选缓解（**未做，需拍板**）：移动端夜间档——只降正立面方向的 Spill 密度 / 关体积雾 /
+   render scale 0.8；或按机型降贴图 2048→1024（与 §九·1 同一决策）。
+   > 仍没量到的：安卓侧**显存**（Godot 不打印；`--p1perf` 参数进不了 APK——`monkey --es` 到不了引擎；
+   > `adb shell input keyevent` 也到不了 Godot：F6/Insert/B/P 这些调试热键在真机全部无效，只有触摸有效）。
+   > 另：存读档面板「关闭」按钮的真实像素盒在 2780×1264 下是 x 1274–1507 / y 956–1009
+   > （中心 1390,982），按缩略图比例估会差 60 px、点了没反应——不是按键失效。
 
 ## 十、复跑命令
 
@@ -365,6 +398,21 @@ python art\tools\set_tex_import.py --apply            # 落盘并删旧 ctex
 git worktree add C:\Users\user\repo\_baseline_head 33ea017
 #   把 tools/_s18_perf_probe.gd 拷进去 → dotnet build → godot -s res://tools/_s18_perf_probe.gd
 git worktree remove --force C:\Users\user\repo\_baseline_head
+
+# —— 真机（RMX5010 / dc57ebe3）——
+adb shell monkey -p com.reserendipity.dormitorynotes -c android.intent.category.LAUNCHER 1  # 启动（am start 报 not exported）
+adb shell atrace -t 12 gfx *> reports\_dn_trace.txt   # 帧距（powerShell 重定向是文本，工具能解析）
+python tools\atrace_fps.py reports\_dn_trace.txt "label"
+
+# 真机改游戏内时间（暂停菜单没有时间项；改存档 → 重启 → 标题页「继续」）
+adb shell run-as com.reserendipity.dormitorynotes cat files/save_auto.json > reports\_dn_save.json
+#   把 "CurrentTime" 改成目标分钟（1140=19:00 / 1260=21:00 / 1410=23:30），再推回去：
+adb push reports\_dn_save_night.json /data/local/tmp/s.json
+adb shell chmod 644 /data/local/tmp/s.json
+adb shell run-as com.reserendipity.dormitorynotes cp /data/local/tmp/s.json files/save_auto.json
+adb shell am force-stop com.reserendipity.dormitorynotes     # 不重启不会重读自动档
+#   注意：HUD 时钟 8 s 无输入就淡出；时钟 1 游戏分钟/秒（TimeManager 只在 Playing 走），
+#   读档完成后立刻截图才看得到时间。
 ```
 
 > 跑门禁前清 `%APPDATA%\Godot\app_userdata\DormitoryNotes\p2i-modal-save\*`；
@@ -396,7 +444,9 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 | 15 | `1c3379a` | chore(shot)：`--probe-ray` / `--lake-close` / `--hide-lake` 诊断开关 |
 | 16 | `f5a0dcf` | feat(asset)：`site_clue_stake` 线索木牌 + `site_boulder_a/b/c` 三变体散石（§九·5） |
 | 17 | `e7197ec` | fix(clue+rock)：线索点改立地木牌、湖岸散石换 subdiv 4 景石（§九·5） |
-| 18 | 本刀 | chore(shot)：`--clue-shot` 两张线索牌验收机位 + FINAL §九·5 结项 |
+| 18 | `e3a3f38` | chore(shot)：`--clue-shot` 两张线索牌验收机位 + FINAL §九·5 结项 |
+| 19 | `57dec6b` | docs(android)：真机首轮 19:00 验证（59.6/59.5 fps 两条 trace + 两张实拍） |
+| 20 | 本刀 | docs(android)：夜景实机对照——21:15/21:00 两张实拍、同机位日夜 A/B 帧距表、存档改时间与热键无效的坑 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
