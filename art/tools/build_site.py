@@ -660,8 +660,10 @@ def build_lake_bank(variant):
         parts.append(quad_strip("bank_face", edge(r_in, 0.0), edge(r_in, hgt), steps,
                                 coll, mat, "bankstone", 0.0, 1.0))
         # 外侧面（竖直，露在草坡下面）
+        # S18b：原来取 bankstone 的 0.6..1.0（图集里偏苔绿的一段），13:00 背光下整条外沿
+        # 读成"黑竖块"（s17-lakebank 实拍）。改成同一块石料的 0.0..0.5，与顶面/迎水面同色。
         parts.append(quad_strip("bank_back", edge(r_out, 0.0), edge(r_out, hgt * 0.55), steps,
-                                coll, mat, "bankstone", 0.6, 1.0))
+                                coll, mat, "bankstone", 0.0, 0.5))
         # 草坡：从石顶外缘（r_out, hgt）落到（r_grass, 0.04），3 段
         for k in range(3):
             t0, t1 = k / 3.0, (k + 1) / 3.0
@@ -670,7 +672,7 @@ def build_lake_bank(variant):
             z0 = hgt - (hgt - 0.04) * t0
             z1 = hgt - (hgt - 0.04) * t1
             parts.append(quad_strip("bank_grass%d" % k, edge(r0, z0), edge(r1, z1), steps,
-                                    coll, mat, "grassedge", 0.0, 1.0))
+                                    coll, mat, "bankstone", 0.0, 0.5))
         # 水位线：贴着迎水面 2cm 外的一条暗湿带（0.14..0.26）
         parts.append(quad_strip("bank_wetline", edge(r_in - 0.02, 0.14),
                                 edge(r_in - 0.02, 0.26), steps,
@@ -680,10 +682,10 @@ def build_lake_bank(variant):
             parts.append(cbox("bank_boulder", LAKE_R - 0.15, 0.55, 0.16,
                               0.55, 0.42, 0.32, coll, mat, "bankstone"))
         elif variant == 1:
-            for k in range(4):
-                parts.append(cbox("bank_tuft%d" % k, LAKE_R + 0.55 + 0.22 * (k % 2),
-                                  -1.3 + k * 0.85, 0.62, 0.16, 0.16, 0.30,
-                                  coll, mat, "grassedge"))
+            # S18b：原来是 4 根 0.16×0.16×0.30 的草簇方盒，13:00 逆光下排成"绿色栅栏柱"，
+            # 在 s17-lakebank 里被读成两块黑竖块。改成一块贴水的扁落石，保留 A/B 节奏。
+            parts.append(cbox("bank_boulder", LAKE_R + 0.05, -0.85, 0.12,
+                              0.62, 0.46, 0.26, coll, mat, "bankstone"))
         else:
             parts.append(cbox("bank_tilt", LAKE_R + 0.15, -0.70, 0.30,
                               0.46, 0.60, 0.46, coll, mat, "bankstone"))
