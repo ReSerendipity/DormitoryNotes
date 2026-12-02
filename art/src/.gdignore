@@ -1,0 +1,3 @@
+# Godot 忽略本目录：art/src/ 是 Blender 工作区（源 .blend 必须入库，但不参与 res:// 资源系统）。
+# 否则 Godot 编辑器每次扫描都会尝试用外部 Blender 转换 .blend 并报错/中断导入队列
+# （S00 实测：sample.blend 会让同批次的 sample.glb 静默跳过导入）。
