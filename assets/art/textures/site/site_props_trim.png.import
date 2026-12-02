@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhlfo6ksfj466"
-path="res://.godot/imported/site_props_trim.png-e0dab2a1d1675ce9be7e819f35da72ea.ctex"
+path.s3tc="res://.godot/imported/site_props_trim.png-e0dab2a1d1675ce9be7e819f35da72ea.s3tc.ctex"
+path.etc2="res://.godot/imported/site_props_trim.png-e0dab2a1d1675ce9be7e819f35da72ea.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/textures/site/site_props_trim.png"
-dest_files=["res://.godot/imported/site_props_trim.png-e0dab2a1d1675ce9be7e819f35da72ea.ctex"]
+dest_files=["res://.godot/imported/site_props_trim.png-e0dab2a1d1675ce9be7e819f35da72ea.s3tc.ctex", "res://.godot/imported/site_props_trim.png-e0dab2a1d1675ce9be7e819f35da72ea.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

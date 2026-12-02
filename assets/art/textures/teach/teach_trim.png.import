@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btuql7cn2iu85"
-path="res://.godot/imported/teach_trim.png-bd18e2b7a544ee7df6109b537d220848.ctex"
+path.s3tc="res://.godot/imported/teach_trim.png-bd18e2b7a544ee7df6109b537d220848.s3tc.ctex"
+path.etc2="res://.godot/imported/teach_trim.png-bd18e2b7a544ee7df6109b537d220848.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/textures/teach/teach_trim.png"
-dest_files=["res://.godot/imported/teach_trim.png-bd18e2b7a544ee7df6109b537d220848.ctex"]
+dest_files=["res://.godot/imported/teach_trim.png-bd18e2b7a544ee7df6109b537d220848.s3tc.ctex", "res://.godot/imported/teach_trim.png-bd18e2b7a544ee7df6109b537d220848.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
