@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -694,6 +695,71 @@ def build_lake_bank(variant):
     return fn
 
 
+def build_boulder(variant):
+    """湖岸散石：ico 球噪声位移 + 底切平，subdiv 4（5120 tri）。
+
+    S18b：原来借 S14 的 veg_rock_a/b/c（subdiv 3、只有 4 个低频正弦），放大到 1m 级
+    就是一颗光滑土豆，湖岸近景里读成"低模灰团"。这里有独立的 high-freq 起伏，
+    贴图走 civic 图集的 bankstone 块（与驳岸同石料），不再依赖 nature 贴图。
+    """
+    def fn(coll, mat):
+        r = (0.56, 0.46, 0.38)[variant]
+        rng = random.Random(131 + variant * 23)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=r,
+                                              location=(0.0, 0.0, 0.0))
+        obj = bpy.context.active_object
+        obj.name = "site_boulder_%s" % "abc"[variant]
+        mel = obj.data
+        lump = [rng.uniform(-0.55, 0.55) for _ in range(6)]
+        for v in mel.vertices:
+            n = v.co.normalized()
+            f = (1.0 + 0.16 * math.sin(n.x * 3.1 + lump[0])
+                 + 0.12 * math.sin(n.y * 2.7 + lump[1])
+                 + 0.10 * math.sin(n.z * 3.9 + lump[2])
+                 + 0.05 * math.sin(n.x * 7.0 + lump[3])
+                 + 0.028 * math.sin(n.x * 13.0 + lump[4] + n.z * 2.0)
+                 + 0.020 * math.sin(n.y * 17.0 + lump[5] - n.x * 3.0)
+                 + 0.012 * math.sin((n.x + n.y) * 29.0 + lump[0]))
+            v.co = Vector((v.co.x * f, v.co.y * f, v.co.z * f))
+        for v in mel.vertices:
+            v.co.z = v.co.z * 0.72 + r * 0.40
+            v.co.z = max(0.0, v.co.z)
+        mel.update()
+        uv = mel.uv_layers.new(name="UVMap")
+        for poly in mel.polygons:
+            for li in poly.loop_indices:
+                co = mel.vertices[mel.loops[li].vertex_index].co
+                u01 = math.atan2(co.y, co.x) / (2.0 * math.pi) + 0.5
+                w01 = min(1.0, max(0.0, co.z / (r * 1.2)))
+                uv.data[li].uv = czone_uv("bankstone", 0.22 + 0.56 * u01,
+                                          0.22 + 0.56 * w01)
+        mel.materials.append(mat)
+        L.move_to_collection(obj, coll)
+        try:
+            bpy.ops.object.shade_smooth()
+        except RuntimeError:
+            pass
+        return L.join_parts([obj], obj.name)
+
+    return fn
+
+
+def build_clue_stake(coll, mat):
+    """环境线索木牌：1.56m 立柱 + 小牌面 + 上压条。
+
+    pivot = 地面中心，牌面朝本地 -y。替换原来是代码盒悬在半空的那块「黑牌」——
+    线索点该是插在地上的木牌，不是浮空的板。
+    """
+    parts = [
+        cbox("clue_post", 0.0, 0.0, 0.68, 0.08, 0.08, 1.36, coll, mat, "polewood"),
+        cbox("clue_board", 0.0, -0.02, 1.04, 0.55, 0.035, 0.42, coll, mat, "polewood"),
+        cbox("clue_batten", 0.0, -0.05, 1.28, 0.59, 0.02, 0.05, coll, mat, "polewood"),
+        # 正面贴一张浅色「纸」：远看是公告牌，不是一只木箱。
+        cbox("clue_paper", 0.0, -0.045, 1.05, 0.46, 0.004, 0.32, coll, mat, "paint"),
+    ]
+    return L.join_parts(parts, "site_clue_stake")
+
+
 def build_lake_bed(coll, mat):
     """湖底：24 边形浅碗（单面朝上 + 一圈裙边），pivot = 湖心、水面下。"""
     seg = 24
@@ -855,6 +921,10 @@ CIVIC_SPECS = [
     ("site_lake_bank_b", build_lake_bank(1)),
     ("site_lake_bank_c", build_lake_bank(2)),
     ("site_lake_bed", build_lake_bed),
+    ("site_clue_stake", build_clue_stake),
+    ("site_boulder_a", build_boulder(0)),
+    ("site_boulder_b", build_boulder(1)),
+    ("site_boulder_c", build_boulder(2)),
     ("site_street_lamp", build_street_lamp),
     ("site_utility_pole", build_utility_pole),
     ("site_wire", build_wire),

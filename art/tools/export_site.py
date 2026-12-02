@@ -52,6 +52,12 @@ KIT = {
     "site_lake_bank_b": (4.07, 1200),
     "site_lake_bank_c": (4.07, 1200),
     "site_lake_bed": (29.2, 800),
+    # 线索木牌 1.56m 高，最大边压线过 1.5m；牌面细节很少，按 1024² 出就够。
+    "site_clue_stake": (1.56, 800, 1024),
+    # 散石三变体：最大边 1.12/0.92/0.76m，按 ≤1.5m 口径出 1024²。
+    "site_boulder_a": (1.12, 800, 1024),
+    "site_boulder_b": (0.92, 800, 1024),
+    "site_boulder_c": (0.76, 800, 1024),
     "site_street_lamp": (4.53, 1500),
     "site_utility_pole": (7.0, 1200),
     "site_wire": (18.0, 200, 512),
