@@ -111,12 +111,23 @@ def count_tris(meshes):
 
 
 def decimate(meshes):
-    before = count_tris(meshes)
-    print(f"LOCO_TRIS before={before}")
-    if before <= TARGET_TRIS:
-        return before
-    ratio = (TARGET_TRIS - 500) / float(before)
-    for o in meshes:
+    """减面到 ≤TARGET_TRIS。
+
+    名字含 head 的网格（WO-08d 合并进来的写实头颈）不参与全局减面：
+    它已经在 merge_hero_head_v4.py 里按自己的预算减好（约 1.2 万），
+    若跟着 130 万→12 万的全局比例（0.08）走会被压到 1 千面，五官直接糊掉。
+    所以这里只减身体，把头部面数从总预算里先扣掉。
+    """
+    head = [o for o in meshes if "head" in o.name.lower()]
+    body = [o for o in meshes if o not in head]
+    head_tris = count_tris(head)
+    before = count_tris(body)
+    print(f"LOCO_TRIS body_before={before} head_keep={head_tris}")
+    budget = max(TARGET_TRIS - head_tris, 1_000)
+    if before <= budget:
+        return before + head_tris
+    ratio = (budget - 500) / float(before)
+    for o in body:
         mod = o.modifiers.new("HeroDecimate", "DECIMATE")
         mod.decimate_type = "COLLAPSE"
         mod.ratio = ratio
@@ -126,7 +137,7 @@ def decimate(meshes):
             bpy.ops.object.modifier_move_up(modifier=mod.name)
         bpy.ops.object.modifier_apply(modifier=mod.name)
     after = count_tris(meshes)
-    print(f"LOCO_TRIS after={after} ratio={ratio:.4f}")
+    print(f"LOCO_TRIS after={after} ratio={ratio:.4f} head_keep={head_tris}")
     return after
 
 

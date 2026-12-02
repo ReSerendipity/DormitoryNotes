@@ -141,6 +141,11 @@ namespace DormitoryNotes.Spike
                 _ = RunCrowdLodProbe();
                 return;
             }
+            if (HasUserArg("--p22-crowdface"))
+            {
+                _ = RunCrowdFaceProbe();
+                return;
+            }
             if (HasUserArg("--p22-crowdperf"))
             {
                 _ = RunCrowdPerfProbe();
@@ -329,6 +334,100 @@ namespace DormitoryNotes.Spike
 
             GD.Print($"M7BY crowd {phase} students={crowd.Count} modelled={modelled} " +
                 $"detailOn={detailOn} simpleOn={simpleOn}");
+        }
+
+        /// <summary>
+        /// WO-10c 人群正脸取证：`--p22-crowdface`。v4 人群用的是无脸的 ai_hero_v4_rigged.fbx，
+        /// 五官只在主角身上；v5 换成带头颈的 ai_hero_v4_all.glb，所以必须有一张「引擎里的脸」，
+        /// 光看 Blender 渲染不算。顺带打印逐表面材质，证明皮肤/衣物确实分成了两个槽。
+        /// 人群 AI 先停（否则下一帧就走开/转身），把学生摆到玩家正前方拍特写，再并排 6 名看衣物配色。
+        /// </summary>
+        private async Task RunCrowdFaceProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar != null)
+            {
+                avatar.Visible = false;
+            }
+
+            var crowd = new List<Node3D>();
+            foreach (Node node in GetTree().Root.FindChildren("Crowd_*", "Node3D", true, false))
+            {
+                if (node is DormitoryNotes.NPC.StudentNPC { Visible: true } student)
+                {
+                    crowd.Add(student);
+                }
+            }
+            if (crowd.Count < 6)
+            {
+                GD.Print($"WO-10c 可见人群不足 6（实={crowd.Count}），跳过脸部取证");
+                GetTree().Quit(1);
+                return;
+            }
+            foreach (Node3D student in crowd)
+            {
+                student.ProcessMode = Node.ProcessModeEnum.Disabled;
+            }
+
+            player.ApplySave(new Vector3(0f, 0.85f, 0f), 0f);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            // 站位一律以相机实际朝向为基准，不假设玩家被挪到了哪个坐标
+            Vector3 eye = camera.GlobalPosition;
+            Vector3 fwd = -camera.GlobalTransform.Basis.Z;
+            fwd.Y = 0f;
+            fwd = fwd.LengthSquared() > 1e-6f ? fwd.Normalized() : Vector3.Forward;
+            Vector3 right = camera.GlobalTransform.Basis.X;
+            right.Y = 0f;
+            right = right.LengthSquared() > 1e-6f ? right.Normalized() : Vector3.Right;
+            // 节点前向是 -Z，绕 Y 转 yaw 后前向 = (-sinθ,0,-cosθ)；要面向相机取 θ=atan2(fwd.X,fwd.Z)
+            float yaw = Mathf.RadToDeg(Mathf.Atan2(fwd.X, fwd.Z));
+
+            // 1) 正脸特写：只挪 XZ，Y 沿用人群自己的落地高度（相机眼高不是固定 1.7，算出来会悬空）
+            Node3D lead = crowd[0];
+            float groundY = lead.GlobalPosition.Y;
+            lead.GlobalPosition = new Vector3(
+                eye.X + fwd.X * 2.2f, groundY, eye.Z + fwd.Z * 2.2f);
+            lead.RotationDegrees = new Vector3(0f, yaw, 0f);
+            // 俯角按「眼高-头高(1.45)/水平距离」现算，别写死度数
+            camera.Rotation = new Vector3(
+                -Mathf.Atan2(eye.Y - (groundY + 1.45f), 2.2f), camera.Rotation.Y, 0f);
+            foreach (MeshInstance3D mesh in lead.FindChildren("*", "MeshInstance3D", true, false)
+                         .OfType<MeshInstance3D>())
+            {
+                Mesh? data = mesh.Mesh;
+                if (data == null)
+                {
+                    continue;
+                }
+                for (int i = 0; i < data.GetSurfaceCount(); i++)
+                {
+                    GD.Print($"WO-10c surface {i} src={data.SurfaceGetMaterial(i)?.ResourceName} " +
+                        $"override={mesh.GetSurfaceOverrideMaterial(i)?.ResourceName}");
+                }
+            }
+            await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
+            await SaveBrowShot($"p22-{_tag}-crowd-face");
+
+            // 2) 六变体并排：衣物槽按 index%6 染色，摆一排才看得出是不是真分得开
+            for (int i = 0; i < 6; i++)
+            {
+                crowd[i].GlobalPosition = new Vector3(
+                    eye.X + fwd.X * 3.6f + right.X * (i - 2.5f) * 0.82f,
+                    crowd[i].GlobalPosition.Y,
+                    eye.Z + fwd.Z * 3.6f + right.Z * (i - 2.5f) * 0.82f);
+                crowd[i].RotationDegrees = new Vector3(0f, yaw + (i - 2) * 5f, 0f);
+            }
+            camera.Rotation = new Vector3(
+                -Mathf.Atan2(eye.Y - (groundY + 1.45f), 3.6f), camera.Rotation.Y, 0f);
+            await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
+            await SaveBrowShot($"p22-{_tag}-crowd-variants6");
+            GetTree().Quit(0);
         }
 
         /// <summary>

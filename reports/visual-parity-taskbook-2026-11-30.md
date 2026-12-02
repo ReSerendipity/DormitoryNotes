@@ -365,7 +365,10 @@ pivot：底面中心；正面：-Z；禁止非均匀缩放
 | WO-07 | 树 kit v2 + 落叶/草簇 | Blender（妙手） | `tree_kit.glb` | 0 | WO-06 |
 | WO-08 | 主角 v3（模型+贴图+绑骨） | Cowork | `ai_hero_v3.glb` | 435 | 余额核对 |
 | WO-09 | 主角动画 5 条 | Cowork | 动画 GLB | 300 | WO-08 |
+| WO-09a | 姿态类 3 条（crouch_idle/sit/look_back） | UniMate 直控 | `ai_hero_v4_all.glb` +3 clip | 300 已花，**1 合格 + 1 半合格 + 1 弱** | 见 `wo09-hero-pose-anim-2026-12-02.md` |
+| WO-09b | sit/look_back 改零积分 Blender 派生 | Blender | `ai_hero_v4_all.glb`（6 clip 全合格） | **0** | 同上 §9，已落地 |
 | WO-10 | 人群 6 变体 + LOD | Cowork + Blender | `crowd_v3_*.glb` | 0–360 | WO-08 |
+| WO-10c | 人群换带头 v5 + 皮肤/衣物分槽 | Blender（零积分） | `crowd_v5.glb` | 0 | WO-08d，**2026-12-02 已落地** |
 
 **排期原则**：WO-01/02/03 先做，因为它们零积分且决定「像不像」；WO-04/05/06/07 并行；WO-08/09 在余额核对后按日额度切分。
 
@@ -396,5 +399,7 @@ pivot：底面中心；正面：-Z；禁止非均匀缩放
 
 ---
 
-**一句话给下一个执行者**：先做 WO-00～WO-03（零积分、当天可出对比图），再按 WO-04～WO-10 派工；
+**一句话给下一个执行者**：WO-00～WO-08、WO-09a、WO-10/10c 已落地；`sit`（腿臂不像坐地）与
+`look_back`（只转 45°、手臂乱动）改用零积分 Blender 派生，**别再为姿态类花积分**；位移类动画也已被证伪；
 每批只认「同机位图 + 四条基线 + 性能读数」，不认口头描述。
+跑 Godot 前必须设 `DOTNET_ROOT=%USERPROFILE%\.dotnet`，且不得并跑两个实例。

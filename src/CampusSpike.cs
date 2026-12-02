@@ -36,6 +36,7 @@ public partial class CampusSpike : Node3D
     private PackedScene? _crowdV3Scene;
     private bool _crowdV3Tried;
     private readonly Dictionary<int, StandardMaterial3D> _crowdV3Mats = new();
+    private StandardMaterial3D? _crowdSkinMat;
 
     // M7X：参考图的教学楼在画面里占高约 35%，当前 16.2m 楼体在 54m 前庭后只有 24%。
     // 不搬楼、不缩前庭（会连带碰撞/室内/任务），只把教学楼视觉簇绕自身中线做
@@ -97,7 +98,7 @@ public partial class CampusSpike : Node3D
             body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.2f, 2.0f, 1.2f) } });
             node.AddChild(body);
             // S18b：原来是一块 0.5×0.9 的代码盒悬在 +1.2m，实拍读成"浮空黑牌"（没有立柱）。
-            // 换成 Blender 资产 site_clue_stake：插地木牌 1.36m，pivot 在地面。
+            // 换成 Blender 资产 site_clue_stake：插地木牌 1.56m，pivot 在地面。
             MeshInstance3D? marker = InstantiateSiteMesh("site_clue_stake", node,
                 "EnvClueMark_" + spot.Id, Vector3.Zero);
             if (marker != null)
@@ -1563,7 +1564,7 @@ public partial class CampusSpike : Node3D
             ("Battery_Parking", new Vector3(52f, 0.45f, -32f)),
             ("Battery_Playground", new Vector3(-52f, 0.45f, -14f)),
             // S18b：原 (-14, 0.45, -92) 正落在湖盆里（湖心 -6,-102 / r13，离湖心 13.0m），
-            // 13:00 湖岸实拍里被读成"半沉混凝土管"——射线认领命中 Battery_Plaza_Body，
+            // 13:00 湖岸实拍里被读成"半沉混凝土管"——射线认领：命中 Battery_Plaza_Body。
             // 挪到宿舍前广场铺装东缘，仍在"校内三处"口径内。
             ("Battery_Plaza", new Vector3(14f, 0.45f, -66f)),
             ("Battery_OutsideWest", new Vector3(-63f, 0.45f, -38f)),
@@ -1719,7 +1720,8 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
-    /// WO-10：人群 v4/v3。v4 = 主角 v4 全身（图生 3D + 绑骨）静态减面到 1.6 万面；
+    /// WO-10：人群 v5/v4/v3。v5 = 带头颈的主角 v4 静态减面 1.6 万面，头颈单独走
+    /// CrowdV5Skin 槽，染色只压衣物，脸不会跟着变；v4 = 无脸全身版；
     /// v3 = 半身 + 程序化裤腿的过渡版。资产缺失时退回 v2。
     /// 朝向/身高/色调按序号错开，避免整队同向。
     /// </summary>
@@ -1730,6 +1732,7 @@ public partial class CampusSpike : Node3D
             _crowdV3Tried = true;
             string[] paths =
             {
+                "res://assets/art/models/nature/crowd_v5.glb",
                 "res://assets/art/models/nature/crowd_v4.glb",
                 "res://assets/art/models/nature/crowd_v3.glb",
             };
@@ -1745,7 +1748,7 @@ public partial class CampusSpike : Node3D
                 }
             }
             if (_crowdV3Scene == null)
-                GD.PushWarning("WO-10: 人群资产缺失（crowd_v4/v3），退回 v2");
+                GD.PushWarning("WO-10: 人群资产缺失（crowd_v5/v4/v3），退回 v2");
         }
         if (_crowdV3Scene == null || _crowdV3Scene.Instantiate() is not Node3D model)
             return null;
@@ -1755,29 +1758,55 @@ public partial class CampusSpike : Node3D
         model.RotationDegrees = new Vector3(0f, 270f + (index % 7) * 3f, 0f);
         float heightBias = 0.94f + (index % 5) * 0.022f;
         model.Scale = Vector3.One * heightBias;
-        StandardMaterial3D material = CrowdV3Material(index % 6);
+        StandardMaterial3D clothes = CrowdV3Material(index % 6);
+        StandardMaterial3D skin = CrowdSkinMaterial();
         foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
         {
             if (node is not MeshInstance3D mesh)
                 continue;
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             mesh.Layers = 3;
-            mesh.MaterialOverride = material;
+            // 整mesh 覆盖会连皮肤槽一起染色，所以 v5 必须逐表面配材；旧资产才走 override。
+            if (!TryApplyCrowdSurfaces(mesh, clothes, skin))
+                mesh.MaterialOverride = clothes;
         }
         return model;
+    }
+
+    /// <summary>
+    /// v5 人群逐表面配材：任一表面认不出槽名就整体放弃（交回整mesh 覆盖），
+    /// 避免半套材质、旧资产行为不变。
+    /// </summary>
+    private static bool TryApplyCrowdSurfaces(
+        MeshInstance3D mesh, StandardMaterial3D clothes, StandardMaterial3D skin)
+    {
+        Mesh? res = mesh.Mesh;
+        if (res == null || res.GetSurfaceCount() == 0)
+            return false;
+        bool any = false;
+        for (int i = 0; i < res.GetSurfaceCount(); i++)
+        {
+            string name = res.SurfaceGetMaterial(i)?.ResourceName ?? string.Empty;
+            bool isSkin = name.StartsWith("CrowdV5Skin", System.StringComparison.Ordinal);
+            if (!isSkin && !name.StartsWith("CrowdV5Clothes", System.StringComparison.Ordinal))
+                return false;
+            mesh.SetSurfaceOverrideMaterial(i, isSkin ? skin : clothes);
+            any = true;
+        }
+        return any;
     }
 
     private static readonly Color[] CrowdV3Tints =
     {
         new(1.00f, 1.00f, 1.00f),
-        new(0.93f, 0.95f, 1.02f),
-        new(1.04f, 0.99f, 0.94f),
-        new(0.88f, 0.90f, 0.95f),
-        new(1.00f, 1.02f, 0.98f),
-        new(0.96f, 0.90f, 0.87f),
+        new(0.82f, 0.88f, 1.00f),
+        new(0.98f, 1.00f, 0.86f),
+        new(0.74f, 0.80f, 0.92f),
+        new(0.90f, 0.90f, 0.92f),
+        new(1.00f, 0.90f, 0.86f),
     };
 
-    /// <summary>人群 v3 的 6 套色调：共享网格，材质按变体进 GeometryKit 缓存（AUD-541 口径）。</summary>
+    /// <summary>人群 v3 的 6 套衣物色调：共享网格，材质按变体进 GeometryKit 缓存（AUD-541 口径）。</summary>
     private StandardMaterial3D CrowdV3Material(int variant)
     {
         if (_crowdV3Mats.TryGetValue(variant, out StandardMaterial3D? cached))
@@ -1794,6 +1823,23 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D material = GeometryKit.SharedClone("CrowdV3Body" + variant, template);
         _crowdV3Mats[variant] = material;
         return material;
+    }
+
+    /// <summary>人群 v5 皮肤槽：不参与变体染色，只吃烘焙顶点色。</summary>
+    private StandardMaterial3D CrowdSkinMaterial()
+    {
+        if (_crowdSkinMat != null)
+            return _crowdSkinMat;
+        var template = new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true,
+            Metallic = 0f,
+            MetallicSpecular = 0.08f,
+            Roughness = 0.68f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+        };
+        _crowdSkinMat = GeometryKit.SharedClone("CrowdV5Skin", template);
+        return _crowdSkinMat;
     }
 
     /// <summary>
@@ -3071,8 +3117,8 @@ public partial class CampusSpike : Node3D
         // 读成"环湖一圈黑方块"（取证图 s17-lakewide 实拍），换成 S14 已入库的
         // veg_rock_a/b/c 三块 Blender 景石，按角位分 3 个 MultiMesh 批（4/3/3 共 10）。
         // 落位口径不变：r≥16.9（草坡/芦苇之外），pivot 在石底，压 0.78 sy 半沉。
-        // S18b：原来借 S14 的 veg_rock_a/b/c（subdiv 3、只有低频起伏），放大到 1m 级
-        // 读成"低模灰团"；改用 site_boulder_a/b/c（subdiv 4 + 两层高频，pivot 在石底）。
+        // S18b：原来借 S14 的 veg_rock_a/b/c（subdiv 3、低频起伏），放大到 1m 级读成
+        // "低模灰团"；改用 site_boulder_a/b/c（subdiv 4 + 两层高频，立地 pivot）。
         string[] rockVariants = { "site_boulder_a", "site_boulder_b", "site_boulder_c" };
         int[] rockPerVariant = { 4, 3, 3 };
         var rockBatches = new MultiMesh[rockVariants.Length];
@@ -3117,7 +3163,7 @@ public partial class CampusSpike : Node3D
                 Name = "SlopeRocks_" + k,
                 Multimesh = rockBatches[k],
                 // 材质仍走湖岸共享石料（LakeRock 0.32）。试过用资产自带 bankstone 图集：
-                // 石面 UV 落在图集浅灰勾缝上，出图是"白石头+黑顶"，比纯灰更糟，已回退。
+                // 石面 UV 落在图集的浅灰勾缝上，出图是"白石头+黑顶"，比纯灰更糟，已回退。
                 MaterialOverride = rock,
             });
         }
@@ -4131,6 +4177,7 @@ public partial class CampusSpike : Node3D
         inst.QueueFree();
         return mesh;
     }
+
     /// <summary>把资产各 surface 的材质换成 GeometryKit 共享实例（AUD-541 口径）。</summary>
     private static void ApplySharedKitMaterial(Node root, string tag)
     {
