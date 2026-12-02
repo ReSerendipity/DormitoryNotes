@@ -91,12 +91,16 @@ namespace DormitoryNotes.Core
             else if (signal < up)
             {
                 _stable += frameMs / 1000f;
-                if (_stable > 6f && _scale < MaxScale - 0.001f)
+                // 升档比降档慢，但别慢到"读档后先糊 40 秒"：GPU 信号可信时 4 s 一档、步长 0.10；
+                // 退回帧距时信号分辨率只有 16.7/33.3 两档，容易误判，故 10 s 一档、步长 0.05。
+                float need = _gpuValid ? 4f : 10f;
+                float step = _gpuValid ? 0.10f : 0.05f;
+                if (_stable > need && _scale < MaxScale - 0.001f)
                 {
-                    _scale = Mathf.Min(MaxScale, _scale + 0.05f);
+                    _scale = Mathf.Min(MaxScale, _scale + step);
                     Apply(vp, "up", signal);
                     _stable = 0f;
-                    _cooldown = 2f;
+                    _cooldown = 1f;
                 }
             }
             else
