@@ -19,6 +19,12 @@ public static class Cc0SurfaceTextures
         public string Sha256 = string.Empty;
         public int Width;
         public int Height;
+
+        /// <summary>
+        /// 退役贴图：文件仍入库且哈希冻结（磁盘账照核），但代码里已不再有材质使用它。
+        /// S14 起校园树改走 Blender veg kit + nature 贴图，`AC_Bark004` 失去最后一个使用者。
+        /// </summary>
+        public bool Retired;
     }
 
     public static readonly Def Asphalt009 = new()
@@ -55,6 +61,9 @@ public static class Cc0SurfaceTextures
         Bytes = 5686988,
         Sha256 = "0F58EE777450FD5A709FA2CD1046E8A224C6EFD60E221507F2E61D0AA1E3C682",
         Width = 2048, Height = 2048,
+        // S14：唯一使用者（程序化 BuildTree 的树皮 Box）已换成 Blender veg kit，
+        // 磁盘账保留（bytes/SHA256 仍锁），材质/使用两项按退役跳过。
+        Retired = true,
     };
 
     public static readonly Def BrownMud03 = new()

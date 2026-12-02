@@ -145,6 +145,7 @@ namespace DormitoryNotes.World
         private Node3D? _duskLitWindows;
         private OmniLight3D? _duskFill;
         private OmniLight3D? _duskCoolFill;
+        private OmniLight3D? _duskPlazaFill;
         /// <summary>M7BD：窗玻璃共享材质（Vis_WinGlassBatch 的 MaterialOverride），
         /// 黄昏反照由 ApplySkybox 的 warm 权重写 dusk_mix，避免再刷一层时间曲线。</summary>
         private ShaderMaterial? _windowGlassMaterial;
@@ -236,7 +237,9 @@ namespace DormitoryNotes.World
         private static StandardMaterial3D? FindLampGlowRecursive(Node node)
         {
             string name = node.Name.ToString();
-            if (node is MeshInstance3D mesh && name.Contains("Lamp") && name.EndsWith("_Head")
+
+            // S17：路灯换成 glb 后，灯头壳（_Head）是不发光白瓷，唯一发光面是灯罩 _Glass。
+            if (node is MeshInstance3D mesh && name.Contains("Lamp") && name.EndsWith("_Glass")
                 && mesh.MaterialOverride is StandardMaterial3D mat && mat.EmissionEnabled)
                 return mat;
             foreach (var child in node.GetChildren())
@@ -531,11 +534,15 @@ namespace DormitoryNotes.World
             if (_duskFill == null || !IsInstanceValid(_duskFill))
                 _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
             if (_duskFill != null)
-                _duskFill.LightEnergy = warm * 0.95f;
+                _duskFill.LightEnergy = warm * 1.05f;
             if (_duskCoolFill == null || !IsInstanceValid(_duskCoolFill))
                 _duskCoolFill = GetTree().Root.FindChild("DuskFacadeCool", true, false) as OmniLight3D;
             if (_duskCoolFill != null)
-                _duskCoolFill.LightEnergy = warm * 1.15f;
+                _duskCoolFill.LightEnergy = warm * 0.95f;
+            if (_duskPlazaFill == null || !IsInstanceValid(_duskPlazaFill))
+                _duskPlazaFill = GetTree().Root.FindChild("DuskPlazaFill", true, false) as OmniLight3D;
+            if (_duskPlazaFill != null)
+                _duskPlazaFill.LightEnergy = warm * 0.35f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
 
@@ -602,9 +609,9 @@ namespace DormitoryNotes.World
             if (_windowGlassMaterial != null)
                 _windowGlassMaterial.SetShaderParameter("dusk_mix", warm * 0.85f);
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
-            float cloudCover = 0.34f + 0.10f * sunStrength + 0.82f * warm;
-            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.18f, 0.94f));
-            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.70f, 0f, 0.70f));
+            float cloudCover = 0.34f + 0.10f * sunStrength + 0.86f * warm;
+            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.18f, 0.97f));
+            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.72f, 0f, 0.72f));
             // 流星烟带只在黄昏出现；移动端的 meteor_amount 已在
             // VisualEnvironment 里写 0，不会被这里重新打开。
             skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(duskWarm, 0f, 1f));

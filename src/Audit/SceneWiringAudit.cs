@@ -345,11 +345,20 @@ namespace DormitoryNotes.Audit
             Check(textOk, "AUD-215", "四件提示文案 + 招牌文字源仓逐字");
             Check(bodyOk, "AUD-216", "四件射线命中柱 0.3×2.0×0.3（功能必需抬到眼高）");
 
-            // AUD-723（批 3 续件 2026-11-20）：篮球架——SceneContent 子树计数（ basketball 活动
-            // 点语义位替位，源值不在本机，残差注记见 BuildSceneContent，候源仓核对销账）。
+            // AUD-723（批 3 续件 2026-11-20；S16 2026-12-01 改判据）：
+            // 篮球架——S16 起立柱/斜撑/篮板/筐圈合进 `site_hoop.glb` 单实例，
+            // 判据由「3 个 Hoop_ 前缀节点」改为「Hoop_Rack 单实例且带网格」。
             Node? content = FindNodeByName(_spike, "SceneContent");
-            Check(content != null && CountByPrefix(content, "Hoop_") == 3, "AUD-723",
-                $"篮球架 3 件（立柱/篮板/筐圈，实={(content == null ? -1 : CountByPrefix(content, "Hoop_"))}）");
+            Node? rack = content?.FindChild("Hoop_Rack", true, false);
+            int rackMesh = 0;
+            if (rack != null)
+            {
+                foreach (Node n in rack.GetChildren())
+                    if (n is MeshInstance3D { Mesh: not null })
+                        rackMesh++;
+            }
+            Check(rack != null && rackMesh > 0, "AUD-723",
+                $"篮球架 1 件 glb 实例（Hoop_Rack，网格件={rackMesh}，替旧 3 件 Box/Cylinder）");
         }
 
         private void AuditCanteenWindow()
@@ -496,6 +505,54 @@ namespace DormitoryNotes.Audit
                     animOk = false;
             }
             Check(animOk, "AUD-259", "FBX 动画库在树（walk/idle clips 每名在位）");
+
+            // AUD-260（S08）：校服资产挂接——每名 StudentModel 下有 uni_* 宿主节点，内含
+            // 恰好 1 张 MeshInstance3D 且 Skeleton 指向学生自身骨架（非空 = 复用 walk/idle）；
+            // 三套款式（夏/秋/体育）在六人名下齐全。资产缺失/未绑骨架判红，不 skip。
+            bool uniformOk = true;
+            var styleCounts = new Dictionary<string, int>();
+            foreach (string name in npcNames)
+            {
+                var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
+                var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+                Node? uni = null;
+                if (model != null)
+                {
+                    foreach (Node child in model.GetChildren())
+                    {
+                        if (child.Name.ToString().StartsWith("uni_", StringComparison.Ordinal))
+                        {
+                            uni = child;
+                            break;
+                        }
+                    }
+                }
+                if (uni == null)
+                {
+                    uniformOk = false;
+                    continue;
+                }
+
+                string style = uni.Name.ToString();
+                styleCounts[style] = styleCounts.TryGetValue(style, out int c) ? c + 1 : 1;
+
+                int meshCount = 0;
+                bool skinned = false;
+                foreach (Node node in uni.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    if (node is MeshInstance3D mesh)
+                    {
+                        meshCount++;
+                        if (!string.IsNullOrEmpty(mesh.Skeleton))
+                            skinned = true;
+                    }
+                }
+                if (meshCount != 1 || !skinned)
+                    uniformOk = false;
+            }
+
+            Check(uniformOk && styleCounts.Count == 3, "AUD-260",
+                $"六名命名 NPC 校服挂接（单 mesh + Skeleton 复用学生骨架，实={styleCounts.Count}/3 款）");
         }
 
         private static int CountMeshes(Node? root)
@@ -737,24 +794,37 @@ namespace DormitoryNotes.Audit
                 $"楼梯井开口 3.08×1.4（x{openX0:F2}~{openX1:F2}、z{openZ0:F2}~{openZ1:F2}），" +
                 $"斜面碰撞 {ramp?.RotationDegrees.Z:F2}°＜45° 可通行");
 
+            // S07 资产化：栏板视觉换成 hall_stair_rail ×6（Dorm2F_RailSeg_00..05，
+            // 41.76° 坡度 bake 在资产里，每侧 3 段拼接）；判据相应改为
+            // 「6 段资产在树且源网格来自 hall kit」，碰撞盒尺寸/角度判据原样保留。
+            int railSegs = CountByPrefix(_spike, "Dorm2F_RailSeg_");
+            bool railAssetOk = railSegs == 6;
+            for (int i = 0; i < 6 && railAssetOk; i++)
+            {
+                var seg = FindNodeByName(_spike, $"Dorm2F_RailSeg_{i:00}") as MeshInstance3D;
+                if (seg == null || seg.Mesh == null
+                    || !seg.Mesh.ResourcePath.Contains("models/hall/"))
+                    railAssetOk = false;
+            }
+
             bool railsOk = true;
             for (int i = 0; i < 2; i++)
             {
-                var vis = FindNodeByName(_spike, $"Dorm2F_Rail_{i}") as MeshInstance3D;
                 var body = FindNodeByName(_spike, $"Dorm2F_Rail_{i}_Body") as StaticBody3D;
-                Vector3? viz = (vis?.Mesh as BoxMesh)?.Size;
                 CollisionShape3D? col = body == null ? null : FindByType<CollisionShape3D>(body);
                 var colBox = col?.Shape as BoxShape3D;
-                if (vis == null || body == null || viz == null || colBox == null
-                    || viz.Value.DistanceTo(colBox.Size) > 0.001f
-                    || Mathf.Abs(viz.Value.Y - 1f) > 0.001f
-                    || Mathf.Abs(vis.RotationDegrees.Z - 41.76f) > 0.5f)
+                if (body == null || colBox == null
+                    || Mathf.Abs(colBox.Size.X - 4.12904f) > 0.01f
+                    || Mathf.Abs(colBox.Size.Y - 1f) > 0.001f
+                    || Mathf.Abs(colBox.Size.Z - 0.06f) > 0.001f
+                    || Mathf.Abs(body.RotationDegrees.Z - 41.76f) > 0.5f)
                     railsOk = false;
             }
             // 栏板端部不得侵入 1F 隔墙门洞净宽（洞 x∈[7.4,8.6]）：railX0=9.6，左端 x≈8.93
             const float railX0 = 9.6f, railSin = 2.75f / 4.12904f;
-            Check(railsOk && railX0 - railSin > 8.6f, "AUD-285",
-                $"双栏板 2 段（1.0 高、可视与碰撞同尺寸），端部 x≈{railX0 - railSin:F2} 不侵入门洞");
+            Check(railsOk && railAssetOk && railX0 - railSin > 8.6f, "AUD-285",
+                $"双栏板：hall_stair_rail 6 段资产在树（实={railSegs}），碰撞盒 4.129×1.0×0.06 " +
+                $"与可视同尺寸，端部 x≈{railX0 - railSin:F2} 不侵入门洞");
 
             Check(slabE != null && slabS != null && slabEBox != null && slabSBox != null
                   && slabE.GlobalPosition.X - slabEBox.Size.X / 2f <= 12.69f
@@ -1010,6 +1080,14 @@ namespace DormitoryNotes.Audit
                 else if (firstFileBad.Length == 0)
                     firstFileBad = def.FileName + " 字节/哈希不符";
 
+                if (def.Retired)
+                {
+                    // 退役贴图只核磁盘账（S14：TreeBark 已无使用者）
+                    materialsOk++;
+                    usedOk++;
+                    continue;
+                }
+
                 Texture2D? texture = Spike.Cc0SurfaceTextures.Get(def);
                 StandardMaterial3D? mat = GeometryKit.GetCached(def.MaterialName);
                 bool sizeOk = texture != null
@@ -1053,6 +1131,68 @@ namespace DormitoryNotes.Audit
             Check(grassOk && roadOk, "AUD-715",
                 $"P9 草地/主路世界空间 shader 挂载 + 运行时噪声图绑定" +
                 $"（草地：{(grassOk ? "OK" : grassWhy)}；主路：{(roadOk ? "OK" : roadWhy)}）");
+
+            // S15（2026-11-30）：场地/道路视觉全部换 Blender 模块（assets/art/models/site/），
+            // 代码侧只留碰撞盒 + 按网格铺。判据落在「实例数 / 共享 atlas 材质 / 落位高度 /
+            // 旧盒子与假缝清账」上，不看单块 BoxMesh 尺寸。
+            MultiMeshInstance3D? s15Ground = FindNodeByName(_spike, "Ground") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Walk = FindNodeByName(_spike, "Path_Teaching") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Plaza = FindNodeByName(_spike, "Vis_WetForecourt") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Curb = FindNodeByName(_spike, "Site_CurbLine") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Grate = FindNodeByName(_spike, "Site_DrainGrates") as MultiMeshInstance3D;
+
+            static int Inst(MultiMeshInstance3D? m) => m?.Multimesh?.InstanceCount ?? -1;
+            static float AabbTop(MultiMeshInstance3D m) => m.Multimesh.CustomAabb.Position.Y
+                + m.Multimesh.CustomAabb.Size.Y * 0.5f;
+            Material? s15Trim = DormitoryNotes.World.SiteTiles.Trim();
+            bool trimOk = s15Trim != null
+                && s15Walk?.MaterialOverride == s15Trim
+                && s15Plaza?.MaterialOverride == s15Trim
+                && s15Curb?.MaterialOverride == s15Trim
+                && s15Grate?.MaterialOverride == s15Trim;
+            Check(Inst(s15Ground) == 1260 && Inst(s15Road) == 15 && Inst(s15Walk) == 16
+                  && Inst(s15Plaza) == 578 && Inst(s15Curb) == 178 && Inst(s15Grate) == 16
+                  && trimOk,
+                "AUD-724",
+                $"S15 场地模块铺装：4m 地砖 {Inst(s15Ground)}/1260、6m 沥青 {Inst(s15Road)}/15、" +
+                $"2.5×2 透水砖 {Inst(s15Walk)}/16、2m 广场板 {Inst(s15Plaza)}/578、" +
+                $"路缘石 {Inst(s15Curb)}/178、篦子 {Inst(s15Grate)}/16" +
+                $"（步道/广场/缘石/篦子共用 SiteGroundTrim：{(trimOk ? "OK" : "未共用")}）");
+
+            bool s15Heights = s15Ground != null && Mathf.Abs(AabbTop(s15Ground) - 0f) < 0.005f
+                && s15Road != null && Mathf.Abs(AabbTop(s15Road) - 0.06f) < 0.005f
+                && s15Walk != null && Mathf.Abs(AabbTop(s15Walk) - 0.03f) < 0.005f
+                && s15Plaza != null && Mathf.Abs(AabbTop(s15Plaza) - 0.022f) < 0.005f;
+            // 前庭不得盖住步道：广场板北缘正好收在步道南缘 z=-50，且顶面低 8mm。
+            bool s15NoCover = s15Plaza != null
+                && s15Plaza.Multimesh.CustomAabb.Position.Z >= -50.01f
+                && s15Walk != null
+                && AabbTop(s15Walk) > AabbTop(s15Plaza);
+            bool s15Extent = s15Plaza != null
+                && Mathf.Abs(s15Plaza.Multimesh.CustomAabb.Size.X - 34f) < 0.01f
+                && Mathf.Abs(s15Plaza.Multimesh.CustomAabb.Size.Z - 68f) < 0.01f
+                && s15Road != null
+                && Mathf.Abs(s15Road.Multimesh.CustomAabb.Position.Z - (-87f)) < 0.01f
+                && Mathf.Abs(s15Road.Multimesh.CustomAabb.Size.Z - 89f) < 0.01f;
+            Check(s15Heights && s15NoCover && s15Extent, "AUD-725",
+                $"S15 场地落位：顶面 地 0.00 / 路 0.06 / 步道 0.03 / 前庭 0.022（" +
+                $"{(s15Heights ? "OK" : "高度不符")}；前庭不盖步道 {(s15NoCover ? "OK" : "盖住")}；" +
+                $"前庭 34×68、主路 z-87 起 89m {(s15Extent ? "OK" : "覆盖不符")}）");
+
+            // 旧视觉清账：四个节点不能再留 MeshInstance3D（盒子视觉），前庭 4m/2m 假缝整组已删，
+            // 但碰撞真源（Ground_Collider / MainRoad_Collider）必须还在——S15 只换视觉不动碰撞。
+            bool s15NoBoxVisual = FindNodeByName(_spike, "Ground") is not MeshInstance3D
+                && FindNodeByName(_spike, "MainRoad") is not MeshInstance3D
+                && FindNodeByName(_spike, "Path_Teaching") is not MeshInstance3D
+                && FindNodeByName(_spike, "Vis_WetForecourt") is not MeshInstance3D;
+            bool s15JointsGone = FindNodeByName(_spike, "Vis_ForecourtJoints") == null;
+            bool s15Colliders = FindNodeByName(_spike, "Ground_Collider") is StaticBody3D
+                && FindNodeByName(_spike, "MainRoad_Collider") is StaticBody3D;
+            Check(s15NoBoxVisual && s15JointsGone && s15Colliders, "AUD-726",
+                $"S15 换血清账：四个视觉节点无 BoxMesh 残留 {(s15NoBoxVisual ? "OK" : "有")}、" +
+                $"前庭假缝节点已删 {(s15JointsGone ? "OK" : "还在")}、" +
+                $"地面/主路碰撞盒仍在 {(s15Colliders ? "OK" : "缺")}");
 
             // P9-B3（2026-11-19）：金属磨损 shader（路灯杆/灯臂 + 长椅铁架）
             // 与南门斑马线/停止线。全部只判运行期真值，不认"建了材质不用"。
@@ -1110,16 +1250,19 @@ namespace DormitoryNotes.Audit
 
             MeshInstance3D? cross0 = FindNodeByName(_spike, "Vis_Crosswalk_00") as MeshInstance3D;
             MeshInstance3D? stopLine = FindNodeByName(_spike, "Vis_StopLine") as MeshInstance3D;
-            bool markingGeom = cross0?.Mesh is BoxMesh crossMesh
-                               && Mathf.Abs(crossMesh.Size.X - 0.45f) < 0.001f
-                               && Mathf.Abs(crossMesh.Size.Z - 0.70f) < 0.001f
-                               && stopLine?.Mesh is BoxMesh stopMesh
-                               && Mathf.Abs(stopMesh.Size.X - 5.2f) < 0.001f;
+            // S17：标线几何换成 glb 板（6mm 厚、抬离路面），尺寸从 mesh AABB 读，
+            // 停止线靠节点 scale.x=5.2 拉满 5.2m（AABB 是网格局部，不带 scale）。
+            Vector3 crossSize = cross0?.Mesh?.GetAabb().Size ?? Vector3.Zero;
+            bool markingGeom = Mathf.Abs(crossSize.X - 0.45f) < 0.01f
+                               && Mathf.Abs(crossSize.Z - 0.70f) < 0.01f
+                               && crossSize.Y > 0.004f
+                               && stopLine?.Mesh != null
+                               && Mathf.Abs(stopLine.Scale.X - 5.2f) < 0.01f;
             bool markingPlacement = cross0 != null
-                                    && cross0.Position.Y > 0.064f
-                                    && Mathf.Abs(cross0.Position.Z + 6f) < 0.01f
+                                    && cross0.GlobalPosition.Y > 0.064f
+                                    && Mathf.Abs(cross0.GlobalPosition.Z + 6f) < 0.01f
                                     && stopLine != null
-                                    && Mathf.Abs(stopLine.Position.Z + 4.55f) < 0.01f;
+                                    && Mathf.Abs(stopLine.GlobalPosition.Z + 4.55f) < 0.01f;
             bool markingShared = cross0?.MaterialOverride != null
                                  && GeometryKit.IsSharedMaterial(cross0.MaterialOverride)
                                  && cross0.MaterialOverride == stopLine?.MaterialOverride;
@@ -1135,10 +1278,19 @@ namespace DormitoryNotes.Audit
         private bool GroundShaderMounted(string nodeName, Texture2D? albedo, out string why)
         {
             why = string.Empty;
-            MeshInstance3D? mesh = FindNodeByName(_spike, nodeName) as MeshInstance3D;
+            // S15：地面/主路视觉已改为 Blender 模块的 MultiMesh 铺装（GeometryInstance3D），
+            // 判据从「单块 MeshInstance3D」放宽到「几何实例 + 共享 shader 材质 + 实例非空」，
+            // 世界空间 shader 的挂载口径不变（仍是 GroundGrass/GroundAsphalt 同一实例）。
+            GeometryInstance3D? mesh = FindNodeByName(_spike, nodeName) as GeometryInstance3D;
             if (mesh?.MaterialOverride is not ShaderMaterial mat)
             {
                 why = nodeName + " 非 ShaderMaterial";
+                return false;
+            }
+            if (mesh is MultiMeshInstance3D mmi
+                && (mmi.Multimesh == null || mmi.Multimesh.InstanceCount == 0))
+            {
+                why = nodeName + " MultiMesh 实例为空";
                 return false;
             }
 
@@ -1166,6 +1318,21 @@ namespace DormitoryNotes.Audit
         /// <summary>收集子树内所有 MeshInstance3D 的有效材质（引用去重）。</summary>
         private static void CollectUsedMaterials(Node node, List<Material> into)
         {
+            // S15：MultiMesh 铺装（Ground/MainRoad/步道/前庭）也属于「材质真被用」，
+            // 否则 AUD-402 会把只剩 MultiMesh 使用者的 GroundAsphalt 判成未使用。
+            if (node is MultiMeshInstance3D mmi)
+            {
+                if (mmi.MaterialOverride != null)
+                    AddUniqueMaterial(into, mmi.MaterialOverride);
+                else if (mmi.Multimesh?.Mesh != null)
+                {
+                    int surfaces = mmi.Multimesh.Mesh.GetSurfaceCount();
+                    for (int i = 0; i < surfaces; i++)
+                        if (mmi.Multimesh.Mesh.SurfaceGetMaterial(i) is Material surfaceMat)
+                            AddUniqueMaterial(into, surfaceMat);
+                }
+            }
+
             if (node is MeshInstance3D mesh)
             {
                 if (mesh.MaterialOverride != null)
@@ -1271,18 +1438,26 @@ namespace DormitoryNotes.Audit
             // AUD-421 转真判据（场景几何复刻批）：spike 3 栋楼体的立面细件按 Unity
             // CampusBuilder.BuildFacadeTrim 数值/命名落位后，逐件判存在与计数；
             // 计数按 spike 楼体数（3）派生，不是把 Unity 6 栋的 24/25/36 硬套到 3 栋。
-            Check(CountByPrefix(_spike, "Parapet_") == 12, "AUD-421",
-                $"女儿墙 12 段（3 栋×4 边，实={CountByPrefix(_spike, "Parapet_")}）");
-            Check(CountByPrefix(_spike, "ParapetCap_") == 12, "AUD-422",
-                $"压顶 12 段（3 栋×4 边，实={CountByPrefix(_spike, "ParapetCap_")}）");
-            Check(CountByPrefix(_spike, "PlinthBand_") == 14, "AUD-423",
-                $"勒脚 14 段（教学/宿舍 5+5 拆门洞、食堂 4，实={CountByPrefix(_spike, "PlinthBand_")}）");
+            // S11 口径变更：教学楼女儿墙/压顶/勒脚已含进外壳资产（teach_slab_edges / teach_canopy），
+            // 代码不再重复建；剩余计数为食堂 4+宿舍 4（女儿墙/压顶）、宿舍 5+食堂 4（勒脚）。
+            Check(CountByPrefix(_spike, "Parapet_") == 8, "AUD-421",
+                $"女儿墙代码段 8（食堂 4 + 宿舍 4；教学楼由 teach_slab_edges 资产承担，" +
+                $"实={CountByPrefix(_spike, "Parapet_")}）");
+            Check(CountByPrefix(_spike, "ParapetCap_") == 8, "AUD-422",
+                $"压顶代码段 8（食堂 4 + 宿舍 4；教学楼同上为资产，" +
+                $"实={CountByPrefix(_spike, "ParapetCap_")}）");
+            Check(CountByPrefix(_spike, "PlinthBand_") == 9, "AUD-423",
+                $"勒脚代码段 9（宿舍 5 拆门洞 + 食堂 4；教学楼五段在 teach_canopy 资产，" +
+                $"实={CountByPrefix(_spike, "PlinthBand_")}）");
             Check(CountByPrefix(_spike, "DrainPipe_") == 6, "AUD-424",
                 $"雨水管 6 根（3 栋×2，实={CountByPrefix(_spike, "DrainPipe_")}）");
             Check(CountByPrefix(_spike, "RoofTank") == 9, "AUD-425",
                 $"屋顶水箱 9 件（源仓单座件数，实={CountByPrefix(_spike, "RoofTank")}）");
-            Check(CountByPrefix(_spike, "RoofAntenna_") == 4, "AUD-426",
-                $"屋顶天线 4 件（立杆+三横杆，实={CountByPrefix(_spike, "RoofAntenna_")}）");
+            // S11 口径变更：教学楼天线已资产化（teach_roof_equip.glb，整件单 mesh），
+            // 代码 RoofAntenna_Teach_* 不再存在；判资产 Teach1F_RoofEquip 在位。
+            Check(FindNodeByName(_spike, "Teach1F_RoofEquip") != null
+                  && CountByPrefix(_spike, "RoofAntenna_") == 0, "AUD-426",
+                "屋顶天线：教学楼为 teach_roof_equip 资产（Teach1F_RoofEquip 在位，立杆+三横杆）");
             Check(CountByPrefix(_spike, "DoorCanopy_") == 3 && CountByPrefix(_spike, "PorchLintel_") == 2,
                 "AUD-427", "宿舍雨棚 3 件 + 两处门头压梁 2 件");
 
@@ -1308,18 +1483,28 @@ namespace DormitoryNotes.Audit
                 "RoofAntenna_", "DoorCanopy_", "PorchLintel_", "NamePlaque_") == 0,
                 "AUD-429", "立面细件零碰撞");
 
-            // P9-C1（2026-11-18，M2 五层更新；M6X 补中间 14 樘）：三栋楼开窗 111 樘
-            // （教学楼五层 84 + 食堂 7 + 宿舍 20），全部窗件按材质合到 3 个 MultiMesh：
-            // glass 111 / frame 666（上下左右+中竖+中横，6×111）/ sill 111。
+            // P9-C1（2026-11-18）→ S11 口径重写：教学楼 84 樘改为窗模块资产
+            // （teach_window_module.glb / _open.glb）：框 84 一档 + 玻璃关闭 76 / 内倒 8 两档；
+            // 食堂 7 + 宿舍 20 仍走旧三批（玻璃 27 / 框 162=6×27 / 台 27）。
+            // 旧口径「玻璃 109 / 框 666 / 台 111」已作废（不是放宽，是几何来源换了）。
             var glassBatch = FindNodeByName(_spike, "Vis_WinGlassBatch") as MultiMeshInstance3D;
             var frameBatch = FindNodeByName(_spike, "Vis_WinFrameBatch") as MultiMeshInstance3D;
             var sillBatch = FindNodeByName(_spike, "Vis_WinSillBatch") as MultiMeshInstance3D;
-            Check(glassBatch?.Multimesh?.InstanceCount == 111
-                  && frameBatch?.Multimesh?.InstanceCount == 666
-                  && sillBatch?.Multimesh?.InstanceCount == 111,
-                "AUD-707", "P9 立面开窗 111 樘，玻璃/框/台 MultiMesh 实例数 111/666/111");
-            Check(CountCollidersUnderPrefixes(_spike, "Vis_Win") == 0, "AUD-708",
-                "P9 立面开窗零碰撞（纯视觉件）");
+            int glassN = glassBatch?.Multimesh?.InstanceCount ?? -1;
+            int frameN = frameBatch?.Multimesh?.InstanceCount ?? -1;
+            int sillN = sillBatch?.Multimesh?.InstanceCount ?? -1;
+            int teachFrameN = (FindNodeByName(_spike, "Vis_TeachWinFrameBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int teachGlassN = (FindNodeByName(_spike, "Vis_TeachWinGlassBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int teachOpenN = (FindNodeByName(_spike, "Vis_TeachWinOpenGlassBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            Check(teachFrameN == 84 && teachGlassN == 76 && teachOpenN == 8
+                  && glassN == 27 && frameN == 162 && sillN == 27,
+                "AUD-707", $"S11 立面开窗：教学楼窗模块 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
+                $"食堂+宿舍 27 樘（玻璃{glassN}/框{frameN}/台{sillN}）");
+            Check(CountCollidersUnderPrefixes(_spike, "Vis_Win", "Vis_TeachWin") == 0, "AUD-708",
+                "P9/S11 立面开窗零碰撞（纯视觉件）");
 
             // P9-C2（2026-11-18）：主路/湖岸补 10 棵程序化树（树干碰撞保留，
             // 只钉数量与命名，不重开既有 Tree_Legacy_Bark004 口径）。
@@ -1343,6 +1528,14 @@ namespace DormitoryNotes.Audit
             bool roofOk = true;
             foreach (var pair in roofs)
             {
+                if (pair.Key == "Teach")
+                {
+                    // S11：教学楼屋面薄板+女儿墙+金属压顶由 teach_slab_edges.glb 承担，代码不再建
+                    // TeachingBuilding_RoofTrim / ParapetCap_Teach_F；改为判资产在位。
+                    if (FindNodeByName(_spike, "Teach1F_ShellSlabEdges") == null)
+                        roofOk = false;
+                    continue;
+                }
                 MeshInstance3D? slab = FindNodeByName(_spike, pair.Value + "_RoofTrim") as MeshInstance3D;
                 MeshInstance3D? cap = FindNodeByName(_spike, "ParapetCap_" + pair.Key + "_F") as MeshInstance3D;
                 if (slab?.Mesh is not BoxMesh slabMesh || slabMesh.Size.Y > 0.7f)
@@ -1356,7 +1549,8 @@ namespace DormitoryNotes.Audit
                     break;
                 }
             }
-            Check(roofOk, "AUD-430", "屋顶为薄板（≤0.7）且女儿墙压顶顶面高于屋脊（整圈可见）");
+            Check(roofOk, "AUD-430",
+                "屋顶为薄板（≤0.7）且压顶顶面高于屋脊（教学楼为 teach_slab_edges 资产在位）");
         }
 
         private void AuditOutdoorProps()
@@ -1385,24 +1579,26 @@ namespace DormitoryNotes.Audit
             int litLampHeads = 0;
             int deadLampHeads = 0;
             string deadNames = string.Empty;
-            var lampHeads = new List<MeshInstance3D>();
-            CollectLampHeads(_spike, lampHeads);
-            foreach (MeshInstance3D head in lampHeads)
+            var lampGlasses = new List<MeshInstance3D>();
+            CollectLampHeads(_spike, lampGlasses);
+            foreach (MeshInstance3D glass in lampGlasses)
             {
-                bool hasLit = head.GetNodeOrNull<OmniLight3D>("Light") != null;
-                bool hasOff = head.GetNodeOrNull<OmniLight3D>("LightOff") != null;
-                bool deadMat = head.MaterialOverride is StandardMaterial3D mat
+                // S17：点光挂在路灯实例根上（旧版在灯头盒内），发光面是 _Glass
+                Node3D? lampRoot = glass.GetParent() as Node3D;
+                bool hasLit = lampRoot?.GetNodeOrNull<OmniLight3D>("Light") != null;
+                bool hasOff = lampRoot?.GetNodeOrNull<OmniLight3D>("LightOff") != null;
+                bool deadMat = glass.MaterialOverride is StandardMaterial3D mat
                                && !mat.EmissionEnabled && GeometryKit.IsSharedMaterial(mat);
                 if (hasLit && !hasOff)
                     litLampHeads++;
                 else if (!hasLit && hasOff && deadMat)
                 {
                     deadLampHeads++;
-                    deadNames += (deadNames.Length == 0 ? string.Empty : ",") + head.Name;
+                    deadNames += (deadNames.Length == 0 ? string.Empty : ",") + glass.Name;
                 }
             }
             Check(litLampHeads == 19 && deadLampHeads == 2
-                  && deadNames == "Lamp_06_Head,Lamp_17_Head", "AUD-616",
+                  && deadNames == "Lamp_06_Glass,Lamp_17_Glass", "AUD-616",
                   $"路灯坏灯态 19 亮/2 坏（源仓 broken：Lamp_06/Lamp_17 只挂 LightOff 且灯头无发光；"
                   + $"实={litLampHeads}/{deadLampHeads} 坏灯={deadNames}）");
 
@@ -1448,6 +1644,10 @@ namespace DormitoryNotes.Audit
             // P7 批 2 段 5（销账制）：教学楼走廊语义区 6 条（3 栋×2 层）随 AUD-501 转真
             // 入账——Known 集合扩 TeachingBuildingCorridor（floor 0/1 各 3），未识别仍须为 0。
             int tbCorridor = volumes.FindAll(v => v.Kind == AreaKind.TeachingBuildingCorridor).Count;
+            // M7CG（2026-11-28 教室样板间）：1F 西端真教室入账（TeachingBuildingClassroom/floor 0）。
+            // Known 集合扩这一类并要求恰好 1 个——未识别区仍必须为 0，不是放宽。
+            int classroom = volumes.FindAll(
+                v => v.Kind == AreaKind.TeachingBuildingClassroom && v.FloorIndex == 0).Count;
             bool Known(World.AreaVolume v) =>
                 (v.Kind == AreaKind.DormitoryHall && v.FloorIndex == 0)
                 || (v.Kind == AreaKind.TeachingBuildingHall && v.FloorIndex == 0)
@@ -1455,35 +1655,38 @@ namespace DormitoryNotes.Audit
                 || (v.Kind == AreaKind.DormitoryShared && v.FloorIndex == 1)
                 || (v.Kind == AreaKind.DormitoryCorridor && v.FloorIndex == 1)
                 || (v.Kind == AreaKind.DormitoryStairwell && v.FloorIndex == 0)
-                || v.Kind == AreaKind.TeachingBuildingCorridor;
+                || v.Kind == AreaKind.TeachingBuildingCorridor
+                || (v.Kind == AreaKind.TeachingBuildingClassroom && v.FloorIndex == 0);
             int unexpected = volumes.FindAll(v => !Known(v)).Count;
             Check(hall == 1 && teaching == 1 && corridor == 1 && stairwell == 1
-                  && tbCorridor == 6 && unexpected == 0, "AUD-441",
-                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 2F 走廊1 + 2F 寝室/水房 + 1F 楼梯前室1（总={volumes.Count}，未识别={unexpected}）");
+                  && tbCorridor == 6 && classroom == 1 && unexpected == 0, "AUD-441",
+                $"语义区=1F 宿舍门厅1 + 1F 教学楼门厅1 + 1F 教室1 + 2F 走廊1 + 2F 寝室/水房 + 1F 楼梯前室1（总={volumes.Count}，未识别={unexpected}）");
             Check(FindNodeByName(_spike, "DormitoryDoor") != null, "AUD-442", "宿舍门锚点存在");
             Check(CountByType<AreaRegistry>(_spike) == 1, "AUD-443", "AreaRegistry 恰好 1 个");
         }
 
         private void AuditRoadClearance()
         {
-            MeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MeshInstance3D;
-            // 源仓 CampusBuilder.cs:98-100「校门 → 湖南岸广场」：主路南端接校门、北端收在湖岸前，
-            // 故长度上限＝校门到岸前（89m）；AUD-704 另核北端与水面南缘的 1m 间距。
-            // 口径变更（用户 2026-11-04 拍板）：原判据为「长度≥100m」，该值是**未搬湖时的代理值**
-            // （湖未落到 -102 前路可一路贯通）；搬湖后改为按真实收岸关系核对——南端接南门 z=+2、
-            // 北端收在湖岸前（≥85m），并由 AUD-704 校验北端与水面南缘的真实间距。
-            // 不是放宽阈值：判据换成源仓真实几何关系，长度数字随之由 104→89。
-            Check(road?.Mesh is BoxMesh box && box.Size.Z >= 85f
-                  && Mathf.Abs(road.Position.Z + box.Size.Z / 2f - 2f) < 0.01f, "AUD-451",
-                $"主干道贯通南门→湖岸（南端 z=+2，长度 {(road?.Mesh as BoxMesh)?.Size.Z ?? 0f:F0}m ≥85）");
+            // S15：主路视觉＝`site_road_straight` 6m 模块 15 件（MultiMesh）。
+            // 判据同步换口径：模块数 ≥15、合成足迹 6×89、南端仍在 z=+2。
+            MultiMeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
+            Aabb roadBox = road?.Multimesh?.CustomAabb ?? new Aabb();
+            Check(road?.Multimesh != null && road.Multimesh.InstanceCount >= 15
+                  && Mathf.Abs(roadBox.Size.Z - 89f) < 0.6f
+                  && Mathf.Abs(roadBox.Size.X - 6f) < 0.2f
+                  && Mathf.Abs(roadBox.Position.Z + 87f) < 0.6f, "AUD-451",
+                $"主干道贯通南门→湖岸（6m 模块 ×{road?.Multimesh?.InstanceCount ?? 0}，" +
+                $"足迹 {roadBox.Size.Z:F0}m ≥85，南端 z=+2）");
 
             // 教学楼前步道（源仓 Path_Teaching，5m 宽×0.08 厚、无碰撞）
-            MeshInstance3D? path = FindNodeByName(_spike, "Path_Teaching") as MeshInstance3D;
-            Check(path?.Mesh is BoxMesh pathBox
-                  && Mathf.Abs(pathBox.Size.X - 20f) < 0.01f
-                  && Mathf.Abs(pathBox.Size.Z - 4f) < 0.01f
-                  && Mathf.Abs(path.Position.Z + 52f) < 0.01f, "AUD-452",
-                "教学楼前步道在树（20×4m @ z=-52，贴楼正面）");
+            // S15：`site_pave_walk` 2.5×2m 模块 8×2=16 件铺满 20×4。
+            MultiMeshInstance3D? path = FindNodeByName(_spike, "Path_Teaching") as MultiMeshInstance3D;
+            Aabb pathBox = path?.Multimesh?.CustomAabb ?? new Aabb();
+            Check(path?.Multimesh != null && path.Multimesh.InstanceCount == 16
+                  && Mathf.Abs(pathBox.Size.X - 20f) < 0.1f
+                  && Mathf.Abs(pathBox.Size.Z - 4f) < 0.1f
+                  && Mathf.Abs(pathBox.Position.Z + 54f) < 0.1f, "AUD-452",
+                "教学楼前步道在树（20×4m @ z=-52，贴楼正面；2.5×2 模块 16 件）");
             Check(CountCollidersUnderPrefixes(_spike, "Path_") == 0, "AUD-453",
                 "步道装饰件零碰撞");
         }
@@ -1704,10 +1907,12 @@ namespace DormitoryNotes.Audit
             // 宿舍 2F 室内批次而保持 NA；本批 203 房与水房落地后按实际件数核对：
             // 扶手 2 段（源仓≥1）、踢脚线 1 组三面、被褥==1、床头柜==1、
             // 203 门套 4 件/间、水房墙裙 5 段（含门洞侧 2 段）。既有判据一条未放宽。
-            Node3D? rail0 = FindNodeByName(_spike, "Dorm2F_Rail_0") as Node3D;
-            Node3D? rail1 = FindNodeByName(_spike, "Dorm2F_Rail_1") as Node3D;
-            Check(rail0 != null && rail1 != null, "AUD-521",
-                "宿舍 2F 楼梯扶手 2 段（源仓≥1）");
+            // S07 资产化：扶手视觉 = hall_stair_rail ×6（每侧 3 段拼接），
+            // 判据改为按 Dorm2F_RailSeg_ 前缀计 6 段；碰撞盒要求见 AUD-285。
+            int railSegments = CountByPrefix(_spike, "Dorm2F_RailSeg_");
+            Check(railSegments >= 1 && railSegments % 3 == 0 && railSegments / 3 == 2,
+                "AUD-521",
+                $"宿舍 2F 楼梯扶手（源仓≥1）：hall_stair_rail 段数=实{railSegments}（2 侧×3）");
             Node3D? skirt = FindNodeByName(_spike, "Dorm2F_RoomL0_SkirtA") as Node3D;
             int skirtParts = skirt == null ? 0 : CountByType<MeshInstance3D>(skirt);
             Check(skirtParts == 3, "AUD-521",
@@ -1739,9 +1944,9 @@ namespace DormitoryNotes.Audit
             Node3D? pole = FindNodeByName(_spike, "Flagpole") as Node3D;
             CylinderMesh? poleMesh = pole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
             Check(pole != null
-                  && pole.GlobalPosition.DistanceTo(new Vector3(-24.5f, 0, -30)) < 0.01f
+                  && pole.GlobalPosition.DistanceTo(new Vector3(-17.5f, 0, -30)) < 0.01f
                   && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
-                "AUD-526", "旗杆落位 (-24.5,0,-30)，杆 r0.16×h11（源仓尺寸）");
+                "AUD-526", "旗杆落位 (-17.5,0,-30)（S16 从球门里挪出 5.8m），杆 r0.16×h11（源仓尺寸）");
 
             Check(CountCollidersUnderPrefixes(_spike, "SeatBody") == 6
                   && CountCollidersUnderPrefixes(_spike, "TrashBody") == 5
@@ -1909,6 +2114,21 @@ namespace DormitoryNotes.Audit
             string firstMatBad = string.Empty;
             foreach (Spike.Cc0SurfaceTextures.Def def in Spike.Cc0SurfaceTextures.All)
             {
+                if (def.Retired)
+                {
+                    // 退役贴图只核 .import 规格与磁盘账，材质账按退役跳过
+                    if (ImportSpecOk(def, out string retiredSpecWhy))
+                    {
+                        specOk++;
+                        matOk++;
+                    }
+                    else if (firstSpecBad.Length == 0)
+                    {
+                        firstSpecBad = def.FileName + "：" + retiredSpecWhy;
+                    }
+                    continue;
+                }
+
                 if (ImportSpecOk(def, out string specWhy))
                 {
                     specOk++;
@@ -2503,15 +2723,18 @@ namespace DormitoryNotes.Audit
         private void AuditUtilityPoles()
         {
             // AUD-561 转真判据（场景几何复刻批）：源仓 PropBuilder.BuildUtilityPoles 数值直译
+            // S17：杆/横担/绝缘子/拉线合成一件 glb（pivot = 地面中心），电线改悬链单跨。
             Check(CountByPrefix(_spike, "UtilityPole_") == 6, "AUD-561",
                 $"墙外电线杆 6 根（实={CountByPrefix(_spike, "UtilityPole_")}）");
-            MeshInstance3D? first = FindNodeByName(_spike, "UtilityPole_0") as MeshInstance3D;
-            Check(first != null && first.Position.DistanceTo(new Vector3(-68f, 3.5f, -45f)) < 0.01f,
-                "AUD-562", "首杆位置钉在源仓映射点 (-68, 3.5, -45)");
-            Check(CountByPrefix(_spike, "UtilityArm_") == 6
-                  && CountByPrefix(_spike, "UtilityIso_") == 18
-                  && CountByPrefix(_spike, "UtilityWire_") == 10, "AUD-563",
-                "横担 6 / 绝缘子 18 / 电线 10 段（源仓件数）");
+            Node3D? first = FindNodeByName(_spike, "UtilityPole_0") as Node3D;
+            Check(first != null
+                  && first.GlobalPosition.DistanceTo(new Vector3(-68f, 0f, -45f)) < 0.01f,
+                "AUD-562", "首杆落位 (-68, 地面, -45)（pivot 由杆心改到地面中心）");
+            Check(CountByPrefix(_spike, "UtilityArm_") == 0
+                  && CountByPrefix(_spike, "UtilityIso_") == 0
+                  && CountByPrefix(_spike, "UtilityWire_") == 5, "AUD-563",
+                "旧横担/绝缘子 24 件代码件已删（改由杆 glb 自带）；电线 5 跨悬链" +
+                $"（实={CountByPrefix(_spike, "UtilityWire_")}）");
             Check(CountCollidersUnderPrefixes(_spike, "Utility") == 0, "AUD-564",
                 "电线杆全件零碰撞（源仓 E3 红线：不造穿墙隐形墙）");
         }
@@ -2672,8 +2895,11 @@ namespace DormitoryNotes.Audit
             Node? area = FindNodeByName(_spike, "Playground");
             Check(area != null && CountByPrefix(area, "Track_") == 4, "AUD-617",
                 $"跑道直段 4（N/S/W/E，实={(area == null ? -1 : CountByPrefix(area, "Track_"))}）");
-            Check(area != null && CountByPrefix(area, "TrackLine_") == 6, "AUD-617b",
-                $"分道白线 6（N/S×3，实={(area == null ? -1 : CountByPrefix(area, "TrackLine_"))}）");
+            // S16：分道白线 6 条改为 `site_track_line` 3m 模块 ×36（每条 6 件）合批。
+            MultiMeshInstance3D? lines = FindNodeByName(_spike, "TrackLine_Field") as MultiMeshInstance3D;
+            Check(area != null && lines?.Multimesh != null && lines.Multimesh.InstanceCount == 36,
+                "AUD-617b",
+                $"分道白线 6 条 = 3m 模块 ×36（实={lines?.Multimesh?.InstanceCount ?? -1}）");
             Check(area != null && CountByPrefix(area, "TrackArc_") == 12
                   && CountByPrefix(area, "TrackArcP_") == 12, "AUD-617c",
                 $"四角弧段 12 带 + 12 旋转组（实={(area == null ? -1 : CountByPrefix(area, "TrackArc_"))}"
@@ -2682,23 +2908,30 @@ namespace DormitoryNotes.Audit
                 "足球场草皮 26.4×22.4 在树（T_Grass tint 直译）");
             Check(FindNodeByName(_spike, "TrackCenter") != null,
                 "AUD-617e", "TrackCenter 锚点在树（任务判定改指真操场 (-36,-28)）");
-            // AUD-617f（批 3 续件 2026-11-20）：足球门×2——Playground 子树计数（防跨组串扰）；
+            // AUD-617f（批 3 续件 2026-11-20；S16 改判据）：足球门×2 改为 `site_goal.glb`
+            // 单实例（门柱/横梁/后撑/网全在模块里），判据读 MultiMesh 实例数=2。
             // 源值不在本机按场地语义替位（残差注记见 BuildPlayground），候源仓核对销账。
-            Check(area != null && CountByPrefix(area, "Goal_") == 6, "AUD-617f",
-                $"足球门×2（门柱×4+横梁×2，实={(area == null ? -1 : CountByPrefix(area, "Goal_"))}）");
+            MultiMeshInstance3D? goals = FindNodeByName(_spike, "Goal_Field") as MultiMeshInstance3D;
+            Aabb goalBox = goals?.Multimesh?.CustomAabb ?? new Aabb();
+            Check(area != null && goals?.Multimesh != null && goals.Multimesh.InstanceCount == 2
+                  && Mathf.Abs(goalBox.Size.X - 26.4f) < 0.2f, "AUD-617f",
+                $"足球门×2（glb 实例 ×{goals?.Multimesh?.InstanceCount ?? -1}，"
+                + $"两门跨 x={goalBox.Size.X:F1}m）");
         }
 
-        /// <summary>P7 批 2 段 2：停车场直译组——计数限定 ParkingLot 子树（全场景
-        /// "Slot_" 前缀与任务面板槽位串扰，故限子树）。</summary>
+        /// <summary>P7 批 2 段 2：停车场直译组——S16 起 12 个车位（含挡车器/缘线）
+        /// 合进 `site_parking_stall.glb` 12 件 MultiMesh，判据同步改读实例数。</summary>
         private void AuditParkingLot()
         {
             Node? area = FindNodeByName(_spike, "ParkingLot");
-            Check(area != null && CountByPrefix(area, "Slot_") == 12
-                  && CountByPrefix(area, "SlotEdge_") == 2, "AUD-618",
-                $"车位线 12 + 排端边线 2（实={(area == null ? -1 : CountByPrefix(area, "Slot_"))}"
-                + $"/{(area == null ? -1 : CountByPrefix(area, "SlotEdge_"))}）");
-            Check(area != null && CountByPrefix(area, "ParkStop_") == 12, "AUD-618b",
-                $"挡车器 12（6 位×2 排，实={(area == null ? -1 : CountByPrefix(area, "ParkStop_"))}）");
+            MultiMeshInstance3D? stalls = FindNodeByName(_spike, "ParkingStall_Field") as MultiMeshInstance3D;
+            Aabb box = stalls?.Multimesh?.CustomAabb ?? new Aabb();
+            Check(area != null && stalls?.Multimesh != null && stalls.Multimesh.InstanceCount == 12,
+                "AUD-618",
+                $"车位 12（两排各 6，模块宽 5.2 含两侧分割线；实={stalls?.Multimesh?.InstanceCount ?? -1}）");
+            Check(stalls?.Multimesh != null && Mathf.Abs(box.Size.X - 31.4f) < 0.3f
+                  && Mathf.Abs(box.Size.Z - 22.2f) < 0.3f, "AUD-618b",
+                $"挡车器 12 已并入车位模块（足迹 {box.Size.X:F1}×{box.Size.Z:F1}m，仍 6 位×2 排）");
             Check(area != null && CountByPrefix(area, "ParkGate_") == 4, "AUD-618c",
                 $"道闸 4 件套（底座/立柱/横杆/红条，实={(area == null ? -1 : CountByPrefix(area, "ParkGate_"))}）");
         }
@@ -2732,14 +2965,16 @@ namespace DormitoryNotes.Audit
                 + $"实={CountByPrefix(_spike, "WallCollider_")}）");
             Check(CountByPrefix(_spike, "WallBreach_") == 4, "AUD-620b",
                 $"翻墙缺口封堵 4 处（南/北/西/东各一，实={CountByPrefix(_spike, "WallBreach_")}）");
-            Check(CountByPrefix(_spike, "Pillar_S_") == 16
-                  && CountByPrefix(_spike, "Pillar_N_") == 16
-                  && CountByPrefix(_spike, "Pillar_W_") == 17
-                  && CountByPrefix(_spike, "Pillar_E_") == 17, "AUD-620c",
-                $"围墙柱 66（10m 间距，实={CountByPrefix(_spike, "Pillar_S_")}"
-                + $"/{CountByPrefix(_spike, "Pillar_N_")}"
-                + $"/{CountByPrefix(_spike, "Pillar_W_")}"
-                + $"/{CountByPrefix(_spike, "Pillar_E_")}）");
+            // S16：围墙柱改为 `site_wall_pillar.glb` 四段 MultiMesh，判据读实例数
+            //（仍是 S16 / N16 / W17 / E17 = 66，10m 间距不变）。
+            int Pil(string name) =>
+                FindNodeByName(_spike, name) is MultiMeshInstance3D { Multimesh: not null } m
+                    ? m.Multimesh.InstanceCount
+                    : -1;
+            int ps = Pil("Pillar_S_Field"), pn = Pil("Pillar_N_Field");
+            int pw = Pil("Pillar_W_Field"), pe = Pil("Pillar_E_Field");
+            Check(ps == 16 && pn == 16 && pw == 17 && pe == 17, "AUD-620c",
+                $"围墙柱 66（10m 间距，实={ps}/{pn}/{pw}/{pe}）");
             var sign = FindNodeByName(_spike, "SchoolSign") as Label3D;
             Check(sign != null && sign.Text == "实验中学", "AUD-620d",
                 "围墙校门校名「实验中学」在树（Label3D 面朝门外）");
@@ -2749,6 +2984,42 @@ namespace DormitoryNotes.Audit
                 $"翻墙交互点 8（4 缺口×内/外双侧 WallBreachPoint，实={breachPoints}）");
             Check(CountByPrefix(_spike, "Landing_") == 8, "AUD-620f",
                 $"翻墙落点标记 8（实={CountByPrefix(_spike, "Landing_")}）");
+
+            // AUD-727（S16）：围墙视觉＝`site_wall_seg.glb` 3m 模块 MultiMesh（每 run 一段），
+            // 代码不再建 Box；判据：子节点里 Wall_ 段全为 MultiMesh 且总实例数 ≥ 60（9 run 铺满）。
+            Node? wallGroup = FindNodeByName(_spike, "PerimeterWalls");
+            int wallNodes = 0, wallInst = 0, wallBoxes = 0;
+            if (wallGroup != null)
+            {
+                foreach (Node n in wallGroup.GetChildren())
+                {
+                    if (!n.Name.ToString().StartsWith("Wall_"))
+                        continue;
+                    wallNodes++;
+                    if (n is MultiMeshInstance3D { Multimesh: not null } m)
+                        wallInst += m.Multimesh.InstanceCount;
+                    else if (n is MeshInstance3D)
+                        wallBoxes++;
+                }
+            }
+            Check(wallGroup != null && wallBoxes == 0 && wallNodes >= 9 && wallInst >= 60, "AUD-727",
+                $"围墙视觉=glb 模块（{wallNodes} run / {wallInst} 件，Box 残留={wallBoxes}）");
+
+            // AUD-728（S16）：四处缺口残墙＝`site_wall_breach.glb` 单实例（露砖/碎石在模块里）。
+            int shells = 0;
+            if (wallGroup != null)
+            {
+                foreach (Node n in wallGroup.FindChildren("BreachShell_*", "", true, false))
+                {
+                    foreach (Node c in n.GetChildren())
+                        if (c is MeshInstance3D { Mesh: not null })
+                        {
+                            shells++;
+                            break;
+                        }
+                }
+            }
+            Check(shells == 4, "AUD-728", $"缺口残墙 glb 实例 4（实={shells}，残墙+露砖+碎石同模块）");
         }
 
         private void AuditFogParticles()
@@ -2828,9 +3099,12 @@ namespace DormitoryNotes.Audit
                 $"水面唯一、r=14、高 0.1、顶面 y=0.35（实={waterCount}）");
 
             float clearance = -1f;
-            MeshInstance3D? apron = FindNodeByName(_spike, "ShoreApron") as MeshInstance3D;
+            // S17：ShoreApron 圆柱已删，岸线改 22 件 glb 模块；外缘半径直接从模块
+            // mesh AABB 的 +x 端读（模块沿本地 +x 建在半径上），不写死数字。
+            MeshInstance3D? bank = FindNodeByName(_spike, "ShoreBank_00") as MeshInstance3D;
             MeshInstance3D? dormShell = FindNodeByName(_spike, "DormitoryBuilding") as MeshInstance3D;
-            if (lake != null && apron?.Mesh is CylinderMesh am && dormShell != null)
+            float bankOuter = bank?.Mesh?.GetAabb().End.X ?? 0f;
+            if (lake != null && bankOuter > 0f && dormShell != null)
             {
                 // 宿舍楼体无旋转/缩放：网格局部 AABB + 全局平移即世界足迹（x∈[6,26]、z∈[-91,-79]）
                 Aabb box = dormShell.GetAabb();
@@ -2839,17 +3113,19 @@ namespace DormitoryNotes.Audit
                 Vector2 center = new(lake.GlobalPosition.X, lake.GlobalPosition.Z);
                 Vector2 nearest = new(
                     Mathf.Clamp(center.X, min.X, max.X), Mathf.Clamp(center.Y, min.Z, max.Z));
-                clearance = center.DistanceTo(nearest) - am.TopRadius;
+                clearance = center.DistanceTo(nearest) - bankOuter;
             }
             Check(clearance >= 0.3f, "AUD-703",
-                $"驳岸 r=15.6 与宿舍楼体净空≥0.3m（实={clearance:F2}m）");
+                $"驳岸外缘 r={bankOuter:F2} 与宿舍楼体净空≥0.3m（实={clearance:F2}m）");
 
-            MeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MeshInstance3D;
+            // S15：主路视觉是 MultiMesh 铺装，北端从模块 CustomAabb 取（节点无偏移）。
+            MultiMeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
             bool roadOk = false;
             float roadNorth = 0f, waterSouth = 0f;
-            if (road?.Mesh is BoxMesh rm && water?.Mesh is CylinderMesh wm2 && lake != null)
+            if (road?.Multimesh != null && water?.Mesh is CylinderMesh wm2 && lake != null)
             {
-                roadNorth = road.GlobalPosition.Z - rm.Size.Z / 2f;
+                Aabb rb = road.Multimesh.CustomAabb;
+                roadNorth = road.GlobalPosition.Z + rb.Position.Z;
                 waterSouth = lake.GlobalPosition.Z + wm2.TopRadius;
                 roadOk = roadNorth > waterSouth && roadNorth - waterSouth <= 2f;
             }
@@ -2924,7 +3200,7 @@ namespace DormitoryNotes.Audit
             foreach (Node child in root.GetChildren())
             {
                 string name = child.Name.ToString();
-                if (name.StartsWith("Lamp_") && name.EndsWith("_Head")
+                if (name.StartsWith("Lamp_") && name.EndsWith("_Glass")
                     && child is MeshInstance3D head)
                     found.Add(head);
                 CollectLampHeads(child, found);

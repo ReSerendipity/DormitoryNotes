@@ -65,9 +65,9 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     pts[0] = vec2(-0.78, 0.68);
     pts[1] = vec2(-0.58, 0.54);
     pts[2] = vec2(-0.36, 0.42);
-    pts[3] = vec2(-0.12, 0.31);
-    pts[4] = vec2(0.04, 0.27);
-    pts[5] = vec2(0.16, 0.25);
+    pts[3] = vec2(-0.12, 0.33);
+    pts[4] = vec2(0.02, 0.30);
+    pts[5] = vec2(0.20, 0.34);
 
     float best = 1e9;
     float bt = 1.0;
@@ -106,8 +106,8 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     // M7BX：参考图的烟柱是横贯天空的粗黑柱（尾部约占画面高度两成），原来 0.082 的
     // 尾宽在 75° FOV 下只有五十几像素，读成一条细线。这里加宽到 0.130、头部 0.020，
     // 再放大鼓包与摆动幅度，让边缘起伏撑得起这个宽度。
-    float baseW = mix(0.130, 0.020, pow(bt, 0.72));
-    float bulge = 0.70 + 0.55 * sl_noise2(vec2(bt * 13.0, 2.3));
+    float baseW = mix(0.158, 0.026, pow(bt, 0.72));
+    float bulge = 0.86 + 0.30 * sl_noise2(vec2(bt * 13.0, 2.3));
     float w = baseW * bulge;
     float wobble = ((sl_noise2(vec2(bt * 34.0, 7.3)) - 0.5) * 1.35
         + sin(bt * 10.0 + 0.8) * 0.34 + sin(bt * 4.4 + 2.1) * 0.20) * w;
@@ -117,8 +117,8 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     best = max(0.0, best + (sl_noise2(p * 42.0 + vec2(bt * 3.1, 4.1)) - 0.5) * w * 0.55);
     float band = smoothstep(w * 1.38, w * 0.30, best);
     float core = smoothstep(w * 0.66, 0.0, best);
-    float turb = 0.55 + 0.45 * sl_noise2(vec2(bt * 24.0, 3.7));
-    float puff = 0.62 + 0.38 * smoothstep(0.22, 0.78,
+    float turb = 0.82 + 0.18 * sl_noise2(vec2(bt * 24.0, 3.7));
+    float puff = 0.92 + 0.08 * smoothstep(0.22, 0.78,
         sl_noise2(vec2(bt * 8.0, 6.4)));
     float smoke = band * (0.42 + 0.58 * core) * (0.75 + 0.25 * turb) * puff;
 
@@ -129,14 +129,15 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     float halo = smoothstep(w * 2.6, w * 0.80, best);
     col = mix(col, vec3(0.075, 0.047, 0.036),
         halo * 0.14 * (1.0 - heat * 0.35) * meteor_amount * meteor_strength);
-    col = mix(col, smokeCol, clamp(smoke * 1.12, 0.0, 0.97)
+    col = mix(col, smokeCol, clamp(smoke * 1.12, 0.0, 0.985)
         * meteor_amount * meteor_strength);
     // 烟带贴边的余烬：窄、断续，只给烟团勾一点暖边。
     float rim = smoothstep(w * 0.70, w * 0.95, best)
         - smoothstep(w * 1.02, w * 1.35, best);
     float rimNoise = 0.35 + 0.65 * sl_noise2(vec2(bt * 42.0, 5.1));
     col += vec3(0.88, 0.30, 0.10) * rim * rimNoise
-        * (0.05 + heat * 0.42) * meteor_amount * meteor_strength;
+        * (0.04 + heat * 0.30) * (1.0 - smoothstep(0.82, 0.98, bt))
+        * meteor_amount * meteor_strength;
     col += vec3(0.32, 0.19, 0.13) * rim * rimNoise
         * (0.05 + heat * 0.06) * meteor_amount * meteor_strength;
 
@@ -154,12 +155,23 @@ void sl_meteor_trail(vec3 d, inout vec3 col) {
     col = mix(col, vec3(0.032, 0.023, 0.018), sideB * 0.44 * fadeB
         * meteor_amount * meteor_strength);
 
-    float hd = length(p - pts[5]);
-    float head = smoothstep(0.016, 0.0, hd);
-    float headCore = smoothstep(0.0045, 0.0, hd);
-    col += vec3(1.0, 0.30, 0.055) * head * 1.35
+    float coreGlow = smoothstep(w * 0.55, 0.0, best);
+    float lead = smoothstep(0.70, 1.0, bt) * coreGlow;
+    col += vec3(1.0, 0.34, 0.08) * lead * 0.55
         * meteor_amount * meteor_strength;
-    col += vec3(1.0, 0.73, 0.38) * headCore * 3.2
+
+    vec2 hdir = normalize(pts[5] - pts[4]);
+    vec2 hperp = vec2(-hdir.y, hdir.x);
+    vec2 hp = p - pts[5];
+    float hd = length(vec2(dot(hp, hdir) * 0.55, dot(hp, hperp)));
+    float headHalo = smoothstep(0.065, 0.0, hd);
+    float head = smoothstep(0.024, 0.0, hd);
+    float headCore = smoothstep(0.011, 0.0, hd);
+    col += vec3(1.0, 0.28, 0.05) * headHalo * 0.35
+        * meteor_amount * meteor_strength;
+    col += vec3(1.0, 0.30, 0.055) * head * 2.20
+        * meteor_amount * meteor_strength;
+    col += vec3(1.0, 0.73, 0.38) * headCore * 3.00
         * meteor_amount * meteor_strength;
 }
 
@@ -235,7 +247,7 @@ void sky() {
     float sun_prox = pow(max(dot(d, normalize(sun_dir)), 0.0), 3.0);
     float glow_prox = pow(mu_glow, 40.0) * glow_alt * glow_strength;
     float glow_near = pow(mu_glow, 18.0) * glow_alt * glow_strength;
-    vec3 cloud_dark = mix(horizon_away_color * 0.06, vec3(0.030, 0.025, 0.020), 0.85);
+    vec3 cloud_dark = mix(horizon_away_color * 0.06, vec3(0.052, 0.048, 0.046), 0.86);
     vec3 cloud_lit = mix(horizon_color * 0.18, sun_color * 0.58, 0.48);
     float density = smoothstep(0.08, 0.34, shape);
     vec3 cloud_col = mix(cloud_lit, cloud_dark,
@@ -246,24 +258,24 @@ void sky() {
     // 破口外一圈：云缘吃到的暖反照，比核心宽但比整片天窄。
     cloud_col += glow_color * glow_near * 0.08;
     // 云体内部再吃一层低频明暗，避免整片云压成一个均匀色块。
-    cloud_col *= 0.36 + 0.55 * base + 0.34 * detail;
+    cloud_col *= 0.48 + 0.55 * base + 0.40 * detail;
     // 云体浮雕：用两个方向的一阶差分把低频云团从平涂灰幕里推出来，
     // 只改明暗不改覆盖率，避免再次变成一整片均匀灰。
     float bX = sl_fbm((cuv + vec2(0.040, 0.0)) * 1.9 + warp * 0.90 + wind);
     float bY = sl_fbm((cuv + vec2(0.0, 0.040)) * 1.9 + warp * 0.90 + wind);
     float relief = clamp((base - bX) * 1.15 + (base - bY) * 0.75, -0.65, 0.65);
-    cloud_col *= 1.0 + relief * 0.55;
+    cloud_col *= 1.0 + relief * 0.72;
 
     // 银边：密度刚过阈值的一圈提亮，模拟云隙透光。破口边缘用暖橙而不是银白。
     float rim = max(0.0, smoothstep(0.20, 0.30, shape) - smoothstep(0.34, 0.46, shape))
         * cloud_amount;
     float light_prox = sun_prox + glow_near * 0.90;
-    cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 2.55;
-    cloud_col += vec3(0.52, 0.49, 0.44) * rim * 0.95;
+    cloud_col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 1.00;
+    cloud_col += vec3(0.52, 0.49, 0.44) * rim * 0.45;
 
     col = mix(col, cloud_col, cov);
     // 云体整体压暗：参考图是压城暗云，云心比云隙暗；银边在上面单独保留。
-    col *= 1.0 - 0.76 * cov * smoothstep(0.02, 0.42, h);
+    col *= 1.0 - 0.52 * cov * smoothstep(0.02, 0.42, h);
     // 高天补一层大团暗云：低空云带已够密，但越肩机位抬头时仍会露出大片干净蓝灰；
     // 参考图的高天是压城云盖，这里用低频 base 作为云块，不做全覆盖。
     float highMass = smoothstep(0.12, 0.55, h)
@@ -273,12 +285,12 @@ void sky() {
     // 用仰角权重叠一层低频暗云，保证上半屏始终是压城天色。
     float upperMass = smoothstep(0.08, 0.55, h) * cloud_cover * cloud_amount
         * (0.10 + 0.45 * base);
-    col = mix(col, cloud_col * 0.50, clamp(upperMass, 0.0, 0.34));
+    col = mix(col, cloud_col * 0.50, clamp(upperMass, 0.0, 0.42));
     col += mix(sun_color, glow_color, glow_strength) * rim * light_prox * 0.45;
 
     // 黄昏压城：整片天空往石板蓝灰里压，地平线保留暖橙（参考图的冷暖对比）。
     // 破口附近不压，否则夕照会被石板灰洗掉。
-    vec3 storm = mix(vec3(0.028, 0.024, 0.020), vec3(0.100, 0.046, 0.026),
+    vec3 storm = mix(vec3(0.040, 0.036, 0.032), vec3(0.105, 0.052, 0.030),
         pow(max(0.0, 1.0 - h), 6.0));
     col = mix(col, storm, storm_mix * smoothstep(0.0, 0.55, h)
         * (1.0 - 0.74 * glow_hole));

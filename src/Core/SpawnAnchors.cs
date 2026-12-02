@@ -36,8 +36,15 @@ namespace DormitoryNotes.Core
         /// <summary>
         /// 教学楼入口锚点 key（任务距离提示用）。Unity 侧由 SceneSetupTool 写入
         /// QuestManager._classroomDoor；Godot 侧场景接线批摆门口时 Register。
+        ///
+        /// M7CG（2026-11-28 教室样板间）：此 key 改由 1F 教室门（教学楼内、东隔墙靠南）
+        /// 登记——任务「去教室」量到真教室门口，不再量到楼外门洞。楼外南门另用具名 key
+        /// <see cref="ClassroomEntranceKey"/>，两者不互相覆盖。
         /// </summary>
         public const string ClassroomDoorKey = "classroomDoor";
+
+        /// <summary>教学楼南门（楼外入口，(-14,0,-52)）锚点 key（M7CG 从 ClassroomDoorKey 拆出）。</summary>
+        public const string ClassroomEntranceKey = "classroomEntrance";
 
         /// <summary>食堂入口锚点 key（QuestManager._canteenDoor 直译）。</summary>
         public const string CanteenDoorKey = "canteenDoor";

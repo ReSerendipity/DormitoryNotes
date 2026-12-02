@@ -50,6 +50,23 @@ public static class GeometryKit
     }
 
     /// <summary>
+    /// 外部 glb 材质复制一次并按名缓存进 SolidCache：同一 glb 的所有 MeshInstance 共用
+    /// 这一份，AUD-541「非逐实例克隆」判据仍成立。贴图资源不复制（Duplicate 浅拷贝）。
+    /// </summary>
+    public static StandardMaterial3D SharedClone(string name, StandardMaterial3D source)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = (StandardMaterial3D)source.Duplicate();
+        mat.ResourceName = name;
+        SolidCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
     /// 是否为 SolidCache 中的共享实例（AUD-541 判据：静态几何不得挂逐实例材质克隆）。
     /// 按引用相等判断；Duplicate() 出来的副本即便字段全同也返回 false。
     /// </summary>
@@ -84,7 +101,8 @@ public static class GeometryKit
     /// P9-B1 建筑外墙程序化材质（零资产、世界空间噪声）：按名共享，
     /// 三栋楼只差 base_color/潮渍高度；shader 缺失时回退 Solid 并吵一声。
     /// </summary>
-    public static Material BuildingWall(string name, Color baseColor, float grimeHeight = 1.35f)
+    public static Material BuildingWall(string name, Color baseColor, float grimeHeight = 1.35f,
+        float panelScale = 0f, float panelStrength = 0f)
     {
         if (ShaderCache.TryGetValue(name, out var cached))
         {
@@ -101,12 +119,18 @@ public static class GeometryKit
         var mat = new ShaderMaterial { Shader = shader };
         mat.SetShaderParameter("base_color", baseColor);
         mat.SetShaderParameter("grime_height", grimeHeight);
+        // WO-05：预制板分缝（默认 0 = 关闭，食堂/宿舍维持原观感）。
+        if (panelScale > 0.001f)
+        {
+            mat.SetShaderParameter("panel_scale", panelScale);
+            mat.SetShaderParameter("panel_strength", panelStrength);
+        }
         // P11-5：Blender 生成的灰泥细节图（世界空间采样，不依赖 UV）
         Texture2D? detail = WallDetailTexture;
         if (detail != null)
         {
             mat.SetShaderParameter("detail_tex", detail);
-            mat.SetShaderParameter("detail_strength", 0.10f);
+            mat.SetShaderParameter("detail_strength", 0.16f);
         }
         ShaderCache[name] = mat;
         return mat;
@@ -157,8 +181,10 @@ public static class GeometryKit
 
     public const string GroundGrassShaderPath = "res://src/Shaders/GroundGrass.gdshader";
     public const string GroundAsphaltShaderPath = "res://src/Shaders/GroundAsphalt.gdshader";
+    public const string PlazaPavingShaderPath = "res://src/Shaders/PlazaPaving.gdshader";
     public const string MetalWearShaderPath = "res://src/Shaders/MetalWear.gdshader";
     public const string FoliageKeyShaderPath = "res://src/Shaders/FoliageKey.gdshader";
+    public const string TreeLeafShaderPath = "res://src/Shaders/TreeLeaf.gdshader";
 
     /// <summary>
     /// P9-B2：着色器材质采样了哪张程序化/CC0 贴图。审计据此在
@@ -271,8 +297,72 @@ public static class GeometryKit
         return mat;
     }
 
-    private static void BindShaderTexture(string materialName, string param, Texture2D? texture)
+    /// <summary>
+    /// WO-06：前庭石板铺装。世界坐标分格 + 湿斑，共享 ShaderCache（AUD-541 口径不变）。
+    /// </summary>
+    public static Material PlazaPaving(string name)
     {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+            return cached;
+
+        Shader? shader = GD.Load<Shader>(PlazaPavingShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[WO-06] plaza shader not found: {PlazaPavingShaderPath}; fallback to TexturedAsset");
+            return TexturedAsset(name, Cc0SurfaceTextures.Concrete030,
+                new Vector3(16f, 30f, 1f), new Color(0.86f, 0.84f, 0.80f));
+        }
+
+        Texture2D? texture = Cc0SurfaceTextures.Get(Cc0SurfaceTextures.Concrete030);
+        if (texture == null)
+        {
+            GD.PushWarning("[WO-06] Concrete030 unavailable; fallback to TexturedAsset");
+            return TexturedAsset(name, Cc0SurfaceTextures.Concrete030,
+                new Vector3(16f, 30f, 1f), new Color(0.86f, 0.84f, 0.80f));
+        }
+
+        var mat = new ShaderMaterial { Shader = shader };
+        mat.SetShaderParameter("albedo_tex", texture);
+        mat.SetShaderParameter("detail_scale", 0.42f);
+        mat.SetShaderParameter("tile_size", 2.0f);
+        mat.SetShaderParameter("wet_amount", 0.45f);
+        mat.SetShaderParameter("base_tint", new Color(0.86f, 0.84f, 0.80f));
+        ShaderCache[name] = mat;
+        BindShaderTexture(name, "albedo_tex", texture);
+        return mat;
+    }
+
+    /// <summary>
+    /// WO-07 树冠叶片：共享 ShaderMaterial（叶图集 + 风摆 + 裁切）。
+    /// 只用于树 kit v2 的叶面，不参与 AUD-541 的 SolidCache 集合。
+    /// </summary>
+    public static ShaderMaterial TreeLeaf(string name, string texturePath, Color tint)
+    {
+        if (ShaderCache.TryGetValue(name, out ShaderMaterial? cached))
+            return cached;
+
+        Shader? shader = GD.Load<Shader>(TreeLeafShaderPath);
+        if (shader == null)
+        {
+            GD.PushWarning($"[WO-07] tree leaf shader not found: {TreeLeafShaderPath}");
+            return new ShaderMaterial();
+        }
+
+        Texture2D? texture = GD.Load<Texture2D>(texturePath);
+        if (texture == null)
+            GD.PushWarning($"[WO-07] tree leaf texture missing: {texturePath}");
+
+        var mat = new ShaderMaterial { Shader = shader, ResourceName = name };
+        if (texture != null)
+            mat.SetShaderParameter("albedo_tex", texture);
+        mat.SetShaderParameter("tint", tint);
+        mat.SetShaderParameter("wind_strength", 0.035f);
+        ShaderCache[name] = mat;
+        BindShaderTexture(name, "albedo_tex", texture);
+        return mat;
+    }
+
+    private static void BindShaderTexture(string materialName, string param, Texture2D? texture)    {
         ShaderTextureCatalog[materialName] = new ShaderTextureBinding
         {
             MaterialName = materialName,

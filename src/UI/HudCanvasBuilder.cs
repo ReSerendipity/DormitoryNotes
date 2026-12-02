@@ -186,25 +186,39 @@ namespace DormitoryNotes.UI
             battery.HorizontalAlignment = HorizontalAlignment.Center;
             battery.AddThemeFontSizeOverride("font_size", 12);
 
-            // ── 右下：跑/蹲圆形控制位（参考图右下两枚圆形动作键）──
-            foreach ((HudGlyphKind kind, string label, float bottom) in new[]
-                     {
-                         (HudGlyphKind.Run, "SprintOrb", 102f),
-                         (HudGlyphKind.Crouch, "CrouchOrb", 28f),
-                     })
+            // ── 右下：移动端保留跑/蹲圆钮；PC 按 T44 只显示键位提示 ──
+            if (OS.HasFeature("mobile"))
             {
-                Panel orb = HudTheme.MakeGlassPanel(label, new Vector2(64f, 64f), 32, 0.30f);
-                HudTheme.PlaceBottomRight(orb, 110f, bottom, 64f, 64f);
-                hud.AddChild(orb);
-
-                var glyph = new HudGlyph
+                foreach ((HudGlyphKind kind, string label, float bottom) in new[]
+                         {
+                             (HudGlyphKind.Run, "SprintOrb", 102f),
+                             (HudGlyphKind.Crouch, "CrouchOrb", 28f),
+                         })
                 {
-                    Name = label + "Icon",
-                    Kind = kind,
-                    Position = new Vector2(11f, 11f),
-                    Size = new Vector2(42f, 42f),
-                };
-                orb.AddChild(glyph);
+                    Panel orb = HudTheme.MakeGlassPanel(label, new Vector2(64f, 64f), 32, 0.30f);
+                    HudTheme.PlaceBottomRight(orb, 110f, bottom, 64f, 64f);
+                    hud.AddChild(orb);
+
+                    var glyph = new HudGlyph
+                    {
+                        Name = label + "Icon",
+                        Kind = kind,
+                        Position = new Vector2(11f, 11f),
+                        Size = new Vector2(42f, 42f),
+                    };
+                    orb.AddChild(glyph);
+                }
+            }
+            else
+            {
+                // T44：PC 不再画移动端圆钮，改成右下角一行键位提示。
+                Label keyHints = HudTheme.MakeLabel("KeyHints", 14, HorizontalAlignment.Right);
+                keyHints.Text = "Shift 冲刺    C 蹲伏    V 视角";
+                HudTheme.PlaceBottomRight(keyHints, 18f, 26f, 300f, 22f);
+                keyHints.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.84f));
+                keyHints.AddThemeConstantOverride("outline_size", 4);
+                keyHints.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.65f));
+                hud.AddChild(keyHints);
             }
 
 
