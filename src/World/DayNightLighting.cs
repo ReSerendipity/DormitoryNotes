@@ -156,6 +156,9 @@ namespace DormitoryNotes.World
 
         public override void _Ready()
         {
+            // S18-P1①：场景已建完（本节点在 BuildCampus 之后挂载），先把贴地装饰层
+            // 从阴影 pass 里摘掉，再收灯。见 FlatShadowPolicy。
+            FlatShadowPolicy.Apply(GetTree().Root);
             CollectSun();
             CollectStreetlights();
             CollectCorridorLights();
