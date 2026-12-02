@@ -244,16 +244,25 @@
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
 3. **238 处代码几何（P1）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F 仍是代码盒；护栏只能防新增，不能减存量。
 4. **性能回归没有自动化（P2）**：旧 `--p22-perf` / `--p22-crowdperf` 在本机当前场景里**卡在场景构建之后不再前进**（跑了 8 分钟无输出、进程空转），本轮因此改用 `--p1perf`。要么修 P22 探针的前置等待，要么把 `--p1perf` 接进 CI 阈值。
-5. **视觉遗留（P2）**：`EnvClueMark` 黑牌悬空、岸线模块背光外侧土面读成黑竖块、汀步石像半沉混凝土管、散石低模、夜间主干道上方细斜线未定位。
-   「09:00 教学楼立面点状光斑」**已定位并修掉（`e23e8d7`）**：不是着色器、不是阴影，
-   是 `teach_glass` 的 `Roughness = 0.03` 近镜面，09:00 直射太阳在每樘窗上聚成 2–3 px 纯白高光点。
-   判别过程：先把 `GeometryKit.WindowGlass` 的 `SPECULAR` 置 0、再把 `ALBEDO` 整个改成红色各拍一张，
-   该像素 (742,282) 仍是纯白且窗面不变色 → 说明这 84 樘窗走的是代码材质
-   `TeachWindowGlass`（`Vis_TeachWinGlassBatch` / `_OpenGlassBatch` 共用），不是那条着色器路径。
-   抬到 0.45 后同机位窗口区（700–1200 × 150–400）纯白像素 **80 → 0**，窗面底色 99,110,122 → 101,111,124（基本不变）。
-   复核口径：`& $godot --path . -- --p1t-teach` 之后对该 png 的窗口区数 `min(r,g,b) > 235` 的像素。
-   > 注意：`assets/art/models/teach/teach_window_module.glb` 里 `teach_glass` 仍是 0.03；
-   > 运行期由代码材质覆盖，不影响画面，但下次重跑 `build_teach.py` 前应同步这一行，免得源与实现漂移。
+5. **视觉遗留（P2）**：`EnvClueMark` 黑牌悬空、岸线模块背光外侧土面读成黑竖块、汀步石像半沉混凝土管、散石低模。
+   - 「09:00 教学楼立面点状光斑」**已定位并修掉（`e23e8d7`）**：不是着色器、不是阴影，
+     是 `teach_glass` 的 `Roughness = 0.03` 近镜面，09:00 直射太阳在每樘窗上聚成 2–3 px 纯白高光点。
+     判别过程：先把 `GeometryKit.WindowGlass` 的 `SPECULAR` 置 0、再把 `ALBEDO` 整个改成红色各拍一张，
+     该像素 (742,282) 仍是纯白且窗面不变色 → 说明这 84 樘窗走的是代码材质
+     `TeachWindowGlass`（`Vis_TeachWinGlassBatch` / `_OpenGlassBatch` 共用），不是那条着色器路径。
+     抬到 0.45 后同机位窗口区（700–1200 × 150–400）纯白像素 **80 → 0**，窗面底色 99,110,122 → 101,111,124（基本不变）。
+     复核口径：`godot --path . -- --p1t-teach` 之后对该 png 的窗口区数 `min(r,g,b) > 235` 的像素。
+     > 注意：`assets/art/models/teach/teach_window_module.glb` 里 `teach_glass` 仍是 0.03；
+     > 运行期由代码材质覆盖，不影响画面，但下次重跑 `build_teach.py` 前应同步这一行，免得源与实现漂移。
+   - 「夜间主干道上方细斜线」**已定位，不是缺陷（2026-12-02，未动资产）**：是教学楼屋顶那根天线
+     （代码 `Vis_TeachAntenna`，0.07×3.6 立杆 + 1.3 m 横担，落位 (-14, 22.0, -54)），
+     被 `VisualMeshBatcher` 合进 `Batch__2`——所以过去按节点名搜 `*Antenna*` 搜不到，才一直挂着「未定位」。
+     K3 机位 `(0,1.65,-16) yaw=0 pitch=0.06` 下它的投影正好是屏幕 **(673.7, 170.7)**，与实拍那根线的位置重合；
+     把 `Teach1F_RoofEquip` 整个藏掉线还在，说明来源是天线批而不是屋顶设备。它是参考图口里
+     「破掉楼体盒子轮廓」的剪影，属于有意为之，保留。
+     复核命令：`godot --path . -- --p1civic-shot --probe-line`（打印 `SCREENNEAR` 命中；
+     注意 `--p1civic-shot` 会覆盖 S17 五张取证图，跑前先备份）。
+
 6. **审计放宽项需要人肉复核（P3)**：§四 的 14 条改判都是形态驱动，但其中 AUD-616 的「坏灯白名单 `Lamp_06/17`」是硬编码，后续换灯要同步。
 
 ## 十、复跑命令
@@ -289,6 +298,9 @@ python art\tools\check_no_code_geom.py                          # PASS
 
 # 收口图（GUI，11 张）
 & $godot --path . -- --p1final-shot
+
+# 屋顶天线归因（§九·5；会覆盖 S17 五张取证图，先备份）
+& $godot --path . -- --p1civic-shot --probe-line
 
 # 贴图压缩口径（改了 .import 之后必须重导，否则 ctex 与参数对不上）
 python art\tools\set_tex_import.py                    # 干跑，看会改哪些

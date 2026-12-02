@@ -665,6 +665,26 @@ public partial class P1SiteShot : Node
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GD.Print($"P1SITE_CAM {fileName} player={player.GlobalPosition} cam={camera.GlobalPosition}");
+        if (fileName.Contains("lampnight") && HasArg("--probe-line"))
+        {
+            // 归因用：K3 夜景天空里那根细斜线是谁——细线没有碰撞体，射线问不到，
+            // 改成按屏幕投影筛：AABB 中心落在 (674,150) 附近 50px 且 y>15 的 MeshInstance。
+            int near = 0;
+            foreach (Node n in GetTree().Root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                var m = (MeshInstance3D)n;
+                Vector3 c = m.GlobalTransform * m.GetAabb().GetCenter();
+                if (c.Y < 15f)
+                    continue;
+                Vector2 sp = camera.UnprojectPosition(c);
+                if (Mathf.Abs(sp.X - 674f) < 50f && Mathf.Abs(sp.Y - 150f) < 80f)
+                {
+                    GD.Print($"SCREENNEAR {m.Name} world={c} screen={sp} vis={m.IsVisibleInTree()}");
+                    near++;
+                }
+            }
+            GD.Print($"SCREENNEAR total={near}");
+        }
         SaveShot(fileName);
     }
 
