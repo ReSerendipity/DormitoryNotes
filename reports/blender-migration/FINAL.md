@@ -298,6 +298,17 @@
 
 6. **审计放宽项需要人肉复核（P3)**：§四 的 14 条改判都是形态驱动，但其中 AUD-616 的「坏灯白名单 `Lamp_06/17`」是硬编码，后续换灯要同步。
 
+7. **安卓真机验证（2026-12-02 22:00，RMX5010 / Android 16 / Adreno 830）**：`--export-debug Android`
+   出包 1.04 GB、`adb install -r -d` 覆盖装成功，Vulkan 1.3.284 **Forward Mobile** 正常启动。
+   实机取景：标题页 → 新开局（覆盖存档确认）→ 19:00 校门第三人称，HUD/摇杆/任务栏齐全；
+   新资产 `site_clue_stake` 在画面里立在地面（不再是悬空板）。
+   帧距用 `adb shell atrace -t N gfx` + `tools/atrace_fps.py`（数 `QueuePresentKHR`）：
+   - 校门 idle：`fps=59.6 median=16.67ms p95=18.57ms max=29.34ms >20ms=2.1% >33ms=0.0%`
+   - 走向校门（持续推摇杆 14s）：`fps=59.5 median=16.67ms p95=18.52ms max=31.83ms >20ms=2.2% >33ms=0.0%`
+   两条都是 vsync 口径的 60 帧满载，没有掉到 >33 ms 的帧。
+   > 没能量的：安卓侧**显存**（Godot 不打印，`--p1perf` 的参数进不了 APK——`monkey --es` 到不了引擎）；
+   > 夜景/亮窗的实机对照要等游戏内时钟走到 21:00 再拍。
+
 ## 十、复跑命令
 
 ```powershell
