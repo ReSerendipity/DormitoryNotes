@@ -1562,7 +1562,10 @@ public partial class CampusSpike : Node3D
         {
             ("Battery_Parking", new Vector3(52f, 0.45f, -32f)),
             ("Battery_Playground", new Vector3(-52f, 0.45f, -14f)),
-            ("Battery_Plaza", new Vector3(-14f, 0.45f, -92f)),
+            // S18b：原 (-14, 0.45, -92) 正落在湖盆里（湖心 -6,-102 / r13，离湖心 13.0m），
+            // 13:00 湖岸实拍里被读成"半沉混凝土管"——射线认领命中 Battery_Plaza_Body，
+            // 挪到宿舍前广场铺装东缘，仍在"校内三处"口径内。
+            ("Battery_Plaza", new Vector3(14f, 0.45f, -66f)),
             ("Battery_OutsideWest", new Vector3(-63f, 0.45f, -38f)),
         };
         var batteryItem = Library.ItemById("battery");
