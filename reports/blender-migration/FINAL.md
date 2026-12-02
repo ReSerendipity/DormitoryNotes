@@ -244,7 +244,7 @@
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
 3. **238 处代码几何（P1）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F 仍是代码盒；护栏只能防新增，不能减存量。
 4. **性能回归没有自动化（P2）**：旧 `--p22-perf` / `--p22-crowdperf` 在本机当前场景里**卡在场景构建之后不再前进**（跑了 8 分钟无输出、进程空转），本轮因此改用 `--p1perf`。要么修 P22 探针的前置等待，要么把 `--p1perf` 接进 CI 阈值。
-5. **视觉遗留（P2）**：`EnvClueMark` 黑牌悬空、散石低模（原列的「岸线黑竖块」「汀步石像混凝土管」已于 2026-12-02 定位并修掉，见下）。
+5. **视觉遗留（P2）：六条已全部收口（2026-12-02）**——点状光斑、夜间细斜线、岸线黑竖块、半沉混凝土管、线索黑牌、散石低模，逐条定位与修法见下。
    - 「09:00 教学楼立面点状光斑」**已定位并修掉（`e23e8d7`）**：不是着色器、不是阴影，
      是 `teach_glass` 的 `Roughness = 0.03` 近镜面，09:00 直射太阳在每樘窗上聚成 2–3 px 纯白高光点。
      判别过程：先把 `GeometryKit.WindowGlass` 的 `SPECULAR` 置 0、再把 `ALBEDO` 整个改成红色各拍一张，
@@ -282,7 +282,19 @@
      离湖心 (-6,-102) 正好 13.0 m，整个泡在 r=13 的水面里，只露半截圆柱。
      已挪到宿舍前广场铺装东缘 (14, 0.45, -66)，仍在「校内三处」口径内。
      复核命令：`godot --path . -- --p1civic-shot --probe-ray=1080,592`（应打不到电池，命中湖底/岸线）。
-   - 剩余：`EnvClueMark` 黑牌悬空、散石低模（`SlopeRocks_*` 用 `veg_rock_a/b/c` 压 0.78 sy）。
+   - 「线索点黑牌悬空」**已修（`f5a0dcf` 资产 + `e7197ec` 代码）**：`EnvClueMark_*` 原来是
+     一块 0.5×0.9 的代码盒，挂在节点 +1.2 m 处、下面没有任何立柱，实拍就是四块浮空黑牌。
+     新资产 `site_clue_stake`（1.36 m 木柱 + 0.55×0.42 牌面 + 上压条 + 浅色纸面，pivot 在地面），
+     四个线索点改用 `InstantiateSiteMesh`，牌面落在地面标高上。
+     复核：`godot --path . -- --p1civic-shot --clue-shot` 出 `_clue_roster.png` / `_clue_shadow.png`。
+   - 「湖岸散石低模」**已修（`f5a0dcf` + `e7197ec`）**：`SlopeRocks_*` 原来借 S14 的
+     `veg_rock_a/b/c`（subdiv 3、只有 4 个低频正弦），放大到 1 m 级是一颗光滑土豆。
+     新建 `site_boulder_a/b/c`（subdiv 4 = 1280 tri，三层低频 + 两层高频，底切平、pivot 在石底），
+     代码用新增的 `LoadSiteMesh()` 从 site glb 取 Mesh 喂原来的 3 个 MultiMesh 批，
+     落位/压 0.78 sy 口径不变、合批结构不变。
+     材质仍压 `LakeRock` 纯灰——试过用资产自带 bankstone 图集，石面 UV 落在图集的浅灰勾缝上，
+     出图是"白石头 + 黑顶"，比纯灰更糟，已回退并在注释里记账。
+   - 至此 §九·5 的六条视觉遗留全部收口（点状光斑 / 细斜线 / 黑竖块 / 混凝土管 / 黑牌 / 散石）。
 
 6. **审计放宽项需要人肉复核（P3)**：§四 的 14 条改判都是形态驱动，但其中 AUD-616 的「坏灯白名单 `Lamp_06/17`」是硬编码，后续换灯要同步。
 
@@ -323,6 +335,15 @@ python art\tools\check_no_code_geom.py                          # PASS
 # 屋顶天线归因（§九·5；会覆盖 S17 五张取证图，先备份）
 & $godot --path . -- --p1civic-shot --probe-line
 
+# 线索牌验收（两张：公告栏旁 / 教学楼门前；不覆盖 S17 取证图）
+& $godot --path . -- --p1civic-shot --clue-shot
+
+# 湖岸特写（四张：三块汀步石 + 岸沿；不覆盖 S17 取证图）
+& $godot --path . -- --p1civic-shot --lake-close
+
+# 按像素认领可疑件（射线会跳过 LakeWaterZone 阻挡盒）
+& $godot --path . -- --p1civic-shot "--probe-ray=1080,592"
+
 # 贴图压缩口径（改了 .import 之后必须重导，否则 ctex 与参数对不上）
 python art\tools\set_tex_import.py                    # 干跑，看会改哪些
 python art\tools\set_tex_import.py --apply            # 落盘并删旧 ctex
@@ -340,9 +361,9 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 
 ## 十一、提交记录（2026-12-02）
 
-迁移成果分十五刀入库，每一刀都只装本线改动（并行 WO 批的 `src/CampusSpike.cs` 人群/主角、
+迁移成果分十八刀入库，每一刀都只装本线改动（并行 WO 批的 `src/CampusSpike.cs` 人群/主角、
 `src/PlayerAvatar.cs`、`art/tools/merge_hero_head_v4.py`、`retarget_hero_v3_locomotion.py`、
-`assets/art/models/{avatar,nature}/**` 属另一条线，未混进这些提交；第 11 刀与第 14 刀用 blob 级替换
+`assets/art/models/{avatar,nature}/**` 属另一条线，未混进这些提交；第 11、14、17 刀用 blob 级替换
 只把目标行写进索引，绕开同一文件里 WO 未提交的改动）：
 
 | # | 提交 | 内容 |
@@ -362,6 +383,9 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 | 13 | `d56d930` | fix(lake)：岸线模块外坡改石面、去草簇柱，消掉「黑竖块」（§九·5） |
 | 14 | `6821a03` | fix(lake)：`Battery_Plaza` 挪出湖盆——原被读成「半沉混凝土管」（§九·5） |
 | 15 | `1c3379a` | chore(shot)：`--probe-ray` / `--lake-close` / `--hide-lake` 诊断开关 |
+| 16 | `f5a0dcf` | feat(asset)：`site_clue_stake` 线索木牌 + `site_boulder_a/b/c` 三变体散石（§九·5） |
+| 17 | `e7197ec` | fix(clue+rock)：线索点改立地木牌、湖岸散石换 subdiv 4 景石（§九·5） |
+| 18 | 本刀 | chore(shot)：`--clue-shot` 两张线索牌验收机位 + FINAL §九·5 结项 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
