@@ -236,7 +236,7 @@ def build():
     parts, inks, shafts = [], [], []
     for s in (-1, 1):
         x = s * PILLAR_X
-        shaft = box(f"Shaft{s}", (PW, PW, PILLAR_H - 0.44), (x, 0, 0.44 + (PILLAR_H - 0.44) / 2), stone, 0.016)
+        shaft = box(f"Shaft{s}", (PW, PW, PILLAR_H - 0.44), (x, 0, 0.44 + (PILLAR_H - 0.44) / 2), stone, 0.022)
         shafts.append(shaft)
         parts += [box(f"PlinthA{s}", (1.32, 1.32, 0.14), (x, 0, 0.07), stoneDark, 0.02),
                   box(f"PlinthB{s}", (1.12, 1.12, 0.30), (x, 0, 0.29), stoneDark, 0.02),
@@ -244,24 +244,28 @@ def build():
                   box(f"Band{s}A", (PW + 0.05, PW + 0.05, 0.075), (x, 0, 1.06), stoneDark, 0.010),
                   box(f"Band{s}B", (PW + 0.05, PW + 0.05, 0.075), (x, 0, 3.42), stoneDark, 0.010),
                   shaft,
+                  # 柱帽下滴水槽：给柱头一道真实阴影线，远看才有石构层次
+                  box(f"Drip{s}", (1.06, 1.06, 0.028), (x, 0, PILLAR_H - 0.02), stoneDark, 0.006),
                   box(f"CapA{s}", (1.18, 1.18, 0.10), (x, 0, PILLAR_H + 0.05), stoneDark, 0.014),
                   box(f"CapB{s}", (1.02, 1.02, 0.07), (x, 0, PILLAR_H + 0.135), stoneDark, 0.010)]
 
     LW = 9.9
-    lintel = box("Lintel", (LW, 0.72, 0.50), (0, 0, 3.92), stone, 0.018)
+    lintel = box("Lintel", (LW, 0.72, 0.50), (0, 0, 3.92), stone, 0.024)
     parts += [lintel,
               box("LintelCap", (LW + 0.16, 0.82, 0.08), (0, 0, 4.21), stoneDark, 0.012),
               box("LintelSill", (LW + 0.06, 0.78, 0.05), (0, 0, 3.66), stoneDark, 0.008)]
 
-    body = "实验中学"
+    # WO-04：参考图门楣没有横排校名，只有右柱竖排「第一中学」。
+    # 横梁保留为素石过梁，不再刻字，避免与右柱重复。
+    body = ""
     spr = 0.90
     xs = [(i - 1.5) * spr for i in range(4)]
-    inks += carve(lintel, body, 0.50, xs, [3.92] * 4, font, -0.36, 0.09, ink)
+    inks += carve(lintel, body, 0.50, xs, [3.92] * 4, font, -0.36, 0.12, ink)
 
-    # 柱面直接刻字（不再加凸起面板）
-    for i, (s, body_v) in enumerate(((-1, "住校手记"), (1, "实验中学"))):
+    # 柱面直接刻字（不再加凸起面板）；右柱按参考图改「第一中学」，深度加深到 0.10。
+    for i, (s, body_v) in enumerate(((-1, "住校手记"), (1, "第一中学"))):
         ys = [3.40 - j * 0.56 for j in range(4)]
-        inks += carve(shafts[i], body_v, 0.38, [s * PILLAR_X] * 4, ys, font, -0.475, 0.075, ink)
+        inks += carve(shafts[i], body_v, 0.38, [s * PILLAR_X] * 4, ys, font, -0.475, 0.10, ink)
 
     stone_obj = join(parts, "GateStone")
     uv_project(stone_obj)
@@ -270,13 +274,13 @@ def build():
     leaves = []
     for s in (-1, 1):
         mx = 1 if s < 0 else -1          # 右扇镜像到 -X，两扇都从门柱向门洞中心伸
-        lp = [box(f"hinge{s}", (0.10, 0.10, 2.62), (0.02 * mx, 0, 1.36), iron, 0.006)]
-        for z, th in ((2.55, 0.06), (1.48, 0.045), (0.34, 0.07)):
-            lp.append(box(f"rail{s}{z}", (3.86, 0.05, th), (1.95 * mx, 0, z), iron, 0.004))
+        lp = [box(f"hinge{s}", (0.12, 0.12, 2.62), (0.02 * mx, 0, 1.36), iron, 0.006)]
+        for z, th in ((2.55, 0.075), (1.48, 0.060), (0.34, 0.085)):
+            lp.append(box(f"rail{s}{z}", (3.86, 0.065, th), (1.95 * mx, 0, z), iron, 0.004))
         for k in range(12):
             bx = 0.22 + k * (3.52 / 11.0)
-            lp.append(cyl(f"bar{s}{k}", 0.030, 2.18, (bx * mx, 0, 1.44), iron))
-            lp.append(cone(f"tip{s}{k}", 0.045, 0.14, (bx * mx, 0, 2.62), iron))
+            lp.append(cyl(f"bar{s}{k}", 0.038, 2.18, (bx * mx, 0, 1.44), iron))
+            lp.append(cone(f"tip{s}{k}", 0.058, 0.16, (bx * mx, 0, 2.62), iron))
         leaf = join(lp, f"Leaf{s}")
         leaf.location = (s * (PILLAR_X - 0.16), 0.06, 0)
         # 左扇 +50°、右扇 -50°（各自从门柱朝校内张开）

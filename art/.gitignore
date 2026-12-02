@@ -1,0 +1,4 @@
+# Blender 备份文件不入库（PIPELINE §2：源 .blend 必须入库，备份除外）
+*.blend1
+*.blend2
+*.blend~

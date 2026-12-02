@@ -1,0 +1,8 @@
+{
+  "_comment": "S18 代码几何基线：每文件 GeometryKit.Box( 命中数，只许降不许升。涨了请在 PR 说明原因。",
+  "files": {
+    "src/CampusSpike.cs": 205,
+    "src/PlayerAvatar.cs": 1,
+    "src/World/ClassroomPilot.cs": 32
+  }
+}

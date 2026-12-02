@@ -1,0 +1,771 @@
+{
+  "units": "m",
+  "frame": "teaching-building local (pre 1.25x)",
+  "openings": [
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -24.6,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -24.6,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -24.6,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -24.6,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -24.6,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -22.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -22.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -22.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -22.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -22.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -19.4,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -19.4,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -19.4,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -19.4,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -19.4,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -16.8,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -16.8,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -16.8,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -16.8,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -16.8,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -14.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -14.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -14.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -14.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -11.4,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -11.4,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -11.4,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -11.4,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -11.4,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -8.6,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -8.6,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -8.6,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -8.6,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -8.6,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -6.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -6.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -6.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -6.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -6.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -3.4,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -3.4,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -3.4,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -3.4,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "south",
+      "cx": -3.4,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "teachSouthX x teachFloors"
+    },
+    {
+      "kind": "door",
+      "wall": "south",
+      "cx": -14.0,
+      "cy": 1.2,
+      "w": 1.2,
+      "h": 2.4,
+      "src": "doorHalf/doorHeight"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -65.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -65.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -65.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -65.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -65.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -62.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -62.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -62.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -62.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -62.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -59.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -59.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -59.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -59.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -59.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -56.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -56.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -56.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -56.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "east",
+      "cx": -56.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -65.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -65.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -65.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -65.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -65.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -62.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -62.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -62.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -62.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -62.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -59.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -59.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -59.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -59.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -59.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -56.0,
+      "cy": 2.4,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -56.0,
+      "cy": 5.5,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -56.0,
+      "cy": 8.6,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -56.0,
+      "cy": 11.7,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    },
+    {
+      "kind": "window",
+      "wall": "west",
+      "cx": -56.0,
+      "cy": 14.8,
+      "w": 1.9,
+      "h": 1.6,
+      "src": "side z x teachFloors"
+    }
+  ]
+}
