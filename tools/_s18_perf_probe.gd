@@ -38,6 +38,16 @@ func _initialize() -> void:
 	if hud is CanvasLayer:
 		(hud as CanvasLayer).visible = false
 
+	# 归因开关：--perf-noshadow 关掉所有平行光阴影，用来分离「主 pass / 阴影 pass」成本。
+	var args := OS.get_cmdline_user_args()
+	if args.has("--perf-noshadow"):
+		var n := 0
+		for sun in _collect_suns(root):
+			if sun.shadow_enabled:
+				sun.shadow_enabled = false
+				n += 1
+		print("P1PERF_AB noshadow=%d" % n)
+
 	for i in 60:
 		await process_frame
 
@@ -52,3 +62,12 @@ func _initialize() -> void:
 	var vram := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / (1024.0 * 1024.0)
 	print("P1PERF frame_ms=%.2f dc=%d prim=%d vram_mb=%.0f samples=%d" % [sum / samples * 1000.0, dc, prim, vram, samples])
 	quit(0)
+
+
+func _collect_suns(node: Node) -> Array:
+	var out := []
+	if node is DirectionalLight3D:
+		out.append(node)
+	for c in node.get_children():
+		out.append_array(_collect_suns(c))
+	return out

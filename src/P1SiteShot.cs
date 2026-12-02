@@ -79,6 +79,63 @@ public partial class P1SiteShot : Node
         return false;
     }
 
+    private static bool HasArg(string name)
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == name)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 性能归因 A/B：按开关剥掉法线 / ORM 贴图（只改材质实例，不动资产）。
+    /// 用来把「整帧 +10ms 是 fragment 贴图成本还是几何成本」量出来，而不是推断。
+    /// </summary>
+    private void StripMaps(bool normals, bool orm, bool albedo = false)
+    {
+        var meshes = new System.Collections.Generic.List<MeshInstance3D>();
+        CollectMeshes(GetTree().Root, meshes);
+        var done = new System.Collections.Generic.HashSet<ulong>();
+        int hit = 0;
+        int shadeCount = 0;
+        void Apply(Material? mat)
+        {
+            if (mat is not StandardMaterial3D std || !done.Add(std.GetInstanceId()))
+                return;
+            bool changed = false;
+            if (normals && std.NormalEnabled)
+            {
+                std.NormalEnabled = false;
+                changed = true;
+            }
+            if (orm && std.OrmTexture != null)
+            {
+                std.OrmTexture = null;
+                changed = true;
+            }
+            if (albedo && std.AlbedoTexture != null)
+            {
+                std.AlbedoTexture = null;
+                changed = true;
+            }
+            if (changed)
+                shadeCount++;
+        }
+        foreach (MeshInstance3D mi in meshes)
+        {
+            hit++;
+            Apply(mi.MaterialOverride);
+            if (mi.Mesh != null)
+            {
+                for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+                    Apply(mi.Mesh.SurfaceGetMaterial(i));
+            }
+        }
+        GD.Print($"P1PERF_AB strip(normal={normals} orm={orm} albedo={albedo}) meshes={hit} materials={shadeCount}");
+    }
+
     private static bool CivicMode()
     {
         foreach (string arg in OS.GetCmdlineUserArgs())
@@ -158,6 +215,73 @@ public partial class P1SiteShot : Node
             // 所以 S18 起改用这条自研口径，迁移前后都用它跑，保证可比。
             await Shoot(clock, player, playerCam, 1290, new Vector3(-14.0f, 0.2f, -30.0f), 0f, 0.09f,
                 "_perf_probe.png");
+            // 归因 A/B（可选）：--perf-nonormal / --perf-noorm 剥掉对应贴图后再预热采样。
+            bool stripNormal = HasArg("--perf-nonormal");
+            bool stripOrm = HasArg("--perf-noorm");
+            bool stripAlbedo = HasArg("--perf-noalbedo");
+            if (stripNormal || stripOrm || stripAlbedo)
+                StripMaps(stripNormal, stripOrm, stripAlbedo);
+            // 竖直同步会把帧时量化成 16.7 的整数倍，掩盖真实渲染成本；--perf-vsync-off 关掉再量。
+            int vsyncMode = (int)DisplayServer.WindowGetVsyncMode();
+            if (HasArg("--perf-vsync-off"))
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            int shadowSuns = 0;
+            if (HasArg("--perf-noshadow"))
+            {
+                var suns = new System.Collections.Generic.List<DirectionalLight3D>();
+                CollectSuns(GetTree().Root, suns);
+                foreach (DirectionalLight3D sun in suns)
+                {
+                    if (!sun.ShadowEnabled)
+                        continue;
+                    sun.ShadowEnabled = false;
+                    shadowSuns++;
+                }
+            }
+
+            int fogOff = 0;
+            if (HasArg("--perf-nofog"))
+            {
+                var worlds = new System.Collections.Generic.List<WorldEnvironment>();
+                CollectWorldEnvironments(GetTree().Root, worlds);
+                foreach (WorldEnvironment w in worlds)
+                {
+                    if (w.Environment == null)
+                        continue;
+                    w.Environment.FogEnabled = false;
+                    w.Environment.VolumetricFogEnabled = false;
+                    fogOff++;
+                }
+            }
+
+            int foliageHidden = 0;
+            if (HasArg("--perf-nofoliage"))
+            {
+                // 只藏纯视觉植被（树/灌木/绿篱/草花卡），用来量 alpha 卡的 overdraw 成本。
+                var nodes = new System.Collections.Generic.List<Node3D>();
+                CollectFoliage(GetTree().Root, nodes);
+                foreach (Node3D n in nodes)
+                {
+                    if (!n.Visible)
+                        continue;
+                    n.Visible = false;
+                    foliageHidden++;
+                }
+            }
+
+            int pointLightsOff = 0;
+            if (HasArg("--perf-nopointlight"))
+            {
+                var lights = new System.Collections.Generic.List<Light3D>();
+                CollectLocalLights(GetTree().Root, lights);
+                foreach (Light3D l in lights)
+                {
+                    if (!l.Visible)
+                        continue;
+                    l.Visible = false;
+                    pointLightsOff++;
+                }
+            }
             for (int i = 0; i < 60; i++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
@@ -177,7 +301,14 @@ public partial class P1SiteShot : Node
             double bufMem = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed)
                 / (1024.0 * 1024.0);
             GD.Print($"P1PERF frame_ms={frameMs:F2} dc={dc} prim={prim} vram_mb={vram:F0} " +
-                $"tex_mb={texMem:F0} buf_mb={bufMem:F0} samples={samples}");
+                $"tex_mb={texMem:F0} buf_mb={bufMem:F0} samples={samples} vsync_was={vsyncMode} " +
+                $"maxfps={Engine.MaxFps}" +
+                $"{(stripNormal ? " nonormal=1" : string.Empty)}{(stripOrm ? " noorm=1" : string.Empty)}" +
+                $"{(stripAlbedo ? " noalbedo=1" : string.Empty)}" +
+                $"{(shadowSuns > 0 ? $" noshadow={shadowSuns}" : string.Empty)}" +
+                $"{(fogOff > 0 ? $" nofog={fogOff}" : string.Empty)}" +
+                $"{(foliageHidden > 0 ? $" nofoliage={foliageHidden}" : string.Empty)}" +
+                $"{(pointLightsOff > 0 ? $" nopointlight={pointLightsOff}" : string.Empty)}");
             // 显存归因（S18-P0）：把场景里所有 surface 的 albedo 贴图按资源去重统计，
             // 用来判断"每件 glb 各带一张同图集"到底叠了多少副本。
             DumpAlbedoTextures();
@@ -376,8 +507,33 @@ public partial class P1SiteShot : Node
         return dark;
     }
 
-    private static void CollectWorldEnvironments(Node node, System.Collections.Generic.List<WorldEnvironment> outEnv)
+    /// <summary>收集局部光源（Omni / Spot），供「灯光成本」A/B 关闭。</summary>
+    private static void CollectLocalLights(Node node, System.Collections.Generic.List<Light3D> outLights)
     {
+        if (node is OmniLight3D || node is SpotLight3D)
+            outLights.Add((Light3D)node);
+        foreach (Node child in node.GetChildren())
+            CollectLocalLights(child, outLights);
+    }
+
+    /// <summary>收集纯视觉植被节点（树/灌木/绿篱/草花卡），供 overdraw A/B 隐藏。</summary>
+    private static void CollectFoliage(Node node, System.Collections.Generic.List<Node3D> outNodes)
+    {
+        if (node is Node3D n3)
+        {
+            string name = n3.Name;
+            if (name.Contains("Tree") || name.StartsWith("veg_") || name.Contains("Hedge")
+                || name.Contains("Bush") || name.Contains("Shrub"))
+            {
+                outNodes.Add(n3);
+                return;
+            }
+        }
+        foreach (Node child in node.GetChildren())
+            CollectFoliage(child, outNodes);
+    }
+
+    private static void CollectWorldEnvironments(Node node, System.Collections.Generic.List<WorldEnvironment> outEnv)    {
         if (node is WorldEnvironment world)
             outEnv.Add(world);
         foreach (Node child in node.GetChildren())
