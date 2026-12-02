@@ -335,12 +335,39 @@
    结论：**不是「夜里全局变慢」，而是视锥里亮窗/灯越多越慢**。教学楼正立面一个画面里压着
    84 樘亮窗 + 两排路灯 + 食堂门灯，是这台机的下限 ~34 fps；图书馆贴墙视角夜间几乎不掉。
    与 §3.2 的归因同源（局部灯 ≈ 4.3 ms 是 PC 主 pass 里唯一超噪声项），在手机上被放大到 ~11 ms。
-   可选缓解（**未做，需拍板**）：移动端夜间档——只降正立面方向的 Spill 密度 / 关体积雾 /
-   render scale 0.8；或按机型降贴图 2048→1024（与 §九·1 同一决策）。
+   可选缓解（2026-12-03 00:0x 拍板）：**选方案 1 移动端动态分辨率**——保留 Spill 美术口径，
+   只让 3D 缩放按 GPU 帧时在 0.90→0.60 之间自适应（HUD/UI 不受影响），落地与实测见 §九·8。
+   另两条（降正立面 Spill 密度、按机型降贴图 2048→1024）未采纳。
    > 仍没量到的：安卓侧**显存**（Godot 不打印；`--p1perf` 参数进不了 APK——`monkey --es` 到不了引擎；
    > `adb shell input keyevent` 也到不了 Godot：F6/Insert/B/P 这些调试热键在真机全部无效，只有触摸有效）。
    > 另：存读档面板「关闭」按钮的真实像素盒在 2780×1264 下是 x 1274–1507 / y 956–1009
    > （中心 1390,982），按缩略图比例估会差 60 px、点了没反应——不是按键失效。
+
+8. **移动端动态 3D 分辨率（2026-12-03，方案 1 已上）**：`3d224d9`。针对 §九·7 的「正立面 34 fps」，
+   保留 Spill/路灯的美术口径不动，只让渲染分辨率自适应——**这是 fill 问题的正解方向**：
+   实测 0.90→0.75 就把 GPU 帧时从 18.2 ms 压到 12.6–14.0 ms，而画面里亮窗的暖色、窗下 Spill 光晕都还在。
+   - 实现 `src/Core/DynamicResolution.cs`（`: Node`）：只调 `Viewport.Scaling3DScale`，
+     HUD/UI 在 CanvasLayer 上不受影响；桌面与 headless 在 `_Ready` 直接 `SetProcess(false)`，
+     PC 的 0.9 + FSR1 基线与五门禁不动。移动端入场显式把 `Scaling3DMode` 设 `Bilinear`
+     （FSR1 在 Forward Mobile 不可用，真机 logcat 早有 warning）。
+   - 信号优先 `RenderingServer.ViewportGetMeasuredRenderTimeGpu`（Vulkan timestamp，绕开 vsync；
+     需先 `ViewportSetMeasureRenderTime(rid,true)` 打开），取不到（≤0.01）才退回帧距。
+     降档 GPU 17.5 ms / 帧距 20.5 ms，升档 GPU 13.0 ms / 帧距 17.2 ms（4.5 ms 死区防 0.9↔0.85 来回跳）；
+     降档步长 0.05、冷却 0.35 s；升档 GPU 可信时 4 s 一档、步长 0.10（退回帧距时 10 s、0.05，
+     因为帧距只有 16.7/33.3 两档分辨率，容易误判）；每 5 s 打一行 `[DRS] state …`。
+   - 真机（RMX5010，21:00 主路望教学楼，热状态 LIGHT，23:06）：入场 0.90 时 GPU 12.6 ms、
+     场景稳定后跳到 18.2 ms → 逐级降到 0.75，稳定态 `frame=16.7 gpu=12.6–14.0`；
+     15 s atrace **53.8 fps / median 16.69 / p95 33.19 / >33 ms 5.6%**，改前同机位 33.7–36.3 fps。
+     视角压向地面后 GPU 掉到 11.1–12.1 ms，6 s 后自动升到 `scale=0.80`——升档路径可用，不会钉死在低档。
+   - **热状态必须一起记**：连续跑约两小时后 `Thermal Status=3`（SEVERE，CPU0 85.7 °C / GPU0 56 °C），
+     同机位 0.90 档 GPU 冲到 18.5 ms、DRS 一路降到 0.65 仍只有 16.5 ms（atrace 34.5 fps）；
+     停应用+息屏 9 分钟回到 `status=0`、CPU 39.2 °C / GPU 39.3 °C。**所以「34 fps 是这台机的下限」
+     只在冷/温机成立**，热透之后任何分辨率都换不回 60 帧，报帧数必须带热状态。
+   - 未做/待补：① 冷机（status 0）的复测被锁屏挡住（`keyevent 26` 息屏后设备重新上锁，
+     `wm dismiss-keyguard` 与上滑都解不开，需要人手动解锁一次），当前 53.8 那组是温机；
+     ② 日景/贴墙视角升到 0.90 的实测；③ 0.60 下限是否够（若某些视角 0.60 仍 >17.5 ms 会钉死最低档）。
+   > 刷机调试注意：真机 `input keyevent` 到不了 Godot，但 `keyevent 26` 会让设备上锁；
+   > 之后 `monkey` 启动只会把游戏拉到后台，点屏幕只会亮锁屏——复测前先手动解锁并保持亮屏。
 
 ## 十、复跑命令
 
@@ -413,6 +440,11 @@ adb shell run-as com.reserendipity.dormitorynotes cp /data/local/tmp/s.json file
 adb shell am force-stop com.reserendipity.dormitorynotes     # 不重启不会重读自动档
 #   注意：HUD 时钟 8 s 无输入就淡出；时钟 1 游戏分钟/秒（TimeManager 只在 Playing 走），
 #   读档完成后立刻截图才看得到时间。
+
+# 动态分辨率（DRS）观测：每 5 s 一行 state，升降档各打一行
+adb logcat -d -s godot:V | Select-String "DRS"
+#   报帧数必须带热状态（0/1 冷温机可信；3=SEVERE 时任何 scale 都换不回 60 帧）
+adb shell dumpsys thermalservice | Select-String "Thermal Status"
 ```
 
 > 跑门禁前清 `%APPDATA%\Godot\app_userdata\DormitoryNotes\p2i-modal-save\*`；
@@ -420,7 +452,7 @@ adb shell am force-stop com.reserendipity.dormitorynotes     # 不重启不会�
 
 ## 十一、提交记录（2026-12-02）
 
-迁移成果分十八刀入库，每一刀都只装本线改动（并行 WO 批的 `src/CampusSpike.cs` 人群/主角、
+迁移成果分十八刀入库，其后是真机/性能四刀（19–22），每一刀都只装本线改动（并行 WO 批的 `src/CampusSpike.cs` 人群/主角、
 `src/PlayerAvatar.cs`、`art/tools/merge_hero_head_v4.py`、`retarget_hero_v3_locomotion.py`、
 `assets/art/models/{avatar,nature}/**` 属另一条线，未混进这些提交；第 11、14、17 刀用 blob 级替换
 只把目标行写进索引，绕开同一文件里 WO 未提交的改动）：
@@ -446,7 +478,9 @@ adb shell am force-stop com.reserendipity.dormitorynotes     # 不重启不会�
 | 17 | `e7197ec` | fix(clue+rock)：线索点改立地木牌、湖岸散石换 subdiv 4 景石（§九·5） |
 | 18 | `e3a3f38` | chore(shot)：`--clue-shot` 两张线索牌验收机位 + FINAL §九·5 结项 |
 | 19 | `57dec6b` | docs(android)：真机首轮 19:00 验证（59.6/59.5 fps 两条 trace + 两张实拍） |
-| 20 | 本刀 | docs(android)：夜景实机对照——21:15/21:00 两张实拍、同机位日夜 A/B 帧距表、存档改时间与热键无效的坑 |
+| 20 | `a6af0a9` | docs(android)：夜景实机对照——21:15/21:00 两张实拍、同机位日夜 A/B 帧距表、存档改时间与热键无效的坑 |
+| 21 | `3d224d9` + `2ea927b` | perf(mobile)：动态 3D 分辨率（0.90→0.60 自适应，GPU 帧时优先、帧距兜底；桌面/headless inert）；升档 4 s / 0.10 |
+| 22 | 本刀 | docs(perf)：FINAL §九·8——DRS 实测 53.8 fps（改前 33.7–36.3）、热状态口径、锁屏与升档的坑 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
