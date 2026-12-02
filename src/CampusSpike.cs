@@ -96,12 +96,12 @@ public partial class CampusSpike : Node3D
             var body = new StaticBody3D { Name = "EnvClueBody_" + spot.Id };
             body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.2f, 2.0f, 1.2f) } });
             node.AddChild(body);
-            var marker = new MeshInstance3D { Name = "EnvClueMark_" + spot.Id };
-            marker.Mesh = new BoxMesh { Size = new Vector3(0.5f, 0.9f, 0.06f) };
-            marker.Position = new Vector3(0, 1.2f, 0);
-            marker.MaterialOverride = GeometryKit.Textured("ClueBoard", SurfaceTextures.Wood,
-                new Vector3(1, 1, 1), new Color(0.42f, 0.34f, 0.24f));
-            node.AddChild(marker);
+            // S18b：原来是一块 0.5×0.9 的代码盒悬在 +1.2m，实拍读成"浮空黑牌"（没有立柱）。
+            // 换成 Blender 资产 site_clue_stake：插地木牌 1.36m，pivot 在地面。
+            MeshInstance3D? marker = InstantiateSiteMesh("site_clue_stake", node,
+                "EnvClueMark_" + spot.Id, Vector3.Zero);
+            if (marker != null)
+                ApplySharedKitMaterial(marker, "clue_stake");
             BuiltCount += 3;
         }
     }
@@ -3071,12 +3071,14 @@ public partial class CampusSpike : Node3D
         // 读成"环湖一圈黑方块"（取证图 s17-lakewide 实拍），换成 S14 已入库的
         // veg_rock_a/b/c 三块 Blender 景石，按角位分 3 个 MultiMesh 批（4/3/3 共 10）。
         // 落位口径不变：r≥16.9（草坡/芦苇之外），pivot 在石底，压 0.78 sy 半沉。
-        string[] rockVariants = { "veg_rock_a", "veg_rock_b", "veg_rock_c" };
+        // S18b：原来借 S14 的 veg_rock_a/b/c（subdiv 3、只有低频起伏），放大到 1m 级
+        // 读成"低模灰团"；改用 site_boulder_a/b/c（subdiv 4 + 两层高频，pivot 在石底）。
+        string[] rockVariants = { "site_boulder_a", "site_boulder_b", "site_boulder_c" };
         int[] rockPerVariant = { 4, 3, 3 };
         var rockBatches = new MultiMesh[rockVariants.Length];
         for (int k = 0; k < rockVariants.Length; k++)
         {
-            Mesh? rockMesh = LoadVegMesh(rockVariants[k]);
+            Mesh? rockMesh = LoadSiteMesh(rockVariants[k]);
             if (rockMesh == null)
                 continue;
             rockBatches[k] = new MultiMesh
@@ -3114,8 +3116,8 @@ public partial class CampusSpike : Node3D
             {
                 Name = "SlopeRocks_" + k,
                 Multimesh = rockBatches[k],
-                // 材质统一走湖岸共享石料（与驳岸/汀步石同色）；veg_rock 自带的 CC0
-                // 路面石贴图在湖阴里读成一块黑，s17-lakewide 实拍确认后改共享材质。
+                // 材质仍走湖岸共享石料（LakeRock 0.32）。试过用资产自带 bankstone 图集：
+                // 石面 UV 落在图集浅灰勾缝上，出图是"白石头+黑顶"，比纯灰更糟，已回退。
                 MaterialOverride = rock,
             });
         }
@@ -4111,6 +4113,24 @@ public partial class CampusSpike : Node3D
         return mesh;
     }
 
+    /// <summary>只取 site 资产里的 Mesh（给 MultiMesh 合批用，不进场景树）。</summary>
+    private static Mesh? LoadSiteMesh(string asset)
+    {
+        var packed = GD.Load<PackedScene>(SiteAssetDir + asset + ".glb");
+        if (packed == null)
+        {
+            GD.PushError($"S17 site glb 未导入：{asset}");
+            return null;
+        }
+        var inst = packed.Instantiate<Node3D>();
+        Mesh? mesh = null;
+        if (inst.GetChildCount() == 1 && inst.GetChild(0) is MeshInstance3D mi)
+            mesh = mi.Mesh;
+        else
+            GD.PushError($"S17 资产不是单 mesh：{asset}");
+        inst.QueueFree();
+        return mesh;
+    }
     /// <summary>把资产各 surface 的材质换成 GeometryKit 共享实例（AUD-541 口径）。</summary>
     private static void ApplySharedKitMaterial(Node root, string tag)
     {
