@@ -306,7 +306,7 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 | 5 | `124fc81` | perf(资产)：贴图导入改 VRAM 压缩（显存 5535 → 2026 MB）+ 探针 `tex_mb/buf_mb` |
 | 6 | `be2a7b8` | docs(证据)：`-f` 补入 11 张收口图 + S17 五张取证图 + 三跑日志 |
 | 7 | `643af21` | perf(探针)：帧时归因 A/B 开关（vsync/阴影/局部灯/albedo/雾/植被） |
-| 8 | `7f16f19` | perf(S18-P1)：不承重件不投影（`FlatShadowPolicy`）+ 灯光分项探针；Spill 合并试三版否决 |
+| 8 | `fbfcb6e` | perf(S18-P1)：不承重件不投影（`FlatShadowPolicy`）+ 灯光分项探针；Spill 合并试三版否决 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
