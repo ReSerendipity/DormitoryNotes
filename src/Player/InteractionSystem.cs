@@ -39,6 +39,13 @@ namespace DormitoryNotes.Player
         /// <summary>移动端「用」键沿：由 MobileControls 写入，消费后自清零。</summary>
         public bool MobileInteractEdge { get; set; }
 
+        /// <summary>
+        /// 强制目标（WO-09c）：坐下后视点下沉、射线未必还落在长凳上，
+        /// 但玩家必须能按 E 起身。长凳交互件在坐下时把自己写进来，起身时清空；
+        /// 非空时绕过射线，直接作为当前目标（同受 IsEnabled 约束）。
+        /// </summary>
+        public InteractableObject? ForcedTarget { get; set; }
+
         private InteractableObject? _currentTarget;
         private bool _interactKeyWasPressed;
 
@@ -102,7 +109,9 @@ namespace DormitoryNotes.Player
 
         private void DetectInteractable()
         {
-            InteractableObject? hit = RaycastInteractable();
+            InteractableObject? hit = ForcedTarget is { IsEnabled: true } forced
+                ? forced
+                : RaycastInteractable();
 
             if (hit == _currentTarget)
                 return;
@@ -125,6 +134,14 @@ namespace DormitoryNotes.Player
 
             Vector3 origin = _playerCamera.GlobalPosition;
             Vector3 forward = -_playerCamera.GlobalTransform.Basis.Z; // 注记④
+            // 第三人称（WO-01 桌面默认越肩）相机在身后 3m、侧向 0.85m：以相机为原点时
+            // 2.5m 射程连玩家身前都到不了，所有交互都点不中（长凳坐下同样因此无从触发）。
+            // 只在 FirstPersonController 明确处于第三人称时把起点挪到眼位，方向仍取相机的
+            // （准星指向）；第一人称分支与 P1b 迁移件的探针口径都逐值不变。
+            if (GetParent() is DormitoryNotes.Spike.FirstPersonController { ThirdPerson: true } controller)
+            {
+                origin = controller.GlobalPosition + Vector3.Up * 0.6f + forward * 0.3f;
+            }
             var query = PhysicsRayQueryParameters3D.Create(
                 origin, origin + forward * _interactionRange, _collisionMask);
             query.CollideWithAreas = false; // 注记①：语义体积(Area3D)不参与交互命中，只挡实体 body

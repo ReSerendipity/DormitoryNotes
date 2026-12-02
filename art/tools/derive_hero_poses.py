@@ -56,6 +56,24 @@ SIT_ARM_DEG = 34.0       # 大臂往后压，手落到体侧地面
 SIT_FORE_DEG = 18.0
 SIT_BREATH_DEG = 1.6     # 呼吸起伏，避免像立牌
 
+# ── sit_bench：坐长凳（座面 0.45m）。与坐地的差别是「脚还在地上」而不是伸出去 ──
+# 骨长实测（idle 姿态）：髋 0.828 / 膝 0.430 / 踝 0.079 ⇒ 大腿 ≈0.40、小腿 ≈0.35。
+# 髋关节坐姿高 0.52（座面 0.45 + 骨盆 0.07），脚踝要留在 0.06~0.08 的地面档。
+# 解析解（髋 0.52→膝 0.43→踝 0.08）是 77°/0°/87°，但实测那组把踝抬到 0.145、趾尖 0.237
+# （脚翘在空中）——rot_chain 绕的是关节世界轴、鞋跟还会再吃掉一段，所以按两点实测反推：
+#   大腿 64° / 膝 −64° ⇒ 踝 0.060、趾 −0.034；再给踝 +10° 把趾尖拉回 −0.016（与站立 −0.015 同档）
+# 结论：以 DERIVE_SITB 打印的实测行为准，别信纯骨长解析。
+SITB_FRAMES = 48
+SITB_HIPS_TARGET_Z = 0.52
+SITB_HIP_BACK = 0.0      # 髋就压在原点上方：摆到长凳时直接把玩家原点放在骨盆点即可
+SITB_THIGH_DEG = 64.0
+SITB_KNEE_DEG = -64.0
+SITB_ANKLE_DEG = 10.0    # idle 的脚相对小腿已近平放（踝 0.079/趾 −0.015），再抬 10° 把趾尖从 −0.034 拉回地面
+SITB_SPINE_DEG = 6.0
+SITB_ARM_DEG = 20.0
+SITB_FORE_DEG = 26.0     # 前臂放平搭在大腿上
+SITB_BREATH_DEG = 1.2
+
 
 def smooth(t):
     return t * t * (3.0 - 2.0 * t)
@@ -259,6 +277,26 @@ def sit_pose(f, n):
     return apply
 
 
+def sit_bench_pose(f, n):
+    t = (f - 1) / float(n - 1)
+    breath = math.sin(t * math.pi * 4.0) * SITB_BREATH_DEG
+
+    def apply(tg):
+        for side in ("Left", "Right"):
+            rot_chain(tg, f"{side}_UpperLeg", SITB_THIGH_DEG, "Y")
+            rot_chain(tg, f"{side}_LowerLeg", SITB_KNEE_DEG, "Y")
+            rot_chain(tg, f"{side}_Foot", SITB_ANKLE_DEG, "Y")
+            rot_chain(tg, f"{side}_UpperArm", SITB_ARM_DEG, "Y")
+            rot_chain(tg, f"{side}_LowerArm", SITB_FORE_DEG, "Y")
+        rot_chain(tg, "Spine", SITB_SPINE_DEG + breath, "Y")
+        rot_chain(tg, "Chest", SITB_SPINE_DEG * 0.4, "Y")
+        hips_w = world_of(tg, "Hips")
+        dz = SITB_HIPS_TARGET_Z - hips_w.z
+        unit = arm.matrix_world.to_scale().x
+        translate_all(tg, Vector((SITB_HIP_BACK / unit, 0.0, dz / unit)))
+    return apply
+
+
 def main():
     global arm, meshes, ordered
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -288,7 +326,7 @@ def main():
 
     keep = sorted(a.name for a in bpy.data.actions)
     print("DERIVE_IN actions=", keep, "meshes=", meshes)
-    for name in ("look_back", "sit"):
+    for name in ("look_back", "sit", "sit_bench"):
         stale = bpy.data.actions.get(name)
         if stale is not None:
             if arm.animation_data.action == stale:
@@ -311,6 +349,15 @@ def main():
               f"ankle_z={world_z('Left_Foot'):.3f} toe_z={world_z('Left_Toes'):.3f} "
               f"head_z={world_z('Head'):.3f} knee_x={world_xy('Left_LowerLeg')[0]:.3f} "
               f"ankle_x={world_xy('Left_Foot')[0]:.3f}")
+
+    write_clip("sit_bench", SITB_FRAMES, sit_bench_pose)
+    set_clip("sit_bench")
+    for f in (1, 24, SITB_FRAMES):
+        bpy.context.scene.frame_set(f)
+        print(f"DERIVE_SITB f={f} hips_z={world_z('Hips'):.3f} knee_z={world_z('Left_LowerLeg'):.3f} "
+              f"ankle_z={world_z('Left_Foot'):.3f} toe_z={world_z('Left_Toes'):.3f} "
+              f"head_z={world_z('Head'):.3f} knee_x={world_xy('Left_LowerLeg')[0]:.3f} "
+              f"ankle_x={world_xy('Left_Foot')[0]:.3f} hips_x={world_xy('Hips')[0]:.3f}")
 
     idle = bpy.data.actions.get(BASE_CLIP)
     if idle is not None:

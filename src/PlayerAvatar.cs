@@ -171,7 +171,10 @@ namespace DormitoryNotes.Spike
         private string _clipCrouchIdle = "";
         private string _clipLookBack = "";
         private string _clipSit = "";
+        private string _clipSitBench = "";
         private bool _crouchClipActive;
+        // 坐在长凳上：locomotion 整体让位给 sit_bench，否则速度为 0 会被 idle 覆盖。
+        private bool _seated;
         private bool _hasLocomotion;
         private string _aiAssetFile = "";
 
@@ -925,7 +928,7 @@ namespace DormitoryNotes.Spike
         {
             string[] clips = _aiAnim!.GetAnimationList();
             _clipIdle = _clipWalk = _clipRun = "";
-            _clipCrouchIdle = _clipLookBack = _clipSit = "";
+            _clipCrouchIdle = _clipLookBack = _clipSit = _clipSitBench = "";
             foreach (string name in clips)
             {
                 string lower = name.ToLowerInvariant();
@@ -933,13 +936,17 @@ namespace DormitoryNotes.Spike
                     _clipCrouchIdle = name;
                 else if (_clipLookBack.Length == 0 && lower.Contains("look"))
                     _clipLookBack = name;
+                // sit_bench 也含 "sit"，必须排在 sit 前面认领，否则长凳坐姿会被当成坐地
+                else if (_clipSitBench.Length == 0 && lower.Contains("sit") && lower.Contains("bench"))
+                    _clipSitBench = name;
                 else if (_clipSit.Length == 0 && lower.Contains("sit"))
                     _clipSit = name;
             }
             foreach (string name in clips)
             {
                 string lower = name.ToLowerInvariant();
-                if (name == _clipCrouchIdle || name == _clipLookBack || name == _clipSit)
+                if (name == _clipCrouchIdle || name == _clipLookBack
+                    || name == _clipSit || name == _clipSitBench)
                     continue;
                 if (_clipIdle.Length == 0 && lower.Contains("idle"))
                     _clipIdle = name;
@@ -957,7 +964,7 @@ namespace DormitoryNotes.Spike
                 GD.Print($"WO-08b: 动作集不完整（{string.Join(",", clips)}），沿用单 clip 倍率映射");
             }
             GD.Print($"WO-09: 姿态 clip idle={_clipIdle} crouch={_clipCrouchIdle} " +
-                $"look_back={_clipLookBack} sit={_clipSit}");
+                $"look_back={_clipLookBack} sit={_clipSit} sit_bench={_clipSitBench}");
         }
 
         /// <summary>切 clip；同名且正在播时不重启，避免每帧 Play 把动画打回 0 帧。</summary>
@@ -985,6 +992,17 @@ namespace DormitoryNotes.Spike
         {
             if (_aiAnim == null)
             {
+                return;
+            }
+            // 坐下：整体让位给 sit_bench。坐姿下速度为 0，不加这条会被 idle 覆盖成站着。
+            if (_seated && _clipSitBench.Length > 0)
+            {
+                _gaitScale = 1f;
+                _gaitIdle = true;
+                _idleHold = false;
+                _crouchClipActive = false;
+                PlayAiClip(_clipSitBench);
+                _aiAnim.SpeedScale = 1f;
                 return;
             }
             if (speed < 0.12f)
@@ -1136,7 +1154,7 @@ namespace DormitoryNotes.Spike
                     return;
                 _ankleRestHeight = probe;
             }
-            float want = _owner.IsCrouching && !_poseLocked && !_crouchClipActive ? 1f : 0f;
+            float want = _owner.IsCrouching && !_poseLocked && !_crouchClipActive && !_seated ? 1f : 0f;
             _crouchBlend = Mathf.MoveToward(_crouchBlend, want, CrouchBlendSpeed * delta);
             bool posing = _crouchBlend > 0.0005f;
             // 站立定格帧是步行循环的最高点（脚离地 4.5cm），站立时也要钉地
@@ -1354,6 +1372,18 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
+        /// 取证用：第三人称机位参数直改。_Process 每帧都会按 _camSide/_camHeight/_camDist
+        /// 重写相机位置（UpdateCameraCollision），所以外部只能改这三个参数、改不了结果——
+        /// 坐姿取证要一个斜前方的固定机位，dist 取负即把相机放到玩家前方。
+        /// </summary>
+        public void SetThirdPersonOffset(float side, float height, float dist)
+        {
+            _camSide = side;
+            _camHeight = height;
+            _camDist = dist;
+        }
+
+        /// <summary>
         /// 移动端第三人称：不走参考图的 34° 长焦贴背机位，改用 60°、4m 的常规越肩，
         /// 角色约占屏高 1/3，留出摇杆和路面的可视空间。
         /// </summary>
@@ -1435,6 +1465,36 @@ namespace DormitoryNotes.Spike
             {
                 _torso.Position = new Vector3(0f, Mathf.Abs(Mathf.Cos(phase)) * 0.012f, 0f);
             }
+        }
+
+        /// <summary>
+        /// WO-09c 长凳交互：坐下/起身。坐下时 locomotion 整体让位给 sit_bench，
+        /// 起身后下一帧由 UpdateLocomotion 按实际速度接管（速度为 0 会回到 idle）。
+        /// 没有 sit_bench clip 时退化为原地站住（不摆假姿势）。
+        /// </summary>
+        public void SetSeated(bool seated)
+        {
+            if (_seated == seated)
+            {
+                return;
+            }
+            _seated = seated;
+            if (_aiAnim == null)
+            {
+                return;
+            }
+            if (seated && _clipSitBench.Length > 0)
+            {
+                _gaitScale = 1f;
+                _gaitIdle = true;
+                PlayAiClip(_clipSitBench);
+                _aiAnim.SpeedScale = 1f;
+                return;
+            }
+            // 起身：立刻回到 idle，避免残留坐姿一帧
+            _idleHold = false;
+            PlayAiClip(_clipIdle.Length > 0 ? _clipIdle : _clipWalk);
+            _aiAnim.SpeedScale = 1f;
         }
 
         public void ClearEvidenceWalkPose()

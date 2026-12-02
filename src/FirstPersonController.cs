@@ -31,6 +31,44 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     public bool IsCrouching { get; private set; }
 
+    /// <summary>
+    /// 坐下等「锁移动」状态（WO-09c 长凳交互经 SetSeated 写入）：物理位移整段冻结
+    /// （位置由交互件摆好），但视角仍可环顾。默认 false，正常玩法零影响。
+    /// </summary>
+    public bool MovementLocked { get; set; }
+
+    /// <summary>坐姿标志：只影响视高（坐到骨盆高度）与物理冻结。</summary>
+    public bool Seated { get; private set; }
+
+    /// <summary>
+    /// 坐姿视高下沉：sit_bench 头骨 1.098 vs 站立 1.422（rig 原点口径），
+    /// 眼在头骨上方 0.03，所以第一人称视点也要跟着下来，否则坐在凳上却是站着的高度。
+    /// </summary>
+    private const float SeatedEyeDrop = 0.324f;
+
+    /// <summary>坐下前强制起身：蹲着坐下会叠成两截姿势（程序化蹲 + clip 蹲）。</summary>
+    public void ForceStand()
+    {
+        SetCrouching(false);
+    }
+
+    /// <summary>
+    /// 坐下/起身的状态切换。坐姿必须**摘掉胶囊碰撞**：落点让骨盆压在座面中心
+    /// （髋 0.52 vs 座面 0.45），站立胶囊（半径 0.35、脚底 0）与长凳实体盒必然穿插，
+    /// 物理会把人整体顶到座面上（实测胶囊中心被抬到 1.30，比坐姿高 0.45）。
+    /// 冻结位置靠 _PhysicsProcess 在 MovementLocked 时提前返回；起身先移回站位再恢复碰撞。
+    /// </summary>
+    public void SetSeated(bool seated)
+    {
+        Seated = seated;
+        MovementLocked = seated;
+        Velocity = Vector3.Zero;
+        if (_collisionShape != null)
+        {
+            _collisionShape.Disabled = seated;
+        }
+    }
+
     /// <summary>移动端触屏输入：由 MobileControls 写入；桌面端保持零值。</summary>
     public Vector2 MobileMoveInput { get; set; }
     public bool MobileSprintHeld { get; set; }
@@ -187,7 +225,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             if (!_mobileInput)
                 SetThirdPerson(!_thirdPerson);
         }
-        else if (e is InputEventKey crouchKey && crouchKey.Pressed && !crouchKey.Echo
+        else if (!MovementLocked && e is InputEventKey crouchKey && crouchKey.Pressed && !crouchKey.Echo
                  && (crouchKey.Keycode == Key.C || crouchKey.PhysicalKeycode == Key.C))
         {
             // 源仓 Input.GetKeyDown(KeyCode.C)：按沿切换（键盘/真实注入都走事件，不轮询）
@@ -276,6 +314,14 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         float dt = (float)delta;
         HandleCrouch(dt);
 
+        if (MovementLocked)
+        {
+            // 坐姿：位置由交互件摆好并冻结（胶囊碰撞已摘除），不能再跑重力/移动，
+            // 否则没有碰撞的身体会直接落穿地面。视角仍由 HandleCrouch 负责下沉。
+            Velocity = Vector3.Zero;
+            return;
+        }
+
         Vector2 input;
         bool sprint;
         bool jump;
@@ -340,7 +386,13 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     /// </summary>
     private void HandleCrouch(float dt)
     {
-        if (SelfTestDrive)
+        if (MovementLocked)
+        {
+            // 坐着不能蹲。仍要跑完下面的高度 lerp，让起身后的胶囊/视点回落到位；
+            // 顺手把 C 的按键沿吃掉，避免起身那一帧被残留状态触发。
+            SelfTestCrouchEdge = false;
+        }
+        else if (SelfTestDrive)
         {
             if (SelfTestCrouchEdge)
             {
@@ -349,7 +401,9 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             }
         }
 
-        float targetCameraY = IsCrouching ? _standCameraY - CrouchEyeDrop : _standCameraY;
+        float targetCameraY = Seated
+            ? _standCameraY - SeatedEyeDrop
+            : (IsCrouching ? _standCameraY - CrouchEyeDrop : _standCameraY);
         float factor = Mathf.Clamp(CrouchTransitionSpeed * dt, 0f, 1f);
         _currentCameraY = Mathf.Lerp(_currentCameraY, targetCameraY, factor);
         if (!_thirdPerson)

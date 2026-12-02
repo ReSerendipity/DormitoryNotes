@@ -367,6 +367,7 @@ pivot：底面中心；正面：-Z；禁止非均匀缩放
 | WO-09 | 主角动画 5 条 | Cowork | 动画 GLB | 300 | WO-08 |
 | WO-09a | 姿态类 3 条（crouch_idle/sit/look_back） | UniMate 直控 | `ai_hero_v4_all.glb` +3 clip | 300 已花，**1 合格 + 1 半合格 + 1 弱** | 见 `wo09-hero-pose-anim-2026-12-02.md` |
 | WO-09b | sit/look_back 改零积分 Blender 派生 | Blender | `ai_hero_v4_all.glb`（6 clip 全合格） | **0** | 同上 §9，已落地 |
+| WO-09c | `sit_bench` 派生 + 长凳坐下/起身入玩法 | Blender + Code | `ai_hero_v4_all.glb`（7 clip）+ `BenchInteractable` | **0** | 同上 §11，已落地 |
 | WO-10 | 人群 6 变体 + LOD | Cowork + Blender | `crowd_v3_*.glb` | 0–360 | WO-08 |
 | WO-10c | 人群换带头 v5 + 皮肤/衣物分槽 | Blender（零积分） | `crowd_v5.glb` | 0 | WO-08d，**2026-12-02 已落地** |
 
@@ -399,7 +400,9 @@ pivot：底面中心；正面：-Z；禁止非均匀缩放
 
 ---
 
-**一句话给下一个执行者**：WO-00～WO-08、WO-09a、WO-10/10c 已落地；`sit`（腿臂不像坐地）与
-`look_back`（只转 45°、手臂乱动）改用零积分 Blender 派生，**别再为姿态类花积分**；位移类动画也已被证伪；
+**一句话给下一个执行者**：WO-00～WO-08、WO-09a/b/c、WO-10/10c 已落地；姿态类动画已全部零积分补齐，
+`sit_bench` 已接进长凳玩法（`sit` 坐地版与 `look_back` 仍等玩法触发点），**别再为姿态类花积分**；
+位移类动画也已被证伪；
 每批只认「同机位图 + 四条基线 + 性能读数」，不认口头描述。
 跑 Godot 前必须设 `DOTNET_ROOT=%USERPROFILE%\.dotnet`，且不得并跑两个实例。
+桌面默认是第三人称，交互射线已按 `FirstPersonController.ThirdPerson` 回退到眼位（见 WO-09 报告 §11.3-4）。
