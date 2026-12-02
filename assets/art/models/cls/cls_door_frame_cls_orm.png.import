@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvwhejrqjtrba"
-path="res://.godot/imported/cls_door_frame_cls_orm.png-29b0b4fa4a11e442c754fdae2eff5288.ctex"
+path.s3tc="res://.godot/imported/cls_door_frame_cls_orm.png-29b0b4fa4a11e442c754fdae2eff5288.s3tc.ctex"
+path.etc2="res://.godot/imported/cls_door_frame_cls_orm.png-29b0b4fa4a11e442c754fdae2eff5288.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ee9b21e788511fc20537cd8ffdf250d2"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cls/cls_door_frame_cls_orm.png"
-dest_files=["res://.godot/imported/cls_door_frame_cls_orm.png-29b0b4fa4a11e442c754fdae2eff5288.ctex"]
+dest_files=["res://.godot/imported/cls_door_frame_cls_orm.png-29b0b4fa4a11e442c754fdae2eff5288.s3tc.ctex", "res://.godot/imported/cls_door_frame_cls_orm.png-29b0b4fa4a11e442c754fdae2eff5288.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

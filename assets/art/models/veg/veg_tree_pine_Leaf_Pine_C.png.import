@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0ky06bfcbyoc"
-path="res://.godot/imported/veg_tree_pine_Leaf_Pine_C.png-a28dbec84c61aeb5698a012dae32a1ae.ctex"
+path.s3tc="res://.godot/imported/veg_tree_pine_Leaf_Pine_C.png-a28dbec84c61aeb5698a012dae32a1ae.s3tc.ctex"
+path.etc2="res://.godot/imported/veg_tree_pine_Leaf_Pine_C.png-a28dbec84c61aeb5698a012dae32a1ae.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c64e08c787ede40ba07a2ea104269e6d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/veg/veg_tree_pine_Leaf_Pine_C.png"
-dest_files=["res://.godot/imported/veg_tree_pine_Leaf_Pine_C.png-a28dbec84c61aeb5698a012dae32a1ae.ctex"]
+dest_files=["res://.godot/imported/veg_tree_pine_Leaf_Pine_C.png-a28dbec84c61aeb5698a012dae32a1ae.s3tc.ctex", "res://.godot/imported/veg_tree_pine_Leaf_Pine_C.png-a28dbec84c61aeb5698a012dae32a1ae.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

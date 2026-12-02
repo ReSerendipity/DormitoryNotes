@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beghrobw6cgot"
-path="res://.godot/imported/lib_shelf_double_lib_orm.png-31968c9aa5bdd8e31f3538369d677763.ctex"
+path.s3tc="res://.godot/imported/lib_shelf_double_lib_orm.png-31968c9aa5bdd8e31f3538369d677763.s3tc.ctex"
+path.etc2="res://.godot/imported/lib_shelf_double_lib_orm.png-31968c9aa5bdd8e31f3538369d677763.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8a00d22acc211a9b9df390090616172e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/lib/lib_shelf_double_lib_orm.png"
-dest_files=["res://.godot/imported/lib_shelf_double_lib_orm.png-31968c9aa5bdd8e31f3538369d677763.ctex"]
+dest_files=["res://.godot/imported/lib_shelf_double_lib_orm.png-31968c9aa5bdd8e31f3538369d677763.s3tc.ctex", "res://.godot/imported/lib_shelf_double_lib_orm.png-31968c9aa5bdd8e31f3538369d677763.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cafv8nsk8p3rd"
-path="res://.godot/imported/site_hoop_site_props_trim.png-6ee0d36b6adb5e12a77bdfb322d18ecf.ctex"
+path.s3tc="res://.godot/imported/site_hoop_site_props_trim.png-6ee0d36b6adb5e12a77bdfb322d18ecf.s3tc.ctex"
+path.etc2="res://.godot/imported/site_hoop_site_props_trim.png-6ee0d36b6adb5e12a77bdfb322d18ecf.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "26397ace42aebb5ad25c97ea49a4dd83"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/site/site_hoop_site_props_trim.png"
-dest_files=["res://.godot/imported/site_hoop_site_props_trim.png-6ee0d36b6adb5e12a77bdfb322d18ecf.ctex"]
+dest_files=["res://.godot/imported/site_hoop_site_props_trim.png-6ee0d36b6adb5e12a77bdfb322d18ecf.s3tc.ctex", "res://.godot/imported/site_hoop_site_props_trim.png-6ee0d36b6adb5e12a77bdfb322d18ecf.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

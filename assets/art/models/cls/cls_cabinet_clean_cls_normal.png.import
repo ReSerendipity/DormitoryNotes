@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqn1ee64rosbg"
-path="res://.godot/imported/cls_cabinet_clean_cls_normal.png-a6dc730e1ba3190b72cb2dd95e0748dd.ctex"
+path.s3tc="res://.godot/imported/cls_cabinet_clean_cls_normal.png-a6dc730e1ba3190b72cb2dd95e0748dd.s3tc.ctex"
+path.etc2="res://.godot/imported/cls_cabinet_clean_cls_normal.png-a6dc730e1ba3190b72cb2dd95e0748dd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "3362b3fb028b2b77b3d4799f70c2d9f8"
@@ -14,17 +16,17 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cls/cls_cabinet_clean_cls_normal.png"
-dest_files=["res://.godot/imported/cls_cabinet_clean_cls_normal.png-a6dc730e1ba3190b72cb2dd95e0748dd.ctex"]
+dest_files=["res://.godot/imported/cls_cabinet_clean_cls_normal.png-a6dc730e1ba3190b72cb2dd95e0748dd.s3tc.ctex", "res://.godot/imported/cls_cabinet_clean_cls_normal.png-a6dc730e1ba3190b72cb2dd95e0748dd.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

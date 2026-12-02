@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bygb6jr3sa2ut"
-path="res://.godot/imported/site_manhole_site_civic_trim.png-ce05ad4ffe9d0bf57ee84a0ea6c1b0d5.ctex"
+path.s3tc="res://.godot/imported/site_manhole_site_civic_trim.png-ce05ad4ffe9d0bf57ee84a0ea6c1b0d5.s3tc.ctex"
+path.etc2="res://.godot/imported/site_manhole_site_civic_trim.png-ce05ad4ffe9d0bf57ee84a0ea6c1b0d5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a2eb6a28cfde9572f0d9684a4c7b58c4"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/site/site_manhole_site_civic_trim.png"
-dest_files=["res://.godot/imported/site_manhole_site_civic_trim.png-ce05ad4ffe9d0bf57ee84a0ea6c1b0d5.ctex"]
+dest_files=["res://.godot/imported/site_manhole_site_civic_trim.png-ce05ad4ffe9d0bf57ee84a0ea6c1b0d5.s3tc.ctex", "res://.godot/imported/site_manhole_site_civic_trim.png-ce05ad4ffe9d0bf57ee84a0ea6c1b0d5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

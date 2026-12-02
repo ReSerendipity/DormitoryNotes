@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du5yi3b8k41gl"
-path="res://.godot/imported/lib_shelf_wall_lib_orm.png-8f37bb8d0ea9496c8dd2dec2f4b57eb3.ctex"
+path.s3tc="res://.godot/imported/lib_shelf_wall_lib_orm.png-8f37bb8d0ea9496c8dd2dec2f4b57eb3.s3tc.ctex"
+path.etc2="res://.godot/imported/lib_shelf_wall_lib_orm.png-8f37bb8d0ea9496c8dd2dec2f4b57eb3.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "8a00d22acc211a9b9df390090616172e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/lib/lib_shelf_wall_lib_orm.png"
-dest_files=["res://.godot/imported/lib_shelf_wall_lib_orm.png-8f37bb8d0ea9496c8dd2dec2f4b57eb3.ctex"]
+dest_files=["res://.godot/imported/lib_shelf_wall_lib_orm.png-8f37bb8d0ea9496c8dd2dec2f4b57eb3.s3tc.ctex", "res://.godot/imported/lib_shelf_wall_lib_orm.png-8f37bb8d0ea9496c8dd2dec2f4b57eb3.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

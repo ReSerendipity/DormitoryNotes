@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deouf6k48h3ik"
-path="res://.godot/imported/teach_shell_south_teach_orm.png-208e8e76f7bcfdb0b16d0eda7cf483e0.ctex"
+path.s3tc="res://.godot/imported/teach_shell_south_teach_orm.png-208e8e76f7bcfdb0b16d0eda7cf483e0.s3tc.ctex"
+path.etc2="res://.godot/imported/teach_shell_south_teach_orm.png-208e8e76f7bcfdb0b16d0eda7cf483e0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3b8c290822a87c0453ebbae2ef794cc"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/teach/teach_shell_south_teach_orm.png"
-dest_files=["res://.godot/imported/teach_shell_south_teach_orm.png-208e8e76f7bcfdb0b16d0eda7cf483e0.ctex"]
+dest_files=["res://.godot/imported/teach_shell_south_teach_orm.png-208e8e76f7bcfdb0b16d0eda7cf483e0.s3tc.ctex", "res://.godot/imported/teach_shell_south_teach_orm.png-208e8e76f7bcfdb0b16d0eda7cf483e0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

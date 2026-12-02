@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4q61glcla3xh"
-path="res://.godot/imported/hall_fire_hydrant_hall_orm.png-d65727dc5bf341b5685a4f58b03c521c.ctex"
+path.s3tc="res://.godot/imported/hall_fire_hydrant_hall_orm.png-d65727dc5bf341b5685a4f58b03c521c.s3tc.ctex"
+path.etc2="res://.godot/imported/hall_fire_hydrant_hall_orm.png-d65727dc5bf341b5685a4f58b03c521c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "70064e46f210864a08393e78d43ae024"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/hall/hall_fire_hydrant_hall_orm.png"
-dest_files=["res://.godot/imported/hall_fire_hydrant_hall_orm.png-d65727dc5bf341b5685a4f58b03c521c.ctex"]
+dest_files=["res://.godot/imported/hall_fire_hydrant_hall_orm.png-d65727dc5bf341b5685a4f58b03c521c.s3tc.ctex", "res://.godot/imported/hall_fire_hydrant_hall_orm.png-d65727dc5bf341b5685a4f58b03c521c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

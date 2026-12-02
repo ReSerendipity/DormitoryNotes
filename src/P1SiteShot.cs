@@ -172,7 +172,15 @@ public partial class P1SiteShot : Node
             long dc = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             long prim = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
             double vram = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024.0 * 1024.0);
-            GD.Print($"P1PERF frame_ms={frameMs:F2} dc={dc} prim={prim} vram_mb={vram:F0} samples={samples}");
+            double texMem = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed)
+                / (1024.0 * 1024.0);
+            double bufMem = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed)
+                / (1024.0 * 1024.0);
+            GD.Print($"P1PERF frame_ms={frameMs:F2} dc={dc} prim={prim} vram_mb={vram:F0} " +
+                $"tex_mb={texMem:F0} buf_mb={bufMem:F0} samples={samples}");
+            // 显存归因（S18-P0）：把场景里所有 surface 的 albedo 贴图按资源去重统计，
+            // 用来判断"每件 glb 各带一张同图集"到底叠了多少副本。
+            DumpAlbedoTextures();
             GetTree().Quit(0);
             return;
         }
@@ -470,8 +478,56 @@ public partial class P1SiteShot : Node
         return System.IO.Path.Combine(dir, fileName);
     }
 
-    private void SaveShot(string fileName)
+    /// <summary>
+    /// 显存归因：遍历场景所有 MeshInstance3D 的 surface 材质，按 albedo 贴图的资源路径分组，
+    /// 打印"同一张图被多少个实例引用、每张图多大"。用来验证 glb 内嵌图集是否被复制多份。
+    /// </summary>
+    private void DumpAlbedoTextures()
     {
+        var groups = new System.Collections.Generic.Dictionary<string, (int Uses, long Bytes, int W, int H)>();
+        var meshes = new System.Collections.Generic.List<MeshInstance3D>();
+        CollectMeshes(GetTree().Root, meshes);
+        int surfaceCount = 0;
+        foreach (MeshInstance3D mi in meshes)
+        {
+            if (mi.Mesh == null)
+                continue;
+            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+            {
+                surfaceCount++;
+                Material? mat = mi.MaterialOverride ?? mi.Mesh.SurfaceGetMaterial(i);
+                Texture2D? tex = (mat as StandardMaterial3D)?.AlbedoTexture;
+                if (tex == null)
+                    continue;
+                string key = string.IsNullOrEmpty(tex.ResourcePath)
+                    ? $"<embedded:{tex.GetInstanceId()}>"
+                    : tex.ResourcePath;
+                groups.TryGetValue(key, out var cur);
+                groups[key] = (cur.Uses + 1, tex.GetImage()?.GetData().Length ?? 0,
+                    tex.GetWidth(), tex.GetHeight());
+            }
+        }
+        long total = 0;
+        foreach (var kv in groups)
+            total += kv.Value.Bytes;
+        GD.Print($"P1PERF_TEX surfaces={surfaceCount} distinct_textures={groups.Count} cpu_bytes_mb={total / 1048576.0:F0}");
+        foreach (var kv in System.Linq.Enumerable.Take(
+            System.Linq.Enumerable.OrderByDescending(groups, g => g.Value.Bytes), 12))
+        {
+            GD.Print($"P1PERF_TEX   {kv.Key} uses={kv.Value.Uses} {kv.Value.W}x{kv.Value.H} " +
+                $"{kv.Value.Bytes / 1048576.0:F1}MB(decoded)");
+        }
+    }
+
+    private static void CollectMeshes(Node node, System.Collections.Generic.List<MeshInstance3D> sink)
+    {
+        if (node is MeshInstance3D mi)
+            sink.Add(mi);
+        foreach (Node child in node.GetChildren())
+            CollectMeshes(child, sink);
+    }
+
+    private void SaveShot(string fileName)    {
         string path = _finalSink ? FinalShotPath(fileName) : ReportPaths.ShotFile(fileName);
         // Intel Arc + Vulkan 下 swapchain 回读会拿到滞后/局部未刷新的帧（表现为固定屏幕位的黑块），
         // 取图前强制一次全量重绘。

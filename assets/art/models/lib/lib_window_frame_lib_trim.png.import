@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg6r6jp8vwr84"
-path="res://.godot/imported/lib_window_frame_lib_trim.png-947c7df6afed47253f8db0b9d86f277f.ctex"
+path.s3tc="res://.godot/imported/lib_window_frame_lib_trim.png-947c7df6afed47253f8db0b9d86f277f.s3tc.ctex"
+path.etc2="res://.godot/imported/lib_window_frame_lib_trim.png-947c7df6afed47253f8db0b9d86f277f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dc53b7c5eb5a077eae71622fb96bf4f4"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/lib/lib_window_frame_lib_trim.png"
-dest_files=["res://.godot/imported/lib_window_frame_lib_trim.png-947c7df6afed47253f8db0b9d86f277f.ctex"]
+dest_files=["res://.godot/imported/lib_window_frame_lib_trim.png-947c7df6afed47253f8db0b9d86f277f.s3tc.ctex", "res://.godot/imported/lib_window_frame_lib_trim.png-947c7df6afed47253f8db0b9d86f277f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

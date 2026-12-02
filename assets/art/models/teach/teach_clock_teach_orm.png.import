@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1e2e3yn17vmp"
-path="res://.godot/imported/teach_clock_teach_orm.png-7e075e3a8a03ec627f762c1b507f3477.ctex"
+path.s3tc="res://.godot/imported/teach_clock_teach_orm.png-7e075e3a8a03ec627f762c1b507f3477.s3tc.ctex"
+path.etc2="res://.godot/imported/teach_clock_teach_orm.png-7e075e3a8a03ec627f762c1b507f3477.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3b8c290822a87c0453ebbae2ef794cc"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/teach/teach_clock_teach_orm.png"
-dest_files=["res://.godot/imported/teach_clock_teach_orm.png-7e075e3a8a03ec627f762c1b507f3477.ctex"]
+dest_files=["res://.godot/imported/teach_clock_teach_orm.png-7e075e3a8a03ec627f762c1b507f3477.s3tc.ctex", "res://.godot/imported/teach_clock_teach_orm.png-7e075e3a8a03ec627f762c1b507f3477.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
