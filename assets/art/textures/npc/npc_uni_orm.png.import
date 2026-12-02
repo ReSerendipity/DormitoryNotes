@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bss28h2lqwm62"
-path="res://.godot/imported/npc_uni_orm.png-d8be244b82bad606d49e3c818049dc99.ctex"
+path.s3tc="res://.godot/imported/npc_uni_orm.png-d8be244b82bad606d49e3c818049dc99.s3tc.ctex"
+path.etc2="res://.godot/imported/npc_uni_orm.png-d8be244b82bad606d49e3c818049dc99.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/textures/npc/npc_uni_orm.png"
-dest_files=["res://.godot/imported/npc_uni_orm.png-d8be244b82bad606d49e3c818049dc99.ctex"]
+dest_files=["res://.godot/imported/npc_uni_orm.png-d8be244b82bad606d49e3c818049dc99.s3tc.ctex", "res://.godot/imported/npc_uni_orm.png-d8be244b82bad606d49e3c818049dc99.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

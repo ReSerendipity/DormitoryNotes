@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd0u2py5q70xf"
-path="res://.godot/imported/hall_orm.png-2d1f94d9418ff2da1928b3d3d00844fa.ctex"
+path.s3tc="res://.godot/imported/hall_orm.png-2d1f94d9418ff2da1928b3d3d00844fa.s3tc.ctex"
+path.etc2="res://.godot/imported/hall_orm.png-2d1f94d9418ff2da1928b3d3d00844fa.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/textures/hall/hall_orm.png"
-dest_files=["res://.godot/imported/hall_orm.png-2d1f94d9418ff2da1928b3d3d00844fa.ctex"]
+dest_files=["res://.godot/imported/hall_orm.png-2d1f94d9418ff2da1928b3d3d00844fa.s3tc.ctex", "res://.godot/imported/hall_orm.png-2d1f94d9418ff2da1928b3d3d00844fa.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
