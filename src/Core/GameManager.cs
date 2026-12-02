@@ -70,6 +70,11 @@ namespace DormitoryNotes.Core
             }
 
             Instance = this;
+
+            // 移动端动态 3D 分辨率（2026-12-02）：真机正立面夜景 34 fps 的 fill 兜底。
+            // 桌面/headless 里该类 _Ready 直接 SetProcess(false)，PC 基线不受影响。
+            if (OS.HasFeature("mobile") && GetNodeOrNull("DynamicResolution") == null)
+                AddChild(new DynamicResolution { Name = "DynamicResolution" });
         }
 
         public void ChangeState(GameState newState)
