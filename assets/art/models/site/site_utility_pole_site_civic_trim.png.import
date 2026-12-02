@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh6gpj0t0rd8x"
-path="res://.godot/imported/site_utility_pole_site_civic_trim.png-36c1fdffe25125dbd801d15b73826757.ctex"
+path.s3tc="res://.godot/imported/site_utility_pole_site_civic_trim.png-36c1fdffe25125dbd801d15b73826757.s3tc.ctex"
+path.etc2="res://.godot/imported/site_utility_pole_site_civic_trim.png-36c1fdffe25125dbd801d15b73826757.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3613b7bb1f86d4a1ee78d3c97ab7a0b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/site/site_utility_pole_site_civic_trim.png"
-dest_files=["res://.godot/imported/site_utility_pole_site_civic_trim.png-36c1fdffe25125dbd801d15b73826757.ctex"]
+dest_files=["res://.godot/imported/site_utility_pole_site_civic_trim.png-36c1fdffe25125dbd801d15b73826757.s3tc.ctex", "res://.godot/imported/site_utility_pole_site_civic_trim.png-36c1fdffe25125dbd801d15b73826757.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

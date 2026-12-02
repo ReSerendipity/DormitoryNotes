@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dul6lpfvl5sue"
-path="res://.godot/imported/gate_apron_gate_orm.png-2006544232a0c6b2b138f91946ea7b1a.ctex"
+path.s3tc="res://.godot/imported/gate_apron_gate_orm.png-2006544232a0c6b2b138f91946ea7b1a.s3tc.ctex"
+path.etc2="res://.godot/imported/gate_apron_gate_orm.png-2006544232a0c6b2b138f91946ea7b1a.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9fe7cd7ee2b9e14c2ebb19edc11a367f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/gate/gate_apron_gate_orm.png"
-dest_files=["res://.godot/imported/gate_apron_gate_orm.png-2006544232a0c6b2b138f91946ea7b1a.ctex"]
+dest_files=["res://.godot/imported/gate_apron_gate_orm.png-2006544232a0c6b2b138f91946ea7b1a.s3tc.ctex", "res://.godot/imported/gate_apron_gate_orm.png-2006544232a0c6b2b138f91946ea7b1a.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

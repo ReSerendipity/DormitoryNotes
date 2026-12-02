@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl3eu2nt8ssxc"
-path="res://.godot/imported/cls_blackboard_cls_trim.png-6fa45b3b72e69f52d3feb4211bbbe116.ctex"
+path.s3tc="res://.godot/imported/cls_blackboard_cls_trim.png-6fa45b3b72e69f52d3feb4211bbbe116.s3tc.ctex"
+path.etc2="res://.godot/imported/cls_blackboard_cls_trim.png-6fa45b3b72e69f52d3feb4211bbbe116.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "c0476f61e386dc10701c46b68e93db1e"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cls/cls_blackboard_cls_trim.png"
-dest_files=["res://.godot/imported/cls_blackboard_cls_trim.png-6fa45b3b72e69f52d3feb4211bbbe116.ctex"]
+dest_files=["res://.godot/imported/cls_blackboard_cls_trim.png-6fa45b3b72e69f52d3feb4211bbbe116.s3tc.ctex", "res://.godot/imported/cls_blackboard_cls_trim.png-6fa45b3b72e69f52d3feb4211bbbe116.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

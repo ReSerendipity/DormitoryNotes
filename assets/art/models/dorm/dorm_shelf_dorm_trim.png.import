@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cowxmeq5etnbx"
-path="res://.godot/imported/dorm_shelf_dorm_trim.png-0ae179e99d2d96139c6b1eb0bb37feff.ctex"
+path.s3tc="res://.godot/imported/dorm_shelf_dorm_trim.png-0ae179e99d2d96139c6b1eb0bb37feff.s3tc.ctex"
+path.etc2="res://.godot/imported/dorm_shelf_dorm_trim.png-0ae179e99d2d96139c6b1eb0bb37feff.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "25adcc8adca5b449b64b465b2cf2a905"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/dorm/dorm_shelf_dorm_trim.png"
-dest_files=["res://.godot/imported/dorm_shelf_dorm_trim.png-0ae179e99d2d96139c6b1eb0bb37feff.ctex"]
+dest_files=["res://.godot/imported/dorm_shelf_dorm_trim.png-0ae179e99d2d96139c6b1eb0bb37feff.s3tc.ctex", "res://.godot/imported/dorm_shelf_dorm_trim.png-0ae179e99d2d96139c6b1eb0bb37feff.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

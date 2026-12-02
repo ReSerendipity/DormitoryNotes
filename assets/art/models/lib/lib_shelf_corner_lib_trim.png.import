@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4q1kmhwe8xdy"
-path="res://.godot/imported/lib_shelf_corner_lib_trim.png-a238fbc2647800860ab79a8be12a56e2.ctex"
+path.s3tc="res://.godot/imported/lib_shelf_corner_lib_trim.png-a238fbc2647800860ab79a8be12a56e2.s3tc.ctex"
+path.etc2="res://.godot/imported/lib_shelf_corner_lib_trim.png-a238fbc2647800860ab79a8be12a56e2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "dc53b7c5eb5a077eae71622fb96bf4f4"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/lib/lib_shelf_corner_lib_trim.png"
-dest_files=["res://.godot/imported/lib_shelf_corner_lib_trim.png-a238fbc2647800860ab79a8be12a56e2.ctex"]
+dest_files=["res://.godot/imported/lib_shelf_corner_lib_trim.png-a238fbc2647800860ab79a8be12a56e2.s3tc.ctex", "res://.godot/imported/lib_shelf_corner_lib_trim.png-a238fbc2647800860ab79a8be12a56e2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

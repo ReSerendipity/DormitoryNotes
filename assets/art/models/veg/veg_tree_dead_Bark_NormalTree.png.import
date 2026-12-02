@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btaeaop6mpykj"
-path="res://.godot/imported/veg_tree_dead_Bark_NormalTree.png-436083d624edf43fe9d0eb137c517bab.ctex"
+path.s3tc="res://.godot/imported/veg_tree_dead_Bark_NormalTree.png-436083d624edf43fe9d0eb137c517bab.s3tc.ctex"
+path.etc2="res://.godot/imported/veg_tree_dead_Bark_NormalTree.png-436083d624edf43fe9d0eb137c517bab.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4301c18576d4b7f34a60ce799d84ece5"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/veg/veg_tree_dead_Bark_NormalTree.png"
-dest_files=["res://.godot/imported/veg_tree_dead_Bark_NormalTree.png-436083d624edf43fe9d0eb137c517bab.ctex"]
+dest_files=["res://.godot/imported/veg_tree_dead_Bark_NormalTree.png-436083d624edf43fe9d0eb137c517bab.s3tc.ctex", "res://.godot/imported/veg_tree_dead_Bark_NormalTree.png-436083d624edf43fe9d0eb137c517bab.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

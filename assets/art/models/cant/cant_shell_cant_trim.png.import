@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxmtvxcgf6u20"
-path="res://.godot/imported/cant_shell_cant_trim.png-f4c60699e57a3798290c05f8669009c7.ctex"
+path.s3tc="res://.godot/imported/cant_shell_cant_trim.png-f4c60699e57a3798290c05f8669009c7.s3tc.ctex"
+path.etc2="res://.godot/imported/cant_shell_cant_trim.png-f4c60699e57a3798290c05f8669009c7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a60b31e37e2438a2caef4e723bffc7fe"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cant/cant_shell_cant_trim.png"
-dest_files=["res://.godot/imported/cant_shell_cant_trim.png-f4c60699e57a3798290c05f8669009c7.ctex"]
+dest_files=["res://.godot/imported/cant_shell_cant_trim.png-f4c60699e57a3798290c05f8669009c7.s3tc.ctex", "res://.godot/imported/cant_shell_cant_trim.png-f4c60699e57a3798290c05f8669009c7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

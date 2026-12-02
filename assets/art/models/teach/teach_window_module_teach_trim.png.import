@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxxlmpob7b57y"
-path="res://.godot/imported/teach_window_module_teach_trim.png-7239207626492ba474294d45c464f362.ctex"
+path.s3tc="res://.godot/imported/teach_window_module_teach_trim.png-7239207626492ba474294d45c464f362.s3tc.ctex"
+path.etc2="res://.godot/imported/teach_window_module_teach_trim.png-7239207626492ba474294d45c464f362.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9bf339a3dc710d7d46b32d4bd97a9e29"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/teach/teach_window_module_teach_trim.png"
-dest_files=["res://.godot/imported/teach_window_module_teach_trim.png-7239207626492ba474294d45c464f362.ctex"]
+dest_files=["res://.godot/imported/teach_window_module_teach_trim.png-7239207626492ba474294d45c464f362.s3tc.ctex", "res://.godot/imported/teach_window_module_teach_trim.png-7239207626492ba474294d45c464f362.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

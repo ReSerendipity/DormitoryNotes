@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t23f0gcnwpqh"
-path="res://.godot/imported/texture-k.png-26b208215df9ba83a73e6b07ed19cad7.ctex"
+path.s3tc="res://.godot/imported/texture-k.png-26b208215df9ba83a73e6b07ed19cad7.s3tc.ctex"
+path.etc2="res://.godot/imported/texture-k.png-26b208215df9ba83a73e6b07ed19cad7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/models/students/Textures/texture-k.png"
-dest_files=["res://.godot/imported/texture-k.png-26b208215df9ba83a73e6b07ed19cad7.ctex"]
+dest_files=["res://.godot/imported/texture-k.png-26b208215df9ba83a73e6b07ed19cad7.s3tc.ctex", "res://.godot/imported/texture-k.png-26b208215df9ba83a73e6b07ed19cad7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

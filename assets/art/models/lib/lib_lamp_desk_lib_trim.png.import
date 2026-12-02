@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgwlgmrxcwoik"
-path="res://.godot/imported/lib_lamp_desk_lib_trim.png-93cd9988603d8b81543bd744365e1491.ctex"
+path.s3tc="res://.godot/imported/lib_lamp_desk_lib_trim.png-93cd9988603d8b81543bd744365e1491.s3tc.ctex"
+path.etc2="res://.godot/imported/lib_lamp_desk_lib_trim.png-93cd9988603d8b81543bd744365e1491.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e9687ebc5e9eb51b50a2a928ee2c2332"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/lib/lib_lamp_desk_lib_trim.png"
-dest_files=["res://.godot/imported/lib_lamp_desk_lib_trim.png-93cd9988603d8b81543bd744365e1491.ctex"]
+dest_files=["res://.godot/imported/lib_lamp_desk_lib_trim.png-93cd9988603d8b81543bd744365e1491.s3tc.ctex", "res://.godot/imported/lib_lamp_desk_lib_trim.png-93cd9988603d8b81543bd744365e1491.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

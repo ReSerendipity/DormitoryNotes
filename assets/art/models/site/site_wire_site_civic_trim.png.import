@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fya4jbrpqoyk"
-path="res://.godot/imported/site_wire_site_civic_trim.png-a5d1a2f5c2e969559024eef6750102e7.ctex"
+path.s3tc="res://.godot/imported/site_wire_site_civic_trim.png-a5d1a2f5c2e969559024eef6750102e7.s3tc.ctex"
+path.etc2="res://.godot/imported/site_wire_site_civic_trim.png-a5d1a2f5c2e969559024eef6750102e7.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7630cb75326e2547a1f5eb610c0b9982"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/site/site_wire_site_civic_trim.png"
-dest_files=["res://.godot/imported/site_wire_site_civic_trim.png-a5d1a2f5c2e969559024eef6750102e7.ctex"]
+dest_files=["res://.godot/imported/site_wire_site_civic_trim.png-a5d1a2f5c2e969559024eef6750102e7.s3tc.ctex", "res://.godot/imported/site_wire_site_civic_trim.png-a5d1a2f5c2e969559024eef6750102e7.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

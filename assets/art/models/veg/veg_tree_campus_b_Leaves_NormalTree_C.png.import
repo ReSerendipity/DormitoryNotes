@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbteo1r15on3r"
-path="res://.godot/imported/veg_tree_campus_b_Leaves_NormalTree_C.png-82812e420e1c28eb3a805d856e5b97a2.ctex"
+path.s3tc="res://.godot/imported/veg_tree_campus_b_Leaves_NormalTree_C.png-82812e420e1c28eb3a805d856e5b97a2.s3tc.ctex"
+path.etc2="res://.godot/imported/veg_tree_campus_b_Leaves_NormalTree_C.png-82812e420e1c28eb3a805d856e5b97a2.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "68d569f1e351734c3ef38e94a86796d0"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/veg/veg_tree_campus_b_Leaves_NormalTree_C.png"
-dest_files=["res://.godot/imported/veg_tree_campus_b_Leaves_NormalTree_C.png-82812e420e1c28eb3a805d856e5b97a2.ctex"]
+dest_files=["res://.godot/imported/veg_tree_campus_b_Leaves_NormalTree_C.png-82812e420e1c28eb3a805d856e5b97a2.s3tc.ctex", "res://.godot/imported/veg_tree_campus_b_Leaves_NormalTree_C.png-82812e420e1c28eb3a805d856e5b97a2.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

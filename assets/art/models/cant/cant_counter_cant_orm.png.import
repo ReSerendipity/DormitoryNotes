@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3jhrlky1vr75"
-path="res://.godot/imported/cant_counter_cant_orm.png-e93f6f77587ae9c3c8bcec21002ee90d.ctex"
+path.s3tc="res://.godot/imported/cant_counter_cant_orm.png-e93f6f77587ae9c3c8bcec21002ee90d.s3tc.ctex"
+path.etc2="res://.godot/imported/cant_counter_cant_orm.png-e93f6f77587ae9c3c8bcec21002ee90d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "203f8bb3ae75dd9e041071133a179e16"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cant/cant_counter_cant_orm.png"
-dest_files=["res://.godot/imported/cant_counter_cant_orm.png-e93f6f77587ae9c3c8bcec21002ee90d.ctex"]
+dest_files=["res://.godot/imported/cant_counter_cant_orm.png-e93f6f77587ae9c3c8bcec21002ee90d.s3tc.ctex", "res://.godot/imported/cant_counter_cant_orm.png-e93f6f77587ae9c3c8bcec21002ee90d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

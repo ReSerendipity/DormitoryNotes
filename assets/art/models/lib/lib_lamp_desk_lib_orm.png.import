@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0wpx4h4bpqrs"
-path="res://.godot/imported/lib_lamp_desk_lib_orm.png-c48b41bc1c8392ea674a6d6b2010905b.ctex"
+path.s3tc="res://.godot/imported/lib_lamp_desk_lib_orm.png-c48b41bc1c8392ea674a6d6b2010905b.s3tc.ctex"
+path.etc2="res://.godot/imported/lib_lamp_desk_lib_orm.png-c48b41bc1c8392ea674a6d6b2010905b.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2fc6fed3a358e0c619d8dbc2f205ec15"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/lib/lib_lamp_desk_lib_orm.png"
-dest_files=["res://.godot/imported/lib_lamp_desk_lib_orm.png-c48b41bc1c8392ea674a6d6b2010905b.ctex"]
+dest_files=["res://.godot/imported/lib_lamp_desk_lib_orm.png-c48b41bc1c8392ea674a6d6b2010905b.s3tc.ctex", "res://.godot/imported/lib_lamp_desk_lib_orm.png-c48b41bc1c8392ea674a6d6b2010905b.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

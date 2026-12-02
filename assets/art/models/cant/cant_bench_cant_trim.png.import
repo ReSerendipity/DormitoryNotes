@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wmu7r7xhdsxt"
-path="res://.godot/imported/cant_bench_cant_trim.png-95a56a2549c81090023334a3c51447d0.ctex"
+path.s3tc="res://.godot/imported/cant_bench_cant_trim.png-95a56a2549c81090023334a3c51447d0.s3tc.ctex"
+path.etc2="res://.godot/imported/cant_bench_cant_trim.png-95a56a2549c81090023334a3c51447d0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "70d22ca378e41184c3774d20904bdf3d"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cant/cant_bench_cant_trim.png"
-dest_files=["res://.godot/imported/cant_bench_cant_trim.png-95a56a2549c81090023334a3c51447d0.ctex"]
+dest_files=["res://.godot/imported/cant_bench_cant_trim.png-95a56a2549c81090023334a3c51447d0.s3tc.ctex", "res://.godot/imported/cant_bench_cant_trim.png-95a56a2549c81090023334a3c51447d0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

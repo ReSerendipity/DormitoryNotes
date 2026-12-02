@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xobpfoindtmr"
-path="res://.godot/imported/site_curb_site_ground_trim.png-f94f345d06b4ee7bf42c52e3462d8325.ctex"
+path.s3tc="res://.godot/imported/site_curb_site_ground_trim.png-f94f345d06b4ee7bf42c52e3462d8325.s3tc.ctex"
+path.etc2="res://.godot/imported/site_curb_site_ground_trim.png-f94f345d06b4ee7bf42c52e3462d8325.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "77eceaf1756bf0a5ff032b40c415846f"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/site/site_curb_site_ground_trim.png"
-dest_files=["res://.godot/imported/site_curb_site_ground_trim.png-f94f345d06b4ee7bf42c52e3462d8325.ctex"]
+dest_files=["res://.godot/imported/site_curb_site_ground_trim.png-f94f345d06b4ee7bf42c52e3462d8325.s3tc.ctex", "res://.godot/imported/site_curb_site_ground_trim.png-f94f345d06b4ee7bf42c52e3462d8325.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

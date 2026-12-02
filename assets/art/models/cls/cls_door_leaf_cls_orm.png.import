@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://du7s273n80uua"
-path="res://.godot/imported/cls_door_leaf_cls_orm.png-3625700a84deb06f40d337183fd344a0.ctex"
+path.s3tc="res://.godot/imported/cls_door_leaf_cls_orm.png-3625700a84deb06f40d337183fd344a0.s3tc.ctex"
+path.etc2="res://.godot/imported/cls_door_leaf_cls_orm.png-3625700a84deb06f40d337183fd344a0.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ee9b21e788511fc20537cd8ffdf250d2"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cls/cls_door_leaf_cls_orm.png"
-dest_files=["res://.godot/imported/cls_door_leaf_cls_orm.png-3625700a84deb06f40d337183fd344a0.ctex"]
+dest_files=["res://.godot/imported/cls_door_leaf_cls_orm.png-3625700a84deb06f40d337183fd344a0.s3tc.ctex", "res://.godot/imported/cls_door_leaf_cls_orm.png-3625700a84deb06f40d337183fd344a0.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

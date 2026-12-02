@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmeclhpkflfjs"
-path="res://.godot/imported/cls_lamp_pendant_cls_trim.png-4d27e8d5ec5bd94e51c54cab76a66e56.ctex"
+path.s3tc="res://.godot/imported/cls_lamp_pendant_cls_trim.png-4d27e8d5ec5bd94e51c54cab76a66e56.s3tc.ctex"
+path.etc2="res://.godot/imported/cls_lamp_pendant_cls_trim.png-4d27e8d5ec5bd94e51c54cab76a66e56.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "55a9ba1991769d2f623e9075ffba0477"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/cls/cls_lamp_pendant_cls_trim.png"
-dest_files=["res://.godot/imported/cls_lamp_pendant_cls_trim.png-4d27e8d5ec5bd94e51c54cab76a66e56.ctex"]
+dest_files=["res://.godot/imported/cls_lamp_pendant_cls_trim.png-4d27e8d5ec5bd94e51c54cab76a66e56.s3tc.ctex", "res://.godot/imported/cls_lamp_pendant_cls_trim.png-4d27e8d5ec5bd94e51c54cab76a66e56.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

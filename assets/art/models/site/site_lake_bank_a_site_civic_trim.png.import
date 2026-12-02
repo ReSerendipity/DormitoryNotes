@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvhtam1hkem4s"
-path="res://.godot/imported/site_lake_bank_a_site_civic_trim.png-d7525010e9022824ff9e9077d5f1e490.ctex"
+path.s3tc="res://.godot/imported/site_lake_bank_a_site_civic_trim.png-d7525010e9022824ff9e9077d5f1e490.s3tc.ctex"
+path.etc2="res://.godot/imported/site_lake_bank_a_site_civic_trim.png-d7525010e9022824ff9e9077d5f1e490.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "b3613b7bb1f86d4a1ee78d3c97ab7a0b"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/site/site_lake_bank_a_site_civic_trim.png"
-dest_files=["res://.godot/imported/site_lake_bank_a_site_civic_trim.png-d7525010e9022824ff9e9077d5f1e490.ctex"]
+dest_files=["res://.godot/imported/site_lake_bank_a_site_civic_trim.png-d7525010e9022824ff9e9077d5f1e490.s3tc.ctex", "res://.godot/imported/site_lake_bank_a_site_civic_trim.png-d7525010e9022824ff9e9077d5f1e490.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

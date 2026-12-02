@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d10spo6mpkfbg"
-path="res://.godot/imported/veg_rock_b_PathRocks_Diffuse.png-99b587528abc03e53def4089fc82f31f.ctex"
+path.s3tc="res://.godot/imported/veg_rock_b_PathRocks_Diffuse.png-99b587528abc03e53def4089fc82f31f.s3tc.ctex"
+path.etc2="res://.godot/imported/veg_rock_b_PathRocks_Diffuse.png-99b587528abc03e53def4089fc82f31f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7590680c64d2b83dbcfa63b18b5af8ee"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/art/models/veg/veg_rock_b_PathRocks_Diffuse.png"
-dest_files=["res://.godot/imported/veg_rock_b_PathRocks_Diffuse.png-99b587528abc03e53def4089fc82f31f.ctex"]
+dest_files=["res://.godot/imported/veg_rock_b_PathRocks_Diffuse.png-99b587528abc03e53def4089fc82f31f.s3tc.ctex", "res://.godot/imported/veg_rock_b_PathRocks_Diffuse.png-99b587528abc03e53def4089fc82f31f.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
