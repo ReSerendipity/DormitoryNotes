@@ -1,0 +1,486 @@
+using System.Threading.Tasks;
+using DormitoryNotes.Core;
+using Godot;
+
+namespace DormitoryNotes.Spike;
+
+/// <summary>
+/// S13 食堂 / 门卫无 / 校门集成取证固定机位（六张）：
+/// G1 校门正面 09:00（校内操场侧看双柱 + 横梁 + 校名 + 折叠门）/
+/// G2 门卫室外 09:00（西侧 3/4：洞口、窗、挑檐、台阶）/
+/// G3 门卫室内 09:00（室内看北墙门洞与岗台）/
+/// C1 食堂窗口 09:00（打饭窗口正面：台面、饭盆、汤桶、玻璃挡板）/
+/// C2 食堂外景 09:00（西南 3/4：外壳、售卖窗口、女儿墙、排烟口）/
+/// C3 食堂就餐区 09:00（室内餐桌与连体凳）。
+/// 触发：`godot --path . -- --p1site-shot`（dev-only；默认路径零变化）。
+/// 机位口径同 S11/S12：ProbeTeleport 落位后压回第一人称、隐藏玩家可视子树、等两帧再出图。
+/// </summary>
+public partial class P1SiteShot : Node
+{
+    public static bool IsRequested()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1site-shot" || arg == "--p1veg-shot" || arg == "--p1ground-shot"
+                || arg == "--p1props-shot" || arg == "--p1civic-shot" || arg == "--p1diag-shot"
+                || arg == "--p1perf" || arg == "--p1final-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool VegMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1veg-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool GroundMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1ground-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool DiagMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1diag-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool FinalMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1final-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool PerfMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1perf")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool CivicMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1civic-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool PropsMode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1props-shot")
+                return true;
+        }
+        return false;
+    }
+
+    public override void _Ready()
+    {
+        _ = Run();
+    }
+
+    private async Task Run()
+    {
+        var game = new GameManager { Name = "P1SiteShotGameManager" };
+        var clock = new TimeManager { Name = "P1SiteShotClock" };
+        AddChild(game);
+        AddChild(clock);
+        game.StartNewGame();
+
+        var lighting = new World.DayNightLighting { Name = "P1SiteShotLighting" };
+        var environment = new World.EnvironmentManager { Name = "P1SiteShotEnvironment" };
+        AddChild(lighting);
+        AddChild(environment);
+
+        FirstPersonController player = GetNode<FirstPersonController>("../Player");
+        Camera3D playerCam = player.GetNode<Camera3D>("Camera3D");
+
+        if (DiagMode())
+        {
+            // S17 复检：黑块是不是阴影/雾/水造成的——分三步关阴影、关雾、关水各出一张。
+            await Shoot(clock, player, playerCam, 540, new Vector3(-14.0f, 0.2f, -84.0f), -24f, 0.08f,
+                "s17_diag_base.png");
+
+            var suns = new System.Collections.Generic.List<DirectionalLight3D>();
+            CollectSuns(GetTree().Root, suns);
+            GD.Print($"DIAG suns={suns.Count}");
+            foreach (DirectionalLight3D sun in suns)
+                sun.ShadowEnabled = false;
+            await Shoot(clock, player, playerCam, 540, new Vector3(-14.0f, 0.2f, -84.0f), -24f, 0.08f,
+                "s17_diag_noshadow.png");
+            foreach (DirectionalLight3D sun in suns)
+                sun.ShadowEnabled = true;
+
+            var fogs = new System.Collections.Generic.List<GeometryInstance3D>();
+            CollectFog(GetTree().Root, fogs);
+            GD.Print($"DIAG fog={fogs.Count}");
+            foreach (GeometryInstance3D fog in fogs)
+                fog.Visible = false;
+            await Shoot(clock, player, playerCam, 540, new Vector3(-14.0f, 0.2f, -84.0f), -24f, 0.08f,
+                "s17_diag_nofog.png");
+            foreach (GeometryInstance3D fog in fogs)
+                fog.Visible = true;
+
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (PerfMode())
+        {
+            // S18 统一性能口径（本机实拍）：同一机位（21:30 夜景主楼前，与旧 --p22-perf 同点）、
+            // 预热 60 帧、采样 240 帧取整帧均值，再读一次 draw call / 三角面 / 显存。
+            // 旧 --p22-perf 在本机当前场景里卡在场景构建后不再前进（见 FINAL.md），
+            // 所以 S18 起改用这条自研口径，迁移前后都用它跑，保证可比。
+            await Shoot(clock, player, playerCam, 1290, new Vector3(-14.0f, 0.2f, -30.0f), 0f, 0.09f,
+                "_perf_probe.png");
+            for (int i = 0; i < 60; i++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+            double sum = 0.0;
+            const int samples = 240;
+            for (int i = 0; i < samples; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                sum += GetProcessDeltaTime();
+            }
+            double frameMs = sum / samples * 1000.0;
+            long dc = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+            long prim = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+            double vram = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024.0 * 1024.0);
+            GD.Print($"P1PERF frame_ms={frameMs:F2} dc={dc} prim={prim} vram_mb={vram:F0} samples={samples}");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (FinalMode())
+        {
+            _finalSink = true;
+            // S18 收口：11 张。五机位教室 + 全校鸟瞰 + 校门/教学楼/宿舍/图书馆/食堂。
+            // 时间必须单调递增（AdvanceTo 不回拨）：540 ×5 → 550/552/554 → 720 → 900 → 1260。
+            await Shoot(clock, player, playerCam, 540, new Vector3(0.0f, 0.2f, 41f), 180f, 0.07f,
+                "s18-gate-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(-14.0f, 0.85f, -34f), 0f, 0.12f,
+                "s18-teach-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(22.0f, 0.2f, -70f), 0f, 0.10f,
+                "s18-dorm-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(-30.0f, 0.2f, -44f), 56f, 0.12f,
+                "s18-library-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(3.0f, 0.2f, -33f), -50f, 0.07f,
+                "s18-canteen-0900.png");
+            // 教室五机位（沿用 S12a 的取景口径）
+            await Shoot(clock, player, playerCam, 550, new Vector3(-19.2f, 0.85f, -57.20f), 90f, -0.02f,
+                "s18-class-1-west.png");
+            await Shoot(clock, player, playerCam, 552, new Vector3(-22.4f, 0.85f, -64.30f), 180f, -0.04f,
+                "s18-class-2-back.png");
+            await Shoot(clock, player, playerCam, 554, new Vector3(-22.4f, 0.85f, -55.10f), 0f, 0.02f,
+                "s18-class-3-front.png");
+            await Shoot(clock, player, playerCam, 720, new Vector3(-19.3f, 3.45f, -49.1f), 20f, 0.17f,
+                "s18-class-4-window.png");
+            // 全校鸟瞰：东南上空 45° 俯视（15:00 直射光，影子能读出体块）。
+            // 地面视角的距离雾在 60m 高度会把整个校园糊成灰片（首拍实拍），鸟瞰这一张
+            // 临时关雾、拍完还原——只动 Environment，不动灯/材质。
+            // EnvironmentManager 每帧按时刻重刷大气（雾会被立刻刷回来），所以先停它的处理，
+            // 关雾拍完再恢复；DayNightLighting 同理一起暂停，保证这张图的光照停在 15:00。
+            Node? envManager = GetNodeOrNull("../EnvironmentManager");
+            Node? dayNight = GetNodeOrNull("../DayNightLighting");
+            envManager?.SetProcess(false);
+            dayNight?.SetProcess(false);
+
+            var worlds = new System.Collections.Generic.List<WorldEnvironment>();
+            CollectWorldEnvironments(GetTree().Root, worlds);
+            var fogSaved = new System.Collections.Generic.List<(Godot.Environment Env, bool Fog, bool Vol)>();
+            foreach (WorldEnvironment w in worlds)
+            {
+                if (w.Environment == null)
+                    continue;
+                fogSaved.Add((w.Environment, w.Environment.FogEnabled, w.Environment.VolumetricFogEnabled));
+                w.Environment.FogEnabled = false;
+                w.Environment.VolumetricFogEnabled = false;
+            }
+            await Shoot(clock, player, playerCam, 900, new Vector3(42f, 36f, 8f), 47f, -0.60f,
+                "s18-aerial-1500.png");
+            foreach (var (env, fog, vol) in fogSaved)
+            {
+                env.FogEnabled = fog;
+                env.VolumetricFogEnabled = vol;
+            }
+            envManager?.SetProcess(true);
+            dayNight?.SetProcess(true);
+            await Shoot(clock, player, playerCam, 1260, new Vector3(-22.4f, 0.85f, -57.05f), 0f, 0.03f,
+                "s18-class-5-night.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (CivicMode())
+        {
+            // 机位顺序：时间只增不减（540 → 780 → 1260），AdvanceTo 只前进不回拨，
+            // 先拍夜景会把后面几张一起拖进夜里（S17 首轮报废就是这个原因）。
+            // K4 电线：6 根杆（横担/绝缘子/拉线）+ 5 跨悬链。杆列在墙外 x=-68、z=-45..+45，
+            // 机位站到杆列东侧 12m、向北偏西看，六杆与五跨垂弧同框。
+            await Shoot(clock, player, playerCam, 540, new Vector3(-64.0f, 0.2f, -58f), 172f, 0.14f,
+                "s17-wires-0900.png");
+            // K5 标线/井盖/修补块：斑马线 6 道 + 停止线 + 井盖座圈（6mm 板抬离路面）
+            await Shoot(clock, player, playerCam, 540, new Vector3(3.0f, 0.2f, -18.0f), 160f, 0.04f,
+                "s17-marks-0900.png");
+            // K1 湖岸近景：13:00 才拍——09:00 太阳正东，整个湖盆落在东侧宿舍楼影子里，
+            // 驳岸石与散石全读成黑块（首轮实拍），改到午后石面/水面才有直射光。
+            await Shoot(clock, player, playerCam, 780, new Vector3(-18.7f, 0.2f, -89.3f), -50f, -0.12f,
+                "s17-lakebank-1300.png");
+            // K2 湖面全景：水面 + 对岸 22 件岸线模块 + 湖底浅碗（水面 shader 未动）
+            await Shoot(clock, player, playerCam, 780, new Vector3(-14.0f, 0.2f, -84.0f), -24f, 0.08f,
+                "s17-lakewide-1300.png");
+            // K3 路灯夜景 21:00：灯罩自发光 + 点光 + 地面光斑（主干道两侧 21 盏同几何）
+            await Shoot(clock, player, playerCam, 1260, new Vector3(0.0f, 0.2f, -16f), 0f, 0.06f,
+                "s17-lampnight-2100.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (PropsMode())
+        {
+            // W1 围墙标准段：校内看南墙 z=51，3m 分缝 + 压顶出檐 + 花岗岩勒脚
+            await Shoot(clock, player, playerCam, 540, new Vector3(9.0f, 0.2f, 45.2f), 216f, 0.02f,
+                "s16-wall-0900.png");
+            // W2 翻墙缺口：南墙西段缺口 x=-28 的残墙（阶梯断口/露砖/碎石）+ 内外落点
+            await Shoot(clock, player, playerCam, 540, new Vector3(-28.0f, 0.2f, 45.5f), 180f, 0.14f,
+                "s16-breach-0900.png");
+            // W3 操场：足球门 + 三道白线 + 四角弧段（机位在跑道南侧中线）
+            await Shoot(clock, player, playerCam, 540, new Vector3(-18.0f, 0.2f, -31.5f), 122f, 0.02f,
+                "s16-field-0900.png");
+            // W6 跑道标线：南直段三道白线（3m 模块 ×6/条）与胶面基条
+            await Shoot(clock, player, playerCam, 540, new Vector3(-45.0f, 0.2f, -40.2f), 270f, 0.04f,
+                "s16-trackline-0900.png");
+            // W4 篮球架：立柱/斜撑/篮板/torus 筐圈（活动点旁）
+            await Shoot(clock, player, playerCam, 540, new Vector3(23.5f, 0.2f, -30.0f), 0f, 0.10f,
+                "s16-hoop-0900.png");
+            // W5 停车场：两排 6 位（分割线/缘线/挡车器）+ 道闸
+            await Shoot(clock, player, playerCam, 540, new Vector3(36.0f, 0.2f, -8.0f), 0f, 0.16f,
+                "s16-parking-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (GroundMode())
+        {
+            // S15 场地取证（四机位，09:00）
+            // Q1 湿前庭：校门内侧看 34×70 石板铺装 + 主路起点（板缝/湿面/路缘石）
+            await Shoot(clock, player, playerCam, 540, new Vector3(1.4f, 0.2f, -3.0f), 4f, 0.02f,
+                "s15-forecourt-0900.png");
+            // Q2 主路：路面中线看 6m 沥青模块 + 路缘石 + 雨水篦子
+            await Shoot(clock, player, playerCam, 540, new Vector3(0.4f, 0.2f, -30f), 1f, 0.03f,
+                "s15-road-0900.png");
+            // Q3 教学楼前步道：2.5×2 透水砖模块 8×2 贴楼正面
+            await Shoot(clock, player, playerCam, 540, new Vector3(-18.0f, 0.2f, -44.0f), 8f, 0.24f,
+                "s15-walk-0900.png");
+            // Q4 前庭边角：校门东侧看路缘/排水槽与石板收边
+            await Shoot(clock, player, playerCam, 540, new Vector3(9.5f, 0.2f, -8.0f), 312f, 0.04f,
+                "s15-corner-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (VegMode())
+        {
+            // S14 植被取证（四机位，09:00）
+            // V1 主路林荫道北望（树列两侧）
+            await Shoot(clock, player, playerCam, 540, new Vector3(4.2f, 0.2f, -6f), -6f, 0.05f,
+                "s14-avenue-north-0900.png");
+            // V2 主路南望（尽头校门，右侧树列；机位压回路面中线，避开停车场车头）
+            await Shoot(clock, player, playerCam, 540, new Vector3(1.0f, 0.2f, -28f), 184f, 0.04f,
+                "s14-avenue-south-0900.png");
+            // V3 教学楼前近景：机位 (-7,-6) 正对 Vis_Tree_00 (-14.5,-12) 冠心，9.6 m 外仰 0.18
+            await Shoot(clock, player, playerCam, 540, new Vector3(-7.0f, 0.2f, -6.0f), 51.4f, 0.18f,
+                "s14-tree-closeup-0900.png");
+            // V4 食堂东侧：机位 (32,-52.5) 西北望 Vis_Tree_03 (29.5,-46) 冠心（S13 从食堂壳里挪出的那棵）
+            await Shoot(clock, player, playerCam, 540, new Vector3(32.0f, 0.2f, -52.5f), 159.0f, 0.18f,
+                "s14-canteen-tree-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        // G1：校门（门在 z=51，柱距 ±4.4；机位在场内 13m，微仰收柱帽与校名）
+        await Shoot(clock, player, playerCam, 540, new Vector3(0f, 0.2f, 41.0f), 180f, 0.07f,
+            "s13-gate-front-0900.png");
+
+        // G2：门卫室外观（室 4.0×3.0 @ (12,0,-3)，门朝北 z=-4.5；机位在西南草坪 3/4）
+        await Shoot(clock, player, playerCam, 540, new Vector3(7.2f, 0.2f, 1.2f), -45f, 0.04f,
+            "s13-gatehouse-out-0900.png");
+
+        // G3：门卫室室内（眼高 1.45；看北墙门洞与门内岗台）
+        await Shoot(clock, player, playerCam, 540, new Vector3(12f, 0.2f, -2.1f), 0f, 0.0f,
+            "s13-gatehouse-in-0900.png");
+
+        // C1：食堂打饭窗口（窗口组 @ (11.2,0,-49)，面朝 -x；机位在西侧 2.4m）
+        await Shoot(clock, player, playerCam, 540, new Vector3(8.6f, 0.2f, -49f), -90f, 0.02f,
+            "s13-canteen-window-0900.png");
+
+        // C2：食堂外景（楼 14×4.2×10 @ (18,0,-45)，西墙 x=11；机位在西南 15m）
+        await Shoot(clock, player, playerCam, 540, new Vector3(3.0f, 0.2f, -33.0f), -50f, 0.07f,
+            "s13-canteen-front-0900.png");
+
+        // C3：食堂就餐区（室内东北看向西南角的餐桌/连体凳）
+        await Shoot(clock, player, playerCam, 540, new Vector3(18.0f, 0.2f, -49.2f), 180f, 0.0f,
+            "s13-canteen-dining-0900.png");
+
+        GetTree().Quit(0);
+    }
+
+    // ---- S17 诊断辅助：统计湖心黑块区域的近黑像素与采样亮度（仅 --p1diag-shot 使用）----
+    private int CountDarkBox()
+    {
+        Image image = GetViewport().GetTexture().GetImage();
+        int dark = 0;
+        for (int y = 600; y < 740; y += 3)
+        {
+            for (int x = 920; x < 1010; x += 3)
+            {
+                Color c = image.GetPixel(x, y);
+                if (c.R < 0.02f && c.B < 0.12f && c.B > c.R)
+                    dark++;
+            }
+        }
+        return dark;
+    }
+
+    private static void CollectWorldEnvironments(Node node, System.Collections.Generic.List<WorldEnvironment> outEnv)
+    {
+        if (node is WorldEnvironment world)
+            outEnv.Add(world);
+        foreach (Node child in node.GetChildren())
+            CollectWorldEnvironments(child, outEnv);
+    }
+
+    private static void CollectSuns(Node node, System.Collections.Generic.List<DirectionalLight3D> outSuns)
+    {
+        if (node is DirectionalLight3D sun)
+            outSuns.Add(sun);
+        foreach (Node child in node.GetChildren())
+            CollectSuns(child, outSuns);
+    }
+
+    private static void CollectFog(Node node, System.Collections.Generic.List<GeometryInstance3D> outFog)
+    {
+        if (node is FogVolume)
+            outFog.Add((GeometryInstance3D)node);
+        foreach (Node child in node.GetChildren())
+            CollectFog(child, outFog);
+    }
+
+    private double PatchLum()
+    {
+        Image image = GetViewport().GetTexture().GetImage();
+        double sum = 0;
+        int n = 0;
+        for (int y = 640; y < 690; y += 2)
+        {
+            for (int x = 940; x < 1000; x += 2)
+            {
+                Color c = image.GetPixel(x, y);
+                sum += (c.R + c.G + c.B) / 3.0;
+                n++;
+            }
+        }
+        return n == 0 ? -1 : sum / n;
+    }
+
+    private async Task Shoot(TimeManager clock, FirstPersonController player, Camera3D camera,
+        int minute, Vector3 position, float yaw, float pitch, string fileName)
+    {
+        AdvanceTo(clock, minute);
+        player.ProbeTeleport(position, yaw);
+        // 第三人称相机臂会把固定机位挂到相机臂上：落位后压回第一人称并隐藏玩家可视子树。
+        if (player.ThirdPerson)
+            player.SetThirdPerson(false);
+        foreach (Node c in player.GetChildren())
+            if (c is Node3D n3 && c != camera && c is not Light3D)
+                n3.Visible = false;
+        camera.Rotation = new Vector3(pitch, 0f, 0f);
+        await Settle();
+        // 室内地面标高（食堂 0.12 / 门卫 0.05）会把胶囊压到很低，相机跟着掉到膝高；
+        // 固定机位不信胶囊：停掉玩家处理，相机提到眼高 1.45 并对齐 yaw。
+        player.SetPhysicsProcess(false);
+        player.SetProcess(false);
+        player.SetProcessInput(false);
+        FreezeSubtree(player);
+        camera.TopLevel = true;
+        camera.GlobalPosition = new Vector3(position.X, position.Y + 1.45f, position.Z);
+        camera.RotationDegrees = new Vector3(Mathf.RadToDeg(pitch), yaw, 0f);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        GD.Print($"P1SITE_CAM {fileName} player={player.GlobalPosition} cam={camera.GlobalPosition}");
+        SaveShot(fileName);
+    }
+
+    private static void AdvanceTo(TimeManager clock, int targetMinute)
+    {
+        int step = targetMinute - clock.CurrentTime;
+        if (step > 0)
+            clock.AdvanceMinutes(step);
+    }
+
+    private static void FreezeSubtree(Node node)
+    {
+        node.SetProcess(false);
+        node.SetProcessInput(false);
+        node.SetPhysicsProcess(false);
+        foreach (Node child in node.GetChildren())
+            FreezeSubtree(child);
+    }
+
+    private async Task Settle()
+    {
+        await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+    }
+
+    private bool _finalSink;
+
+    /// <summary>S18 收口图统一落到 reports/blender-migration/final/（其余模式仍进 reports/）。</summary>
+    private static string FinalShotPath(string fileName)
+    {
+        string dir = ProjectSettings.GlobalizePath("res://reports/blender-migration/final");
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        return System.IO.Path.Combine(dir, fileName);
+    }
+
+    private void SaveShot(string fileName)
+    {
+        string path = _finalSink ? FinalShotPath(fileName) : ReportPaths.ShotFile(fileName);
+        // Intel Arc + Vulkan 下 swapchain 回读会拿到滞后/局部未刷新的帧（表现为固定屏幕位的黑块），
+        // 取图前强制一次全量重绘。
+        RenderingServer.ForceDraw();
+        Image image = GetViewport().GetTexture().GetImage();
+        Error err = image.SavePng(path);
+        int drawCalls = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+        GD.Print(err == Error.Ok
+            ? $"P1SITE_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()} dc={drawCalls}"
+            : $"P1SITE_SHOT_FAILED {err}");
+    }
+}

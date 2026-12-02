@@ -9,6 +9,9 @@ uniform float grain_strength : hint_range(0.0, 0.25) = 0.07;
 uniform float grime_strength : hint_range(0.0, 0.8) = 0.34;
 uniform float grime_height : hint_range(0.0, 4.0) = 1.35;
 uniform float streak_strength : hint_range(0.0, 0.6) = 0.16;
+// WO-05：预制混凝土板分缝。0 = 关闭（食堂/宿舍维持原观感）。
+uniform float panel_scale = 0.0;
+uniform float panel_strength : hint_range(0.0, 0.6) = 0.0;
 
 // P11-5：Blender 生成的灰泥细节图（世界空间采样，不吃 UV，不会在 24m 墙上拉伸）
 // 注意：不加 source_color —— 这张图是“数据图”（均值 0.5 = 乘 1.0），
@@ -71,6 +74,18 @@ void fragment() {
     float dirt = clamp(bottom * grime_strength + streak * streak_strength,
         0.0, 0.75);
     albedo = mix(albedo, albedo * 0.58, dirt);
+
+    // WO-05：3m 预制板分缝 + 每板轻微色差。只改墙面，不动窗/柱/线脚资产。
+    if (panel_strength > 0.001 && panel_scale > 0.001) {
+        vec2 g = vec2(u, v) / panel_scale;
+        vec2 d = min(fract(g), 1.0 - fract(g)) * panel_scale;
+        float joint = 1.0 - smoothstep(0.0, 0.022, min(d.x, d.y));
+        vec2 pid = floor(g);
+        float tone = wall_hash(pid * vec2(1.7, 2.3)) * 2.0 - 1.0;
+        albedo *= 1.0 + tone * panel_strength * 0.10;
+        albedo = mix(albedo, albedo * 0.66, joint * panel_strength * 1.8);
+    }
+
     ALBEDO = albedo;
     ROUGHNESS = mix(0.94, 0.80, dirt);
     SPECULAR = 0.22;

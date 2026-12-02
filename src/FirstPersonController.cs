@@ -96,6 +96,15 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
         if (_mobileInput)
             CallDeferred(nameof(ApplyMobileDefaultView));
+        else if (DisplayServer.GetName() != "headless")
+            // WO-01：PC 默认越肩第三人称，与参考图构图一致；V 键可切回第一人称。
+            CallDeferred(nameof(ApplyDesktopDefaultView));
+    }
+
+    /// <summary>PC 默认视角：越肩第三人称（第一人称仍可用 V 键切回）。</summary>
+    private void ApplyDesktopDefaultView()
+    {
+        SetThirdPerson(true);
     }
 
     public override void _EnterTree()
@@ -148,6 +157,20 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         Velocity = Vector3.Zero;
     }
 
+    /// <summary>
+    /// WO-00 探针专用：直接改 body 位置，绕过 PlayerMover.Teleport 的碰撞路径。
+    /// 室内机位从立面瞬移进房间时，Teleport 会被墙挡住，导致相机停在上一机位。
+    /// </summary>
+    public void ProbeTeleport(Vector3 position, float rotationY)
+    {
+        GlobalPosition = position;
+        _yaw = Mathf.DegToRad(rotationY);
+        _pitch = 0f;
+        Rotation = new Vector3(0f, _yaw, 0f);
+        _camera.Rotation = new Vector3(_cameraPitchOffset, 0f, 0f);
+        Velocity = Vector3.Zero;
+    }
+
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventMouseMotion mm && !_mobileInput && Input.MouseMode == Input.MouseModeEnum.Captured)
@@ -158,7 +181,14 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
         }
         else if (e is InputEventKey key && key.Pressed && !key.Echo
-                 && (key.Keycode == Key.C || key.PhysicalKeycode == Key.C))
+                 && (key.Keycode == Key.V || key.PhysicalKeycode == Key.V))
+        {
+            // WO-01：PC 第一/第三人称切换（移动端走屏幕按钮，不抢 V）。
+            if (!_mobileInput)
+                SetThirdPerson(!_thirdPerson);
+        }
+        else if (e is InputEventKey crouchKey && crouchKey.Pressed && !crouchKey.Echo
+                 && (crouchKey.Keycode == Key.C || crouchKey.PhysicalKeycode == Key.C))
         {
             // 源仓 Input.GetKeyDown(KeyCode.C)：按沿切换（键盘/真实注入都走事件，不轮询）
             SetCrouching(!IsCrouching);
@@ -200,6 +230,38 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         _thirdPerson = !avatar.ThirdPerson;
         // 移动端单独一套 60°/4m 机位；不再沿用参考图的 34° 贴背长焦。
         avatar.SetMobileThirdPerson(_thirdPerson);
+    }
+
+    public bool ThirdPerson => _thirdPerson;
+
+    /// <summary>
+    /// WO-01：统一的视角切换入口。桌面走参考图同款 34° 越肩，移动端走 60°/4m；
+    /// 切回第一人称时把相机位置复位到站立视高（不能沿用越肩的 1.72m 偏移）。
+    /// </summary>
+    public void SetThirdPerson(bool on)
+    {
+        PlayerAvatar? avatar = GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+        if (avatar == null)
+            return;
+        _thirdPerson = on;
+        if (_mobileInput)
+        {
+            avatar.SetMobileThirdPerson(on);
+        }
+        else
+        {
+            avatar.EnableThirdPerson(on);
+            if (!on)
+                ResetFirstPersonCamera();
+        }
+    }
+
+    /// <summary>第一人称相机复位：站立视高 + 零俯仰 + 68° 视野。</summary>
+    public void ResetFirstPersonCamera()
+    {
+        _camera.Position = new Vector3(0f, _standCameraY, 0f);
+        _camera.Rotation = Vector3.Zero;
+        _camera.Fov = 68f;
     }
 
     /// <summary>自检走点用：把朝向直接对准 dir（绕过鼠标，等价鼠标转向的语义终态）。</summary>

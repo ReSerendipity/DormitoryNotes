@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -109,11 +109,6 @@ namespace DormitoryNotes.Spike
             if (HasUserArg("--p22-windowramp"))
             {
                 _ = RunWindowRampProbe();
-                return;
-            }
-            if (HasUserArg("--p22-stripe"))
-            {
-                _ = RunStripeProbe();
                 return;
             }
             if (HasUserArg("--p22-stride"))
@@ -829,44 +824,6 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// M7BM 裤侧白条取证：`--p22-stripe`。走「越肩机位 + 事后裁腿」而不是把相机硬怼到腿边——
-        /// 相机是 Player 的子节点，FirstPersonController 每帧还在写它的 Y（第三人称标志在
-        /// controller 里是另一个字段），硬摆机位会被抢回去，拍出来是天空/空气（试过两轮）。
-        /// 这里复用九图 over-shoulder 的已知正确机位：一张走姿（腿一前一后，验骨权重有没有跟上）、
-        /// 一张站姿、一张 21:30 夜景（验弱自发光在夜里会不会变成荧光条），腿在 1080p 里约 500px 高，够看。
-        /// </summary>
-        private async Task RunStripeProbe()
-        {
-            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
-            clock.AdvanceMinutes(720 - clock.CurrentTime);
-            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
-            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
-            avatar?.EnableThirdPerson(true);
-
-            async Task Shot(string label)
-            {
-                player.ApplySave(new Vector3(-2f, 0.85f, 9f), 0f);
-                camera.Rotation = new Vector3(0.30f, 0f, 0f);
-                await ToSignal(GetTree().CreateTimer(1.0f), SceneTreeTimer.SignalName.Timeout);
-                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                await SaveBrowShot($"p22-{_tag}-stripe-{label}");
-            }
-
-            avatar?.ApplyEvidenceWalkPose(1.15f);
-            await Shot("walk-noon");
-            avatar?.ClearEvidenceWalkPose();
-            await Shot("stand-noon");
-
-            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
-            clock.AdvanceMinutes(1290 - clock.CurrentTime);
-            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
-            await Shot("stand-night");
-
-            GetTree().Quit(0);
-        }
-
-        /// <summary>
         /// M7BJ 单张取证：`--p22-dorm` 用。布好取证局（GameManager/Time/昼夜/环境）+ 指定时刻/机位，
         /// 只出一张图。九图机位不含宿舍与 18:00 边界，这两处要单独取证。
         /// </summary>
@@ -1097,6 +1054,21 @@ namespace DormitoryNotes.Spike
             double resOff = blocks.Where(b => !b.On).Average(b => b.Ms - (intercept + slope * b.Index));
             GD.Print($"P22_PERF gpu_ms {detail}");
             GD.Print($"P22_PERF drift slope={slope:+0.000;-0.000}ms/段 resid_on={resOn:F2} resid_off={resOff:F2} delta={resOn - resOff:+0.00;-0.00}");
+
+            // S18：同一机位/同一时刻/灯全开的整帧稳态——帧时、draw call、三角面、显存。
+            // 帧时取 90 帧墙钟均值（含 VSync 后的实际节奏），与 gpu_ms 分开记，别混为一谈。
+            double sumDt = 0.0;
+            const int frameSamples = 90;
+            for (int i = 0; i < frameSamples; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                sumDt += GetProcessDeltaTime();
+            }
+            double frameMs = sumDt / frameSamples * 1000.0;
+            long drawCalls = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
+            long primitives = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
+            double vramMb = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024.0 * 1024.0);
+            GD.Print($"P22_PERF frame_ms={frameMs:F2} dc={drawCalls} prim={primitives} vram_mb={vramMb:F0}");
 
             GetTree().Quit(0);
         }

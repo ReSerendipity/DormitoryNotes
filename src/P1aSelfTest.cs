@@ -83,6 +83,7 @@ public partial class P1aSelfTest : Node
         await TestDorm2FRoom203Bed();
         await TestDorm2FWaterRoomWash();
         await TestDorm2FCorridorLights();
+        await TestClassroomPilot();
         TestInteriorFloorCoverage();
         await TestP2GuiStack();
         await TestP2Curfew();
@@ -3204,10 +3205,11 @@ public partial class P1aSelfTest : Node
         // P1aSelfTest 的兄弟节点，取 ../；PanelsCanvas 等 P1e 件是本测试自建子树
         var sun = GetNode<DirectionalLight3D>("../SunLight");
         var worldEnv = GetNode<WorldEnvironment>("../WorldEnvironment");
-        OmniLight3D lamp0 = GetNode<OmniLight3D>("../Campus/Lamp_00_Head/Light");
-        MeshInstance3D lamp0Head = GetNode<MeshInstance3D>("../Campus/Lamp_00_Head");
-        StandardMaterial3D lampGlowMat = (StandardMaterial3D)lamp0Head.MaterialOverride!;
-        OmniLight3D lamp3 = GetNode<OmniLight3D>("../Campus/Lamp_03_Head/Light");
+        // S17：点光挂路灯根（旧版挂灯头盒内，世界位置逐值不变）；灯罩 _Glass 才是发光面。
+        OmniLight3D lamp0 = GetNode<OmniLight3D>("../Campus/Lamp_00/Light");
+        MeshInstance3D lamp0Glass = GetNode<MeshInstance3D>("../Campus/Lamp_00/Lamp_00_Glass");
+        StandardMaterial3D lampGlowMat = (StandardMaterial3D)lamp0Glass.MaterialOverride!;
+        OmniLight3D lamp3 = GetNode<OmniLight3D>("../Campus/Lamp_03/Light");
         // M7X（b39ffd2）把教学楼视觉簇收进 Campus/TeachingScaleRoot（scale 1.25 + X 偏移）：
         // 走廊灯与教学楼窗光片不再直接挂 Campus，路径按新父级解析。
         OmniLight3D? corridor = RequireNode<OmniLight3D>(
@@ -3291,7 +3293,7 @@ public partial class P1aSelfTest : Node
         // P9-A1（2026-11-18，P9-10 授权销账）：灯头底材由 PaintedMetal003 贴图
         // （蓝白大理石）改为中性白瓷 0.93/0.92/0.88；贴图转由灯帽承载，
         // AUD-402/552 的材质账不变。before: 0.92/0.93/0.95。
-        Check(!lampGlowMat.EmissionEnabled && lamp0Head.Visible
+        Check(!lampGlowMat.EmissionEnabled && lamp0Glass.Visible
               && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.R, 0.93f, 0.01f)
               && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.G, 0.92f, 0.01f)
               && Mathf.IsEqualApprox(lampGlowMat.AlbedoColor.B, 0.88f, 0.01f),
@@ -3327,9 +3329,9 @@ public partial class P1aSelfTest : Node
             "P1f 深夜走廊灯亮 0.85（C.5 分组：守卫夜巡照明）");
         Check(lampGlowMat.EmissionEnabled,
             "P1f 深夜路灯：灯头 Emission 开启（与白昼关闭成对）");
-        Check(!((StandardMaterial3D)GetNode<MeshInstance3D>("../Campus/Lamp_06_Head")
+        Check(!((StandardMaterial3D)GetNode<MeshInstance3D>("../Campus/Lamp_06/Lamp_06_Glass")
                     .MaterialOverride!).EmissionEnabled
-              && !((StandardMaterial3D)GetNode<MeshInstance3D>("../Campus/Lamp_17_Head")
+              && !((StandardMaterial3D)GetNode<MeshInstance3D>("../Campus/Lamp_17/Lamp_17_Glass")
                     .MaterialOverride!).EmissionEnabled,
             "P5 坏灯：深夜仍不发光（LightOff 精确名不被收集，源仓 broken 态同口径）");
         Check(fogParticles.Visible,
@@ -3376,8 +3378,10 @@ public partial class P1aSelfTest : Node
         int litLampHeadCount = 0;
         foreach (Node child in GetNode<Node3D>("../Campus").GetChildren())
         {
+            // S17：路灯是 glb 实例（子 mesh 叫 _Glass/_Head/…），点光挂在实例根上。
+            // 计盏口径＝「有 _Glass 子件的 Lamp_* 实例」；亮/坏＝实例根上有没有 Light。
             string n = child.Name.ToString();
-            if (!n.StartsWith("Lamp_") || !n.EndsWith("_Head"))
+            if (!n.StartsWith("Lamp_") || child.GetNodeOrNull<MeshInstance3D>(n + "_Glass") == null)
                 continue;
             lampHeadCount++;
             if (child.GetNodeOrNull<OmniLight3D>("Light") != null)
@@ -3387,23 +3391,26 @@ public partial class P1aSelfTest : Node
             "P5 路灯可见件：全表 21 处灯头（10 主干道+4 环湖+4 操场/停车场+3 宿舍/教学楼前）");
         // P5 坏灯态：源仓手挑 2 盏坏灯（主干道西段 i=3、停车场侧 (52,-14)）——发光片换死灰、
         // 灯子物体改名 LightOff（精确名收集不到，夜里真不亮）；19 盏正常灯有点光。
-        MeshInstance3D? deadLamp6 = GetNodeOrNull<MeshInstance3D>("../Campus/Lamp_06_Head");
-        MeshInstance3D? deadLamp17 = GetNodeOrNull<MeshInstance3D>("../Campus/Lamp_17_Head");
+        MeshInstance3D? deadLamp6 = GetNodeOrNull<MeshInstance3D>("../Campus/Lamp_06/Lamp_06_Glass");
+        MeshInstance3D? deadLamp17 = GetNodeOrNull<MeshInstance3D>("../Campus/Lamp_17/Lamp_17_Glass");
         StandardMaterial3D? deadLampMat = deadLamp6?.MaterialOverride as StandardMaterial3D;
+        Node3D? deadRoot6 = GetNodeOrNull<Node3D>("../Campus/Lamp_06");
+        Node3D? deadRoot17 = GetNodeOrNull<Node3D>("../Campus/Lamp_17");
         Check(litLampHeadCount == 19 && deadLamp6 != null && deadLamp17 != null
-              && deadLamp6.GetNodeOrNull<OmniLight3D>("Light") == null
-              && deadLamp17.GetNodeOrNull<OmniLight3D>("Light") == null
-              && deadLamp6.GetNodeOrNull<OmniLight3D>("LightOff") != null
-              && deadLamp17.GetNodeOrNull<OmniLight3D>("LightOff") != null
+              && deadRoot6?.GetNodeOrNull<OmniLight3D>("Light") == null
+              && deadRoot17?.GetNodeOrNull<OmniLight3D>("Light") == null
+              && deadRoot6?.GetNodeOrNull<OmniLight3D>("LightOff") != null
+              && deadRoot17?.GetNodeOrNull<OmniLight3D>("LightOff") != null
               && deadLampMat != null && !deadLampMat.EmissionEnabled
               && GeometryKit.IsSharedMaterial(deadLampMat),
-            $"P5 坏灯：19 盏有点光/2 盏只挂 LightOff（Lamp_06/Lamp_17）+灯头无自发光（实={litLampHeadCount}/19）");
+            $"P5 坏灯：19 盏有点光/2 盏只挂 LightOff（Lamp_06/Lamp_17）+灯罩无自发光（实={litLampHeadCount}/19）");
         foreach (var (index, x, z) in extraLamps)
         {
-            MeshInstance3D? post = GetNodeOrNull<MeshInstance3D>($"../Campus/Lamp_{index:00}_Post");
+            MeshInstance3D? post = GetNodeOrNull<MeshInstance3D>($"../Campus/Lamp_{index:00}/Lamp_{index:00}_Post");
+            // S17：post 是 glb 子 mesh（局部原点在路灯根），落位要读全局坐标
             Check(post != null
-                  && Mathf.Abs(post.Position.X - x) < 0.01f
-                  && Mathf.Abs(post.Position.Z - z) < 0.01f,
+                  && Mathf.Abs(post.GlobalPosition.X - x) < 0.01f
+                  && Mathf.Abs(post.GlobalPosition.Z - z) < 0.01f,
                 $"P5 路灯补件 Lamp_{index:00} 落位 ({x:F2},{z:F2})（P7 段 7 语义真位）");
         }
 
@@ -3821,6 +3828,39 @@ public partial class P1aSelfTest : Node
         }
         Check(modelOkCount == 6,
             $"P2 六名命名 NPC 真模型挂接+贴地+碰撞在树（实={modelOkCount}/6）");
+
+        // S08：校服三套挂接——每名 StudentModel 下有 uni_* 节点，内含 1 张 MeshInstance3D
+        // 且 Skeleton 非空（指向学生现有骨架才能复用 walk/idle）；三款在六人内齐全。
+        int uniformOkCount = 0;
+        var uniformStyles = new HashSet<string>();
+        foreach (string name in p7Names)
+        {
+            var npc = GetNodeOrNull<NPC.NpcDialogueInteractable>($"../Campus/NamedStudents/{name}");
+            var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+            Node? uni = null;
+            if (model != null)
+            {
+                foreach (Node child in model.GetChildren())
+                {
+                    if (child.Name.ToString().StartsWith("uni_", StringComparison.Ordinal))
+                    {
+                        uni = child;
+                        break;
+                    }
+                }
+            }
+            if (uni == null)
+                continue;
+            uniformStyles.Add(uni.Name.ToString());
+            foreach (Node node in uni.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is MeshInstance3D mesh && !string.IsNullOrEmpty(mesh.Skeleton))
+                    uniformOkCount++;
+            }
+        }
+        Check(uniformOkCount == 6 && uniformStyles.Count == 3,
+            $"P2 六名命名 NPC 校服挂接（Skeleton 复用 + 三款齐全，实={uniformOkCount}/6，" +
+            $"{uniformStyles.Count}/3 款）");
 
         // P7 批 3a（2026-11-17）：关系系统——①12 段钩子/深交对话入库；
         // ②档位边界（陌生<21≤熟络<51≤信任<76≤深交）；③深交解锁阈值 51；
@@ -5112,9 +5152,9 @@ public partial class P1aSelfTest : Node
         Node3D? flagpole = GetNodeOrNull<Node3D>("../Campus/SceneProps/Flagpole");
         CylinderMesh? poleMesh = flagpole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
         Check(flagpole != null
-              && flagpole.GlobalPosition.DistanceTo(new Vector3(-24.5f, 0, -30)) < 0.01f
+              && flagpole.GlobalPosition.DistanceTo(new Vector3(-17.5f, 0, -30)) < 0.01f
               && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
-            "场景件旗杆落位 (-24.5,0,-30)，杆 r0.16×h11");
+            "场景件旗杆落位 (-17.5,0,-30)（S16 从东球门挪出 5.8m），杆 r0.16×h11");
 
         // 真实物理射线（引擎 DirectSpaceState；纯摆件无交互脚本，验碰撞体在物理空间可命中）
         await WaitP1b(0.1f);
@@ -5123,7 +5163,7 @@ public partial class P1aSelfTest : Node
             "场景件长椅坐面碰撞体可被射线命中（站立面）");
         Check(HitsBody(space, new Vector3(12.5f, 3, -72), "TrashBody"),
             "场景件垃圾桶身碰撞体可被射线命中");
-        Check(HitsBody(space, new Vector3(-24.5f, 12.5f, -30), "FlagPoleBody"),
+        Check(HitsBody(space, new Vector3(-17.5f, 12.5f, -30), "FlagPoleBody"),
             "场景件旗杆碰撞体可被射线命中（杆顶 y11 起算，非从杆内起射）");
 
         // 纯摆件零交互语义：12 个摆件子树里不得挂 InteractableObject（否则会抢焦点）
@@ -5275,6 +5315,175 @@ public partial class P1aSelfTest : Node
     /// 路径：门厅 (8.0,0.9,-80.8) → 隔墙门洞 (8.0,-83.3) → 前室东行上 11 级楼梯
     /// → 2F 走廊 (20.5,-83.0)。楼梯碰撞是与踏步鼻线重合的 41.6° 斜面（默认 FloorMaxAngle 45°）。
     /// </summary>
+    /// <summary>
+    /// 教学楼 1F 西端教室样板间（M7CG，质量样板间 §4 阶段 2–3 判据）：
+    /// 不是"节点在树"式断言，而是钉住三件会真出事的东西——
+    /// ① 两跨窗洞是真洞（窗心射线穿得过去、窗间垛射线必须挡住）；
+    /// ② 教室门洞净宽/净高与门扇不占净宽；
+    /// ③ 从门厅进教室再沿东通道走到讲台前，真实物理帧走得通、不落不卡。
+    /// </summary>
+    private async Task TestClassroomPilot()
+    {
+        const string roomPath = "../Campus/Teach1F_ClassroomPilot";
+        Node3D? room = GetNodeOrNull<Node3D>(roomPath);
+        Check(room != null, "教室样板间：Teach1F_ClassroomPilot 在树");
+
+        // ① 灰模计数：24 桌 24 椅，碰撞逐件留名（AUD 与 P1a 同源）
+        int desks = CountByPrefix(room, "ClassroomDeskCol_");
+        int chairs = CountByPrefix(room, "ClassroomChairCol_");
+        Check(desks == 24 && chairs == 24,
+            $"教室样板间：24 桌 24 椅逐件碰撞（实 桌{desks}/椅{chairs}）");
+
+        // ② 两跨真窗洞：窗心射线穿到室外，窗间垛射线必须被楼壳挡住
+        var space = GetViewport().FindWorld3D().DirectSpaceState;
+        int openCount = 0, blockedCount = 0;
+        foreach (float wx in CampusSpike.ClassroomWindowCenterX)
+        {
+            var q = PhysicsRayQueryParameters3D.Create(
+                new Vector3(wx, 3.0f, -57.5f), new Vector3(wx, 3.0f, -52.5f));
+            if (space.IntersectRay(q).Count == 0)
+                openCount++;
+        }
+        // 窗间垛（两洞之间 0.87m 宽的墙垛）必须挡光
+        float midPier = (CampusSpike.ClassroomWindowCenterX[0] + CampusSpike.ClassroomWindowCenterX[1]) / 2f;
+        var pierQuery = PhysicsRayQueryParameters3D.Create(
+            new Vector3(midPier, 3.0f, -57.5f), new Vector3(midPier, 3.0f, -52.5f));
+        if (space.IntersectRay(pierQuery).Count > 0)
+            blockedCount++;
+
+        Check(openCount == 2, $"教室样板间：两跨窗洞在楼壳上是真洞（射线穿出 {openCount}/2）");
+        Check(blockedCount == 1, "教室样板间：窗间垛仍是实墙（对照射线被挡）");
+
+        // ③ 教室门洞净宽 1.0 / 净高 2.1。S10：东墙视觉已由 teach_partition.glb 承担，
+        //    原代码盒节点 ClassroomWall_E_N/_E_S/_Lintel 已撤（碰撞 _Body 仍在），
+        //    故判据改为「资产在位 + 设计常量 + 门洞实测射线」：
+        //    门洞中心射线必须空；两垛内侧射线必须被挡；门楣高度射线必须被挡。
+        Node3D? partition = GetNodeOrNull<Node3D>("../Campus/Teach1F_Partition");
+        bool doorSpec = Mathf.Abs(CampusSpike.ClassroomDoorWidth - 1.0f) < 0.001f
+            && Mathf.Abs(CampusSpike.ClassroomDoorHeight - 2.1f) < 0.001f;
+        var doorSpace = GetViewport().FindWorld3D().DirectSpaceState;
+        float d0 = CampusSpike.ClassroomDoorCenterZ - CampusSpike.ClassroomDoorWidth / 2f; // -55.7
+        float d1 = CampusSpike.ClassroomDoorCenterZ + CampusSpike.ClassroomDoorWidth / 2f; // -54.7
+        var doorOpenRay = PhysicsRayQueryParameters3D.Create(
+            new Vector3(-16.5f, 1.0f, CampusSpike.ClassroomDoorCenterZ),
+            new Vector3(-17.05f, 1.0f, CampusSpike.ClassroomDoorCenterZ));
+        // 碰撞盒在门洞内侧收头：E_N 到 d0、E_S 从 d1 起，故探针往墙侧各让 2cm。
+        var jambNRay = PhysicsRayQueryParameters3D.Create(
+            new Vector3(-16.5f, 1.0f, d0 - 0.02f), new Vector3(-17.05f, 1.0f, d0 - 0.02f));
+        var jambSRay = PhysicsRayQueryParameters3D.Create(
+            new Vector3(-16.5f, 1.0f, d1 + 0.02f), new Vector3(-17.05f, 1.0f, d1 + 0.02f));
+        var headRay = PhysicsRayQueryParameters3D.Create(
+            new Vector3(-16.5f, CampusSpike.ClassroomDoorHeight + 0.05f, CampusSpike.ClassroomDoorCenterZ),
+            new Vector3(-17.05f, CampusSpike.ClassroomDoorHeight + 0.05f, CampusSpike.ClassroomDoorCenterZ));
+        bool doorOpen = doorSpace.IntersectRay(doorOpenRay).Count == 0;
+        bool jambsHit = doorSpace.IntersectRay(jambNRay).Count > 0
+            && doorSpace.IntersectRay(jambSRay).Count > 0;
+        bool lintelHit = doorSpace.IntersectRay(headRay).Count > 0;
+        Check(partition != null && partition is MeshInstance3D && doorSpec && doorOpen && jambsHit && lintelHit,
+            $"教室样板间：隔墙资产在位 + 门洞 1.0×2.1（中心射线空={doorOpen}、两垛挡={jambsHit}、门楣挡={lintelHit}）");
+
+        // 门扇贴东墙北侧门垛、离门洞净宽（扇面在 z<=d0 一侧）
+        MeshInstance3D? leaf = GetNodeOrNull<MeshInstance3D>($"{roomPath}/ClassroomDoorLeaf");
+        Check(leaf != null && leaf.GlobalPosition.Z <= d0 + 0.01f,
+            "教室样板间：门扇开 90° 贴门垛，不占门洞净宽");
+
+        // ④ 真实物理帧行走：门厅 → 门洞 → 绕开敞开门扇 → 东通道 → 讲台前
+        //    S04 起门扇带真实碰撞（cls_door_leaf body 盒，贴在 z≈-55.725 的东墙北侧），
+        //    原直线走廊 x=-18.35 会被敞开的门挡住（门开 90° 后扇面正压在东侧通道上），
+        //    故路线改为进门后先西移绕过门扇尖（-18.83 以西），再北行、贴讲台南侧西行。
+        var walker = new StairWalker
+        {
+            Name = "Classroom_Walker",
+            // S10：撤 1.25× 后按真实坐标换算（x 去偏移 ÷1.25，z 不变）。
+            Position = new Vector3(-16.32f, 0.9f, -55.2f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(-17.48f, 0, -55.20f),  // 穿 1.0×2.1 教室门
+                new Vector3(-19.28f, 0, -55.15f),  // 西移绕开敞开门扇（椅/柜净空带内）
+                new Vector3(-19.28f, 0, -63.65f),  // 沿桌阵中空通道北行
+                new Vector3(-22.48f, 0, -63.65f),  // 沿讲台前通道西行
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "ClassroomWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        Vector3 start = walker.GlobalPosition;
+
+        for (int i = 0; i < 48 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+
+        Vector3 end = walker.GlobalPosition;
+        GD.Print($"CLASSROOM_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
+                 $"end=({end.X:F2},{end.Y:F2},{end.Z:F2}) max_y={walker.MaxY:F2} " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+
+        Check(!walker.Fell, "教室样板间：通行全程未掉落");
+        Check(walker.Index >= walker.Waypoints.Length,
+            $"教室样板间：走完 门厅→穿门→绕门扇→东通道→讲台前 4 段（实到 {walker.Index}/4）");
+        Check(Mathf.Abs(end.X + 22.48f) < 0.5f && Mathf.Abs(end.Z + 63.6f) < 0.5f,
+            $"教室样板间：终点落在讲台前 (-22.48,-63.60)，实测 ({end.X:F2},{end.Z:F2})");
+
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+
+        // ⑤ 语义区 + 门锚点
+        World.AreaVolume? volume = GetNodeOrNull<World.AreaVolume>(
+            "../Campus/Teach1F_ClassroomPilot/Area_Teach1F_Classroom/Teach1F_ClassroomVolume");
+        Check(volume != null && volume.Kind == AreaKind.TeachingBuildingClassroom && volume.FloorIndex == 0,
+            "教室样板间：语义区 TeachingBuildingClassroom / floor=0");
+
+        // 前序 P1b/P1c/P1d 段的 SpawnAnchors.Clear() 是测试静态表清理，连场景教室门的注册也一并清掉
+        // （与床/生产门同一口径）。场景节点仍在，按既有写法重登记后再判 key→节点是否正确。
+        Node3D? doorNode = GetNodeOrNull<Node3D>($"{roomPath}/ClassroomDoorInner");
+        if (doorNode != null)
+            SpawnAnchors.Register(SpawnAnchors.ClassroomDoorKey, doorNode);
+        bool hasDoor = SpawnAnchors.TryGet(SpawnAnchors.ClassroomDoorKey, out Node3D? door) && door != null;
+        GD.Print($"CLASSROOM_DOOR_ANCHOR has={hasDoor} pos={(door == null ? "null" : door.GlobalPosition.ToString())}");
+        Check(hasDoor
+              && Mathf.Abs(door!.GlobalPosition.Z + 55.2f) < 0.15f
+              && door.GlobalPosition.X > CampusSpike.ClassroomWestX && door.GlobalPosition.X < CampusSpike.ClassroomEastX + 0.3f,
+            "教室样板间：ClassroomDoorKey 指向真教室门内侧");
+
+        // ⑥ S04 资产化对账：桌/椅各一个 MultiMesh（合计 2 draw），源网格 ResourcePath 必须指回 cls kit，
+        //    防止有人把盒体视觉改回代码盒还能蒙混过计数。
+        var deskBatch = GetNodeOrNull<MultiMeshInstance3D>($"{roomPath}/ClassroomSeating/ClassroomDeskBatch");
+        var chairBatch = GetNodeOrNull<MultiMeshInstance3D>($"{roomPath}/ClassroomSeating/ClassroomChairBatch");
+        MultiMesh? deskMM = deskBatch?.Multimesh;
+        MultiMesh? chairMM = chairBatch?.Multimesh;
+        bool seatAssetOk = deskMM != null && chairMM != null
+            && deskMM.InstanceCount == 24 && chairMM.InstanceCount == 24
+            && deskMM.Mesh != null && deskMM.Mesh.ResourcePath.Contains(CampusSpike.ClassroomAssetDir)
+            && chairMM.Mesh != null && chairMM.Mesh.ResourcePath.Contains(CampusSpike.ClassroomAssetDir);
+        GD.Print($"CLASSROOM_SEAT_ASSET desk={MmMeshPath(deskMM)} chair={MmMeshPath(chairMM)} " +
+                 $"inst={(deskMM?.InstanceCount ?? -1)}/{(chairMM?.InstanceCount ?? -1)}");
+        Check(seatAssetOk,
+            $"教室样板间：桌椅 MultiMesh 源网格来自 cls kit（{CampusSpike.ClassroomAssetDir}）且 24+24 实例");
+
+        // ⑦ S11 玻璃口径变更：两跨窗洞不再单独摆 cls_window（比洞口大、与立面窗模块重影），
+        //    整樘由教学楼立面窗模块 teach_window_module 承担（84 樘含这两格）；
+        //    判据改为「窗模块玻璃批在位 + 材质是 GeometryKit 共享实例 + 半透 α=0.12」。
+        var teachGlassBatch = GetNodeOrNull<MultiMeshInstance3D>(
+            "../Campus/Vis_FacadeWindows/Vis_TeachWinGlassBatch");
+        var teachGlassMat = teachGlassBatch?.MaterialOverride as StandardMaterial3D;
+        bool glassOk = teachGlassBatch?.Multimesh != null
+            && teachGlassBatch.Multimesh.InstanceCount == 76
+            && teachGlassMat != null
+            && GeometryKit.IsSharedMaterial(teachGlassMat)
+            && teachGlassMat.Transparency == BaseMaterial3D.TransparencyEnum.Alpha
+            && Mathf.Abs(teachGlassMat.AlbedoColor.A - 0.12f) < 0.001f;
+        GD.Print($"CLASSROOM_GLASS_SHARED batch={(teachGlassBatch?.Multimesh?.InstanceCount ?? -1)} " +
+            $"shared={(teachGlassMat != null && GeometryKit.IsSharedMaterial(teachGlassMat))} " +
+            $"alpha={(teachGlassMat?.AlbedoColor.A.ToString() ?? "null")}");
+        Check(glassOk, $"教室样板间：两跨窗玻璃由立面窗模块承担（共享半透 α=0.12，实={(teachGlassBatch?.Multimesh?.InstanceCount ?? -1)}）");
+    }
+
+    private static string MmMeshPath(MultiMesh? mm)
+        => mm?.Mesh != null ? mm.Mesh.ResourcePath : "null";
+
     private async Task TestDormStairsTo2F()
     {
         Node3D? slabE = GetNodeOrNull<Node3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_E_Body");
