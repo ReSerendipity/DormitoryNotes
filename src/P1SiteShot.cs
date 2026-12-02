@@ -455,6 +455,17 @@ public partial class P1SiteShot : Node
 
         if (CivicMode())
         {
+            // 归因/验收用：--clue-shot 只拍两张环境线索牌近景（公告栏旁 + 教学楼门前），
+            // 用来看「浮空黑牌」换成立地木牌后是否落地、朝向是否对。
+            if (HasArg("--clue-shot"))
+            {
+                await Shoot(clock, player, playerCam, 600, new Vector3(9f, 0.2f, 3.5f), 0f, 0.02f,
+                    "_clue_roster.png");
+                await Shoot(clock, player, playerCam, 600, new Vector3(-14f, 0.2f, -50f), 0f, 0.02f,
+                    "_clue_shadow.png");
+                GetTree().Quit(0);
+                return;
+            }
             // 归因用：--lake-close 只拍四张湖岸近距特写（汀步石 3 块 + 岸线模块一块），
             // 用来确认「半沉混凝土管」和「黑竖块」到底长什么样；不覆盖已入库的 S17 取证图。
             if (HasArg("--lake-close"))
