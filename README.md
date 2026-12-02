@@ -5,7 +5,60 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
+## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口）
+
+- **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；C# 只保留碰撞体、语义区、锚点、合批与灯光。
+- **收口现状**：126 件 GLB / 190.4 MB / 11 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample）/ 33 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
+- **剩余代码几何 238 处 / 3 个文件**（`CampusSpike.cs` 205、`World/ClassroomPilot.cs` 32、`PlayerAvatar.cs` 1），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
+- 口径总账与风险：[reports/blender-migration/FINAL.md](reports/blender-migration/FINAL.md)。
+- Blender 源文件必须入库 `art/src/<category>/*.blend`（11 个，逐批复现命令见各批 `Sxx-report.md` §可重跑命令）。
+- 单位 1 unit = 1 m、pivot 在底面中心、正面朝 -Z、**禁止非均匀缩放**（教学楼 `_teachingScaleRoot` 1.25× 在资产化时撤掉）。
+- 材质走 glTF PBR（albedo/normal/roughness/metallic/AO），单件 ≤2 槽、实例共享（AUD-541）；重复件须"单 mesh 单材质"以便 MultiMesh。
+- 碰撞不用 trimesh：由代码包围盒/凸包表驱动 `StaticBody3D`；AUD 计数判据随批次按实测改口径。
+- 存量盘点与迁移批次：[reports/modeling-audit-2026-11-28.md](reports/modeling-audit-2026-11-28.md)（436 处代码调用点 / 1979 mesh）。
+- 迁移执行：[reports/blender-migration/README.md](reports/blender-migration/README.md)（19 个会话的派工包，先读 `PIPELINE.md`）。
+
 ## 当前阶段：P7 批 3 全批收口（2026-11-20；3a 关系/3b 种群/3c 线索/3e 主线五轨+E5/3f 场景件——结局判定对齐 GDD §12 五轨制，台词初稿候审改，Replay 缺口 E5-R1 候批）
+
+- **M7CG 质量样板间·教室（2026-11-28）**：按 [质量样板间决策](reports/quality-bar-and-classroom-pilot-2026-11-28.md) §4
+  阶段 1–3 落地教学楼 1F 西端教室——楼壳上切两跨**真窗洞**（局部 1.9×1.6，窗心 y=2.4）与 1.0×2.1 教室门，
+  三面隔墙/吊顶/横梁/绿墙裙/黑板+木框+粉笔槽/投影幕（深色幕框）/讲台/24 座 4 列×6 排课桌椅/窗下书包柜/
+  教师柜/清扫柜/板报/课程表/荣誉栏/挂钟/生活件；座位子件走 VisualMeshBatcher 合批（2 draw），
+  碰撞逐桌逐椅留名。教室两格换**透明玻璃**（立面玻璃 111→109，框 666/台 111 不变），
+  门头压梁按窗洞切断（原 18.6m 通长梁会横穿两窗）。新增语义区 `TeachingBuildingClassroom`、
+  `ClassroomDoorKey` 门锚点、两盏教室吊灯 + 白天补光（07:30–17:30 满档、夜里归零）。
+  五机位验收图：`reports/p1g-g1-door-0910.png` / `g2-podium-0912` / `g3-backrow-0914` /
+  `g4-window-1200` / `g5-night-2100`；判据 `--p1g-shot` 门控。
+  **S04（2026-11-29）教室家具已资产化**：S01–S03 的 15 件 cls kit glb 替掉灰模盒体
+  （24 桌 + 24 椅各 1 个 MultiMesh=2 draw、讲台/黑板/三类柜/门套/门扇/两樘窗/两盏吊灯），
+  碰撞改由 `PropColliders` 读 `.colliders.json` 生成（24+24 逐件留名 + 讲台/柜/门扇）。
+  门禁：build 0 错（36 警告基线）/ audit `210·48 组 na=1` / `SPIKE_PASS built=1925` /
+  `P1A_PASS checks=1093`（新增桌椅资产来源 + 玻璃共享材质两条判据，行走路线绕开敞开门扇真实碰撞）。
+- **S07（2026-11-29）水房 + 门厅走廊已资产化**：hall kit 7 件 glb（长条水槽/鹅颈龙头×3/立管横管卡箍/
+  公告栏/信箱墙/消防栓箱/楼梯扶手一段×6）替掉水房三台盥洗柜代码盒与走廊栏板/公告板盒体；
+  1F 门厅隔墙新增信箱墙 + 消防栓箱（PropColliders 可挡人），交互节点 `Dorm2F_Water_Cabinet_i`
+  原位保留。AUD-285/AUD-521 判据按资产化改口径（扶手段数 6、碰撞盒尺寸角度原样）。
+  门禁：build 0 错（36 警告）/ xUnit 602 / audit `210·48 组 na=1 failures=0` /
+  `SPIKE_PASS built=1935` / `P1A_PASS checks=1093`；取证 `--p1h-hall` 四机位。
+- **S08（2026-11-29）学生校服三套已资产化（废运行期 ribbon）**：Blender 贴壳建模
+  夏/秋/体育三套 `uni_*.glb`（各 ≤3.5k tris、单材质共用 `npc_uni_atlas` 2K、只含衣服），
+  骨骼名/层级/rest 对齐 Kenney character-a.fbx；命名学生挂接时把 `MeshInstance3D.Skeleton`
+  指向学生现有 `Skeleton3D`（复用 walk/idle），蒙皮件不进静态合批（AUD-541 口径）。
+  Kenney 12 款 FBX 导入开关 `import_as_skeleton_bones` 打开（原 false 会把骨节点拍平成
+  Node3D、且首骨名随文件变化）；运行期 ribbon（`PlayerAvatar.AddPantsStripe`）与
+  `--p22-stripe` 探针一并删除，白条改为几何压条。
+  门禁：build 0 错（36 警告）/ xUnit 605 / audit `211·48 组 na=1 failures=0` /
+  `SPIKE_PASS built=1935` / `P1A_PASS checks=1094`（新增 AUD-260 与 P1a 校服挂接两条判据）；
+  取证 `--p1i-uniform`（三室友正面/侧面 + 走/站/起立九张姿态图）。
+- **S10（2026-11-29）教学楼外壳 B + 集成**：新增 `teach_partition`（门厅隔墙+教室三面墙，648 面）/
+  `teach_stairs`（主楼梯含 3mm 踏步倒角+防滑槽，1052 面）/`teach_hall_ceiling`（门厅吊顶+梯井洞+
+  灯孔+风管，328 面），连同 S09 六件外壳一起重导出；`BuildingWithDoor` 加 `visualFromAsset`
+  开关（跳过外壳视觉三角面、碰撞逐面不动），六件外壳 + 三件室内按真实坐标落位。
+  **撤销 `_teachingScaleRoot` 的 1.25×**（缩放根退化为单位阵），教室全部世界坐标与
+  `CLASSROOM_WALK`/门洞断言换算为真实坐标（隔墙视觉盒撤除、`_Body` 碰撞保留）。
+  门禁：build 0 错 / xUnit 605 / audit `211·48 组 na=1 failures=0` /
+  `SPIKE_PASS built=1939` / `P1A_PASS checks=1094`（CLASSROOM_WALK 4/4）；
+  取证 `--p1t-teach`（南立面 09:00 / 门厅内 / 走廊内）。详见 `reports/blender-migration/S10-report.md`。
 
 - **P7 批 1（2026-11-17）**：Kenney Blocky 学生真模型 12 款（命名 NPC 主分支轮转+胶囊兜底）
   + FBX 动画库解扣（walk/idle 驱动）；判据 AUD-255~259。

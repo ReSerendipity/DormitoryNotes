@@ -1,0 +1,37 @@
+area,builder,location,box_sites,static_sites,asset_status,priority,blender_unit
+教学楼外壳/门厅/教室隔墙,BuildingWithDoor + AddFrontWallSpan + AddBoxTris,src/CampusSpike.cs:5434/6178/6146,0,0,code-array-mesh,P1,teaching_shell
+立面窗阵,BuildFacadeWindows + AddWindowBatch,src/CampusSpike.cs:4596/4810,2,0,code-multimesh(109/666/111),P1,window_module
+立面装饰,BuildFacadeTrim,src/CampusSpike.cs:2248,32,0,code,P2,facade_trim
+立面道具,BuildTeachingFacadeProps,src/CampusSpike.cs:4957,53,0,code,P2,facade_props
+立面设备,BuildFacadeEquipment,src/CampusSpike.cs:4843,2,0,code,P2,facade_equipment
+教室样板间,ClassroomPilot,src/World/ClassroomPilot.cs,62,3,code,P0,classroom_kit
+宿舍203,BuildDormRoom203,src/CampusSpike.cs:5740,40,11,code,P1,dorm203_kit
+水房,BuildDormWaterRoom,src/CampusSpike.cs:5993,18,5,code,P1,water_room
+宿舍公共区,BuildDormInterior,src/CampusSpike.cs:5566,10,5,code,P1,dorm_public
+一层室内,BuildGroundFloorInterior,src/CampusSpike.cs:5707,2,0,code,P1,dorm_public
+图书馆,BuildLibrary,src/CampusSpike.cs:3792,23,0,code,P2,library_shell
+校门剩余件,BuildSchoolGate + BuildGateLamps + BuildGateApron,src/CampusSpike.cs:4124/4180/4212,10,0,part-glb,P2,gate_props
+门卫室,BuildGatehouse,src/CampusSpike.cs:3480,10,0,code,P2,gatehouse
+食堂窗口,BuildCanteenWindow,src/CampusSpike.cs:1076,5,0,code,P2,canteen_window
+长椅,BuildBenches,src/CampusSpike.cs:1145,8,1,code,P0,bench
+垃圾桶,BuildTrashCans,src/CampusSpike.cs:1204,5,1,code,P0,trashcan
+旗杆,BuildFlagpole,src/CampusSpike.cs:1240,2,0,code,P0,flagpole
+路灯,BuildLightingProps + Lamp,src/CampusSpike.cs:2107/6245,4,0,code,P2,street_lamp
+电线杆与电线,BuildUtilityPoles + AddWireSegment,src/CampusSpike.cs:2660/2704,0,0,code,P3,utility_pole
+场地地面与路,BuildCampus,src/CampusSpike.cs:452,11,2,code,P3,terrain_road
+墙外环带,BuildOutsideRing,src/CampusSpike.cs:2480,9,0,code,P3,terrain_road
+围墙,BuildPerimeterWalls + AddWallSegment,src/CampusSpike.cs:3944/4000,3,1,code,P3,perimeter_wall
+广场,BuildPlazaTerrazzo,src/CampusSpike.cs:2727,0,0,code,P3,plaza
+湖,BuildLake,src/CampusSpike.cs:2762,5,0,code,P3,lake
+湿地前庭,BuildWetForecourt,src/CampusSpike.cs:3571,5,0,code,P3,plaza
+操场,BuildPlayground,src/CampusSpike.cs:3648,11,0,code,P3,playground
+停车场,BuildParkingLot,src/CampusSpike.cs:3728,11,0,code,P3,parking
+道路标线,BuildRoadMarkings,src/CampusSpike.cs:4522,2,0,code,P3,road_markings
+道路风化,BuildRoadWeathering,src/CampusSpike.cs:4550,1,0,code,P3,road_markings
+树,BuildCampusTrees + BuildTree,src/CampusSpike.cs:2909/3427,2,1,code,P2,tree
+CC0植被,BuildCc0Nature + BuildCc0NatureDetail,src/CampusSpike.cs:2943/3057,0,0,fbx-cc0,P2,tree
+花草卡片,BuildFlowerCardMesh + BuildGrassTuftMesh,src/CampusSpike.cs:3341/3377,0,0,code-array-mesh,P2,foliage
+学生校服,UniformVariants,src/NPC/UniformVariants.cs,0,0,code-on-fbx,P1,student_uniform
+场景内容件,BuildSceneContent,src/CampusSpike.cs:1346,21,1,code,P2,props
+环境线索,BuildEnvironmentClues,src/CampusSpike.cs:56,0,0,code,P2,props
+跑腿点,BuildErrandSources + BuildOneHelpSource,src/CampusSpike.cs:779/888,0,0,code,P2,props
