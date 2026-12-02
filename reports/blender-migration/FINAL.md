@@ -244,7 +244,16 @@
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
 3. **238 处代码几何（P1）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F 仍是代码盒；护栏只能防新增，不能减存量。
 4. **性能回归没有自动化（P2）**：旧 `--p22-perf` / `--p22-crowdperf` 在本机当前场景里**卡在场景构建之后不再前进**（跑了 8 分钟无输出、进程空转），本轮因此改用 `--p1perf`。要么修 P22 探针的前置等待，要么把 `--p1perf` 接进 CI 阈值。
-5. **视觉遗留（P2）**：`EnvClueMark` 黑牌悬空、岸线模块背光外侧土面读成黑竖块、汀步石像半沉混凝土管、散石低模、09:00 教学楼立面点状光斑、夜间主干道上方细斜线未定位。
+5. **视觉遗留（P2）**：`EnvClueMark` 黑牌悬空、岸线模块背光外侧土面读成黑竖块、汀步石像半沉混凝土管、散石低模、夜间主干道上方细斜线未定位。
+   「09:00 教学楼立面点状光斑」**已定位并修掉（`e23e8d7`）**：不是着色器、不是阴影，
+   是 `teach_glass` 的 `Roughness = 0.03` 近镜面，09:00 直射太阳在每樘窗上聚成 2–3 px 纯白高光点。
+   判别过程：先把 `GeometryKit.WindowGlass` 的 `SPECULAR` 置 0、再把 `ALBEDO` 整个改成红色各拍一张，
+   该像素 (742,282) 仍是纯白且窗面不变色 → 说明这 84 樘窗走的是代码材质
+   `TeachWindowGlass`（`Vis_TeachWinGlassBatch` / `_OpenGlassBatch` 共用），不是那条着色器路径。
+   抬到 0.45 后同机位窗口区（700–1200 × 150–400）纯白像素 **80 → 0**，窗面底色 99,110,122 → 101,111,124（基本不变）。
+   复核口径：`& $godot --path . -- --p1t-teach` 之后对该 png 的窗口区数 `min(r,g,b) > 235` 的像素。
+   > 注意：`assets/art/models/teach/teach_window_module.glb` 里 `teach_glass` 仍是 0.03；
+   > 运行期由代码材质覆盖，不影响画面，但下次重跑 `build_teach.py` 前应同步这一行，免得源与实现漂移。
 6. **审计放宽项需要人肉复核（P3)**：§四 的 14 条改判都是形态驱动，但其中 AUD-616 的「坏灯白名单 `Lamp_06/17`」是硬编码，后续换灯要同步。
 
 ## 十、复跑命令
@@ -298,9 +307,10 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 
 ## 十一、提交记录（2026-12-02）
 
-迁移成果分五刀入库，工作树在提交时是干净的（并行 WO 批的 `assets/art/models/avatar/**`、
-`src/PlayerAvatar.cs`、`art/tools/merge_hero_head_v4.py`、`retarget_hero_v3_locomotion.py`
-属另一条线，未混进这些提交）：
+迁移成果分十一刀入库，每一刀都只装本线改动（并行 WO 批的 `src/CampusSpike.cs` 人群/主角、
+`src/PlayerAvatar.cs`、`art/tools/merge_hero_head_v4.py`、`retarget_hero_v3_locomotion.py`、
+`assets/art/models/{avatar,nature}/**` 属另一条线，未混进这些提交；第 11 刀用 blob 级替换
+只把 `teachGlassMat.Roughness` 一行写进索引，绕开同一文件里 WO 未提交的改动）：
 
 | # | 提交 | 内容 |
 |---|---|---|
@@ -312,6 +322,9 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 | 6 | `be2a7b8` | docs(证据)：`-f` 补入 11 张收口图 + S17 五张取证图 + 三跑日志 |
 | 7 | `643af21` | perf(探针)：帧时归因 A/B 开关（vsync/阴影/局部灯/albedo/雾/植被） |
 | 8 | `fbfcb6e` | perf(S18-P1)：不承重件不投影（`FlatShadowPolicy`）+ 灯光分项探针；Spill 合并试三版否决 |
+| 9 | `673b3bc` | docs(FINAL)：记录 S18-P1 提交哈希；补 `FlatShadowPolicy.cs.uid` |
+| 10 | `d7b59cb` | perf(资产)：`textures/**` 33 张图集走 VRAM 压缩，显存 2042 → 1922 MB |
+| 11 | `e23e8d7` | fix(teach)：窗玻璃粗糙度 0.03 → 0.45，消掉 09:00 立面点状高光（§九·5） |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
