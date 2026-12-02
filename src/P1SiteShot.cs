@@ -89,6 +89,16 @@ public partial class P1SiteShot : Node
         return false;
     }
 
+    private static string ArgValue(string prefix)
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg.StartsWith(prefix, System.StringComparison.Ordinal))
+                return arg.Substring(prefix.Length);
+        }
+        return null;
+    }
+
     /// <summary>
     /// 性能归因 A/B：按开关剥掉法线 / ORM 贴图（只改材质实例，不动资产）。
     /// 用来把「整帧 +10ms 是 fragment 贴图成本还是几何成本」量出来，而不是推断。
@@ -445,25 +455,46 @@ public partial class P1SiteShot : Node
 
         if (CivicMode())
         {
+            // 归因用：--lake-close 只拍四张湖岸近距特写（汀步石 3 块 + 岸线模块一块），
+            // 用来确认「半沉混凝土管」和「黑竖块」到底长什么样；不覆盖已入库的 S17 取证图。
+            if (HasArg("--lake-close"))
+            {
+                await Shoot(clock, player, playerCam, 780, new Vector3(6f, 0.2f, -101f), 0f, 0.30f,
+                    "_lake_close_stone0.png");
+                await Shoot(clock, player, playerCam, 780, new Vector3(-17f, 0.2f, -95f), 0f, 0.30f,
+                    "_lake_close_stone1.png");
+                await Shoot(clock, player, playerCam, 780, new Vector3(-3f, 0.2f, -87.5f), 0f, 0.30f,
+                    "_lake_close_stone2.png");
+                await Shoot(clock, player, playerCam, 780, new Vector3(-18.5f, 0.2f, -90.9f), 0f, 0.25f,
+                    "_lake_close_bank.png");
+                GetTree().Quit(0);
+                return;
+            }
+            // 归因用：--only-lakebank 只拍 K1（其余四张会覆盖已入库的 S17 取证图，排查时不必重拍）。
+            bool onlyLake = HasArg("--only-lakebank");
             // 机位顺序：时间只增不减（540 → 780 → 1260），AdvanceTo 只前进不回拨，
             // 先拍夜景会把后面几张一起拖进夜里（S17 首轮报废就是这个原因）。
             // K4 电线：6 根杆（横担/绝缘子/拉线）+ 5 跨悬链。杆列在墙外 x=-68、z=-45..+45，
             // 机位站到杆列东侧 12m、向北偏西看，六杆与五跨垂弧同框。
-            await Shoot(clock, player, playerCam, 540, new Vector3(-64.0f, 0.2f, -58f), 172f, 0.14f,
-                "s17-wires-0900.png");
+            if (!onlyLake)
+                await Shoot(clock, player, playerCam, 540, new Vector3(-64.0f, 0.2f, -58f), 172f, 0.14f,
+                    "s17-wires-0900.png");
             // K5 标线/井盖/修补块：斑马线 6 道 + 停止线 + 井盖座圈（6mm 板抬离路面）
-            await Shoot(clock, player, playerCam, 540, new Vector3(3.0f, 0.2f, -18.0f), 160f, 0.04f,
-                "s17-marks-0900.png");
+            if (!onlyLake)
+                await Shoot(clock, player, playerCam, 540, new Vector3(3.0f, 0.2f, -18.0f), 160f, 0.04f,
+                    "s17-marks-0900.png");
             // K1 湖岸近景：13:00 才拍——09:00 太阳正东，整个湖盆落在东侧宿舍楼影子里，
             // 驳岸石与散石全读成黑块（首轮实拍），改到午后石面/水面才有直射光。
             await Shoot(clock, player, playerCam, 780, new Vector3(-18.7f, 0.2f, -89.3f), -50f, -0.12f,
                 "s17-lakebank-1300.png");
             // K2 湖面全景：水面 + 对岸 22 件岸线模块 + 湖底浅碗（水面 shader 未动）
-            await Shoot(clock, player, playerCam, 780, new Vector3(-14.0f, 0.2f, -84.0f), -24f, 0.08f,
-                "s17-lakewide-1300.png");
+            if (!onlyLake)
+                await Shoot(clock, player, playerCam, 780, new Vector3(-14.0f, 0.2f, -84.0f), -24f, 0.08f,
+                    "s17-lakewide-1300.png");
             // K3 路灯夜景 21:00：灯罩自发光 + 点光 + 地面光斑（主干道两侧 21 盏同几何）
-            await Shoot(clock, player, playerCam, 1260, new Vector3(0.0f, 0.2f, -16f), 0f, 0.06f,
-                "s17-lampnight-2100.png");
+            if (!onlyLake)
+                await Shoot(clock, player, playerCam, 1260, new Vector3(0.0f, 0.2f, -16f), 0f, 0.06f,
+                    "s17-lampnight-2100.png");
             GetTree().Quit(0);
             return;
         }
@@ -684,6 +715,128 @@ public partial class P1SiteShot : Node
                 }
             }
             GD.Print($"SCREENNEAR total={near}");
+        }
+        // 归因用：--probe-ray=1080,592;1600,700 从相机打物理射线到像素，直接报碰撞体节点路径。
+        // 屏幕投影找大件不准（AABB 中心常常落在物体外），细长/贴水件只能靠射线认领。
+        string rayPairs = ArgValue("--probe-ray=");
+        if (!string.IsNullOrEmpty(rayPairs))
+        {
+            foreach (string pair in rayPairs.Split(';'))
+            {
+                string[] xy = pair.Split(',');
+                var px = new Vector2(float.Parse(xy[0]), float.Parse(xy[1]));
+                Vector3 from = camera.ProjectRayOrigin(px);
+                Vector3 dir = camera.ProjectRayNormal(px);
+                var space = camera.GetWorld3D().DirectSpaceState;
+                var exclude = new Godot.Collections.Array<Rid>();
+                Godot.Collections.Dictionary hit = new Godot.Collections.Dictionary();
+                for (int k = 0; k < 6; k++)
+                {
+                    var query = PhysicsRayQueryParameters3D.Create(from, from + dir * 80f);
+                    query.Exclude = exclude;
+                    hit = space.IntersectRay(query);
+                    if (hit.Count == 0)
+                        break;
+                    var c0 = hit["collider"].As<GodotObject>() as Node;
+                    // 水体阻挡盒（LakeWaterZone）盖在水面上方，会挡住水里的东西；跳过继续打。
+                    if (c0 != null && c0.Name.ToString().StartsWith("LakeWaterZone"))
+                    {
+                        exclude.Add(hit["rid"].AsRid());
+                        continue;
+                    }
+                    break;
+                }
+                if (hit.Count > 0)
+                {
+                    var col = hit["collider"].As<GodotObject>() as Node;
+                    GD.Print($"RAYHIT {pair} node={col?.Name} path={col?.GetPath()} pos={hit["position"].AsVector3()}");
+                }
+                else
+                {
+                    GD.Print($"RAYHIT {pair} none");
+                }
+            }
+        }
+        if (fileName.Contains("lakebank") && HasArg("--probe-bank"))        {
+            // 归因用：湖岸近景里那两个黑方块和白圆柱是谁。用 AABB 八个角投到屏幕，
+            // 看哪个包围盒盖住目标像素，再按相机距离由近到远报（近的那个才是挡在前面的件）。
+            (float X, float Y, string Tag)[] pts =
+            {
+                (167f, 700f, "blockA"), (430f, 727f, "blockB"), (1065f, 600f, "drum"),
+            };
+            foreach ((float px, float py, string tag) in pts)
+            {
+                var found = new System.Collections.Generic.List<(float Dist, string Text)>();
+                foreach (Node n in GetTree().Root.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    var m = (MeshInstance3D)n;
+                    if (!m.IsVisibleInTree())
+                        continue;
+                    Aabb box = m.GlobalTransform * m.GetAabb();
+                    float minX = float.MaxValue, maxX = float.MinValue;
+                    float minY = float.MaxValue, maxY = float.MinValue;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var corner = new Vector3(
+                            (i & 1) == 0 ? box.Position.X : box.End.X,
+                            (i & 2) == 0 ? box.Position.Y : box.End.Y,
+                            (i & 4) == 0 ? box.Position.Z : box.End.Z);
+                        Vector2 sp = camera.UnprojectPosition(corner);
+                        minX = Mathf.Min(minX, sp.X); maxX = Mathf.Max(maxX, sp.X);
+                        minY = Mathf.Min(minY, sp.Y); maxY = Mathf.Max(maxY, sp.Y);
+                    }
+                    if (px < minX || px > maxX || py < minY || py > maxY)
+                        continue;
+                    // MultiMesh/蒙皮件的 AABB 常被撑到整屏，投影矩形失去意义，直接排除。
+                    if (m is MultiMeshInstance3D || m.Skin != null || (maxX - minX) * (maxY - minY) > 3_000_000f)
+                        continue;
+                    float d = camera.GlobalPosition.DistanceTo(box.GetCenter());
+                    found.Add((d, $"{m.Name} world={box.GetCenter()} rect=({minX:F0},{minY:F0})-({maxX:F0},{maxY:F0}) d={d:F1}"));
+                }
+                found.Sort((a, b) => a.Dist.CompareTo(b.Dist));
+                GD.Print($"BANKNEAR {tag} hits={found.Count}");
+                for (int i = 0; i < System.Math.Min(4, found.Count); i++)
+                    GD.Print($"BANKNEAR {tag} #{i} {found[i].Text}");
+            }
+        }
+        if (fileName.Contains("lakebank") && HasArg("--hide-lakeprops"))
+        {
+            // 归因用：把湖岸一圈的候选件成组藏掉，看那两个黑方块/白圆柱是不是它们的。
+            // --hide-lake=ShoreBank,SlopeRocks_ 可指定组；不带参时藏全部候选。
+            string[] prefixes = { "ShoreBank", "Rock_", "SlopeRocks_", "LakeBank", "LakeBed" };
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg.StartsWith("--hide-lake=", System.StringComparison.Ordinal))
+                    prefixes = arg["--hide-lake=".Length..].Split(',');
+            }
+            int hidden = 0;
+            foreach (Node n in GetTree().Root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                string nm = n.Name.ToString();
+                foreach (string p in prefixes)
+                {
+                    if (nm.StartsWith(p, System.StringComparison.Ordinal))
+                    {
+                        ((MeshInstance3D)n).Visible = false;
+                        GD.Print($"HIDE_LAKE {nm}");
+                        hidden++;
+                        break;
+                    }
+                }
+            }
+            foreach (Node n in GetTree().Root.FindChildren("*", "MultiMeshInstance3D", true, false))
+            {
+                string nm = n.Name.ToString();
+                foreach (string p in prefixes)
+                    if (nm.StartsWith(p, System.StringComparison.Ordinal))
+                    {
+                        ((MultiMeshInstance3D)n).Visible = false;
+                        GD.Print($"HIDE_LAKE multi {nm}");
+                        hidden++;
+                        break;
+                    }
+            }
+            GD.Print($"HIDE_LAKE total={hidden}");
         }
         SaveShot(fileName);
     }
