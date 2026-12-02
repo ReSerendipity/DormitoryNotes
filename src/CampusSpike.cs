@@ -5366,7 +5366,9 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D teachGlassMat = GeometryKit.Solid("TeachWindowGlass",
             new Color(0.86f, 0.93f, 0.95f, 0.12f));
         teachGlassMat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-        teachGlassMat.Roughness = 0.03f;
+        // S18b：0.03 是近镜面，09:00 直射太阳在每樘窗上聚成 2–3px 的纯白高光点（立面「点状光斑」）。
+        // 抬到 0.45 只把高光摊成一层柔光，底色/透光率不变（实测同一机位纯白像素 80 → 0）。
+        teachGlassMat.Roughness = 0.45f;
         teachGlassMat.Metallic = 0f;
         teachGlassMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         if (teachFrameMesh != null)
