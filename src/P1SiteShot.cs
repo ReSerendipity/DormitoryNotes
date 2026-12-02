@@ -282,6 +282,70 @@ public partial class P1SiteShot : Node
                     pointLightsOff++;
                 }
             }
+            // 灯光分项归因：Spill＝亮窗光溢出（25 盏，range 2.4）；
+            // Lamp＝路灯树干上的 Light（21 盏，range ~9）。
+            int spillOff = 0;
+            int lampOff = 0;
+            if (HasArg("--perf-nospill") || HasArg("--perf-nolamp"))
+            {
+                var lights = new System.Collections.Generic.List<Light3D>();
+                CollectLocalLights(GetTree().Root, lights);
+                bool killSpill = HasArg("--perf-nospill");
+                bool killLamp = HasArg("--perf-nolamp");
+                foreach (Light3D l in lights)
+                {
+                    if (!l.IsVisibleInTree())
+                        continue;
+                    string leaf = l.Name.ToString();
+                    Node? parent = l.GetParent();
+                    bool isSpill = leaf == "Spill";
+                    bool isLamp = leaf == "Light" && parent != null
+                        && parent.Name.ToString().StartsWith("Lamp_", System.StringComparison.Ordinal);
+                    if (killSpill && isSpill)
+                    {
+                        l.Visible = false;
+                        spillOff++;
+                    }
+                    else if (killLamp && isLamp)
+                    {
+                        l.Visible = false;
+                        lampOff++;
+                    }
+                }
+            }
+            // 零能量灯归因：路灯按距离分层后只是 energy=0，节点仍参与聚簇。
+            // 这里把 energy≈0 的灯整个摘掉，量「分层熄灭是否白占了光列表」。
+            int zeroHidden = 0;
+            if (HasArg("--perf-hidezero"))
+            {
+                var lights = new System.Collections.Generic.List<Light3D>();
+                CollectLocalLights(GetTree().Root, lights);
+                foreach (Light3D l in lights)
+                {
+                    if (!l.IsVisibleInTree() || l.LightEnergy > 0.001f)
+                        continue;
+                    l.Visible = false;
+                    zeroHidden++;
+                }
+            }
+            if (HasArg("--perf-lighthist"))
+            {
+                // 归因辅助：列出全部局部灯（name + 三层祖先 + 能量/半径/是否投影），
+                // 用来决定「80 盏到底该合并哪几片」。
+                var lights = new System.Collections.Generic.List<Light3D>();
+                CollectLocalLights(GetTree().Root, lights);
+                foreach (Light3D l in lights)
+                {
+                    string chain = string.Empty;
+                    Node? p = l.GetParent();
+                    for (int depth = 0; depth < 3 && p != null && p is not Window; depth++, p = p.GetParent())
+                        chain += "/" + p.Name;
+                    float range = l is OmniLight3D om ? om.OmniRange
+                        : l is SpotLight3D sp ? sp.SpotRange : 0f;
+                    GD.Print($"P1LIGHT name={l.Name}{chain} e={l.LightEnergy:F2} r={range:F1} " +
+                        $"shadow={(l.ShadowEnabled ? 1 : 0)} vis={(l.IsVisibleInTree() ? 1 : 0)}");
+                }
+            }
             for (int i = 0; i < 60; i++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
@@ -308,7 +372,10 @@ public partial class P1SiteShot : Node
                 $"{(shadowSuns > 0 ? $" noshadow={shadowSuns}" : string.Empty)}" +
                 $"{(fogOff > 0 ? $" nofog={fogOff}" : string.Empty)}" +
                 $"{(foliageHidden > 0 ? $" nofoliage={foliageHidden}" : string.Empty)}" +
-                $"{(pointLightsOff > 0 ? $" nopointlight={pointLightsOff}" : string.Empty)}");
+                $"{(pointLightsOff > 0 ? $" nopointlight={pointLightsOff}" : string.Empty)}" +
+                $"{(spillOff > 0 ? $" nospill={spillOff}" : string.Empty)}" +
+                $"{(lampOff > 0 ? $" nolamp={lampOff}" : string.Empty)}" +
+                $"{(zeroHidden > 0 ? $" hidezero={zeroHidden}" : string.Empty)}");
             // 显存归因（S18-P0）：把场景里所有 surface 的 albedo 贴图按资源去重统计，
             // 用来判断"每件 glb 各带一张同图集"到底叠了多少副本。
             DumpAlbedoTextures();
