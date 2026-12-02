@@ -1973,8 +1973,8 @@ namespace DormitoryNotes.Audit
         /// AUD-541 Godot 等价判据（docs/scene-wiring-audit.md「应合批集合」一节）：
         /// 静态几何全部使用 GeometryKit 缓存中的共享材质，无逐实例克隆。
         /// 扫 Campus 子树（静态场景）内所有 MeshInstance3D，排除 Unity 同名跳过名单；
-        /// 有效材质取 MaterialOverride（无则逐面取 Mesh.SurfaceGetMaterial），按引用身份
-        /// 比对 SolidCache——`new StandardMaterial3D` 或 `Duplicate()` 出来的副本都会判红。
+        /// 有效材质取 MaterialOverride（无则逐面取实例的表面覆写，再退回 Mesh.SurfaceGetMaterial），
+        /// 按引用身份比对 SolidCache——`new StandardMaterial3D` 或 `Duplicate()` 出来的副本都会判红。
         /// </summary>
         private void AuditStaticBatching()
         {
@@ -2089,7 +2089,9 @@ namespace DormitoryNotes.Audit
 
             for (int i = 0; i < surfaces; i++)
             {
-                if (!GeometryKit.IsSharedMaterial(data.SurfaceGetMaterial(i)))
+                // 逐表面覆写（人群 v5 皮肤/衣物分槽）优先，否则读到的是 glb 导入材质，会误判逐实例克隆。
+                if (!GeometryKit.IsSharedMaterial(
+                        mesh.GetSurfaceOverrideMaterial(i) ?? data.SurfaceGetMaterial(i)))
                 {
                     return false;
                 }

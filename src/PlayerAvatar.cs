@@ -166,6 +166,12 @@ namespace DormitoryNotes.Spike
         private string _clipIdle = "";
         private string _clipWalk = "";
         private string _clipRun = "";
+        // WO-09：姿态类 clip。crouch_idle 用于「蹲住不动」，此时程序化蹲姿要让位给 clip，
+        // 否则 clip 的蹲 + 程序化再弯一遍会变成折叠。look_back / sit 先入库待交互接入。
+        private string _clipCrouchIdle = "";
+        private string _clipLookBack = "";
+        private string _clipSit = "";
+        private bool _crouchClipActive;
         private bool _hasLocomotion;
         private string _aiAssetFile = "";
 
@@ -247,6 +253,10 @@ namespace DormitoryNotes.Spike
         /// 这里用独立基础色贴图覆写导入材质；金属 0、粗糙 0.55，贴合写实布料。
         /// WO-08b：换提亮版 basecolor_v2（亮度 ×1.20）+ 轻微 albedo 提色，
         /// 粗糙度上调到 0.62——黄昏侧光下 0.55 的镜面会把外套压成深灰。
+        /// WO-08d：资产变成「身体 + 写实头颈」两个表面后，节点级 MaterialOverride
+        /// 会把两张贴图压成一张（头会跟着吃到身体图集，正脸又变回发罩）。改成按
+        /// **表面**覆写：材质名恰为 hero_head 的表面用头部 basecolor（皮肤粗糙度），
+        /// 其余仍用身体图集。v3 单网格资产没有 hero_head 表面，行为与改前一致。
         /// </summary>
         private void ApplyHeroV3Material()
         {
@@ -273,14 +283,45 @@ namespace DormitoryNotes.Spike
                 Roughness = 0.62f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
             };
+            Texture2D? headAlbedo = GD.Load<Texture2D>(
+                "res://assets/art/models/avatar/ai_hero_v4_head_basecolor.png");
+            Material? headMat = null;
+            if (headAlbedo != null)
+            {
+                // 皮肤按 M7BG 的口径：只削高光，粗糙 0.78、镜面 0.16，避免「磨砂塑料脸」。
+                headMat = new StandardMaterial3D
+                {
+                    ResourceName = "HeroV4Head",
+                    AlbedoTexture = headAlbedo,
+                    Metallic = 0f,
+                    MetallicSpecular = 0.16f,
+                    Roughness = 0.78f,
+                    TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                };
+            }
+            int headSurfaces = 0;
             foreach (var mesh in _aiModelNode
                          .FindChildren("*", "MeshInstance3D", true, false)
                          .OfType<MeshInstance3D>())
             {
-                mesh.MaterialOverride = mat;
+                mesh.MaterialOverride = null;
                 mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
                 mesh.Layers = 4;
+                if (mesh.Mesh == null)
+                    continue;
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    Material? src = mesh.Mesh.SurfaceGetMaterial(i);
+                    bool isHead = headMat != null && src != null && src.ResourceName == "hero_head";
+                    mesh.SetSurfaceOverrideMaterial(i, isHead ? headMat! : mat);
+                    if (isHead)
+                        headSurfaces++;
+                }
             }
+            if (headAlbedo == null)
+                GD.PushWarning("[WO-08d] hero head basecolor missing; head falls back to body atlas");
+            else
+                GD.Print($"[WO-08d] hero head surface(s) textured: {headSurfaces}");
         }
 
         private bool TryLoadCharacterModel(string path, float scale)
@@ -874,14 +915,32 @@ namespace DormitoryNotes.Spike
             _aiAnim.SpeedScale = 0f;
         }
 
-        /// <summary>按名字匹配 idle/walk/run；缺任一动作时退回单 clip 旧逻辑。</summary>
+        /// <summary>
+        /// 按名字匹配动作。WO-09 起多了 crouch_idle / look_back / sit 三条姿态 clip，
+        /// 必须**先认领姿态 clip 再认位移 clip**：`crouch_idle` 里含 "idle"，
+        /// 若先扫 idle 会把蹲姿循环当成站立待机，主角站着不动时直接蹲下。
+        /// 缺任一动作时退回单 clip 旧逻辑。
+        /// </summary>
         private void ResolveAiClips()
         {
             string[] clips = _aiAnim!.GetAnimationList();
             _clipIdle = _clipWalk = _clipRun = "";
+            _clipCrouchIdle = _clipLookBack = _clipSit = "";
             foreach (string name in clips)
             {
                 string lower = name.ToLowerInvariant();
+                if (_clipCrouchIdle.Length == 0 && lower.Contains("crouch"))
+                    _clipCrouchIdle = name;
+                else if (_clipLookBack.Length == 0 && lower.Contains("look"))
+                    _clipLookBack = name;
+                else if (_clipSit.Length == 0 && lower.Contains("sit"))
+                    _clipSit = name;
+            }
+            foreach (string name in clips)
+            {
+                string lower = name.ToLowerInvariant();
+                if (name == _clipCrouchIdle || name == _clipLookBack || name == _clipSit)
+                    continue;
                 if (_clipIdle.Length == 0 && lower.Contains("idle"))
                     _clipIdle = name;
                 else if (_clipWalk.Length == 0 && lower.Contains("walk"))
@@ -897,6 +956,8 @@ namespace DormitoryNotes.Spike
                 _clipRun = _clipWalk;
                 GD.Print($"WO-08b: 动作集不完整（{string.Join(",", clips)}），沿用单 clip 倍率映射");
             }
+            GD.Print($"WO-09: 姿态 clip idle={_clipIdle} crouch={_clipCrouchIdle} " +
+                $"look_back={_clipLookBack} sit={_clipSit}");
         }
 
         /// <summary>切 clip；同名且正在播时不重启，避免每帧 Play 把动画打回 0 帧。</summary>
@@ -931,10 +992,14 @@ namespace DormitoryNotes.Spike
                 _gaitScale = 1f;
                 _gaitIdle = true;
                 _idleHold = false;
-                PlayAiClip(_clipIdle);
+                // WO-09：蹲住不动时播 crouch_idle（clip 自带髋降 36cm + 手到膝），
+                // 程序化蹲姿在这一帧起让位，见 ApplyCrouchPose 的 _crouchClipActive。
+                _crouchClipActive = _owner.IsCrouching && _clipCrouchIdle.Length > 0;
+                PlayAiClip(_crouchClipActive ? _clipCrouchIdle : _clipIdle);
                 _aiAnim.SpeedScale = 1f;
                 return;
             }
+            _crouchClipActive = false;
             string clip;
             float target;
             if (speed < LocomotionRunSpeed)
@@ -1071,7 +1136,7 @@ namespace DormitoryNotes.Spike
                     return;
                 _ankleRestHeight = probe;
             }
-            float want = _owner.IsCrouching && !_poseLocked ? 1f : 0f;
+            float want = _owner.IsCrouching && !_poseLocked && !_crouchClipActive ? 1f : 0f;
             _crouchBlend = Mathf.MoveToward(_crouchBlend, want, CrouchBlendSpeed * delta);
             bool posing = _crouchBlend > 0.0005f;
             // 站立定格帧是步行循环的最高点（脚离地 4.5cm），站立时也要钉地

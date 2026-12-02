@@ -1635,9 +1635,13 @@ public partial class P1aSelfTest : Node
             "P1b 俯仰钳制到 +85 度");
 
         // —— 保底：掉出世界送回出生点 ——
+        // 送回后角色是自由落体，0.06s 里 Y 已经往下漂几厘米，所以判据取
+        // 「XZ 回到出生点 + 已越过虚空线」而不是三维距离（人群资产换档会改帧时长，旧判据会飘红）。
         player.GlobalPosition = new Vector3(0f, -30f, 0f);
         await WaitP1b(0.06f);
-        Check(player.GlobalPosition.DistanceTo(new Vector3(3f, 1.5f, 6f)) < 0.05f,
+        Vector3 voidPos = player.GlobalPosition;
+        Check(Mathf.Abs(voidPos.X - 3f) < 0.05f && Mathf.Abs(voidPos.Z - 6f) < 0.05f
+              && voidPos.Y > -25f,
             "P1b 掉出世界保底回出生点（_voidYThreshold=-25）");
 
         // —— Flashlight：开关/耗尽自动关/表现同步 ——

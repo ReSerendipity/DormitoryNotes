@@ -255,14 +255,41 @@ UI 直控要点（与指南 §2 互补）：
 HYMotion 的文件后来落盘为 `assets/art/raw/ai_hero_v4_sprint_hymotion.fbx`（SMPL-H，52 骨，5s/150 帧，确实含冲刺段：帧 125–145 为一完整循环）。用新增的 `art/tools/retarget_sprint_hymotion.py` 把该段重定向到 v4 后：步幅被压缩到 0.228m、clip 地速 0.683 m/s，且脚底整体离地 0.15m、手臂摆动丢失——不可用，已弃用（中间产物已删，脚本保留作后续调试入口）。
 UniMate 产物 `assets/art/raw/ai_hero_v4_sprint.fbx` 保留作取证（73.7MB）；结论是「AI 动作服务给不出 4–6.5m/s 所需的长步幅」，残余滑步按 §11.3 如实记录，不再靠加大倍率硬追（会变成 6.8 步/秒的“快放”）。
 
-### 11.5 正脸审查（新发现，未修）
+### 11.5 正脸缺陷（已修，见 §11.7）
 
 - v4 的 GLB 只有 **1 个 mesh / 1 个材质**（740,489 顶点），basecolor 图集里**没有脸部皮肤区域**；从角色正面（世界 −X）贴图渲染，整个头部是黑色波波发罩，没有五官。
-- v3 的头（`ai_hero_v3_all.glb` + `ai_hero_v3_basecolor_v2.jpg`）有清晰的眉眼鼻唇，渲染证据 `%TEMP%\v4views\v3_front.png`。
-- 修复路径二选一：① 把 v3 写实头移植到 v4（0 积分，但发型变中长卷发、需修颈缝）；② 用正面参考裁头（`ref_head_bust.jpg`）走 Tripo H3.1 生成头颈半身像（150 积分）再合并（保留短波波）。本轮尝试②时 Cowork 图片上传的文件对话框未能把图挂上，已停手，未花这 150。
-- 影响面：第三人称越肩机位一直看背影，正常游玩看不到正脸；但任何正面镜头/对话特写都会暴露。**在修好前不应把 v4 当作最终交付。**
+- v3 的头（`ai_hero_v3_all.glb` + `ai_hero_v3_basecolor_v2.jpg`）有清晰的眉眼鼻唇，渲染证据 `%TEMP%\v4views\v3_front.png`——说明这是 v4 这一代资产的回归，不是机位问题。
+- 影响面：第三人称越肩机位一直看背影，正常游玩看不到正脸；但任何正面镜头/对话特写都会暴露。
 
-### 11.6 门禁（2026-12-02 复跑）
+### 11.6 冲刺 clip 结论补记
+
+UniMate（60 积分）与 HYMotion（30 积分）两条路线都已实测到产物本身：
+
+- UniMate：1.97s / 0.298m 步幅 → clip 地速 0.303 m/s，比现有 run 派生（0.584m / 1.062 m/s）还小。
+- HYMotion：5s 里确有冲刺段（帧 125–145），但重定向到 v4 骨架后步幅被压到 0.228m、脚底离地约 0.09m、手臂摆动丢失。新增 [art/tools/retarget_sprint_hymotion.py](../art/tools/retarget_sprint_hymotion.py) 保留作调试入口，产物未接入。
+
+共同结论：**文本驱动动作服务给不出 4–6.5 m/s 所需的长步幅**；残余滑步按 §11.3 如实记录，不再靠加大倍率硬追（会变成 6.8 步/秒的“快放”）。
+
+### 11.7 头颈移植（WO-08d，方案②，200 积分）
+
+| 步骤 | 做法 | 实测 |
+|---|---|---|
+| 生成 | Cowork 直控 Tripo H3.1，正面主图 = 从 `ref-c1-hero-fullbody-front.jpg` 裁出的头颈区 `ref_head_bust.jpg`，提示词「写实中国高中女生的头部与颈部半身像…」 | 1,433,092 tris / 2048² basecolor+normal+roughness+metallic，正脸五官清晰 |
+| 下载 | 「下载模型」→ 另存为 → `assets/art/raw/ai_hero_v4_head_bust.fbx` | 51.6 MB |
+| 合并 | 新增 [art/tools/merge_hero_head_v4.py](../art/tools/merge_hero_head_v4.py)：v4 身体 z>0.820 删除并用 `holes_fill` 封口；半身像绕 Z 转 180°（bust 脸朝 +X，v4 朝 −X）、按头宽比缩放 s=0.3033、按**颈轴**平移、头顶对齐 z=1.000，保留 z≥0.787，减面 788,433→11,800，按高度绑 Head/Neck/UpperChest | `MERGE_ALIGN scale=0.3033 tz=0.8483 rot_z=180deg`、`cap_faces=1` |
+| 重建动作 | 用 headed rigged FBX 重跑 retarget：身体减面预算改成 `TARGET_TRIS − 头部面数`，头部不再被全局比例 0.08 压扁 | `LOCO_TRIS after=119500`（身体 107,700 + 头 11,800），walk 2.00s/0.427、run 1.10s/0.584、idle 3.00s 全部不变 |
+| 引擎 | `ApplyHeroV3Material` 从节点级 `MaterialOverride` 改成**逐表面** `SetSurfaceOverrideMaterial`：材质名 `hero_head` 用头部贴图（粗糙 0.78 / 镜面 0.16，同 M7BG 皮肤口径），其余仍用身体图集 | 运行日志 `[WO-08d] hero head surface(s) textured: 1` |
+
+踩到的两个坑：
+
+1. **对齐基准选错**：首测按「头宽带的中心」平移，整颗头前移、下巴探到颈桩外。改成按**颈段**中心（v4 0.78–0.82 / bust −0.167–−0.083）对齐，头宽只用来定缩放。
+2. **Godot 导入不了这张 2048 JPEG**：`ai_hero_v4_head_basecolor.jpg` 导入后只有 `.md5` 没有 `.ctex`，`.import` 停在 `valid=false`，运行时 `GD.Load` 返回 null（日志 `hero head basecolor missing`）——与引擎里既有注释「Godot 对 Tripo 的 JPEG 解码失败」一致。改用 **PNG** 后正常（`.ctex` 1.59 MB），merge 脚本也直接写 PNG。
+
+视觉确认：`%TEMP\merged4\front.png`（正脸五官 + 白外套/藏青袖/书包带完整保留）、`seam.png`（颈缝被衣领盖住、无洞）、`reports/parity-gate-over-shoulder-dusk.png`（引擎内越肩，波波头轮廓正常无破面）。
+
+积分：本轮 200，累计 425+90+200 = **715**，按 2100 计余约 **1,385**（赠送额度有到期批次，实际以 dashboard 为准）。
+
+### 11.8 门禁（2026-12-02 复跑，含头颈移植后）
 
 | 门 | 结果 |
 |---|---|
@@ -270,12 +297,14 @@ UniMate 产物 `assets/art/raw/ai_hero_v4_sprint.fbx` 保留作取证（73.7MB�
 | `dotnet test` | **605 通过 / 0 失败** |
 | `--headless --quit-after 120000` | **SPIKE_PASS built=1891** / **P1A_PASS checks=1094** |
 | `-- --audit` | **SCENE_AUDIT_PASS checks=216 na=1 failures=0 groups=48/48** |
-| 滑步探针 | 见 §11.3，walk/run/crouch 三档全部产出 |
+| `-- --p22-shot --p22-stride` | 三档滑步全部产出，数值与 §11.3 一致（头颈移植不影响腿部） |
+| `-- --parity-shot` | 10 机位基线图已刷新（含 `parity-gate-over-shoulder-dusk.png`） |
+| 主角面数 | **119,500 tris**（身体 107,700 + 头 11,800），仍在 12 万口径内 |
 
-SPIKE built 比 12-01 的 1967 少 76：本轮场景站点资产有并行改动（`assets/art/models/site/*` 时间戳 12-02 00:27），不是 v4 资产导致；门禁判据是 PASS 与断言数，不是 built 数。运行时环境补装了 **.NET 9.0.23** 用户级 runtime（此前只有 .NET 8/10，Godot mono 起不来）。
+SPIKE built 比 12-01 的 1967 少 76：本轮场景站点资产有并行改动（`assets/art/models/site/*` 时间戳 12-02 00:27），不是 v4 资产导致；门禁判据是 PASS 与断言数，不是 built 数。运行时环境补装了 **.NET 9.0.23** 用户级 runtime（此前只有 .NET 8/10，Godot mono 起不来）；跑 Godot 时还需把 `%USERPROFILE%\.dotnet` 放进 PATH，否则 `--import` 阶段找不到 SDK。
 
-### 11.7 结论
+### 11.9 结论
 
 - 全身 v4 骨架/朝向/帧率/步态常量已修到可玩；4.0m/s 滑步比 0.44，6.5m/s 0.66，属已知残余。
 - 冲刺 clip 用 AI 动作服务这条路本轮验证为「幅度不够」，继续加钱重试的期望收益低。
-- 最大阻塞变成 **v4 正脸无五官**：需要用户选修复路线（v3 头移植 / 150 积分重生成头）后再继续；在此之前 v4 只适合背影机位。
+- **正脸已修好**：v4 现在是「身体图集 + 写实头颈」双表面资产，正脸有完整五官，可作最终交付；代价是主角资产从 1 个网格变 2 个，引擎材质必须走逐表面覆写（节点级 MaterialOverride 会把两张贴图压成一张）。

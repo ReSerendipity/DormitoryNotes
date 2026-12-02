@@ -67,3 +67,11 @@ __pycache__/
 *.pyc
 .codely-cli/
 
+
+# WO-09b：UniMate 姿态产物里只有 crouch_idle 进了交付资产，其余 4 份（各 73MB）
+# 是报废/半合格版本，sit 与 look_back 后来改由 derive_hero_poses.py 程序化派生。
+# 留在本地当证据，但不入库。
+assets/art/raw/ai_hero_v4_look_back.fbx
+assets/art/raw/ai_hero_v4_look_back2.fbx
+assets/art/raw/ai_hero_v4_sit.fbx
+assets/art/raw/ai_hero_v4_sit2.fbx
