@@ -5170,10 +5170,10 @@ public partial class P1aSelfTest : Node
         Check(HitsBody(space, new Vector3(-17.5f, 12.5f, -30), "FlagPoleBody"),
             "场景件旗杆碰撞体可被射线命中（杆顶 y11 起算，非从杆内起射）");
 
-        // 纯摆件零交互语义：12 个摆件子树里不得挂 InteractableObject（否则会抢焦点）
+        // 纯摆件零交互语义：垃圾桶/旗杆子树里不得挂 InteractableObject（否则会抢焦点）。
+        // 长凳自 WO-09c 起是合法交互件（坐下/起身），因此从本条移出、单独正向对账。
         string[] propNames =
         {
-            "Bench_0", "Bench_1", "Bench_2", "Bench_3", "Bench_4", "Bench_5",
             "TrashCan_0", "TrashCan_1", "TrashCan_2", "TrashCan_3", "TrashCan_4",
             "Flagpole",
         };
@@ -5185,7 +5185,26 @@ public partial class P1aSelfTest : Node
                 propInteractables += CountInteractables(prop);
         }
         Check(propInteractables == 0,
-            $"场景件道具组不挂交互脚本（12 个摆件子树交互件计数={propInteractables}）");
+            $"场景件道具组不挂交互脚本（6 个纯摆件子树交互件计数={propInteractables}）");
+
+        // 长凳必须刚好挂一个坐下交互件（6 张，多挂/漏挂都会让 E 键落到错误的节点上）
+        int benchSeats = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            Node3D? bench = GetNodeOrNull<Node3D>($"../Campus/SceneProps/Bench_{i}");
+            if (bench != null)
+                benchSeats += CountBenchSeats(bench);
+        }
+        Check(benchSeats == 6, $"六张长凳各挂一个坐下交互件（计数={benchSeats}）");
+    }
+
+    /// <summary>统计子树内 BenchInteractable 节点数（长凳交互对账用）。</summary>
+    private static int CountBenchSeats(Node root)
+    {
+        int count = root is DormitoryNotes.World.BenchInteractable ? 1 : 0;
+        foreach (Node child in root.GetChildren())
+            count += CountBenchSeats(child);
+        return count;
     }
 
     /// <summary>统计子树内 InteractableObject 节点数（道具组零交互对账用）。</summary>

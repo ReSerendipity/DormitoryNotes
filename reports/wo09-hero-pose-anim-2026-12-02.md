@@ -198,11 +198,94 @@ blender -b --factory-startup -P art/tools/derive_hero_poses.py -- <in.glb> <out.
 
 ## 10. 遗留
 
-- `sit` / `look_back` 已由 §9 程序化补齐并入库，但**都还没有触发点**：长凳 `SeatBody` 有碰撞
-  却没有坐下交互，回头也没有按键。接交互属于玩法工单，不在 WO-09 范围。
+- `sit`（坐地版）与 `look_back` 仍**没有触发点**：长凳坐下已由 §11 接通（用新派生的
+  `sit_bench`），坐地版留给篝火/草地类玩法，回头留给「听见身后动静」的脚本事件。
 - 报废/半合格的三份 UniMate 源文件（`ai_hero_v4_look_back.fbx`、`ai_hero_v4_sit.fbx`、
   `ai_hero_v4_sit2.fbx`）留在 `assets/art/raw/` 当证据，各 73 MB；确认不需要复看后可以清。
 - `crouch_idle` 首尾帧不完全一致（髋 −0.301 vs −0.2755），循环会有轻微跳；本轮按普通循环播，
   观感上可接受，要严格平滑可以做 ping-pong 或首尾对齐。
 - **全链路资产必须当轮提交**：WO-08d 的 `ai_hero_v4_all.glb` 没提交，本轮一次
   `git checkout HEAD --` 就把带头基线静默退回无脸版（恢复过程见 §6）。
+
+## 11. WO-09c 追加：`sit_bench` 派生并入玩法（同日第三轮）
+
+§9 的 `sit` 是**坐地**版（髋 0.170），长凳座面 0.45 用它会把腿穿进座板。本轮新增
+`sit_bench`（长凳专用），并把「坐下 / 起身」接到园区六张长凳上——姿态类动画第一次有触发点。
+
+### 11.1 派生（零积分，与 §9 同一脚本）
+
+`art/tools/derive_hero_poses.py` 新增 `sit_bench` 变体，参数与解析口径：
+
+| 量 | 值 | 依据 |
+|---|---|---|
+| 髋目标高 | 0.520 | 座板条顶 0.50 + 2cm（座板厚 0.06 只是碰撞盒，视觉面在 0.475+0.025） |
+| 大腿 / 膝 | 64° / −64° | 让小腿落回地面（77° 时踝 0.145、趾 0.237，脚翘在空中） |
+| 踝 | +10° | 把趾尖从 −0.034 拉回 **−0.016**，与站立 −0.015 同档，脚掌平放 |
+| 脊柱 / 上臂 / 前臂 | 6° / 20° / 26° | 上身微前倾、手搭腿上 |
+| 呼吸 | 1.2° | 48 帧循环不僵 |
+
+实测 `DERIVE_SITB f=24`：髋 **0.520**、膝 **0.410**、踝 **0.060**、趾 −0.016、头 **1.098**；
+膝 x −0.386、踝 x −0.237、髋 x −0.034。导出 `actions=[crouch_idle, idle, look_back, run,
+sit, sit_bench, walk]`，GLB 5,341,380 B。
+
+### 11.2 引擎侧接线
+
+| 件 | 作用 |
+|---|---|
+| `World/BenchInteractable` | 挂 `Bench_0..5`。落点：座面中心沿坐向后移 0.034（对齐髋骨），玩家原点按**胶囊中心**换算 `y=地面+0.85`；朝向让玩家 −Z 对齐长凳 +Z |
+| `FirstPersonController.MovementLocked / SetSeated` | 坐姿冻结位置、摘掉胶囊碰撞、第一人称视高下沉 0.324（坐到 1.126） |
+| `PlayerAvatar.SetSeated` | 坐下播 `sit_bench` 循环，起身立刻回 `idle`（不残留一帧坐姿） |
+| `InteractionSystem.ForcedTarget` | 坐姿下视点下沉、射线不再指向长凳，E 仍能起身 |
+| `P1aSelfTest` | 长凳从「纯摆件零交互」名单移出，另加正向对账「六张长凳各挂一个坐下交互件」（P1A 1094→**1095**） |
+
+### 11.3 踩到的四个坑（都是「看起来能跑」的静默错）
+
+1. **第三人称默认机位每帧重写相机**：桌面默认 WO-01 越肩，`PlayerAvatar._Process` 每帧按
+   `_camSide/_camHeight/_camDist` 重写相机位姿，探针设的俯角 0.5s 内被冲掉——现象是
+   `target=Bench_0` 打印后 0.5s 就变成 `-`，E 沿永远空转。取证必须先 `SetThirdPerson(false)`。
+2. **`EnableThirdPerson(false)` 的眼高陷阱**：该分支把相机设成 local **1.62**，本工程玩家原点
+   在胶囊中心（0.85），眼高被顶到 **2.47m**，1.06m 处视线高度 1.81m，直接越过 0.45 的座面。
+   正解是 `SetThirdPerson(false)`——它随后会 `ResetFirstPersonCamera()` 复位到 0.6。
+3. **胶囊与长凳物理上必然穿插**：落点让骨盆压座面中心，站立胶囊（脚底 0）与 `SeatBody`
+   （0.39~0.45）重叠，`MoveAndSlide` 会把整个人顶到胶囊中心 **1.30**（比坐姿高 0.45）。
+   正解：坐姿 `CollisionShape.Disabled` + `_PhysicsProcess` 在 `MovementLocked` 时提前返回
+   （否则没碰撞的身体会落穿地面），起身**先退 0.70m 再恢复碰撞**（0.35 半径 + 0.25 半深 +
+   0.034 骨盆偏移 ⇒ 0.634 起步）。
+4. **交互射线在第三人称下整条失效**（不只长凳）：射线从相机起算、射程 2.5m，而越肩相机在
+   玩家身后 3.0m、侧向 0.85m——连玩家身前都到不了。这是 WO-01 改默认视角后遗留的全局面
+   缺陷，headless 自检因为不跑 `ApplyDesktopDefaultView` 一直没暴露。修法：父节点是
+   `FirstPersonController` 且 `ThirdPerson` 时，把射线起点挪到眼位
+   （`root + Up*0.6 + forward*0.3`），方向仍取相机（准星）；第一人称与 P1b 迁移件探针逐值不变。
+
+### 11.4 取证（`--p22-seat`，tag `wo09r`）
+
+```
+WO-09b seat seated  seated=True  locked=True  playerY=0.850  hip=0.495 (座面 0.450, 目标 0.520)
+        knee=0.419 ankle=0.068 footL=0.068 footR=0.070 head=1.108
+WO-09b seat stood   seated=False locked=False playerY=0.910  hip=0.863 ankle=0.148 head=1.482
+WO-09b seat stand edge target=Bench_1 forced=Bench_1
+WO-09b seat thirdperson target=Bench_1
+```
+
+判读：髋 0.495 比目标低 2.5cm（clip 呼吸帧 + M7BO 去趋势的合计偏移），仍在座板条顶
+（0.50）一档、两脚 0.068/0.070 与站立 0.089 同档 ⇒ **臀压座面、脚踩地**；起身后 `locked=False`、
+`head` 从 1.108 回到坐姿前量级；`playerY=0.910` 是长凳所在人行道面比长凳基点高 6cm（撞击面），
+不是悬空。第三人称 `target=Bench_1` 证明 §11.3-4 的回退生效。
+
+出图：[p22-wo09c2-seat-seated.png](p22-wo09c2-seat-seated.png)（左前 3/4，臀/脚两处接触）、
+[p22-wo09c2-seat-stood.png](p22-wo09c2-seat-stood.png)（起身后站在凳前空位）。
+步态/蹲姿回归同批：`p22-wo09c2-gait-*.png`、`p22-wo09c2-crouch-*.png`。
+
+### 11.5 门禁（最终资产 5,341,380 B / 7 clip）
+
+| 门 | 结果 |
+|---|---|
+| `dotnet build` | 0 error |
+| `dotnet test` | **605 通过 / 0 失败** |
+| `--headless --quit-after 120000` | **SPIKE_PASS built=1891** / **P1A_PASS checks=1095** |
+| `-- --audit` | **SCENE_AUDIT_PASS checks=216 na=1 failures=0 groups=48/48** |
+| `--p22-seat` | 见 §11.4 |
+| `--p22-stride` | 走 0.46 / 跑 0.66 / 蹲 0.44（基线 0.44/0.66/0.42，逐帧物理量测的抖动带） |
+| `--p22-crouch` | 蹲立膝 87.0/77.0、头 1.082、踝 0.082/0.109 贴地，与基线一致 |
+| `--parity-shot` | 10 机位基线全部刷新 |
+| 积分 | **0** |

@@ -1262,8 +1262,9 @@ public partial class CampusSpike : Node3D
         float[] slatZ = { -0.165f, -0.055f, 0.055f, 0.165f };
         for (int i = 0; i < placements.Length; i++)
         {
-            var bench = new Node3D { Name = $"Bench_{i}", Position = placements[i].pos };
+            var bench = new BenchInteractable { Name = $"Bench_{i}", Position = placements[i].pos };
             bench.RotationDegrees = new Vector3(0, placements[i].yaw, 0);
+            bench.SetPromptText("坐下");
 
             bench.AddChild(GeometryKit.Box("Seat", new Vector3(1.8f, 0.06f, 0.5f),
                 new Vector3(0, 0.42f, 0), wood));
