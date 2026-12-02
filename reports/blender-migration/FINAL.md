@@ -30,12 +30,16 @@
 **口径**：同一机位（21:30 夜景，主楼前 `(-14, 1.65, -30)` yaw 0 pitch 0.09，灯全开）、预热 60 帧、采样 240 帧取整帧均值；
 每侧跑 **3 次**取中位数；dc / 三角面 / 显存取最后一次 `Performance.get_monitor`（三次完全一致）。
 
-| 指标 | 迁移前（git `33ea017`） | 迁移后（当前工作区） | Δ |
-|---|---|---|---|
-| 整帧 frame_ms（中位数） | 24.05（23.91 / 24.70 / 24.05） | 35.36（34.83 / 36.04 / 35.36） | **+11.31 ms（+47%）** |
-| draw call | 1840 | 1333 | **−507（−27.6%）** |
-| 三角面 prim | 1,553,365 | 1,879,136 | +325,771（+21%） |
-| 显存 vram_mb | 1479 | 5535 | **+4056（+274%）** |
+| 指标 | 迁移前（git `33ea017`） | 迁移后·未压贴图 | 迁移后·压贴图（现行） | Δ（前 → 现行） |
+|---|---|---|---|---|
+| 整帧 frame_ms（中位数） | 24.05（23.91 / 24.70 / 24.05） | 35.36（34.83 / 36.04 / 35.36） | 34.50（35.53 / 33.80 / 34.50） | **+10.45 ms（+43%）** |
+| draw call | 1840 | 1333 | 1335 | **−505（−27.4%）** |
+| 三角面 prim | 1,553,365 | 1,879,136 | 1,779,424 | +226,059（+14.6%） |
+| 显存 vram_mb | 1479 | 5535（tex 5356 / buf 55） | **2026（tex 1849 / buf 54）** | **+547（+37%）** |
+
+> 现行列的 dc / prim 比「未压贴图」列略低，**不是压贴图改了几何**：并行 WO 批在这期间把
+> `assets/art/models/avatar/ai_hero_v4_all.glb` 换成了精简版（5.56 MB → 4.91 MB），
+> 少掉约 10 万面。显存/帧时的对比不受影响（三跑 vram 恒为 2026）。
 
 **怎么量出来的**（两个都不能凭记忆）：
 
@@ -45,10 +49,26 @@
 
 **为什么整帧反而变慢（不许赖引擎）**：
 
-1. **内容量真的变多了**：三角面 +21%（植被 10 件景树 + 围墙/湖岸 22+6+22 件模块），并且每个新件都是 albedo+normal+ORM 三图 PBR。
+1. **内容量真的变多了**：三角面 +14.6%（植被 10 件景树 + 围墙/湖岸 22+6+22 件模块），并且每个新件都是 albedo+normal+ORM 三图 PBR。
 2. **合批确实生效**：dc 从 1840 掉到 1333，说明 S15/S16/S17 的 MultiMesh 化在起作用；若不做合批，按新增件数估 dc 会涨到 2100+。
-3. **显存是硬伤**：32 件 `site_*` GLB **各自内嵌整张 2K 图集**（S15 18MB / S16 18.4MB / S17 8.4MB），同一张 atlas 在显存里存了十几份。5545MB 里有约 2 GB 是这种重复。
+3. **显存已从不合格拉回合格（2026-12-02 处理）**：原来 5535 MB 里 **5356 MB 是贴图**（buf 只有 55 MB）。
+   根因不是「site 件重复图集」这一条，而是**全仓 297 张 glb 内嵌图 + 6 张 CC0 地面图全是
+   `compress/mode=0`（RGBA8 + mipmap）**——单张 2048² 就占 21.3 MB。改成 VRAM 压缩（BC7，法线 BC5）后
+   掉到 **2026 MB（tex 1849）**，降 63%。逐条见 §3.1。
 4. **尚未做的归因**：没做逐 pass 的 GPU 计时剖面（Radiance/NSight 不在本机），所以「fragment 成本 vs 顶点成本」只能按内容量和材质变化推断，**这一条是估算，不是测量**。
+
+### 3.1 贴图导入口径（2026-12-02 追加）
+
+| 项 | 旧 | 新 | 说明 |
+|---|---|---|---|
+| `assets/art/models/**`（297 张） | `compress/mode=0` | **`compress/mode=2`（VRAM 压缩 / BC7）** | 法线图 77 张额外 `compress/normal_map=1`（BC5）；mipmap 保持开 |
+| `assets/art/surfaces/AC_*`（6 张 CC0） | 无损 | **保持无损** | AUD-551 把「Default/sRGB/Repeat/2048/mipmap/压缩冻结」当硬判据，且这 6 张铺在整条路面/广场上，压缩会在平大面积上出带状 |
+| `assets/art/surfaces/GEN_*`（2 张） | 无损 | 保持无损 | 同上，一并保干净 |
+| `assets/art/textures/**`（33 张，含 NPC 图集、UI） | 无损 | 未动 | 图集里有文字/细边，留作 P2 再逐张评估 |
+
+工具：`art/tools/set_tex_import.py`（幂等，默认干跑；`--apply` 写 `.import` 并删旧 `.ctex`，
+之后必须跑一次 `godot --headless --path . --import`）。改动只碰 `.import`，源 PNG/JPG 一个字节没动，
+要回退直接 `git checkout -- 'assets/art/models/**/*.import'` 再重导。
 
 ## 四、AUD 口径变更总账
 
@@ -121,16 +141,18 @@
 ## 八、没做什么
 
 - **没接新范围**：没加新资产、没改玩法/数值/剧情。
-- **没压贴图**：32 件 `site_*` GLB 仍各自内嵌 2K 图集（§九·1 的根因）。压到共享材质是独立一批工作量。
+- **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
+  真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批。
 - **没做 LOD / 遮挡剔除 / 合批二次优化**：`VisualMeshBatcher` 只在原范围生效。
 - **没在真机上复测**：本轮性能只在本机 Windows + Intel Arc + Vulkan 上量；安卓侧只有 S13 之前的历史数据。
-- **没提交**：工作区 156 项改动（28 改 + 129 未跟踪，含全部新资产）仍在本地，`git pull --rebase` 未做（未提交的工作树不适合 rebase）。提交时机与分支策略待你拍板。
+- **没提交**：见 §十一，2026-12-02 已分四刀提交（资产 / 代码 / 文档 / 显存修复）；`git pull --rebase` 仍未做。
 
 ## 九、剩余风险（按优先级）
 
-1. **显存 5.5 GB（P0）**：32 件 site glb 各内嵌整张 2048²×3 图集，同一 atlas 在显存里重复十几份；移动端必炸。
-   建议：改 `export_site.py` 出「无贴图 glb + 代码挂共享材质」，或导出时统一压到 512² 占位。
-2. **整帧 +11.3 ms（P1）**：材料从纯色变三图 PBR，fragment 成本上升；未做逐 pass 剖面。
+1. **显存（P0 → 已处理，2026-12-02）**：5535 MB → **2026 MB**（tex 5356 → 1849），做法见 §3.1。
+   还剩的余量：`assets/art/textures/**` 33 张（含 NPC 图集 12 MB、UI）与 avatar 两张 jpg 仍是无损，
+   估计还能再省 100–200 MB；再往下就得回 Blender 裁图集，不建议现在动。
+2. **整帧 +10.45 ms（P1）**：材料从纯色变三图 PBR，fragment 成本上升；未做逐 pass 剖面。
    建议：先用 `--p1perf` 做「关 normal/关 ORM」A/B，再决定是减贴图还是减件数。
 3. **238 处代码几何（P1）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F 仍是代码盒；护栏只能防新增，不能减存量。
 4. **性能回归没有自动化（P2）**：旧 `--p22-perf` / `--p22-crowdperf` 在本机当前场景里**卡在场景构建之后不再前进**（跑了 8 分钟无输出、进程空转），本轮因此改用 `--p1perf`。要么修 P22 探针的前置等待，要么把 `--p1perf` 接进 CI 阈值。
@@ -158,6 +180,12 @@ python art\tools\check_no_code_geom.py                          # PASS
 # 收口图（GUI，11 张）
 & $godot --path . -- --p1final-shot
 
+# 贴图压缩口径（改了 .import 之后必须重导，否则 ctex 与参数对不上）
+python art\tools\set_tex_import.py                    # 干跑，看会改哪些
+python art\tools\set_tex_import.py --apply            # 落盘并删旧 ctex
+& $godot --headless --path . --import                 # 重建导入缓存
+# 回退：git checkout -- 'assets/art/models/**/*.import' 之后再 --import
+
 # 迁移前基线（另开工作树，测完删）
 git worktree add C:\Users\user\repo\_baseline_head 33ea017
 #   把 tools/_s18_perf_probe.gd 拷进去 → dotnet build → godot -s res://tools/_s18_perf_probe.gd
@@ -166,3 +194,20 @@ git worktree remove --force C:\Users\user\repo\_baseline_head
 
 > 跑门禁前清 `%APPDATA%\Godot\app_userdata\DormitoryNotes\p2i-modal-save\*`；
 > 跑取景/性能前必须设 `DOTNET_ROOT`，否则 .NET9 程序集加载失败、进程挂在报错窗口。
+
+## 十一、提交记录（2026-12-02）
+
+迁移成果分五刀入库，工作树在提交时是干净的（并行 WO 批的 `assets/art/models/avatar/**`、
+`src/PlayerAvatar.cs`、`art/tools/merge_hero_head_v4.py`、`retarget_hero_v3_locomotion.py`
+属另一条线，未混进这些提交）：
+
+| # | 提交 | 内容 |
+|---|---|---|
+| 1 | `2cc4e83` | feat(资产)：S13–S17 的 126 件 GLB / 190.4 MB / 11 个 `.blend` + 图集与导出工具 |
+| 2 | `4a75f2a` | feat(代码)：集成、14 条审计改判、P1a 断言、`--p1civic-shot`/`--p1final-shot`/`--p1perf`、护栏脚本 |
+| 3 | `e650f08` | docs(收口)：S13–S18 报告、`FINAL.md`、README、11 张收口图 |
+| 4 | `6e05d7c` | chore(资产)：补入主角 v4 有头绑定源文件（fbx 54.8 MB + 4 张图） |
+| 5 | `124fc81` | perf(资产)：贴图导入改 VRAM 压缩（显存 5535 → 2026 MB）+ 探针 `tex_mb/buf_mb` |
+
+> `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
+> 用 `git add -f` 逐条指定入库。
