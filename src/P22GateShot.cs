@@ -1412,7 +1412,10 @@ namespace DormitoryNotes.Spike
 
             var spills = new List<Light3D>();
             CollectSpills(GetTree().Root, spills);
-            GD.Print($"P22_PERF spills={spills.Count}");
+            // P2-3 定位遗留：这里曾卡在 SPIKE_BUILT 之后不再前进（FINAL §九·4）。
+            // 现在保留一条就绪日志（状态/时刻/灯数），以后再卡一眼能看出停在哪一段。
+            GD.Print($"P22_PERF ready state={GameManager.Instance?.CurrentState} " +
+                $"clock={clock.CurrentTime} spills={spills.Count}");
 
             // 预热 60 帧：Arc 集显在空转后会掉频，头一段永远偏慢；不预热就量等于量时钟爬坡。
             for (int i = 0; i < 60; i++)
