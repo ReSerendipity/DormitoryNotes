@@ -1,0 +1,396 @@
+# 下一轮开工提示词 · DormitoryNotes Godot 迁移收口（2026-12-03 快照）
+
+> **这份文件怎么用**：新会话开始时，把整份文件交给 AI（或让它 `Read reports/blender-migration/NEXT-SESSION-PROMPT.md`），
+> 然后按 §13 的开工清单走。它是「状态快照 + 待办 + 验收」，不是规范正文；
+> 规范以 `README.md`（建模政策）、`docs/agent-contract.md`（治理）和 `reports/blender-migration/FINAL.md`（口径总账）为准。
+
+---
+
+## 0. 一句话现状
+
+《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
+§九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
+（夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
+**剩下的是「把 238 处代码几何换成 Blender 件」「PC 侧 3.4 ms 未定位」「WO 并行批收口后重出包复测」三类硬骨头。**
+
+---
+
+## 1. 你的角色与工作方式
+
+- 你是本仓的工程 agent，负责把 §8 的待办逐条推进到「有数据、有提交、有文档」。
+- **默认自己动手**：本机 PowerShell + Blender + Godot + adb 直做；不派子 agent、不写「方案请示」等拍板。
+- **分刀提交**：一刀只装一件事（资产 / 代码 / 文档分开），每条提交正文里带实测数字。
+- **不中途停**：一条任务做到「门禁绿 + 文档更新 + 提交」再开下一条；卡住时先换验证手段，别空转。
+- **只做被要求的事**：没明确要求的重构、改玩法、改数值、加新范围一律不做。
+
+---
+
+## 2. 项目速览
+
+| 项 | 值 |
+|---|---|
+| 引擎 | Godot **4.7.2 stable mono**（.NET 9） |
+| 仓根 | `<repo>`（= 本文件所在的仓库；下文所有相对路径都相对它） |
+| 主场景 | `res://src/Main.tscn` |
+| 玩法代码 | `src/`（C#，`DormitoryNotes.*` 命名空间） |
+| 场景构建 | `src/CampusSpike.cs` 运行期搭整个校园（约 1891–1893 个节点，`SPIKE_BUILT nodes=…`） |
+| 视觉资产 | `assets/art/models/<category>/*.glb`（cls / dorm / hall / npc / teach / lib / cant / gate / veg / site / _sample） |
+| 资产源码 | `art/src/<category>/*.blend`（11 个，必须入库） |
+| 资产工具 | `art/tools/build_*.py`、`export_kit.py`、`set_tex_import.py`、`check_no_code_geom.py` |
+| 架构 | `ARCHITECTURE.md`（组件与依赖方向、变更影响面） |
+| 收口总账 | `reports/blender-migration/FINAL.md`（§三 性能、§四 AUD、§九 风险、§十 命令、§十一 提交表） |
+| 迁移派工 | `reports/blender-migration/README.md` + `PIPELINE.md` + `S00–S17-report.md`（S18 收口见 FINAL.md） |
+
+**视觉几何硬约束（2026-11-28 起）**：一律 Blender 建模导 GLB；C# 只保留碰撞体、语义区、锚点、合批与灯光。
+
+---
+
+## 3. 不可违反的约束（违反即回退）
+
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=238 baseline=238`
+   （分文件：`CampusSpike.cs` 205 / `World/ClassroomPilot.cs` 32 / `PlayerAvatar.cs` 1，冻结在
+   `art/tools/code_geom_baseline.json`）。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
+2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
+   `assets/art/models/**` 全部 VRAM 压缩（`compress/mode=2`，法线走 BC5）；
+   `assets/art/surfaces/AC_*` 六张按 **AUD-551 必须无损**（压缩会在整片路面出带状）。
+3. **夜景亮窗口径**：每片亮玻璃挂一盏 Spill 点光 `energy 0.55 / range 2.4 / ShadowEnabled=false`，
+   亮玻璃材质 **Unshaded**、`Roughness 0.45`（不是 0.03，否则白天出点状高光）；
+   宿舍窗 pane `z=-78.9905` 必须排在竖挺 `-78.9825` 之后，否则十字挺被盖。
+4. **只出 debug 包**：发布前不生成 release keystore / 正式包（本条是用户明确定的规矩）。
+5. **git**：不 `git add -A`；不 stash / 删除 / 回滚用户未提交的改动；提交用 `git commit -s`（DCO）+
+   noreply 身份（当前配置 `Doro <259081123+ReSerendipity@users.noreply.github.com>`）；
+   **入库文件不得出现本机绝对路径与用户名**（用 `%USERPROFILE%`、`<repo>` 代替）；不动 `local/`。
+6. **不新建禁入目录**：`docs/plans`、`docs/project`、`docs/agents`、`docs/execution`（治理规定）。
+
+---
+
+## 4. 环境准备（每个 PowerShell 进程重设一次）
+
+```powershell
+Set-Location <repo>
+$env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"; $env:PATH="$env:DOTNET_ROOT;$env:PATH"; $env:DOTNET_ROLL_FORWARD="LatestMajor"
+$godot=[Environment]::ExpandEnvironmentVariables("%USERPROFILE%\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe")
+$blender="$env:PROGRAMFILES\Blender Foundation\Blender 5.3\blender.exe"
+```
+
+- **Bash 不可用**（Windows 主机），一律 PowerShell 7；多行文本用 `@'…'@`，没有 heredoc。
+- **导出/跑取景前必须设 `DOTNET_ROOT`**，否则 .NET9 程序集加载失败、APK 里没 dll、开机崩。
+- 单次命令上限 5 min：APK 导出（4–6 min）要用 `run_in_background` 或 `Start-Process` 起后台。
+- 已知可忽略的导出噪声：`ERROR: EditorSettings not instantiated yet ...`，只要 `export_exit=0` 即成功。
+
+---
+
+## 5. 门禁（六条，全绿才算过）
+
+```powershell
+# 1) 编译
+dotnet build DormitoryNotesGodot.csproj -v q --nologo            # 0 error（38 警告是基线）
+# 2) 单测（上次 605/605，2026-12-02；WO 批改过 P1aSelfTest，之后必须重跑确认）
+dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo
+# 3) 场景自检 + 行走（headless）
+& $godot --path . --headless                                      # 期望 SPIKE_PASS built=… walked=… on_floor=True + P1A_PASS checks=…
+# 4) 审计
+& $godot --path . --headless -- --audit                           # SCENE_AUDIT_PASS checks=216 na=1 failures=0 groups=48/48
+# 5) 代码几何护栏
+python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=3 hits=238 baseline=238
+# 6) 性能回归（GUI，3 次中位数，+8% 判红；0=PASS 1=回归 2=跑挂）
+pwsh -NoProfile -File tools\perf_regression.ps1
+```
+
+> 当前 HEAD 口径（2026-12-03 10:20 实测）：build 0 error / headless `SPIKE_PASS built=1891 … on_floor=True`
+> + `P1A_PASS checks=1095` / audit `checks=216 na=1 failures=0 groups=48/48` / code geom `238/238` /
+> perf `PERF_GATE_PASS median≈33.7 ms`（基线文件 `tools/perf_baseline.json` = 33.68 ms，dc 1329，prim 1,767,846，vram 1946 MB）。
+> `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
+
+---
+
+## 6. 当前状态（2026-12-03 10:30）
+
+### 6.1 已完成
+
+- **迁移 S00–S18**：126 件 GLB / 190.4 MB / 11 个 `.blend` / 33 张图集；显存 5535 → 1922 MB（tex 1768 / buf 54）。
+- **§九·5 六条视觉遗留全部收口**：窗玻璃点状高光（Roughness 0.03→0.45）、屋顶天线细斜线（确认为有意剪影）、
+  湖岸黑竖块（外坡改 bankstone、删草簇柱）、半沉混凝土管（泡水电池挪到 `(14,0.45,-66)`）、
+  悬空黑牌（改 `site_clue_stake` 立地木牌）、散石低模（`site_boulder_a/b/c`，subdiv 4）。
+- **§九·7 安卓真机首轮**：19:00 校门 59.6 / 59.5 fps，无 >33 ms 帧。
+- **夜景实机对照**：定位到「视锥里亮窗/灯越多越慢」，正立面 21:00 是这台机的 fill 下限（改前 33.7–36.3 fps）。
+- **§九·8 移动端动态分辨率（DRS）**：`src/Core/DynamicResolution.cs`，只调 `Viewport.Scaling3DScale`（0.90 ↔ 0.60），
+  HUD/UI 不受影响，桌面与 headless inert；信号优先 GPU 帧时（Vulkan timestamp），取不到退回帧距。
+  实测：夜景 0.75 档 **52.5–53.8 fps**；日景 0.85 档 **58.0 fps**、0.90 档 54.8 fps。
+- **§九·1 安卓内存已测**：PSS **1.08–1.10 GB** / RSS 1.25 GB（Native 738–743 MB、Graphics 195–196 MB、EGL 49 MB），
+  重启+再读档一轮无净增长。
+- **§九·4 性能门禁**：`tools/perf_regression.ps1` + `tools/perf_baseline.json`（33.68 ms，+8% 判红）。
+
+### 6.2 最近提交（HEAD 往下）
+
+```
+aaea272 test(perf): 性能回归门禁 + 基线，FINAL §九·1/§九·4 补实测
+b78c2d1 docs(perf): 补 DRs 两张实拍 + 修正 23:06 那组的热状态标注
+2a62fcb docs(perf): FINAL §九·8 动态分辨率——53.8 fps、热状态口径与锁屏的坑
+2ea927b perf(mobile): DRS 升档提速到 4 s / 0.10（帧距兜底仍 10 s / 0.05）
+3d224d9 perf(mobile): 动态 3D 分辨率（DRS）兜底夜景正立面 fill
+f8a5b9f feat(hero+world): WO-09c 长凳坐下/起身入玩法（sit_bench + 交互链路）
+a6af0a9 docs(android): 夜景实机对照 —— 21:00 亮窗/Spill 成立，正立面 34 fps 是本机下限
+7270daf feat(hero+asset): WO-08d 带头主角入库、WO-10c 人群换 v5、WO-09 姿态动画 6 clip
+57dec6b docs(android): 真机验证记录 —— RMX5010 / Vulkan Forward Mobile 59.5 fps
+```
+
+### 6.3 工作区是脏的（**重要，先看清楚再动手**）
+
+截至本文件生成时，工作树里有一批**别人（并行 WO 线）未提交的改动**：
+
+```
+ M art/tools/derive_hero_poses.py      M src/CampusSpike.cs           M src/PlayerAvatar.cs
+ M assets/.../ai_hero_v4_all.glb       M src/Core/GameEvents.cs       M src/Pressure/DelusionSystem.cs
+ M src/FirstPersonController.cs        M src/P1aSelfTest.cs           D src/World/BenchInteractable.cs(+uid)
+ M src/P22GateShot.cs                   ?? src/World/SitInteractable.cs
+ ?? assets/art/models/site/site_{clue_stake,boulder_*}.{glb.import,colliders.json,png…}
+ ?? reports/_dn_*.json 等取证文件
+```
+
+**处理原则**：不提交、不 stash、不回滚、不格式化这些文件；要跑门禁/出包就用当前工作树跑，
+但在提交说明里写清「本刀只动 X，其它改动属 WO 线」。等 WO 线收口（工作树干净）后再做 §8 的 P1-1。
+
+---
+
+## 7. 真机调试手册（RMX5010）
+
+| 项 | 值 |
+|---|---|
+| 设备 | realme RMX5010 / Android 16 / Adreno 830 / arm64-v8a / 2780×1264 横屏（adb 序列号 `dc57ebe3`） |
+| 包名 / Activity | `com.reserendipity.dormitorynotes` / `com.godot.game.GodotApp`（**未导出**，`am start` 会报 not exported） |
+| 启动 | `adb shell monkey -p com.reserendipity.dormitorynotes -c android.intent.category.LAUNCHER 1` |
+| 日志 | `adb logcat -d -s godot:V`（DRS 每 5 s 一行 `[DRS] state …`） |
+| 包 | `builds\android\DormitoryNotes-debug.apk`（当前一份 1,044,621,875 B，2026-12-03 00:11 导出，含 DRS 调优；**WO 收口后必须重出**） |
+| 安装 | `adb install -r -d builds\android\DormitoryNotes-debug.apk`（同 debug keystore，数据保留） |
+
+### 7.1 改游戏内时间（暂停菜单没有时间项）
+
+```powershell
+adb push reports\_dn_road_night.json /data/local/tmp/save_rn.json
+adb shell chmod 644 /data/local/tmp/save_rn.json
+adb shell run-as com.reserendipity.dormitorynotes cp /data/local/tmp/save_rn.json files/save_auto.json
+adb shell am force-stop com.reserendipity.dormitorynotes
+adb shell monkey -p com.reserendipity.dormitorynotes -c android.intent.category.LAUNCHER 1
+# 等 ~24 s 到标题页，点「继续」：物理坐标 (1390, 617)
+```
+
+- `CurrentTime` 是**分钟制**：`1140=19:00 / 1260=21:00 / 1410=23:30`。
+- **游戏内 1 分钟/秒**（`TimeManager` 只在 `GameState.Playing` 走表）：一条 15 s 的 trace 只覆盖 15 分钟游戏时间，
+  报帧数必须标「游戏内时段」；「日景」窗口只有读档后约 40 s。
+- HUD 时钟 **8 s 无输入自动淡出**（`HudAutoFade.Attach(hud, 8f, …)`），要读时间就进场景立刻截图。
+- 存档备份：`reports/_dn_save.json` 是**用户原始档**（`CurrentTime=1410`，位置 `(-4.232, 0.851, -23.720)`）；
+  测完务必恢复它，别拿测试档覆盖玩家的进度。
+
+### 7.2 UI 物理坐标（2780×1264）
+
+| 控件 | 坐标 |
+|---|---|
+| 暂停键 | (2691, 224) |
+| 暂停菜单·继续游戏 / 保存 / 读档 | (1390, 476) / (1390, 556) / (1390, 639) |
+| 存读档面板·关闭 | **(1390, 982)**（盒 x 1274–1507 / y 956–1009；按缩略图比例估会差 60 px） |
+| 标题页·继续 | (1390, 617) |
+
+### 7.3 量帧与截图
+
+```powershell
+adb shell atrace -t 15 gfx *> reports\_dn_trace_xxx.txt
+python tools\atrace_fps.py reports\_dn_trace_xxx.txt "label"       # 数 QueuePresentKHR，读 fps/median/p95/>33ms
+adb shell dumpsys thermalservice | Select-String "Thermal Status"  # **报帧数必须带它**
+adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # 不要用 exec-out（PowerShell 会写坏 PNG）
+```
+
+**两条硬规矩**：
+1. **热状态**：连跑约两小时会到 `Thermal Status=3`（SEVERE，CPU0 85–92 °C），那时 0.65 档也只有 34.5 fps，
+   任何分辨率都换不回 60；只有 `status=0/1`（CPU ≈39 °C）的数才可信。停应用+息屏 9–15 分钟可回 0。
+2. **锁屏**：`keyevent 26` 息屏会让设备重新上锁，之后 `monkey` 只把游戏拉后台、点屏幕只亮锁屏，
+   `wm dismiss-keyguard` / 上滑 / `keyevent 82` 都解不开——**复测前先人工解锁并保持亮屏**。
+   另外 `adb shell input keyevent` 到不了 Godot（F6/Insert/B/P 无效），只有触摸有效。
+
+---
+
+## 8. 待办清单（按优先级；每条含 步骤 + 验收 + 坑）
+
+### P1-1 WO 批收口 → 重出包 + 真机复测（**最先做，但必须等 §6.3 干净**）
+
+- **背景**：当前 APK 是 2026-12-03 00:11 从「含 WO 未提交改动」的工作树导出的；WO-09c（长凳坐/起）之后
+  又有一批未提交改动，真机上的包已经落后于工作树。
+- **步骤**
+  1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
+  2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
+  3. `& $godot --path . --export-debug "Android" builds\android\DormitoryNotes-debug.apk`（后台跑，`export_exit=0`）；
+  4. `adb install -r -d`；`adb shell dumpsys thermalservice` 确认 `status=0/1`；
+  5. 三个机位各一条 15 s trace + 一张截图：19:00 校门（`_dn_road_day` 改 1140）、21:00 正立面（1260）、
+     21:00 图书馆贴墙（`_dn_save_lib_night`）；每次记 `[DRS]` 档位与热状态；
+  6. `dumpsys meminfo` 记 PSS/Graphics；
+  7. `-UpdateBaseline` 重取性能基线（内容变了必须重取），把新基线写进 FINAL §九·4；
+  8. 更新 FINAL §九·7/§九·8 的「当前包」口径与 §十一 提交表。
+- **验收**
+  - 夜景正立面 ≥ **50 fps @ 0.75**，p95 ≤ 35 ms，>33 ms ≤ 10%；
+  - 日景同机位 ≥ **57 fps**；
+  - 门禁六条全绿；基线文件已更新且 `PERF_GATE_PASS`；
+  - PSS ≤ 1.2 GB；真机无闪退、无 >500 ms 卡顿。
+- **坑**：导出要 `DOTNET_ROOT`；改时间要「force-stop → monkey → 点继续」，游戏内读档面板点不动自动槽；
+  测完恢复 `reports/_dn_save.json`。
+
+### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
+
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 205 / `World/ClassroomPilot.cs` 32 / `PlayerAvatar.cs` 1。
+  这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
+- **方法（每批都走同一套）**
+  1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
+  2. `python art\tools\build_*.py` 导 GLB 到 `assets/art/models/<category>/`，贴图按 §3.2 口径；
+  3. 生成 `.colliders.json`（碰撞由 `World/PropColliders.cs` 读，不用 trimesh）；
+  4. 代码侧改用 `InstantiateSiteMesh(...)` / `LoadSiteMesh(...)`，删掉对应 `GeometryKit.Box(...)`；
+  5. `python art\tools\check_no_code_geom.py --update` 下调基线（只许降）；
+  6. 出 4–5 张机位图（白天 + 21:00 夜景各一组），更新该批 `Sxx-report.md` 与 FINAL。
+- **建议批次顺序**：① 教学楼内部剩余盒体 → ② 看台/跑道弧段 → ③ 停车道闸 → ④ 宿舍 2F。
+- **验收（每批）**：hits 严格下降且 `SCENE_AUDIT_PASS failures=0`；新件在夜景下无点状高光；
+  合批后 dc 不上升（多了要合并到既有 MultiMesh）；机位图与报告入库。
+- **坑**：`--p1civic-shot` 会覆盖 S17 五张取证图（先备份）；`--only-lakebank` 会改取景，不能做像素 A/B；
+  草簇/薄片件在逆光下容易读成「黑竖块」，岸线类统一 `bankstone`。
+
+### P1-3 §九·2：PC 侧 ~3.4 ms 未定位
+
+- **背景**：整帧 +9.3–10.5 ms 已拆出「阴影 +1.6 ms、局部灯 ≈4.3 ms」，剩 ~3.4 ms 在噪声外但无归属。
+- **步骤**：用 RenderDoc 或 Intel GPA 抓一帧（21:30 night-mainblock 同机位），按 pass 看 GPU 时间；
+  对照 `--p1perf --perf-vsync-off` 系列开关逐项排除；把结论写进 §3.2。
+- **验收**：能解释这 3.4 ms（哪怕结论是「驱动/清屏/带宽」），或直接消掉；附抓帧截图与 pass 表。
+- **坑**：本机是 Intel Arc 集显，抓帧工具对 Vulkan 支持有限；别用 `--p22-perf`（见 P2-3）。
+
+### P2-1 DRS 0.60 下限是否够
+
+- **背景**：目前没遇到把 DRS 逼到 0.60 的视角，最低档观感未验证。
+- **步骤**：造重负载（21:00 贴脸整面亮窗 + 转身扫过两排路灯），保持 15 s，看 `[DRS]` 是否钉在 0.60、
+  帧率是否仍 <55；若钉死，评估 0.55 或局部降 Spill。
+- **验收**：给出「0.60 够 / 不够」的结论 + 一张 0.60 档实拍 + 帧距数据；不够则附备选方案与代价。
+
+### P2-2 DRS 阈值进 AUD 断言
+
+- **目标**：把 `MinScale=0.60 / MaxScale=0.90 / GpuDownMs=17.5 / GpuUpMs=13.0 / FrameDownMs=20.5 / FrameUpMs=17.2`
+  和「移动端 `_Ready` 必须挂 `DynamicResolution`、桌面必须 inert」写成 AUD 判据，防以后改坏。
+- **验收**：`--audit` 组数 +1、`failures=0`；故意改错一个常量能让审计报红。
+
+### P2-3 `--p22-perf` 探针修复（可选）
+
+- **现象**：跑到 `SPIKE_BUILT nodes=…` 后停在 `RunSpillPerfProbe`（`src/P22GateShot.cs:1378`）不再前进；
+  stderr 只有 `owner … inconsistent` 警告，不是崩溃。
+- **步骤**：在 `RunSpillPerfProbe` 每个 await 前后加日志，定位是哪个 `ToSignal` 不回；
+  怀疑点：`GetNode<FirstPersonController>("../Player")` 路径、`game.StartNewGame()` 触发的重载。
+- **验收**：`--p22-perf` 能跑完并打印 `P22_PERF gpu_ms …`；否则在 FINAL 里记明放弃理由（现有 `--p1perf` 门禁已覆盖整帧）。
+
+### P2-4 设置面板「画质/分辨率」开关（**需用户拍板**）
+
+- 目前 DRS 全自动、无 UI。要不要暴露「高/中/低」或「锁定 0.9」，需用户决定；未拍板前不做。
+
+### P3-1 FINAL §八 过期表述
+
+- 「没在真机上复测」「已分四刀提交」「`git pull --rebase` 仍未做」等已不符合现状，顺手改准。
+
+### P3-2 avatar 两张 jpg 压缩（WO 线）
+
+- `assets/art/models/avatar/` 里两张 jpg 仍未压；属 WO 线，别抢。
+
+### P3-3 8 GB 中端机实测 / 显存再降（**需拍板**）
+
+- 本机是 16 GB 机型（PSS 1.1 GB 富余）；8 GB 机是否够、要不要 2048→1024，需用户决定。
+
+### P3-4 `git pull --rebase`
+
+- 现在 `main` 领先 `origin/main` 80 个提交、工作树还脏，**等 WO 收口、工作树干净后再做**。
+
+---
+
+## 9. 已知死路（别重试，会浪费时间）
+
+- `--p22-perf` / `--p22-crowdperf`：卡在场景构建后（见 P2-3）。
+- `--p1diag-shot`：子树隐藏 + 像素统计不可信。
+- `RenderingServer.ForceDraw()`：消不掉黑块。
+- Godot headless 不触发取景（截图类任务必须 GUI）。
+- 临时 `.cs` 放 `reports/`：会被 csproj 通配编译进去。
+- `git show | Set-Content`：会把整文件压成一行。
+- `adb shell input keyevent` 控制游戏：到不了 Godot；`--fixed-fps` 也证明不了什么。
+- `adb exec-out screencap -p > file`：PowerShell 下写坏 PNG。
+- `--spill-cards`（贴墙光卡替代 Spill）：更慢、观感更差，已否决。
+- 移动端直接关 Spill：破坏美术口径，用户明确拒绝。
+- `--only-lakebank` 做像素 A/B：会改取景。
+- `monkey --es args` 传参给引擎：到不了 Godot。
+- 妙手 / catpaw 派工通道：已废弃，别再用。
+
+---
+
+## 10. 代码地图（要改哪里）
+
+| 文件 | 说明 |
+|---|---|
+| `src/Core/DynamicResolution.cs` | DRS 全部逻辑；常量在类顶部（`MinScale/MaxScale/GpuDownMs/GpuUpMs/FrameDownMs/FrameUpMs`），`_Process` 在 57 行起 |
+| `src/Core/GameManager.cs:76` | 移动端挂载 DRS 的两行（`OS.HasFeature("mobile")`） |
+| `src/Core/TimeManager.cs:41-53` | 只在 `Playing` 走表，`_realSecondsPerGameMinute = 1f` |
+| `src/CampusSpike.cs:5582` | `AttachWindowSpill(pane, energy=0.55)`：夜景窗下 Spill 的唯一入口 |
+| `src/UI/HudCanvasBuilder.cs:371` | `HudAutoFade.Attach(hud, 8f, …)` |
+| `src/UI/PausePanel.cs:197-207` | 保存 `allowSave:true` / 读档 `allowSave:false` |
+| `src/UI/SavePanel.cs:148-179` | 面板 `Open` / `Close` |
+| `src/UI/MobileControls.cs:157-159` | 暂停键 → `GameManager.TogglePause()` |
+| `src/P22GateShot.cs:1378` | `RunSpillPerfProbe()`（卡死点） |
+| `src/Shaders/Sky.gdshader` | 云层 `cloud_amount=0` 时仍算 7 个 fbm，潜在 ALU 开销（未验证） |
+| `tools/atrace_fps.py` | 解析 atrace，数 `QueuePresentKHR` |
+| `tools/perf_regression.ps1` | 性能门禁（`-UpdateBaseline` 重取） |
+| `art/tools/check_no_code_geom.py` | 代码几何护栏（`--update` 下调基线） |
+| `art/tools/set_tex_import.py` | 贴图导入口径（`--apply` 后必须 `--import`） |
+| `art/tools/export_kit.py` | GLB 导出（`--tex-max` 控边长） |
+
+---
+
+## 11. 文档与产物索引
+
+| 路径 | 内容 |
+|---|---|
+| `reports/blender-migration/FINAL.md` | 口径总账：§三 性能、§四 AUD、§九 风险（1 显存 / 2 整帧 / 3 代码几何 / 4 性能门禁 / 5 视觉 / 6 AUD-616 / 7 真机 / 8 DRS）、§十 命令、§十一 提交表 |
+| `reports/blender-migration/README.md` / `PIPELINE.md` | 19 个会话派工包与流水线 |
+| `reports/blender-migration/S00–S17-report.md` | 每批的修法与可重跑命令（S18 收口见 FINAL.md） |
+| `README.md` | 建模政策（硬约束）+ 当前阶段 |
+| `docs/agent-contract.md` | 治理：DCO、禁入路径、交付前检查 |
+| `reports/s18-android-*.png` | 真机实拍（19:00 校门/主路、21:00 图书馆、21:15 正立面、DRS 0.75/0.90） |
+| `reports/_dn_save.json` | **用户原始存档**（1410=23:30），测完要恢复 |
+| `reports/_dn_road_day.json` / `_dn_road_night.json` | 测试档：19:00 / 21:00，同一机位 |
+| `reports/_p1perf_t.txt` / `_perf_gate_*.out.txt` | 性能原始输出 |
+| `tools/perf_baseline.json` | 性能基线（内容大改后必须重取） |
+
+---
+
+## 12. 提交与交接规范
+
+- 提交消息格式：`type(scope): 中文摘要`，正文写「改了什么 / 为什么 / 怎么验证 / 没做什么」，带关键数字。
+- 必须 `git commit -s`（DCO），身份用 noreply；**只 `git add` 本刀文件**。
+- 每次代码或口径改动，同步更新 `FINAL.md` 的对应小节与 §十一 提交表。
+- 收工前：`git status` 只剩本刀改动；`git diff` 每行能解释；门禁输出贴进提交正文或 `reports/_*.txt`。
+
+---
+
+## 13. 开工检查清单（照着打勾）
+
+1. [ ] `git status` 看清哪些是 WO 线的脏改动；确认本刀只碰自己的文件。
+2. [ ] 读 `README.md` 建模政策 + `FINAL.md` §九 + 本文件 §8。
+3. [ ] 设 `DOTNET_ROOT` / `PATH` / `DOTNET_ROLL_FORWARD`；确认 `$godot`、`$blender` 路径存在。
+4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit / 238 / perf 33.x ms）。
+5. [ ] 按 §8 选一条任务，先写「这条怎么验收」，再动手。
+6. [ ] 做完：门禁绿 → 真机/取景验证 → 更新 FINAL → 分刀提交（`-s`）。
+7. [ ] 真机测完：恢复 `reports/_dn_save.json`、停应用、记热状态。
+8. [ ] 交接：把本文件 §6 状态、§8 勾掉的项、新的坑更新掉。
+
+---
+
+## 14. 一页速查（贴在手边）
+
+```
+门禁：build 0err / tests 605 / SPIKE+P1A / audit 216·na1·0fail·48组 / codegeom 238 / perf_regression PASS
+真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1 ；标题「继续」(1390,617)
+改时间：推 reports\_dn_road_night.json → run-as cp → force-stop → monkey → 继续
+量帧：atrace -t 15 gfx + tools\atrace_fps.py ；必须带 Thermal Status
+截图：screencap -p /sdcard/x.png + pull（禁用 exec-out）
+DRS：0.90↔0.60，GPU 17.5/13.0ms，帧距 20.5/17.2ms，降 0.05/0.35s，升 0.10/4s
+夜景：正立面 52.5–53.8 fps @0.75（改前 33.7–36.3）；日景 58.0 @0.85
+红线：Blender-only 几何 / 238 只降 / AC_* 无损 / 只出 debug 包 / 不 add -A / 提交 -s
+```
+
+

@@ -514,3 +514,6 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
+
+> **下一轮开工先读**：`reports/blender-migration/NEXT-SESSION-PROMPT.md`（2026-12-03 快照——
+> 环境/门禁/真机手册/待办与验收/已知死路/代码地图），本文件作口径总账配合查阅。
