@@ -1,0 +1,9 @@
+{
+  "frame_ms": 33.68,
+  "dc": 1329,
+  "prim": 1767846,
+  "vram_mb": 1946,
+  "tolerance_pct": 8.0,
+  "taken_at": "2026-12-03 10:19:50",
+  "note": "--p1perf 21:30 night-mainblock, 240 frames wall clock; refresh after big content lands"
+}
