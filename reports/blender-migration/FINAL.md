@@ -316,6 +316,14 @@
    tex 2106 → 1755、distinct_textures 109 → 92；dc/prim 持平。另把 cls 三张图 `.import` 的
    mipmap 从关改开（+4 MB，运行期图集必须有 mip）。帧时同机同时段 A/B：旧 GLB 36.45 ms vs
    新包 36.55 ms，证明 33.03 → 36.5 是机器时段漂移而非本刀。详见 `S23-report.md`。
+   **S24（2026-12-03）**：teach kit 19 件 GLB 用 `export_teach.py -- --no-tex` 重导
+   （36.1 MB → **1.67 MB**，images 3 → 0），运行期一份 `GeometryKit.AtlasAsset("TeachAtlas",
+   teach_trim/orm/normal)` 覆盖墙/混凝土/基座/金属四类，玻璃/背板/窗套保留克隆；结果
+   **vram 1933 → 1753 MB（−180 MB）**、distinct_textures 92 → 80、cpu 234 → 202 MB，dc/prim 持平。
+   同一刀把 `BuildTeachingFacadeProps` 的 16 处立面盒体（檐口压顶/暗线、砖基座、雨棚前檐、
+   钟塔窗间墙、天线）合成 `teach_facade_extra.glb`（6 mesh / 26 KB），代码几何 **194 → 182**。
+   dc 不降是预期——`VisualMeshBatcher` 早已按材质合批，本段收益是资产成为唯一几何来源。
+   详见 `S24-report.md`。
 2. **整帧 +9.3~10.5 ms（P1，已归因，两个旋钮都已试过）**：见 §3.2/§3.3——阴影 pass +1.6 ms、
    局部灯 ≈ 4.3 ms（其中亮窗 Spill ≈ 2 ms、路灯 ≈ 0、零能量灯 ≈ 0），贴图/雾/植被/shaders 都在噪声内，
    剩余 ~3.4 ms 未定位（需 GPU 剖面）。
