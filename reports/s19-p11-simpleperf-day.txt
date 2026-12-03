@@ -1,0 +1,91 @@
+# simpleperf day-scene diagnosis (2026-12-03 23:2x, RMX5010)
+# scene: reports/_dn_road_day.json (CurrentTime=1140), app com.reserendipity.dormitorynotes
+# record: simpleperf record --app ... --duration 10 -g; thermal before/after: Thermal Status: 1
+# note: light-thermal run (not a frame-rate acceptance); used only for CPU thread attribution
+
+## by thread
+Cmdline: /system/bin/simpleperf record --app com.reserendipity.dormitorynotes --add-meta-info app_type=debuggable --in-app --tracepoint-events /data/local/tmp/tracepoint_events --out-fd 3 --stop-signal-fd 4 --duration 10 -g
+Arch: arm64
+Event: cpu-cycles (type 0, config 0)
+Samples: 30794
+Event count: 5867011734
+
+Overhead  Tid   Command
+86.62%    7418  VkThread
+1.85%     7415  WorkerThread 5
+1.71%     7416  WorkerThread 6
+1.22%     7412  WorkerThread 4
+1.20%     7498  Thread-2
+0.98%     7436  AudioTrack
+0.90%     7417  WorkerThread 7
+0.70%     7370  binder:26448_1
+0.70%     7408  WorkerThread 0
+0.69%     7411  WorkerThread 3
+0.65%     7409  WorkerThread 1
+0.65%     7371  binder:26448_2
+0.60%     7410  WorkerThread 2
+
+## VkThread by dso
+Cmdline: /system/bin/simpleperf record --app com.reserendipity.dormitorynotes --add-meta-info app_type=debuggable --in-app --tracepoint-events /data/local/tmp/tracepoint_events --out-fd 3 --stop-signal-fd 4 --duration 10 -g
+Arch: arm64
+Event: cpu-cycles (type 0, config 0)
+Samples: 23823
+Event count: 5095741244
+
+Overhead  Shared Object
+37.14%    /data/app/~~yvy6VDA_ePj7efB8kwvnPA==/com.reserendipity.dormitorynotes-xSNoVYOThLiD4Dxh8pw4dw==/lib/arm64/libgodot_android.so
+30.64%    /vendor/lib64/hw/vulkan.adreno.so
+17.38%    /apex/com.android.runtime/lib64/bionic/libc.so
+5.84%     unknown
+5.21%     /data/app/~~yvy6VDA_ePj7efB8kwvnPA==/com.reserendipity.dormitorynotes-xSNoVYOThLiD4Dxh8pw4dw==/lib/arm64/libc++_shared.so
+0.91%     /data/app/~~yvy6VDA_ePj7efB8kwvnPA==/com.reserendipity.dormitorynotes-xSNoVYOThLiD4Dxh8pw4dw==/lib/arm64/libmonosgen-2.0.so
+0.52%     /system/lib64/libgui.so
+0.51%     /apex/com.android.runtime/lib64/bionic/libm.so
+0.37%     /apex/com.android.art/lib64/libart.so
+
+## VkThread callgraph (top)
+Cmdline: /system/bin/simpleperf record --app com.reserendipity.dormitorynotes --add-meta-info app_type=debuggable --in-app --tracepoint-events /data/local/tmp/tracepoint_events --out-fd 3 --stop-signal-fd 4 --duration 10 -g
+Arch: arm64
+Event: cpu-cycles (type 0, config 0)
+Samples: 23823
+Event count: 5095741244
+
+Children  Self   Shared Object                                                                                                                 Symbol
+82.60%    0.00%  /apex/com.android.runtime/lib64/bionic/libc.so                                                                                __start_thread
+       |
+       -- __start_thread
+          |
+           -- __pthread_start(void*)
+               |
+               |--99.68%-- art::Thread::CreateCallbackWithUffdGc(void*)
+               |           art::Thread::CreateCallback(void*)
+               |           art::ArtMethod::Invoke(art::Thread*, unsigned int*, unsigned int, art::JValue*, char const*)
+               |           art_quick_invoke_stub
+               |           art_quick_to_interpreter_bridge
+               |           artQuickToInterpreterBridge
+               |           art::interpreter::Execute(art::Thread*, art::CodeItemDataAccessor const&, art::ShadowFrame&, art::JValue, bool, bool) (.__uniq.112435418011751916792819755956732575238.llvm.7580782965977736154)
+               |           org.godotengine.godot.vulkan.VkThread.run
+               |           ExecuteSwitchImplAsm
+               |           void art::interpreter::ExecuteSwitchImplCpp<false>(art::interpreter::SwitchImplContext*)
+               |    |--0.02%-- [hit in function]
+               |    |
+               |    |--99.92%-- bool art::interpreter::DoCall<false>(art::ArtMethod*, art::Thread*, art::ShadowFrame&, art::Instruction const*, unsigned short, bool, art::JValue*)
+               |    |    |--0.01%-- [hit in function]
+               |    |    |
+               |    |    |--99.88%-- org.godotengine.godot.vulkan.VkRenderer.onVkDrawFrame
+               |    |    |           ExecuteSwitchImplAsm
+               |    |    |           void art::interpreter::ExecuteSwitchImplCpp<false>(art::interpreter::SwitchImplContext*)
+               |    |    |    |--0.04%-- [hit in function]
+               |    |    |    |
+               |    |    |    |--99.95%-- bool art::interpreter::DoCall<false>(art::ArtMethod*, art::Thread*, art::ShadowFrame&, art::Instruction const*, unsigned short, bool, art::JValue*)
+               |    |    |    |    |--0.06%-- [hit in function]
+               |    |    |    |    |
+               |    |    |    |    |--99.68%-- art_quick_invoke_static_stub
+               |    |    |    |    |           art_quick_generic_jni_trampoline
+               |    |    |    |    |    |--0.01%-- [hit in function]
+               |    |    |    |    |    |
+               |    |    |    |    |    |--99.94%-- Java_org_godotengine_godot_GodotLib_step
+               |    |    |    |    |    |    |--0.01%-- [hit in function]
+               |    |    |    |    |    |    |
+               |    |    |    |    |    |    |--99.96%-- libgodot_android.so[+12fbdf0]
+               |    |    |    |    |    |    |    |
