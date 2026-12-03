@@ -221,8 +221,11 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 - **DRS 调参已做 A/B 并全部回退**：`GpuUpMs 13.5` 只到 54.5 @0.90；`MaxScale 0.85` 冷机 51.2/51.9；
   15 帧中位无收益，45 帧中位 + 1 s 降档确认能让 0.85 稳住但仍 51.2–51.9。**不要再重复这三组调参**，
   57 的缺口在长帧/CPU，不在 0.75/0.85/0.90 的缩放档。
-- **下一步**：先查日中长帧（>33 ms 9.3%、max 115–132 ms）来自哪一类周期负载；若不能压到 <3%，
-  57 这条线只能按「冷机 + 长帧 <3%」的样本口径记录，不能靠 DRS 硬凑。
+- **已定位（2026-12-03 23:2x，simpleperf 10 s，前后 `Thermal Status=1`）**：`VkThread` **86.62%**
+  CPU 采样，主线程 1.20%；VkThread 内 libgodot 37.14% / Adreno 30.64% / libc 17.38%，调用栈
+  `onVkDrawFrame → GodotLib.step`。结论：**渲染提交线程 CPU 饱和**，不是主线程 GC、不是 GPU fill；
+  DRS 三组 A/B 全否。下一步压 draw call / 材质切换，先按组数出 1227 dc 的大头；在 dc 降下来前
+  不再调 DRS。原始报告见 `reports/s19-p11-simpleperf-day.txt`。
 
 - **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 20:39 从 `8275b76` 工作树导出的
   1,060,055,873 B 候选包；`src/Core/DynamicResolution.cs` 与 `SceneWiringAudit.cs` 已回退到 HEAD。
