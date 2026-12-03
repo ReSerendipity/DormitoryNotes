@@ -222,7 +222,8 @@
 
 ## 八、没做什么
 
-- **没接新范围**：没加新资产、没改玩法/数值/剧情。
+- **没接新范围**：没加新资产、没改玩法/数值/剧情（S20 起开始补教室陈设的资产化，属 P1-2，
+  见 §九·3 与 `S20-report.md`；本文件其余数字仍是 S00–S18 口径）。
 - **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
   真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批。
 - **没做 LOD / 遮挡剔除 / 合批二次优化**：`VisualMeshBatcher` 只在原范围生效。
@@ -244,6 +245,10 @@
    （前一次 1.095 GB），没有跨读档的净增长。
    > 口径：Vulkan device memory 不被 meminfo 全额归账，PC 侧 1922 MB 是引擎自报的 vram，
    > 两边不能直接对比；这台是 16 GB 机型，8 GB 中端机上这套占用仍需实测。
+   **S20 反例（2026-12-03）**：教室陈设 +10 件 cls 资产后 PC vram **1946 → 2235 MB（+289 MB）**。
+   原因不是新机制，而是既有管线的固有开销：cls kit 每件 GLB 自带一份 2K 图集副本
+   （trim/orm/normal 各一张），25 件就是 25 份。根治要改成跨件共享材质（一份
+   `StandardMaterial3D` 指向 `res://assets/art/textures/cls/`），属独立一刀，见 `S20-report.md` §六。
 2. **整帧 +9.3~10.5 ms（P1，已归因，两个旋钮都已试过）**：见 §3.2/§3.3——阴影 pass +1.6 ms、
    局部灯 ≈ 4.3 ms（其中亮窗 Spill ≈ 2 ms、路灯 ≈ 0、零能量灯 ≈ 0），贴图/雾/植被/shaders 都在噪声内，
    剩余 ~3.4 ms 未定位（需 GPU 剖面）。
@@ -252,7 +257,12 @@
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **238 处代码几何（P1）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F 仍是代码盒；护栏只能防新增，不能减存量。
+3. **217 处代码几何（P1，2026-12-03 从 238 降下来）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F
+   仍是代码盒；护栏只能防新增，不能减存量。已收口的一批是「教室陈设」——10 件 cls 资产替掉
+   `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），并顺手修掉五处 1.25× 缩放残留
+   （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），详见 `S20-report.md`。
+   剩余 217 = `CampusSpike.cs` 205（看台/跑道/道闸/宿舍 2F/围墙与立面小件）+ `ClassroomPilot.cs` 11
+   + `PlayerAvatar.cs` 1。
 4. **性能回归（P2 → 已补半自动门禁，2026-12-03）**：旧 `--p22-perf` / `--p22-crowdperf` 仍**卡在场景构建之后**
    （复跑：55 s 只到 `SPIKE_BUILT nodes=1893`，之后没有任何 `P22_PERF`；stderr 只有
    `owner ... inconsistent` 警告和 Warning 级栈，不是崩溃——像 `RunSpillPerfProbe` 里某个 await 不再回）。
@@ -426,6 +436,17 @@
      / `reports/s18-android-drs-day090.png`（0.90 档，20:30 部分亮窗）。
    - 未做：① 0.60 下限是否够（若某些视角 0.60 仍 >17.5 ms 会钉死最低档，观感偏软）；
      ② 设置面板是否暴露「画质/分辨率」开关（用户未提出，暂不做）。
+   - **P2-2 已把口径写进审计**：`DynamicResolution` 的阈值/速率从 `_Process` 里的魔法数
+     提成 `public const`（`GpuDownMs 17.5 / GpuUpMs 13.0 / FrameDownMs 20.5 / FrameUpMs 17.2`，
+     降档 `0.05 / 0.35 s`，升档 GPU `4 s / 0.10`、帧距 `10 s / 0.05`），
+     **AUD-592** 逐项钉值、**AUD-593** 钉「升档阈值严格小于降档」与「非移动端 inert」
+     （后者是真挂一个节点进树、看它有没有在跑，不是读代码）。改错任一常量审计即红
+     ——已用 `MinScale 0.60→0.55` 实测报红后还原。checks 217→219（组数仍 48/48：48 组已全部实现，不新增组）。
+   - **日景未到 57 的一个线索**（2026-12-03 复测附带观察，未定论）：日景窗口 DRS 停在 **0.75**
+     而不是历史记录的 0.85，同期 `[DRS] state` 的 GPU 读数在 **12.5–13.6 ms** 之间跨
+     `GpuUpMs=13.0` 抖动 —— 升档要连续 4 s 低于 13.0 才触发，被单次 13.2 就清零。
+     若后续确认反复如此，应调的是「升档判定用中位数而不是 EMA 单点」或把 13.0 抬到 13.5，
+     而不是降 MinScale。这条留给 P2-1（0.60 下限）一起验。
    > 刷机调试注意：真机 `input keyevent` 到不了 Godot，但 `keyevent 26` 会让设备上锁；
    > 之后 `monkey` 启动只会把游戏拉到后台，点屏幕只会亮锁屏——复测前先手动解锁并保持亮屏。
 
@@ -443,6 +464,14 @@ dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo # 605 / 605
 & $godot --path . --headless                                    # SPIKE_PASS / P1A_PASS
 & $godot --path . --headless -- --audit                         # failures=0 groups=48/48 na=1
 python art\tools\check_no_code_geom.py                          # PASS
+
+# cls kit 重建 + 导出（S20 口径：最大边 >1.5 m 不缩图，≤1.5 m 走 1024²）
+$blender = Join-Path $env:PROGRAMFILES 'Blender Foundation\Blender 5.3\blender.exe'
+& $blender -b --factory-startup -P art\tools\build_cls.py -- --out art\src\cls\cls.blend --textures assets\art\textures\cls
+& $blender -b art\src\cls\cls.blend -P art\tools\export_kit.py -- --out assets\art\models\cls --only cls_notice_board,cls_screen
+& $blender -b art\src\cls\cls.blend -P art\tools\export_kit.py -- --out assets\art\models\cls --only cls_timetable,cls_honor_board,cls_chalk_box,cls_eraser,cls_notebook,cls_schoolbag,cls_broom,cls_clock --tex-max 1024
+& $godot --path . --headless --import                           # 新 glb 必须先导一次
+& $godot --path . -- --p1g-shot                                 # 教室五机位（G1–G5）
 
 # 性能（GUI，3 次取中位数）
 & $godot --path . -- --p1perf
@@ -548,7 +577,9 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 23 | 本刀 | docs(perf)：DRS 冷机复核 52.5 fps + 日景升档 58.0 fps，补「游戏内 1 分钟/秒」的读表口径 |
 | 24 | 见 `git log` | test(perf)：`tools/perf_regression.ps1` + 基线 33.68 ms——`--p22-perf` 仍卡死，改用 `--p1perf` 接门禁；§九·1 补安卓 PSS 实测 |
 | 25 | `84f63a7` | docs(final)：§八 两条过期表述改准（真机已复测 / 已提交未 rebase） |
-| 26 | 本刀 | test(android)：P1-1 从 `2df3cbb` 重出包（1,044,642,430 B）三机位 15 s trace + 三张实拍；夜景 52.0/54.3 达标、日景 51.8–52.5 未到 57（温机长帧，非 WO-09d 回归） |
+| 26 | `3a90b20` | test(android)：P1-1 从 `2df3cbb` 重出包（1,044,642,430 B）三机位 15 s trace + 三张实拍；夜景 52.0/54.3 达标、日景 51.8–52.5 未到 57（温机长帧，非 WO-09d 回归） |
+| 27 | 本刀 | test(audit)：P2-2 —— DRS 阈值/速率提成公开常量并落成 **AUD-592/593**（钉值 + 阈值有序 + 非移动端 inert），checks 217→219；附日景 DRS 停在 0.75 的阈值抖动线索 |
+| 28 | 本刀 | feat(asset)：S20 教室陈设 +10 件 GLB（板报/投影幕/课程表/荣誉栏/粉笔盒/板擦/作业本/书包/扫帚/挂钟），`ClassroomPilot.cs` 32 → 11 命中；顺修五处 1.25× 缩放残留埋件（作业本/书包/教案本/水杯/扫帚）；codegeom 基线 238 → 217 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。

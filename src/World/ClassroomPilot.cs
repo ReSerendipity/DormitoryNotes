@@ -96,12 +96,7 @@ public partial class CampusSpike
             new Vector3(3f, 3f, 1f), new Color(0.97f, 0.96f, 0.92f));
         Material greenPaint = GeometryKit.Textured("ClassroomGreenPaint", SurfaceTextures.GreenPaint,
             new Vector3(2f, 1f, 1f), new Color(0.86f, 0.92f, 0.85f));
-        Material darkWood = GeometryKit.Textured("ClassroomDarkWood", SurfaceTextures.Wood,
-            new Vector3(1.5f, 1.5f, 1f), new Color(0.38f, 0.30f, 0.24f));
-        Material chalkTray = GeometryKit.Solid("ClassroomChalkTray", new Color(0.30f, 0.26f, 0.22f));
         Material paper = GeometryKit.Solid("ClassroomPaper", new Color(0.93f, 0.91f, 0.84f));
-        Material screenMat = GeometryKit.Solid("ClassroomScreen", new Color(0.79f, 0.80f, 0.78f));
-        Material cabinetMat = GeometryKit.Solid("ClassroomCabinet", new Color(0.55f, 0.57f, 0.55f));
         // S11：两跨真窗洞不再单独摆 cls_window（比洞口大、会与立面窗模块重影）；
         // 整樘由教学楼立面的 teach_window_module 承担，其 teach_glass Alpha=0.12 双面半透，
         // G4「窗外看内」口径不变（同为 0.12，未改洞口尺寸）。
@@ -196,32 +191,30 @@ public partial class CampusSpike
         room.AddChild(ChalkLabel("ClassroomBoardNote", "10月28日　周三\n值日：周远　李笑",
             new Vector3(cx + 1.72f, boardY - 0.26f, boardFrontZ + 0.01f), 0.0022f,
             new Color(0.86f, 0.90f, 0.86f), 40));
-        // 粉笔盒 / 板擦：坐在资产粉笔槽顶面（槽底=boardBottomY，槽高 0.05）
-        room.AddChild(GeometryKit.Box("ClassroomChalkBox", new Vector3(0.30f, 0.08f, 0.12f),
-            new Vector3(cx - 1.9f, boardBottomY + 0.09f, ClassroomNorthZ + 0.13f), paper));
-        room.AddChild(GeometryKit.Box("ClassroomEraser", new Vector3(0.14f, 0.05f, 0.07f),
-            new Vector3(cx + 1.2f, boardBottomY + 0.075f, ClassroomNorthZ + 0.13f),
-            GeometryKit.Solid("ClassroomFelt", new Color(0.18f, 0.19f, 0.20f))));
+        // 粉笔盒 / 板擦：坐在资产粉笔槽顶面（槽底=boardBottomY，槽高 0.05）——S20 起为 cls 资产
+        PlaceCls(room, "cls_chalk_box", "ClassroomChalkBox",
+            new Vector3(cx - 1.9f, boardBottomY + 0.05f, ClassroomNorthZ + 0.13f), 0f,
+            "ClassroomChalkBoxMat");
+        PlaceCls(room, "cls_eraser", "ClassroomEraser",
+            new Vector3(cx + 1.2f, boardBottomY + 0.05f, ClassroomNorthZ + 0.13f), 0f,
+            "ClassroomEraserMat");
 
-        // ── 7. 投影幕（黑板正上方，卷降到位）──
+        // ── 7. 投影幕（黑板正上方，卷降到位；S20 起为 cls_screen 一体件）──
         // 幕面原色 0.86 与白墙 0.95 只差 9%，G3 里读成一整片白。加深色幕框托一层，
-        // 幕面压到 0.80 冷白，才在第一排/最后一排都读得出"幕降下来了"。
-        room.AddChild(GeometryKit.Box("ClassroomScreenCase", new Vector3(3.36f, 0.12f, 0.12f),
-            new Vector3(cx, 4.30f, ClassroomNorthZ + 0.10f), cabinetMat));
-        room.AddChild(GeometryKit.Box("ClassroomScreenBezel", new Vector3(3.42f, 1.80f, 0.04f),
-            new Vector3(cx, 3.44f, ClassroomNorthZ + 0.055f),
-            GeometryKit.Solid("ClassroomScreenBezelMat", new Color(0.24f, 0.25f, 0.26f))));
-        room.AddChild(GeometryKit.Box("ClassroomScreen", new Vector3(3.2f, 1.62f, 0.03f),
-            new Vector3(cx, 3.44f, ClassroomNorthZ + 0.085f), screenMat));
+        // 幕面压到冷白，才在第一排/最后一排都读得出"幕降下来了"。
+        // pivot 在幕底（2.54m），吊箱/幕框/幕面的前后层次由资产内部还原。
+        PlaceCls(room, "cls_screen", "ClassroomScreen",
+            new Vector3(cx, 2.54f, ClassroomNorthZ), 0f, "ClassroomScreenMat");
 
         // ── 8. 讲台（cls_podium 一体件，抽屉面朝 +Z）+ 教案本 + 水杯 ──
         Vector3 podiumPos = new Vector3(cx - 2.2f, 0f, -64.62f);
         PlaceCls(room, "cls_podium", "ClassroomPodium", podiumPos, 180f, "ClassroomPodiumMat");
         AttachPropColliders(room, "ClassroomPodium", "cls_podium", podiumPos, 180f);
+        // 教案本 / 水杯：讲台面 0.97（旧值 0.792/0.824 同属缩放期残留，埋在台体里）
         room.AddChild(GeometryKit.Box("ClassroomLessonPlan", new Vector3(0.30f, 0.03f, 0.22f),
-            new Vector3(cx - 2.35f, 0.792f, -64.58f), paper));
+            new Vector3(cx - 2.35f, 0.985f, -64.58f), paper));
         room.AddChild(GeometryKit.Cylinder("ClassroomTeacherCup", 0.12f, 0.08f,
-            new Vector3(cx - 2.02f, 0.824f, -64.70f), paper));
+            new Vector3(cx - 2.02f, 1.03f, -64.70f), paper));
 
         // ── 9. 24 座课桌椅（S04 资产化：glb 实例取 mesh+共享材质建 MultiMesh；碰撞读 .colliders.json）──
         var seating = new Node3D { Name = "ClassroomSeating" };
@@ -279,66 +272,47 @@ public partial class CampusSpike
         PlaceCls(room, "cls_cabinet_clean", "ClassroomCleaningCabinet", cleanPos, -90f, "ClassroomCleaningCabinetMat");
         AttachPropColliders(room, "ClassroomCleaningCabinet", "cls_cabinet_clean", cleanPos, -90f);
 
-        MeshInstance3D broom = GeometryKit.Cylinder("ClassroomBroomHandle", 1.15f, 0.03f,
-            new Vector3(wx0 + 0.32f, 0.464f, -55.95f), darkWood);
-        broom.Rotation = new Vector3(0.10f, 0f, -0.12f);
-        room.AddChild(broom);
-        room.AddChild(GeometryKit.Box("ClassroomBroomHead", new Vector3(0.10f, 0.06f, 0.34f),
-            new Vector3(wx0 + 0.26f, 0.048f, -55.98f),
-            GeometryKit.Solid("ClassroomBristle", new Color(0.52f, 0.44f, 0.30f))));
+        // 扫帚（S20 起为 cls_broom 一体件：鬃头 + 木柄）
+        // 原坐标 (wx0+0.26, -55.98) 落在清扫柜体内（柜 0.66×0.42、z -56.63..-55.97），
+        // 挪到柜南侧贴西墙，才看得见。
+        PlaceCls(room, "cls_broom", "ClassroomBroom",
+            new Vector3(wx0 + 0.22f, 0f, -55.55f), 0f, "ClassroomBroomMat");
 
-        // ── 11. 后墙板报（东墙北段）+ 课程表/荣誉栏（西墙）+ 挂钟（东墙）──
-        room.AddChild(GeometryKit.Box("ClassroomNoticeFrame", new Vector3(0.05f, 1.46f, 2.66f),
-            new Vector3(wx1 - 0.03f, 1.52f, -60.4f), darkWood));
-        room.AddChild(GeometryKit.Box("ClassroomNoticeBoard", new Vector3(0.03f, 1.34f, 2.54f),
-            new Vector3(wx1 - 0.06f, 1.52f, -60.4f), GeometryKit.Solid("ClassroomNoticeFelt",
-                new Color(0.16f, 0.28f, 0.22f))));
-        room.AddChild(GeometryKit.Box("ClassroomNoticePaperA", new Vector3(0.01f, 0.34f, 0.44f),
-            new Vector3(wx1 - 0.075f, 1.68f, -61.15f), paper));
-        room.AddChild(GeometryKit.Box("ClassroomNoticePaperB", new Vector3(0.01f, 0.28f, 0.40f),
-            new Vector3(wx1 - 0.075f, 1.696f, -59.85f), paper));
-        room.AddChild(GeometryKit.Box("ClassroomNoticePaperC", new Vector3(0.01f, 0.30f, 0.52f),
-            new Vector3(wx1 - 0.075f, 1.296f, -60.5f), paper));
-
-        room.AddChild(GeometryKit.Box("ClassroomTimetableFrame", new Vector3(0.03f, 1.26f, 0.96f),
-            new Vector3(wx0 + 0.03f, 1.296f, -60.55f), darkWood));
-        room.AddChild(GeometryKit.Box("ClassroomTimetable", new Vector3(0.02f, 1.14f, 0.86f),
-            new Vector3(wx0 + 0.05f, 1.296f, -60.55f), paper));
+        // ── 11. 后墙板报（东墙北段）+ 课程表/荣誉栏（西墙）+ 挂钟（东墙）——S20 起全部 cls 资产 ──
+        // 板报 pivot 在底边中心、正面朝 -Y；yaw -90 后正面朝 -X（室内）。
+        PlaceCls(room, "cls_notice_board", "ClassroomNoticeBoard",
+            new Vector3(wx1 - 0.03f, 1.52f - 0.73f, -60.4f), -90f, "ClassroomNoticeBoardMat");
+        // 课程表 / 荣誉栏在西墙，正面朝 +X → yaw +90。
+        PlaceCls(room, "cls_timetable", "ClassroomTimetable",
+            new Vector3(wx0 + 0.03f, 1.296f - 0.63f, -60.55f), 90f, "ClassroomTimetableMat");
         room.AddChild(WallLabel("ClassroomTimetableText",
             "课程表\n周一　语文 数学 英语\n周二　数学 语文 科学\n周三　英语 语文 体育\n周四　语文 数学 音乐",
             new Vector3(wx0 + 0.075f, 1.28f, -60.55f), 0.0016f, 34, 90f,
             new Color(0.18f, 0.20f, 0.24f)));
 
-        room.AddChild(GeometryKit.Box("ClassroomHonorFrame", new Vector3(0.03f, 0.86f, 1.10f),
-            new Vector3(wx0 + 0.03f, 1.376f, -58.55f), darkWood));
-        room.AddChild(GeometryKit.Box("ClassroomHonorPaper", new Vector3(0.02f, 0.74f, 0.98f),
-            new Vector3(wx0 + 0.05f, 1.376f, -58.55f), paper));
+        PlaceCls(room, "cls_honor_board", "ClassroomHonorBoard",
+            new Vector3(wx0 + 0.03f, 1.376f - 0.43f, -58.55f), 90f, "ClassroomHonorBoardMat");
         room.AddChild(WallLabel("ClassroomHonorText", "十月学习标兵\n周远　李笑　赵磊",
             new Vector3(wx0 + 0.075f, 1.376f, -58.55f), 0.0017f, 34, 90f,
             new Color(0.32f, 0.20f, 0.16f)));
 
-        MeshInstance3D clock = GeometryKit.Cylinder("ClassroomClock", 0.04f, 0.34f,
-            new Vector3(wx1 - 0.03f, 2.68f, -57.35f), cabinetMat);
-        clock.Rotation = new Vector3(0f, 0f, Mathf.Pi / 2f); // 轴向 X：盘面朝室内（-X）
-        room.AddChild(clock);
-        room.AddChild(GeometryKit.Box("ClassroomClockHandH", new Vector3(0.01f, 0.02f, 0.12f),
-            new Vector3(wx1 - 0.055f, 2.68f, -57.35f), chalkTray));
-        room.AddChild(GeometryKit.Box("ClassroomClockHandM", new Vector3(0.01f, 0.10f, 0.02f),
-            new Vector3(wx1 - 0.055f, 2.712f, -57.35f), chalkTray));
+        // 挂钟：pivot 在盘底，yaw -90 后盘面朝 -X。
+        PlaceCls(room, "cls_clock", "ClassroomClock",
+            new Vector3(wx1 - 0.03f, 2.68f - 0.34f, -57.35f), -90f, "ClassroomClockMat");
 
         // ── 12. 生活层：偶发杂物（作业本/书包/雨伞/粉笔灰）──
-        room.AddChild(GeometryKit.Box("ClassroomNotebookA", new Vector3(0.30f, 0.03f, 0.22f),
-            new Vector3(-21.44f, 0.628f, -61.62f), paper));
-        room.AddChild(GeometryKit.Box("ClassroomNotebookB", new Vector3(0.30f, 0.03f, 0.22f),
-            new Vector3(-19.904f, 0.628f, -59.02f), paper));
-        room.AddChild(GeometryKit.Box("ClassroomNotebookC", new Vector3(0.28f, 0.03f, 0.20f),
-            new Vector3(-18.448f, 0.628f, -57.72f),
-            GeometryKit.Solid("ClassroomNotebookBlue", new Color(0.40f, 0.48f, 0.60f))));
-        room.AddChild(GeometryKit.Box("ClassroomSchoolbag", new Vector3(0.32f, 0.40f, 0.20f),
-            new Vector3(-22.928f, 0.544f, -56.42f),
-            GeometryKit.Solid("ClassroomBag", new Color(0.24f, 0.30f, 0.36f))));
+        // 桌面/座面高 0.76：旧值 0.628/0.544 是 1.25× 缩放期的桌面高，S10 撤缩放后
+        // 作业本和书包一直埋在学生桌里。S20 起摆回桌面（本厚 0.03 → 底 0.76）。
+        PlaceCls(room, "cls_notebook", "ClassroomNotebookA",
+            new Vector3(-21.44f, 0.76f, -61.62f), 8f, "ClassroomNotebookMat");
+        PlaceCls(room, "cls_notebook", "ClassroomNotebookB",
+            new Vector3(-19.904f, 0.76f, -59.02f), -6f, "ClassroomNotebookMat");
+        PlaceCls(room, "cls_notebook", "ClassroomNotebookC",
+            new Vector3(-18.448f, 0.76f, -57.72f), 12f, "ClassroomNotebookMat");
+        PlaceCls(room, "cls_schoolbag", "ClassroomSchoolbag",
+            new Vector3(-22.928f, 0.76f, -56.42f), -18f, "ClassroomSchoolbagMat");
         MeshInstance3D umbrella = GeometryKit.Cylinder("ClassroomUmbrellaShaft", 0.92f, 0.035f,
-            new Vector3(wx1 - 0.18f, 0.368f, -56.05f),
+            new Vector3(wx1 - 0.18f, 0.46f, -56.05f),
             GeometryKit.Solid("ClassroomUmbrella", new Color(0.30f, 0.18f, 0.20f)));
         umbrella.Rotation = new Vector3(0.12f, 0f, 0.10f);
         room.AddChild(umbrella);

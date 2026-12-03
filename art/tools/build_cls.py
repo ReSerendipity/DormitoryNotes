@@ -16,6 +16,10 @@
 - S03：门扇 0.98x2.08x0.045（pivot 在 -X 铰链边中点底面）、门套 1.12x2.16x0.20
   （三面 + 门槛压条）、窗 2.375x2.0x0.30（外框/竖挺/内扇/窗台，玻璃独立 mesh）、
   吊灯 0.55x1.305x0.55（吊杆+灯罩+匀光板，灯罩双面、匀光板自发光）。
+- S20：教室墙面教学件（板报 2.66x1.46、课程表 0.96x1.26、荣誉栏 1.10x0.86、
+  投影幕 3.42x1.82）+ 讲台小件（粉笔盒 0.30x0.12x0.08、板擦 0.14x0.07x0.05）
+  + 生活杂物（作业本 0.30x0.22x0.03、书包 0.32x0.40x0.20、扫帚 1.17）
+  + 挂钟 Ø0.68x0.05。
 
 坐标：Blender +Y = Godot -Z（资产正面），pivot 在底面中心（门扇除外，见上）。
 """
@@ -125,7 +129,7 @@ def apply_bevel(obj, width: float, segments: int):
 
 
 def add_box(name, size, loc, zone, coll, bevel=BEVEL, segments=BEVEL_SEGMENTS,
-            rot_x=0.0, mat=None):
+            rot_x=0.0, rot_y=0.0, mat=None):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
     obj = bpy.context.active_object
     obj.name = name
@@ -137,8 +141,8 @@ def add_box(name, size, loc, zone, coll, bevel=BEVEL, segments=BEVEL_SEGMENTS,
         assign_box_uv(obj, zone)
     bw = min(bevel, min(size) * 0.3)
     apply_bevel(obj, bw, segments)
-    if abs(rot_x) > 1e-6:
-        obj.rotation_euler = (rot_x, 0.0, 0.0)
+    if abs(rot_x) > 1e-6 or abs(rot_y) > 1e-6:
+        obj.rotation_euler = (rot_x, rot_y, 0.0)
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
@@ -723,6 +727,249 @@ def build_lamp_pendant(coll):
     return obj
 
 
+# ── S20：教室墙面教学件 / 讲台小件 / 生活杂物 / 挂钟 ─────────────────
+# 统一口径：一个材质一张 mesh（PlaceCls 的 ApplySharedMaterials 会整网格覆写材质，
+# 多材质共用一张 mesh 会被压成单色）；pivot 在底面中心，-Y 面为正面（朝室内）。
+
+def build_notice_board(coll):
+    """后墙板报 2.66×1.46×0.05：深木框 + 墨绿毡面 + 三张通知。
+
+    纸片 A/B/C 的位置直接照抄 ClassroomPilot.cs 的三处盒体
+    （world Δz=-0.75/+0.55/-0.10，离地 0.89/0.906/0.506）。
+    """
+    W, H, D = 2.66, 1.46, 0.05
+    frame = [
+        add_box("notice_back", (W - 0.06, 0.018, H - 0.06), (0.0, 0.016, H / 2.0),
+                "darkwood", coll, bevel=0.003, segments=1),
+        add_box("notice_rail_top", (W, D, 0.06), (0.0, 0.0, H - 0.03),
+                "darkwood", coll, bevel=0.005, segments=2),
+        add_box("notice_rail_bottom", (W, D, 0.06), (0.0, 0.0, 0.03),
+                "darkwood", coll, bevel=0.005, segments=2),
+        add_box("notice_stile_l", (0.06, D, H - 0.12), (-W / 2.0 + 0.03, 0.0, H / 2.0),
+                "darkwood", coll, bevel=0.005, segments=2),
+        add_box("notice_stile_r", (0.06, D, H - 0.12), (W / 2.0 - 0.03, 0.0, H / 2.0),
+                "darkwood", coll, bevel=0.005, segments=2),
+    ]
+    felt = [
+        add_box("notice_felt", (W - 0.12, 0.02, H - 0.12), (0.0, 0.001, H / 2.0),
+                "board", coll, bevel=0.0015, segments=1),
+    ]
+    papers = []
+    for name, w, h, x, z, yaw in (
+        ("notice_paper_a", 0.44, 0.34, -0.75, 0.89, 1.6),
+        ("notice_paper_b", 0.40, 0.28, 0.55, 0.906, -2.2),
+        ("notice_paper_c", 0.52, 0.30, -0.10, 0.506, 0.8),
+    ):
+        papers.append(add_box(name, (w, 0.006, h), (x, -0.012, z), "label", coll,
+                              bevel=0.0008, segments=1, rot_y=math.radians(yaw)))
+    return [
+        join_parts(frame, "notice_frame"),
+        join_parts(felt, "notice_felt_mesh"),
+        join_parts(papers, "notice_papers"),
+    ]
+
+
+def build_timetable(coll):
+    """课程表 0.96×1.26×0.03：深木框 + 冷白纸面（文字由代码 Label3D 叠上去）。"""
+    W, H, D = 0.96, 1.26, 0.03
+    frame = [
+        add_box("tt_back", (W - 0.08, 0.016, H - 0.08), (0.0, 0.007, H / 2.0),
+                "darkwood", coll, bevel=0.003, segments=1),
+        add_box("tt_stile_l", (0.04, D, H), (-W / 2.0 + 0.02, 0.0, H / 2.0),
+                "darkwood", coll, bevel=0.004, segments=2),
+        add_box("tt_stile_r", (0.04, D, H), (W / 2.0 - 0.02, 0.0, H / 2.0),
+                "darkwood", coll, bevel=0.004, segments=2),
+        add_box("tt_rail_top", (W, D, 0.04), (0.0, 0.0, H - 0.02),
+                "darkwood", coll, bevel=0.004, segments=2),
+        add_box("tt_rail_bottom", (W, D, 0.04), (0.0, 0.0, 0.02),
+                "darkwood", coll, bevel=0.004, segments=2),
+    ]
+    paper = [
+        add_box("tt_paper", (W - 0.10, 0.008, H - 0.10), (0.0, -0.008, H / 2.0),
+                "label", coll, bevel=0.001, segments=1),
+    ]
+    return [join_parts(frame, "tt_frame"), join_parts(paper, "tt_paper_mesh")]
+
+
+def build_honor_board(coll):
+    """荣誉栏 1.10×0.86×0.03：深木框 + 冷白纸面。"""
+    W, H, D = 1.10, 0.86, 0.03
+    frame = [
+        add_box("honor_back", (W - 0.08, 0.016, H - 0.08), (0.0, 0.007, H / 2.0),
+                "darkwood", coll, bevel=0.003, segments=1),
+        add_box("honor_stile_l", (0.04, D, H), (-W / 2.0 + 0.02, 0.0, H / 2.0),
+                "darkwood", coll, bevel=0.004, segments=2),
+        add_box("honor_stile_r", (0.04, D, H), (W / 2.0 - 0.02, 0.0, H / 2.0),
+                "darkwood", coll, bevel=0.004, segments=2),
+        add_box("honor_rail_top", (W, D, 0.04), (0.0, 0.0, H - 0.02),
+                "darkwood", coll, bevel=0.004, segments=2),
+        add_box("honor_rail_bottom", (W, D, 0.04), (0.0, 0.0, 0.02),
+                "darkwood", coll, bevel=0.004, segments=2),
+    ]
+    paper = [
+        add_box("honor_paper", (W - 0.12, 0.008, H - 0.12), (0.0, -0.008, H / 2.0),
+                "label", coll, bevel=0.001, segments=1),
+    ]
+    return [join_parts(frame, "honor_frame"), join_parts(paper, "honor_paper_mesh")]
+
+
+def build_screen(coll):
+    """投影幕 3.42×1.82（幕底 2.54 m）：吊箱 + 深框 + 冷白幕面 + 下配重杆。
+
+    吊箱/幕框/幕面三层的 y 偏移与厚度照抄 ClassroomPilot.cs 的三处盒体
+    （case +0.10 / bezel +0.055 / screen +0.085），换算成 -Y 朝室内。
+    """
+    BZ = 0.90
+    panel = [
+        add_box("scr_case", (3.36, 0.12, 0.12), (0.0, -0.10, 1.76), "paint", coll,
+                bevel=0.008, segments=2),
+        add_box("scr_back", (3.42, 0.012, 1.80), (0.0, -0.038, BZ), "paint", coll,
+                bevel=0.002, segments=1),
+        add_box("scr_rail_top", (3.42, 0.04, 0.11), (0.0, -0.055, BZ + 0.845), "paint", coll,
+                bevel=0.004, segments=2),
+        add_box("scr_rail_bottom", (3.42, 0.04, 0.11), (0.0, -0.055, BZ - 0.845), "paint", coll,
+                bevel=0.004, segments=2),
+        add_box("scr_rail_l", (0.11, 0.04, 1.80), (-1.655, -0.055, BZ), "paint", coll,
+                bevel=0.004, segments=2),
+        add_box("scr_rail_r", (0.11, 0.04, 1.80), (1.655, -0.055, BZ), "paint", coll,
+                bevel=0.004, segments=2),
+    ]
+    metal = [
+        add_box("scr_cap_l", (0.06, 0.13, 0.13), (-1.70, -0.10, 1.76), "steel", coll,
+                bevel=0.004, segments=1),
+        add_box("scr_cap_r", (0.06, 0.13, 0.13), (1.70, -0.10, 1.76), "steel", coll,
+                bevel=0.004, segments=1),
+        add_box("scr_bar", (3.24, 0.05, 0.05), (0.0, -0.09, 0.075), "steel", coll,
+                bevel=0.004, segments=2),
+    ]
+    face = [
+        add_box("scr_face", (3.20, 0.03, 1.62), (0.0, -0.085, BZ), "label", coll,
+                bevel=0.002, segments=1),
+    ]
+    return [
+        join_parts(panel, "scr_panel"),
+        join_parts(metal, "scr_metal"),
+        join_parts(face, "scr_face_mesh"),
+    ]
+
+
+def build_chalk_box(coll):
+    """粉笔盒 0.30×0.08×0.12：四壁 + 底板 + 三支粉笔（盒体与粉笔分两张 mesh）。"""
+    W, H, D = 0.30, 0.08, 0.12
+    t = 0.008
+    body = [
+        add_box("cb_floor", (W, D, t), (0.0, 0.0, t / 2.0), "paint", coll,
+                bevel=0.0015, segments=1),
+        add_box("cb_front", (W, t, H - t), (0.0, -D / 2.0 + t / 2.0, (H + t) / 2.0),
+                "paint", coll, bevel=0.0012, segments=1),
+        add_box("cb_back", (W, t, H - t), (0.0, D / 2.0 - t / 2.0, (H + t) / 2.0),
+                "paint", coll, bevel=0.0012, segments=1),
+        add_box("cb_left", (t, D - 2.0 * t, H - t), (-W / 2.0 + t / 2.0, 0.0, (H + t) / 2.0),
+                "paint", coll, bevel=0.0012, segments=1),
+        add_box("cb_right", (t, D - 2.0 * t, H - t), (W / 2.0 - t / 2.0, 0.0, (H + t) / 2.0),
+                "paint", coll, bevel=0.0012, segments=1),
+    ]
+    chalks = [
+        add_cyl("cb_chalk_0", 0.006, 0.075, (-0.078, 0.020, 0.020), "label", coll,
+                axis="X", verts=8, bevel=0.0006),
+        add_cyl("cb_chalk_1", 0.006, 0.075, (0.010, -0.018, 0.019), "label", coll,
+                axis="X", verts=8, bevel=0.0006),
+        add_cyl("cb_chalk_2", 0.006, 0.070, (0.092, 0.016, 0.021), "label", coll,
+                axis="X", verts=8, bevel=0.0006),
+    ]
+    return [join_parts(body, "cb_body_mesh"), join_parts(chalks, "cb_chalks")]
+
+
+def build_eraser(coll):
+    """板擦 0.14×0.05×0.07：木背 + 深灰毡底。"""
+    felt = [
+        add_box("er_felt", (0.14, 0.07, 0.018), (0.0, 0.0, 0.009), "board", coll,
+                bevel=0.002, segments=1),
+    ]
+    body = [
+        add_box("er_body", (0.14, 0.07, 0.032), (0.0, 0.0, 0.034), "wood", coll,
+                bevel=0.004, segments=2),
+    ]
+    return [join_parts(felt, "er_felt_mesh"), join_parts(body, "er_body_mesh")]
+
+
+def build_notebook(coll):
+    """作业本 0.30×0.03×0.22：硬壳 + 纸芯（桌面平放，Z 向 0.03 厚）。"""
+    cover = [
+        add_box("nb_cover_bottom", (0.30, 0.22, 0.0025), (0.0, 0.0, 0.00125), "paint", coll,
+                bevel=0.0006, segments=1),
+        add_box("nb_cover_top", (0.30, 0.22, 0.0025), (0.0, 0.0, 0.02875), "paint", coll,
+                bevel=0.0006, segments=1),
+        add_box("nb_spine", (0.010, 0.226, 0.030), (-0.148, 0.0, 0.015), "paint", coll,
+                bevel=0.0015, segments=1),
+    ]
+    pages = [
+        add_box("nb_pages", (0.286, 0.212, 0.024), (0.006, 0.0, 0.015), "label", coll,
+                bevel=0.0008, segments=1),
+    ]
+    return [join_parts(cover, "nb_cover_mesh"), join_parts(pages, "nb_pages_mesh")]
+
+
+def build_schoolbag(coll):
+    """书包 0.32×0.40×0.20：圆角包体 + 前袋/翻盖 + 双肩带（背带在 +Y 背面）。"""
+    body = [
+        add_box("bag_body", (0.32, 0.20, 0.40), (0.0, 0.0, 0.20), "paint", coll,
+                bevel=0.030, segments=3),
+        add_box("bag_flap", (0.30, 0.03, 0.15), (0.0, -0.105, 0.30), "paint", coll,
+                bevel=0.010, segments=2),
+        add_box("bag_pocket", (0.24, 0.03, 0.13), (0.0, -0.105, 0.09), "paint", coll,
+                bevel=0.012, segments=2),
+    ]
+    straps = [
+        add_box("bag_strap_l", (0.045, 0.012, 0.30), (-0.090, 0.104, 0.26), "darkwood", coll,
+                bevel=0.004, segments=1, rot_x=math.radians(5.0)),
+        add_box("bag_strap_r", (0.045, 0.012, 0.30), (0.090, 0.104, 0.26), "darkwood", coll,
+                bevel=0.004, segments=1, rot_x=math.radians(5.0)),
+    ]
+    return [join_parts(body, "bag_body_mesh"), join_parts(straps, "bag_straps")]
+
+
+def build_broom(coll):
+    """扫帚：鬃头 0.10×0.06×0.34 + 木柄 Ø0.03×1.05。pivot 在鬃头底面中心。"""
+    head = [
+        add_box("broom_block", (0.10, 0.34, 0.06), (0.0, 0.0, 0.03), "wood", coll,
+                bevel=0.012, segments=2),
+        add_box("broom_band", (0.112, 0.356, 0.02), (0.0, 0.0, 0.070), "darkwood", coll,
+                bevel=0.004, segments=1),
+    ]
+    handle = [
+        add_cyl("broom_handle", 0.015, 1.05, (0.0, 0.0, 0.615), "darkwood", coll,
+                verts=10, bevel=0.002),
+    ]
+    return [join_parts(head, "broom_head_mesh"), join_parts(handle, "broom_handle_mesh")]
+
+
+def build_clock(coll):
+    """挂钟 Ø0.68×0.05：钢圈 + 白盘 + 时/分针 + 轴帽（盘面朝 -Y）。"""
+    CZ = 0.34
+    rim = [
+        add_cyl("clock_rim", 0.34, 0.05, (0.0, 0.0, CZ), "steel", coll,
+                axis="Y", verts=32, bevel=0.004),
+        add_cyl("clock_pin", 0.012, 0.008, (0.0, -0.040, CZ), "steel", coll,
+                axis="Y", verts=8, bevel=0.001),
+    ]
+    dial = [
+        add_cyl("clock_dial", 0.315, 0.012, (0.0, -0.026, CZ), "label", coll,
+                axis="Y", verts=32, bevel=0.001),
+    ]
+    hands = [
+        add_box("clock_hand_h", (0.014, 0.004, 0.16), (0.0, -0.036, CZ + 0.070), "board", coll,
+                bevel=0.001, segments=1),
+        add_box("clock_hand_m", (0.120, 0.004, 0.014), (0.052, -0.036, CZ), "board", coll,
+                bevel=0.001, segments=1),
+    ]
+    return [
+        join_parts(rim, "clock_body"),
+        join_parts(dial, "clock_dial_mesh"),
+        join_parts(hands, "clock_hands"),
+    ]
+
+
 # ── 材质 ─────────────────────────────────────────────────────────────
 def load_image(path, non_color=False):
     img = bpy.data.images.load(path, check_existing=True)
@@ -854,6 +1101,17 @@ def main() -> int:
         ("cls_door_frame", build_door_frame),
         ("cls_window", build_window),
         ("cls_lamp_pendant", build_lamp_pendant),
+        # S20：教室墙面教学件 / 讲台小件 / 生活杂物 / 挂钟
+        ("cls_notice_board", build_notice_board),
+        ("cls_timetable", build_timetable),
+        ("cls_honor_board", build_honor_board),
+        ("cls_screen", build_screen),
+        ("cls_chalk_box", build_chalk_box),
+        ("cls_eraser", build_eraser),
+        ("cls_notebook", build_notebook),
+        ("cls_schoolbag", build_schoolbag),
+        ("cls_broom", build_broom),
+        ("cls_clock", build_clock),
     ]
     for name, fn in specs:
         coll = new_collection(name)
