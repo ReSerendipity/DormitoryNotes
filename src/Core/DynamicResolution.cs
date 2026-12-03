@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 
 namespace DormitoryNotes.Core
 {
@@ -19,10 +19,19 @@ namespace DormitoryNotes.Core
     {
         public const float MinScale = 0.60f;
         public const float MaxScale = 0.90f;
-        private const float GpuDownMs = 17.5f;
-        private const float GpuUpMs = 13.0f;
-        private const float FrameDownMs = 20.5f;
-        private const float FrameUpMs = 17.2f;
+        public const float GpuDownMs = 17.5f;
+        public const float GpuUpMs = 13.0f;
+        public const float FrameDownMs = 20.5f;
+        public const float FrameUpMs = 17.2f;
+        // 升降档速率：降档要快（画质先让位）、升档要慢（别在阈值附近来回跳）。
+        // 这几个以前散在 _Process 里当魔法数，P2-2 起提成常量，AUD-561 逐项钉值，
+        // 调参必须同时改审计里的期望值——否则改坏了没人拦。
+        public const float DownStep = 0.05f;
+        public const float DownCooldownSec = 0.35f;
+        public const float UpStableGpuSec = 4f;
+        public const float UpStableFrameSec = 10f;
+        public const float UpStepGpu = 0.10f;
+        public const float UpStepFrame = 0.05f;
 
         private float _scale = MaxScale;
         private float _emaGpu = 16.7f;
@@ -83,9 +92,9 @@ namespace DormitoryNotes.Core
 
             if (signal > down && _scale > MinScale + 0.001f)
             {
-                _scale = Mathf.Max(MinScale, _scale - 0.05f);
+                _scale = Mathf.Max(MinScale, _scale - DownStep);
                 Apply(vp, "down", signal);
-                _cooldown = 0.35f;
+                _cooldown = DownCooldownSec;
                 _stable = 0f;
             }
             else if (signal < up)
@@ -93,8 +102,8 @@ namespace DormitoryNotes.Core
                 _stable += frameMs / 1000f;
                 // 升档比降档慢，但别慢到"读档后先糊 40 秒"：GPU 信号可信时 4 s 一档、步长 0.10；
                 // 退回帧距时信号分辨率只有 16.7/33.3 两档，容易误判，故 10 s 一档、步长 0.05。
-                float need = _gpuValid ? 4f : 10f;
-                float step = _gpuValid ? 0.10f : 0.05f;
+                float need = _gpuValid ? UpStableGpuSec : UpStableFrameSec;
+                float step = _gpuValid ? UpStepGpu : UpStepFrame;
                 if (_stable > need && _scale < MaxScale - 0.001f)
                 {
                     _scale = Mathf.Min(MaxScale, _scale + step);

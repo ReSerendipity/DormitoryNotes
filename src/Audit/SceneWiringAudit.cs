@@ -89,6 +89,7 @@ namespace DormitoryNotes.Audit
             AuditAudio();
             AuditProps();
             AuditStreetlights();
+            AuditDynamicResolution();
             AuditStaticBatching();
             AuditAssetImport();
             AuditCc0Nature();
@@ -1964,6 +1965,50 @@ namespace DormitoryNotes.Audit
         {
             Check(CountByType<OmniLight3D>(_spike) >= 6, "AUD-531",
                 $"点光≥6 盏（路灯 4 + 走廊灯 2，实={CountByType<OmniLight3D>(_spike)}）");
+        }
+
+        /// <summary>
+        /// AUD-592/593 移动端动态分辨率的口径钉值（P2-2）。
+        /// 这些数字直接决定真机画质与帧数的平衡（FINAL §九·8）：改了却没人对账，
+        /// 下一次真机复测就会拿一串来历不明的数比历史。审计在这里做两件事：
+        /// ① 阈值/速率逐项钉值——故意改错任一项，这条必须报红；
+        /// ② 桌面与 headless 必须 inert——DRS 只能调移动端的 Scaling3DScale，
+        ///    一旦它在 PC 上也跑了，0.9 + FSR1 的画质基线与五门禁全被悄悄改掉。
+        /// </summary>
+        private void AuditDynamicResolution()
+        {
+            Check(Core.DynamicResolution.MinScale == 0.60f
+                  && Core.DynamicResolution.MaxScale == 0.90f
+                  && Core.DynamicResolution.GpuDownMs == 17.5f
+                  && Core.DynamicResolution.GpuUpMs == 13.0f
+                  && Core.DynamicResolution.FrameDownMs == 20.5f
+                  && Core.DynamicResolution.FrameUpMs == 17.2f
+                  && Core.DynamicResolution.DownStep == 0.05f
+                  && Core.DynamicResolution.DownCooldownSec == 0.35f
+                  && Core.DynamicResolution.UpStableGpuSec == 4f
+                  && Core.DynamicResolution.UpStableFrameSec == 10f
+                  && Core.DynamicResolution.UpStepGpu == 0.10f
+                  && Core.DynamicResolution.UpStepFrame == 0.05f,
+                "AUD-592", "DRS 阈值/速率与 FINAL §九·8 口径一致" +
+                $"（scale {Core.DynamicResolution.MinScale:F2}~{Core.DynamicResolution.MaxScale:F2}，" +
+                $"GPU {Core.DynamicResolution.GpuUpMs:F1}/{Core.DynamicResolution.GpuDownMs:F1}ms，" +
+                $"帧距 {Core.DynamicResolution.FrameUpMs:F1}/{Core.DynamicResolution.FrameDownMs:F1}ms）");
+
+            // 阈值关系：升档阈值必须严格低于降档阈值（否则会在同一点反复升降），
+            // 且下限<上限。这条能挡住「把两个阈值写成同一个数」这种一眼看不出的错。
+            bool ordered = Core.DynamicResolution.MinScale < Core.DynamicResolution.MaxScale
+                && Core.DynamicResolution.GpuUpMs < Core.DynamicResolution.GpuDownMs
+                && Core.DynamicResolution.FrameUpMs < Core.DynamicResolution.FrameDownMs
+                && Core.DynamicResolution.UpStableGpuSec < Core.DynamicResolution.UpStableFrameSec;
+
+            // inert 实测：非 mobile（headless/PC）下 _Ready 必须直接 SetProcess(false)。
+            // 真挂一个节点进树等一帧，看它有没有在跑——不靠读代码，靠行为。
+            var probe = new Core.DynamicResolution { Name = "AuditDrSProbe" };
+            AddChild(probe);
+            bool inert = !probe.IsProcessing();
+            probe.QueueFree();
+            Check(ordered && inert, "AUD-593",
+                $"DRS 阈值有序且非移动端 inert（升<降={ordered} 未挂载处理={inert}）");
         }
 
         // Unity 侧 ShouldBeStaticBatched 的同名跳过名单（SceneSetupTool.cs L192-196）：
