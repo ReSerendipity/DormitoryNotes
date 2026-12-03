@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
 
 namespace DormitoryNotes.Spike
 {
@@ -65,6 +67,9 @@ namespace DormitoryNotes.Spike
                     LightSpecular = 0f,
                     LightCullMask = 1 << 2,
                 });
+                // WO-09d：幻听→回头张望。观感层只订阅这一个臆想事件——
+                // 其余（人影/假门/面目模糊）各有自己的表现系统，不往主角身上挂。
+                EventBus.Subscribe<DelusionWhisperEvent>(OnWhisper);
                 return;
             }
 
@@ -175,6 +180,11 @@ namespace DormitoryNotes.Spike
         private bool _crouchClipActive;
         // 坐在长凳上：locomotion 整体让位给 sit_bench，否则速度为 0 会被 idle 覆盖。
         private bool _seated;
+        // 坐地版（WO-09d 草地/石阶）与长凳版用的不是同一条 clip，视高也不同。
+        private bool _seatedOnGround;
+        // 幻听张望的截止时刻（墙钟毫秒）。用墙钟而不是 _time 累计：
+        // _Process 在第一人称下整段早退，用帧累计会让窗口在第一人称里"冻结"成永久。
+        private double _glanceUntilMs;
         private bool _hasLocomotion;
         private string _aiAssetFile = "";
 
@@ -994,16 +1004,42 @@ namespace DormitoryNotes.Spike
             {
                 return;
             }
-            // 坐下：整体让位给 sit_bench。坐姿下速度为 0，不加这条会被 idle 覆盖成站着。
-            if (_seated && _clipSitBench.Length > 0)
+            // 坐下：整体让位给坐姿 clip。坐姿下速度为 0，不加这条会被 idle 覆盖成站着。
+            // 长凳版与坐地版是两条 clip（sit_bench / sit），别混用：
+            // sit 的髋只有 0.17，播在长凳上就是「悬空坐在凳前」。
+            string sitClip = _seatedOnGround ? _clipSit : _clipSitBench;
+            if (_seated && sitClip.Length > 0)
             {
                 _gaitScale = 1f;
                 _gaitIdle = true;
                 _idleHold = false;
                 _crouchClipActive = false;
-                PlayAiClip(_clipSitBench);
+                PlayAiClip(sitClip);
                 _aiAnim.SpeedScale = 1f;
                 return;
+            }
+            // WO-09d 幻听张望：一次性播 look_back。只在原地、未蹲、未坐时播——
+            // 这条 clip 的腿是 idle 定格帧，走动着播会把腿钉住（滑步立刻看得见）。
+            if (_glanceUntilMs > 0)
+            {
+                if (Time.GetTicksMsec() >= _glanceUntilMs)
+                {
+                    _glanceUntilMs = 0;
+                }
+                else if (speed < 0.12f && !_owner.IsCrouching && _clipLookBack.Length > 0)
+                {
+                    _gaitScale = 1f;
+                    _gaitIdle = true;
+                    _idleHold = false;
+                    _crouchClipActive = false;
+                    PlayAiClip(_clipLookBack);
+                    _aiAnim.SpeedScale = 1f;
+                    return;
+                }
+                else
+                {
+                    _glanceUntilMs = 0;
+                }
             }
             if (speed < 0.12f)
             {
@@ -1317,6 +1353,8 @@ namespace DormitoryNotes.Spike
         public bool DebugAnimPlaying => _aiAnim?.IsPlaying() ?? false;
         public bool DebugIdleHold => _idleHold;
         public float DebugGaitScale => _gaitScale;
+        /// <summary>WO-09d 取证：当前实际在播的 clip 名（张望/坐姿都要看这一眼）。</summary>
+        public string DebugActiveClip => _activeClip;
 
         /// <summary>M7BP 取证：头骨世界坐标（蹲下后整体高度变化）。</summary>
         public bool TryGetHeadWorld(out Vector3 head)
@@ -1333,6 +1371,32 @@ namespace DormitoryNotes.Spike
             }
             head = _skel.GlobalTransform * _skel.GetBoneGlobalPose(bone).Origin;
             return true;
+        }
+
+        /// <summary>
+        /// WO-09d 取证：头骨相对**静止姿态**转过了多少度。
+        /// 用「当前全局骨姿 vs 静止骨姿」的相对基矢取角，不去猜资产里的骨轴朝向——
+        /// 轴口径猜错会把 74° 读成 12° 这种假数（look_back 的判据就是「头到底转过去没有」，
+        /// 而头骨原点绕自身关节转，位移几乎不变，量坐标是量不出来的）。
+        /// </summary>
+        public float DebugHeadTurnDeg()
+        {
+            if (_skel == null)
+            {
+                return float.NaN;
+            }
+            int bone = _skel.FindBone("Head");
+            if (bone < 0)
+            {
+                return float.NaN;
+            }
+            // Godot 4.7 的 C# 绑定里是 Basis.Inverse()（不是 GDScript 的 inverted()），
+            // 也没有 Basis.GetRotationAngle()：取角走 Basis→Quaternion 再 2·acos(|w|)，
+            // 与轴角表示等价且与轴序无关——不猜资产里的骨轴朝向。
+            Basis rel = _skel.GetBoneRest(bone).Basis.Inverse()
+                * _skel.GetBoneGlobalPose(bone).Basis;
+            Quaternion q = new(rel);
+            return Mathf.RadToDeg(2f * Mathf.Acos(Mathf.Clamp(Mathf.Abs(q.W), 0f, 1f)));
         }
 
         /// <summary>M7BR 取证：左右手骨的世界坐标（收臂是否真的把手抬到身前）。</summary>
@@ -1468,26 +1532,29 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// WO-09c 长凳交互：坐下/起身。坐下时 locomotion 整体让位给 sit_bench，
+        /// WO-09c/d 坐下交互：坐下时 locomotion 整体让位给坐姿 clip，
         /// 起身后下一帧由 UpdateLocomotion 按实际速度接管（速度为 0 会回到 idle）。
-        /// 没有 sit_bench clip 时退化为原地站住（不摆假姿势）。
+        /// 没有对应 clip 时退化为原地站住（不摆假姿势）。
+        /// onGround=true 走坐地版 sit（髋 0.17，草地/石阶），否则长凳版 sit_bench（髋 0.52）。
         /// </summary>
-        public void SetSeated(bool seated)
+        public void SetSeated(bool seated, bool onGround = false)
         {
-            if (_seated == seated)
+            string clip = seated ? (onGround ? _clipSit : _clipSitBench) : "";
+            if (_seated == seated && _seatedOnGround == (seated && onGround))
             {
                 return;
             }
             _seated = seated;
+            _seatedOnGround = seated && onGround;
             if (_aiAnim == null)
             {
                 return;
             }
-            if (seated && _clipSitBench.Length > 0)
+            if (seated && clip.Length > 0)
             {
                 _gaitScale = 1f;
                 _gaitIdle = true;
-                PlayAiClip(_clipSitBench);
+                PlayAiClip(clip);
                 _aiAnim.SpeedScale = 1f;
                 return;
             }
@@ -1495,6 +1562,31 @@ namespace DormitoryNotes.Spike
             _idleHold = false;
             PlayAiClip(_clipIdle.Length > 0 ? _clipIdle : _clipWalk);
             _aiAnim.SpeedScale = 1f;
+        }
+
+        /// <summary>
+        /// WO-09d：播一次「回头张望」（look_back，48 帧 @30fps = 1.6s）。
+        /// 只开窗不直接 Play——真正切 clip 在 UpdateLocomotion 里做，
+        /// 这样「窗口期内玩家起步/蹲下」能被就地作废，而不是把腿钉在 idle 定格帧上。
+        /// </summary>
+        public void PlayGlance()
+        {
+            if (_clipLookBack.Length == 0)
+            {
+                return;
+            }
+            _glanceUntilMs = Time.GetTicksMsec() + 1600;
+        }
+
+        /// <summary>幻听落地即张望（DelusionSystem 发事件，观感层只认时机不给方向）。</summary>
+        private void OnWhisper(DelusionWhisperEvent _)
+        {
+            PlayGlance();
+        }
+
+        public override void _ExitTree()
+        {
+            EventBus.Unsubscribe<DelusionWhisperEvent>(OnWhisper);
         }
 
         public void ClearEvidenceWalkPose()

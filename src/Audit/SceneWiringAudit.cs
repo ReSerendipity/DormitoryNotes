@@ -1952,6 +1952,12 @@ namespace DormitoryNotes.Audit
                   && CountCollidersUnderPrefixes(_spike, "TrashBody") == 5
                   && CountCollidersUnderPrefixes(_spike, "FlagPoleBody") == 1,
                 "AUD-527", "唯一碰撞体：坐面 6 / 桶身 5 / 杆体 1（其余件零碰撞）");
+            // WO-09d 席地坐点 ×2：贴地隐形盒是射线能瞄上它的唯一碰撞体（席地没有座面）
+            Check(CountCollidersUnderPrefixes(_spike, "SitSpotBody") == 2
+                  && CountByPrefix(_spike, "SitSpot_") == 2,
+                "AUD-527b", $"席地坐点 2 处、各一块贴地碰撞体" +
+                $"（点位={CountByPrefix(_spike, "SitSpot_")} " +
+                $"体={CountCollidersUnderPrefixes(_spike, "SitSpotBody")}）");
         }
 
         private void AuditStreetlights()
