@@ -78,6 +78,15 @@
 `DumpAlbedoTextures` 里没有一条 `textures/` 路径。所以省下来的 120 MB 主要是法线从 RGBA8 变 BC5。
 09:00 教学楼立面重拍目检无块状（`reports/_cmp_day_tex3.jpg`），夜景与压缩前一致。
 
+**第三轮（avatar 5 张，2026-12-03，P3-2）**：`ai_hero_v3_basecolor.jpg` /
+`ai_hero_v3_basecolor_v2.jpg`（4096²）、`ai_hero_v4_basecolor.jpg` /
+`ai_hero_v4_head_basecolor.png`（2048²）、`ai_hero_v3_normal.jpg`（2048²）
+从 `mode=0` 改 **BC7**（法线 BC5）并打开 mipmap；源图未动。
+`--p1perf` vram **1752 → 1726 MB**（tex 1575 → 1549）——当前主角只加载
+v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张的收益主要在
+包体与 fallback 被加载时的最坏情况（干跑估算这 5 张共省 ~176 MB 显存）。
+近景 `reports/p32-avatar-face.png` 目检无块状。
+
 ### 3.2 帧时归因 A/B（2026-12-02 实测，替掉原来的推断）
 
 口径同 §三，但加 `--perf-vsync-off`（实测 `vsync_was=1`，关掉后 33.71 vs 开着 34.50，说明这 34ms 不是
@@ -289,7 +298,8 @@
 1. **显存（P0 → 已处理，2026-12-02）**：5535 MB → **1922 MB**（tex 5356 → 1744），两轮：models 294 张 → 2026，
    再 `textures/**` 33 张 → 1922，做法见 §3.1；
    对基线是 973 → 1922（+97.5%），内容是 126 件新资产 × 三图 PBR，属于「内容换来的」，不是重复浪费。
-   还剩的余量：avatar 两张 jpg 仍未压（并行工单在动），再往下就得回 Blender 裁图集/降边长，不建议现在动。
+   还剩的余量：avatar 5 张独立贴图已于 2026-12-03 改 VRAM 压缩 + mipmap
+   （见 §3.1，PC vram 1752 → 1726 MB）；再往下就得回 Blender 裁图集/降边长，不建议现在动。
    **安卓侧已测（2026-12-03，`dumpsys meminfo`）**：RMX5010（MemTotal 15.5 GB）读档后
    TOTAL PSS **1.08–1.10 GB** / RSS 1.25 GB，其中 Native Heap 738–743 MB、Graphics 195–196 MB、
    EGL mtrack 49 MB、GL mtrack 0.8 MB；强制停止 → 重启 → 再读档一轮后回到 **1.084 GB**

@@ -381,9 +381,15 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 - 「没在真机上复测」「已分四刀提交」「`git pull --rebase` 仍未做」等已不符合现状，顺手改准。
 
-### P3-2 avatar 两张 jpg 压缩（WO 线）
+### P3-2 avatar 贴图压缩（**2026-12-03 已结项**）
 
-- `assets/art/models/avatar/` 里两张 jpg 仍未压；属 WO 线，别抢。
+- `assets/art/models/avatar/` 下 5 张独立贴图（两张 4K 身体 basecolor fallback、
+  v4 身体 2K、v4 头部 2K、v3 法线 2K）全部 `compress/mode=0` 且未开 mipmap。
+- 已全部改 **VRAM 压缩（mode=2）+ mipmap**，法线走 `normal_map=1`（BC5）；
+  源 jpg/png 未动。`set_tex_import.py` 的法线识别修正为「去扩展名后匹配」。
+- 实测 `--p1perf` vram **1752 → 1726 MB**（tex 1575 → 1549）：当前主角只加载
+  v4 身体/头部两张，两张 4K fallback 不常驻；4K 图的主要收益在包体与最坏情况显存。
+- 近景实拍 `reports/p32-avatar-face.png`：脸/衣服无可见块状瑕疵。
 
 ### P3-3 8 GB 中端机实测 / 显存再降（**2026-12-03 用户拍板：暂不做**）
 
