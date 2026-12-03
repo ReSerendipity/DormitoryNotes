@@ -384,6 +384,10 @@
    三次 33.90 / 33.56 / 33.68（±0.5%）；对比模式复跑 33.90（+0.7%）→ `PERF_GATE_PASS`。
    > 口径：旧 30.63 ms 是 WO-08d/10c/09 这批内容进工作树之前的数；基线在「已进工作树、未入库」
    > 的状态下取的，WO 批正式入库后要 `-UpdateBaseline` 重取一次。
+   - **2026-12-03 20:4x S28 后复测**：`--p1perf` **36.20 ms / dc 1227 / prim 1,791,926 / vram 1752 MB**；
+     3 次回归中位数 **34.78 ms**，对 33.68 基线 +3.3% → `PERF_GATE_PASS`。5 次采样里出现过一条
+     `6.87 ms / dc 1219` 的未建完场景读数，不能当基线；本轮**不** `-UpdateBaseline`，基线仍保留
+     33.68 ms，等 P1-1 收口时在干净树上重取。
    - **P2-3 已结项（2026-12-03）：`--p22-perf` 不再卡死，能跑完并自查**。在同一工作树上直接复跑两次
      都是 `exit=0` + 完整三段输出，说明当初的「卡在 SPIKE_BUILT 之后」已不复现（S18 之后的多轮改动
      顺带修掉了，或是当时的焦点/驱动态）。为防再犯，`RunSpillPerfProbe` 保留一条就绪日志
@@ -517,6 +521,31 @@
      57 这条线只有冷机 + 长帧率 <3% 的样本能过，别拿单次 58.0 当常态。
    - 取景入库：`reports/s19-android-1900-road.png` / `s19-android-2100-nightface.png` /
      `s19-android-2100-lib.png`（`git add -f`，`reports/**/*.png` 被忽略）。
+
+   **2026-12-03 20:39 S26–S28 后复测（P1-1 第二轮）**：从 `8275b76` 工作树重出
+   1,060,055,873 B / 20:39:02（WO 未跟踪资源仍在树里，但本刀不提交它们），`adb install -r -d`
+   覆盖装；构建 0 error / 38 warning、xUnit 605/605、`SPIKE_PASS built=1713`、`P1A_PASS 1096`、
+   audit 219/na1/0fail、codegeom 130/130 全绿。三个机位各一条 15 s atrace，温度均为 `Thermal Status=0`：
+
+   | 机位（游戏内） | DRS | fps / med / p95 / >33 ms | 热状态 |
+   |---|---|---|---|
+   | 19:00 主路望教学楼 | 0.75 | **52.4** / 16.73 / 33.37 / **9.3%** | 0（nsp6 47.6→48.4） |
+   | 21:00 教学楼正立面 | 0.75 | 51.4 / 16.73 / 33.60 / 10.3% | 0（nsp6 49.2） |
+   | 21:00 同机位重复 | 0.75 | 50.8 / 16.77 / 33.64 / 10.1% | 0（nsp6 51.5） |
+   | 21:00 图书馆贴墙 | 0.90 | **55.0** / 16.70 / 33.11 / **5.8%** | 0（nsp6 46.1） |
+
+   PSS **1,090,176 KB（≈1.04 GB）** / RSS 1,253,644 KB / Graphics 193,712 KB。
+   - **日景仍未到 57**：19:00 机位 **52.4**，与上一版 54.5 同量级；median 16.73 ms（≈60 fps），
+     差在长帧（>33 ms 9.3%）。S26–S28 的资产化把 dc 从 1329 降到 1227，但没有改变这条长帧尾巴。
+   - **夜景正立面卡在 10% 线外**：fps 50.8–51.4（≥50）与 p95 33.6（≤35）都过，但 >33 ms 10.1–10.3%
+     比 10% 高 0.1–0.3 个百分点；图书馆 55.0 / 5.8% 三项全过。上一版正立面 8.1% 是 `2df3cbb` 口径，
+     本轮 S28 后包只能记「接近达标、未全过」。
+   - **DRS 调参 A/B 全部否定并回退**：`GpuUpMs 13.0→13.5` 能把日景从 52.4 抬到 54.5 @0.90，但仍差 57；
+     再把 `MaxScale` 收到 0.85，冷机两条只有 51.2 / 51.9；15 帧中位没有收益，45 帧中位 + 1 s 降档确认
+     能让 0.85 稳住，却也仍只有 51.2 / 51.9。结论：**0.85 不比 0.75/0.90 好，57 不是 Scaling3DScale 能解决的**；
+     `src/Core/DynamicResolution.cs` 与 `SceneWiringAudit.cs` 已回退到 HEAD，本刀无代码改动。
+   - 取景入库：`reports/s19-p11new-1900-road.png` / `s19-p11-2100-nightface.png` /
+     `s19-p11-2100-lib.png`（`git add -f`）。
 
 8. **移动端动态 3D 分辨率（2026-12-03，方案 1 已上）**：`3d224d9`。针对 §九·7 的「正立面 34 fps」，
    保留 Spill/路灯的美术口径不动，只让渲染分辨率自适应——**这是 fill 问题的正解方向**：
@@ -725,6 +754,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 37 | `e74da36` | feat(asset)：S26 教学楼两翼静态立面——463 个静态盒体中 394 个收进 `teach_wing_facade.glb`（8 mesh / 491 KB / images=0），56+12+1 块玻璃因 `WindowGlass` shader 依赖 BoxMesh 面 UV 留代码并合批；`BuildTeachingFacadeProps` 25 → 0 行、`CampusSpike.cs` 151 → 130、全局 **163 → 142**；09:00 两机位像素差 0.33% / 0.37%，主性能机位 dc/prim/vram 持平（1227 / 1,797,610 / 1752 MB）；新增 dev-only `--p1s26-shot` |
 | 38 | `432e39f` | feat(asset)：S27 宿舍屋顶水箱 + 门头雨棚——9 件水箱 → `site_dorm_roof_tank.glb`（9 mesh / 21 KB）、3 件雨棚 → `site_dorm_door_canopy.glb`（3 mesh / 6.5 KB），节点名 `RoofTank*` / `DoorCanopy_*` 保住 AUD-425/427/429；`BuildFacadeTrim` 31 → 22、`CampusSpike.cs` 130 → 121、全局 **142 → 133**；09:00 立面裁切像素差 0.091% / 0.015%，dc 持平（829/1682）；新增 dev-only `--p1s27-shot` |
 | 39 | `ea8fc06` | feat(asset)：S28 南门铁栅——13 个同材质盒（11 立杆 + 2 横挡）合成 `site_south_gate_iron.glb`（1 mesh / 156 tris / 17 KB），根名 `SouthGate_IronPanel` 与 `SouthGateIron` 共享材质不变；`BuildCampus` 11 → 8、`CampusSpike.cs` 121 → 118、全局 **133 → 130**；09:00 铁栅近景 0.382% / 0.655%，dc 持平（1113）；新增 dev-only `--p1s28-shot` |
+| 40 | 本刀 | test(android)：P1-1 S28 后复测——包 1,060,055,873 B / 20:39，日景 52.4 fps（57 未过）、夜景正立面 50.8–51.4 / >33 ms 10.1–10.3%（差 0.1–0.3 点）、图书馆 55.0 / 5.8%，PSS 1.04 GB；DRS 13.5 / 0.85 / 中位 + 降档确认三组 A/B 全部回退，HEAD 无代码改动 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。

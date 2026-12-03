@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（130 处，已从 238 降下来）换成 Blender 件」「PC 侧 3.4 ms 未定位」「WO 并行批收口后重出包复测」三类硬骨头。**
+**剩下的是「把剩下的代码几何（130 处，已从 238 降下来）换成 Blender 件」「P1-1 日景 57 仍未过（S28 后包 52.4 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
 
 ---
 
@@ -99,7 +99,7 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 
 > 当前 HEAD 口径（2026-12-03 S28 后实测）：build 0 error / headless `SPIKE_PASS built=1713 … on_floor=True`
 > + `P1A_PASS checks=1096` / audit `checks=219 na=1 failures=0 groups=48/48` / code geom `130/130` /
-> perf `PERF_GATE_PASS median≈34.22 ms`（基线文件 `tools/perf_baseline.json` = 33.68 ms，dc 1329，prim 1,767,846，vram 1946 MB；S28 实测 p1perf dc 1226 / prim 1,796,138 / vram 1752 MB）。
+> perf `PERF_GATE_PASS median≈34.78 ms`，`--p1perf` 36.20 ms（基线文件 `tools/perf_baseline.json` 仍为 33.68 ms，dc 1329，prim 1,767,846，vram 1946 MB；S28 实测 p1perf dc 1227 / prim 1,791,926 / vram 1752 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
 ---
@@ -161,7 +161,7 @@ a6af0a9 docs(android): 夜景实机对照 —— 21:00 亮窗/Spill 成立，正
 | 包名 / Activity | `com.reserendipity.dormitorynotes` / `com.godot.game.GodotApp`（**未导出**，`am start` 会报 not exported） |
 | 启动 | `adb shell monkey -p com.reserendipity.dormitorynotes -c android.intent.category.LAUNCHER 1` |
 | 日志 | `adb logcat -d -s godot:V`（DRS 每 5 s 一行 `[DRS] state …`） |
-| 包 | `builds\android\DormitoryNotes-debug.apk`（当前一份 1,044,621,875 B，2026-12-03 00:11 导出，含 DRS 调优；**WO 收口后必须重出**） |
+| 包 | `builds\android\DormitoryNotes-debug.apk`（当前一份 **1,060,055,873 B，2026-12-03 20:39:02**，从 `8275b76` 工作树导出；WO 未跟踪资源仍在树里，未提交） |
 | 安装 | `adb install -r -d builds\android\DormitoryNotes-debug.apk`（同 debug keystore，数据保留） |
 
 ### 7.1 改游戏内时间（暂停菜单没有时间项）
@@ -211,11 +211,23 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ## 8. 待办清单（按优先级；每条含 步骤 + 验收 + 坑）
 
-### P1-1 WO 批收口 → 重出包 + 真机复测（**最先做，但必须等 §6.3 干净**）
+### P1-1 重出包 + 真机复测（S28 后已执行一轮，日景仍未过）
 
-- **背景**：当前 APK 是 2026-12-03 00:11 从「含 WO 未提交改动」的工作树导出的；WO-09c（长凳坐/起）之后
-  又有一批未提交改动，真机上的包已经落后于工作树。
-- **步骤**
+- **2026-12-03 20:39 已执行**（HEAD `8275b76`，WO 未跟踪资源仍在树里但未提交）：debug 包 1,060,055,873 B；
+  六门禁全绿；真机三机位（均为 `Thermal Status=0`）：
+  19:00 主路 **52.4 fps @0.75 / p95 33.37 / >33 ms 9.3%**（57 未过）；
+  21:00 正立面 51.4 + 50.8 @0.75 / p95 33.6 / >33 ms 10.1–10.3%（fps、p95 过，>33 ms 差 0.1–0.3 点）；
+  21:00 图书馆 55.0 @0.90 / >33 ms 5.8%（三项过）；PSS 1.04 GB。
+- **DRS 调参已做 A/B 并全部回退**：`GpuUpMs 13.5` 只到 54.5 @0.90；`MaxScale 0.85` 冷机 51.2/51.9；
+  15 帧中位无收益，45 帧中位 + 1 s 降档确认能让 0.85 稳住但仍 51.2–51.9。**不要再重复这三组调参**，
+  57 的缺口在长帧/CPU，不在 0.75/0.85/0.90 的缩放档。
+- **下一步**：先查日中长帧（>33 ms 9.3%、max 115–132 ms）来自哪一类周期负载；若不能压到 <3%，
+  57 这条线只能按「冷机 + 长帧 <3%」的样本口径记录，不能靠 DRS 硬凑。
+
+- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 20:39 从 `8275b76` 工作树导出的
+  1,060,055,873 B 候选包；`src/Core/DynamicResolution.cs` 与 `SceneWiringAudit.cs` 已回退到 HEAD。
+  WO 未跟踪资源仍在树里，严格干净包要等 WO 收口后重出；下一轮不要重复出包，除非代码再变。
+- **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
   2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
   3. `& $godot --path . --export-debug "Android" builds\android\DormitoryNotes-debug.apk`（后台跑，`export_exit=0`）；
@@ -223,7 +235,8 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   5. 三个机位各一条 15 s trace + 一张截图：19:00 校门（`_dn_road_day` 改 1140）、21:00 正立面（1260）、
      21:00 图书馆贴墙（`_dn_save_lib_night`）；每次记 `[DRS]` 档位与热状态；
   6. `dumpsys meminfo` 记 PSS/Graphics；
-  7. `-UpdateBaseline` 重取性能基线（内容变了必须重取），把新基线写进 FINAL §九·4；
+  7. 性能基线本轮**未**重取：5 次采样里有一次 `6.87 ms / dc 1219` 的未建完场景读数，保留 33.68 ms
+     基线，理由见 FINAL §九·4；
   8. 更新 FINAL §九·7/§九·8 的「当前包」口径与 §十一 提交表。
 - **验收**
   - 夜景正立面 ≥ **50 fps @ 0.75**，p95 ≤ 35 ms，>33 ms ≤ 10%；
