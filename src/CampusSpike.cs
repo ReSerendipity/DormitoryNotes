@@ -5785,90 +5785,23 @@ public partial class CampusSpike : Node3D
         var group = new Node3D { Name = "Vis_TeachFacade" };
         parent.AddChild(group);
 
-        StandardMaterial3D concrete = GeometryKit.Solid("Vis_TeachConcrete",
-            new Color(0.62f, 0.60f, 0.565f));
-        StandardMaterial3D hand = GeometryKit.Solid("Vis_ClockHand",
-            new Color(0.12f, 0.115f, 0.105f));
-
         // S11：四道楼层线脚（腰线）已资产化 → teach_trim_belt.glb（见 MountTeachFacadeTrimAssets）。
-
-        // M7BC：檐口压顶——原来屋顶是一刀切的盒体边，天际线没有任何厚度。
-        // 24.4×0.34×0.50 压顶外挑（前 0.30 / 左右各 0.25），下面压一条 3cm 暗线当投影，
-        // 侧翼本来就有同款 parapet（0.36×0.34×0.46），主楼补上后两头读作同一栋楼。
-        StandardMaterial3D parapet = GeometryKit.Solid("Vis_TeachParapet",
-            new Color(0.80f, 0.78f, 0.72f));
-        StandardMaterial3D parapetShadow = GeometryKit.Solid("Vis_TeachParapetShadow",
-            new Color(0.30f, 0.29f, 0.275f));
-        group.AddChild(GeometryKit.Box("Vis_TeachParapetCap", new Vector3(24.4f, 0.34f, 0.50f),
-            new Vector3(-14f, 16.37f, -53.95f), parapet));
-        group.AddChild(GeometryKit.Box("Vis_TeachParapetLine", new Vector3(24.4f, 0.035f, 0.50f),
-            new Vector3(-14f, 16.185f, -53.95f), parapetShadow));
+        //
+        // M7BC/M7AY/M7BT/M7BU 的立面层次（檐口压顶 + 3cm 暗线、砖砌基座两段、雨棚前檐、
+        // 中央钟塔窗间墙/顶带、屋顶细天线）在 S24 整批资产化：
+        // 16 处盒体 → teach_facade_extra.glb（6 个按材质合并的 mesh，pivot=世界原点）。
+        // 尺寸/中心/颜色逐值照抄原代码；材质按节点名换回既有 GeometryKit.Solid 共享实例，
+        // 观感与合批口径都不变（AUD-541）。
+        // 砖基座留门洞缺口：两段 x=-20.5/-7.5 各 11m，与旧代码同值。
+        Node3D? facadeExtra = InstantiateTeachAsset("teach_facade_extra", group,
+            "Vis_TeachFacadeExtra", Vector3.Zero);
+        if (facadeExtra != null)
+            ApplyTeachFacadeExtraMaterials(facadeExtra);
 
         // S11：六道竖向壁柱已资产化 → teach_pilaster.glb ×6（见 MountTeachFacadeTrimAssets）。
 
-        // M7AY：参考图的立面靠「砖砌基座」建立层次——通长砖红两段（门洞留缺口）。
-        // 侧翼外凸楼梯塔试过一版（2.8×12.6×0.9 带三条竖窗）：正午顶光下既没有侧面投影，
-        // 颜色又和墙面接近，实机读成一块贴在立面上的浅色板（与 M7W 的「电梯井」同病），
-        // 故撤回塔体，只保留基座与雨棚前檐这两项有明确收益的改动。
-        StandardMaterial3D brickBase = GeometryKit.Solid("Vis_TeachBrickBase",
-            new Color(0.405f, 0.235f, 0.185f));
-        foreach (float bx in new[] { -20.5f, -7.5f })
-        {
-            group.AddChild(GeometryKit.Box("Vis_TeachBrickPlinth", new Vector3(11.0f, 1.15f, 0.30f),
-                new Vector3(bx, 0.575f, -53.85f), brickBase));
-        }
-        // 门廊雨棚加一道前檐边梁：原来 0.18 薄板在黄昏逆光里几乎没有厚度
-        group.AddChild(GeometryKit.Box("Vis_TeachCanopyEdge", new Vector3(8.6f, 0.30f, 0.16f),
-            new Vector3(-14f, 2.80f, -51.92f), concrete));
-
-        // M7BT：砖砌中央体量（只做分层，不加轮廓）。
-        // M7W 的 6.9×17.3 中央开间被读成「空白电梯井」、M7AY 的外凸楼梯塔在正午顶光下
-        // 没有侧面投影又读成「贴在立面上的板」——两次判废都说明：加体量在这个光照前提下不成立。
-        // 这版改成把中央三开间「读成一段砖体」：中央四道壁柱换砖加厚（0.42→0.60，外凸 8cm）、
-        // 四道楼层线脚在中央 8.9m 内换砖并外凸 4cm、女儿墙压顶中央一段换砖。
-        // 墙面/窗洞/门洞/碰撞一律不动，所以审计口径与 P1a 断言不受影响。
-        //
-        // M7BU：M7BT 的砖体在黄昏被暖光拉平（色相差只剩一半，见 p22-m7bt-dusk-facade.png）。
-        // 对照参考图（ref-c2-building.png）发现方向做反了：参考里的中央钟塔是**比两翼亮的
-        // 米白体量**，不是更暗的砖。黄昏压掉的是色相，压不掉明度差——所以改回明度对比：
-        // 同一组壁柱/窗间墙从砖红换成浅石（0.885 对两翼墙 0.560），同时把窗间墙从 1.06
-        // 加高到 1.46、底部补一条基带，让中央 8.9m 内的灰墙只剩窗洞本身（壁柱 0.60 正好
-        // 盖满 2.6−1.9=0.7m 的窗间缝）。仍不加体量、不动碰撞。
-        StandardMaterial3D towerStone = GeometryKit.Solid("Vis_TeachTowerStone",
-            new Color(0.800f, 0.785f, 0.745f));
-        // S11：中央四道壁柱也并入 teach_pilaster.glb（钟龛处的断开由资产高度/位置表达）。
-        // 窗间墙高度取「窗顶 3.4 / 下层窗底 4.5」的整段 1.5：M7BT 的 1.06 会在窗上下
-        // 各留 0.22m 灰墙，近看是一圈没刷到的边；加满后中央区只剩 9 个窗洞是灰的。
-        foreach (float y in new[] { 3.95f, 7.05f, 10.15f })
-        {
-            group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(8.9f, 1.46f, 0.20f),
-                new Vector3(-14f, y, -53.86f), towerStone));
-        }
-        // 13.25 那道被钟龛截断：分左右两段，绕开 x −15.95..−12.05
-        foreach (float sx in new[] { -17.165f, -10.835f })
-        {
-            group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(2.37f, 1.46f, 0.20f),
-                new Vector3(sx, 13.25f, -53.86f), towerStone));
-        }
-        // 基带：砖基座顶 1.15 → 一层窗底 1.6 之间那条灰墙，不加就是浅石带下的一截「断脚」
-        group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(8.9f, 0.50f, 0.20f),
-            new Vector3(-14f, 1.38f, -53.86f), towerStone));
-        // 顶带：一层层高 14.8+0.8=15.6 到女儿墙 16.2，M7BT 的 0.42 只盖到 15.76
-        group.AddChild(GeometryKit.Box("Vis_TeachTowerSpandrel", new Vector3(8.9f, 0.62f, 0.20f),
-            new Vector3(-14f, 15.90f, -53.86f), towerStone));
-        group.AddChild(GeometryKit.Box("Vis_TeachTowerParapet", new Vector3(8.9f, 0.36f, 0.54f),
-            new Vector3(-14f, 16.37f, -53.93f), towerStone));
-
         // S11：南立面空调外机 16 台、入口雨棚/门廊/台阶、立面大钟均已资产化
         // （teach_ac_unit / teach_canopy（S09 外壳）/ teach_clock），见 MountTeachFacadeTrimAssets。
-
-        // 参考图楼顶有一根细天线；它只在天空剪影上占几像素，但能把盒体轮廓破掉。
-        group.AddChild(GeometryKit.Box("Vis_TeachAntenna", new Vector3(0.07f, 3.6f, 0.07f),
-            new Vector3(-14f, 22.0f, -54.0f), hand));
-        group.AddChild(GeometryKit.Box("Vis_TeachAntennaArm", new Vector3(1.30f, 0.05f, 0.05f),
-            new Vector3(-14f, 22.6f, -54.0f), hand));
-        group.AddChild(GeometryKit.Box("Vis_TeachAntennaTip", new Vector3(0.10f, 0.10f, 0.10f),
-            new Vector3(-14f, 23.8f, -54.0f), hand));
 
         foreach (var clockPart in group.FindChildren("Vis_TeachClock*", "MeshInstance3D", true, false))
             if (clockPart is MeshInstance3D towerMesh)
@@ -6079,6 +6012,35 @@ public partial class CampusSpike : Node3D
         if (System.Environment.GetEnvironmentVariable("P22_NOBATCH") != "1")
         {
             VisualMeshBatcher.Batch(group);
+        }
+    }
+
+    /// <summary>S24：teach_facade_extra.glb 的 6 个合并 mesh 按节点名换回既有共享 Solid
+    /// （颜色与拆分前逐值一致；AUD-541 认 SolidCache 身份，VisualMeshBatcher 按材质合批）。</summary>
+    private static void ApplyTeachFacadeExtraMaterials(Node3D root)
+    {
+        foreach (Node child in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (child is not MeshInstance3D mesh)
+                continue;
+            Material? mat = mesh.Name.ToString() switch
+            {
+                "Vis_TeachParapet" => GeometryKit.Solid("Vis_TeachParapet",
+                    new Color(0.80f, 0.78f, 0.72f)),
+                "Vis_TeachParapetShadow" => GeometryKit.Solid("Vis_TeachParapetShadow",
+                    new Color(0.30f, 0.29f, 0.275f)),
+                "Vis_TeachBrickBase" => GeometryKit.Solid("Vis_TeachBrickBase",
+                    new Color(0.405f, 0.235f, 0.185f)),
+                "Vis_TeachTowerStone" => GeometryKit.Solid("Vis_TeachTowerStone",
+                    new Color(0.800f, 0.785f, 0.745f)),
+                "Vis_TeachConcrete" => GeometryKit.Solid("Vis_TeachConcrete",
+                    new Color(0.62f, 0.60f, 0.565f)),
+                "Vis_TeachAntennaIron" => GeometryKit.Solid("Vis_TeachAntennaIron",
+                    new Color(0.12f, 0.115f, 0.105f)),
+                _ => null,
+            };
+            if (mat != null)
+                mesh.MaterialOverride = mat;
         }
     }
 
@@ -6352,6 +6314,15 @@ else
     // ──────────────────────────────────────────────
     private const string TeachAssetDir = "res://assets/art/models/teach/";
 
+    /// <summary>S24：teach kit 共用图集目录（19 件 glb 已 --no-tex，贴图只在运行期挂这一套）。</summary>
+    private const string TeachTexDir = "res://assets/art/textures/teach/";
+
+    /// <summary>采样 teach 图集的四种材质名；玻璃/背板/窗套是纯色材质，不参与覆盖。</summary>
+    private static readonly string[] TeachAtlasMaterialNames =
+    {
+        "teach_wall", "teach_concrete", "teach_plinth", "teach_metal",
+    };
+
     private void MountTeachShellKit(Node3D campus)
     {
         InstantiateTeachAsset("teach_shell_south", campus, "Teach1F_ShellSouth",
@@ -6414,14 +6385,37 @@ else
             {
                 for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 {
-                    if (mesh.Mesh.SurfaceGetMaterial(i) is StandardMaterial3D std)
-                        mesh.Mesh.SurfaceSetMaterial(i,
-                            GeometryKit.SharedClone($"TeachAsset_{asset}_{i}", std));
+                    if (mesh.Mesh.SurfaceGetMaterial(i) is not StandardMaterial3D std)
+                        continue;
+                    string srcName = std.ResourceName;
+                    StandardMaterial3D shared =
+                        GeometryKit.SharedClone($"TeachAsset_{asset}_{i}", std);
+                    // S24：glb 已 --no-tex。采样图集的四种材质在运行期挂同一套 teach 图集；
+                    // 玻璃/背板/窗套（纯色）不动，SharedClone 已保留其 alpha/自发光。
+                    if (System.Array.IndexOf(TeachAtlasMaterialNames, srcName) >= 0
+                        && shared.AlbedoTexture == null)
+                    {
+                        StandardMaterial3D atlas = TeachAtlas();
+                        shared.AlbedoColor = Colors.White;
+                        shared.AlbedoTexture = atlas.AlbedoTexture;
+                        shared.OrmTexture = atlas.OrmTexture;
+                        shared.NormalTexture = atlas.NormalTexture;
+                    }
+                    mesh.Mesh.SurfaceSetMaterial(i, shared);
                 }
             }
         }
         foreach (Node child in root.GetChildren())
             ApplySharedTeachMaterial(child, asset);
+    }
+
+    /// <summary>S24：teach kit 共享图集材质（teach_trim/orm/normal 一套 2048²，SolidCache 身份）。</summary>
+    private static StandardMaterial3D TeachAtlas()
+    {
+        return GeometryKit.AtlasAsset("TeachAtlas",
+            TeachTexDir + "teach_trim.png",
+            TeachTexDir + "teach_orm.png",
+            TeachTexDir + "teach_normal.png");
     }
 
     /// <summary>
