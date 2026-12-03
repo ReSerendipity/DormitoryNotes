@@ -764,6 +764,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 38 | `432e39f` | feat(asset)：S27 宿舍屋顶水箱 + 门头雨棚——9 件水箱 → `site_dorm_roof_tank.glb`（9 mesh / 21 KB）、3 件雨棚 → `site_dorm_door_canopy.glb`（3 mesh / 6.5 KB），节点名 `RoofTank*` / `DoorCanopy_*` 保住 AUD-425/427/429；`BuildFacadeTrim` 31 → 22、`CampusSpike.cs` 130 → 121、全局 **142 → 133**；09:00 立面裁切像素差 0.091% / 0.015%，dc 持平（829/1682）；新增 dev-only `--p1s27-shot` |
 | 39 | `ea8fc06` | feat(asset)：S28 南门铁栅——13 个同材质盒（11 立杆 + 2 横挡）合成 `site_south_gate_iron.glb`（1 mesh / 156 tris / 17 KB），根名 `SouthGate_IronPanel` 与 `SouthGateIron` 共享材质不变；`BuildCampus` 11 → 8、`CampusSpike.cs` 121 → 118、全局 **133 → 130**；09:00 铁栅近景 0.382% / 0.655%，dc 持平（1113）；新增 dev-only `--p1s28-shot` |
 | 40 | `fd4615f` | test(android)：P1-1 S28 后复测——包 1,060,055,873 B / 20:39，日景 52.4 fps（57 未过）、夜景正立面 50.8–51.4 / >33 ms 10.1–10.3%（差 0.1–0.3 点）、图书馆 55.0 / 5.8%，PSS 1.04 GB；DRS 13.5 / 0.85 / 中位 + 降档确认三组 A/B 全部回退，HEAD 无代码改动 |
+| 41 | `fcd7638` | perf(android)：simpleperf 10 s 日景（前后 Thermal Status=1）——VkThread 86.62% CPU 采样、主线程 1.20%，VkThread 内 libgodot 37.14% / Adreno 30.64% / libc 17.38%；调用栈 `VkThread.run → onVkDrawFrame → GodotLib.step`，定性渲染提交 CPU 饱和，DRS 不再调，下一步压 dc / 材质切换；报告 `reports/s19-p11-simpleperf-day.txt` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
