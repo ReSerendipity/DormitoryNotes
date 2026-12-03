@@ -213,7 +213,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-1 重出包 + 真机复测（S28 后已执行一轮，日景仍未过）
 
-- **2026-12-03 20:39 已执行**（HEAD `8275b76`，WO 未跟踪资源仍在树里但未提交）：debug 包 1,060,055,873 B；
+- **2026-12-03 20:39 已执行**（HEAD `8275b76`，WO 未跟踪资源仍在树里但未提交；提交 `fd4615f`，回填 `fa3ee65`）：debug 包 1,060,055,873 B；
   六门禁全绿；真机三机位（均为 `Thermal Status=0`）：
   19:00 主路 **52.4 fps @0.75 / p95 33.37 / >33 ms 9.3%**（57 未过）；
   21:00 正立面 51.4 + 50.8 @0.75 / p95 33.6 / >33 ms 10.1–10.3%（fps、p95 过，>33 ms 差 0.1–0.3 点）；
@@ -241,7 +241,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 - **验收**
   - 夜景正立面 ≥ **50 fps @ 0.75**，p95 ≤ 35 ms，>33 ms ≤ 10%；
   - 日景同机位 ≥ **57 fps**；
-  - 门禁六条全绿；基线文件已更新且 `PERF_GATE_PASS`；
+  - 门禁六条全绿；性能回归 `PERF_GATE_PASS`（基线仍 33.68 ms，本轮未更新，理由见 FINAL §九·4）；
   - PSS ≤ 1.2 GB；真机无闪退、无 >500 ms 卡顿。
 - **坑**：导出要 `DOTNET_ROOT`；改时间要「force-stop → monkey → 点继续」，游戏内读档面板点不动自动槽；
   测完恢复 `reports/_dn_save.json`。
