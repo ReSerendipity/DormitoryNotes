@@ -130,7 +130,7 @@ public partial class CampusSpike : Node3D
         {
             if (arg == "--p1e-shot" || arg == "--p9-shot" || arg == "--p1g-shot" || arg == "--p1d-dorm"
                 || arg == "--p1h-hall" || arg == "--p1i-uniform" || arg == "--p1lib-shot"
-                || arg == "--p1site-shot")
+                || arg == "--p1site-shot" || arg == "--s21-shot")
             {
                 screenshotRun = true;
                 break;
@@ -233,6 +233,11 @@ public partial class CampusSpike : Node3D
         {
             // S13 食堂/门卫室/校门集成六机位（--p1site-shot 门控，dev-only；同款最小运行栈）
             AddChild(new P1SiteShot());
+        }
+        else if (S21PropShot.IsRequested())
+        {
+            // S21 操场/校园道具六机位（--s21-shot 门控，dev-only；同款最小运行栈）
+            AddChild(new S21PropShot());
         }
         else if (ParityBaselineShot.IsRequested())
         {
@@ -1242,7 +1247,7 @@ public partial class CampusSpike : Node3D
     /// </summary>
     private void BuildBenches(Node3D group)
     {
-        var wood = GeometryKit.Solid("BenchWood", new Color(0.45f, 0.34f, 0.24f));
+        // S21：木件色值在 prop 图集 wood 区（0.45/0.34/0.24），代码不再建材质。
         // P9-C3：源仓金属件是深铁灰，不是白漆；白件在草地/水泥地上过亮，读作塑料板。
         // P9-B3：铁架改用金属磨损 shader（底部锈渍/雨痕），共享缓存口径不变。
         var metal = GeometryKit.MetalWear("BenchMetalWear",
@@ -1259,37 +1264,20 @@ public partial class CampusSpike : Node3D
             (new Vector3(8, 0, -36), 90f),     // 食堂前空地
         };
 
-        float[] slatZ = { -0.165f, -0.055f, 0.055f, 0.165f };
         for (int i = 0; i < placements.Length; i++)
         {
             var bench = new SitInteractable { Name = $"Bench_{i}", Position = placements[i].pos };
             bench.RotationDegrees = new Vector3(0, placements[i].yaw, 0);
             bench.SetPromptText("坐下");
 
-            bench.AddChild(GeometryKit.Box("Seat", new Vector3(1.8f, 0.06f, 0.5f),
-                new Vector3(0, 0.42f, 0), wood));
+            // S21：座板 4 条 / 靠背 3 条 / 木扶手 / 铸铁侧架全在 prop_bench.glb 里。
+            // 铁件节点名沿用 LegL/LegR/BenchArm_L/BenchArm_R，材质仍取 MetalWear
+            // 的同一个共享实例（P9-B3 按名找铁件、AUD-541 判共享）。
+            InstantiatePropAsset("prop_bench", bench, "BenchBody", Vector3.Zero, 0f,
+                metal, BenchMetalPrefixes);
+            // 坐面碰撞：唯一碰撞体，坐高口径不变（AUD-527 按名计数）。
             bench.AddChild(GeometryKit.StaticBox("SeatBody", new Vector3(1.8f, 0.06f, 0.5f),
                 new Vector3(0, 0.42f, 0)));
-
-            for (int s = 0; s < 4; s++)
-            {
-                bench.AddChild(GeometryKit.Box($"BenchSlat_{s}", new Vector3(1.78f, 0.05f, 0.1f),
-                    new Vector3(0, 0.475f, slatZ[s]), wood));
-            }
-
-            bench.AddChild(GeometryKit.Box("Backrest", new Vector3(1.8f, 0.1f, 0.06f),
-                new Vector3(0, 0.92f, -0.22f), wood));
-            bench.AddChild(GeometryKit.Box("BackSlat_Low", new Vector3(1.8f, 0.1f, 0.06f),
-                new Vector3(0, 0.72f, -0.22f), wood));
-
-            bench.AddChild(GeometryKit.Box("LegL", new Vector3(0.06f, 0.42f, 0.34f),
-                new Vector3(-0.75f, 0.21f, 0), metal));
-            bench.AddChild(GeometryKit.Box("LegR", new Vector3(0.06f, 0.42f, 0.34f),
-                new Vector3(0.75f, 0.21f, 0), metal));
-            bench.AddChild(GeometryKit.Box("BenchArm_L", new Vector3(0.05f, 0.05f, 0.46f),
-                new Vector3(-0.86f, 0.58f, 0), metal));
-            bench.AddChild(GeometryKit.Box("BenchArm_R", new Vector3(0.05f, 0.05f, 0.46f),
-                new Vector3(0.86f, 0.58f, 0), metal));
 
             group.AddChild(bench);
             BuiltCount++;
@@ -1331,8 +1319,8 @@ public partial class CampusSpike : Node3D
     /// </summary>
     private void BuildTrashCans(Node3D group)
     {
-        var canMat = GeometryKit.Solid("TrashCan", new Color(0.25f, 0.3f, 0.28f));
-        var bandMat = GeometryKit.Solid("TrashBand", new Color(0.25f, 0.26f, 0.28f));
+        // S21：桶身/箍色值在 prop 图集 paint/iron 区，代码不再建材质。
+
 
         Vector3[] positions =
         {
@@ -1343,18 +1331,11 @@ public partial class CampusSpike : Node3D
         for (int i = 0; i < positions.Length; i++)
         {
             var can = new Node3D { Name = $"TrashCan_{i}", Position = positions[i] };
-            can.AddChild(GeometryKit.Box("Body", new Vector3(0.46f, 0.86f, 0.46f),
-                new Vector3(0, 0.43f, 0), canMat));
+            // S21：桶身/盖/投口/两道箍在 prop_trashcan.glb 里（上口外扩 + 倒角）。
+            InstantiatePropAsset("prop_trashcan", can, "CanBody", Vector3.Zero, 0f);
+            // 桶身碰撞：唯一碰撞体（AUD-527 按名计数）。
             can.AddChild(GeometryKit.StaticBox("TrashBody", new Vector3(0.46f, 0.86f, 0.46f),
                 new Vector3(0, 0.43f, 0)));
-            can.AddChild(GeometryKit.Box("Lid", new Vector3(0.5f, 0.06f, 0.5f),
-                new Vector3(0, 0.89f, 0), canMat));
-            can.AddChild(GeometryKit.Box("CanBand_Low", new Vector3(0.5f, 0.05f, 0.5f),
-                new Vector3(0, 0.16f, 0), bandMat));
-            can.AddChild(GeometryKit.Box("CanBand_High", new Vector3(0.5f, 0.05f, 0.5f),
-                new Vector3(0, 0.66f, 0), bandMat));
-            can.AddChild(GeometryKit.Box("CanSlot", new Vector3(0.22f, 0.03f, 0.07f),
-                new Vector3(0, 0.925f, 0.1f), bandMat));
 
             group.AddChild(can);
             BuiltCount++;
@@ -1368,8 +1349,6 @@ public partial class CampusSpike : Node3D
     private void BuildFlagpole(Node3D group)
     {
         var poleMat = GeometryKit.Solid("FlagPole", new Color(0.75f, 0.76f, 0.78f));
-        var baseMat = GeometryKit.Solid("FlagBase", new Color(0.55f, 0.55f, 0.52f));
-        var flagRed = GeometryKit.Solid("FlagRed", new Color(0.7f, 0.12f, 0.12f));
 
         // S16 修正：原 (-24.5,-30) 正好立在东球门（x=-23.3，z −31.66..−24.34）网后 1.2m，
         // 镜头里是「旗杆插在球门里」。移到跑道东侧草地 (-17.5,-30)，与球门脱开 5.8m。
@@ -1383,18 +1362,13 @@ public partial class CampusSpike : Node3D
             Shape = new CylinderShape3D { Radius = 0.16f, Height = 11f },
         });
         pole.AddChild(body);
-        pole.AddChild(GeometryKit.Box("Base", new Vector3(1.4f, 0.3f, 1.4f),
-            new Vector3(0, 0.15f, 0), baseMat));
+        // S21：基座（方台 + 压条 + 钢护圈）与旗面都换成 prop kit 资产。
+        // 杆本体仍是代码 CylinderMesh——AUD-526 钉着 Pole 的 Height/TopRadius。
+        InstantiatePropAsset("prop_flag_base", pole, "FlagBaseMesh", Vector3.Zero, 0f);
 
-        float[] segYaw = { 2f, 5f, 9f, 6f, -2f, -8f, -5f };
-        float[] segZ = { 0.00f, 0.04f, 0.09f, 0.11f, 0.08f, 0.00f, -0.08f };
-        for (int i = 0; i < 7; i++)
-        {
-            var seg = GeometryKit.Box($"FlagSeg_{i + 1}", new Vector3(0.32f, 1.3f, 0.03f),
-                new Vector3(0.17f + 0.31f * i, 10f, segZ[i]), flagRed);
-            seg.RotationDegrees = new Vector3(0, segYaw[i], 0);
-            pole.AddChild(seg);
-        }
+        // 旗面：旧 7 条 0.32 宽盒体按 yaw 摆动，条与条之间露缝；换成整幅波纹布
+        // （贴杆边 x=0.16、自由边 2.20，顶 10.65 / 底 9.35，与旧段落位同包络）。
+        InstantiatePropAsset("prop_flag", pole, "FlagCloth", Vector3.Zero, 0f);
 
         var ball = new MeshInstance3D
         {
@@ -4103,18 +4077,17 @@ public partial class CampusSpike : Node3D
             castShadow: false);
         BuiltCount += stalls.Count;
 
-        // 道闸 4 件（S16 未列入模块清单，仍为代码灰模；留 S18 收口判定是否补 glb）
-        var sportRed = GeometryKit.Solid("SportPadRed", new Color(0.48f, 0.16f, 0.13f));
-        area.AddChild(GeometryKit.Box("ParkGate_Base", new Vector3(0.4f, 0.3f, 0.4f),
-            new Vector3(-16.2f, 0.15f, 2.1f), asphalt));
-        area.AddChild(GeometryKit.Box("ParkGate_Post", new Vector3(0.22f, 1.15f, 0.22f),
-            new Vector3(-16.2f, 0.875f, 2.1f), asphalt));
-        area.AddChild(GeometryKit.Box("ParkGate_Arm", new Vector3(0.1f, 0.09f, 4.0f),
-            new Vector3(-16.2f, 1.45f, 0.1f), line));
-        area.AddChild(GeometryKit.Box("ParkGate_Strip", new Vector3(0.11f, 0.1f, 0.8f),
-            new Vector3(-16.2f, 1.45f, -1.3f), sportRed));
+        // 道闸（S21 资产化）：底座/立柱/机箱/抬杆/红条 + 两道红箍/配重都在
+        // prop_park_gate.glb 里；ParkGate_ 前缀仍恰 4 个（AUD-618c 按前缀计数），
+        // 抬杆态与旧代码同高（y=1.45，杆朝 -Z 伸 4m），碰撞一个没有（车辆动线本就开放）。
+        InstantiatePropAsset("prop_park_gate", area, "ParkGate",
+            new Vector3(-16.2f, 0f, 2.1f), 0f,
+            GeometryKit.MetalWear("ParkGateMetalWear", new Color(0.22f, 0.23f, 0.24f),
+                sampleIronPaint: false, wearStrength: 0.30f, roughness: 0.48f, metallic: 0.40f),
+            GateMetalPrefixes);
 
-        BuiltCount += 1 + 4;
+        // 计数口径沿用旧账：道闸根 + 4 件（BuiltCount 与改造前同为 5）。
+        BuiltCount += 5;
     }
 
     /// <summary>

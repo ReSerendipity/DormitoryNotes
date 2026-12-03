@@ -1200,7 +1200,12 @@ namespace DormitoryNotes.Audit
             ShaderMaterial? lampMetal = (FindNodeByName(_spike, "Lamp_00_Post") as MeshInstance3D)
                 ?.MaterialOverride as ShaderMaterial;
             Node3D? bench0 = FindNodeByName(_spike, "Bench_0") as Node3D;
-            ShaderMaterial? benchMetal = bench0?.GetNodeOrNull<MeshInstance3D>("LegL")
+            // S21：长椅改成 prop_bench.glb 后，铁件挂在 BenchBody 子树里，
+            // 按名找要下沉一层递归（FindNodeByName），计数也显式要求 benchMetal 非空，
+            // 避免「两边都是 null」被判 24/24 的假绿。
+            ShaderMaterial? benchMetal = (bench0 == null
+                    ? null
+                    : FindNodeByName(bench0, "LegL") as MeshInstance3D)
                 ?.MaterialOverride as ShaderMaterial;
 
             int posts = 0;
@@ -1223,7 +1228,9 @@ namespace DormitoryNotes.Audit
                     continue;
                 foreach (string part in new[] { "LegL", "LegR", "BenchArm_L", "BenchArm_R" })
                 {
-                    if (bench.GetNodeOrNull<MeshInstance3D>(part)?.MaterialOverride == benchMetal)
+                    if (benchMetal != null
+                        && (FindNodeByName(bench, part) as MeshInstance3D)
+                            ?.MaterialOverride == benchMetal)
                         benchMetalParts++;
                 }
             }
