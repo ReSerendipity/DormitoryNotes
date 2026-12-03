@@ -71,6 +71,9 @@ public partial class CampusSpike
     /// <summary>S04：教室家具资产目录（S01–S03 的 cls kit；glb 与同名 .colliders.json 同放）。</summary>
     public const string ClassroomAssetDir = "res://assets/art/models/cls/";
 
+    /// <summary>S23：cls kit 共用图集目录（25 件 glb 已 --no-tex，贴图只在运行期挂这一套）。</summary>
+    public const string ClassroomTextureDir = "res://assets/art/textures/cls/";
+
     /// <summary>灰模建出后复核用：座/椅/窗洞/门洞计数（AUD 与 P1a 读这里做交叉判据）。</summary>
     public int ClassroomDeskCount { get; private set; }
 
@@ -471,7 +474,18 @@ public partial class CampusSpike
     /// <summary>导入材质 → GeometryKit.Solid 共享缓存实例（同贴图、同色系，只是可被判据识别为共享）。</summary>
     private static StandardMaterial3D SharedCloneOf(StandardMaterial3D src, string cacheKey)
     {
-                var mat = GeometryKit.Solid(cacheKey, src.AlbedoColor);
+        // S23：cls kit 的 glb 已 --no-tex，贴图不再随件内嵌。带图集的 kit/灯罩材质统一挂
+        // 运行期共享图集（25 件共用同一张 2K，UV 本来就落在这张图上）；匀光板补回暖白自发光；
+        // 清玻（BLEND，无贴图）走原克隆口径不掉透明度。
+        if (src.AlbedoTexture == null && src.Transparency == BaseMaterial3D.TransparencyEnum.Disabled)
+        {
+            if (src.EmissionEnabled || src.ResourceName == "cls_lamp_glow")
+                return ClsLampGlowMaterial();
+            if (src.ResourceName is "cls_kit" or "cls_lamp_shade")
+                return ClsAtlasMaterial();
+        }
+
+        var mat = GeometryKit.Solid(cacheKey, src.AlbedoColor);
         if (src.AlbedoTexture != null)
             mat.AlbedoTexture = src.AlbedoTexture;
         mat.AlbedoColor = src.AlbedoColor;
@@ -481,6 +495,28 @@ public partial class CampusSpike
             mat.OrmTexture = src.OrmTexture;
         mat.Roughness = src.Roughness;
         mat.Metallic = src.Metallic;
+        return mat;
+    }
+
+    /// <summary>S23：cls kit 共享图集材质（cls_trim/orm/normal 一套 2048²，AUD-541 认 SolidCache 身份）。</summary>
+    private static StandardMaterial3D ClsAtlasMaterial()
+    {
+        return GeometryKit.AtlasAsset("ClassroomClsAtlas",
+            ClassroomTextureDir + "cls_trim.png",
+            ClassroomTextureDir + "cls_orm.png",
+            ClassroomTextureDir + "cls_normal.png");
+    }
+
+    /// <summary>S23：吊灯匀光板共享材质（贴图去掉后按 Blender 口径补回暖白自发光）。</summary>
+    private static StandardMaterial3D ClsLampGlowMaterial()
+    {
+        StandardMaterial3D mat = GeometryKit.Solid("ClassroomClsLampGlow",
+            new Color(1f, 0.86f, 0.72f));
+        mat.EmissionEnabled = true;
+        mat.Emission = new Color(1f, 0.86f, 0.72f);
+        mat.EmissionEnergyMultiplier = 1f;
+        mat.Roughness = 0.62f;
+        mat.Metallic = 0f;
         return mat;
     }
 
