@@ -130,7 +130,7 @@ public partial class CampusSpike : Node3D
         {
             if (arg == "--p1e-shot" || arg == "--p9-shot" || arg == "--p1g-shot" || arg == "--p1d-dorm"
                 || arg == "--p1h-hall" || arg == "--p1i-uniform" || arg == "--p1lib-shot"
-                || arg == "--p1site-shot" || arg == "--s21-shot")
+                || arg == "--p1site-shot" || arg == "--s21-shot" || arg == "--s22-shot")
             {
                 screenshotRun = true;
                 break;
@@ -238,6 +238,11 @@ public partial class CampusSpike : Node3D
         {
             // S21 操场/校园道具六机位（--s21-shot 门控，dev-only；同款最小运行栈）
             AddChild(new S21PropShot());
+        }
+        else if (S22DormShot.IsRequested())
+        {
+            // S22 宿舍 2F 生活件四机位（--s22-shot 门控，dev-only；同款最小运行栈）
+            AddChild(new S22DormShot());
         }
         else if (ParityBaselineShot.IsRequested())
         {
@@ -6791,15 +6796,10 @@ else
         // （带碰撞交互命中体）+ DutyStation 交互件（"扫地擦地（值日）"）。
         var dutyCorner = new Node3D { Name = "DutyCorner", Position = new Vector3(25.4f, floorY, -87.65f) };
         room.AddChild(dutyCorner);
-        var broomStick = GeometryKit.Solid("BroomStick", new Color(0.62f, 0.48f, 0.30f));
-        dutyCorner.AddChild(GeometryKit.Cylinder("BroomHandle", 1.20f, 0.04f,
-            new Vector3(-0.12f, 0.62f, 0), broomStick));
-        dutyCorner.AddChild(GeometryKit.Cylinder("BroomHandle_Body", 1.20f, 0.04f,
-            new Vector3(-0.12f, 0.62f, 0), broomStick));
-        dutyCorner.AddChild(GeometryKit.Box("BroomBrush", new Vector3(0.30f, 0.10f, 0.22f),
-            new Vector3(-0.02f, 0.05f, 0), GeometryKit.Solid("BroomHead", new Color(0.80f, 0.68f, 0.35f))));
-        dutyCorner.AddChild(GeometryKit.Box("Dustpan", new Vector3(0.34f, 0.12f, 0.30f),
-            new Vector3(0.16f, 0.06f, 0.16f), GeometryKit.Solid("Dustpan", new Color(0.42f, 0.46f, 0.50f))));
+        // S22：扫帚（柄 + 刷毛）/簸箕换 prop_duty_set.glb——旧 4 件代码几何
+        // （2 圆柱 + 2 盒）退场；Dustpan_Body 交互碰撞原位保留（盒 0.34×0.12×0.30，
+        // 资产簸箕 0..0.11 高，落在盒内）。
+        InstantiatePropAsset("prop_duty_set", dutyCorner, "DutyProps", Vector3.Zero, 0f);
         dutyCorner.AddChild(GeometryKit.StaticBox("Dustpan_Body", new Vector3(0.34f, 0.12f, 0.30f),
             new Vector3(0.16f, 0.06f, 0.16f)));
         var duty = new World.DutyStation { Name = "DutyStation_203" };
@@ -6837,9 +6837,6 @@ else
         // 五个 Box 墙裙共用同一共享材质；Uv1Scale 按背墙 5.1×1.5 的代表尺寸取 2.55×1.5。
         var tileMat = GeometryKit.TexturedAsset("WashTile", Cc0SurfaceTextures.Tiles038,
             new Vector3(2.55f, 1.5f, 1f), Colors.White);
-        var ceramicMat = GeometryKit.Solid("WashCeramic", new Color("f2f2ee"));
-        var steelMat = GeometryKit.Solid("WashSteel", new Color("9aa0a6"));
-        var tubMat = GeometryKit.Solid("LaundryTubMat", new Color("8f9aa3"));
 
         var room = new Node3D { Name = "宿舍楼_F2_WaterRoom" };
         interior.AddChild(room);
@@ -6947,11 +6944,15 @@ else
             new Vector3(cx, floorY, farZ + 0.23f), 0f);
 
         // 洗衣盆：源仓 Cylinder(直径 0.92, 高 0.42)，中心 (房心+2.0, floor+0.21, farZ)
+        // S22：实心圆柱换 prop_laundry_tub.glb（回转盆壳 + 提耳 + 盆塞，pivot 底心）；
+        // 顺带修两处旧摆位：① farZ=-79.6 距前墙内表面只 0.30m，r0.46 的盆有 0.16m
+        // 埋在墙里；② 水槽 3.4 宽（x 21.35..24.75）与盆心 x=25.05 相交 0.18m。
+        // 盆挪到 (25.15, -80.65)：离东墙 7cm、离槽背 0.30m，碰撞随节点一起挪。
         var tub = new World.LaundryTub { Name = "Dorm2F_Water_LaundryTub" };
-        tub.Position = new Vector3(cx + 2.0f, floorY + 0.21f, farZ);
+        tub.Position = new Vector3(cx + 2.10f, floorY, farZ - 1.05f);
         tub.SetPromptText("手洗衣服、晾晒");
-        tub.AddChild(GeometryKit.Cylinder("TubBody", 0.42f, 0.92f, Vector3.Zero, tubMat));
-        var tubBody = new StaticBody3D { Name = "TubBody_Body" };
+        InstantiatePropAsset("prop_laundry_tub", tub, "TubBody", Vector3.Zero, 0f);
+        var tubBody = new StaticBody3D { Name = "TubBody_Body", Position = new Vector3(0, 0.21f, 0) };
         var tubShape = new CollisionShape3D
         {
             Name = "TubBody_Shape",
@@ -6961,17 +6962,12 @@ else
         tub.AddChild(tubBody);
         room.AddChild(tub);
 
-        // 晾衣绳（源仓 InteriorKit L765-781，阶段 3 漏掉的可见件）：
-        // 两根立柱 x=房心−2.1、z=房心/房心+1.1，绳 y=floor+1.55，布 0.5×0.6×0.02
-        var lineMat = steelMat;
-        room.AddChild(GeometryKit.Cylinder("Dorm2F_Water_LinePost_L", 1.6f, 0.06f,
-            new Vector3(cx - 2.1f, floorY + 0.8f, cz), lineMat));
-        room.AddChild(GeometryKit.Cylinder("Dorm2F_Water_LinePost_R", 1.6f, 0.06f,
-            new Vector3(cx - 2.1f, floorY + 0.8f, cz + 1.1f), lineMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_LineRope",
-            new Vector3(0.03f, 0.03f, 1.2f), new Vector3(cx - 2.1f, floorY + 1.55f, cz + 0.55f), lineMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_LineCloth",
-            new Vector3(0.5f, 0.6f, 0.02f), new Vector3(cx - 2.1f, floorY + 1.15f, cz + 0.55f), ceramicMat));
+        // 晾衣绳（源仓 InteriorKit L765-781）：两根立柱 x=房心−2.1、z=房心/房心+1.1，
+        // 绳 y=floor+1.55，布 0.5×0.6×0.02。S22：四件代码几何换 prop_clothesline.glb
+        // （立柱/顶横杆/绳 steel + 搭布 white）；旧布顶 1.45 悬在绳下 0.10m，
+        // 资产里布顶折边压到绳上（1.56）。
+        InstantiatePropAsset("prop_clothesline", room, "Dorm2F_Water_LineRig",
+            new Vector3(cx - 2.1f, floorY, cz + 0.55f), 0f);
 
         // 水房门牌（源仓 InteriorKit L713-718：`水房`、字号 0.42、暖白、贴走廊侧墙面朝外）
         var waterSign = new Label3D

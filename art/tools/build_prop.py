@@ -13,6 +13,13 @@ BuildFlagpole / BuildParkingLot 为准（代码优先），四件：
 - 旗杆基座 1.4 x 1.4 x 0.30 + 旗面 2.04 x 1.30（杆/绳/顶球仍留代码，AUD-526 钉 CylinderMesh）。
 - 道闸 8 件：底座/立柱/机箱/抬杆/红条/两道红箍/配重，ParkGate_ 前缀恰 4 个（AUD-618c）。
 
+S22 宿舍 2F 生活件（同一 kit、同一张图集）：
+- 洗衣盆 ⌀0.92×0.42（回转体盆壳 + 两只提耳 + 盆塞），替代代码里的实心 Cylinder；
+  碰撞仍是 CampusSpike 的 TubBody_Body（Cylinder r0.46/h0.42）。
+- 晾衣绳：立柱 ⌀0.06×1.6 ×2（间距 1.1）+ 顶横杆 + 绳（y=1.55）+ 搭布 0.5×0.6；
+  旧代码布顶 1.45 与绳 1.55 差 0.1m（悬空），这里布顶压到绳上。
+- 值日角：扫帚（柄 ⌀0.04×1.2 + 刷头 0.30×0.10×0.22）+ 簸箕 0.34×0.12×0.30。
+
 坐标：Blender +Y = Godot -Z（资产正面），pivot 在底面中心。
 """
 from __future__ import annotations
@@ -184,6 +191,65 @@ def add_cyl(name, radius, depth, loc, zone, coll, axis="Z", verts=16, bevel=0.00
     return obj
 
 
+def add_lathe(name, profile, segments, zone, coll):
+    """回转体：profile 为闭合截面 [(r, z), ...]，绕 Z 轴旋成封闭壳（盆/碗/桶）。
+
+    UV：侧壁按柱面（u=角度、v=高度），近水平面按包围盒平面投影——
+    回转面用按面法线主轴投影会在 ±X/±Y 交界处翻 UV，盆壁会看出接缝。
+    """
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    rings = []
+    for r, z in profile:
+        if r <= 1e-6:
+            rings.append([bm.verts.new((0.0, 0.0, z))])
+        else:
+            rings.append([
+                bm.verts.new((r * math.cos(2.0 * math.pi * i / segments),
+                              r * math.sin(2.0 * math.pi * i / segments), z))
+                for i in range(segments)
+            ])
+    for ra, rb in zip(rings, rings[1:]):
+        if len(ra) == 1 and len(rb) == 1:
+            continue
+        for i in range(segments):
+            j = (i + 1) % segments
+            if len(ra) == 1:
+                bm.faces.new((ra[0], rb[i], rb[j]))
+            elif len(rb) == 1:
+                bm.faces.new((ra[i], ra[j], rb[0]))
+            else:
+                bm.faces.new((ra[i], ra[j], rb[j], rb[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    move_to_collection(obj, coll)
+
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
+    x0, x1 = min(xs), max(xs)
+    y0, y1 = min(ys), max(ys)
+    z0, z1 = min(zs), max(zs)
+    uv = ensure_uv(me)
+    for poly in me.polygons:
+        horiz = abs(poly.normal.z) > 0.7
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            if horiz:
+                u = (co.x - x0) / ((x1 - x0) or 1.0)
+                v = (co.y - y0) / ((y1 - y0) or 1.0)
+            else:
+                u = math.atan2(co.y, co.x) / (2.0 * math.pi) + 0.5
+                v = (co.z - z0) / ((z1 - z0) or 1.0)
+            uv.data[li].uv = map_zone(u, v, zone)
+    obj.data.materials.append(MAT)
+    return obj
+
+
 def add_flag_cloth(name, width, height, loc, zone, coll, wave_amp=0.10, waves=1.15,
                    thickness=0.012, segs_x=26, segs_z=8):
     """旗面：XZ 平面网格 + Y 向行波（固定边贴杆，自由边摆幅最大）。"""
@@ -336,6 +402,91 @@ def build_park_gate(coll):
             bpy.data.objects["ParkGate_Strip"]]
 
 
+# ── S22：宿舍 2F 生活件（洗衣盆 / 晾衣绳 / 值日角）──────────────────
+def build_laundry_tub(coll):
+    """洗衣盆 ⌀0.92×0.42：回转盆壳（壁厚 0.02、口沿外翻）+ 两只提耳 + 盆塞。
+
+    代码里是一个实心 Cylinder（r0.46/h0.42）——盆口是实心圆面；回转壳把
+    「盆」的语义做出来。碰撞仍由 CampusSpike 的 TubBody_Body（r0.46/h0.42）承担。
+    """
+    profile = [
+        (0.000, 0.000), (0.400, 0.000), (0.445, 0.030), (0.455, 0.080),
+        (0.455, 0.370), (0.470, 0.395), (0.470, 0.415), (0.440, 0.420),
+        (0.435, 0.395), (0.435, 0.060), (0.000, 0.060),
+    ]
+    parts = [add_lathe("TubShell", profile, 28, "white", coll)]
+    for i, sx in enumerate((-0.4875, 0.4875)):
+        parts.append(add_box(f"TubEar_{i}", (0.045, 0.10, 0.045), (sx, 0.0, 0.395),
+                             "steel", coll, bevel=0.006))
+    parts.append(add_cyl("TubPlug", 0.035, 0.014, (0.0, 0.0, 0.067), "steel", coll,
+                         verts=12, bevel=0.002))
+    return join_parts(parts, "TubBody")
+
+
+def build_clothesline(coll):
+    """晾衣绳：立柱 ⌀0.06×1.6 ×2（间距 1.1）+ 顶横杆 + 绳 y=1.55 + 搭布 0.5×0.6。
+
+    旧代码布顶 1.45、绳 1.55，布悬在绳下 0.1m；这里布顶（折边 1.56）压在绳上。
+    """
+    rig = []
+    for s, y in enumerate((-0.55, 0.55)):
+        rig.append(add_cyl(f"LinePost_{s}", 0.030, 1.600, (0.0, y, 0.800), "steel", coll,
+                           verts=12, bevel=0.002))
+        rig.append(add_box(f"LineCap_{s}", (0.16, 0.035, 0.035), (0.0, y, 1.585),
+                           "steel", coll, bevel=0.004))
+    rig.append(add_cyl("LineRope", 0.008, 1.140, (0.0, 0.0, 1.550), "steel", coll,
+                       axis="Y", verts=8, bevel=0.0))
+    rig_obj = join_parts(rig, "Dorm2F_Water_LineRig")
+
+    cloth = [
+        add_box("ClothFront", (0.50, 0.012, 0.60), (0.0, -0.013, 1.250), "white", coll,
+                bevel=0.004),
+        add_box("ClothBack", (0.50, 0.012, 0.58), (0.0, 0.013, 1.260), "white", coll,
+                bevel=0.004),
+        add_box("ClothFold", (0.50, 0.040, 0.022), (0.0, 0.0, 1.549), "white", coll,
+                bevel=0.004),
+    ]
+    cloth_obj = join_parts(cloth, "Dorm2F_Water_LineCloth")
+    return [rig_obj, cloth_obj]
+
+
+def build_duty_set(coll):
+    """值日角：扫帚（柄 ⌀0.04×1.2 + 刷头 0.30×0.10×0.22）+ 簸箕 0.34×0.12×0.30。
+
+    落位沿用旧代码局部坐标：柄 x=-0.12、刷头 x=-0.02、簸箕 (0.16, 0.16)（Godot z）。
+    刷头拆成 6 条刷毛，簸箕做成开口三面围板（旧代码是一个实心盒）。
+    """
+    broom = [
+        add_cyl("BroomStick", 0.020, 1.200, (-0.12, 0.0, 0.620), "wood", coll,
+                verts=10, bevel=0.002),
+        add_cyl("BroomGrip", 0.023, 0.100, (-0.12, 0.0, 1.150), "wood_dark", coll,
+                verts=10, bevel=0.002),
+        add_box("BroomHead", (0.30, 0.22, 0.055), (-0.02, 0.0, 0.073), "wood_dark", coll,
+                bevel=0.004),
+    ]
+    for i in range(6):
+        x = -0.02 - 0.125 + i * 0.05
+        broom.append(add_box(f"Bristle_{i}", (0.042, 0.20, 0.048), (x, 0.0, 0.024),
+                             "wood", coll, bevel=0.003))
+    broom_obj = join_parts(broom, "BroomHandle_Body")
+
+    # 簸箕：局部原点在盘底中心；整件再落到旧代码 (x=+0.16, Godot z=+0.16)，
+    # 旧盒 center y=0.06、高 0.12 → 底面贴地，这里同样从 z=0 起。
+    pan = [
+        add_box("PanFloor", (0.34, 0.30, 0.012), (0.0, 0.0, 0.006), "steel", coll, bevel=0.003),
+        add_box("PanBack", (0.34, 0.02, 0.11), (0.0, 0.14, 0.055), "steel", coll, bevel=0.004),
+        add_box("PanSideL", (0.012, 0.28, 0.10), (-0.164, 0.0, 0.050), "steel", coll, bevel=0.003),
+        add_box("PanSideR", (0.012, 0.28, 0.10), (0.164, 0.0, 0.050), "steel", coll, bevel=0.003),
+        add_box("PanLip", (0.34, 0.02, 0.016), (0.0, -0.14, 0.008), "steel", coll, bevel=0.003),
+    ]
+    for part in pan:
+        for v in part.data.vertices:
+            v.co.x += 0.16
+            v.co.y += -0.16
+    pan_obj = join_parts(pan, "Dustpan")
+    return [broom_obj, pan_obj]
+
+
 # ── 材质 ─────────────────────────────────────────────────────────────
 def load_image(path, non_color=False):
     img = bpy.data.images.load(path, check_existing=True)
@@ -403,6 +554,10 @@ def main() -> int:
         ("prop_flag_base", build_flag_base),
         ("prop_flag", build_flag),
         ("prop_park_gate", build_park_gate),
+        # S22：宿舍 2F 生活件（同一张 prop 图集，运行期共享材质覆盖）
+        ("prop_laundry_tub", build_laundry_tub),
+        ("prop_clothesline", build_clothesline),
+        ("prop_duty_set", build_duty_set),
     ]
     for name, fn in specs:
         coll = new_collection(name)
