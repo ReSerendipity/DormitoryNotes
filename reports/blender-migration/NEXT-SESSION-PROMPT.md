@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（182 处，已从 238 降下来）换成 Blender 件」「PC 侧 3.4 ms 未定位」「WO 并行批收口后重出包复测」三类硬骨头。**
+**剩下的是「把剩下的代码几何（163 处，已从 238 降下来）换成 Blender 件」「PC 侧 3.4 ms 未定位」「WO 并行批收口后重出包复测」三类硬骨头。**
 
 ---
 
@@ -47,8 +47,8 @@
 
 ## 3. 不可违反的约束（违反即回退）
 
-1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=182 baseline=182`
-   （分文件：`CampusSpike.cs` 170 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1，冻结在
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=163 baseline=163`
+   （分文件：`CampusSpike.cs` 151 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1，冻结在
    `art/tools/code_geom_baseline.json`）。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
    `assets/art/models/**` 全部 VRAM 压缩（`compress/mode=2`，法线走 BC5）；
@@ -92,13 +92,13 @@ dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo
 # 4) 审计
 & $godot --path . --headless -- --audit                           # SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48
 # 5) 代码几何护栏
-python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=3 hits=182 baseline=182
+python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=3 hits=163 baseline=163
 # 6) 性能回归（GUI，3 次中位数，+8% 判红；0=PASS 1=回归 2=跑挂）
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
 > 当前 HEAD 口径（2026-12-03 10:20 实测）：build 0 error / headless `SPIKE_PASS built=1893 … on_floor=True`
-> + `P1A_PASS checks=1096` / audit `checks=219 na=1 failures=0 groups=48/48` / code geom `182/182` /
+> + `P1A_PASS checks=1096` / audit `checks=219 na=1 failures=0 groups=48/48` / code geom `163/163` /
 > perf `PERF_GATE_PASS median≈33.7 ms`（基线文件 `tools/perf_baseline.json` = 33.68 ms，dc 1329，prim 1,767,846，vram 1946 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
@@ -235,7 +235,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 170 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1（2026-12-03 S24 后）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 151 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1（2026-12-03 S25 后）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -272,6 +272,11 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   该段收益是资产成为唯一几何来源）。`Vis_*` 立面盘点的结论：两翼窗阵留代码（夜景亮窗 +
   `Vis_WinGlassBatch`/`Vis_*Batch` 审计耦合），`BuildPlayground` / `BuildOutsideRing` 地面薄板也留。
   `BuildPlayground` 6 处、`BuildOutsideRing` 9 处是地面薄板（BLB 化只多 dc、颜色反而失准），建议留。
+  ⑥ **校园前区三件道具已收口**（S25，报告 `S25-report.md`）——停车场轿车×7（105 盒/轮 →
+  `site_car.glb` 每台 4 mesh，7 色车身逐台覆盖）+ 公告栏（8 盒 → 4 mesh）+ 单杠（3 盒 → 1 mesh），
+  源码 **19 处 → 3 件 GLB**、运行时 116 → 33 个 MeshInstance；停车场机位同机 A/B
+  **dc 1463 → 1167（−296）**，主性能机位因看不见停车场 dc/vram 持平；`CampusSpike.cs`
+  170 → 151、全局 **182 → 163**。新增 dev-only `--p1s25-shot`（公告栏/单杠取景）。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
 - **验收（每批）**：hits 严格下降且 `SCENE_AUDIT_PASS failures=0`；新件在夜景下无点状高光；
@@ -419,7 +424,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 1. [ ] `git status` 看清哪些是 WO 线的脏改动；确认本刀只碰自己的文件。
 2. [ ] 读 `README.md` 建模政策 + `FINAL.md` §九 + 本文件 §8。
 3. [ ] 设 `DOTNET_ROOT` / `PATH` / `DOTNET_ROLL_FORWARD`；确认 `$godot`、`$blender` 路径存在。
-4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit 219 / codegeom 182 / perf 31–36 ms）。
+4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit 219 / codegeom 163 / perf 31–36 ms）。
 5. [ ] 按 §8 选一条任务，先写「这条怎么验收」，再动手。
 6. [ ] 做完：门禁绿 → 真机/取景验证 → 更新 FINAL → 分刀提交（`-s`）。
 7. [ ] 真机测完：恢复 `reports/_dn_save.json`、停应用、记热状态。
@@ -430,7 +435,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 ## 14. 一页速查（贴在手边）
 
 ```
-门禁：build 0err / tests 605 / SPIKE+P1A / audit 219·na1·0fail·48组 / codegeom 182 / perf_regression PASS
+门禁：build 0err / tests 605 / SPIKE+P1A / audit 219·na1·0fail·48组 / codegeom 163 / perf_regression PASS
 真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1 ；标题「继续」(1390,617)
 改时间：推 reports\_dn_road_night.json → run-as cp → force-stop → monkey → 继续
 量帧：atrace -t 15 gfx + tools\atrace_fps.py ；必须带 Thermal Status

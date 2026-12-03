@@ -1483,42 +1483,17 @@ public partial class CampusSpike : Node3D
             // 确定性朝向（源仓 Random.value<0.5 → 索引奇偶替代）
             car.RotationDegrees = new Vector3(0, i % 2 == 0 ? 0 : 180, 0);
             group.AddChild(car);
-            // AUD-541 合批口径：按名共享缓存（GeometryKit.Solid 缓存），逐车不同色但同色两件共享
-            var bodyColor = GeometryKit.Solid("CarBody" + i, carColors[i % carColors.Length]);
-            car.AddChild(GeometryKit.Box("Body", new Vector3(1.85f, 0.55f, 4.3f),
-                new Vector3(0, 0.55f, 0), bodyColor));
+            // S25：15 个盒体/圆柱 → site_car.glb（车身/玻璃/铁件/车牌 4 mesh）。
+            // 车身按 CarBody{i} 换共享色，玻璃/铁件/车牌仍用旧 Solid 实例；AUD-541 口径不变。
+            Node3D? carKit = InstantiateSiteAsset(SiteAssetDir, "site_car", car,
+                "CarKit_" + i, Vector3.Zero);
+            if (carKit != null)
+            {
+                ApplyCarMaterials(carKit, i, carColors[i % carColors.Length], glass, tire, line);
+            }
             car.AddChild(GeometryKit.StaticBox("Body_Body", new Vector3(1.85f, 0.55f, 4.3f),
                 new Vector3(0, 0.55f, 0)));
-            car.AddChild(GeometryKit.Box("Cabin", new Vector3(1.65f, 0.6f, 2.1f),
-                new Vector3(0, 1.12f, -0.2f), bodyColor));
-            car.AddChild(GeometryKit.Box("Windshield", new Vector3(1.5f, 0.5f, 0.1f),
-                new Vector3(0, 1.12f, 0.9f), glass));
-            car.AddChild(GeometryKit.Box("RearWindow", new Vector3(1.5f, 0.45f, 0.1f),
-                new Vector3(0, 1.12f, -1.3f), glass));
-            foreach (float sideX in new[] { -0.86f, 0.86f })
-            {
-                string side = sideX < 0 ? "L" : "R";
-                car.AddChild(GeometryKit.Box("WinSide_" + side + "_" + i,
-                    new Vector3(0.03f, 0.45f, 1.7f), new Vector3(sideX, 1.12f, -0.2f), glass));
-                car.AddChild(GeometryKit.Box("DoorSeam_" + side + "_" + i,
-                    new Vector3(0.012f, 0.52f, 0.045f),
-                    new Vector3(sideX < 0 ? -0.94f : 0.94f, 0.55f, -0.6f), tire));
-                car.AddChild(GeometryKit.Box("Mirror_" + side + "_" + i,
-                    new Vector3(0.16f, 0.09f, 0.08f),
-                    new Vector3(sideX < 0 ? -1.0f : 1.0f, 1.02f, 0.75f), tire));
-            }
-            car.AddChild(GeometryKit.Box("PlateRear", new Vector3(0.55f, 0.16f, 0.03f),
-                new Vector3(0, 0.45f, -2.17f), line));
-            for (int w = 0; w < 4; w++)
-            {
-                float wx = w % 2 == 0 ? -0.92f : 0.92f;
-                float wz = w < 2 ? 1.4f : -1.4f;
-                var wheel = GeometryKit.Cylinder("Wheel_" + i + "_" + w, 0.62f, 0.24f,
-                    new Vector3(wx, 0.32f, wz), tire);
-                wheel.RotationDegrees = new Vector3(0, 0, 90);
-                car.AddChild(wheel);
-            }
-            BuiltCount += 30;
+            BuiltCount += 5;
         }
 
         // 宣传栏 @ (9,-46)（源仓同坐标；主路东侧、南门内侧）
@@ -1526,35 +1501,31 @@ public partial class CampusSpike : Node3D
         group.AddChild(board);
         var frameMat = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
         var faceMat = GeometryKit.Solid("BoardFace", new Color(0.16f, 0.2f, 0.24f));
-        board.AddChild(GeometryKit.Box("Face", new Vector3(4.4f, 2.2f, 0.25f),
-            new Vector3(0, 1.8f, 0.05f), faceMat));
-        board.AddChild(GeometryKit.Box("Frame", new Vector3(4.7f, 2.5f, 0.2f),
-            new Vector3(0, 1.8f, 0), frameMat));
-        board.AddChild(GeometryKit.Box("Roof", new Vector3(5f, 0.15f, 0.8f),
-            new Vector3(0, 3.15f, 0.2f), frameMat));
-        board.AddChild(GeometryKit.Box("PostL", new Vector3(0.2f, 1.2f, 0.2f),
-            new Vector3(-1.8f, 0.6f, 0), frameMat));
-        board.AddChild(GeometryKit.Box("PostR", new Vector3(0.2f, 1.2f, 0.2f),
-            new Vector3(1.8f, 0.6f, 0), frameMat));
         var paperW = GeometryKit.Solid("NoticePaperWhite", new Color(0.93f, 0.92f, 0.88f));
         var paperY = GeometryKit.Solid("NoticePaperAged", new Color(0.87f, 0.83f, 0.70f));
-        board.AddChild(GeometryKit.Box("NoticePaper_0", new Vector3(0.6f, 0.8f, 0.02f),
-            new Vector3(-1.2f, 1.9f, 0.19f), paperW));
-        board.AddChild(GeometryKit.Box("NoticePaper_1", new Vector3(0.6f, 0.8f, 0.02f),
-            new Vector3(0f, 1.9f, 0.19f), paperY));
-        board.AddChild(GeometryKit.Box("NoticePaper_2", new Vector3(0.6f, 0.8f, 0.02f),
-            new Vector3(1.2f, 1.9f, 0.19f), paperW));
-        BuiltCount += 7;
+        // S25：8 个盒体 → site_board.glb（面/框/纸白/纸旧 4 mesh），组名保持 AnnouncementBoard
+        // 供 P22GateShot / ParityBaselineShot 的取景断言直取。
+        Node3D? boardKit = InstantiateSiteAsset(SiteAssetDir, "site_board", board,
+            "BoardKit", Vector3.Zero);
+        if (boardKit != null)
+        {
+            OverrideSiteAssetMaterial(boardKit, "BoardFace", faceMat);
+            OverrideSiteAssetMaterial(boardKit, "BoardFrame", frameMat);
+            OverrideSiteAssetMaterial(boardKit, "BoardPaperWhite", paperW);
+            OverrideSiteAssetMaterial(boardKit, "BoardPaperAged", paperY);
+        }
+        BuiltCount += 4;
 
         // 体育器材·单杠（源仓场东南角坐标）
         var steel = GeometryKit.Solid("SportsSteel", new Color(0.36f, 0.38f, 0.40f));
-        group.AddChild(GeometryKit.Box("Bars_Post_L", new Vector3(0.12f, 1.5f, 0.12f),
-            new Vector3(-25.4f, 0.75f, -36.5f), steel));
-        group.AddChild(GeometryKit.Box("Bars_Post_R", new Vector3(0.12f, 1.5f, 0.12f),
-            new Vector3(-24.6f, 0.75f, -36.5f), steel));
-        group.AddChild(GeometryKit.Box("Bars_Bar", new Vector3(1.5f, 0.09f, 0.09f),
-            new Vector3(-25f, 1.5f, -36.5f), steel));
-        BuiltCount += 3;
+        // S25：两柱一横杆 → site_bars.glb（单 mesh），pivot 落在 (−25,0,−36.5)
+        var barsRack = new Node3D { Name = "Bars_Rack", Position = new Vector3(-25f, 0f, -36.5f) };
+        group.AddChild(barsRack);
+        Node3D? barsKit = InstantiateSiteAsset(SiteAssetDir, "site_bars", barsRack,
+            "BarsKit", Vector3.Zero);
+        if (barsKit != null)
+            OverrideAllSiteAssetMaterials(barsKit, steel);
+        BuiltCount += 1;
 
         // 体育器材·篮球架（批 3 续件，2026-11-20）：源仓逐值不在本机——按篮球活动点
         // (23,0,-34) 语义位替位（其招牌「篮球架」所指），残差注记候源仓核对销账（D14 先例）。
@@ -4134,6 +4105,63 @@ public partial class CampusSpike : Node3D
         inst.RotationDegrees = new Vector3(0f, yawDegrees, 0f);
         parent.AddChild(inst);
         return inst;
+    }
+
+    /// <summary>S25：按 mesh 名把 GLB 件换回既有共享 Solid（含「单 mesh 收进根」的件）。</summary>
+    private static void OverrideSiteAssetMaterial(Node3D root, string meshName, Material mat)
+    {
+        if (root is MeshInstance3D rootMesh && rootMesh.Name.ToString() == meshName)
+        {
+            rootMesh.MaterialOverride = mat;
+        }
+        foreach (Node child in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (child is MeshInstance3D mesh && mesh.Name.ToString() == meshName)
+            {
+                mesh.MaterialOverride = mat;
+            }
+        }
+    }
+
+    /// <summary>S25：单 mesh 件（根/子层级随 Godot 导入器变）统一换一份共享材质。</summary>
+    private static void OverrideAllSiteAssetMaterials(Node3D root, Material mat)
+    {
+        if (root is MeshInstance3D rootMesh)
+        {
+            rootMesh.MaterialOverride = mat;
+        }
+        foreach (Node child in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (child is MeshInstance3D mesh)
+            {
+                mesh.MaterialOverride = mat;
+            }
+        }
+    }
+
+    /// <summary>S25：site_car 的 4 个 mesh 分流——车身按序号换色，其余共用既有 Solid。</summary>
+    private static void ApplyCarMaterials(Node3D root, int index, Color bodyColor,
+        Material glass, Material tire, Material plate)
+    {
+        foreach (Node child in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (child is not MeshInstance3D mesh)
+            {
+                continue;
+            }
+            Material? mat = mesh.Name.ToString() switch
+            {
+                "CarBody" => GeometryKit.Solid("CarBody" + index, bodyColor),
+                "CarGlass" => glass,
+                "CarTrim" => tire,
+                "CarPlate" => plate,
+                _ => null,
+            };
+            if (mat != null)
+            {
+                mesh.MaterialOverride = mat;
+            }
+        }
     }
 
     /// <summary>

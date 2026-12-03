@@ -23,6 +23,7 @@ public partial class P1SiteShot : Node
         {
             if (arg == "--p1site-shot" || arg == "--p1veg-shot" || arg == "--p1ground-shot"
                 || arg == "--p1props-shot" || arg == "--p1civic-shot" || arg == "--p1diag-shot"
+                || arg == "--p1s25-shot"
                 || arg == "--p1perf" || arg == "--p1final-shot")
                 return true;
         }
@@ -151,6 +152,16 @@ public partial class P1SiteShot : Node
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--p1civic-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool S25Mode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1s25-shot")
                 return true;
         }
         return false;
@@ -564,6 +575,17 @@ public partial class P1SiteShot : Node
             // W5 停车场：两排 6 位（分割线/缘线/挡车器）+ 道闸
             await Shoot(clock, player, playerCam, 540, new Vector3(36.0f, 0.2f, -8.0f), 0f, 0.16f,
                 "s16-parking-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (S25Mode())
+        {
+            // S25 校园前区三件：公告栏正面 / 单杠侧视（停车场复用 --p1props-shot 的 W5）。
+            await Shoot(clock, player, playerCam, 600, new Vector3(9f, 0.2f, -38f), 0f, 0.03f,
+                "s25-board-0900.png");
+            await Shoot(clock, player, playerCam, 600, new Vector3(-20f, 0.2f, -34f), 100f, 0.03f,
+                "s25-bars-0900.png");
             GetTree().Quit(0);
             return;
         }
