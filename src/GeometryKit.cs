@@ -617,6 +617,38 @@ public static class GeometryKit
         return mat;
     }
 
+    /// <summary>
+    /// 磁盘 atlas 材质（S21 prop kit）：一张 trim + 一张 ORM + 一张 normal，
+    /// 一次 GD.Load、按名进 SolidCache 共享。与 `Textured`/`TexturedAsset` 同一判据，
+    /// AUD-541 认它是共享实例；跨资产共用一个材质也意味着显存里只有一份图集
+    /// （S20 的 cls 是「每件 glb 各带一份 2K 图」，此处不再重蹈）。
+    /// </summary>
+    public static StandardMaterial3D AtlasAsset(string name, string albedoPath, string ormPath,
+        string normalPath, Vector3? uvScale = null, bool doubleSided = false)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+        {
+            return cached;
+        }
+
+        var mat = new StandardMaterial3D
+        {
+            ResourceName = name,
+            AlbedoColor = Colors.White,
+            AlbedoTexture = GD.Load<Texture2D>(albedoPath),
+            OrmTexture = GD.Load<Texture2D>(ormPath),
+            NormalTexture = GD.Load<Texture2D>(normalPath),
+            Uv1Scale = uvScale ?? Vector3.One,
+        };
+        if (doubleSided)
+        {
+            mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        }
+
+        SolidCache[name] = mat;
+        return mat;
+    }
+
     /// <summary>已挂 CC0 磁盘贴图的材质 → Def（AUD-402 逐张对账用）。</summary>
     public static IReadOnlyDictionary<string, Cc0SurfaceTextures.Def> ExternalMaterials => ExternalCatalog;
 

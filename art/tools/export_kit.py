@@ -34,6 +34,9 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--only", default="", help="逗号分隔的 collection 名；留空 = 整个文件全部 collection")
     ap.add_argument("--tex-max", type=int, default=0,
                     help="贴图边长上限（px）；0 = 保持原图。小件用 1024 降体积，导出后自动 reload 还原")
+    ap.add_argument("--no-tex", action="store_true",
+                    help="不把贴图烘进 glb：asset kit 运行期用共享图集材质覆盖时用，"
+                         "避免每件 glb 各带一份同图集（S21 prop kit 显存坑）")
     return ap.parse_args(argv)
 
 
@@ -134,7 +137,8 @@ def _restore_images(imgs: list) -> None:
             print(f"[warn] 贴图还原失败 {img.name}: {exc}")
 
 
-def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int = 0) -> str:
+def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int = 0,
+               no_tex: bool = False) -> str:
     os.makedirs(out_dir, exist_ok=True)
     objs = collect_objects(coll)
     meshes = [o for o in objs if o.type == "MESH" and not o.name.startswith("COL_")]
@@ -184,11 +188,15 @@ def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int
             export_cameras=False,
             export_lights=False,
         )
+        if no_tex:
+            # 'NONE' = 不写贴图（材质只留因子）；运行期由 GeometryKit atlas 材质覆盖。
+            kwargs["export_image_format"] = "NONE"
         try:
             bpy.ops.export_scene.gltf(**kwargs)
         except TypeError as exc:
             # 版本差异兜底：去掉可能不存在的参数重试一次，仍失败则抛出。
-            for key in ("export_tangents", "export_original_pbr", "export_morph"):
+            for key in ("export_tangents", "export_original_pbr", "export_morph",
+                        "export_image_format"):
                 kwargs.pop(key, None)
             bpy.ops.export_scene.gltf(**kwargs)
             print(f"[warn] glTF 导出参数回退（{exc}）")
@@ -240,7 +248,7 @@ def main() -> int:
 
     exported = []
     for coll in targets:
-        exported.append(export_one(coll, args.out, coll.name, args.tex_max))
+        exported.append(export_one(coll, args.out, coll.name, args.tex_max, args.no_tex))
     print(f"DONE exported={len(exported)}")
     return 0
 
