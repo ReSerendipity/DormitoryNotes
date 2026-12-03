@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
 using DormitoryNotes.Player;
 using DormitoryNotes.Quest;
 using DormitoryNotes.World;
@@ -153,6 +154,11 @@ namespace DormitoryNotes.Spike
                 _ = RunSeatProbe();
                 return;
             }
+            if (HasUserArg("--p22-glance"))
+            {
+                _ = RunGlanceProbe();
+                return;
+            }
             if (HasUserArg("--p22-crowdperf"))
             {
                 _ = RunCrowdPerfProbe();
@@ -162,10 +168,11 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// WO-09c 长凳坐下取证：`--p22-seat`。站到 Bench_3 前方按 E，检查三件事：
-        /// ① 髋关节落在座面以上 0.07（骨盆压座沿，不是浮空也不是陷进凳面）；
-        /// ② 两个脚踝仍在地面高度（坐地版会把脚伸出去，长凳版必须踩地）；
-        /// ③ 起身后回到站立（头高回到 1.42 一档、MovementLocked 解除）。
+        /// WO-09c/d 坐下取证：`--p22-seat`。长凳（sit_bench）与席地（sit）各走一遍
+        /// 「瞄准 → E 坐下 → 读数 → 出图 → E 起身 → 读数」，检查三件事：
+        /// ① 髋落到该坐法该有的高度（长凳 0.52 压在座面，席地 0.17 坐在地上）；
+        /// ② 两脚踝仍贴地（席地版会把脚伸出去，长凳版必须踩地）；
+        /// ③ 起身后 MovementLocked 解除、头高回到 1.42 一档。
         /// 判据看数字，不看图——坐姿摆错时渲染上仍像「一个蹲着的人」。
         /// </summary>
         private async Task RunSeatProbe()
@@ -191,21 +198,6 @@ namespace DormitoryNotes.Spike
             // ResetFirstPersonCamera() 把视高复位到站立档 1.45。
             player.SetThirdPerson(false);
 
-            var benches = new List<BenchInteractable>();
-            foreach (Node node in GetTree().Root.FindChildren("Bench_*", "Node3D", true, false))
-            {
-                if (node is BenchInteractable candidate)
-                {
-                    benches.Add(candidate);
-                }
-            }
-            if (benches.Count == 0)
-            {
-                GD.Print("WO-09c 坐下取证：找不到 BenchInteractable（长凳没挂交互件）");
-                GetTree().Quit(1);
-                return;
-            }
-
             InteractionSystem? interaction = player.GetNodeOrNull<InteractionSystem>("InteractionSystem");
             if (interaction == null)
             {
@@ -215,25 +207,84 @@ namespace DormitoryNotes.Spike
             }
             interaction.SelfTestDrive = true;
 
-            // 逐个长凳试：园区里有树/垃圾桶挡在座前，射线会先命中它们
-            // （FindInteractableInParent 只认父链上的交互件，命中路人件即整条失效）。
-            BenchInteractable? bench = null;
+            bool ok = true;
+            // 碰撞中心高度不同：长凳 SeatBody 在 0.42，席地贴地盒在 0.25，俯角要分开算
+            SitInteractable? bench = await FindSitAsync(
+                CollectSits("Bench_*"), player, camera, interaction, 0.42f, "bench");
+            if (bench == null)
+            {
+                GD.Print("WO-09c seat FAIL 六张长凳的射线全部被挡住，交互无从触发");
+                await SaveBrowShot($"p22-{_tag}-seat-miss");
+                ok = false;
+            }
+            else
+            {
+                await ProbeSitAsync(bench, "bench", avatar, player, camera, interaction);
+                // 第三人称回归：桌面默认越肩（相机在身后 3m）下，交互起点应回退到眼位，
+                // 低头对准长凳仍能锁定目标——否则正常游玩里长凳根本按不到 E。
+                // 必须紧跟着长凳探针做：席地探针会把人挪到别处，届时射线根本够不到这张凳。
+                // 起身后玩家背对长凳（坐向朝外），要先回身、再低头 60°。
+                player.SetThirdPerson(true);
+                player.LookTowards(bench.GlobalPosition - player.GlobalPosition);
+                camera.Rotation = new Vector3(-1.05f, 0f, 0f);
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+                GD.Print($"WO-09c seat thirdperson target={interaction.CurrentTarget?.Name ?? "-"}");
+            }
+
+            SitInteractable? spot = await FindSitAsync(
+                CollectSits("SitSpot_*"), player, camera, interaction, 0.25f, "ground");
+            if (spot == null)
+            {
+                GD.Print("WO-09d seat FAIL 两处席地坐下都瞄不到");
+                await SaveBrowShot($"p22-{_tag}-groundsit-miss");
+                ok = false;
+            }
+            else
+            {
+                await ProbeSitAsync(spot, "ground", avatar, player, camera, interaction);
+            }
+
+            interaction.SelfTestDrive = false;
+            GetTree().Quit(ok ? 0 : 1);
+        }
+
+        private List<SitInteractable> CollectSits(string pattern)
+        {
+            var list = new List<SitInteractable>();
+            foreach (Node node in GetTree().Root.FindChildren(pattern, "Node3D", true, false))
+            {
+                if (node is SitInteractable candidate)
+                {
+                    list.Add(candidate);
+                }
+            }
+            return list;
+        }
+
+        /// <summary>逐个候选试：园区里有树/垃圾桶挡在座前，射线会先命中它们
+        /// （FindInteractableInParent 只认父链上的交互件，命中路人件即整条失效）。</summary>
+        private async Task<SitInteractable?> FindSitAsync(
+            List<SitInteractable> candidates, FirstPersonController player, Camera3D camera,
+            InteractionSystem interaction, float aimY, string tag)
+        {
             bool diagnose = true;
-            foreach (BenchInteractable candidate in benches)
+            foreach (SitInteractable candidate in candidates)
             {
                 Vector3 dir = candidate.GlobalTransform.Basis.Z;
                 dir.Y = 0f;
                 dir = dir.LengthSquared() > 1e-6f ? dir.Normalized() : Vector3.Back;
-                // 站位 1.6m 外、正对长凳：太近会让视线俯角过陡（0.9m 时要低头 48°）
+                // 站位 1.6m 外、正对目标：太近会让视线俯角过陡（0.9m 时要低头 48°）
                 player.ApplySave(candidate.GlobalPosition + dir * 1.6f + Vector3.Up * 0.85f,
                     Mathf.RadToDeg(Mathf.Atan2(dir.X, dir.Z)));
                 // 俯角必须在等物理帧之前设好：InteractionSystem 用的是相机当前前向，
                 // 摆好站位却还平视的话，射线从座面上方飞过去（实测 6 张全打空）。
-                // 眼高约 1.45、座面 0.45、水平 1.6m ⇒ 低头 32°（Godot 相机 +X 是抬头，取负）
-                camera.Rotation = new Vector3(-0.56f, 0f, 0f);
+                // 眼高约 1.45、水平 1.6m ⇒ 长凳低头 33°、席地低头 37°（Godot 相机 +X 抬头，取负）
+                camera.Rotation = new Vector3(-Mathf.Atan((1.45f - aimY) / 1.6f), 0f, 0f);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
                 await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-                GD.Print($"WO-09c seat try {candidate.Name} target={interaction.CurrentTarget?.Name ?? "-"}");
+                GD.Print($"WO-09c seat[{tag}] try {candidate.Name} " +
+                    $"target={interaction.CurrentTarget?.Name ?? "-"}");
                 if (diagnose)
                 {
                     var q = PhysicsRayQueryParameters3D.Create(
@@ -241,43 +292,36 @@ namespace DormitoryNotes.Spike
                         camera.GlobalPosition + (-camera.GlobalTransform.Basis.Z) * 2.5f);
                     q.CollideWithAreas = false;
                     Godot.Collections.Dictionary hit = camera.GetWorld3D().DirectSpaceState.IntersectRay(q);
-                    string what = "-";
-                    if (hit.Count > 0)
-                    {
-                        what = hit["collider"].As<Node>()?.Name.ToString() ?? "?";
-                    }
-                    GD.Print($"WO-09c seat ray cam={camera.GlobalPosition.Snapped(Vector3.One * 0.01f)} " +
+                    string what = hit.Count > 0 ? (hit["collider"].As<Node>()?.Name.ToString() ?? "?") : "-";
+                    GD.Print($"WO-09c seat[{tag}] ray cam={camera.GlobalPosition.Snapped(Vector3.One * 0.01f)} " +
                         $"fwd={(-camera.GlobalTransform.Basis.Z).Snapped(Vector3.One * 0.01f)} " +
-                        $"bench={candidate.GlobalPosition.Snapped(Vector3.One * 0.01f)} hit={what}");
+                        $"spot={candidate.GlobalPosition.Snapped(Vector3.One * 0.01f)} hit={what}");
                     diagnose = false;
                 }
                 if (interaction.CurrentTarget == candidate)
                 {
-                    bench = candidate;
-                    break;
+                    return candidate;
                 }
             }
-            if (bench == null)
-            {
-                GD.Print("WO-09c seat FAIL 六张长凳的射线全部被挡住，交互无从触发");
-                await SaveBrowShot($"p22-{_tag}-seat-miss");
-                GetTree().Quit(1);
-                return;
-            }
+            return null;
+        }
 
-            Vector3 fwd = bench.GlobalTransform.Basis.Z;
-            fwd.Y = 0f;
-            fwd = fwd.LengthSquared() > 1e-6f ? fwd.Normalized() : Vector3.Back;
+        /// <summary>对一处坐点跑完整「坐下→出图→起身→出图」。</summary>
+        private async Task ProbeSitAsync(SitInteractable seat, string tag,
+            PlayerAvatar avatar, FirstPersonController player, Camera3D camera,
+            InteractionSystem interaction)
+        {
             await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
-            GD.Print($"WO-09c seat prompt bench={bench.Name} " +
+            GD.Print($"WO-09c seat[{tag}] prompt seat={seat.Name} " +
                 $"text={(interaction.CurrentTarget != null ? interaction.CurrentTarget.PromptText : "-")}");
 
             interaction.SelfTestInteractEdge = true;
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree().CreateTimer(0.7f), SceneTreeTimer.SignalName.Timeout);
-            DumpSeatPose(avatar, player, bench, "seated");
+            DumpSeatPose(avatar, player, seat, $"{tag}-seated");
+
             // 出图：左前 3/4 机位，朝向骨盆。正侧机位被近端座板挡住大腿、背面机位被
-            // 靠背挡住躯干，只有斜前方能同时看清「臀压在座面」和「两脚踩地」两处接触。
+            // 靠背挡住躯干，只有斜前方能同时看清「臀压住接触面」和「两脚踩地」两处接触。
             // 相机位置由 PlayerAvatar._Process 每帧按 _camSide/_camHeight/_camDist 重写，
             // 所以只能改这三个参数（dist 取负=落在玩家前方），朝向用 LookAt 定一次。
             player.SetThirdPerson(true);
@@ -289,46 +333,114 @@ namespace DormitoryNotes.Spike
                 player.GlobalPosition.Y - 0.30f, player.GlobalPosition.Z), Vector3.Up);
             camera.Fov = 55f;
             await ToSignal(GetTree().CreateTimer(0.6f), SceneTreeTimer.SignalName.Timeout);
-            await SaveBrowShot($"p22-{_tag}-seat-seated");
+            await SaveBrowShot($"p22-{_tag}-seat-{tag}");
 
-            // 起身：第三人称机位下射线够不到长凳，靠 ForcedTarget（坐下时长凳写入）
-            // 仍把目标指回本凳——这一步验的就是「坐姿下按 E 能起身」的完整链路。
-            GD.Print($"WO-09c seat stand edge target={interaction.CurrentTarget?.Name ?? "-"} " +
+            // 起身：第三人称机位下射线够不到坐点，靠 ForcedTarget（坐下时写入）
+            // 仍把目标指回本座——这一步验的就是「坐姿下按 E 能起身」的完整链路。
+            GD.Print($"WO-09c seat[{tag}] stand edge target={interaction.CurrentTarget?.Name ?? "-"} " +
                 $"forced={(interaction.ForcedTarget != null ? interaction.ForcedTarget.Name.ToString() : "-")}");
             interaction.SelfTestInteractEdge = true;
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
             await ToSignal(GetTree().CreateTimer(0.5f), SceneTreeTimer.SignalName.Timeout);
-            DumpSeatPose(avatar, player, bench, "stood");
-            await SaveBrowShot($"p22-{_tag}-seat-stood");
-
-            // 第三人称回归：桌面默认越肩（相机在身后 3m）下，交互起点应回退到眼位，
-            // 低头对准长凳仍能锁定目标——否则正常游玩里长凳根本按不到 E。
-            // 注意起身后玩家背对长凳（坐向朝外），要先回身、再低头 60°。
-            player.LookTowards(bench.GlobalPosition - player.GlobalPosition);
-            camera.Rotation = new Vector3(-1.05f, 0f, 0f);
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            GD.Print($"WO-09c seat thirdperson target={interaction.CurrentTarget?.Name ?? "-"}");
-            interaction.SelfTestDrive = false;
-            GetTree().Quit(0);
+            DumpSeatPose(avatar, player, seat, $"{tag}-stood");
+            await SaveBrowShot($"p22-{_tag}-stood-{tag}");
         }
 
-        /// <summary>坐下取证读数：髋/膝/踝离座面与离地高度，外加锁移动与 clip 名。</summary>
+        /// <summary>坐下取证读数：髋/膝/踝离地高度，外加锁移动与该坐法的目标髋高。</summary>
         private static void DumpSeatPose(
-            PlayerAvatar avatar, FirstPersonController player, BenchInteractable bench, string label)
+            PlayerAvatar avatar, FirstPersonController player, SitInteractable seat, string label)
         {
-            float floorY = bench.GlobalPosition.Y;
-            float seatTop = floorY + 0.45f;
+            float floorY = seat.GlobalPosition.Y;
+            // 长凳要压在座面（0.45+骨盆 0.07），席地就是坐在地面（髋 0.17）
+            float targetHip = seat.OnGround ? 0.17f : 0.52f;
             avatar.TryGetLegWorld(true, out Vector3 hip, out Vector3 knee, out Vector3 ankle, out _);
             avatar.TryGetFootWorld(out Vector3 footL, out Vector3 footR);
             avatar.TryGetHeadWorld(out Vector3 head);
-            GD.Print($"WO-09c seat {label} seated={bench.IsSeated} locked={player.MovementLocked} " +
+            GD.Print($"WO-09c seat {label} seated={seat.IsSeated} locked={player.MovementLocked} " +
                 $"playerY={player.GlobalPosition.Y - floorY:F3} " +
-                $"hip={hip.Y - floorY:F3} (座面 {seatTop - floorY:F3}, 目标 {0.52f:F3}) " +
+                $"hip={hip.Y - floorY:F3} (目标 {targetHip:F3}) " +
                 $"knee={knee.Y - floorY:F3} ankle={ankle.Y - floorY:F3} " +
                 $"footL={footL.Y - floorY:F3} footR={footR.Y - floorY:F3} " +
                 $"head={head.Y - floorY:F3}");
+        }
+
+        /// <summary>
+        /// WO-09d 幻听张望取证：`--p22-glance`。第三人称原地站住，发布一次
+        /// DelusionWhisperEvent（走真链路，不直接调 PlayGlance），每 0.2s 采一次
+        /// 「头骨相对静止姿态转过的角度」。判据三条：
+        /// ① 峰角 ≥ 45°（look_back 设计是头+颈+胸合计 78°，头骨实测约 74.6°）；
+        /// ② 窗口结束后回到 ≤ 5°（一次性动作，不能卡在回头位）；
+        /// ③ 峰值出现在 0.4~1.2s 之间（包络 0.38 处到顶，clip 1.6s）。
+        /// 峰角那一帧出图，肉眼复核脸是否真的侧过去了。
+        /// </summary>
+        private async Task RunGlanceProbe()
+        {
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar == null)
+            {
+                GD.Print("WO-09d 张望取证：主角模型缺失");
+                GetTree().Quit(1);
+                return;
+            }
+            // 张望只有第三人称看得见（第一人称下 _Process 整段早退，窗口会白跑到期）
+            avatar.EnableThirdPerson(true);
+            avatar.SetMobileThirdPerson(true);
+            player.ApplySave(new Vector3(0f, 0.85f, -30f), 0f);
+            camera.Rotation = Vector3.Zero;
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+
+            float rest = avatar.DebugHeadTurnDeg();
+            GD.Print($"WO-09d glance rest turn={rest:F1}deg");
+            EventBus.Publish(new DelusionWhisperEvent());
+            float peak = 0f;
+            int peakIdx = -1;
+            for (int i = 0; i < 10; i++)
+            {
+                await ToSignal(GetTree().CreateTimer(0.2f), SceneTreeTimer.SignalName.Timeout);
+                float deg = avatar.DebugHeadTurnDeg();
+                if (deg > peak)
+                {
+                    peak = deg;
+                    peakIdx = i;
+                }
+                GD.Print($"WO-09d glance t={(i + 1) * 0.2f:F1}s turn={deg:F1}deg " +
+                    $"clip={avatar.DebugActiveClip}");
+                if (i == 4)
+                {
+                    // 默认越肩机位（身后 4m、60°）里主角只占屏高 1/3，回头根本读不出来。
+                    // 取证改用头高侧后近机位：相机位置由 _Process 每帧按这三个参数重写。
+                    // side 取负：look_back 是往**左**肩转（实测首版用 +1.05 拍到的是后脑勺），
+                    // 站到转向那一侧才看得见脸，回头这个动作才算被证实。
+                    // 顺序很关键——必须先等一帧让新位置真正落到相机上，再 LookAt：
+                    // 反过来做的话 LookAt 用的是旧机位算的朝向，下一帧位置一改就拍成空场（实测过）。
+                    avatar.SetThirdPersonOffset(-1.05f, 1.62f, 1.45f);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    camera.Fov = 40f;
+                    if (avatar.TryGetHeadWorld(out Vector3 headPos))
+                    {
+                        camera.LookAt(headPos + Vector3.Up * 0.05f, Vector3.Up);
+                    }
+                    await SaveBrowShot($"p22-{_tag}-glance-mid");
+                }
+            }
+            await ToSignal(GetTree().CreateTimer(1.0f), SceneTreeTimer.SignalName.Timeout);
+            float tail = avatar.DebugHeadTurnDeg();
+            // 判据一律相对 rest 基线：idle 自己就把头摆在静止姿态偏 13.5° 处
+            // （量的是「头骨当前全局姿 vs 静止全局姿」），拿绝对 0° 当收尾会永远 FAIL。
+            float swing = peak - rest;
+            float settle = Mathf.Abs(tail - rest);
+            bool pass = swing >= 45f && settle <= 5f && peakIdx >= 1 && peakIdx <= 5;
+            GD.Print($"WO-09d glance peak={peak:F1}deg@t={(peakIdx + 1) * 0.2f:F1}s " +
+                $"swing={swing:F1}deg tail={tail:F1}deg settle={settle:F1}deg " +
+                $"verdict={(pass ? "PASS" : "FAIL")}");
+            GetTree().Quit(pass ? 0 : 1);
         }
 
         /// <summary>

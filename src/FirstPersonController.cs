@@ -41,10 +41,14 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     public bool Seated { get; private set; }
 
     /// <summary>
-    /// 坐姿视高下沉：sit_bench 头骨 1.098 vs 站立 1.422（rig 原点口径），
+    /// 坐姿视高下沉的默认档（长凳）：sit_bench 头骨 1.098 vs 站立 1.422（rig 原点口径），
     /// 眼在头骨上方 0.03，所以第一人称视点也要跟着下来，否则坐在凳上却是站着的高度。
+    /// 坐地版更矮，由交互件按 clip 传值（见 SetSeated 的 eyeDrop）。
     /// </summary>
     private const float SeatedEyeDrop = 0.324f;
+
+    /// <summary>当前坐姿的下沉量；起身后无所谓，坐下时由 SetSeated 写入。</summary>
+    private float _seatedEyeDrop = SeatedEyeDrop;
 
     /// <summary>坐下前强制起身：蹲着坐下会叠成两截姿势（程序化蹲 + clip 蹲）。</summary>
     public void ForceStand()
@@ -58,10 +62,11 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     /// 物理会把人整体顶到座面上（实测胶囊中心被抬到 1.30，比坐姿高 0.45）。
     /// 冻结位置靠 _PhysicsProcess 在 MovementLocked 时提前返回；起身先移回站位再恢复碰撞。
     /// </summary>
-    public void SetSeated(bool seated)
+    public void SetSeated(bool seated, float eyeDrop = SeatedEyeDrop)
     {
         Seated = seated;
         MovementLocked = seated;
+        _seatedEyeDrop = eyeDrop;
         Velocity = Vector3.Zero;
         if (_collisionShape != null)
         {
@@ -402,7 +407,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         }
 
         float targetCameraY = Seated
-            ? _standCameraY - SeatedEyeDrop
+            ? _standCameraY - _seatedEyeDrop
             : (IsCrouching ? _standCameraY - CrouchEyeDrop : _standCameraY);
         float factor = Mathf.Clamp(CrouchTransitionSpeed * dt, 0f, 1f);
         _currentCameraY = Mathf.Lerp(_currentCameraY, targetCameraY, factor);

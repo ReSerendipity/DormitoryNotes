@@ -200,10 +200,12 @@ blender -b --factory-startup -P art/tools/derive_hero_poses.py -- <in.glb> <out.
 
 - `sit`（坐地版）与 `look_back` 仍**没有触发点**：长凳坐下已由 §11 接通（用新派生的
   `sit_bench`），坐地版留给篝火/草地类玩法，回头留给「听见身后动静」的脚本事件。
+  ——**两项均已在 §12 收口**：席地坐点 ×2、幻听触发的回头张望。
 - 报废/半合格的三份 UniMate 源文件（`ai_hero_v4_look_back.fbx`、`ai_hero_v4_sit.fbx`、
   `ai_hero_v4_sit2.fbx`）留在 `assets/art/raw/` 当证据，各 73 MB；确认不需要复看后可以清。
 - `crouch_idle` 首尾帧不完全一致（髋 −0.301 vs −0.2755），循环会有轻微跳；本轮按普通循环播，
   观感上可接受，要严格平滑可以做 ping-pong 或首尾对齐。
+  ——**实测远不止「轻微」**（回绕瞬跳：头 27°、中指末节 72°），已在 §12.1 修掉。
 - **全链路资产必须当轮提交**：WO-08d 的 `ai_hero_v4_all.glb` 没提交，本轮一次
   `git checkout HEAD --` 就把带头基线静默退回无脸版（恢复过程见 §6）。
 
@@ -287,5 +289,115 @@ WO-09b seat thirdperson target=Bench_1
 | `--p22-seat` | 见 §11.4 |
 | `--p22-stride` | 走 0.46 / 跑 0.66 / 蹲 0.44（基线 0.44/0.66/0.42，逐帧物理量测的抖动带） |
 | `--p22-crouch` | 蹲立膝 87.0/77.0、头 1.082、踝 0.082/0.109 贴地，与基线一致 |
+| `--parity-shot` | 10 机位基线全部刷新 |
+| 积分 | **0** |
+
+## 12. WO-09d：`crouch_idle` 接缝、`look_back` / 坐地版 `sit` 的触发点
+
+§10 遗留的三项一起收口。全部零积分（Blender 派生 + 引擎接线，无 Cowork）。
+
+### 12.1 `crouch_idle` 的跳帧比记载的严重得多
+
+旧报告写的是「髋 −0.301 vs −0.2755，轻微跳」。按「回绕步长 ÷ 逐帧中位步长」重新量
+（判据不能拿首末帧直接相减：循环 clip 的末帧本来就该是「回绕后的下一帧」，不是首帧）：
+
+| clip | 逐帧中位步长 | 回绕那一步 | 比值 | 判读 |
+|---|---|---|---|---|
+| **crouch_idle** | 头 0.55° / 右中指末节 1.34° | **头 27.1°** / 右中指末节 **72.4°** / 右前臂 49.4° / 髋 16mm | **115×** | 蹲住不动却每 1.27s 猛抽一下 |
+| idle | — | 0.26mm | 4.8× | 合格 |
+| look_back / sit / sit_bench | 派生 clip，首末帧本就重合 | 0.17mm | — | 合格 |
+| walk / run | 常规最快步长的一半 | 46mm / 76° | 5.5× | AI clip 固有粗糙度，**本轮不动** |
+
+walk/run 的回绕只是常规最快步长的约 2 倍（跑步 76° 听着大，但单帧常规步长就有 35°），
+观感上是「落地那一下」而不是抽搐；修它要动步幅基线（`--p22-stride` 0.44/0.66/0.42），
+本轮不碰，只在报告留数。
+
+`crouch_idle` 是静止 idle（逐帧几乎不动），27° 的头瞬跳就是缺陷。修法：
+把接缝摊到末 12 帧，越接近末帧越向首帧收敛（`smooth_loop`，矩阵分解后位置线性插 + 旋转 slerp）。
+结果 **72.35° → 0.03°**，每帧最多多走 2.3°，落在该骨自身的常规步长以内。
+
+### 12.2 顺带发现的坑：重导脚本会把整批 AI clip 压成 0.8× 速
+
+第一次重导出来的 GLB 里 `walk` 1.0s→0.8s、`idle` 1.5s→1.2s、`run` 0.533s→0.4s——
+`bpy.ops.wm.read_factory_settings()` 把场景 fps 设成 **24**，而资产的动作轨按 **30fps** 采样，
+导入器把键值落到 1..24 的帧号上，再按 30fps 导出就成了 0.8×。
+若这批 clip 直接入库，步幅标定（`WalkClipGroundSpeedV3` 等）会全部作废，滑步比立刻反弹。
+
+修法：`main()` 里**导入之前**设 `scene.render.fps = 30`。修后逐条对账
+（`glb_anim_inventory.py`：键数/首末时间/步长）与入库资产完全一致，
+7 条 clip 一条都没被截断或拉伸。
+
+### 12.3 `look_back` 接进臆想通道
+
+- 新事件 `DelusionWhisperEvent`：`DelusionSystem.PlayWhisper()` 在放幻听时发布，
+  不带载荷（方位/音量归 AudioManager，这个事件只给观感层一个「时机」）。
+- `PlayerAvatar` 订阅它 → `PlayGlance()` 开一个 1.6s 窗口，`UpdateLocomotion` 在
+  「原地、未蹲、未坐」时把 clip 切到 `look_back`，窗口结束自动回 idle。
+- 窗口期间玩家起步/蹲下就**就地作废**（不清窗口而继续播会把腿钉在 idle 定格帧上，
+  边走边回头会立刻看出滑步）。用墙钟毫秒而不是帧累计：第一人称下 `_Process` 整段早退，
+  帧累计会让窗口「冻结」成永久。
+
+取证 `--p22-glance`（判据相对 rest 基线，不能拿绝对 0°：idle 静止时头骨就带 13.5° 偏置）：
+
+```
+WO-09d glance rest turn=13.5deg
+WO-09d glance t=0.6s turn=85.6deg clip=look_back      ← 峰值前后
+WO-09d glance peak=87.6deg@t=0.6s swing=74.1deg tail=13.8deg settle=0.3deg verdict=PASS
+```
+
+峰角 **74.1°**（设计 78°，头+颈+胸分摊）、窗口后回落 **0.3°**、峰值落在 0.6s（包络 0.38 处到顶）。
+出图 [p22-wo09d2-glance-mid.png](p22-wo09d2-glance-mid.png)：侧脸可见、身体仍朝前、背包在背后。
+
+### 12.4 坐地版 `sit` 接进玩法
+
+`BenchInteractable` 泛化成 **`SitInteractable`**：一套状态机 + 两种坐法，
+差异只有三处（clip / 第一人称视高下沉 / 骨盆是否对齐座面）。
+
+| 坐法 | clip | 视高下沉 | 落点 | 起身后退 |
+|---|---|---|---|---|
+| 长凳（6 张） | `sit_bench` | 0.324（头骨 1.098） | 座面中心后 0.034，髋 0.52 | 0.70 |
+| 席地（2 处） | `sit` | 0.695（头骨 0.727） | 就地，髋 0.17 | 0.90 |
+
+席地的 0.90 是被物理逼出来的：坐点自己也有一块贴地碰撞盒（射线要能瞄上），
+原地起身等于站到盒子上——实测胶囊被顶到 1.35（盒顶 0.5 + 囊心 0.85）。
+长凳的 0.70 同理（半径 0.35 + 座面半深 0.25 + 骨盆 0.034 ⇒ 0.634 起步）。
+
+落位：`SitSpot_0/1` 在两张湖岸长凳之间的步道空地 `(-2.5,0,-84)` / `(5.5,0,-84)`，面向湖。
+试过挪到湖侧草坡（`-9.5,-88` / `-3,-90`），坐点本身成立（髋 0.145、踝 0.073），
+但那里紧贴驳岸立面，3/4 取证机位被墙挡住半身、复核不出接触关系，已退回步道。
+
+取证 `--p22-seat`（长凳 + 席地各一遍，中途不再挪位，第三人称回归紧跟在长凳之后）：
+
+```
+WO-09c seat bench-seated  seated=True locked=True  hip=0.495(目标0.520) ankle=0.068/0.070 head=1.108
+WO-09c seat bench-stood   seated=False locked=False hip=0.863 ankle=0.148 head=1.482
+WO-09c seat thirdperson   target=Bench_1
+WO-09c seat ground-seated seated=True locked=True  hip=0.145(目标0.170) ankle=0.073/0.093 head=0.742
+WO-09c seat ground-stood  seated=False locked=False hip=0.863 ankle=0.148 head=1.482
+```
+
+出图：[p22-wo09d2-seat-bench.png](p22-wo09d2-seat-bench.png)、
+[p22-wo09d2-stood-bench.png](p22-wo09d2-stood-bench.png)、
+[p22-wo09d2-seat-ground.png](p22-wo09d2-seat-ground.png)、
+[p22-wo09d2-stood-ground.png](p22-wo09d2-stood-ground.png)。
+
+### 12.5 对账口径同步
+
+- `P1aSelfTest`：长凳 6 + 席地 2 两处正向计数（P1A 1095→**1096**）。
+- `SceneWiringAudit`：新增 **AUD-527b**（席地坐点 2 处、各一块 `SitSpotBody` 贴地碰撞体），
+  AUD-527 的「坐面 6」口径不变（席地碰撞体单独命名，不混进长凳坐面）。
+
+### 12.6 门禁（最终资产 5,344,216 B / 7 clip）
+
+| 门 | 结果 |
+|---|---|
+| `dotnet build` | 0 error |
+| `dotnet test` | **605 通过 / 0 失败** |
+| `--headless --quit-after 120000` | **SPIKE_PASS built=1893** / **P1A_PASS checks=1096** |
+| `-- --audit` | **SCENE_AUDIT_PASS checks=217 na=1 failures=0 groups=48/48** |
+| `--p22-seat` | 见 §12.4（长凳 + 席地 + 第三人称回归全过） |
+| `--p22-glance` | 见 §12.3（PASS） |
+| `--p22-stride` | 走 0.45 / 跑 0.66 / 蹲 0.43（基线 0.44/0.66/0.42，抖动带内） |
+| `--p22-crouch` | 蹲立膝 87.0/76.8、头 1.082、踝 0.081/0.110 贴地 |
 | `--parity-shot` | 10 机位基线全部刷新 |
 | 积分 | **0** |

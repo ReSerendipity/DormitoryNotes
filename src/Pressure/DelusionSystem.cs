@@ -279,6 +279,8 @@ namespace DormitoryNotes.Pressure
         private void PlayWhisper()
         {
             RequestSound(GD.Randf() < 0.5f ? DelusionSound.Whisper : DelusionSound.Heartbeat, 0.3f);
+            // WO-09d：幻听同时通知观感层，主角把头转回去看一眼（第三人称下玩家看得见）。
+            EventBus.Publish(new DelusionWhisperEvent());
         }
 
         /// <summary>

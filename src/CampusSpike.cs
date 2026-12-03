@@ -1262,7 +1262,7 @@ public partial class CampusSpike : Node3D
         float[] slatZ = { -0.165f, -0.055f, 0.055f, 0.165f };
         for (int i = 0; i < placements.Length; i++)
         {
-            var bench = new BenchInteractable { Name = $"Bench_{i}", Position = placements[i].pos };
+            var bench = new SitInteractable { Name = $"Bench_{i}", Position = placements[i].pos };
             bench.RotationDegrees = new Vector3(0, placements[i].yaw, 0);
             bench.SetPromptText("坐下");
 
@@ -1292,6 +1292,35 @@ public partial class CampusSpike : Node3D
                 new Vector3(0.86f, 0.58f, 0), metal));
 
             group.AddChild(bench);
+            BuiltCount++;
+        }
+
+        // WO-09d 坐地版（sit clip）：湖岸步道上的两处「席地而坐」。
+        // 不新造资产——两张湖岸长凳之间的步道空地，学生本来就坐那儿。
+        // 试过挪到湖侧草坡（-9.5,-88 / -3,-90）：坐点本身成立（髋 0.145、踝 0.073），
+        // 但那里紧贴驳岸立面，3/4 取证机位被墙挡住整半身，复核不出接触关系，已退回步道。
+        // 碰撞体只是一块贴地隐形盒，让射线能瞄上即可（口径同 EnvClue 的 Body）。
+        (Vector3 pos, float yaw)[] groundSpots =
+        {
+            (new Vector3(-2.5f, 0f, -84f), 180f),   // 两张湖岸长凳之间，面向湖
+            (new Vector3(5.5f, 0f, -84f), 180f),    // 同上，东侧避让宿舍楼 x≥6 的界线
+        };
+        for (int i = 0; i < groundSpots.Length; i++)
+        {
+            var spot = new SitInteractable
+            {
+                Name = $"SitSpot_{i}",
+                Position = groundSpots[i].pos,
+            };
+            spot.RotationDegrees = new Vector3(0, groundSpots[i].yaw, 0);
+            spot.SetGroundMode(true);
+            spot.SetPromptText("席地坐下");
+            // 0.9×0.5×0.9 贴地盒：中心 0.25，上沿 0.7——低头就能瞄到，又不会挡路。
+            // 名字不能沿用 SeatBody：审计 AUD-527 按这个名字数「坐面 = 6 张长凳」，
+            // 席地是另一类接触面，单独命名才对得上账。
+            spot.AddChild(GeometryKit.StaticBox("SitSpotBody",
+                new Vector3(0.9f, 0.5f, 0.9f), new Vector3(0f, 0.25f, 0f)));
+            group.AddChild(spot);
             BuiltCount++;
         }
     }

@@ -374,6 +374,13 @@ namespace DormitoryNotes.Core.Events
         }
     }
 
+    /// <summary>
+    /// 幻听落地（WO-09d）：DelusionSystem 决定「这一刻玩家听到身后有动静」时发布，
+    /// 不带载荷——声音方位/音量归 AudioManager，本事件只给观感层一个时机，
+    /// 让主角把头转回去看一眼（臆想是主观的，身体反应却是玩家看得见的）。
+    /// </summary>
+    public readonly struct DelusionWhisperEvent { }
+
     // ──────────────────────────────────────────────
     // 区域事件（P1c 第 9 批直迁）
     // ──────────────────────────────────────────────

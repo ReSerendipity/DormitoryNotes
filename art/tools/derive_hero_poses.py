@@ -172,16 +172,16 @@ def derive_pinv():
     return out
 
 
-def write_clip(clip, frames, pose_factory):
-    # 先把基准帧全部采样完，再切走 action 写新 clip。
-    # 之前是在写循环里 capture()，而 capture() 会把骨架当前 action 设成 idle，
-    # 于是关键帧全写进 idle、结尾又把 idle 改名成新 clip —— 直接把 idle 吃掉了。
-    bases = [capture(BASE_CLIP, f) for f in range(1, frames + 1)]
+def write_frames(clip, frames_matrices):
+    """把逐帧的**绝对世界矩阵**写成新 action（按父子序解 basis + 显式 decompose）。
+
+    与 write_clip 共用这一层：派生姿态走 pose_factory，
+    循环修缝走「原姿态插值」，两者最终都是「每帧一组目标矩阵」。
+    调用前必须已经把某个 action 求值过（derive_pinv 要在有效姿态上反推 pinv）。
+    """
     pinv = derive_pinv()
     arm.animation_data.action = None
-    for i, mats in enumerate(bases, start=1):
-        targets = dict(mats)
-        pose_factory(i, frames)(targets)
+    for i, targets in enumerate(frames_matrices, start=1):
         # 按父子顺序解 basis：父骨用**编辑后**的目标矩阵，子骨才不会脱离父骨
         for bn in ordered:
             pb = arm.pose.bones[bn]
@@ -192,8 +192,6 @@ def write_clip(clip, frames, pose_factory):
             parent_term = (targets[par.name] if par and par.name in targets
                            else Matrix.Identity(4)) @ pinv[bn]
             basis = parent_term.inverted() @ tgt
-            # matrix_basis 的分解是惰性的：紧接着读 rotation_quaternion 会拿到旧值，
-            # 关键帧就全写成静止姿态了。显式拆成两个通道再写。
             loc, quat, sca = basis.decompose()
             pb.location = loc
             pb.rotation_quaternion = quat
@@ -206,9 +204,68 @@ def write_clip(clip, frames, pose_factory):
     act.use_fake_user = True
     if BASE_CLIP not in bpy.data.actions:
         raise SystemExit(f"DERIVE_FAIL 写完 {clip} 后基准 clip {BASE_CLIP} 不见了")
-    print(f"DERIVE {clip} frames=1..{frames} actions_now="
+    print(f"DERIVE {clip} frames=1..{len(frames_matrices)} actions_now="
           f"{sorted(a.name for a in bpy.data.actions)}")
     return act
+
+
+def write_clip(clip, frames, pose_factory):
+    # 先把基准帧全部采样完，再切走 action 写新 clip。
+    # 之前是在写循环里 capture()，而 capture() 会把骨架当前 action 设成 idle，
+    # 于是关键帧全写进 idle、结尾又把 idle 改名成新 clip —— 直接把 idle 吃掉了。
+    bases = [capture(BASE_CLIP, f) for f in range(1, frames + 1)]
+    targets = []
+    for i, mats in enumerate(bases, start=1):
+        t = dict(mats)
+        pose_factory(i, frames)(t)
+        targets.append(t)
+    return write_frames(clip, targets)
+
+
+def mat_lerp(a, b, t):
+    """两个世界矩阵的插值。
+
+    Blender 5.3 的 mathutils 已经没有 `Matrix.interpolate`（实测 AttributeError），
+    自己按旧语义做：分解 → 位置/缩放线性插、旋转 slerp → 重组。
+    直接对 4x4 逐元素线性插会破坏正交性（骨骼缩放会被压扁），不能图省事。
+    """
+    la, qa, sa = a.decompose()
+    lb, qb, sb = b.decompose()
+    return Matrix.LocRotScale(la.lerp(lb, t), qa.slerp(qb, t), sa.lerp(sb, t))
+
+
+def smooth_loop(clip, window):
+    """把循环接缝摊到最后 `window` 帧：越接近末帧越向首帧收敛，末帧即首帧。
+
+    AI 生成的 clip 末帧**不续接**首帧，直接回绕就是瞬跳。实测 crouch_idle：
+    头 27.1°、右拇指根 37.1°、髋 15.9mm 在 1.27s 处一次性抖回去
+    （回绕步长 / 逐帧中位步长 = 115×，其余 clip 只有 4~6×）。
+    摊到 window 帧后每帧多走 2~3°，落在该骨本身的常规步长以内，观感是「慢慢收回来」。
+    """
+    src = bpy.data.actions.get(clip)
+    if src is None:
+        print(f"DERIVE_SMOOTH_SKIP {clip} 不在库里")
+        return None
+    lo = int(round(src.frame_range[0]))
+    hi = int(round(src.frame_range[1]))
+    n = hi - lo + 1
+    poses = [capture(clip, f) for f in range(1, n + 1)]
+    first = poses[0]
+    window = max(2, min(window, n - 2))
+    out = []
+    for i, mats in enumerate(poses, start=1):
+        if i > n - window:
+            t = smooth((i - (n - window)) / float(window))
+            out.append({bn: mat_lerp(m, first[bn], t) for bn, m in mats.items()
+                        if bn in first})
+        else:
+            out.append(dict(mats))
+    # 采样完才能删旧 action：write_frames 会新建同名 action，
+    # 留着旧的会同时被导出（ACTIONS 模式导 bpy.data.actions 全集）。
+    if arm.animation_data.action == src:
+        arm.animation_data.action = None
+    bpy.data.actions.remove(src)
+    return write_frames(clip, out)
 
 
 def descendants(bn):
@@ -300,6 +357,11 @@ def sit_bench_pose(f, n):
 def main():
     global arm, meshes, ordered
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # **必须在导入之前**设 fps：本资产的动作轨按 30fps 采样（walk 30 键 = 1.0s）。
+    # factory-startup 是 24fps，导入器会把键值落到 1..24 的帧号上，再按 30fps 导出
+    # 就成了 0.8×（实测 walk 1.0s→0.8s、idle 1.5s→1.2s、crouch_idle 1.267s→1.0s），
+    # 整批 AI clip 一起提速 25%，步幅标定（WalkClipGroundSpeedV3 等）全部作废。
+    bpy.context.scene.render.fps = int(FPS)
     before = {o.name for o in bpy.context.scene.objects}
     bpy.ops.import_scene.gltf(filepath=SRC)
     added = [o for o in bpy.context.scene.objects if o.name not in before]
@@ -358,6 +420,15 @@ def main():
               f"ankle_z={world_z('Left_Foot'):.3f} toe_z={world_z('Left_Toes'):.3f} "
               f"head_z={world_z('Head'):.3f} knee_x={world_xy('Left_LowerLeg')[0]:.3f} "
               f"ankle_x={world_xy('Left_Foot')[0]:.3f} hips_x={world_xy('Hips')[0]:.3f}")
+
+    # ── crouch_idle 循环修缝（WO-09d）──
+    # 这条是 WO-09a 花积分生成的 AI clip，不在本脚本的派生之列，但库里只有它跳得离谱：
+    # 逐帧中位步长 0.3~3.3°（蹲住不动本该几乎静止），回绕那一步却是头 27.1°、
+    # 右中指末节 72.4°、右前臂 49.4°——每 1.27s 猛抽一下。摊到末 12 帧后
+    # 每帧最多加 2.3°，落在该骨自身的常规步长以内。
+    # walk/run 同批实测回绕 ≈ 常规最快步长的 2 倍（AI clip 固有粗糙度），
+    # 修它要动步幅基线（--p22-stride 0.44/0.66/0.42），本轮不碰，只在报告留数。
+    smooth_loop("crouch_idle", 12)
 
     idle = bpy.data.actions.get(BASE_CLIP)
     if idle is not None:

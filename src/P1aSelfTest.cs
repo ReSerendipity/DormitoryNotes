@@ -5196,12 +5196,22 @@ public partial class P1aSelfTest : Node
                 benchSeats += CountBenchSeats(bench);
         }
         Check(benchSeats == 6, $"六张长凳各挂一个坐下交互件（计数={benchSeats}）");
+
+        // 坐地版两处（WO-09d）：席地坐下同样要能被射线瞄到，缺一个就是少一处触发点
+        int groundSeats = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            Node3D? spot = GetNodeOrNull<Node3D>($"../Campus/SceneProps/SitSpot_{i}");
+            if (spot != null)
+                groundSeats += CountBenchSeats(spot);
+        }
+        Check(groundSeats == 2, $"两处席地坐下各挂一个坐下交互件（计数={groundSeats}）");
     }
 
-    /// <summary>统计子树内 BenchInteractable 节点数（长凳交互对账用）。</summary>
+    /// <summary>统计子树内 SitInteractable 节点数（坐下交互对账用）。</summary>
     private static int CountBenchSeats(Node root)
     {
-        int count = root is DormitoryNotes.World.BenchInteractable ? 1 : 0;
+        int count = root is DormitoryNotes.World.SitInteractable ? 1 : 0;
         foreach (Node child in root.GetChildren())
             count += CountBenchSeats(child);
         return count;
