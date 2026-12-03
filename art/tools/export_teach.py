@@ -48,14 +48,17 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--out", required=True, help="输出目录")
     ap.add_argument("--only", default="", help="逗号分隔的 collection 名；留空 = 全部 6 件")
     ap.add_argument("--tex-max", type=int, default=0, help="贴图边长上限（px）；0 = 原图")
+    ap.add_argument("--no-tex", action="store_true",
+                    help="不把图集烘进 glb：运行期用共享 teach 图集材质覆盖（S24）")
     return ap.parse_args(argv)
 
 
 def main() -> int:
     args = parse_args()
     only = [s.strip() for s in args.only.split(",") if s.strip()] or KIT
+    extra = ["--no-tex"] if args.no_tex else []
     sys.argv = [sys.argv[0], "--", "--out", args.out, "--only", ",".join(only),
-                "--tex-max", str(args.tex_max)]
+                "--tex-max", str(args.tex_max)] + extra
     return export_kit.main()
 
 
