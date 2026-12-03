@@ -27,6 +27,7 @@ public partial class P1SiteShot : Node
                 || arg == "--p1s26-shot"
                 || arg == "--p1s27-shot"
                 || arg == "--p1s28-shot"
+                || arg == "--p1s29-shot"
                 || arg == "--p1perf" || arg == "--p1final-shot")
                 return true;
         }
@@ -180,6 +181,16 @@ public partial class P1SiteShot : Node
             if (node is MeshInstance3D mesh)
                 mesh.Visible = false;
         }
+    }
+
+    private static bool S29Mode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1s29-shot")
+                return true;
+        }
+        return false;
     }
 
     private static bool S28Mode()
@@ -620,6 +631,39 @@ public partial class P1SiteShot : Node
             // W5 停车场：两排 6 位（分割线/缘线/挡车器）+ 道闸
             await Shoot(clock, player, playerCam, 540, new Vector3(36.0f, 0.2f, -8.0f), 0f, 0.16f,
                 "s16-parking-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (S29Mode())
+        {
+            // S29 南门石作 + 二/三号门廊：白天三机位 + 南门夜景；
+            // A/B 用 --s29-tag=old/new 区分文件名。
+            HidePlayerVisuals(player);
+            string tag = ArgValue("--s29-tag=") ?? "new";
+            await Shoot(clock, player, playerCam, 540, new Vector3(0f, 1.7f, 13f), 0f, 0.03f,
+                $"s29-{tag}-gate-0900.png");
+            await Shoot(clock, player, playerCam, 1260, new Vector3(0f, 1.7f, 13f), 0f, 0.03f,
+                $"s29-{tag}-gate-night-2100.png");
+            // 门廊正面被一号楼体量挡住：仅本探针临时隐藏一号楼，拉远拍二/三号楼正面。
+            var teach1Nodes = new System.Collections.Generic.List<Node3D>();
+            foreach (Node n in GetTree().Root.FindChildren("TeachingBuilding", "Node3D", true, false))
+            {
+                if (n is Node3D t1)
+                    teach1Nodes.Add(t1);
+            }
+            var teach1Prev = new System.Collections.Generic.List<bool>();
+            foreach (Node3D t in teach1Nodes)
+            {
+                teach1Prev.Add(t.Visible);
+                t.Visible = false;
+            }
+            await Shoot(clock, player, playerCam, 540, new Vector3(-14f, 0.6f, -48f), 0f, 0.02f,
+                $"s29-{tag}-porch2-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(-40f, 0.6f, -50f), 0f, 0.02f,
+                $"s29-{tag}-porch3-0900.png");
+            for (int i = 0; i < teach1Nodes.Count; i++)
+                teach1Nodes[i].Visible = teach1Prev[i];
             GetTree().Quit(0);
             return;
         }

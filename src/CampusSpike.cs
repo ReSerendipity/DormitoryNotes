@@ -606,12 +606,17 @@ public partial class CampusSpike : Node3D
 
         Pillar(campus, "SouthGate_PostL", new Vector3(0.82f, 3.30f, 0.82f), new Vector3(-8.0f, 1.65f, 1.5f),
             postStone);
-        var postCap = GeometryKit.Box("SouthGate_PostL_Cap", new Vector3(1.10f, 0.22f, 1.10f),
-            new Vector3(-8.0f, 3.41f, 1.5f), gateCap);
-        var postBase = GeometryKit.Box("SouthGate_PostL_Base", new Vector3(1.05f, 0.34f, 1.05f),
-            new Vector3(-8.0f, 0.17f, 1.5f), gateCap);
-        campus.AddChild(postCap);
-        campus.AddChild(postBase);
+        // S29：左柱柱帽/柱础 + 名碑压顶/碑座收进 site_south_gate_stone.glb（4 mesh）。
+        // 整组以 campus 原点为 pivot；节点名保持 SouthGate_*，layer 32 隔离在下面统一设置。
+        var gateStone = InstantiateSiteAsset(SiteAssetDir, "site_south_gate_stone", campus,
+            "Vis_SouthGateStone", Vector3.Zero);
+        if (gateStone != null)
+        {
+            OverrideSiteAssetMaterial(gateStone, "SouthGate_PostL_Cap", gateCap);
+            OverrideSiteAssetMaterial(gateStone, "SouthGate_PostL_Base", gateCap);
+            OverrideSiteAssetMaterial(gateStone, "SouthGate_NameCap", granite);
+            OverrideSiteAssetMaterial(gateStone, "SouthGate_NameBase", granite);
+        }
         // 参考图左侧是较矮的灯柱式门柱：柱顶一盏暖灯，不参与主体剪影。
         var gateLampHead = GeometryKit.Box("SouthGate_PostL_Lamp",
             new Vector3(0.46f, 0.12f, 0.46f), new Vector3(-8.0f, 3.60f, 1.5f),
@@ -651,12 +656,6 @@ public partial class CampusSpike : Node3D
         // 收到 4.9m，加宽到 1.7×1.7，字面同步缩小，保留“近景大碑”而不抢人物。
         Pillar(campus, "SouthGate_NamePylon", new Vector3(1.70f, 4.90f, 1.70f),
             new Vector3(6.20f, 2.45f, 0), granite);
-        var pylonCap = GeometryKit.Box("SouthGate_NameCap", new Vector3(2.18f, 0.24f, 2.18f),
-            new Vector3(6.20f, 5.02f, 0), granite);
-        var pylonBase = GeometryKit.Box("SouthGate_NameBase", new Vector3(2.02f, 0.42f, 2.02f),
-            new Vector3(6.20f, 0.21f, 0), granite);
-        campus.AddChild(pylonCap);
-        campus.AddChild(pylonBase);
 
         // 校门石材单独吃一枚冷天光：世界暖填光会把花岗岩烧成红棕（M7X 实测），
         // 用 layer 6 隔离，太阳/主光仍照，暖填光排除。
@@ -668,10 +667,17 @@ public partial class CampusSpike : Node3D
             if (campus.GetNodeOrNull<GeometryInstance3D>(gateNode) is { } gateMesh)
                 gateMesh.Layers = 32;
         }
-        pylonCap.Layers = 32;
-        pylonBase.Layers = 32;
-        postCap.Layers = 32;
-        postBase.Layers = 32;
+        // S29：四件石作与门柱/名碑一样只吃冷天光（layer 32）。
+        if (gateStone != null)
+        {
+            foreach (Node stoneNode in gateStone.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (stoneNode is GeometryInstance3D stone)
+                    stone.Layers = 32;
+            }
+            if (gateStone is GeometryInstance3D gateStoneMesh)
+                gateStoneMesh.Layers = 32;
+        }
         campus.AddChild(new OmniLight3D
         {
             Name = "SouthGateCoolFill",
@@ -5085,20 +5091,34 @@ public partial class CampusSpike : Node3D
             float px = basePos.X + p * (size.X / 4f);
             campus.AddChild(GeometryKit.Cylinder("Pillar_" + index + "_" + p, 4.2f, 0.5f,
                 new Vector3(px, 2.1f, porchZ), wallMat));
-            campus.AddChild(GeometryKit.Box("ColBase_" + index + "_" + p,
-                new Vector3(0.72f, 0.34f, 0.72f), new Vector3(px, 0.17f, porchZ), dark));
-            campus.AddChild(GeometryKit.Box("ColCap_" + index + "_" + p,
-                new Vector3(0.65f, 0.18f, 0.65f), new Vector3(px, 4.13f, porchZ), dark));
         }
-        campus.AddChild(GeometryKit.Box("PorchRoof_" + index,
-            new Vector3(size.X * 0.72f, 0.35f, 3f),
-            new Vector3(basePos.X, 4.4f, porchZ), roofMat));
+        // 门廊石作（柱础/柱帽）+ 屋顶 + 楼名匾背板：S29 收进 teach_porch_trim.glb。
+        // 柱身仍是 Cylinder（护栏只数 Box），楼名 Label3D 保留在代码里。
+        // 资产含二、三两栋的全部 16 个 mesh，只在 index==2 时实例化一次；
+        // 材质按节点名逐件换回（两栋的 TBRoof 材质不同）。
+        if (index == 2)
+        {
+            var porchTrim = InstantiateSiteAsset(SiteAssetDir, "teach_porch_trim", campus,
+                "Vis_TeachPorchTrim", Vector3.Zero);
+            if (porchTrim != null)
+            {
+                for (int building = 2; building <= 3; building++)
+                {
+                    Material roofMaterial = building == 2 ? roofMat
+                        : GeometryKit.Solid("TBRoof3", new Color(0.34f, 0.17f, 0.12f));
+                    for (int p = -1; p <= 1; p++)
+                    {
+                        OverrideSiteAssetMaterial(porchTrim, $"ColBase_{building}_{p}", dark);
+                        OverrideSiteAssetMaterial(porchTrim, $"ColCap_{building}_{p}", dark);
+                    }
+                    OverrideSiteAssetMaterial(porchTrim, $"PorchRoof_{building}", roofMaterial);
+                    OverrideSiteAssetMaterial(porchTrim, $"NamePlaque_TB{building}",
+                        GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f)));
+                }
+            }
+        }
 
         // 楼名匾 + 年级牌（源仓 Sign → Label3D，先例 LibrarySign）
-        campus.AddChild(GeometryKit.Box("NamePlaque_TB" + index,
-            new Vector3(2.1f, 0.85f, 0.06f),
-            new Vector3(basePos.X, 5.6f, basePos.Z + size.Z / 2f + 0.40f),
-            GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f))));
         var sign = new Label3D
         {
             Name = "TeachingSign_" + index,

@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（130 处，已从 238 降下来）换成 Blender 件」「P1-1 日景 57 仍未过（S28 后包 52.4 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
+**剩下的是「把剩下的代码几何（122 处，已从 238 降下来）换成 Blender 件」「P1-1 日景 57 仍未过（S28 后包 52.4 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
 
 ---
 
@@ -251,7 +251,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 118 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1（2026-12-03 S28 后）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 110 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1（2026-12-03 S29 后）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -311,6 +311,17 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   根名 `SouthGate_IronPanel` 与 `SouthGateIron` 共享材质不变；`BuildCampus` 11 → 8、
   `CampusSpike.cs` 121 → 118、全局 **133 → 130**；09:00 铁栅近景 0.382% / 0.655%，
   dc 持平（1113）。新增 dev-only `--p1s28-shot`。
+  ⑩ **南门石作 + 二/三号门廊已收口**（S29，报告 `S29-report.md`）——
+  南门左柱帽/柱础 + 名碑压顶/碑座 4 件 → `site_south_gate_stone.glb`；
+  二/三号楼各 3 柱础 + 3 柱帽 + 屋顶 + 匾背板共 16 mesh →
+  `teach_porch_trim.glb`（两栋合一，campus 世界坐标，仅在 `index==2`
+  实例化一次）；`CampusSpike.cs` 118 → 110（删 8 处源码调用 / 运行时 20 盒）、
+  全局 **130 → 122**。
+  09:00 像素差：南门 0.437%（NPC/树影）、门廊 <0.07%，dc/prim/vram
+  持平（1226 / 1,796,138 / 1752）。新增 dev-only `--p1s29-shot`
+  （拍门廊时临时隐藏一号楼，默认路径不变）。
+  > 剩余 122 的大头是 AUD 钉死的宿舍 2F 墙/楼板/踏步/门套/墙裙、
+  > 操场/外环地面薄板与校门 fallback；逐簇判断见 FINAL §九·3。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
 - **验收（每批）**：hits 严格下降且 `SCENE_AUDIT_PASS failures=0`；新件在夜景下无点状高光；
