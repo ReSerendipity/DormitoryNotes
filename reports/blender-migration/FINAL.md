@@ -309,6 +309,13 @@
    **dc 1329 → 1226（−103）**，prim 持平 1,799,732，整帧 31.19 ms（单跑，噪声内）。详见 `S21-report.md`。
    **S22（2026-12-03）**：宿舍 2F 三件小件沿用同一张 prop 图集 + `--no-tex`，**vram 持平 2284 MB**，
    dc 1226 → 1222、prim −2,382；说明「共享图集 + mesh 合并」这套对后续加件是零显存增量。
+   **S23（2026-12-03）**：把 S20 的欠账一次还清——cls kit 25 件 GLB 用 `export_cls.py -- --no-tex`
+   重导（22.81 MB → **1.06 MB**，GLB 内嵌 images 3 → 0），运行期由一份
+   `GeometryKit.AtlasAsset("ClassroomClsAtlas", cls_trim/orm/normal)` 覆盖；`cls_lamp_glow`
+   单独给暖白自发光，`cls_glass` 保留 BLEND 克隆口径。结果 **vram 2284 → 1933 MB（−351 MB）**、
+   tex 2106 → 1755、distinct_textures 109 → 92；dc/prim 持平。另把 cls 三张图 `.import` 的
+   mipmap 从关改开（+4 MB，运行期图集必须有 mip）。帧时同机同时段 A/B：旧 GLB 36.45 ms vs
+   新包 36.55 ms，证明 33.03 → 36.5 是机器时段漂移而非本刀。详见 `S23-report.md`。
 2. **整帧 +9.3~10.5 ms（P1，已归因，两个旋钮都已试过）**：见 §3.2/§3.3——阴影 pass +1.6 ms、
    局部灯 ≈ 4.3 ms（其中亮窗 Spill ≈ 2 ms、路灯 ≈ 0、零能量灯 ≈ 0），贴图/雾/植被/shaders 都在噪声内，
    剩余 ~3.4 ms 未定位（需 GPU 剖面）。
@@ -675,6 +682,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 31 | `6a636e0` | perf(probe)：P1-3 pass 表——DoF +2.65、透明 +2.16 解释「剩余 3.4 ms」；新增 `--perf-nodof/--perf-noglass` |
 | 32 | `9c53e5c` | feat(asset)：S21 操场/校园道具 5 件 GLB（长椅/垃圾桶/旗杆基座 + 旗面/道闸）——19 处盒体 → prop kit，`CampusSpike.cs` 205 → 186、全局 **217 → 198**；`export_kit --no-tex` + 共享图集（vram 只 +49 MB）、mesh 合并（dc 1329 → 1226）；修 AUD-716 假绿、垃圾桶悬空、道闸立柱过短 |
 | 33 | `cdc164c` | feat(asset)：S22 宿舍 2F 生活件 3 件 GLB（洗衣盆/晾衣绳/值日角）——9 处代码几何 → 同一张 prop 图集，`CampusSpike.cs` 186 → 182、全局 **198 → 194**；dc 1226 → 1222、vram 持平 2284（`--no-tex` 零增量）；修盆埋前墙 0.16 m、盆与水槽相交 0.18 m、晾衣布悬空 0.10 m；宿舍 2F 建筑壳判定留代码（AUD-282/283/521 + P1a 按名钉） |
+| 34 | `S23` | fix(asset)：cls kit 跨件共享材质——25 件 GLB `--no-tex` 重导（22.81 MB → 1.06 MB），运行期一份 `AtlasAsset` 覆盖（`ClassroomPilot.ClsAtlasMaterial`），匀光板补自发光、清玻保 BLEND；**vram 2284 → 1933 MB（−351 MB）**、distinct_textures 109 → 92，dc/prim 持平；cls 图集 mipmap 打开 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
