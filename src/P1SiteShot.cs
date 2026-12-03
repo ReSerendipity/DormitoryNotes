@@ -25,6 +25,7 @@ public partial class P1SiteShot : Node
                 || arg == "--p1props-shot" || arg == "--p1civic-shot" || arg == "--p1diag-shot"
                 || arg == "--p1s25-shot"
                 || arg == "--p1s26-shot"
+                || arg == "--p1s27-shot"
                 || arg == "--p1perf" || arg == "--p1final-shot")
                 return true;
         }
@@ -163,6 +164,16 @@ public partial class P1SiteShot : Node
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--p1s25-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool S27Mode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1s27-shot")
                 return true;
         }
         return false;
@@ -586,6 +597,21 @@ public partial class P1SiteShot : Node
             // W5 停车场：两排 6 位（分割线/缘线/挡车器）+ 道闸
             await Shoot(clock, player, playerCam, 540, new Vector3(36.0f, 0.2f, -8.0f), 0f, 0.16f,
                 "s16-parking-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (S27Mode())
+        {
+            // S27 宿舍屋顶水箱 + 门头雨棚：白天两机位 + 21:00 雨棚近景。
+            if (player.GetNodeOrNull<Node3D>("PlayerAvatar") is { } avatar)
+                avatar.Visible = false;
+            await Shoot(clock, player, playerCam, 540, new Vector3(16f, 3.0f, -70f), 0f, -0.18f,
+                "s27-dorm-canopy-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(12f, 14f, -95f), 180f, -0.28f,
+                "s27-dorm-roof-0900.png");
+            await Shoot(clock, player, playerCam, 1260, new Vector3(16f, 3.0f, -70f), 0f, -0.18f,
+                "s27-dorm-canopy-night-2100.png");
             GetTree().Quit(0);
             return;
         }
