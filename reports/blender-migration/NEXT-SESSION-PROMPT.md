@@ -258,10 +258,14 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   宿舍 2F 剩下的 `BuildDormInterior` 楼板/踏步/踢脚/前室墙 + 203 七面墙壳 + 水房 5 条墙裙 / 4 门套
   **判定留代码**：AUD-282 逐块比对楼板视觉盒与碰撞盒、AUD-283 钉踏步必须是 `BoxMesh 0.28×1.2`、
   AUD-521 按名数门套/墙裙、P1a 按路径直取 6 面墙——GLB 化会打红审计，且平面盒不省 dc（`S22-report.md` §七）。
+  ④ **cls kit 跨件共享材质已收口**（S23，报告 `S23-report.md`）——不是减少代码几何的一批，而是把
+  S20 的显存欠账还掉：25 件 cls GLB 用 `export_cls.py -- --no-tex` 重导（22.81 MB → 1.06 MB），
+  运行期一份 `GeometryKit.AtlasAsset("ClassroomClsAtlas", …)` 覆盖，匀光板补自发光、清玻保 BLEND；
+  **vram 2284 → 1933 MB（−351 MB）**、distinct_textures 109 → 92，dc/prim 持平；cls 三张图
+  mipmap 打开。帧时同机同时段 A/B 旧包 36.45 vs 新包 36.55 ms，证明 33 → 36.5 是机器漂移。
   `BuildPlayground` 6 处、`BuildOutsideRing` 9 处是地面薄板（BLB 化只多 dc、颜色反而失准），建议留。
-  > 加件前先想一遍显存：cls kit 每件 GLB 各带一份 2K 图集副本，S20 的 10 件让 PC vram
-  > **1946 → 2235 MB**；S21 起 `export_kit.py` 已支持 `--no-tex`（运行期共享图集材质覆盖），
-  > prop kit 5 件只 +49 MB。cls kit 的同类改造仍未做（`S20-report.md` §六），可照 prop 的范式改。
+  > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
+  > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
 - **验收（每批）**：hits 严格下降且 `SCENE_AUDIT_PASS failures=0`；新件在夜景下无点状高光；
   合批后 dc 不上升（多了要合并到既有 MultiMesh）；机位图与报告入库。
 - **坑**：`--p1civic-shot` 会覆盖 S17 五张取证图（先备份）；`--only-lakebank` 会改取景，不能做像素 A/B；
@@ -407,7 +411,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 1. [ ] `git status` 看清哪些是 WO 线的脏改动；确认本刀只碰自己的文件。
 2. [ ] 读 `README.md` 建模政策 + `FINAL.md` §九 + 本文件 §8。
 3. [ ] 设 `DOTNET_ROOT` / `PATH` / `DOTNET_ROLL_FORWARD`；确认 `$godot`、`$blender` 路径存在。
-4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit 219 / codegeom 194 / perf 31–35 ms）。
+4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit 219 / codegeom 194 / perf 31–36 ms）。
 5. [ ] 按 §8 选一条任务，先写「这条怎么验收」，再动手。
 6. [ ] 做完：门禁绿 → 真机/取景验证 → 更新 FINAL → 分刀提交（`-s`）。
 7. [ ] 真机测完：恢复 `reports/_dn_save.json`、停应用、记热状态。
