@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（198 处，已从 238 降下来）换成 Blender 件」「PC 侧 3.4 ms 未定位」「WO 并行批收口后重出包复测」三类硬骨头。**
+**剩下的是「把剩下的代码几何（194 处，已从 238 降下来）换成 Blender 件」「PC 侧 3.4 ms 未定位」「WO 并行批收口后重出包复测」三类硬骨头。**
 
 ---
 
@@ -47,7 +47,7 @@
 
 ## 3. 不可违反的约束（违反即回退）
 
-1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=198 baseline=198`
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=194 baseline=194`
    （分文件：`CampusSpike.cs` 205 / `World/ClassroomPilot.cs` 32 / `PlayerAvatar.cs` 1，冻结在
    `art/tools/code_geom_baseline.json`）。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
@@ -92,13 +92,13 @@ dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo
 # 4) 审计
 & $godot --path . --headless -- --audit                           # SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48
 # 5) 代码几何护栏
-python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=3 hits=198 baseline=198
+python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=3 hits=194 baseline=194
 # 6) 性能回归（GUI，3 次中位数，+8% 判红；0=PASS 1=回归 2=跑挂）
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
 > 当前 HEAD 口径（2026-12-03 10:20 实测）：build 0 error / headless `SPIKE_PASS built=1893 … on_floor=True`
-> + `P1A_PASS checks=1096` / audit `checks=219 na=1 failures=0 groups=48/48` / code geom `198/198` /
+> + `P1A_PASS checks=1096` / audit `checks=219 na=1 failures=0 groups=48/48` / code geom `194/194` /
 > perf `PERF_GATE_PASS median≈33.7 ms`（基线文件 `tools/perf_baseline.json` = 33.68 ms，dc 1329，prim 1,767,846，vram 1946 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
@@ -251,7 +251,13 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   ② **操场/校园道具已收口**（S21，报告 `S21-report.md`）——长椅 6 / 垃圾桶 5 / 旗杆基座 + 旗面 1 /
   道闸 4 = **19 处盒体 → 5 件 GLB**（`art/src/prop/prop.blend`，合成后 14 个 mesh），
   `CampusSpike.cs` 205 → 186、全局 **217 → 198**；dc 1329 → **1226**、vram 只 +49 MB（一张共享 2K 图集）。
-  下一批从 **④ 宿舍 2F**（`BuildDormWaterRoom` 15 + `BuildDormRoom203` 14 + `BuildDormInterior` 7）起手；
+  ③ **宿舍 2F 生活件已收口**（S22，报告 `S22-report.md`）——洗衣盆 1 + 晾衣绳 4 + 值日角 4 = **9 处 → 3 件 GLB**
+  （进同一张 prop 图集，`--no-tex` 不涨 vram），`CampusSpike.cs` 186 → 182、全局 **198 → 194**；
+  dc 1226 → **1222**、vram 持平 2284 MB。顺手修三处旧摆位：盆埋进前墙 0.16 m、盆与水槽相交 0.18 m、
+  晾衣布悬在绳下 0.10 m。
+  宿舍 2F 剩下的 `BuildDormInterior` 楼板/踏步/踢脚/前室墙 + 203 七面墙壳 + 水房 5 条墙裙 / 4 门套
+  **判定留代码**：AUD-282 逐块比对楼板视觉盒与碰撞盒、AUD-283 钉踏步必须是 `BoxMesh 0.28×1.2`、
+  AUD-521 按名数门套/墙裙、P1a 按路径直取 6 面墙——GLB 化会打红审计，且平面盒不省 dc（`S22-report.md` §七）。
   `BuildPlayground` 6 处、`BuildOutsideRing` 9 处是地面薄板（BLB 化只多 dc、颜色反而失准），建议留。
   > 加件前先想一遍显存：cls kit 每件 GLB 各带一份 2K 图集副本，S20 的 10 件让 PC vram
   > **1946 → 2235 MB**；S21 起 `export_kit.py` 已支持 `--no-tex`（运行期共享图集材质覆盖），
@@ -401,7 +407,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 1. [ ] `git status` 看清哪些是 WO 线的脏改动；确认本刀只碰自己的文件。
 2. [ ] 读 `README.md` 建模政策 + `FINAL.md` §九 + 本文件 §8。
 3. [ ] 设 `DOTNET_ROOT` / `PATH` / `DOTNET_ROLL_FORWARD`；确认 `$godot`、`$blender` 路径存在。
-4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit 219 / codegeom 198 / perf 31–35 ms）。
+4. [ ] 跑 §5 六门禁，记下当前基线数字（build / SPIKE / P1A / audit 219 / codegeom 194 / perf 31–35 ms）。
 5. [ ] 按 §8 选一条任务，先写「这条怎么验收」，再动手。
 6. [ ] 做完：门禁绿 → 真机/取景验证 → 更新 FINAL → 分刀提交（`-s`）。
 7. [ ] 真机测完：恢复 `reports/_dn_save.json`、停应用、记热状态。
@@ -412,7 +418,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 ## 14. 一页速查（贴在手边）
 
 ```
-门禁：build 0err / tests 605 / SPIKE+P1A / audit 219·na1·0fail·48组 / codegeom 198 / perf_regression PASS
+门禁：build 0err / tests 605 / SPIKE+P1A / audit 219·na1·0fail·48组 / codegeom 194 / perf_regression PASS
 真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1 ；标题「继续」(1390,617)
 改时间：推 reports\_dn_road_night.json → run-as cp → force-stop → monkey → 继续
 量帧：atrace -t 15 gfx + tools\atrace_fps.py ；必须带 Thermal Status
@@ -421,5 +427,7 @@ DRS：0.90↔0.60，GPU 17.5/13.0ms，帧距 20.5/17.2ms，降 0.05/0.35s，升 
 夜景：正立面 52.5–53.8 fps @0.75（改前 33.7–36.3）；日景 58.0 @0.85
 红线：Blender-only 几何 / codegeom 只降 / AC_* 无损 / 只出 debug 包 / 不 add -A / 提交 -s
 ```
+
+
 
 
