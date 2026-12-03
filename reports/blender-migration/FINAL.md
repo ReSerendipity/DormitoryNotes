@@ -777,6 +777,8 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 39 | `ea8fc06` | feat(asset)：S28 南门铁栅——13 个同材质盒（11 立杆 + 2 横挡）合成 `site_south_gate_iron.glb`（1 mesh / 156 tris / 17 KB），根名 `SouthGate_IronPanel` 与 `SouthGateIron` 共享材质不变；`BuildCampus` 11 → 8、`CampusSpike.cs` 121 → 118、全局 **133 → 130**；09:00 铁栅近景 0.382% / 0.655%，dc 持平（1113）；新增 dev-only `--p1s28-shot` |
 | 40 | `fd4615f` | test(android)：P1-1 S28 后复测——包 1,060,055,873 B / 20:39，日景 52.4 fps（57 未过）、夜景正立面 50.8–51.4 / >33 ms 10.1–10.3%（差 0.1–0.3 点）、图书馆 55.0 / 5.8%，PSS 1.04 GB；DRS 13.5 / 0.85 / 中位 + 降档确认三组 A/B 全部回退，HEAD 无代码改动 |
 | 41 | `fcd7638` | perf(android)：simpleperf 10 s 日景（前后 Thermal Status=1）——VkThread 86.62% CPU 采样、主线程 1.20%，VkThread 内 libgodot 37.14% / Adreno 30.64% / libc 17.38%；调用栈 `VkThread.run → onVkDrawFrame → GodotLib.step`，定性渲染提交 CPU 饱和，DRS 不再调，下一步压 dc / 材质切换；报告 `reports/s19-p11-simpleperf-day.txt` |
+| 42 | `e072b90` | feat(asset)：S29 南门石作 4 件 + 二/三号门廊 16 mesh → `site_south_gate_stone.glb` / `teach_porch_trim.glb`；`CampusSpike.cs` 118 → 110（8 处源码调用 / 运行时 20 盒）、全局 **130 → 122**；09:00 南门 0.437%、门廊 <0.07%，dc/prim/vram 持平；新增 dev-only `--p1s29-shot` |
+| 43 | `ee36ef8` | perf(avatar)：P3-2 五张独立贴图（两张 4K fallback + v4 身体/头部 + v3 法线）改 BC7/BC5 + mipmap，源图未动；`set_tex_import.py` 法线识别修正；PC vram **1752 → 1726 MB**，近景无块状 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
