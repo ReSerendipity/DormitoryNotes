@@ -235,7 +235,12 @@
    再 `textures/**` 33 张 → 1922，做法见 §3.1；
    对基线是 973 → 1922（+97.5%），内容是 126 件新资产 × 三图 PBR，属于「内容换来的」，不是重复浪费。
    还剩的余量：avatar 两张 jpg 仍未压（并行工单在动），再往下就得回 Blender 裁图集/降边长，不建议现在动。
-   **安卓侧仍未验证**：1.9 GB 显存对中端机仍偏高，出包前要么按机型降 2048→1024，要么先只发 PC/debug。
+   **安卓侧已测（2026-12-03，`dumpsys meminfo`）**：RMX5010（MemTotal 15.5 GB）读档后
+   TOTAL PSS **1.08–1.10 GB** / RSS 1.25 GB，其中 Native Heap 738–743 MB、Graphics 195–196 MB、
+   EGL mtrack 49 MB、GL mtrack 0.8 MB；强制停止 → 重启 → 再读档一轮后回到 **1.084 GB**
+   （前一次 1.095 GB），没有跨读档的净增长。
+   > 口径：Vulkan device memory 不被 meminfo 全额归账，PC 侧 1922 MB 是引擎自报的 vram，
+   > 两边不能直接对比；这台是 16 GB 机型，8 GB 中端机上这套占用仍需实测。
 2. **整帧 +9.3~10.5 ms（P1，已归因，两个旋钮都已试过）**：见 §3.2/§3.3——阴影 pass +1.6 ms、
    局部灯 ≈ 4.3 ms（其中亮窗 Spill ≈ 2 ms、路灯 ≈ 0、零能量灯 ≈ 0），贴图/雾/植被/shaders 都在噪声内，
    剩余 ~3.4 ms 未定位（需 GPU 剖面）。
@@ -245,7 +250,15 @@
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
 3. **238 处代码几何（P1）**：教学楼内部、看台/跑道弧段、停车道闸、宿舍 2F 仍是代码盒；护栏只能防新增，不能减存量。
-4. **性能回归没有自动化（P2）**：旧 `--p22-perf` / `--p22-crowdperf` 在本机当前场景里**卡在场景构建之后不再前进**（跑了 8 分钟无输出、进程空转），本轮因此改用 `--p1perf`。要么修 P22 探针的前置等待，要么把 `--p1perf` 接进 CI 阈值。
+4. **性能回归（P2 → 已补半自动门禁，2026-12-03）**：旧 `--p22-perf` / `--p22-crowdperf` 仍**卡在场景构建之后**
+   （复跑：55 s 只到 `SPIKE_BUILT nodes=1893`，之后没有任何 `P22_PERF`；stderr 只有
+   `owner ... inconsistent` 警告和 Warning 级栈，不是崩溃——像 `RunSpillPerfProbe` 里某个 await 不再回）。
+   没有硬修它，改用能自行退出的 `--p1perf` 接门禁：`tools/perf_regression.ps1` 跑 N 次取
+   `frame_ms` 中位数，与 `tools/perf_baseline.json` 比，默认 +8% 判红（`PERF_GATE_FAIL` 退出码 1）。
+   2026-12-03 基线（工作树含并行 WO v5 批）：**33.68 ms / dc 1329 / prim 1,767,846 / vram 1946 MB**，
+   三次 33.90 / 33.56 / 33.68（±0.5%）；对比模式复跑 33.90（+0.7%）→ `PERF_GATE_PASS`。
+   > 口径：旧 30.63 ms 是 WO-08d/10c/09 这批内容进工作树之前的数；基线在「已进工作树、未入库」
+   > 的状态下取的，WO 批正式入库后要 `-UpdateBaseline` 重取一次。
 5. **视觉遗留（P2）：六条已全部收口（2026-12-02）**——点状光斑、夜间细斜线、岸线黑竖块、半沉混凝土管、线索黑牌、散石低模，逐条定位与修法见下。
    - 「09:00 教学楼立面点状光斑」**已定位并修掉（`e23e8d7`）**：不是着色器、不是阴影，
      是 `teach_glass` 的 `Roughness = 0.03` 近镜面，09:00 直射太阳在每樘窗上聚成 2–3 px 纯白高光点。
@@ -398,6 +411,10 @@ python art\tools\check_no_code_geom.py                          # PASS
 # 性能（GUI，3 次取中位数）
 & $godot --path . -- --p1perf
 
+# 性能回归门禁（跑 3 次取 frame_ms 中位数，和 tools/perf_baseline.json 比，+8% 判红）
+pwsh -NoProfile -File tools\perf_regression.ps1              # 0=PASS 1=回归 2=跑挂了
+pwsh -NoProfile -File tools\perf_regression.ps1 -UpdateBaseline   # 内容大改后重取基线
+
 # 帧时归因 A/B（§3.2 那组数就是这么来的；每次都单跑一个进程）
 & $godot --path . -- --p1perf --perf-vsync-off                 # 去 vsync
 & $godot --path . -- --p1perf --perf-vsync-off --perf-noshadow # 阴影 pass 成本
@@ -493,6 +510,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 21 | `3d224d9` + `2ea927b` | perf(mobile)：动态 3D 分辨率（0.90→0.60 自适应，GPU 帧时优先、帧距兜底；桌面/headless inert）；升档 4 s / 0.10 |
 | 22 | `2a62fcb` | docs(perf)：FINAL §九·8——DRS 实测 53.8 fps（改前 33.7–36.3）、热状态口径、锁屏与升档的坑 |
 | 23 | 本刀 | docs(perf)：DRS 冷机复核 52.5 fps + 日景升档 58.0 fps，补「游戏内 1 分钟/秒」的读表口径 |
+| 24 | 见 `git log` | test(perf)：`tools/perf_regression.ps1` + 基线 33.68 ms——`--p22-perf` 仍卡死，改用 `--p1perf` 接门禁；§九·1 补安卓 PSS 实测 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
