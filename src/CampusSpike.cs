@@ -2639,32 +2639,14 @@ public partial class CampusSpike : Node3D
             new Vector3(cx + pipeX, pipeY, pipeZ), pipeMat));
         BuiltCount += 2;
 
-        // ── 屋顶水箱 9 件（源仓 1446-1475）──
+        // ── 屋顶水箱 9 件（源仓 1446-1475）：S27 收进 site_dorm_roof_tank.glb，
+        // 节点名保持 RoofTank*（AUD-425 按前缀计 9），运行期统一换 RoofEquip。
         if (roofTank)
         {
-            const float LegH = 0.5f;
-            const float TankW = 2.4f, TankH = 1.5f, TankD = 1.7f;
-            float tx = cx - size.X * 0.2f;
-            parent.AddChild(GeometryKit.Box("RoofTank_" + tag,
-                new Vector3(TankW, TankH, TankD), new Vector3(tx, roofTop + LegH + TankH * 0.5f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofTankLeg_" + tag + "_1",
-                new Vector3(0.14f, LegH, TankD * 0.9f), new Vector3(tx - TankW * 0.35f, roofTop + LegH * 0.5f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofTankLeg_" + tag + "_2",
-                new Vector3(0.14f, LegH, TankD * 0.9f), new Vector3(tx + TankW * 0.35f, roofTop + LegH * 0.5f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofTankFlash_" + tag,
-                new Vector3(TankW + 0.5f, 0.1f, TankD + 0.5f), new Vector3(tx, roofTop + 0.06f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofTankLadder_" + tag,
-                new Vector3(0.16f, TankH + 0.1f, 0.05f),
-                new Vector3(tx, roofTop + LegH + TankH * 0.5f, cz + TankD * 0.5f + 0.035f), equipMat));
-            for (int rung = 1; rung <= 3; rung++)
-            {
-                parent.AddChild(GeometryKit.Box("RoofTankRung_" + tag + "_" + rung,
-                    new Vector3(0.22f, 0.04f, 0.04f),
-                    new Vector3(tx, roofTop + LegH + TankH * 0.5f + (rung - 2) * 0.5f, cz + TankD * 0.5f + 0.08f),
-                    equipMat));
-            }
-            parent.AddChild(GeometryKit.Cylinder("RoofTankSpout_" + tag, 0.5f, 0.08f,
-                new Vector3(tx + TankW * 0.45f, roofTop + 0.27f, cz + TankD * 0.3f), equipMat));
+            var tank = InstantiateSiteAsset(SiteAssetDir, "site_dorm_roof_tank", parent,
+                "Vis_RoofTank_Dorm", new Vector3(cx - size.X * 0.2f, roofTop, cz));
+            if (tank != null)
+                OverrideAllSiteAssetMaterials(tank, equipMat);
             BuiltCount += 9;
         }
 
@@ -2684,16 +2666,14 @@ public partial class CampusSpike : Node3D
             BuiltCount += 4;
         }
 
-        // ── 宿舍门头雨棚 3 件（源仓 1039-1052）：spike 正面 z1 ──
+        // ── 宿舍门头雨棚 3 件（源仓 1039-1052）：S27 收进 site_dorm_door_canopy.glb，
+        // 节点名保持 DoorCanopy_*（AUD-427 按前缀计 3），运行期统一换 Parapet。
         if (tag == "Dorm")
         {
-            float canopyZ = z1 + 0.55f;
-            parent.AddChild(GeometryKit.Box("DoorCanopy_Top",
-                new Vector3(3.0f, 0.14f, 1.1f), new Vector3(cx, 2.78f, canopyZ), parapetMat));
-            parent.AddChild(GeometryKit.Box("DoorCanopy_Brace_L",
-                new Vector3(0.10f, 0.35f, 0.9f), new Vector3(cx - 1.35f, 2.55f, canopyZ - 0.05f), parapetMat));
-            parent.AddChild(GeometryKit.Box("DoorCanopy_Brace_R",
-                new Vector3(0.10f, 0.35f, 0.9f), new Vector3(cx + 1.35f, 2.55f, canopyZ - 0.05f), parapetMat));
+            var canopy = InstantiateSiteAsset(SiteAssetDir, "site_dorm_door_canopy", parent,
+                "Vis_DoorCanopy_Dorm", new Vector3(cx, 2.78f, z1 + 0.55f));
+            if (canopy != null)
+                OverrideAllSiteAssetMaterials(canopy, parapetMat);
             BuiltCount += 3;
         }
 
