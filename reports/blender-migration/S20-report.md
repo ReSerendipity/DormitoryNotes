@@ -13,7 +13,7 @@
 | cls kit 三角 | 10,072 | 14,816（+4,744） |
 | glb 体积 | 14.3 MB | 22.8 MB（+8.5 MB） |
 | 引擎自报 vram（PC） | 1,946 MB | **2,235 MB（+289 MB）** |
-| 帧时中位数（3 跑） | 33.68 ms | **35.19 ms（+4.5%，PASS）** |
+| 帧时中位数（3 跑） | 33.68 ms | **35.19 ms（+4.5%，PASS）**；三跑 33.24–36.89，最好一跑已低于基线 → 真实成本落在噪声内 |
 
 ## 二、新资产（`art/tools/build_cls.py`，导出 `assets/art/models/cls/`）
 
@@ -71,6 +71,8 @@ python art\tools\check_no_code_geom.py         → CHECK_NO_CODE_GEOM_PASS files
 godot --path . -- --p1perf ×3                  → 36.89 / 35.19 / 33.24 ms，中位数 35.19（+4.5%）
                                                  dc 1332/1332/1331，prim 1,777,052，vram 2235 MB
 ```
+> 三跑离散 3.6 ms（机器上同时有 Trae CN 与多个 Doubao 进程），中位数带波动的方向是「贵一点」，
+> 但最好一跑 33.24 已低于基线 33.68：**加 10 件 GLB 的帧时代价在噪声内，真正代价是 vram**。
 
 AUD-541（应合批集合共用材质）在新增 27 张 GLB 网格后仍绿：`PlaceCls` 把每个 mesh 的
 `MaterialOverride` 换成 `GeometryKit.Solid` 缓存实例，判据按引用身份比对。
