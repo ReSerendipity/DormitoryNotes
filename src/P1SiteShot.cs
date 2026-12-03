@@ -264,6 +264,19 @@ public partial class P1SiteShot : Node
                 }
             }
 
+            // P1-3 归因：WO-03 的远景景深只在 PC 高档挂 Attributes（CampusSpike.SpawnPlayer）。
+            // 关掉它，GPU 剖面的 "Depth of Field" pass 应整段消失，用来量这刀的真实成本。
+            int dofOff = 0;
+            if (HasArg("--perf-nodof"))
+            {
+                if (playerCam.Attributes is CameraAttributesPractical dofAttr && dofAttr.DofBlurFarEnabled)
+                {
+                    dofAttr.DofBlurFarEnabled = false;
+                    dofOff++;
+                }
+                GD.Print($"P1PERF_AB nodof={dofOff}");
+            }
+
             int foliageHidden = 0;
             if (HasArg("--perf-nofoliage"))
             {
@@ -356,6 +369,27 @@ public partial class P1SiteShot : Node
                         $"shadow={(l.ShadowEnabled ? 1 : 0)} vis={(l.IsVisibleInTree() ? 1 : 0)}");
                 }
             }
+            // P1-3 归因：透明 pass 从基线 0.07–0.11ms 涨到 ~2.0ms，先摘掉窗玻璃批次与亮窗片，
+            // 看它是不是玻璃 overdraw（藏植被已证实无关）。
+            int glassHidden = 0;
+            if (HasArg("--perf-noglass"))
+            {
+                foreach (Node node in GetTree().Root.FindChildren("*", "Node3D", true, false))
+                {
+                    if (node is not Node3D n3 || !n3.IsVisibleInTree())
+                        continue;
+                    string leaf = n3.Name.ToString();
+                    if (leaf.EndsWith("GlassBatch", System.StringComparison.Ordinal)
+                        || leaf.StartsWith("WGlowT_", System.StringComparison.Ordinal)
+                        || leaf.StartsWith("WGlowD_", System.StringComparison.Ordinal))
+                    {
+                        n3.Visible = false;
+                        glassHidden++;
+                    }
+                }
+                GD.Print($"P1PERF_AB noglass={glassHidden}");
+            }
+
             for (int i = 0; i < 60; i++)
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 

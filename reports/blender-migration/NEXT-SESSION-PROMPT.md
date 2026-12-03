@@ -255,13 +255,18 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 - **坑**：`--p1civic-shot` 会覆盖 S17 五张取证图（先备份）；`--only-lakebank` 会改取景，不能做像素 A/B；
   草簇/薄片件在逆光下容易读成「黑竖块」，岸线类统一 `bankstone`。
 
-### P1-3 §九·2：PC 侧 ~3.4 ms 未定位
+### P1-3 §九·2：PC 侧 ~3.4 ms 未定位（**2026-12-03 已结项**）
 
-- **背景**：整帧 +9.3–10.5 ms 已拆出「阴影 +1.6 ms、局部灯 ≈4.3 ms」，剩 ~3.4 ms 在噪声外但无归属。
-- **步骤**：用 RenderDoc 或 Intel GPA 抓一帧（21:30 night-mainblock 同机位），按 pass 看 GPU 时间；
-  对照 `--p1perf --perf-vsync-off` 系列开关逐项排除；把结论写进 §3.2。
-- **验收**：能解释这 3.4 ms（哪怕结论是「驱动/清屏/带宽」），或直接消掉；附抓帧截图与 pass 表。
-- **坑**：本机是 Intel Arc 集显，抓帧工具对 Vulkan 支持有限；别用 `--p22-perf`（见 P2-3）。
+- **结果**：不装 RenderDoc/GPA——Godot 自带 `--gpu-profile`（Vulkan timestamp）就能出 pass 表。
+  基线 `33ea017` vs 当前、同机位 21:30、vsync 关，各 3 次交替前台单跑。约 +10.5 ms 落在三处：
+  - **Opaque +5.04**：当前 dc 1362 / prim 1.800M **低于**基线 2079 / 1.854M，帧反而更慢 → per-pixel/内容；
+  - **DoF +2.65**：`4a75f2a` 新增、仅 PC 高档挂（`CampusSpike.SpawnPlayer` 的 `CameraAttributesPractical`），
+    `--perf-nodof` 可整体摘掉；
+  - **透明 pass +2.16**：玻璃/亮窗片 overdraw，`--perf-noglass` 摘 28 个批次后 2.23 → 1.44；藏植被无效。
+- **旧账更正**：§3.2 曾把「局部灯 4.3 ms」当增量从总差里减——基线也有 61 盏（37 亮），
+  4.3 ms 是当前绝对值，不能减；灯的增量在 Opaque 里。
+- **没消掉任何东西**：DoF 属美术口径（WO-03）、玻璃是 S11/S20 立面资产，都不是 bug。
+  新增 `--perf-nodof` / `--perf-noglass` 两个归因开关。完整表见 FINAL §3.4。
 
 ### P2-1 DRS 0.60 下限是否够（**2026-12-03 已结项：够，不改**）
 
@@ -348,6 +353,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 | `src/UI/SavePanel.cs:148-179` | 面板 `Open` / `Close` |
 | `src/UI/MobileControls.cs:157-159` | 暂停键 → `GameManager.TogglePause()` |
 | `src/P22GateShot.cs:1378` | `RunSpillPerfProbe()`（P2-3 已结项，现能跑完；就绪日志在 `P22_PERF ready`） |
+| `src/P1SiteShot.cs` | `--p1perf` 性能口径与归因开关（`--perf-noshadow/nopointlight/nospill/nolamp/nodof/noglass/…`）；`--gpu-profile` 出 pass 表（§3.4） |
 | `src/Shaders/Sky.gdshader` | 云层 `cloud_amount=0` 时仍算 7 个 fbm，潜在 ALU 开销（未验证） |
 | `tools/atrace_fps.py` | 解析 atrace，数 `QueuePresentKHR` |
 | `tools/perf_regression.ps1` | 性能门禁（`-UpdateBaseline` 重取） |

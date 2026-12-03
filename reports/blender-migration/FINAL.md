@@ -100,11 +100,14 @@
 1. **阴影 pass ≈ 6.85 ms**（基线 5.21），dc 1334 里有 871、prim 1.78M 里有 1.02M 是它——这是最大的一块固定成本。
 2. **局部灯 ≈ 4.3 ms**：关掉 80 盏（路灯 Spill + 亮窗 Spill + 教室吊灯）从 33.71 掉到 29.44，是主 pass 增量里
    唯一个超出噪声的单项。这批灯是 §3 里「亮窗挂 Spill」美术口径的代价，**要不要减是美术决定，不是 bug**。
+   （2026-12-03 更正：4.3 ms 是当前绝对值，基线 `33ea017` 也有 61 盏/37 盏亮，
+   **不能当增量从总差里减**；灯的增量含在 Opaque 里，pass 表见 §3.4。）
 3. **贴图不是瓶颈**：剥掉全部 albedo 反而 35.52（更慢），法线、雾、植被可见性也都在 ±2 ms 噪声内。
    §三 原来那句「fragment 贴图成本上升」**推断不成立，已删**。
 4. **不是并行 WO 批的 shader**：把 `Sky.gdshader`/`BuildingWall.gdshader` 退回基线版本重测 33.80 ≈ 33.71。
-5. 剩余约 3.4 ms 主 pass 增量**没定位**：prim 反而比基线少（758k vs 1.03M），说明是 per-pixel 成本，
-   要 RenderDoc/NSight 或按子系统隐藏二分才能继续拆。
+5. **剩余 3.4 ms 已结项（2026-12-03）**：不是未知 pass——而是基线没有的两笔成本：
+   DoF +2.65（新 pass，WO-03）与透明 pass +2.16（玻璃/亮窗片）；旧账减掉的「局部灯 4.3 ms」是绝对值，
+   不成立。完整 pass 表与复跑口径见 §3.4。
 
 > 噪声地板：同一配置重复跑出现 33.71 / 32.65 / 35.52，**±2 ms**。小于这个数的差异不算数，
 > 单跑一次的 A/B 不能当结论（`--perf-noorm` 那次 `materials=0` 却报快 2 ms，就是这么来的）。
@@ -151,6 +154,54 @@
 
 结论：这 2 ms 是「用点光画墙面渐变」的固有成本。要省只能换实现（烘焙 lightmap 或 decal 管线），
 不在 S18 收口范围。
+
+### 3.4 P1-3 收口：`--gpu-profile` pass 表（2026-12-03）
+
+> P1-3 原定 RenderDoc / Intel GPA，实际不必外装：Godot 自带 `--gpu-profile`（Vulkan timestamp）
+> 在退出时打每任务 GPU 时间，正好给出 pass 表。
+> 口径：基线工作树 `33ea017`（GDScript 探针 `tools/_s18_perf_probe.gd`，本轮补了 `--perf-vsync-off`
+> 与灯数统计）vs 当前工作树 `--p1perf`，同机位 (−14, 1.65, −30) 游戏内 21:30、vsync 关；
+> 各 3 次**交替**前台单跑，每个 run 去掉前 2 个热身剖面后取中位，再取 3 个 run 的中位。
+
+| pass | 基线 33ea017 | 当前 | Δ |
+|---|---|---|---|
+| Render Opaque Pass | 8.80 | 13.84 | **+5.04** |
+| Depth of Field | — | 2.65 | **+2.65（新增 pass）** |
+| Render 3D Transparent Pass | 0.07 | 2.23 | **+2.16** |
+| Render Depth Pre-Pass | 1.77 | 2.65 | +0.88 |
+| Tonemap | 2.03 | 2.38 | +0.35 |
+| Resolve | 0.74 | 0.98 | +0.24 |
+| Glow | 1.02 | 1.25 | +0.23 |
+| Shadows（Setup + Render） | 1.70 | 1.91 | +0.21 |
+| Render CanvasItems | 0.24 | 0.43 | +0.19 |
+| Fog（Render + Filter + Integrate） | 0.89 | 1.07 | +0.18 |
+| Process SSAO | 0.73 | 0.76 | +0.03 |
+| Setup Sky | 1.42 | 1.41 | 0 |
+| Render Sky | 0.28 | 0.07 | −0.21 |
+| **合计（剖面）** | **20.8** | **32.7** | **+11.9** |
+
+同批 frame_ms：基线 22.49 / 23.19 / 22.96，当前 33.49 / 33.43 / 31.87，中位 **+10.47**
+（与 §三 的 +10.45 一致，说明这组样本不偏）。
+
+**读数**
+
+1. **「剩余 3.4 ms」有归属了**：不是某个未知 pass，而是两笔基线没有的成本——DoF 2.65（新 pass）
+   + 透明 pass 2.16。旧账把「局部灯 4.3 ms」当作增量从总差里减掉，**这一步不成立**：基线
+   `33ea017` 已有 61 盏局部灯（37 盏亮），当前 81 盏（59 盏亮），4.3 ms 是当前的绝对值，
+   不是两版之差；灯的增量已经包含在 Opaque 的 +5.04 里。
+2. **DoF 是新功能，不是回归**：`4a75f2a`（WO-03）给 PC 高档相机挂
+   `CameraAttributesPractical.DofBlurFarEnabled`（移动端不挂）。`--perf-nodof` 三跑：
+   frame 中位 36.71 → 33.20，DoF pass 从 1.9–2.8 ms 掉到 0.2–0.4。保留与否是美术口径
+   （WO-03 原话「很轻的远景景深」），本刀不动。
+3. **透明 pass +2.16 主要是玻璃 overdraw**：`--perf-noglass` 摘掉 28 个玻璃/亮窗批次后
+   2.23 → 1.44；`--perf-nofoliage` 藏 18 组植被后仍在 2.4 左右，排除 alpha 卡。
+4. **Opaque +5.04 是 per-pixel，不是几何量**：同批当前 dc 1362 / prim 1,800,242，
+   基线 dc 2079 / prim 1,853,899 —— 两个吞吐指标都更低，帧反而更慢，与 §3.2③
+   （剥 albedo 不变快）互为印证。
+   > 基线 dc/prim 与 S18 记录（1840 / 1,553,365）差约 30 万面，最可能是当时人群批次未生成
+   > （19 具 × 16k ≈ 30 万）；帧时 22.5–23.2 与记录的 24.05 同量级，不影响本节 pass 对比。
+5. **没有「消掉」什么**：DoF 与玻璃都不是 bug，一个属美术口径、一个是 S11/S20 的立面资产。
+   P1-3 到此结项；新增 `--perf-nodof` / `--perf-noglass` 两个归因开关，复跑命令见 §十。
 
 ## 四、AUD 口径变更总账
 
@@ -511,6 +562,9 @@ pwsh -NoProfile -File tools\perf_regression.ps1 -UpdateBaseline   # 内容大改
 & $godot --path . -- --p1perf --perf-vsync-off --perf-hidezero   # 零能量灯是否白占
 & $godot --path . -- --p1perf --perf-vsync-off --perf-lighthist  # 逐盏列出（名字/祖先/能量/半径/可见）
 & $godot --path . -- --p1perf --perf-vsync-off --perf-keepflat   # §3.3① 对照（保留旧投影）
+& $godot --path . -- --p1perf --perf-vsync-off --perf-nodof      # §3.4 DoF 成本（P1-3）
+& $godot --path . -- --p1perf --perf-vsync-off --perf-noglass    # §3.4 玻璃 overdraw（P1-3）
+& $godot --path . --gpu-profile -- --p1perf --perf-vsync-off     # §3.4 pass 表（退出时打印每任务 GPU 时间）
 
 # 收口图（GUI，11 张）
 & $godot --path . -- --p1final-shot
