@@ -276,13 +276,15 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   和「移动端 `_Ready` 必须挂 `DynamicResolution`、桌面必须 inert」写成 AUD 判据，防以后改坏。
 - **验收**：`--audit` 组数 +1、`failures=0`；故意改错一个常量能让审计报红。
 
-### P2-3 `--p22-perf` 探针修复（可选）
+### P2-3 `--p22-perf` 探针修复（**2026-12-03 已结项**）
 
-- **现象**：跑到 `SPIKE_BUILT nodes=…` 后停在 `RunSpillPerfProbe`（`src/P22GateShot.cs:1378`）不再前进；
+- **原现象**：跑到 `SPIKE_BUILT nodes=…` 后停在 `RunSpillPerfProbe` 不再前进；
   stderr 只有 `owner … inconsistent` 警告，不是崩溃。
-- **步骤**：在 `RunSpillPerfProbe` 每个 await 前后加日志，定位是哪个 `ToSignal` 不回；
-  怀疑点：`GetNode<FirstPersonController>("../Player")` 路径、`game.StartNewGame()` 触发的重载。
-- **验收**：`--p22-perf` 能跑完并打印 `P22_PERF gpu_ms …`；否则在 FINAL 里记明放弃理由（现有 `--p1perf` 门禁已覆盖整帧）。
+- **结果**：同一工作树直接复跑两次都 `exit=0` + 完整输出（`P22_PERF ready / gpu_ms / frame_ms`），
+  原卡死不复现。为防再犯保留了一条就绪日志 `P22_PERF ready state=… clock=… spills=…`。
+  读数（21:30 night-mainblock，25 盏 Spill）：`delta=+1.84 / +1.28 ms`（灯关更快）、
+  `frame_ms 34.09 / 27.61`、`vram 2586 MB`；**不能当结论**——块序斜率在 −0.94~+0.55 间跳。
+  详见 FINAL §九·4。`--p22-crowdperf` 未验（同族路径）。
 
 ### P2-4 设置面板「画质/分辨率」开关（**需用户拍板**）
 
@@ -308,7 +310,8 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ## 9. 已知死路（别重试，会浪费时间）
 
-- `--p22-perf` / `--p22-crowdperf`：卡在场景构建后（见 P2-3）。
+- ~~`--p22-perf` / `--p22-crowdperf`：卡在场景构建后（见 P2-3）。~~
+  **2026-12-03 解除**：`--p22-perf` 两次复跑都跑完（见 P2-3 与 FINAL §九·4）；`--p22-crowdperf` 仍未验。
 - `--p1diag-shot`：子树隐藏 + 像素统计不可信。
 - `RenderingServer.ForceDraw()`：消不掉黑块。
 - Godot headless 不触发取景（截图类任务必须 GUI）。
@@ -336,7 +339,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 | `src/UI/PausePanel.cs:197-207` | 保存 `allowSave:true` / 读档 `allowSave:false` |
 | `src/UI/SavePanel.cs:148-179` | 面板 `Open` / `Close` |
 | `src/UI/MobileControls.cs:157-159` | 暂停键 → `GameManager.TogglePause()` |
-| `src/P22GateShot.cs:1378` | `RunSpillPerfProbe()`（卡死点） |
+| `src/P22GateShot.cs:1378` | `RunSpillPerfProbe()`（P2-3 已结项，现能跑完；就绪日志在 `P22_PERF ready`） |
 | `src/Shaders/Sky.gdshader` | 云层 `cloud_amount=0` 时仍算 7 个 fbm，潜在 ALU 开销（未验证） |
 | `tools/atrace_fps.py` | 解析 atrace，数 `QueuePresentKHR` |
 | `tools/perf_regression.ps1` | 性能门禁（`-UpdateBaseline` 重取） |
