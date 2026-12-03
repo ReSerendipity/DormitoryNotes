@@ -329,6 +329,13 @@
    （3 盒 → `site_bars.glb` 单 mesh），源码盒体 **19 处 → 3 件 GLB**，运行时 116 → 33 个
    MeshInstance。停车场机位同机 A/B **dc 1463 → 1167（−296）**；主性能机位看不到停车场，
    整帧 dc/vram 持平（1227 / 1753 MB）。代码几何 **182 → 163**。详见 `S25-report.md`。
+   **S26（2026-12-03）**：教学楼两翼静态立面资产化——463 个静态盒体中 394 个收进
+   `teach_wing_facade.glb`（8 mesh / 491 KB / images=0），8 类共享材质按 mesh 名覆盖；
+   56+12+1 块玻璃因 `WindowGlass` shader 依赖 BoxMesh 面 UV 留代码，由 `VisualMeshBatcher`
+   合批。`BuildTeachingFacadeProps` 25 → 0 行、`CampusSpike.cs` 151 → 130、代码几何
+   **163 → 142**；09:00 两机位像素差 **0.33% / 0.37%**，主性能机位 dc/prim/vram 持平
+   （1227 / 1,797,610 / 1752 MB），`perf_regression` median 33.17 ms（−1.5%）。
+   夜景全局亮度受云层相位影响，单帧不作像素 A/B；亮窗逐格拓扑不变。详见 `S26-report.md`。
 2. **整帧 +9.3~10.5 ms（P1，已归因，两个旋钮都已试过）**：见 §3.2/§3.3——阴影 pass +1.6 ms、
    局部灯 ≈ 4.3 ms（其中亮窗 Spill ≈ 2 ms、路灯 ≈ 0、零能量灯 ≈ 0），贴图/雾/植被/shaders 都在噪声内，
    剩余 ~3.4 ms 未定位（需 GPU 剖面）。
