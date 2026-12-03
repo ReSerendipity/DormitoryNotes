@@ -5863,142 +5863,36 @@ public partial class CampusSpike : Node3D
             new Color(0.790f, 0.780f, 0.745f));
         StandardMaterial3D wingPier = GeometryKit.Solid("Vis_WingPier",
             new Color(0.700f, 0.706f, 0.696f));
-
-        void WingWindow(float x, float y, float z)
-        {
-            // 整块浅色窗框板会在远处把窗读成奶白方块；改成四根细框条 +
-            // 中间真正的深色玻璃，黄昏里才像参考图“暗窗+浅框”。
-            float fw = 1.52f, fh = 1.62f, bar = 0.10f;
-            group.AddChild(GeometryKit.Box("Vis_WingFrameV", new Vector3(bar, fh, 0.05f),
-                new Vector3(x - fw * 0.5f + bar * 0.5f, y, z), wingFrame));
-            group.AddChild(GeometryKit.Box("Vis_WingFrameV", new Vector3(bar, fh, 0.05f),
-                new Vector3(x + fw * 0.5f - bar * 0.5f, y, z), wingFrame));
-            group.AddChild(GeometryKit.Box("Vis_WingFrameH", new Vector3(fw, bar, 0.05f),
-                new Vector3(x, y + fh * 0.5f - bar * 0.5f, z), wingFrame));
-            group.AddChild(GeometryKit.Box("Vis_WingFrameH", new Vector3(fw, bar, 0.05f),
-                new Vector3(x, y - fh * 0.5f + bar * 0.5f, z), wingFrame));
-            group.AddChild(GeometryKit.Box("Vis_WingGlassPane", new Vector3(1.32f, 1.42f, 0.03f),
-                new Vector3(x, y, z + 0.012f), wingGlass));
-        }
-
-        void Wing(string tag, Vector3 center, float width, float height, float frontZ,
-            float[] windowY, float[] windowX, float[] bandY)
-        {
-            group.AddChild(GeometryKit.Box($"Vis_WingBody_{tag}",
-                new Vector3(width, height, 12f), center, wingWall));
-            group.AddChild(GeometryKit.Box($"Vis_WingParapet_{tag}",
-                new Vector3(width + 0.36f, 0.34f, 0.46f),
-                new Vector3(center.X, height + 0.15f, frontZ - 0.04f), wingBand));
-            foreach (float by in bandY)
-                group.AddChild(GeometryKit.Box($"Vis_WingBand_{tag}",
-                    new Vector3(width, 0.16f, 0.18f),
-                    new Vector3(center.X, by, frontZ + 0.03f), wingBand));
-            // M7BW：原来只有每隔一个窗间放一根 0.07 暗缝，远看两翼是一片平墙；
-            // 改成每个窗间一根 0.34 宽浅色壁柱（窗间净距 0.78，两侧各留 0.22），
-            // 立面才有参考图那种「竖向分格」。柱身比墙浅一档，靠受光自己出边。
-            for (int i = 1; i < windowX.Length; i++)
-            {
-                float sx = (windowX[i - 1] + windowX[i]) * 0.5f;
-                group.AddChild(GeometryKit.Box($"Vis_WingPierMid_{tag}",
-                    new Vector3(0.36f, height, 0.16f),
-                    new Vector3(sx, center.Y, frontZ + 0.03f), wingPier));
-            }
-            foreach (float wy in windowY)
-                foreach (float wx in windowX)
-                    WingWindow(wx, wy, frontZ + 0.06f);
-            // 窗台条 + 台下阴影缝：第一版做的是 0.42m 高的深灰凹板，30m 外读成每扇窗底下
-            // 挂了一个灰盒子（像暖气罩），不是参考图的窗下墙；改成 0.09m 的暗缝，
-            // 只负责把窗台「抬」起来，墙面仍是一整片。
-            foreach (float wy in windowY)
-                foreach (float wx in windowX)
-                {
-                    group.AddChild(GeometryKit.Box($"Vis_WingSill_{tag}",
-                        new Vector3(1.66f, 0.07f, 0.16f),
-                        new Vector3(wx, wy - 0.845f, frontZ + 0.10f), wingSill));
-                    group.AddChild(GeometryKit.Box($"Vis_WingSillShadow_{tag}",
-                        new Vector3(1.34f, 0.09f, 0.05f),
-                        new Vector3(wx, wy - 0.925f, frontZ + 0.045f), wingSeam));
-                }
-            // 外端壁柱：长翼不能一刀切在空气里；0.60 宽只收在翼的外端，内端贴着主楼/连桥。
-            float outerX = center.X < 0f ? center.X - width * 0.5f + 0.30f : center.X + width * 0.5f - 0.30f;
-            group.AddChild(GeometryKit.Box($"Vis_WingPier_{tag}", new Vector3(0.60f, height, 0.24f),
-                new Vector3(outerX, center.Y, frontZ + 0.04f), wingPier));
-            for (int i = 0; i < windowX.Length; i += 2)
-            {
-                float ax = windowX[i];
-                group.AddChild(GeometryKit.Box($"Vis_WingAc_{tag}",
-                    new Vector3(0.78f, 0.52f, 0.30f),
-                    new Vector3(ax, windowY[0] - 1.06f, frontZ + 0.12f), wingAc));
-            }
-        }
-
-        // 左翼：local x -42..-26，贴主楼左缘；front z=-60.0（主立面后 6m）。
-        float[] leftX = { -40.6f, -38.3f, -36.0f, -33.7f, -31.4f, -29.1f, -26.8f };
-        float[] wingY = { 2.35f, 5.55f, 8.75f, 11.70f };
-        Wing("L", new Vector3(-34f, 6.5f, -66f), 16f, 13f, -60f,
-            wingY, leftX,
-            new[] { 3.40f, 6.60f, 9.80f });
-
-        // 左翼东侧山墙正对相机，只有正立面窗会读成一整块灰板。
-        // 补 3 列 ×4 层侧窗与侧向线脚，让它像教学楼而不是挡墙。
-        foreach (float by in new[] { 3.40f, 6.60f, 9.80f })
-            group.AddChild(GeometryKit.Box("Vis_WingSideBand_L", new Vector3(0.20f, 0.16f, 12f),
-                new Vector3(-25.96f, by, -66f), wingBand));
-        foreach (float wy in wingY)
-            foreach (float wz in new[] { -69.0f, -65.5f, -62.0f })
-            {
-                group.AddChild(GeometryKit.Box("Vis_WingSideFrame_L", new Vector3(0.05f, 1.62f, 1.52f),
-                    new Vector3(-25.972f, wy, wz), wingFrame));
-                group.AddChild(GeometryKit.Box("Vis_WingSideGlass_L", new Vector3(0.02f, 1.44f, 1.34f),
-                    new Vector3(-25.938f, wy, wz), wingGlass));
-            }
-
-        // 右翼：local x -0.2..15.8，左缘贴主楼右缘（留 2.2m 沉降缝），
-        // 避开 x±3 主路；front z=-54.4，食堂后方只露上半。
-        // M7BV：原来退到 -58（比主楼立面深 4m），正面看就是「主楼旁边站了另一块板」，
-        // 1.8m 的缝在 30m 外只有十几像素、连廊塞进去也看不见。这里只把这一栋往前挪 3.6m，
-        // 与主楼立面差 0.4m（读作沉降缝而不是断层），x 不动——主路净距 0.75m 保持原样。
-        float[] rightX = { +0.8f, +3.1f, +5.4f, +7.7f, +10.0f, +12.3f, +14.6f };
-        Wing("R", new Vector3(7.8f, 6.5f, -60.4f), 16f, 13f, -54.4f,
-            wingY, rightX,
-            new[] { 3.40f, 6.60f, 9.80f });
-
-        // M7BV：右翼 2F 连桥，补上两栋楼之间那道 1.8m（世界 2.25m）沉降缝。
-        // M7BU 之后右翼已前移到 front z −54.4，缝只剩 0.4m 进深；连廊仍留 2.8m 进深，
-        // 后 2.4m 埋进右翼墙里（不可见），前面 0.4m 露出，正好把缝读成「连着的过道」。
-        // 楼板 2.94..3.20、玻璃带到 4.36、顶板 4.44..4.66（比 2F 窗台 4.75 低 9cm，
-        // 不压右翼第一排窗），正面比主楼立面凸 0.10m。
-        // 不挂碰撞：缺口本来就不可走（P1a 路径不经此处），加碰撞只会新增断言面。
         StandardMaterial3D linkDeck = GeometryKit.Solid("Vis_TeachLinkDeck",
             new Color(0.640f, 0.620f, 0.585f));
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkDeck", new Vector3(2.60f, 0.26f, 2.80f),
-            new Vector3(-1.10f, 3.07f, -55.40f), linkDeck));
-        // 板下阴影线：没有它，挑空的连廊底面会与远处地面混成一片浅灰
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkSoffit", new Vector3(2.56f, 0.05f, 2.76f),
-            new Vector3(-1.10f, 2.925f, -55.40f), wingSeam));
-        // 两侧墙板（夹住玻璃带，同时把缺口两边的缝收干净）
-        foreach (float lx in new[] { -2.28f, 0.08f })
+
+        // S26：两翼静态立面（墙体/线脚/窗框/窗台/空调/连桥）整件资产化。
+        // 尺寸/中心逐值照抄原代码；材质按 mesh 名换回下方共享实例，玻璃/夜景亮窗仍留代码。
+        float[] leftX = { -40.6f, -38.3f, -36.0f, -33.7f, -31.4f, -29.1f, -26.8f };
+        float[] wingY = { 2.35f, 5.55f, 8.75f, 11.70f };
+        float[] rightX = { +0.8f, +3.1f, +5.4f, +7.7f, +10.0f, +12.3f, +14.6f };
+        Node3D? wingKit = InstantiateTeachAsset("teach_wing_facade", group,
+            "Vis_TeachWingFacade", Vector3.Zero);
+        if (wingKit != null)
+            ApplyTeachWingMaterials(wingKit, wingWall, wingBand, wingFrame,
+                wingAc, wingSeam, wingSill, wingPier, linkDeck);
+
+        // 玻璃仍走 BoxMesh：WindowGlass shader 用 BoxMesh 面 UV 的竖向渐变，GLB 自带的
+        // UV 截面会改变明暗方向；玻璃件随后由 VisualMeshBatcher 合批，dc 不增。
+        foreach (float wy in wingY)
         {
-            group.AddChild(GeometryKit.Box("Vis_TeachLinkJamb", new Vector3(0.16f, 1.26f, 2.70f),
-                new Vector3(lx, 3.83f, -55.35f), linkDeck));
+            foreach (float wx in leftX)
+                group.AddChild(GeometryKit.Box("Vis_WingGlassPane", new Vector3(1.32f, 1.42f, 0.03f),
+                    new Vector3(wx, wy, -59.928f), wingGlass));
+            foreach (float wx in rightX)
+                group.AddChild(GeometryKit.Box("Vis_WingGlassPane", new Vector3(1.32f, 1.42f, 0.03f),
+                    new Vector3(wx, wy, -54.328f), wingGlass));
+            foreach (float wz in new[] { -69.0f, -65.5f, -62.0f })
+                group.AddChild(GeometryKit.Box("Vis_WingSideGlass", new Vector3(0.02f, 1.44f, 1.34f),
+                    new Vector3(-25.938f, wy, wz), wingGlass));
         }
-        // 正面玻璃带 + 四边框 + 一根竖挺
         group.AddChild(GeometryKit.Box("Vis_TeachLinkGlass", new Vector3(2.24f, 1.06f, 0.03f),
             new Vector3(-1.10f, 3.83f, -53.905f), wingGlass));
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkFrameH", new Vector3(2.36f, 0.08f, 0.05f),
-            new Vector3(-1.10f, 4.40f, -53.895f), wingFrame));
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkFrameH", new Vector3(2.36f, 0.08f, 0.05f),
-            new Vector3(-1.10f, 3.26f, -53.895f), wingFrame));
-        foreach (float lx in new[] { -2.20f, -1.10f, 0.00f })
-        {
-            group.AddChild(GeometryKit.Box("Vis_TeachLinkFrameV", new Vector3(0.08f, 1.06f, 0.05f),
-                new Vector3(lx, 3.83f, -53.895f), wingFrame));
-        }
-        // 顶板 + 檐底暗线：读作「有过道顶」，不是一块悬空玻璃
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkRoof", new Vector3(2.90f, 0.22f, 3.00f),
-            new Vector3(-1.10f, 4.55f, -55.40f), linkDeck));
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkRoofLine", new Vector3(2.90f, 0.035f, 3.00f),
-            new Vector3(-1.10f, 4.425f, -55.40f), wingSeam));
 
         // ── E1 夜景亮玻璃：两翼（M7BH）──────────────────────────────────────────
         // 旧做法是 4 张固定覆盖片：夜间整栋教学楼只有 2 块偏移的发光矩形，20% 抽亮规则
@@ -6040,6 +5934,32 @@ public partial class CampusSpike : Node3D
         if (System.Environment.GetEnvironmentVariable("P22_NOBATCH") != "1")
         {
             VisualMeshBatcher.Batch(group);
+        }
+    }
+
+    /// <summary>S26：两翼静态立面按 mesh 名换回共享材质（墙/框/铁件/连桥均 AUD-541 口径）。</summary>
+    private static void ApplyTeachWingMaterials(Node3D root, Material wingWall, Material wingBand,
+        Material wingFrame, Material wingAc, Material wingSeam,
+        Material wingSill, Material wingPier, Material linkDeck)
+    {
+        foreach (Node child in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (child is not MeshInstance3D mesh)
+                continue;
+            Material? mat = mesh.Name.ToString() switch
+            {
+                "Vis_WingWall" => wingWall,
+                "Vis_WingBand" => wingBand,
+                "Vis_WingFrame" => wingFrame,
+                "Vis_WingAc" => wingAc,
+                "Vis_WingSeam" => wingSeam,
+                "Vis_WingSill" => wingSill,
+                "Vis_WingPier" => wingPier,
+                "Vis_TeachLinkDeck" => linkDeck,
+                _ => null,
+            };
+            if (mat != null)
+                mesh.MaterialOverride = mat;
         }
     }
 
