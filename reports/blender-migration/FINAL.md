@@ -716,6 +716,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 35 | `64ada7f` | feat(asset)：S24 teach kit 跨件共享材质 + 教学楼立面附加件——19 件 GLB `--no-tex`（36.1 MB → 1.67 MB），运行期一份 `TeachAtlas` 覆盖四类图集材质；**vram 1933 → 1753 MB（−180 MB）**、distinct 92 → 80、cpu 234 → 202；16 处立面盒体合成 `teach_facade_extra.glb`（6 mesh / 26 KB），codegeom 194 → 182（CampusSpike 182 → 170）；dc/prim 持平 |
 | 36 | `d594646` | feat(asset)：S25 校园前区三件道具——停车场轿车×7（`site_car` 4 mesh/台，7 色车身）+ 公告栏（`site_board` 4 mesh）+ 单杠（`site_bars` 单 mesh），源码 19 处盒体 → 3 件 GLB、运行时 116 → 33 个 MeshInstance；停车场机位 **dc 1463 → 1167（−296）**，主性能机位 dc/vram 持平（1227 / 1753 MB）；codegeom 182 → 163（CampusSpike 170 → 151）；新增 dev-only `--p1s25-shot` |
 | 37 | `e74da36` | feat(asset)：S26 教学楼两翼静态立面——463 个静态盒体中 394 个收进 `teach_wing_facade.glb`（8 mesh / 491 KB / images=0），56+12+1 块玻璃因 `WindowGlass` shader 依赖 BoxMesh 面 UV 留代码并合批；`BuildTeachingFacadeProps` 25 → 0 行、`CampusSpike.cs` 151 → 130、全局 **163 → 142**；09:00 两机位像素差 0.33% / 0.37%，主性能机位 dc/prim/vram 持平（1227 / 1,797,610 / 1752 MB）；新增 dev-only `--p1s26-shot` |
+| 38 | `432e39f` | feat(asset)：S27 宿舍屋顶水箱 + 门头雨棚——9 件水箱 → `site_dorm_roof_tank.glb`（9 mesh / 21 KB）、3 件雨棚 → `site_dorm_door_canopy.glb`（3 mesh / 6.5 KB），节点名 `RoofTank*` / `DoorCanopy_*` 保住 AUD-425/427/429；`BuildFacadeTrim` 31 → 22、`CampusSpike.cs` 130 → 121、全局 **142 → 133**；09:00 立面裁切像素差 0.091% / 0.015%，dc 持平（829/1682）；新增 dev-only `--p1s27-shot` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
