@@ -579,7 +579,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 25 | `84f63a7` | docs(final)：§八 两条过期表述改准（真机已复测 / 已提交未 rebase） |
 | 26 | `3a90b20` | test(android)：P1-1 从 `2df3cbb` 重出包（1,044,642,430 B）三机位 15 s trace + 三张实拍；夜景 52.0/54.3 达标、日景 51.8–52.5 未到 57（温机长帧，非 WO-09d 回归） |
 | 27 | 本刀 | test(audit)：P2-2 —— DRS 阈值/速率提成公开常量并落成 **AUD-592/593**（钉值 + 阈值有序 + 非移动端 inert），checks 217→219；附日景 DRS 停在 0.75 的阈值抖动线索 |
-| 28 | 本刀 | feat(asset)：S20 教室陈设 +10 件 GLB（板报/投影幕/课程表/荣誉栏/粉笔盒/板擦/作业本/书包/扫帚/挂钟），`ClassroomPilot.cs` 32 → 11 命中；顺修五处 1.25× 缩放残留埋件（作业本/书包/教案本/水杯/扫帚）；codegeom 基线 238 → 217 |
+| 28 | `597e58a` | feat(asset)：S20 教室陈设 +10 件 GLB（板报/投影幕/课程表/荣誉栏/粉笔盒/板擦/作业本/书包/扫帚/挂钟），`ClassroomPilot.cs` 32 → 11 命中；顺修五处 1.25× 缩放残留埋件（作业本/书包/教案本/水杯/扫帚）；codegeom 基线 238 → 217 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
