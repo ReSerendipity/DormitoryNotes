@@ -697,6 +697,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 33 | `cdc164c` | feat(asset)：S22 宿舍 2F 生活件 3 件 GLB（洗衣盆/晾衣绳/值日角）——9 处代码几何 → 同一张 prop 图集，`CampusSpike.cs` 186 → 182、全局 **198 → 194**；dc 1226 → 1222、vram 持平 2284（`--no-tex` 零增量）；修盆埋前墙 0.16 m、盆与水槽相交 0.18 m、晾衣布悬空 0.10 m；宿舍 2F 建筑壳判定留代码（AUD-282/283/521 + P1a 按名钉） |
 | 34 | `db1cb1f` | fix(asset)：cls kit 跨件共享材质——25 件 GLB `--no-tex` 重导（22.81 MB → 1.06 MB），运行期一份 `AtlasAsset` 覆盖（`ClassroomPilot.ClsAtlasMaterial`），匀光板补自发光、清玻保 BLEND；**vram 2284 → 1933 MB（−351 MB）**、distinct_textures 109 → 92，dc/prim 持平；cls 图集 mipmap 打开 |
 | 35 | `64ada7f` | feat(asset)：S24 teach kit 跨件共享材质 + 教学楼立面附加件——19 件 GLB `--no-tex`（36.1 MB → 1.67 MB），运行期一份 `TeachAtlas` 覆盖四类图集材质；**vram 1933 → 1753 MB（−180 MB）**、distinct 92 → 80、cpu 234 → 202；16 处立面盒体合成 `teach_facade_extra.glb`（6 mesh / 26 KB），codegeom 194 → 182（CampusSpike 182 → 170）；dc/prim 持平 |
+| 36 | `d594646` | feat(asset)：S25 校园前区三件道具——停车场轿车×7（`site_car` 4 mesh/台，7 色车身）+ 公告栏（`site_board` 4 mesh）+ 单杠（`site_bars` 单 mesh），源码 19 处盒体 → 3 件 GLB、运行时 116 → 33 个 MeshInstance；停车场机位 **dc 1463 → 1167（−296）**，主性能机位 dc/vram 持平（1227 / 1753 MB）；codegeom 182 → 163（CampusSpike 170 → 151）；新增 dev-only `--p1s25-shot` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
