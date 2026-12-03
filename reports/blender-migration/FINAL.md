@@ -667,6 +667,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 29 | `46999be` | test(perf)：P2-3 `--p22-perf` 结项——两次复跑都跑完，补 `P22_PERF ready` 就绪日志 |
 | 30 | `67d791c` | docs(perf)：P2-1 结项——0.60 下限够（贴脸 51.8 fps @0.75、转身 54.6 反升 0.90），`MinScale` 不动；「0.60 档实拍」无法提供 |
 | 31 | `6a636e0` | perf(probe)：P1-3 pass 表——DoF +2.65、透明 +2.16 解释「剩余 3.4 ms」；新增 `--perf-nodof/--perf-noglass` |
+| 32 | `9c53e5c` | feat(asset)：S21 操场/校园道具 5 件 GLB（长椅/垃圾桶/旗杆基座 + 旗面/道闸）——19 处盒体 → prop kit，`CampusSpike.cs` 205 → 186、全局 **217 → 198**；`export_kit --no-tex` + 共享图集（vram 只 +49 MB）、mesh 合并（dc 1329 → 1226）；修 AUD-716 假绿、垃圾桶悬空、道闸立柱过短 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
