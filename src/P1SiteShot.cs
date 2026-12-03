@@ -24,6 +24,7 @@ public partial class P1SiteShot : Node
             if (arg == "--p1site-shot" || arg == "--p1veg-shot" || arg == "--p1ground-shot"
                 || arg == "--p1props-shot" || arg == "--p1civic-shot" || arg == "--p1diag-shot"
                 || arg == "--p1s25-shot"
+                || arg == "--p1s26-shot"
                 || arg == "--p1perf" || arg == "--p1final-shot")
                 return true;
         }
@@ -162,6 +163,16 @@ public partial class P1SiteShot : Node
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--p1s25-shot")
+                return true;
+        }
+        return false;
+    }
+
+    private static bool S26Mode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1s26-shot")
                 return true;
         }
         return false;
@@ -575,6 +586,22 @@ public partial class P1SiteShot : Node
             // W5 停车场：两排 6 位（分割线/缘线/挡车器）+ 道闸
             await Shoot(clock, player, playerCam, 540, new Vector3(36.0f, 0.2f, -8.0f), 0f, 0.16f,
                 "s16-parking-0900.png");
+            GetTree().Quit(0);
+            return;
+        }
+
+        if (S26Mode())
+        {
+            // S26 教学楼两翼静态立面：白天全景 / 连桥近景 / 21:00 亮窗。
+            // 全景机位在 46m 外，PC 高档远景景深会把整栋楼糊掉；验立面时关掉（仅 dev 机位）。
+            if (playerCam.Attributes is CameraAttributesPractical dofAttr && dofAttr.DofBlurFarEnabled)
+                dofAttr.DofBlurFarEnabled = false;
+            await Shoot(clock, player, playerCam, 540, new Vector3(-13f, 9f, -8f), 0f, 0.03f,
+                "s26-wings-front-0900.png");
+            await Shoot(clock, player, playerCam, 540, new Vector3(-1.1f, 2.3f, -49f), 0f, 0.10f,
+                "s26-wings-link-0900.png");
+            await Shoot(clock, player, playerCam, 1260, new Vector3(-13f, 9f, -8f), 0f, 0.03f,
+                "s26-wings-night-2100.png");
             GetTree().Quit(0);
             return;
         }
