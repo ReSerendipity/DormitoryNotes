@@ -82,7 +82,9 @@ def main():
         if mode is None:
             skipped += 1
             continue
-        is_normal = bool(NORMAL_HINT.search(os.path.basename(png)))
+        # 先去扩展名：ai_hero_v3_normal.jpg 的词干是 *_normal，直接匹配文件名会漏掉。
+        stem = os.path.splitext(os.path.basename(png))[0]
+        is_normal = bool(NORMAL_HINT.search(stem))
         want_mode = '2'
         want_nm = str(args.normal_map if is_normal else 0)
         cur_nm = re.search(r'^compress/normal_map=(\d+)', text, re.MULTILINE)
