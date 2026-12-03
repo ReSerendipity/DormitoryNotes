@@ -754,7 +754,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 37 | `e74da36` | feat(asset)：S26 教学楼两翼静态立面——463 个静态盒体中 394 个收进 `teach_wing_facade.glb`（8 mesh / 491 KB / images=0），56+12+1 块玻璃因 `WindowGlass` shader 依赖 BoxMesh 面 UV 留代码并合批；`BuildTeachingFacadeProps` 25 → 0 行、`CampusSpike.cs` 151 → 130、全局 **163 → 142**；09:00 两机位像素差 0.33% / 0.37%，主性能机位 dc/prim/vram 持平（1227 / 1,797,610 / 1752 MB）；新增 dev-only `--p1s26-shot` |
 | 38 | `432e39f` | feat(asset)：S27 宿舍屋顶水箱 + 门头雨棚——9 件水箱 → `site_dorm_roof_tank.glb`（9 mesh / 21 KB）、3 件雨棚 → `site_dorm_door_canopy.glb`（3 mesh / 6.5 KB），节点名 `RoofTank*` / `DoorCanopy_*` 保住 AUD-425/427/429；`BuildFacadeTrim` 31 → 22、`CampusSpike.cs` 130 → 121、全局 **142 → 133**；09:00 立面裁切像素差 0.091% / 0.015%，dc 持平（829/1682）；新增 dev-only `--p1s27-shot` |
 | 39 | `ea8fc06` | feat(asset)：S28 南门铁栅——13 个同材质盒（11 立杆 + 2 横挡）合成 `site_south_gate_iron.glb`（1 mesh / 156 tris / 17 KB），根名 `SouthGate_IronPanel` 与 `SouthGateIron` 共享材质不变；`BuildCampus` 11 → 8、`CampusSpike.cs` 121 → 118、全局 **133 → 130**；09:00 铁栅近景 0.382% / 0.655%，dc 持平（1113）；新增 dev-only `--p1s28-shot` |
-| 40 | 本刀 | test(android)：P1-1 S28 后复测——包 1,060,055,873 B / 20:39，日景 52.4 fps（57 未过）、夜景正立面 50.8–51.4 / >33 ms 10.1–10.3%（差 0.1–0.3 点）、图书馆 55.0 / 5.8%，PSS 1.04 GB；DRS 13.5 / 0.85 / 中位 + 降档确认三组 A/B 全部回退，HEAD 无代码改动 |
+| 40 | `fd4615f` | test(android)：P1-1 S28 后复测——包 1,060,055,873 B / 20:39，日景 52.4 fps（57 未过）、夜景正立面 50.8–51.4 / >33 ms 10.1–10.3%（差 0.1–0.3 点）、图书馆 55.0 / 5.8%，PSS 1.04 GB；DRS 13.5 / 0.85 / 中位 + 降档确认三组 A/B 全部回退，HEAD 无代码改动 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
