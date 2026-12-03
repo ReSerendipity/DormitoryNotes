@@ -697,21 +697,15 @@ public partial class CampusSpike : Node3D
         campus.AddChild(pylonSign);
 
         // 左侧铁栅（视觉件，不给碰撞；开口留在中央，玩家从 x≈0 通过）。
+        // S28：11 根立杆 + 上下横挡合成 site_south_gate_iron.glb（单 mesh），
+        // 运行时换回共享 SouthGateIron；根名仍为 SouthGate_IronPanel。
         var iron = GeometryKit.Solid("SouthGateIron", new Color(0.11f, 0.12f, 0.13f));
         iron.Metallic = 0.72f;
         iron.Roughness = 0.52f;
-        var ironGate = new Node3D { Name = "SouthGate_IronPanel", Position = new Vector3(-3.8f, 0, 0.15f) };
-        campus.AddChild(ironGate);
-        for (int i = 0; i < 11; i++)
-        {
-            float x = -1.2f + i * 0.24f;
-            ironGate.AddChild(GeometryKit.Box($"IronBar_{i}", new Vector3(0.045f, 1.95f, 0.045f),
-                new Vector3(x, 0.98f, 0), iron));
-        }
-        ironGate.AddChild(GeometryKit.Box("IronRailTop", new Vector3(2.55f, 0.055f, 0.06f),
-            new Vector3(0, 1.88f, 0), iron));
-        ironGate.AddChild(GeometryKit.Box("IronRailMid", new Vector3(2.55f, 0.055f, 0.06f),
-            new Vector3(0, 0.36f, 0), iron));
+        var ironPanel = InstantiateSiteAsset(SiteAssetDir, "site_south_gate_iron", campus,
+            "SouthGate_IronPanel", new Vector3(-3.8f, 0f, 0.15f));
+        if (ironPanel != null)
+            OverrideAllSiteAssetMaterials(ironPanel, iron);
 
         // 教学楼（西）+ 食堂（东）+ 宿舍楼（东北）
         // 第三轮 B3：教学楼/宿舍楼按源仓 InteriorKit 补正面门洞（1.2×2.4）+ 贴墙内侧

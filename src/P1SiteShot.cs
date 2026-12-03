@@ -26,6 +26,7 @@ public partial class P1SiteShot : Node
                 || arg == "--p1s25-shot"
                 || arg == "--p1s26-shot"
                 || arg == "--p1s27-shot"
+                || arg == "--p1s28-shot"
                 || arg == "--p1perf" || arg == "--p1final-shot")
                 return true;
         }
@@ -164,6 +165,28 @@ public partial class P1SiteShot : Node
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             if (arg == "--p1s25-shot")
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>截图时隐藏玩家所有可见 mesh（含 PlayerAvatar 之外的挂件），相机不受影响。</summary>
+    private static void HidePlayerVisuals(Node3D player)
+    {
+        if (player.GetNodeOrNull<Node3D>("PlayerAvatar") is { } avatar)
+            avatar.Visible = false;
+        foreach (Node node in player.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is MeshInstance3D mesh)
+                mesh.Visible = false;
+        }
+    }
+
+    private static bool S28Mode()
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--p1s28-shot")
                 return true;
         }
         return false;
@@ -601,11 +624,22 @@ public partial class P1SiteShot : Node
             return;
         }
 
+        if (S28Mode())
+        {
+            // S28 南门铁栅：白天近景 + 21:00 全景。
+            HidePlayerVisuals(player);
+            await Shoot(clock, player, playerCam, 540, new Vector3(-3.8f, 0.2f, 6f), 0f, 0.04f,
+                "s28-south-gate-iron-0900.png");
+            await Shoot(clock, player, playerCam, 1260, new Vector3(0f, 0.2f, 20f), 0f, 0.04f,
+                "s28-south-gate-night-2100.png");
+            GetTree().Quit(0);
+            return;
+        }
+
         if (S27Mode())
         {
             // S27 宿舍屋顶水箱 + 门头雨棚：白天两机位 + 21:00 雨棚近景。
-            if (player.GetNodeOrNull<Node3D>("PlayerAvatar") is { } avatar)
-                avatar.Visible = false;
+            HidePlayerVisuals(player);
             await Shoot(clock, player, playerCam, 540, new Vector3(16f, 3.0f, -70f), 0f, -0.18f,
                 "s27-dorm-canopy-0900.png");
             await Shoot(clock, player, playerCam, 540, new Vector3(12f, 14f, -95f), 180f, -0.28f,
