@@ -1454,9 +1454,10 @@ namespace DormitoryNotes.Audit
             Check(CountByPrefix(_spike, "ParapetCap_") == 8, "AUD-422",
                 $"压顶代码段 8（食堂 4 + 宿舍 4；教学楼同上为资产，" +
                 $"实={CountByPrefix(_spike, "ParapetCap_")}）");
-            Check(CountByPrefix(_spike, "PlinthBand_") == 9, "AUD-423",
-                $"勒脚代码段 9（宿舍 5 拆门洞 + 食堂 4；教学楼五段在 teach_canopy 资产，" +
-                $"实={CountByPrefix(_spike, "PlinthBand_")}）");
+            Check(CountByPrefix(_spike, "PlinthBand_") == 5
+                  && FindNodeByName(_spike, "Teach1F_ShellCanopy") != null, "AUD-423",
+                $"勒脚：宿舍 5 段拆门洞 + 教学楼由 teach_canopy 资产承担（S32 删重复代码段；" +
+                $"代码实={CountByPrefix(_spike, "PlinthBand_")}）");
             Check(CountByPrefix(_spike, "DrainPipe_") == 6, "AUD-424",
                 $"雨水管 6 根（3 栋×2，实={CountByPrefix(_spike, "DrainPipe_")}）");
             Check(CountByPrefix(_spike, "RoofTank") == 9, "AUD-425",
