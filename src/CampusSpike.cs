@@ -2491,13 +2491,14 @@ public partial class CampusSpike : Node3D
     /// 立面细件（AUD-421 转真判据）。数值/命名照 Unity 仓
     /// `CampusBuilder.BuildFacadeTrim`（CampusBuilder.cs:1368-1495）：
     /// 女儿墙 0.7×0.24、压顶 0.06 厚每侧外挑 0.07、勒脚 0.6×0.12（正立面拆两段让门洞）、
-    /// 雨水管直径 0.16 背侧两角、屋顶水箱 9 件/座、天线 4 件/座（立杆+三横杆）。
+    /// 雨水管直径 0.16 背侧两角、屋顶水箱 9 件/座。屋面天线只有教学楼有，且 S11 起
+    /// 整件由 `teach_roof_equip.glb` 承担（AUD-426 要求代码路径不再产 `RoofAntenna_*`）。
     /// 门头雨棚照 `CampusBuilder.cs:1039-1052`（3 件：顶板+两撑）；门头压梁照
     /// `CampusBuilder.cs:626-631`；楼名匾照 `CampusBuilder.cs:571-577`（板宽按字数推导）。
     ///
     /// spike 适配（逐条注记，不发明新数值）：
     /// - spike 只有 3 栋楼体（教学/食堂/宿舍）→ 计数按 3 栋派生：女儿墙 12、压顶 12、
-    ///   勒脚 14（教学/宿舍各 5 段=拆门洞，食堂无门 4 段）、雨水管 6、水箱 9、天线 4；
+    ///   勒脚 14（教学/宿舍各 5 段=拆门洞，食堂无门 4 段）、雨水管 6、水箱 9；
     /// - 既有 `Building()` 的 RoofTrim 已按源仓改为宽+1.6/厚 0.6 的屋顶薄板
     ///   （CampusBuilder.cs:480-482），女儿墙立在板顶边缘、整圈露出；
     /// - spike 无门廊，楼名匾/压梁贴墙面 4cm 落位（源仓 +0.40/+2.60 的外挑量按门廊存在推导，
@@ -2516,14 +2517,16 @@ public partial class CampusSpike : Node3D
         // 教学楼（24×16.2×12，五层，门洞 1.2×2.4，正面 z=-54）——源仓 roofTank:true、roofAntenna:index==1
         // S11：教学楼女儿墙/压顶/勒脚/屋面天线改由外壳资产（teach_slab_edges / teach_canopy /
         // teach_roof_equip）承担，压梁改 teach_trim_lintel 资产；其余代码路径不动。
+        // S39：`roofAntenna` 形参删除——三处调用要么传 false（食堂/宿舍），
+        // 要么 `visualFromAsset:true`（教学楼），代码天线分支早已不可达。
         BuildFacadeTrim(teachDetails, "Teach", new Vector3(-14, 0, -60), new Vector3(24, 16.2f, 12),
-            0.6f, true, false, true, "教学楼", 3.6f, ClassroomLintelSkipLocalX(), visualFromAsset: true);
+            0.6f, true, false, "教学楼", 3.6f, ClassroomLintelSkipLocalX(), visualFromAsset: true);
         // 食堂（14×5×10，无门洞，正面 z=-40）
         BuildFacadeTrim(details, "Canteen", new Vector3(18, 0, -45), new Vector3(14, 4.2f, 10),
-            0f, false, false, false, "食堂", 1.6f);
+            0f, false, false, "食堂", 1.6f);
         // 宿舍楼（20×12×12，门洞 1.2×2.4，正面 z=-79）——源仓 roofTank:true
         BuildFacadeTrim(details, "Dorm", new Vector3(16, 0, -85), new Vector3(20, 12, 12),
-            0.6f, true, true, false, "宿舍楼", 5.1f);
+            0.6f, true, true, "宿舍楼", 5.1f);
 
         // S33：三块楼名匾背板收进 facade_name_plaques.glb（campus 世界坐标），
         // Label3D 仍由 BuildFacadeTrim 创建。教学楼节点移到 teachDetails 以保持既有路径。
@@ -2545,7 +2548,7 @@ public partial class CampusSpike : Node3D
     }
 
     private void BuildFacadeTrim(Node3D parent, string tag, Vector3 basePos, Vector3 size,
-        float doorHalf, bool hasPlinth, bool roofTank, bool roofAntenna, string plaqueText, float plaqueY,
+        float doorHalf, bool hasPlinth, bool roofTank, string plaqueText, float plaqueY,
         (float A, float B)[]? lintelSkipX = null, bool visualFromAsset = false)
     {
         const float PipeD = 0.16f;
@@ -2649,21 +2652,10 @@ public partial class CampusSpike : Node3D
             BuiltCount += 9;
         }
 
-        // ── 屋顶天线 4 件（源仓 1477-1493）──
-        // S11：教学楼天线已资产化（teach_roof_equip.glb，子节点名不变）。
-        if (roofAntenna && !visualFromAsset)
-        {
-            float ax = cx + size.X * 0.22f;
-            parent.AddChild(GeometryKit.Cylinder("RoofAntenna_" + tag + "_Mast", 2.2f, 0.06f,
-                new Vector3(ax, roofTop + 1.1f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofAntenna_" + tag + "_Bar",
-                new Vector3(0.8f, 0.05f, 0.05f), new Vector3(ax, roofTop + 1.95f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofAntenna_" + tag + "_Bar2",
-                new Vector3(0.6f, 0.05f, 0.05f), new Vector3(ax, roofTop + 1.55f, cz), equipMat));
-            parent.AddChild(GeometryKit.Box("RoofAntenna_" + tag + "_Bar3",
-                new Vector3(0.4f, 0.05f, 0.05f), new Vector3(ax, roofTop + 1.15f, cz), equipMat));
-            BuiltCount += 4;
-        }
+        // ── 屋顶天线：S11 起只有教学楼有天线，且整件在 teach_roof_equip.glb 里；
+        // S39 删掉原 `roofAntenna && !visualFromAsset` 代码分支——三处调用要么传
+        // roofAntenna:false，要么 visualFromAsset:true，分支永不执行（AUD-426
+        // 本就要求运行时 `RoofAntenna_` 计数为 0）。
 
         // ── 宿舍门头雨棚 3 件（源仓 1039-1052）：S27 收进 site_dorm_door_canopy.glb，
         // 节点名保持 DoorCanopy_*（AUD-427 按前缀计 3），运行期统一换 Parapet。
@@ -6053,7 +6045,8 @@ public partial class CampusSpike : Node3D
             campus.AddChild(BuildTeachWindowBatch("Vis_TeachAC", acMesh, acMat, acXs, castShadow: false));
         }
 
-        // 屋顶天线（立杆 + 三横杆；子节点名 RoofAntenna_Teach_* 保持，AUD-426 口径不变）
+        // 屋顶天线（立杆 + 三横杆）：S11 起整件合成单 mesh `teach_roof_equip`，
+        // 树里不再有 RoofAntenna_* 子节点——AUD-426 判「资产根在位 + 代码计数 0」。
         InstantiateTeachAsset("teach_roof_equip", campus, "Teach1F_RoofEquip",
             new Vector3(-8.72f, 16.8f, -60f));
 
