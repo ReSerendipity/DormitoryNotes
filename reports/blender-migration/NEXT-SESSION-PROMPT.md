@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（84 处，已从 238 降下来）换成 Blender 件」「P1-1 已完成三机位验收（移动端 2 splits / 55 m，58.9 / 57.3 / 57.7 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
+**剩下的是「把剩下的代码几何（78 处，已从 238 降下来）换成 Blender 件」「P1-1 已完成三机位验收（移动端 2 splits / 55 m，58.9 / 57.3 / 57.7 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
 
 ---
 
@@ -47,8 +47,8 @@
 
 ## 3. 不可违反的约束（违反即回退）
 
-1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=84 baseline=84`
-   （分文件：`CampusSpike.cs` 77 / `World/ClassroomPilot.cs` 6 / `PlayerAvatar.cs` 1，冻结在
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=78 baseline=78`
+   （分文件：`CampusSpike.cs` 71 / `World/ClassroomPilot.cs` 6 / `PlayerAvatar.cs` 1，冻结在
    `art/tools/code_geom_baseline.json`）。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
    `assets/art/models/**` 全部 VRAM 压缩（`compress/mode=2`，法线走 BC5）；
@@ -240,7 +240,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 - **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 12:23 从 `9b869bc` 工作树导出的
   **1,082,373,627 B** 包（含 `c364bae` 的移动端阴影改动，已安装到 `dc57ebe3`）；`DynamicResolution.cs` 与
-  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，下一轮优先 P1-2 剩余 84 处代码几何；
+  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，下一轮优先 P1-2 剩余 78 处代码几何；
   若还要真机复测，先按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
@@ -263,7 +263,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 77 / `World/ClassroomPilot.cs` 6 / `PlayerAvatar.cs` 1（2026-12-04 S35 后）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 71 / `World/ClassroomPilot.cs` 6 / `PlayerAvatar.cs` 1（2026-12-04 S36 后）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -362,6 +362,13 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb` 的 2 mesh；
   `ClassroomPilot.cs` 11 → 6、全局 **89 → 84**；P1A 1098、audit 219/0、行走全过。
   室内机位被课桌/讲台遮挡，无像素 A/B，以 GLB AABB 与代码值逐项一致为等价证据。
+  ⑰ **宿舍勒脚 + 门头压梁已收口**（S36，报告 `S36-report.md`）——
+  `PlinthBand_Dorm_F1/F2/B/L/R` + `PorchLintel_Dorm` 共 6 处源码调用
+  → `dorm_plinth_lintel.glb`（6 mesh / images=0 / 0 collider），节点名与
+  translation 全保留（AUD-423/427 按前缀计数、AUD-429 零碰撞）；
+  根名取 `Vis_DormPlinthLintel` 避开计数前缀；`CampusSpike.cs` 77 → 71、
+  全局 **84 → 78**；P1A 1098、audit 219/0、行走全过；无像素 A/B
+  （GLB 位移/尺寸六项逐值对上旧代码，见报告 §二表）。
   项目级 skill：`.trae/skills/p1-2-geom-batch/SKILL.md`（选件/直接路径/提交纪律）。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
