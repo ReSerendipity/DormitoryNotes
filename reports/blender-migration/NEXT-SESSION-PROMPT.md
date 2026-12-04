@@ -97,9 +97,13 @@ python art\tools\check_no_code_geom.py                            # CHECK_NO_COD
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
-> 当前 HEAD 口径（2026-12-03 S28 后实测）：build 0 error / headless `SPIKE_PASS built=1713 … on_floor=True`
-> + `P1A_PASS checks=1096` / audit `checks=219 na=1 failures=0 groups=48/48` / code geom `130/130` /
-> perf `PERF_GATE_PASS median≈34.78 ms`，`--p1perf` 36.20 ms（基线文件 `tools/perf_baseline.json` 仍为 33.68 ms，dc 1329，prim 1,767,846，vram 1946 MB；S28 实测 p1perf dc 1227 / prim 1,791,926 / vram 1752 MB）。
+> 当前 HEAD 口径（2026-12-04 S37 后实测）：build 0 error / 38 警告、
+> headless `SPIKE_PASS built=1713 walked=101.3m on_floor=True` +
+> `DORM2F_WALK 4/4`/`ROOM 2/2`/`WATER 2/2` + `P1A_PASS checks=1100`、
+> audit `checks=219 na=1 failures=0 groups=48/48`、`dotnet test` 605/605、
+> code geom `hits=76 baseline=76`。
+> perf 未在 S36/S37 复测（两批只减源码盒体、MeshInstance 数不变）；
+> 最近一次实测见 FINAL §九·4 与 §6（`--p1perf` dc≈1224 / prim≈1.78M / vram 1726 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
 ---
@@ -375,7 +379,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   > 玻璃与亮窗 `Vis_Wing*`3/`Vis_TeachLinkGlass`1/`WGlowD_*`2/`DuskPane`1 +
   > `BulbGlobe`3 + `RoofAntenna_*`3 + `Step_*`1 + `StairRampVis`1 + 其余零散；
   > `ClassroomPilot.cs` 6；`PlayerAvatar.cs` 1。
-  ⑱ **教室教案本 + 粉笔灰带已收口**（S37，报告 `S37-report.md`）——
+  ⑱ **教室教案本 + 粉笔灰带已收口**（S37，提交 `cd127cf`，报告 `S37-report.md`）——
   `ClassroomLessonPlan` + `ClassroomChalkDust` 2 处 → `classroom_props.glb`
   （2 mesh / 0 collider，位置烘焙进顶点，与 S35 同口径）；`ClassroomPilot.cs`
   6 → 4、全局 **78 → 76**；P1A **1100**（新增 2 条：资产在位 + 材质覆盖，
@@ -444,9 +448,12 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 - DRS 保持全自动、无 UI。用户 2026-12-03 明确「暂不做」，别再开工；等玩家反馈或低端机数据再议。
 
-### P3-1 FINAL §八 过期表述
+### P3-1 FINAL §八 过期表述（**2026-12-04 已结项**）
 
-- 「没在真机上复测」「已分四刀提交」「`git pull --rebase` 仍未做」等已不符合现状，顺手改准。
+- ~~「没在真机上复测」「已分四刀提交」「`git pull --rebase` 仍未做」等已不符合现状，顺手改准。~~
+  已改：§八 现写明 S20–S37 的资产化范围、P1-1 三机位 58.9/57.3/57.7 已通过、
+  当前 debug 包是 12-04 12:23 从 `9b869bc` 导出（不含 S34–S37），
+  以及领先 `origin/main` 133 个提交、rebase 仍待树干净。
 
 ### P3-2 avatar 贴图压缩（**2026-12-03 已结项**）
 
