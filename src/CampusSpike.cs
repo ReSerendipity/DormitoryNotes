@@ -2548,8 +2548,6 @@ public partial class CampusSpike : Node3D
         float doorHalf, bool hasPlinth, bool roofTank, bool roofAntenna, string plaqueText, float plaqueY,
         (float A, float B)[]? lintelSkipX = null, bool visualFromAsset = false)
     {
-        const float PlinthH = 0.6f;
-        const float PlinthT = 0.12f;
         const float PipeD = 0.16f;
 
         StandardMaterial3D parapetMat = GeometryKit.Solid("Parapet", new Color(0.60f, 0.59f, 0.56f));
@@ -2608,23 +2606,24 @@ public partial class CampusSpike : Node3D
         // S11：教学楼五段勒脚已含在 teach_canopy.glb。S32：visualFromAsset 时
         // 整条代码分支（含旧 else if 的整段 F/B/L/R）都不再执行——旧 else if
         // 会在教学楼重复建 4 段，且正面整段横跨门洞。
-        if (hasPlinth && !visualFromAsset)
+        // S36：宿舍 5 段与门头压梁一起收进 dorm_plinth_lintel.glb，节点名保留，
+        // AUD-423/427/429 仍按前缀计数；当前宿舍断点表只切出 1 段压梁。
+        if (hasPlinth && !visualFromAsset && tag == "Dorm")
         {
-            float by = PlinthH * 0.5f;
-            float frontZ = z1 + PlinthT * 0.25f;
-            float sideX = size.X * 0.5f + PlinthT * 0.25f;
-            float segLen = size.X * 0.5f - doorHalf;
-            float segCenter = doorHalf + segLen * 0.5f;
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_F1",
-                new Vector3(segLen, PlinthH, PlinthT), new Vector3(cx + segCenter, by, frontZ), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_F2",
-                new Vector3(segLen, PlinthH, PlinthT), new Vector3(cx - segCenter, by, frontZ), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_B",
-                new Vector3(size.X, PlinthH, PlinthT), new Vector3(cx, by, z0 - PlinthT * 0.25f), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_L",
-                new Vector3(PlinthT, PlinthH, size.Z), new Vector3(cx - sideX, by, cz), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_R",
-                new Vector3(PlinthT, PlinthH, size.Z), new Vector3(cx + sideX, by, cz), plinthMat));
+            var dormTrim = InstantiateSiteAsset(SiteAssetDir, "dorm_plinth_lintel", parent,
+                "Vis_DormPlinthLintel", Vector3.Zero);
+            if (dormTrim != null)
+            {
+                foreach (string node in new[]
+                {
+                    "PlinthBand_Dorm_F1", "PlinthBand_Dorm_F2", "PlinthBand_Dorm_B",
+                    "PlinthBand_Dorm_L", "PlinthBand_Dorm_R",
+                })
+                {
+                    OverrideSiteAssetMaterial(dormTrim, node, plinthMat);
+                }
+                OverrideSiteAssetMaterial(dormTrim, "PorchLintel_Dorm", parapetMat);
+            }
         }
         if (!visualFromAsset)
             BuiltCount += 5;
@@ -2717,14 +2716,9 @@ public partial class CampusSpike : Node3D
             }
             else
             {
-                for (int seg = 0; seg < segs.Count; seg++)
-                {
-                    var (a, b) = segs[seg];
-                    parent.AddChild(GeometryKit.Box("PorchLintel_" + tag + (seg == 0 ? "" : "_" + seg),
-                        new Vector3(b - a, 0.28f, 0.45f),
-                        new Vector3((a + b) / 2f, 2.54f, z1 + 0.04f), parapetMat));
-                    BuiltCount++;
-                }
+                // S36：当前调用只剩 Dorm（门头压梁已随 dorm_plinth_lintel 生成）；
+                // Canteen 的 doorHalf=0，不进入本分支。保留计数口径。
+                BuiltCount += segs.Count;
             }
         }
 

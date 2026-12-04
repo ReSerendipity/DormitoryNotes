@@ -366,8 +366,8 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **84 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
-   仍是代码盒；护栏只能防新增，不能减存量。已收口十六批：①「教室陈设」——10 件 cls 资产替掉
+3. **78 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
+   仍是代码盒；护栏只能防新增，不能减存量。已收口十七批：①「教室陈设」——10 件 cls 资产替掉
    `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），顺手修掉五处 1.25× 缩放残留
    （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），见 `S20-report.md`；
    ②「操场/校园道具」——长椅 6 / 垃圾桶 5 / 旗杆基座 + 旗面 1 / 道闸 4 = 19 处盒体换成 5 件
@@ -394,8 +394,11 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ⑮「食堂/宿舍女儿墙 + 压顶」——两栋 16 件 → `facade_parapets.glb`，
    保留节点 translation 与直接路径（97 → 89），见 `S34-report.md`；
    ⑯「教室吊顶/横梁/墙裙」——5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb`
-   的 2 个 mesh（89 → 84），`ClassroomPilot.cs` 11 → 6，见 `S35-report.md`。
-   剩余 84 = `CampusSpike.cs` 77 + `ClassroomPilot.cs` 6 + `PlayerAvatar.cs` 1；
+   的 2 个 mesh（89 → 84），`ClassroomPilot.cs` 11 → 6，见 `S35-report.md`；
+   ⑰「宿舍勒脚 + 门头压梁」——`PlinthBand_Dorm_*` 5 段 + `PorchLintel_Dorm`
+   共 6 处 → `dorm_plinth_lintel.glb`（6 mesh / 0 collider），节点名与
+   translation 保留（84 → 78），`CampusSpike.cs` 77 → 71，见 `S36-report.md`。
+   剩余 78 = `CampusSpike.cs` 71 + `ClassroomPilot.cs` 6 + `PlayerAvatar.cs` 1；
    大头是 203/水房墙与门洞过梁、楼梯踏步、校门 fallback、操场/外环地面薄板。
    > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
    > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
