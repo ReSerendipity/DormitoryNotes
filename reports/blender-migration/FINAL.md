@@ -785,6 +785,9 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 41 | `fcd7638` | perf(android)：simpleperf 10 s 日景（前后 Thermal Status=1）——VkThread 86.62% CPU 采样、主线程 1.20%，VkThread 内 libgodot 37.14% / Adreno 30.64% / libc 17.38%；调用栈 `VkThread.run → onVkDrawFrame → GodotLib.step`，定性渲染提交 CPU 饱和，DRS 不再调，下一步压 dc / 材质切换；报告 `reports/s19-p11-simpleperf-day.txt` |
 | 42 | `e072b90` | feat(asset)：S29 南门石作 4 件 + 二/三号门廊 16 mesh → `site_south_gate_stone.glb` / `teach_porch_trim.glb`；`CampusSpike.cs` 118 → 110（8 处源码调用 / 运行时 20 盒）、全局 **130 → 122**；09:00 南门 0.437%、门廊 <0.07%，dc/prim/vram 持平；新增 dev-only `--p1s29-shot` |
 | 43 | `ee36ef8` | perf(avatar)：P3-2 五张独立贴图（两张 4K fallback + v4 身体/头部 + v3 法线）改 BC7/BC5 + mipmap，源图未动；`set_tex_import.py` 法线识别修正；PC vram **1752 → 1726 MB**，近景无块状 |
+| 44 | `0e92677` | feat(asset)：S30 宿舍门厅墙/走廊踢脚/203 床覆层 → `dorm_hall_trim.glb`（4 mesh）+ `dorm_ext_bed_kenney.glb`（3 mesh）；全局 **122 → 115**；7 节点坐标/尺寸逐项一致 |
+| 45 | `776a57e` | feat(asset)：S31 203 踢脚 3 段 + 水房墙裙 5 + 门套/把手 4 → 2 件 GLB；全局 **115 → 103**；修 P1a 直接路径（mesh 移到 room 直接子级） |
+| 46 | `2e4df75` | fix(teach)：S32 删除教学楼 `visualFromAsset` 下仍重复生成的 4 段勒脚；AUD-423 改判「宿舍 5 + `Teach1F_ShellCanopy` 在位」；全局 **103 → 99** |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
