@@ -76,7 +76,11 @@ namespace DormitoryNotes.World
         /// <summary>太阳侧：软阴影与级联；低档保留 2 splits。</summary>
         public static void ApplySun(DirectionalLight3D sun)
         {
-            sun.DirectionalShadowMode = Current == VisualQuality.Low
+            // 2026-12-03 真机：4 splits / 70 m 的 shadow pass 占整帧 dc 约 2/3
+            // （PC A/B 1225→421，关阴影少 804 dc）；Android 统一收到 2 splits / 55 m，
+            // 保留近景投影，换掉远景第 3/4 级联。PC 高档口径不变。
+            bool mobile = OS.HasFeature("mobile");
+            sun.DirectionalShadowMode = Current == VisualQuality.Low || mobile
                 ? DirectionalLight3D.ShadowMode.Parallel2Splits
                 : DirectionalLight3D.ShadowMode.Parallel4Splits;
             sun.DirectionalShadowBlendSplits = true;
@@ -86,12 +90,14 @@ namespace DormitoryNotes.World
             sun.ShadowBlur = 1.2f;
             // P9 性能：校园纵深约 100m，但玩家视野内 80m 足够；把 4 splits 的
             // 覆盖从默认 100m 收到 80/55/35，省阴影光栅与采样。
-            sun.DirectionalShadowMaxDistance = Current switch
-            {
-                VisualQuality.High => 70f,
-                VisualQuality.Medium => 55f,
-                _ => 35f,
-            };
+            sun.DirectionalShadowMaxDistance = mobile
+                ? (Current == VisualQuality.Low ? 35f : 55f)
+                : Current switch
+                {
+                    VisualQuality.High => 70f,
+                    VisualQuality.Medium => 55f,
+                    _ => 35f,
+                };
             sun.DirectionalShadowFadeStart = 0.92f;
         }
     }
