@@ -11,6 +11,9 @@
 
 截至 **2026-12-04 晚**，`main` 的 HEAD 是 **`bac92cf`**，工作树 tracked 改动为 0。
 
+> 计数口径：`bac92cf` / 150 是代码基线快照；本文件自身提交（首次 `ce5f476`）会使
+> HEAD 与 ahead 数各 +1，实际以 `git log -1` 和 `git rev-list --count origin/main..HEAD` 为准。
+
 已经完成的部分：
 
 - Godot 迁移 S00–S18 收口：126 件 Blender GLB、显存 5535 → 1922 MB。
