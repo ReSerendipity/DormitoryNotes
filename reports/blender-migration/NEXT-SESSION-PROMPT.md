@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**代码几何已从 238 降到 69 处（P1-2 到 S39/S40 收口，余下全是审计按名钉死件）、P1-1 三机位验收已过（移动端 2 splits / 55 m，最终复测 60 fps 量级）、P3-4 已确认无需 rebase（线性领先 142 个提交）；剩下的是「重出干净包 + 真机复测」与「是否 push」两件事。**
+**代码几何已从 238 降到 67 处（P1-2 到 S41，余下为钉死件/地面薄板/校门 fallback）、P1-1 三机位验收已过（移动端 2 splits / 55 m，最终复测 60 fps 量级）、P3-4 已确认无需 rebase（线性领先 142 个提交）；剩下的是「重出干净包 + 真机复测」与「是否 push」两件事。**
 
 ---
 
@@ -47,8 +47,8 @@
 
 ## 3. 不可违反的约束（违反即回退）
 
-1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=69 baseline=69`
-   （分文件：`CampusSpike.cs` 68 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1，
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=67 baseline=67`
+   （分文件：`CampusSpike.cs` 66 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1，
    基线冻结在 `art/tools/code_geom_baseline.json`。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
    `assets/art/models/**` 全部 VRAM 压缩（`compress/mode=2`，法线走 BC5）；
@@ -92,18 +92,18 @@ dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo
 # 4) 审计
 & $godot --path . --headless -- --audit                           # SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48
 # 5) 代码几何护栏
-python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=3 hits=130 baseline=130
+python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=2 hits=67 baseline=67
 # 6) 性能回归（GUI，3 次中位数，+8% 判红；0=PASS 1=回归 2=跑挂）
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
-> 当前 HEAD 口径（2026-12-04 S39/S40 后实测）：build 0 error、
+> 当前 HEAD 口径（2026-12-04 S41 后实测）：build 0 error、
 > headless `SPIKE_PASS built=1713 walked=101.3m on_floor=True` +
 > `DORM2F_WALK 4/4`/`ROOM 2/2`/`WATER 2/2` + `P1A_PASS checks=1102`、
 > audit `checks=219 na=1 failures=0 groups=48/48`、`dotnet test` 605/605、
-> code geom `hits=69 baseline=69`。
-> perf 未在 S36–S40 复测（S40 把内衬 4 盒并成 1 mesh，主性能机位看不到教室；
-> S36–S39 只减源码盒体）；最近一次实测见 FINAL §九·4 与 §6
+> code geom `hits=67 baseline=67`。
+> perf 未在 S36–S41 复测（S40 内衬/ S41 空调外机均不在主性能机位视野内；
+> S36–S41 只减源码盒体）；最近一次实测见 FINAL §九·4 与 §6
 > （`--p1perf` dc≈1224 / prim≈1.78M / vram 1726 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
@@ -234,9 +234,10 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   `Thermal Status=0`：19:00 主路 **60.3 / p95 16.78 / >33 0.0%**；21:00 正立面 **60.0 / 18.32 / 0.0%**；
   21:00 图书馆 **60.2 / 16.78 / 0.0%**，三机位 DRS 0.90。比 12:23 包 +1.4 / +2.7 / +2.5 fps。
   实拍 `reports/s19-p11shadow-final-{1900-road,2100-nightface,2100-lib}.png`，报告
-  `reports/s19-p11-shadow-final-acceptance.md`。视觉上近景投影都在、55 m 外无可见断裂；仍待用户确认档位。
-  启动 logcat 新发现 S33 `NamePlaque_Teach already has a parent`（父级移动未生效，画面不变），
-  待 P1-2 并行线修，不要在本文件上抢改。
+  `reports/s19-p11-shadow-final-acceptance.md`。视觉上近景投影都在、55 m 外无可见断裂；
+  用户已确认 2 splits / 55 m 档位。
+  S33 `NamePlaque_Teach already has a parent` 与 S34 `Parapet_Canteen_B/F` 同类报错
+  已在 S41 修复（对 GLB 内部真实父级 `RemoveChild`），直接路径已建立。
 - **历史基线（2026-12-03 20:39，HEAD `8275b76`）**（提交 `fd4615f`，回填 `fa3ee65`，诊断 `fcd7638`）：
   debug 包 1,060,055,873 B；六门禁全绿；三机位均为 `Thermal Status=0`：
   19:00 主路 **52.4 fps @0.75 / p95 33.37 / >33 ms 9.3%**（57 未过）；
@@ -254,9 +255,9 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 - **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 **19:29:07** 从
   `dea6ae2` + 并行 S39（仅删死分支）工作树导出的 **1,082,395,808 B** 包，已安装到 `dc57ebe3`
   （19:29:59）；`DynamicResolution.cs` 与 `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。
-  P1-1 三机位 60 fps 量级已过；P1-2 已收口在 **69 处**（S39 `fd2692f` 删死分支 +
-  S40 `284742a` 内衬合并，HEAD 口径一致）；当前 APK **不含 S40**（S39 只是不可达代码，
-  对包内容无影响），要验证 S40 需重出包。
+  P1-1 三机位 60 fps 量级已过；P1-2 已到 **67 处**（S39 `fd2692f` 删死分支 +
+  S40 `284742a` 内衬合并 + S41 空调外机，HEAD 口径一致）；当前 APK **不含 S40/S41**
+  （S39 只是不可达代码，对包内容无影响），要验证 S40/S41 需重出包。
   若还要真机复测，先重导出包并按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
@@ -279,7 +280,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 68 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1（2026-12-04 S39+S40 后，共 **69**）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 66 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1（2026-12-04 S41 后，共 **67**）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -416,19 +417,25 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   （GLB 15,584 B / 3 mesh / 0 collider），另删 6 个调用全传 `visual:false` 的视觉分支
   （0 运行时盒）；`ClassroomPilot.cs` **2 → 0**、全局 **74 → 72**（工作树含并行 S39 时 69）；
   P1A 两条断言扩成 3 mesh / 3 材质（仍 1102）、audit 219/0、605/605、行走全过；无像素 A/B。
-  > 剩余 **69** = `CampusSpike.cs` 68 + `PlayerAvatar.cs` 1（S39 已提交 `fd2692f`）。
   > ㉑ **不可达死代码已清理**（S39，提交 `fd2692f`，报告 `S39-report.md`）——
   > `BuildFacadeTrim` 的 `roofAntenna && !visualFromAsset` 分支（`RoofAntenna_*`
   > 3 处 `Box` + 1 `Cylinder`）三处调用没有一个能让守卫为真，连同 `roofAntenna`
   > 形参一起删；`CampusSpike.cs` **71 → 68**、全局 **72 → 69**，
   > `built=1713` / `walked=101.3m` / `final_pos` 逐字不变即零产物变化证据。
-  > **P1-2 到此收口**：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，剩下的 68 处
-  > 全是审计/P1a 按名 + `BoxMesh` 尺寸钉死的 203/水房墙体与过梁、楼板、踏步、
-  > 门套、操场/外环地面薄板、亮窗玻璃与 `BulbGlobe` 发光片，外加校门 10 处 fallback。
-  > 再降只有两条路，都要另行拍板：① 重做 `SceneWiringAudit`/`P1aSelfTest` 判据
-  > （风险是把护栏改成装饰）；② 不再追存量数字，转真机侧收益（重出包 + 复测）。
-  > 下一步只剩「重做判据把钉死件也资产化」这一方向（要同时改 `SceneWiringAudit`/`P1aSelfTest`，
-  > 风险是把护栏改成装饰）；建议先转 P3-4（`git pull --rebase`，树已干净）。
+  > ㉒ **空调外机 + facade 子节点重挂已收口**（S41，报告 `S41-report.md`）——
+  > `Ac()` 的 `Body`/`Bracket` 2 处源码盒 + `Fan` 圆柱收进 `ac_unit.glb`
+  > （3 mesh / 10,940 B / 0 collider）；6 台 `Vis_AC_*` 位置/yaw 逐值不动，
+  > `AUD-711` 仍 6 台零碰撞；顺修 S33/S34 的 `RemoveChild` 未命中，
+  > `FacadeDetailsTeach/NamePlaque_Teach`、`FacadeDetails/Parapet_Canteen_B/F`
+  > 直接路径建立，headless `already has a parent` 归零；`CampusSpike.cs`
+  > **68 → 66**、全局 **69 → 67**。
+  > 剩余 **67** = `CampusSpike.cs` 66 + `PlayerAvatar.cs` 1。
+  > 除地面薄板、亮窗玻璃、`BulbGlobe` 发光片、校门 10 处 fallback 外，大头是
+  > 203/水房墙体与过梁、楼板、踏步、门套、宿舍 2F 楼板/墙裙。
+  > **P1-2 当前口径**：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，可资产化立面件
+  > 已基本清完；再降只有两条路，都要另行拍板：① 重做 `SceneWiringAudit`/
+  > `P1aSelfTest` 判据（风险是把护栏改成装饰）；② 不再追存量数字，转真机侧收益
+  > （重出包 + 复测）。
   项目级 skill：`.trae/skills/p1-2-geom-batch/SKILL.md`（选件/直接路径/提交纪律）。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
