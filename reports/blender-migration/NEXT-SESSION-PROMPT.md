@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（115 处，已从 238 降下来）换成 Blender 件」「P1-1 日景 57 仍未过（S28 后包 52.4 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
+**剩下的是「把剩下的代码几何（103 处，已从 238 降下来）换成 Blender 件」「P1-1 日景 57 仍未过（S28 后包 52.4 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
 
 ---
 
@@ -251,7 +251,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 103 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1（2026-12-04 S30 后）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 91 / `World/ClassroomPilot.cs` 11 / `PlayerAvatar.cs` 1（2026-12-04 S31 后）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -328,6 +328,12 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   `CampusSpike.cs` 110 → 103、全局 **122 → 115**。7 节点世界坐标/尺寸
   逐值核对一致；`DORM2F_WALK 4/4`、`ROOM_WALK 2/2`、audit 219/0。
   本批无入库机位图（室内机位被墙挡住），用节点坐标 + 行走/审计替代像素 A/B。
+  ⑫ **203 踢脚 + 水房墙裙/门套已收口**（S31，报告 `S31-report.md`）——
+  203 踢脚 3 段 → `dorm_room203_skirt.glb`；水房瓷砖墙裙 5 + 门套/把手 4
+  → `dorm_water_finish.glb`；`CampusSpike.cs` 103 → 91、全局 **115 → 103**。
+  **坑**：P1a 按 `<waterRoom>/Dorm2F_Water_DoorTrim_*` 直接路径取值，
+  GLB 多一层 root 会让净宽/净高判据全变 0；必须把 mesh 移到 room 直接子级
+  （保持 GlobalTransform）。AUD-301/521、P1A 1096、行走全绿。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
 - **验收（每批）**：hits 严格下降且 `SCENE_AUDIT_PASS failures=0`；新件在夜景下无点状高光；
