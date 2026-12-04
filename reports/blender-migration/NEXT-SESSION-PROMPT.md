@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**代码几何已从 238 降到 69 处（P1-2 到 S39/S40 收口，余下全是审计按名钉死件）、P1-1 三机位验收已过（移动端 2 splits / 55 m，最终复测 60 fps 量级）；剩下的是「WO 并行批收口后重出干净包 + 真机复测」与「`git pull --rebase`（领先 136 个提交）」两类硬骨头。**
+**代码几何已从 238 降到 69 处（P1-2 到 S39/S40 收口，余下全是审计按名钉死件）、P1-1 三机位验收已过（移动端 2 splits / 55 m，最终复测 60 fps 量级）、P3-4 已确认无需 rebase（线性领先 142 个提交）；剩下的是「重出干净包 + 真机复测」与「是否 push」两件事。**
 
 ---
 
@@ -507,9 +507,16 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 - 本机是 16 GB 机型（PSS 1.1 GB 富余）；没有 8 GB 真机就不做实测，也不做 2048→1024。
   用户 2026-12-03 明确「暂不做」；等借到 8 GB 设备再按本文件 §7 的三机位流程跑。
 
-### P3-4 `git pull --rebase`
+### P3-4 `git pull --rebase`（**2026-12-04 已结项：无需 rebase**）
 
-- 现在 `main` 领先 `origin/main` 80 个提交、工作树还脏，**等 WO 收口、工作树干净后再做**。
+- 工作树已干净（tracked 0 处改动），`git fetch origin` 后实测
+  `HEAD..origin/main = 0`、`origin/main..HEAD = 142`，
+  `git merge-base --is-ancestor origin/main HEAD` 为真——**本地是远端的严格超集，
+  线性历史，没有要重放的东西**。
+- `git pull --rebase` 实跑输出 `Current branch main is up to date.`（exit 0），
+  HEAD 仍是 `056ffab`，没有产生合并提交、没有冲突。
+- 剩下的只是**推送**这 142 个提交：属显式动作，未自行 `git push`，等用户点头。
+  推之前建议先按 §7 重出 debug 包（当前包不含 S40）。
 
 ---
 

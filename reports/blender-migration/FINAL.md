@@ -295,8 +295,11 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
   当前 `builds/android/DormitoryNotes-debug.apk` 是 12-04 19:29 从 `dea6ae2` + 并行 S39
   工作树导出的 1,082,395,808 B 包，**含 S34–S38，不含 S40**，要重新导出才能验证 S40 真机侧影响。
   **§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
-- **已提交，但没 rebase**：分刀提交见 §十一（至 `fd2692f`）；`git pull --rebase` 仍未做——
-  rebase 前本地 `main` 领先 `origin/main` 141 个提交（2026-12-04 实测），用户已点头单独一轮做（P3-4）。
+- **已提交，没 rebase 可做**：分刀提交见 §十一（至 `fd2692f`，文档回填 `056ffab`）；
+  2026-12-04 fetch 后实测本地领先 `origin/main` 142 个提交、落后 0，
+  `origin/main` 是 HEAD 的祖先（线性历史），`git pull --rebase` 返回
+  `Current branch main is up to date.`——P3-4 结项。
+  未推送（142 个提交仍在本地），push 属显式动作等用户点头。
 
 ## 九、剩余风险（按优先级）
 
