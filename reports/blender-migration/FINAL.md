@@ -567,6 +567,31 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    - 取景入库：`reports/s19-p11new-1900-road.png` / `s19-p11-2100-nightface.png` /
      `s19-p11-2100-lib.png`（`git add -f`）。
 
+   **2026-12-04 12:23 当前 HEAD + 移动端 2-split 阴影（P1-1 收口）**：从 `9b869bc` 工作树（含未提交的
+   `VisualQualitySettings.cs` 移动端阴影改动）导出 debug 包 **1,082,373,627 B / 12:23:29**，`adb install -r -d`
+   覆盖装。Android 侧统一改为 **2 splits / 55 m**（`OS.HasFeature("mobile")`；Low 仍 35 m），PC 高档保持
+   4 splits / 70 m 不变；代码提交 `c364bae`。三个机位各一条 15 s atrace（`QueuePresentKHR`），全程
+   `Thermal Status=0`：
+
+   | 机位（游戏内） | DRS | fps / med / p95 / max / >33 ms | 热状态 |
+   |---|---|---|---|
+   | 19:00 主路望教学楼（黄昏） | 0.90 | **58.9** / 16.63 / 18.28 / 52.08 / **0.9%** | 0 |
+   | 21:00 教学楼正立面 | 0.90 | **57.3** / 16.67 / 20.19 / 49.77 / **3.4%** | 0 |
+   | 21:00 图书馆贴墙 | 0.90 | **57.7** / 16.64 / 18.62 / 66.03 / **2.2%** | 0 |
+
+   - **P1-1 三项验收全部过线**：日景 58.9 ≥ 57；正立面 57.3 ≥ 50、p95 20.19 ≤ 35、>33 ms 3.4% ≤ 10%；
+     图书馆 57.7、p95 18.62、>33 ms 2.2%。三机位 DRS 均稳定在 0.90，不再靠 0.75 换帧。
+   - **归因**：同机位 PC `--p1perf` 为 `dc=1214 / prim=1,795,994`，S26–S33 资产化只比 1225 少 11 dc，
+     不足以解释 52.4→58.9；主因是 shadow pass 从 4 级联收到 2 级联（此前 PC A/B：整帧 1225 dc 中
+     804 dc 属阴影 pass，`--perf-noshadow` 直接掉到 421）。**未单独出 Android 4-split 对照包**，
+     该归因按 PC dc A/B 与阴影开关差给出。PC 帧时 34.58 ms 是窗口 vsync=1 的粗读，不用于基线；
+     `tools/perf_baseline.json` 仍保留 33.68 ms，待干净树重取。
+   - **视觉取舍**：55 m 外不再有远景阴影、近景只保留 2 级联；三张实拍近景树/灯杆/角色投影仍在，
+     远景立面未见明显穿帮。是否接受该档位需按实拍逐步确认。
+   - 取景入库：`reports/s19-p11shadow-head-1900-road.png` / `s19-p11shadow-head-2100-nightface.png` /
+     `s19-p11shadow-head-2100-lib.png`（`git add -f`）；原始 trace 三份各约 23 MB，留在工作树
+     `reports/_dn_trace_shadow_head_{day,night,lib}.txt`，不随仓库提交，可用同机位 atrace 重取。
+
 8. **移动端动态 3D 分辨率（2026-12-03，方案 1 已上）**：`3d224d9`。针对 §九·7 的「正立面 34 fps」，
    保留 Spill/路灯的美术口径不动，只让渲染分辨率自适应——**这是 fill 问题的正解方向**：
    实测 0.90→0.75 就把 GPU 帧时从 18.2 ms 压到 12.6–14.0 ms，而画面里亮窗的暖色、窗下 Spill 光晕都还在。
@@ -792,6 +817,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 46 | `2e4df75` | fix(teach)：S32 删除教学楼 `visualFromAsset` 下仍重复生成的 4 段勒脚；AUD-423 改判「宿舍 5 + `Teach1F_ShellCanopy` 在位」；全局 **103 → 99** |
 | 47 | `0e93339` | chore(skill)：新增项目级 `.trae/skills/p1-2-geom-batch`，固化选件/直接路径/导出/门禁/提交纪律 |
 | 48 | `f8ddfe7` | feat(asset)：S33 四块楼名匾背板 → `facade_name_plaques.glb` / `lib_name_plaque.glb`，Label3D 保留；全局 **99 → 97** |
+| 49 | `c364bae` | perf(android)：移动端阴影由 4 splits / 70 m 收到 **2 splits / 55 m**（PC 高档不变）；当前 HEAD `9b869bc` 重出包 1,082,373,627 B，真机三机位均 `Thermal Status=0` —— 19:00 **58.9 fps / p95 18.28 / >33 ms 0.9%**、21:00 正立面 **57.3 / 20.19 / 3.4%**、图书馆 **57.7 / 18.62 / 2.2%**，P1-1 三项全过；PC `dc 1225→1214` 只降 11，归因指向 shadow pass；附 `--perf-dchist` / `--perf-shadow2` 诊断 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。

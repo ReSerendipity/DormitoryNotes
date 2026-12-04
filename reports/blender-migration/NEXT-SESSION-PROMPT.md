@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（97 处，已从 238 降下来）换成 Blender 件」「P1-1 日景 57 仍未过（S28 后包 52.4 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
+**剩下的是「把剩下的代码几何（97 处，已从 238 降下来）换成 Blender 件」「P1-1 已完成三机位验收（移动端 2 splits / 55 m，58.9 / 57.3 / 57.7 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
 
 ---
 
@@ -211,10 +211,21 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ## 8. 待办清单（按优先级；每条含 步骤 + 验收 + 坑）
 
-### P1-1 重出包 + 真机复测（S28 后已执行一轮，日景仍未过）
+### P1-1 重出包 + 真机复测（已收口：移动端 2-split 阴影）
 
-- **2026-12-03 20:39 已执行**（HEAD `8275b76`，WO 未跟踪资源仍在树里但未提交；提交 `fd4615f`，回填 `fa3ee65`，诊断 `fcd7638`）：debug 包 1,060,055,873 B；
-  六门禁全绿；真机三机位（均为 `Thermal Status=0`）：
+- **2026-12-04 12:23 已收口**（HEAD `9b869bc` + 代码 `c364bae`）：Android 阴影从 4 splits / 70 m 收到
+  **2 splits / 55 m**（PC 高档仍 4 / 70）；debug 包 **1,082,373,627 B / 12:23:29**，`adb install -r -d`
+  覆盖装。三机位各一条 15 s atrace，全程 `Thermal Status=0`：
+  19:00 主路 **58.9 fps @0.90 / p95 18.28 / >33 ms 0.9%**（≥57 过）；
+  21:00 正立面 **57.3 / 20.19 / 3.4%**（≥50、p95≤35、≤10% 全过）；
+  21:00 图书馆 **57.7 / 18.62 / 2.2%**（三项过）。三机位 DRS 都稳定在 0.90。
+  PC `--p1perf`：`dc=1214 / prim=1,795,994`，资产批次只比 1225 少 11 dc，提升主因是阴影级联减半。
+  归因未单独出 Android 4-split 对照包，按 PC dc A/B 与 `--perf-noshadow` 差给出。实拍见
+  `reports/s19-p11shadow-head-1900-road.png` / `-2100-nightface.png` / `-2100-lib.png`。
+- **视觉取舍待确认**：55 m 外无远景阴影、近景只剩 2 级联；近景树/灯杆/角色投影仍在，但该档位是否接受
+  需按实拍确认。若退回 4 splits / 70 m，日景会回到 52.4 fps 量级。
+- **历史基线（2026-12-03 20:39，HEAD `8275b76`）**（提交 `fd4615f`，回填 `fa3ee65`，诊断 `fcd7638`）：
+  debug 包 1,060,055,873 B；六门禁全绿；三机位均为 `Thermal Status=0`：
   19:00 主路 **52.4 fps @0.75 / p95 33.37 / >33 ms 9.3%**（57 未过）；
   21:00 正立面 51.4 + 50.8 @0.75 / p95 33.6 / >33 ms 10.1–10.3%（fps、p95 过，>33 ms 差 0.1–0.3 点）；
   21:00 图书馆 55.0 @0.90 / >33 ms 5.8%（三项过）；PSS 1.04 GB。
@@ -227,9 +238,10 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   DRS 三组 A/B 全否。下一步压 draw call / 材质切换，先按组数出 1227 dc 的大头；在 dc 降下来前
   不再调 DRS。原始报告见 `reports/s19-p11-simpleperf-day.txt`。
 
-- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 20:39 从 `8275b76` 工作树导出的
-  1,060,055,873 B 候选包；`src/Core/DynamicResolution.cs` 与 `SceneWiringAudit.cs` 已回退到 HEAD。
-  WO 未跟踪资源仍在树里，严格干净包要等 WO 收口后重出；下一轮不要重复出包，除非代码再变。
+- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 12:23 从 `9b869bc` 工作树导出的
+  **1,082,373,627 B** 包（含 `c364bae` 的移动端阴影改动，已安装到 `dc57ebe3`）；`DynamicResolution.cs` 与
+  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，下一轮优先 P1-2 剩余 97 处代码几何；
+  若还要真机复测，先按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
   2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
@@ -242,7 +254,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
      基线，理由见 FINAL §九·4；
   8. 更新 FINAL §九·7/§九·8 的「当前包」口径与 §十一 提交表。
 - **验收**
-  - 夜景正立面 ≥ **50 fps @ 0.75**，p95 ≤ 35 ms，>33 ms ≤ 10%；
+  - 夜景正立面 ≥ **50 fps**，p95 ≤ 35 ms，>33 ms ≤ 10%；
   - 日景同机位 ≥ **57 fps**；
   - 门禁六条全绿；性能回归 `PERF_GATE_PASS`（基线仍 33.68 ms，本轮未更新，理由见 FINAL §九·4）；
   - PSS ≤ 1.2 GB；真机无闪退、无 >500 ms 卡顿。
