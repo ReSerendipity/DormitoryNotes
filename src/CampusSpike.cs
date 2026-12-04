@@ -2593,7 +2593,9 @@ public partial class CampusSpike : Node3D
         BuiltCount += 4 + 2 + 2 + 2;
 
         // ── 勒脚（源仓 1412-1429）：正立面拆两段让门洞；无门楼体整段 ──
-        // S11：教学楼五段勒脚已含在 teach_canopy.glb，代码不再重复建。
+        // S11：教学楼五段勒脚已含在 teach_canopy.glb。S32：visualFromAsset 时
+        // 整条代码分支（含旧 else if 的整段 F/B/L/R）都不再执行——旧 else if
+        // 会在教学楼重复建 4 段，且正面整段横跨门洞。
         if (hasPlinth && !visualFromAsset)
         {
             float by = PlinthH * 0.5f;
@@ -2605,20 +2607,6 @@ public partial class CampusSpike : Node3D
                 new Vector3(segLen, PlinthH, PlinthT), new Vector3(cx + segCenter, by, frontZ), plinthMat));
             parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_F2",
                 new Vector3(segLen, PlinthH, PlinthT), new Vector3(cx - segCenter, by, frontZ), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_B",
-                new Vector3(size.X, PlinthH, PlinthT), new Vector3(cx, by, z0 - PlinthT * 0.25f), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_L",
-                new Vector3(PlinthT, PlinthH, size.Z), new Vector3(cx - sideX, by, cz), plinthMat));
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_R",
-                new Vector3(PlinthT, PlinthH, size.Z), new Vector3(cx + sideX, by, cz), plinthMat));
-        }
-        else if (hasPlinth)
-        {
-            float by = PlinthH * 0.5f;
-            float frontZ = z1 + PlinthT * 0.25f;
-            float sideX = size.X * 0.5f + PlinthT * 0.25f;
-            parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_F",
-                new Vector3(size.X, PlinthH, PlinthT), new Vector3(cx, by, frontZ), plinthMat));
             parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_B",
                 new Vector3(size.X, PlinthH, PlinthT), new Vector3(cx, by, z0 - PlinthT * 0.25f), plinthMat));
             parent.AddChild(GeometryKit.Box("PlinthBand_" + tag + "_L",
