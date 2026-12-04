@@ -651,10 +651,18 @@ public partial class CampusSpike
         var lamp = new Node3D { Name = name, Position = pos };
         room.AddChild(lamp);
         Material shell = GeometryKit.Solid("ClassroomLampShell", new Color(0.30f, 0.32f, 0.32f));
-        lamp.AddChild(GeometryKit.Box("Body", new Vector3(0.16f, 0.12f, 0.30f), Vector3.Zero, shell));
-        lamp.AddChild(GeometryKit.Box("Glow", new Vector3(0.03f, 0.06f, 0.26f),
-            new Vector3(0.09f, -0.03f, 0), GeometryKit.Solid("ClassroomLampGlow",
-                new Color(0.92f, 0.90f, 0.82f))));
+        Material glow = GeometryKit.Solid("ClassroomLampGlow", new Color(0.92f, 0.90f, 0.82f));
+
+        // S38：灯体 + 发光片两个代码盒 → classroom_wall_trim.glb（2 mesh / 0 collider，
+        // 局部坐标已烘焙）。节点名 Body/Glow 保留；`Light` 仍由下面代码挂，
+        // DayNightLighting 只按「名含教学楼的灯根 → 精确子名 Light 的 Light3D」收集。
+        var trim = InstantiateSiteAsset(SiteAssetDir, "classroom_wall_trim", lamp,
+            "Vis_ClassroomWallTrim", Vector3.Zero);
+        if (trim != null)
+        {
+            OverrideSiteAssetMaterial(trim, "Body", shell);
+            OverrideSiteAssetMaterial(trim, "Glow", glow);
+        }
 
         var light = new OmniLight3D
         {

@@ -5380,6 +5380,18 @@ public partial class P1aSelfTest : Node
         Check(planMesh?.MaterialOverride != null && dustMesh?.MaterialOverride != null,
             "教室样板间：S37 教案本/粉笔灰带材质覆盖成功");
 
+        // S38：壁灯两个代码盒 → classroom_wall_trim.glb（灯根名与 `Light` 子节点不变）。
+        // 这里同时钉住「DayNightLighting 依赖的 Light 仍在灯根下」，防止资产吞掉灯光。
+        var wallLamp = room?.FindChild("教学楼_门厅灯_02", true, false) as Node3D;
+        var lampTrim = wallLamp?.FindChild("Vis_ClassroomWallTrim", true, false);
+        var lampBody = wallLamp?.FindChild("Body", true, false) as MeshInstance3D;
+        var lampGlow = wallLamp?.FindChild("Glow", true, false) as MeshInstance3D;
+        Check(wallLamp != null && lampTrim != null && lampBody != null && lampGlow != null,
+            "教室样板间：S38 壁灯灯体/发光片资产在位（2 mesh）");
+        Check(lampBody?.MaterialOverride != null && lampGlow?.MaterialOverride != null
+              && wallLamp?.FindChild("Light", true, false) is OmniLight3D,
+            "教室样板间：S38 壁灯材质覆盖成功且 Light 仍在灯根下");
+
         // ① 灰模计数：24 桌 24 椅，碰撞逐件留名（AUD 与 P1a 同源）
         int desks = CountByPrefix(room, "ClassroomDeskCol_");
         int chairs = CountByPrefix(room, "ClassroomChairCol_");

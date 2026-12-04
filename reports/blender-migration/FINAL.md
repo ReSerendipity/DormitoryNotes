@@ -403,9 +403,19 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    translation 保留（84 → 78），`CampusSpike.cs` 77 → 71，见 `S36-report.md`；
    ⑱「教室教案本 + 粉笔灰带」——2 处源码盒体 → `classroom_props.glb`（2 mesh /
    0 collider，位置烘焙进顶点），P1a 新增 2 条断言防静默丢失（78 → 76），
-   `ClassroomPilot.cs` 6 → 4，见 `S37-report.md`。
-   剩余 76 = `CampusSpike.cs` 71 + `ClassroomPilot.cs` 4 + `PlayerAvatar.cs` 1；
+   `ClassroomPilot.cs` 6 → 4，见 `S37-report.md`；
+   ⑲「教室壁灯灯体 + 发光片」——`AddClassroomWallLamp` 的 `Body`/`Glow` 2 处 →
+   `classroom_wall_trim.glb`（2 mesh / 0 collider，按灯根局部坐标烘焙），
+   `OmniLight3D` 名 `Light` 仍留在代码灯根下（`DayNightLighting` 唯一取光路径），
+   P1a 新增 2 条断言同时钉住材质覆盖与 `Light` 在位（76 → 74），
+   `ClassroomPilot.cs` 4 → 2，见 `S38-report.md`。
+   剩余 74 = `CampusSpike.cs` 71 + `ClassroomPilot.cs` 2 + `PlayerAvatar.cs` 1；
    大头是 203/水房墙与门洞过梁、楼梯踏步、校门 fallback、操场/外环地面薄板。
+   > P1-2 到 S38 已无「安全且划算」的靶子：`ClassroomPilot` 剩的 2 处是参数化
+   > helper（`AddRoomWall` 视觉盒、`Liner`，尺寸随墙/窗参数推导且与碰撞配套）；
+   > `CampusSpike` 的 71 处除钉死件外，还有**当前不可达的 `RoofAntenna_*` 死分支 3 处**
+   > （三个调用点分别传 `visualFromAsset:true` / `roofAntenna:false`，AUD-426 又要求
+   > 运行时计数为 0）——删死代码属纯收益但超出「资产化」范围，需用户点头。
    > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
    > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
 4. **性能回归（P2 → 已补半自动门禁，2026-12-03）**：旧 `--p22-perf` / `--p22-crowdperf` 仍**卡在场景构建之后**

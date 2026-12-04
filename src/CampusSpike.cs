@@ -4063,7 +4063,7 @@ public partial class CampusSpike : Node3D
     private const string GateAssetDir = "res://assets/art/models/gate/";
 
     /// <summary>实例化 S13 glb（单 root 或 root+多 mesh 都适用），返回实例根。</summary>
-    private Node3D? InstantiateSiteAsset(string dir, string asset, Node3D parent, string name,
+    private static Node3D? InstantiateSiteAsset(string dir, string asset, Node3D parent, string name,
         Vector3 position, float yawDegrees = 0f)
     {
         var packed = GD.Load<PackedScene>(dir + asset + ".glb");
