@@ -104,13 +104,15 @@ public partial class CampusSpike
 
         // S35：吊顶（1）+ 横梁（2）+ 墙裙（3）共 6 个运行时盒（5 处源码调用）
         // → classroom_shell_trim.glb（2 mesh；位置已按世界坐标烘焙，room 根在原点）。
-        // 运行期按 mesh 名覆盖回共享 ceilingMat / greenPaint，不引新贴图。
+        // S40：南墙内衬 4 个运行时盒（1 处源码调用）也并进同件，新增 ClassroomSouthLiner mesh。
+        // 运行期按 mesh 名覆盖回共享 ceilingMat / greenPaint / plaster，不引新贴图。
         var classroomShell = InstantiateSiteAsset(SiteAssetDir, "classroom_shell_trim", room,
             "Vis_ClassroomShellTrim", Vector3.Zero);
         if (classroomShell != null)
         {
             OverrideSiteAssetMaterial(classroomShell, "ClassroomCeiling", ceilingMat);
             OverrideSiteAssetMaterial(classroomShell, "ClassroomWainscot", greenPaint);
+            OverrideSiteAssetMaterial(classroomShell, "ClassroomSouthLiner", plaster);
         }
 
         // S37：讲台上的教案本 + 黑板下的粉笔灰带（2 处代码盒体）→ classroom_props.glb
@@ -134,10 +136,10 @@ public partial class CampusSpike
         float wallMidZ = (ClassroomSouthZ + ClassroomNorthZ) / 2f;
 
         AddRoomWall(room, "ClassroomWall_W", new Vector3(ClassroomWallThickness, ceil, wallLenZ),
-            new Vector3(wx0 - halfT, ceil / 2f, wallMidZ), plaster, visual: false);
+            new Vector3(wx0 - halfT, ceil / 2f, wallMidZ));
         AddRoomWall(room, "ClassroomWall_N", new Vector3(wallLenX + ClassroomWallThickness, ceil,
                 ClassroomWallThickness),
-            new Vector3(cx, ceil / 2f, ClassroomNorthZ - halfT), plaster, visual: false);
+            new Vector3(cx, ceil / 2f, ClassroomNorthZ - halfT));
 
         // 东墙：北段 + 南段 + 门楣（门洞 1.0×2.1，靠南）
         float d0 = ClassroomDoorCenterZ - ClassroomDoorWidth / 2f; // -55.70
@@ -145,37 +147,25 @@ public partial class CampusSpike
         float eWallX = wx1 + halfT;
         float northPier = d0 - ClassroomNorthZ;                    // 9.80
         AddRoomWall(room, "ClassroomWall_E_N", new Vector3(ClassroomWallThickness, ceil, northPier),
-            new Vector3(eWallX, ceil / 2f, ClassroomNorthZ + northPier / 2f), plaster, visual: false);
+            new Vector3(eWallX, ceil / 2f, ClassroomNorthZ + northPier / 2f));
         float southPier = ClassroomSouthZ - d1;                    // 0.40
         AddRoomWall(room, "ClassroomWall_E_S", new Vector3(ClassroomWallThickness, ceil, southPier),
-            new Vector3(eWallX, ceil / 2f, d1 + southPier / 2f), plaster, visual: false);
+            new Vector3(eWallX, ceil / 2f, d1 + southPier / 2f));
         AddRoomWall(room, "ClassroomWall_E_Lintel",
             new Vector3(ClassroomWallThickness, ceil - ClassroomDoorHeight, ClassroomDoorWidth),
             new Vector3(eWallX, ClassroomDoorHeight + (ceil - ClassroomDoorHeight) / 2f,
-                ClassroomDoorCenterZ), plaster, visual: false);
+                ClassroomDoorCenterZ));
 
         // ── 2. 吊顶 + 两道横梁（S35 已随 classroom_shell_trim 资产）──
 
         // ── 3. 南墙真窗洞：S11 起由教学楼立面窗模块（teach_window_module，84 樘含这两格）
         //        承担，本文件不再重复摆窗（红线：不动教室家具/设备，只去重）。──
 
-        // ── 3b. 南墙内衬：楼壳内表面是蓝灰 BuildingWall，2.0m 以上/两窗之间直接露出来
+        // ── 3b. 南墙内衬：楼壳内表面是蓝灰 BuildingWall，两窗之间/窗上直接露出来
         //         会读成"室外墙"。贴一层米白内衬（窗洞四周留结构性窗套，见上），
-        //         0–2.0m 由窗下柜+绿墙裙盖住，内衬只做 2.0–4.5m。──
-        float w0L = ClassroomWindowCenterX[0] - ClassroomWindowWidth / 2f;
-        float w0R = ClassroomWindowCenterX[0] + ClassroomWindowWidth / 2f;
-        float w1L = ClassroomWindowCenterX[1] - ClassroomWindowWidth / 2f;
-        float w1R = ClassroomWindowCenterX[1] + ClassroomWindowWidth / 2f;
-        float linerY0 = ClassroomWindowSillY;
-        float linerY1 = ceil;
-        void Liner(string name, float xa, float xb, float ya, float yb)
-            => room.AddChild(GeometryKit.Box(name, new Vector3(xb - xa, yb - ya, 0.03f),
-                new Vector3((xa + xb) / 2f, (ya + yb) / 2f, ClassroomSouthZ - 0.025f), plaster));
-        Liner("ClassroomSouthLiner_W", wx0, w0L, linerY0, linerY1);
-        Liner("ClassroomSouthLiner_M", w0R, w1L, linerY0, linerY1);
-        Liner("ClassroomSouthLiner_E", w1R, wx1, linerY0, linerY1);
-        Liner("ClassroomSouthLiner_Top", w0L, w1R,
-            ClassroomWindowSillY + ClassroomWindowHeight, linerY1);
+        //         0–1.6m 由窗下柜+绿墙裙盖住，内衬做 1.6–3.6m。
+        // S40：4 段内衬（1 处源码调用 / 4 个运行时盒）→ classroom_shell_trim.glb 的
+        // `ClassroomSouthLiner` mesh，位置按世界坐标烘焙，运行期覆盖回 plaster。
 
         // ── 4. 墙裙：南墙窗下 0.85–2.0m + 东西墙 0–1.1m（S35 已随 classroom_shell_trim 资产）──
 
@@ -381,14 +371,11 @@ public partial class CampusSpike
         BuiltCount += 50; // S04 重算 55 − 隔墙视觉 5；碰撞盒仍在位（逐值不动）
     }
 
-    /// <summary>室内隔墙：默认视觉盒 + 同尺寸静态碰撞（成对加，名字加 _Body 后缀防重名）。
-    /// S10：<paramref name="visual"/>=false 时只建碰撞——视觉由 teach_partition.glb 承担，
-    /// 避免代码盒与资产双面重合 z-fighting；碰撞盒尺寸/位置逐值不变。</summary>
-    private static void AddRoomWall(Node3D room, string name, Vector3 size, Vector3 pos,
-        Material mat, bool visual = true)
+    /// <summary>室内隔墙：只建同尺寸静态碰撞（名字加 _Body 后缀防重名）。
+    /// S10：视觉由 teach_partition.glb 承担；S40 删掉已无调用方传入的 visual 分支，
+    /// 碰撞盒尺寸/位置逐值不变。</summary>
+    private static void AddRoomWall(Node3D room, string name, Vector3 size, Vector3 pos)
     {
-        if (visual)
-            room.AddChild(GeometryKit.Box(name, size, pos, mat));
         room.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
     }
 
