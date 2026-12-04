@@ -2540,7 +2540,9 @@ public partial class CampusSpike : Node3D
             if (FindSiteMesh(plaques, "NamePlaque_Teach") is Node3D teachPlaque)
             {
                 Transform3D global = teachPlaque.GlobalTransform;
-                plaques.RemoveChild(teachPlaque);
+                // GLB 内部还有一层 facade_name_plaques 根，实际父级不是 plaques。
+                // 对真实父级 RemoveChild，才能建立 FacadeDetailsTeach/NamePlaque_Teach 路径。
+                teachPlaque.GetParent()?.RemoveChild(teachPlaque);
                 teachDetails.AddChild(teachPlaque);
                 teachPlaque.GlobalTransform = global;
             }
@@ -2586,15 +2588,20 @@ public partial class CampusSpike : Node3D
                 foreach (MeshInstance3D part in parts)
                 {
                     string n = part.Name.ToString();
+                    // GLB 内部还有一层 facade_parapets 根，实际父级不是 parapets。
+                    // 从真实父级摘下，才能把 mesh 提升为 parent 的直接子级。
+                    Node? holder = part.GetParent();
+                    if (holder == null)
+                        continue;
                     if (!n.Contains(suffix))
                     {
                         // 同帧审计：不能 QueueFree，否则另一栋仍在树里被计数/判材质。
-                        parapets.RemoveChild(part);
+                        holder.RemoveChild(part);
                         part.Free();
                         continue;
                     }
                     Transform3D global = part.GlobalTransform;
-                    parapets.RemoveChild(part);
+                    holder.RemoveChild(part);
                     parent.AddChild(part);
                     part.GlobalTransform = global;
                     OverrideSiteAssetMaterial(part, n, parapetMat);
@@ -5706,14 +5713,15 @@ public partial class CampusSpike : Node3D
                 RotationDegrees = new Vector3(0f, yaw, 0f),
             };
             group.AddChild(root);
-            root.AddChild(GeometryKit.Box("Body", new Vector3(0.85f, 0.62f, 0.34f),
-                Vector3.Zero, body));
-            var fan = GeometryKit.Cylinder("Fan", 0.02f, 0.44f,
-                new Vector3(0f, 0f, 0.18f), grille);
-            fan.RotationDegrees = new Vector3(90f, 0f, 0f);
-            root.AddChild(fan);
-            root.AddChild(GeometryKit.Box("Bracket", new Vector3(0.92f, 0.06f, 0.52f),
-                new Vector3(0f, -0.36f, 0.06f), bracket));
+            // S41：Body/Fan/Bracket 三件收进 ac_unit.glb（局部坐标与旧代码逐值一致），
+            // 实例根继续承担墙面位置与 yaw；三份材质按 mesh 名换回共享实例。
+            var kit = InstantiateSiteAsset(SiteAssetDir, "ac_unit", root, "AcUnitKit",
+                Vector3.Zero);
+            if (kit == null)
+                return;
+            OverrideSiteAssetMaterial(kit, "AcBody", body);
+            OverrideSiteAssetMaterial(kit, "AcFan", grille);
+            OverrideSiteAssetMaterial(kit, "AcBracket", bracket);
         }
 
         // M7X：教学楼 X 放大 1.25× 后，东西山墙从 x=-2/-26 推到 x=+1/-29；
