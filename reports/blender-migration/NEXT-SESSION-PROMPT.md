@@ -28,18 +28,16 @@
   **60.2 / 60.0 / 60.1 fps**，`>33 ms` 全 0.0%，DRS 0.90，相对 P1-1 基线无回退。
 - 静态/场景五门禁绿：build 0 error、xUnit 605/605、`SPIKE_PASS built=1699 walked=101.3m`、
   `P1A_PASS checks=1102`、`SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48`、
-  `CHECK_NO_CODE_GEOM_PASS hits=57 baseline=57`；**性能门禁待按 §7.2 重取基线**。
+  `CHECK_NO_CODE_GEOM_PASS hits=57 baseline=57`；**性能门禁已于 2026-12-04 重取基线**
+  （30.96 ms / dc 1188 / prim 1,789,424 / vram 1726，复现 30.70 ms `PERF_GATE_PASS`）。
 
-真正剩下的只有两类（推送已于 2026-12-04 完成，不再阻塞 —— `1abcb3b..cd893ca`，
-远端 HEAD 与本地一致，无 ahead）：
+真正剩下的只有一类（推送与性能基线均已完成，2026-12-04）：
 
-1. **在干净 HEAD 重取 PC 性能基线**：`tools/perf_baseline.json` 仍是 33.68 ms 的旧基线，
-   取数时工作树不干净；这是低风险、纯测量的下一刀。
-2. **P1-2 剩余 57 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
+1. **P1-2 剩余 57 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
    继续降必须先改 `SceneWiringAudit` / `P1aSelfTest` 判据，或者接受 dc/UV 风险。
    **未获用户明确同意，不要开始。**
 
-推荐顺序：**push 已完成 → 直接按 §7.2 重取性能基线 → P1-2 只在用户点头后做。**
+推荐顺序：**push、性能基线都已结项 → 只剩 P1-2，且必须在用户点头后才动。**
 
 ---
 
@@ -79,7 +77,7 @@
 
 ---
 
-## 3. 当前硬数字（2026-12-04 22:30 口径）
+## 3. 当前硬数字（2026-12-04 23:35 口径）
 
 | 项 | 当前值 |
 |---|---|
@@ -94,6 +92,7 @@
 | 审计 | `SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48` |
 | 单测 | `605/605` |
 | 构建 | 0 error（约 38 警告为基线） |
+| PC 性能基线 | `tools/perf_baseline.json` = **30.96 ms** / dc 1188 / prim 1,789,424 / vram 1726 MB，2026-12-04 23:31 干净 HEAD 重取 |
 | 当前 APK | `builds/android/DormitoryNotes-debug.apk`，1,082,404,309 B，2026-12-04 22:06:37 |
 | APK SHA-256 | `993A8BCE45A0D9FE8CE880189EAA0C7756B4E93811B1B4A731147357920C4FDD` |
 | 真机 | `dc57ebe3` / RMX5010 / Android 16 / Adreno 830 / 2780×1264 横屏 |
@@ -184,8 +183,8 @@ python art\tools\check_no_code_geom.py
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
-> **注意**：第 6 条当前基线是旧的 33.68 ms，暂时不能当作 HEAD 的真实基线。
-> 先按 §7.2 重取，再把它纳入常规门禁。
+> **注意**：第 6 条基线已于 2026-12-04 在干净 HEAD 重取为 **30.96 ms**
+> （dc 1188 / prim 1,789,424 / vram 1726），可当作正常人门禁用。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
 ---
@@ -195,7 +194,7 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 | 优先级 | 任务 | 当前状态 | 是否需用户拍板 | 验收 |
 |---|---|---|---|---|
 | P0 | 推送 150+ 个本地提交 | **已完成 2026-12-04**（`1abcb3b..cd893ca`，153 条） | 已拍板 | `origin/main == HEAD`，无 ahead ✅ |
-| P1 | 干净 HEAD 重取性能基线 | 可立即做 | 否（纯测量） | 新 `perf_baseline.json` + `PERF_GATE_PASS` |
+| P1 | 干净 HEAD 重取性能基线 | **已完成 2026-12-04**：30.96 ms / dc 1188 / prim 1,789,424 / vram 1726 | 否（纯测量） | 新 `perf_baseline.json` + `PERF_GATE_PASS` ✅ |
 | P1-2 | 剩余 57 处继续降 | 默认停在 57 | **是** | 先改审计/测试，再资产化；dc 不升 |
 | P2 | 验证 `--p22-crowdperf` | 未验 | 否（可选） | 能退出，记录结果 |
 | P2 | 同步 `teach_glass` 粗糙度 | 源 0.03 / 运行期 0.45 | 否（小刀） | 源与运行期一致，白天无点状高光 |
@@ -251,11 +250,36 @@ git status -sb                                  # 期望 ## main...origin/main�
 
 ---
 
-### 7.2 P1：在干净 HEAD 重取 PC 性能基线
+### 7.2 P1：在干净 HEAD 重取 PC 性能基线（**2026-12-04 已完成**）
 
-**为什么现在做**
+**结果**
 
-`tools/perf_baseline.json` 当前是：
+`tools/perf_baseline.json` 现为：
+
+```json
+{
+  "frame_ms": 30.96,
+  "dc": 1188,
+  "prim": 1789424,
+  "vram_mb": 1726,
+  "tolerance_pct": 8.0,
+  "taken_at": "2026-12-04 23:31:41"
+}
+```
+
+- 干净 HEAD（tracked 0 改动）下 `--p1perf` 九次采样：
+  31.09 / 31.52 / 31.08 / 31.43 / 30.29 / 30.96 / 32.02 / 30.70 / 30.57 ms，离散 ±2%，
+  全部 `samples=240` 的完整场景读数。
+- `-UpdateBaseline` 写 median 30.96；随后普通门禁复现 **30.70 ms（−0.8%）→ `PERF_GATE_PASS`**。
+- 相对旧 33.68 ms 低 7.7%：dc 1329→1188、vram 1946→1726、prim 1,767,846→1,789,424，
+  方向一致，属内容演进（合批 + 共享图集）而非回归。
+- 已并入常规六门禁，不再需要「基线待重取」的警告。
+
+以下保留原步骤与坑，供下次内容大改后重取复用。
+
+**旧状态（2026-12-03，仅存档）**
+
+`tools/perf_baseline.json` 曾是：
 
 ```json
 {
@@ -268,9 +292,8 @@ git status -sb                                  # 期望 ## main...origin/main�
 }
 ```
 
-这组数是 **工作树含未入库 WO 内容**时取的；之后 S20–S42 又进了大量资产。
-FINAL §九·4 已明确写着「基线仍保留 33.68 ms，待干净树重取」。
-不重取，`perf_regression.ps1` 的 PASS/FAIL 没有意义。
+这组数是 **工作树含未入库 WO 内容**时取的；之后 S20–S42 又进了大量资产，
+所以它不能代表 HEAD 的真实门线。
 
 **前置**
 
@@ -707,7 +730,7 @@ d39c79a docs(p3-4): 记录 rebase 结论（线性领先 142，无需重放）
 | `reports/_dn_save_before_s42.json` | 用户原始存档（1410），测完恢复 |
 | `reports/_dn_road_day_1900.json` / `_dn_save_night.json` / `_dn_save_lib_night.json` | 三机位测试 fixture |
 | `builds/android/DormitoryNotes-debug.apk` | 当前 S42 debug 包 |
-| `tools/perf_baseline.json` | 当前旧性能基线（33.68 ms，待重取） |
+| `tools/perf_baseline.json` | 当前性能基线（30.96 ms / dc 1188 / vram 1726，2026-12-04 重取） |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略；收口图/性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库，不要 `git add -A`。
@@ -748,7 +771,7 @@ d39c79a docs(p3-4): 记录 rebase 结论（线性领先 142，无需重放）
 ```
 HEAD：以 git log -1 为准；已推送，origin/main == HEAD，ahead 0 / behind 0
 门禁：build 0err / tests 605 / SPIKE built=1699 walked=101.3m / P1A 1102 /
-      audit 219·na1·0fail·48组 / codegeom 57 / perf 基线待重取
+      audit 219·na1·0fail·48组 / codegeom 57 / perf 30.96ms·dc1188·vram1726（已重取）
 真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1；标题「继续」(1400,620)
 改时间：推 reports\_dn_road_day_1900.json → run-as cp → force-stop → monkey → 继续
 量帧：atrace -b 65536 -t 15 gfx + tools\atrace_fps.py；必须带 Thermal Status
@@ -756,7 +779,7 @@ HEAD：以 git log -1 为准；已推送，origin/main == HEAD，ahead 0 / behin
 DRS：0.90↔0.60，GPU 17.5/13.0ms，帧距 20.5/17.2ms，降 0.05/0.35s，升 0.10/4s
 夜景：P1-1 三机位 60.3 / 60.0 / 60.2；S42 包 60.2 / 60.0 / 60.1
 红线：Blender-only 几何 / codegeom 只降 / AC_* 无损 / 只出 debug 包 / 不 add -A / 提交 -s
-下一步：push 已完成 → 重取 33.68 ms 性能基线；P1-2 57 处未经同意不动
+下一步：push 与 perf 基线均已结项；只剩 P1-2 57 处，未经同意不动
 ```
 
 ---
