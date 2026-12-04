@@ -392,6 +392,23 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   > 确认它是否遍历灯根子级改发光（若是，mesh 必须仍挂在同一灯根下）；
   > ② `RoofAntenna_*` 3 处属**可删的死 fallback**（AUD-426 要求运行时计数为 0），
   > 但删代码超出「资产化」范围，需用户点头才做。
+  ⑲ **教室壁灯灯体 + 发光片已收口**（S38，报告 `S38-report.md`）——
+  `AddClassroomWallLamp` 的 `Body`/`Glow` 2 处 → `classroom_wall_trim.glb`
+  （2 mesh / 0 collider，按**灯根局部坐标**烘焙）；`OmniLight3D` 名 `Light`
+  仍由代码挂在灯根下（`DayNightLighting` 唯一取光路径），实例名与 mesh 名避开
+  `Lamp`/`_Glass`/`WGlow` 判据；`InstantiateSiteAsset` 改 `static` 以便静态helper调用。
+  `ClassroomPilot.cs` 4 → 2、全局 **76 → 74**；P1A **1102**（新增 2 条：资产在位 +
+  材质覆盖且 `Light` 在位）、audit 219/0、605/605、行走全过；无像素 A/B。
+  > 剩余 74 = `CampusSpike.cs` 71 + `ClassroomPilot.cs` 2 + `PlayerAvatar.cs` 1。
+  > `ClassroomPilot` 剩的 2 处是参数化 helper 传名（`AddRoomWall` 视觉盒、`Liner`），
+  > 尺寸随墙/窗参数推导且与碰撞配套——按 skill 判定留代码。
+  > **P1-2 到这里已经没有「安全且划算」的靶子**：`CampusSpike` 的 71 处全是
+  > 审计/P1a 按名钉死的 203/水房墙体与过梁、楼板、踏步、门套、操场/外环地面薄板、
+  > 亮窗玻璃与 `BulbGlobe` 发光片，外加校门 10 处 fallback 和**当前不可达的
+  > `RoofAntenna_*` 死分支 3 处**。下一步只有两个方向，都要用户拍板：
+  > ① 删死 fallback（`RoofAntenna_*` 等，AUD-426 本就要求运行时计数为 0，属纯收益）；
+  > ② 重做判据把钉死件也资产化（要同时改 `SceneWiringAudit`/`P1aSelfTest`，
+  > 风险是把护栏改成装饰）。建议先转 P3-4（`git pull --rebase`，树已干净）。
   项目级 skill：`.trae/skills/p1-2-geom-batch/SKILL.md`（选件/直接路径/提交纪律）。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。
