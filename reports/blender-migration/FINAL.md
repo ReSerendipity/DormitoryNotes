@@ -296,7 +296,8 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
   当前 `builds/android/DormitoryNotes-debug.apk` 已重出为 12-04 22:06:37 从 HEAD `67b2dac`
   （S42 后）导出的 1,082,404,309 B 包，SHA-256
   `993A8BCE45A0D9FE8CE880189EAA0C7756B4E93811B1B4A731147357920C4FDD`，v2/v3 签名通过；
-  **尚未安装/真机复测**（设备 `dc57ebe3` 当时未连接），待连接后安装复测。
+  22:18:33 已安装到 `dc57ebe3`，22:19–22:30 完成三机位复测 **60.2 / 60.0 / 60.1 fps**，
+  `>33 ms` 全 0.0%，DRS 0.90，报告 `S42-device-verify.md`。
   **§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
 - **已提交，没 rebase 可做**：分刀提交见 §十一（至 S42 `67b2dac`）；
   2026-12-04 fetch 后实测本地领先 `origin/main` 142 个提交、落后 0，
@@ -673,6 +674,14 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    - 报告：`reports/s19-p11-shadow-final-acceptance.md`；原始 trace `_dn_trace_s38_{day3,nightface,lib}.txt`
      各约 57 MB，未提交。
 
+   **2026-12-04 22:18 S42 干净包真机复测**：`67b2dac` 导出包 1,082,404,309 B / SHA
+   `993A8BCE...C4FDD` 覆盖安装后，三机位各 15 s `atrace -b 65536`：19:00 主路 **60.2** /
+   p95 16.82 / >33 **0.0%**（Thermal 1）、21:00 正立面 **60.0** / 18.25 / **0.0%**（Thermal 1）、
+   21:00 图书馆 **60.1** / 16.84 / **0.0%**（Thermal 0），DRS 均 0.90；相对 P1-1 基线
+   60.3 / 60.0 / 60.2 在噪声内，无回退。注意：默认 2 MB trace 缓冲会丢事件，间隔恰为
+   16.7 ms 整数倍，必须加 `-b 65536`。实拍 `s42-device-{1900-road,2100-nightface,2100-lib}.png`；
+   报告 `reports/blender-migration/S42-device-verify.md`。
+
 8. **移动端动态 3D 分辨率（2026-12-03，方案 1 已上）**：`3d224d9`。针对 §九·7 的「正立面 34 fps」，
    保留 Spill/路灯的美术口径不动，只让渲染分辨率自适应——**这是 fill 问题的正解方向**：
    实测 0.90→0.75 就把 GPU 帧时从 18.2 ms 压到 12.6–14.0 ms，而画面里亮窗的暖色、窗下 Spill 光晕都还在。
@@ -909,6 +918,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 57 | `fd2692f` | chore(spike)：S39 删除 `BuildFacadeTrim` 恒不成立的屋顶天线分支（`RoofAntenna_*` 3 处 Box + 1 Cylinder）与 `roofAntenna` 形参，同步三处调用实参位次；`CampusSpike.cs` **71 → 68**、全局 **72 → 69**；`built=1713`/`walked=101.3m`/`final_pos` 逐字不变证明场景产物零变化，audit 219/0、P1A 1102、605/605；报告 `S39-report.md` |
 | 58 | `d94f199` | feat(asset)：S41 空调外机 `Body`/`Bracket` 2 处源码盒 + `Fan` 圆柱 → `ac_unit.glb`（3 mesh / 10,940 B / 0 collider），6 台 `Vis_AC_*` 位置与 yaw 逐值不动，AUD-711 仍 6 台零碰撞；同步修 S33/S34 的 `RemoveChild` 未命中，`FacadeDetailsTeach/NamePlaque_Teach`、`FacadeDetails/Parapet_Canteen_B/F` 路径建立、`already has a parent` 归零；`CampusSpike.cs` **68 → 66**、全局 **69 → 67**；audit 219/0、P1A 1102、605/605、行走全过；报告 `S41-report.md` |
 | 59 | `67b2dac` | feat(spike)：S42 用户明确同意后删除 `BuildSchoolGate` 的 10 个程序化盒 fallback（双柱/横梁/柱帽/柱础/牌匾/两个 `_Collider`），`gate_campus.glb` 成唯一视觉；`SchoolSign` 改不可见 `Label3D` 保住 AUD-620d，隐藏列表删除；`CampusSpike.cs` **66 → 56**、全局 **67 → 57**；`SPIKE_PASS built` **1713 → 1699**；audit 219/0、P1A 1102、605/605、行走全过；`s42-gate-front-0900.png` 实拍门体/刻字/折叠门在位；报告 `S42-report.md` |
+| 60 | `0a9ef6f` | test(android)：S42 干净包三机位复测——`67b2dac` 包 1,082,404,309 B / SHA `993A8BCE...C4FDD`，22:18:33 安装；`atrace -b 65536` 各 15 s：19:00 主路 **60.2 / p95 16.82 / >33 0.0%**、21:00 正立面 **60.0 / 18.25 / 0.0%**、图书馆 **60.1 / 16.84 / 0.0%**，DRS 0.90；相对 P1-1 基线无回退；三张实拍入库，报告 `S42-device-verify.md` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
