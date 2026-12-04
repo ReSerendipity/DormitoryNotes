@@ -618,6 +618,29 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
      `s19-p11shadow-head-2100-lib.png`（`git add -f`）；原始 trace 三份各约 23 MB，留在工作树
      `reports/_dn_trace_shadow_head_{day,night,lib}.txt`，不随仓库提交，可用同机位 atrace 重取。
 
+   **2026-12-04 19:40 S34–S38 后最终验收（P1-1）**：工作树 = HEAD `dea6ae2` + 并行 S39 只删
+   `roofAntenna` 死分支（运行期等价，未提交）。重出 debug 包 **1,082,395,808 B / 19:29:07**，
+   `adb install -r` 覆盖装（19:29:59）。三机位各 15 s atrace，前后 `Thermal Status=0`：
+
+   | 机位（游戏内） | DRS | fps / med / p95 / max / >33 ms | 热状态 |
+   |---|---|---|---|
+   | 19:00 主路（trace 18:55–19:10） | 0.90 | **60.3** / 16.62 / 16.78 / 22.78 / **0.0%** | 0 |
+   | 21:00 教学楼正立面 | 0.90* | **60.0** / 16.62 / 18.32 / 30.51 / **0.0%** | 0 |
+   | 21:00 图书馆贴墙 | 0.90* | **60.2** / 16.63 / 16.78 / 19.88 / **0.0%** | 0 |
+
+   - 对比 12:23 包（58.9 / 57.3 / 57.7）提升 **+1.4 / +2.7 / +2.5 fps**；三机位 >33 ms 全部归零。
+     S34–S38 把 codegeom 97→74，但本轮未在设备上重取 dc，不能全归因资产化。
+   - 日景 DRS 冷启动短暂 0.90→0.70，约 14 s 回 0.90；稳定后连续 8 条 `state scale=0.90`、
+     GPU 13.2–14.3 ms。*夜景两条未逐条抓 DRS 日志，按 60 fps 与上一包同机位 0.90 记录。
+   - **视觉**：近景树/灯杆/角色/食堂外墙树影都在；55 m 外远景无投影，但黄昏/夜景下未见阴影边界断裂。
+     实拍 `reports/s19-p11shadow-final-1900-road.png` / `-2100-nightface.png` / `-2100-lib.png`。
+     2 splits / 55 m 是否最终接受仍待用户确认；退回 4 / 70 则日景回到 52.4 量级。
+   - **新发现**：启动 logcat 报 `NamePlaque_Teach ... already has a parent 'facade_name_plaques'`；
+     S33 在 `plaques` 根上 `RemoveChild`，实际父级是 GLB 内部子节点，父级移动未生效。
+     画面位置不变，但 `FacadeDetailsTeach/NamePlaque_Teach` 路径未建立；待 P1-2 并行线修。
+   - 报告：`reports/s19-p11-shadow-final-acceptance.md`；原始 trace `_dn_trace_s38_{day3,nightface,lib}.txt`
+     各约 57 MB，未提交。
+
 8. **移动端动态 3D 分辨率（2026-12-03，方案 1 已上）**：`3d224d9`。针对 §九·7 的「正立面 34 fps」，
    保留 Spill/路灯的美术口径不动，只让渲染分辨率自适应——**这是 fill 问题的正解方向**：
    实测 0.90→0.75 就把 GPU 帧时从 18.2 ms 压到 12.6–14.0 ms，而画面里亮窗的暖色、窗下 Spill 光晕都还在。
@@ -849,6 +872,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 52 | `acb8abd` | feat(asset)：S36 宿舍勒脚 5 段 + 门头压梁 6 处 → `dorm_plinth_lintel.glb`（6 mesh / 0 collider），节点名与 translation 保留、根名避开 `PlinthBand_`/`PorchLintel_` 前缀；`CampusSpike.cs` 77 → 71、全局 **84 → 78**；audit 219/0、P1A 1098、605/605、行走全过；GLB 位移/尺寸六项逐值对上旧代码（无像素 A/B） |
 | 53 | `cd127cf` | feat(asset)：S37 教室教案本 + 粉笔灰带 2 处 → `classroom_props.glb`（2 mesh / 0 collider，位置烘焙进顶点，S35 同口径）；`ClassroomPilot.cs` 6 → 4、全局 **78 → 76**；P1a 新增 2 条断言（资产在位 + 材质覆盖）→ P1A **1100**，audit 219/0、605/605、行走全过；GLB AABB 逐值一致（无像素 A/B） |
 | 54 | `9bf71c9` | feat(asset)：S38 教室壁灯 `Body`/`Glow` 2 处 → `classroom_wall_trim.glb`（2 mesh / 0 collider，按灯根局部坐标烘焙）；`Light` 仍留代码灯根、实例名与 mesh 名避开 `Lamp`/`_Glass`/`WGlow` 判据、mesh 显式覆盖回共享 Solid；`InstantiateSiteAsset` 改 `static`；`ClassroomPilot.cs` 4 → 2、全局 **76 → 74**；P1A **1102**（新增 2 条含「`Light` 在位」）、audit 219/0、605/605、行走全过 |
+| 55 | 本刀 | test(android)：P1-1 2 splits / 55 m 最终验收——HEAD `dea6ae2` + 并行 S39（只删死分支）重出包 1,082,395,808 B / 19:29，三机位 `Thermal Status=0`：19:00 **60.3 / p95 16.78 / >33 0.0%**、21:00 正立面 **60.0 / 18.32 / 0.0%**、图书馆 **60.2 / 16.78 / 0.0%**，DRS 0.90；比 12:23 包 +1.4 / +2.7 / +2.5 fps；实拍三张入库，报告 `reports/s19-p11-shadow-final-acceptance.md`；新发现 S33 楼名匾父级移动报错待修 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
