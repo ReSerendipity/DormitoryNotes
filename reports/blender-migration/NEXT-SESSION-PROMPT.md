@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**代码几何已从 238 降到 67 处（P1-2 到 S41，余下为钉死件/地面薄板/校门 fallback）、P1-1 三机位验收已过（移动端 2 splits / 55 m，最终复测 60 fps 量级）、P3-4 已确认无需 rebase（线性领先 142 个提交）；剩下的是「重出干净包 + 真机复测」与「是否 push」两件事。**
+**代码几何已从 238 降到 57 处（P1-2 到 S42；校门 10 处 fallback 已经用户同意删除，余下为钉死件/地面薄板/亮窗玻璃）、P1-1 三机位验收已过（移动端 2 splits / 55 m，最终复测 60 fps 量级）、P3-4 已确认无需 rebase（线性领先 142 个提交）；剩下的是「重出干净包 + 真机复测」与「是否 push」两件事。**
 
 ---
 
@@ -47,8 +47,8 @@
 
 ## 3. 不可违反的约束（违反即回退）
 
-1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=67 baseline=67`
-   （分文件：`CampusSpike.cs` 66 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1，
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=57 baseline=57`
+   （分文件：`CampusSpike.cs` 56 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1，
    基线冻结在 `art/tools/code_geom_baseline.json`。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
    `assets/art/models/**` 全部 VRAM 压缩（`compress/mode=2`，法线走 BC5）；
@@ -92,18 +92,18 @@ dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo
 # 4) 审计
 & $godot --path . --headless -- --audit                           # SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48
 # 5) 代码几何护栏
-python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=2 hits=67 baseline=67
+python art\tools\check_no_code_geom.py                            # CHECK_NO_CODE_GEOM_PASS files=2 hits=57 baseline=57
 # 6) 性能回归（GUI，3 次中位数，+8% 判红；0=PASS 1=回归 2=跑挂）
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
-> 当前 HEAD 口径（2026-12-04 S41 后实测）：build 0 error、
-> headless `SPIKE_PASS built=1713 walked=101.3m on_floor=True` +
+> 当前 HEAD 口径（2026-12-04 S42 后实测）：build 0 error、
+> headless `SPIKE_PASS built=1699 walked=101.3m on_floor=True` +
 > `DORM2F_WALK 4/4`/`ROOM 2/2`/`WATER 2/2` + `P1A_PASS checks=1102`、
 > audit `checks=219 na=1 failures=0 groups=48/48`、`dotnet test` 605/605、
-> code geom `hits=67 baseline=67`。
-> perf 未在 S36–S41 复测（S40 内衬/ S41 空调外机均不在主性能机位视野内；
-> S36–S41 只减源码盒体）；最近一次实测见 FINAL §九·4 与 §6
+> code geom `hits=57 baseline=57`。
+> perf 未在 S36–S42 复测（S40 内衬/S41 空调外机/S42 删 fallback 均不在主性能机位
+> 视野内；S36–S42 只减源码盒体）；最近一次实测见 FINAL §九·4 与 §6
 > （`--p1perf` dc≈1224 / prim≈1.78M / vram 1726 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
@@ -252,13 +252,14 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   DRS 三组 A/B 全否。下一步压 draw call / 材质切换，先按组数出 1227 dc 的大头；在 dc 降下来前
   不再调 DRS。原始报告见 `reports/s19-p11-simpleperf-day.txt`。
 
-- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 已重出为 12-04 **21:53:42**
-  从 HEAD `f10d49c`（S41 后）导出的 **1,082,404,309 B** 包，SHA-256
-  `1A3E851C40F3F01C537549FD8A2D503C185737FA50562460E1A1D906B152D778`，
-  v2/v3 签名验证通过；**尚未安装/真机复测**（21:54 时 adb 设备列表为空，RMX5010 未连接）。
-  P1-1 三机位 60 fps 量级已过；P1-2 已到 **67 处**（S39 `fd2692f` 删死分支 +
-  S40 `284742a` 内衬合并 + S41 `d94f199` 空调外机，HEAD 口径一致）；当前 APK 已含
-  S40/S41，等设备重新连接后 `adb install -r -d` 安装即可复测。
+- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 已重出为 12-04 **22:06:37**
+  从 HEAD `67b2dac`（S42 后）导出的 **1,082,404,309 B** 包，SHA-256
+  `993A8BCE45A0D9FE8CE880189EAA0C7756B4E93811B1B4A731147357920C4FDD`，
+  v2/v3 签名验证通过；**尚未安装/真机复测**（22:07 时 adb 设备列表仍为空，RMX5010 未连接）。
+  P1-1 三机位 60 fps 量级已过；P1-2 已到 **57 处**（S39 `fd2692f` 删死分支 +
+  S40 `284742a` 内衬合并 + S41 `d94f199` 空调外机 + S42 `67b2dac` 校门 fallback，
+  HEAD 口径一致）；当前 APK 已含 S40/S41/S42，等设备重新连接后
+  `adb install -r -d` 安装即可复测。
   若还要真机复测，按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
@@ -281,7 +282,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 66 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1（2026-12-04 S41 后，共 **67**）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 56 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1（2026-12-04 S42 后，共 **57**）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -430,11 +431,17 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   > `FacadeDetailsTeach/NamePlaque_Teach`、`FacadeDetails/Parapet_Canteen_B/F`
   > 直接路径建立，headless `already has a parent` 归零；`CampusSpike.cs`
   > **68 → 66**、全局 **69 → 67**。
-  > 剩余 **67** = `CampusSpike.cs` 66 + `PlayerAvatar.cs` 1。
-  > 除地面薄板、亮窗玻璃、`BulbGlobe` 发光片、校门 10 处 fallback 外，大头是
-  > 203/水房墙体与过梁、楼板、踏步、门套、宿舍 2F 楼板/墙裙。
+  > ㉓ **校门 10 处 fallback 已删除**（S42，用户明确同意，报告 `S42-report.md`）——
+  > `BuildSchoolGate` 的 10 个程序化盒（双柱/横梁/柱帽/柱础/牌匾/两个 `_Collider`）
+  > 全部删除，`gate_campus.glb` 成为唯一视觉；`SchoolSign` 改为不可见 `Label3D`
+  > 以保留 `AUD-620d` 判据；`BuildGateModel` 的隐藏列表删除；
+  > `CampusSpike.cs` **66 → 56**、全局 **67 → 57**，`SPIKE_PASS built`
+  > **1713 → 1699**；`s42-gate-front-0900.png` 实拍门体/刻字/折叠门在位。
+  > 剩余 **57** = `CampusSpike.cs` 56 + `PlayerAvatar.cs` 1。
+  > 除地面薄板、亮窗玻璃、`BulbGlobe` 发光片外，大头是 203/水房墙体与过梁、
+  > 楼板、踏步、门套、宿舍 2F 楼板/墙裙。
   > **P1-2 当前口径**：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，可资产化立面件
-  > 已基本清完；再降只有两条路，都要另行拍板：① 重做 `SceneWiringAudit`/
+  > 已基本清完；再降只剩两条路，都要另行拍板：① 重做 `SceneWiringAudit`/
   > `P1aSelfTest` 判据（风险是把护栏改成装饰）；② 不再追存量数字，转真机侧收益
   > （重出包 + 复测）。
   项目级 skill：`.trae/skills/p1-2-geom-batch/SKILL.md`（选件/直接路径/提交纪律）。

@@ -284,8 +284,8 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 
 - **范围**：S00–S18 只做迁移，未加玩法/数值/剧情。**S20 起进入 P1-2 资产化**（见 §九·3）：
   cls / teach / prop / site / dorm 五套 kit 陆续把代码盒体换成 Blender GLB，
-  代码几何 238 → **67 处**（S39 `fd2692f` 删不可达天线分支 + S40 `284742a` 内衬合并 +
-  S41 空调外机资产化与 facade 子节点重挂）；
+  代码几何 238 → **57 处**（S39 `fd2692f` 删不可达天线分支 + S40 `284742a` 内衬合并 +
+  S41 空调外机资产化与 facade 子节点重挂 + S42 删校门 10 处 fallback）；
   这些是本文件成文后追加的工作，§三 的性能数字仍按当时口径。
 - **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
   真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批（P3-3，用户 2026-12-03 拍板暂不做）。
@@ -293,12 +293,12 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 - **真机已复测并通过 P1-1，但包落后于 S40**：2026-12-02/03 完成首轮真机与夜景对照；
   2026-12-04 移动端阴影收到 2 splits / 55 m 后复测三机位 **58.9 / 57.3 / 57.7 fps**
   （`2b242a3`）；S34–S38 后最终验收升到 **60.3 / 60.0 / 60.2 fps**（`1cee724`，见 §九·7）。
-  当前 `builds/android/DormitoryNotes-debug.apk` 已重出为 12-04 21:53:42 从 HEAD `f10d49c`
-  （S41 后）导出的 1,082,404,309 B 包，SHA-256
-  `1A3E851C40F3F01C537549FD8A2D503C185737FA50562460E1A1D906B152D778`，v2/v3 签名通过；
+  当前 `builds/android/DormitoryNotes-debug.apk` 已重出为 12-04 22:06:37 从 HEAD `67b2dac`
+  （S42 后）导出的 1,082,404,309 B 包，SHA-256
+  `993A8BCE45A0D9FE8CE880189EAA0C7756B4E93811B1B4A731147357920C4FDD`，v2/v3 签名通过；
   **尚未安装/真机复测**（设备 `dc57ebe3` 当时未连接），待连接后安装复测。
   **§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
-- **已提交，没 rebase 可做**：分刀提交见 §十一（至 `d39c79a`，S39 回填与 P3-4 结论）；
+- **已提交，没 rebase 可做**：分刀提交见 §十一（至 S42 `67b2dac`）；
   2026-12-04 fetch 后实测本地领先 `origin/main` 142 个提交、落后 0，
   `origin/main` 是 HEAD 的祖先（线性历史），`git pull --rebase` 返回
   `Current branch main is up to date.`——P3-4 结项。
@@ -377,7 +377,7 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **67 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
+3. **57 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
    仍是代码盒；护栏只能防新增，不能减存量。已收口廿一批：①「教室陈设」——10 件 cls 资产替掉
    `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），顺手修掉五处 1.25× 缩放残留
    （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），见 `S20-report.md`；
@@ -434,13 +434,18 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    `FacadeDetailsTeach/NamePlaque_Teach`、`FacadeDetails/Parapet_Canteen_B/F`
    直接路径建立，headless `already has a parent` 归零；`CampusSpike.cs`
    68 → 66、全局 **69 → 67**，见 `S41-report.md`。
-   剩余 **67** = `CampusSpike.cs` 66 + `PlayerAvatar.cs` 1。
-   除地面薄板、亮窗玻璃、`BulbGlobe` 发光片、校门 10 处 fallback 外，大头是
-   203/水房墙与门洞过梁、楼梯踏步、宿舍 2F 楼板/门套/墙裙。
+   ㉓「校门 10 处 fallback」——用户明确同意删除 `BuildSchoolGate` 的 10 个程序化盒
+   （双柱/横梁/柱帽/柱础/牌匾/两个 `_Collider`），`gate_campus.glb` 成为唯一视觉；
+   `SchoolSign` 改为不可见 `Label3D` 以保住 `AUD-620d`，`BuildGateModel` 的隐藏列表
+   删除；`CampusSpike.cs` **66 → 56**、全局 **67 → 57**，`SPIKE_PASS built`
+   **1713 → 1699**；`s42-gate-front-0900.png` 实拍门体/刻字/折叠门在位，见 `S42-report.md`。
+   剩余 **57** = `CampusSpike.cs` 56 + `PlayerAvatar.cs` 1。
+   除地面薄板、亮窗玻璃、`BulbGlobe` 发光片外，大头是 203/水房墙与门洞过梁、
+   楼梯踏步、宿舍 2F 楼板/门套/墙裙。
    > P1-2 当前口径：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，
    > `CampusSpike` 的可资产化立面件已基本清完；继续降只剩两类——
    > 改 `SceneWiringAudit` / `P1aSelfTest` 判据去资产化按名钉死件（已不属于
-   > 「资产化」而是重做护栏），或用户明确要求删校门 fallback / 动地面薄板。
+   > 「资产化」而是重做护栏），或动地面薄板/亮窗玻璃（会增 dc 或改 UV）。
    > 未经用户点头不做。
    > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
    > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
@@ -903,6 +908,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 56 | `284742a` | feat(asset)：S40 教室南墙内衬 4 盒并入 `classroom_shell_trim.glb` 第 3 个 mesh `ClassroomSouthLiner`，并删 `AddRoomWall` 全传 `visual:false` 的视觉死分支；`ClassroomPilot.cs` **2 → 0**、全局 **74 → 72**（工作树含 S39 时 69）；P1A 1102、audit 219/0、605/605、行走全过；无像素 A/B，AABB 逐值一致；报告 `S40-report.md` |
 | 57 | `fd2692f` | chore(spike)：S39 删除 `BuildFacadeTrim` 恒不成立的屋顶天线分支（`RoofAntenna_*` 3 处 Box + 1 Cylinder）与 `roofAntenna` 形参，同步三处调用实参位次；`CampusSpike.cs` **71 → 68**、全局 **72 → 69**；`built=1713`/`walked=101.3m`/`final_pos` 逐字不变证明场景产物零变化，audit 219/0、P1A 1102、605/605；报告 `S39-report.md` |
 | 58 | `d94f199` | feat(asset)：S41 空调外机 `Body`/`Bracket` 2 处源码盒 + `Fan` 圆柱 → `ac_unit.glb`（3 mesh / 10,940 B / 0 collider），6 台 `Vis_AC_*` 位置与 yaw 逐值不动，AUD-711 仍 6 台零碰撞；同步修 S33/S34 的 `RemoveChild` 未命中，`FacadeDetailsTeach/NamePlaque_Teach`、`FacadeDetails/Parapet_Canteen_B/F` 路径建立、`already has a parent` 归零；`CampusSpike.cs` **68 → 66**、全局 **69 → 67**；audit 219/0、P1A 1102、605/605、行走全过；报告 `S41-report.md` |
+| 59 | `67b2dac` | feat(spike)：S42 用户明确同意后删除 `BuildSchoolGate` 的 10 个程序化盒 fallback（双柱/横梁/柱帽/柱础/牌匾/两个 `_Collider`），`gate_campus.glb` 成唯一视觉；`SchoolSign` 改不可见 `Label3D` 保住 AUD-620d，隐藏列表删除；`CampusSpike.cs` **66 → 56**、全局 **67 → 57**；`SPIKE_PASS built` **1713 → 1699**；audit 219/0、P1A 1102、605/605、行走全过；`s42-gate-front-0900.png` 实拍门体/刻字/折叠门在位；报告 `S42-report.md` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
