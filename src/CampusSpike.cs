@@ -2548,10 +2548,6 @@ public partial class CampusSpike : Node3D
         float doorHalf, bool hasPlinth, bool roofTank, bool roofAntenna, string plaqueText, float plaqueY,
         (float A, float B)[]? lintelSkipX = null, bool visualFromAsset = false)
     {
-        const float ParapetH = 0.7f;
-        const float ParapetT = 0.24f;
-        const float CapH = 0.06f;
-        const float CapOver = 0.07f;
         const float PlinthH = 0.6f;
         const float PlinthT = 0.12f;
         const float PipeD = 0.16f;
@@ -2567,48 +2563,46 @@ public partial class CampusSpike : Node3D
         float cx = basePos.X, cz = basePos.Z;
         float topY = basePos.Y + size.Y;
         // 源仓 CampusBuilder.cs:480-482：Roof 薄板宽+1.6/厚0.6，板顶=楼体顶+0.6；
-        // 女儿墙立在板顶边缘内侧 0.12（CampusBuilder.cs:1387-1397 用 roofW/roofD 起算）。
-        float roofW = size.X + 1.6f, roofD = size.Z + 1.6f;
-        float rx0 = x0 - 0.8f, rx1 = x1 + 0.8f, rz0 = z0 - 0.8f, rz1 = z1 + 0.8f;
+        // 女儿墙立在板顶边缘内侧 0.12（尺寸已烘焙进 S34 资产）。
         float parapetBase = topY + 0.6f;
         float roofTop = topY + 0.6f;
 
-        // ── 女儿墙四边（源仓 1386-1397）──
-        // S11：教学楼已资产化（teach_slab_edges 含女儿墙+金属压顶），代码不再重复建。
-        float py = parapetBase + ParapetH * 0.5f;
-        float pzF = rz1 - ParapetT * 0.5f, pzB = rz0 + ParapetT * 0.5f;
-        float pxL = rx0 + ParapetT * 0.5f, pxR = rx1 - ParapetT * 0.5f;
-        if (!visualFromAsset)
+        // ── 女儿墙 + 压顶（源仓 1386-1410）──
+        // S11：教学楼由 teach_slab_edges 承担；S34：食堂/宿舍 16 件进
+        // facade_parapets.glb，节点 translation 保留（AUD-430 读 cap.Position.Y）。
+        if (!visualFromAsset && (tag == "Canteen" || tag == "Dorm"))
         {
-            parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_F", new Vector3(roofW, ParapetH, ParapetT),
-                new Vector3(cx, py, pzF), parapetMat));
-            parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_B", new Vector3(roofW, ParapetH, ParapetT),
-                new Vector3(cx, py, pzB), parapetMat));
-            parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_L", new Vector3(ParapetT, ParapetH, roofD - 2f * ParapetT),
-                new Vector3(pxL, py, cz), parapetMat));
-            parent.AddChild(GeometryKit.Box("Parapet_" + tag + "_R", new Vector3(ParapetT, ParapetH, roofD - 2f * ParapetT),
-                new Vector3(pxR, py, cz), parapetMat));
+            var parapets = InstantiateSiteAsset(SiteAssetDir, "facade_parapets", parent,
+                "Vis_Parapets_" + tag, Vector3.Zero);
+            if (parapets != null)
+            {
+                string suffix = "_" + tag + "_";
+                // glTF 可能再包一层 Node3D：递归收集真正的 mesh 节点，
+                // 只保留本栋 8 件，并把它们提升为 parent 的直接子级
+                // （AUD-430 按 parent/ParapetCap_<tag>_F 直接路径取值）。
+                var parts = new System.Collections.Generic.List<MeshInstance3D>();
+                CollectSiteMeshes(parapets, parts);
+                foreach (MeshInstance3D part in parts)
+                {
+                    string n = part.Name.ToString();
+                    if (!n.Contains(suffix))
+                    {
+                        // 同帧审计：不能 QueueFree，否则另一栋仍在树里被计数/判材质。
+                        parapets.RemoveChild(part);
+                        part.Free();
+                        continue;
+                    }
+                    Transform3D global = part.GlobalTransform;
+                    parapets.RemoveChild(part);
+                    parent.AddChild(part);
+                    part.GlobalTransform = global;
+                    OverrideSiteAssetMaterial(part, n, parapetMat);
+                }
+                parapets.QueueFree();
+            }
         }
-
-        // ── 压顶四边（源仓 1399-1410）──
-        float cy = parapetBase + ParapetH + CapH * 0.5f;
         if (!visualFromAsset)
-        {
-            parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_F",
-                new Vector3(roofW + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
-                new Vector3(cx, cy, pzF), parapetMat));
-            parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_B",
-                new Vector3(roofW + 2f * CapOver, CapH, ParapetT + 2f * CapOver),
-                new Vector3(cx, cy, pzB), parapetMat));
-            parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_L",
-                new Vector3(ParapetT + 2f * CapOver, CapH, roofD - 2f * ParapetT + 2f * CapOver),
-                new Vector3(pxL, cy, cz), parapetMat));
-            parent.AddChild(GeometryKit.Box("ParapetCap_" + tag + "_R",
-                new Vector3(ParapetT + 2f * CapOver, CapH, roofD - 2f * ParapetT + 2f * CapOver),
-                new Vector3(pxR, cy, cz), parapetMat));
-        }
-        if (!visualFromAsset)
-        BuiltCount += 4 + 2 + 2 + 2;
+            BuiltCount += 4 + 2 + 2 + 2;
 
         // ── 勒脚（源仓 1412-1429）：正立面拆两段让门洞；无门楼体整段 ──
         // S11：教学楼五段勒脚已含在 teach_canopy.glb。S32：visualFromAsset 时
@@ -4217,6 +4211,15 @@ public partial class CampusSpike : Node3D
         }
         foreach (Node child in root.GetChildren())
             ApplySharedKitMaterial(child, tag);
+    }
+
+    /// <summary>递归收集子树内的 MeshInstance3D（S34 用于拆出 GLB 内的单件）。</summary>
+    private static void CollectSiteMeshes(Node node, System.Collections.Generic.List<MeshInstance3D> sink)
+    {
+        if (node is MeshInstance3D mesh)
+            sink.Add(mesh);
+        foreach (Node child in node.GetChildren())
+            CollectSiteMeshes(child, sink);
     }
 
     /// <summary>按名字片段找资产里的 mesh（glb 子 mesh 名 = 建模端 mesh 名）。</summary>
