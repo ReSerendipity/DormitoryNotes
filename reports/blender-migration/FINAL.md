@@ -284,15 +284,16 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 
 - **范围**：S00–S18 只做迁移，未加玩法/数值/剧情。**S20 起进入 P1-2 资产化**（见 §九·3）：
   cls / teach / prop / site / dorm 五套 kit 陆续把代码盒体换成 Blender GLB，
-  代码几何 238 → 74 处；这些是本文件成文后追加的工作，§三 的性能数字仍按当时口径。
+  代码几何 238 → **72 处**（工作树并行 S39 后为 69）；这些是本文件成文后追加的工作，§三 的性能数字仍按当时口径。
 - **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
   真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批（P3-3，用户 2026-12-03 拍板暂不做）。
 - **没做 LOD / 遮挡剔除 / 合批二次优化**：`VisualMeshBatcher` 只在原范围生效。
-- **真机已复测并通过 P1-1，但包落后于工作树**：2026-12-02/03 完成首轮真机与夜景对照；
+- **真机已复测并通过 P1-1，但包落后于 S40**：2026-12-02/03 完成首轮真机与夜景对照；
   2026-12-04 移动端阴影收到 2 splits / 55 m 后复测三机位 **58.9 / 57.3 / 57.7 fps**
-  （`2b242a3`，P1-1 三项全过，见 §九·7）。当前 `builds/android/DormitoryNotes-debug.apk`
-  是 12-04 12:23 从 `9b869bc` 工作树导出的 1,082,373,627 B 包，**不含 S34–S38 五批资产改动**，
-  要重新导出才能验证真机侧影响。**§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
+  （`2b242a3`）；S34–S38 后最终验收升到 **60.3 / 60.0 / 60.2 fps**（`1cee724`，见 §九·7）。
+  当前 `builds/android/DormitoryNotes-debug.apk` 是 12-04 19:29 从 `dea6ae2` + 并行 S39
+  工作树导出的 1,082,395,808 B 包，**含 S34–S38，不含 S40**，要重新导出才能验证 S40 真机侧影响。
+  **§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
 - **已提交，但没 rebase**：分刀提交见 §十一（至 `9bf71c9`）；`git pull --rebase` 仍未做——
   本地 `main` 领先 `origin/main` 135 个提交（2026-12-04 实测），等用户确认后单独做（P3-4）。
 
@@ -408,14 +409,18 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    `classroom_wall_trim.glb`（2 mesh / 0 collider，按灯根局部坐标烘焙），
    `OmniLight3D` 名 `Light` 仍留在代码灯根下（`DayNightLighting` 唯一取光路径），
    P1a 新增 2 条断言同时钉住材质覆盖与 `Light` 在位（76 → 74），
-   `ClassroomPilot.cs` 4 → 2，见 `S38-report.md`。
-   剩余 74 = `CampusSpike.cs` 71 + `ClassroomPilot.cs` 2 + `PlayerAvatar.cs` 1；
+   `ClassroomPilot.cs` 4 → 2，见 `S38-report.md`；
+   ⑳「教室南墙内衬 + `AddRoomWall` 死分支」——`Liner` 4 个运行时盒并入
+   `classroom_shell_trim.glb` 的第 3 个 mesh `ClassroomSouthLiner`，另删 6 个调用全传
+   `visual:false` 的 `if (visual)` 分支（0 运行时盒），`ClassroomPilot.cs` 2 → 0、全局
+   74 → 72；P1a 两条断言扩成 3 mesh / 3 材质（仍 1102），见 `S40-report.md`。
+   剩余 **72** = `CampusSpike.cs` 71 + `PlayerAvatar.cs` 1（工作树并行 S39 已把
+   `CampusSpike.cs` 打到 68，含 S39 时为 **69**；S39 尚未提交）。
    大头是 203/水房墙与门洞过梁、楼梯踏步、校门 fallback、操场/外环地面薄板。
-   > P1-2 到 S38 已无「安全且划算」的靶子：`ClassroomPilot` 剩的 2 处是参数化
-   > helper（`AddRoomWall` 视觉盒、`Liner`，尺寸随墙/窗参数推导且与碰撞配套）；
-   > `CampusSpike` 的 71 处除钉死件外，还有**当前不可达的 `RoofAntenna_*` 死分支 3 处**
-   > （三个调用点分别传 `visualFromAsset:true` / `roofAntenna:false`，AUD-426 又要求
-   > 运行时计数为 0）——删死代码属纯收益但超出「资产化」范围，需用户点头。
+   > P1-2 到 S40 的安全靶子已收口：`ClassroomPilot` 清零；`CampusSpike` 的 71 处除钉死件外，
+   > 还有**当前不可达的 `RoofAntenna_*` 死分支 3 处**（三个调用点分别传
+   > `visualFromAsset:true` / `roofAntenna:false`，AUD-426 又要求运行时计数为 0）——
+   > 并行线 S39 已删、待提交，本刀不替它回填。
    > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
    > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
 4. **性能回归（P2 → 已补半自动门禁，2026-12-03）**：旧 `--p22-perf` / `--p22-crowdperf` 仍**卡在场景构建之后**
@@ -873,6 +878,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 53 | `cd127cf` | feat(asset)：S37 教室教案本 + 粉笔灰带 2 处 → `classroom_props.glb`（2 mesh / 0 collider，位置烘焙进顶点，S35 同口径）；`ClassroomPilot.cs` 6 → 4、全局 **78 → 76**；P1a 新增 2 条断言（资产在位 + 材质覆盖）→ P1A **1100**，audit 219/0、605/605、行走全过；GLB AABB 逐值一致（无像素 A/B） |
 | 54 | `9bf71c9` | feat(asset)：S38 教室壁灯 `Body`/`Glow` 2 处 → `classroom_wall_trim.glb`（2 mesh / 0 collider，按灯根局部坐标烘焙）；`Light` 仍留代码灯根、实例名与 mesh 名避开 `Lamp`/`_Glass`/`WGlow` 判据、mesh 显式覆盖回共享 Solid；`InstantiateSiteAsset` 改 `static`；`ClassroomPilot.cs` 4 → 2、全局 **76 → 74**；P1A **1102**（新增 2 条含「`Light` 在位」）、audit 219/0、605/605、行走全过 |
 | 55 | 本刀 | test(android)：P1-1 2 splits / 55 m 最终验收——HEAD `dea6ae2` + 并行 S39（只删死分支）重出包 1,082,395,808 B / 19:29，三机位 `Thermal Status=0`：19:00 **60.3 / p95 16.78 / >33 0.0%**、21:00 正立面 **60.0 / 18.32 / 0.0%**、图书馆 **60.2 / 16.78 / 0.0%**，DRS 0.90；比 12:23 包 +1.4 / +2.7 / +2.5 fps；实拍三张入库，报告 `reports/s19-p11-shadow-final-acceptance.md`；新发现 S33 楼名匾父级移动报错待修 |
+| 56 | 本刀 | feat(asset)：S40 教室南墙内衬 4 盒并入 `classroom_shell_trim.glb` 第 3 个 mesh `ClassroomSouthLiner`，并删 `AddRoomWall` 全传 `visual:false` 的视觉死分支；`ClassroomPilot.cs` **2 → 0**、全局 **74 → 72**（工作树含 S39 时 69）；P1A 1102、audit 219/0、605/605、行走全过；无像素 A/B，AABB 逐值一致；报告 `S40-report.md` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
