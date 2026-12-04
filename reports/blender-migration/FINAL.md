@@ -282,16 +282,19 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 
 ## 八、没做什么
 
-- **没接新范围**：没加新资产、没改玩法/数值/剧情（S20 起开始补教室陈设的资产化，属 P1-2，
-  见 §九·3 与 `S20-report.md`；本文件其余数字仍是 S00–S18 口径）。
+- **范围**：S00–S18 只做迁移，未加玩法/数值/剧情。**S20 起进入 P1-2 资产化**（见 §九·3）：
+  cls / teach / prop / site / dorm 五套 kit 陆续把代码盒体换成 Blender GLB，
+  代码几何 238 → 76 处；这些是本文件成文后追加的工作，§三 的性能数字仍按当时口径。
 - **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
-  真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批。
+  真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批（P3-3，用户 2026-12-03 拍板暂不做）。
 - **没做 LOD / 遮挡剔除 / 合批二次优化**：`VisualMeshBatcher` 只在原范围生效。
-- **真机已复测，但包落后于工作树**：2026-12-02/03 已完成真机首轮（§九·7，19:00 校门 59.6/59.5 fps）、
-  夜景对照与 DRS 实拍（§九·8）；当前 APK 是 12-03 00:11 从「含 WO 未提交改动」的工作树导出的，
-  WO 线收口后必须重出包复测。**§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
-- **已提交，但没 rebase**：S00–S18 分刀提交见 §十一；`git pull --rebase` 未做——本地 `main` 领先
-  `origin/main` 82 个提交（2026-12-03 11:15），且工作树还挂着 WO 线未提交改动，要等收口、树干净后再做。
+- **真机已复测并通过 P1-1，但包落后于工作树**：2026-12-02/03 完成首轮真机与夜景对照；
+  2026-12-04 移动端阴影收到 2 splits / 55 m 后复测三机位 **58.9 / 57.3 / 57.7 fps**
+  （`2b242a3`，P1-1 三项全过，见 §九·7）。当前 `builds/android/DormitoryNotes-debug.apk`
+  是 12-04 12:23 从 `9b869bc` 工作树导出的 1,082,373,627 B 包，**不含 S34–S37 四批资产改动**，
+  要重新导出才能验证真机侧影响。**§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
+- **已提交，但没 rebase**：分刀提交见 §十一（至 `cd127cf`）；`git pull --rebase` 仍未做——
+  本地 `main` 领先 `origin/main` 133 个提交（2026-12-04 实测），等 WO 线收口、树干净后再做（P3-4）。
 
 ## 九、剩余风险（按优先级）
 
@@ -834,6 +837,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 50 | `146ae7d` | feat(asset)：S34 食堂/宿舍女儿墙 + 压顶 16 mesh → `facade_parapets.glb`；保留节点 translation 与直接路径（AUD-430），非本栋件立即 `Free()`；`CampusSpike.cs` 85 → 77、全局 **97 → 89**；audit 219/0、P1A 1096、行走全过 |
 | 51 | `12f51fb` | feat(asset)：S35 教室吊顶/横梁/墙裙 5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb` 2 mesh；`ClassroomPilot.cs` 11 → 6、全局 **89 → 84**；P1A 1098（新增 2 条）、audit 219/0、行走全过；无像素 A/B（室内机位被课桌/讲台遮挡，AABB 逐值一致） |
 | 52 | `acb8abd` | feat(asset)：S36 宿舍勒脚 5 段 + 门头压梁 6 处 → `dorm_plinth_lintel.glb`（6 mesh / 0 collider），节点名与 translation 保留、根名避开 `PlinthBand_`/`PorchLintel_` 前缀；`CampusSpike.cs` 77 → 71、全局 **84 → 78**；audit 219/0、P1A 1098、605/605、行走全过；GLB 位移/尺寸六项逐值对上旧代码（无像素 A/B） |
+| 53 | `cd127cf` | feat(asset)：S37 教室教案本 + 粉笔灰带 2 处 → `classroom_props.glb`（2 mesh / 0 collider，位置烘焙进顶点，S35 同口径）；`ClassroomPilot.cs` 6 → 4、全局 **78 → 76**；P1a 新增 2 条断言（资产在位 + 材质覆盖）→ P1A **1100**，audit 219/0、605/605、行走全过；GLB AABB 逐值一致（无像素 A/B） |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
