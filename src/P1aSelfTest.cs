@@ -5362,14 +5362,17 @@ public partial class P1aSelfTest : Node
         Check(room != null, "教室样板间：Teach1F_ClassroomPilot 在树");
 
         // S35：吊顶/横梁 + 墙裙 6 个运行时盒 → classroom_shell_trim.glb 的 2 个 mesh。
-        // 节点名不参与审计直接路径，这里按递归名确认资产在位、两份共享材质都覆盖成功。
+        // S40：南墙内衬 4 个运行时盒并入同件，第 3 个 mesh。
+        // 节点名不参与审计直接路径，这里按递归名确认资产在位、三份共享材质都覆盖成功。
         var shellRoot = room?.FindChild("Vis_ClassroomShellTrim", true, false);
         var ceilingShell = room?.FindChild("ClassroomCeiling", true, false) as MeshInstance3D;
         var wainscotShell = room?.FindChild("ClassroomWainscot", true, false) as MeshInstance3D;
-        Check(shellRoot != null && ceilingShell != null && wainscotShell != null,
-            "教室样板间：S35 吊顶/墙裙资产在位（2 mesh）");
-        Check(ceilingShell?.MaterialOverride != null && wainscotShell?.MaterialOverride != null,
-            "教室样板间：S35 吊顶/墙裙材质覆盖成功");
+        var linerShell = room?.FindChild("ClassroomSouthLiner", true, false) as MeshInstance3D;
+        Check(shellRoot != null && ceilingShell != null && wainscotShell != null && linerShell != null,
+            "教室样板间：S35/S40 吊顶/墙裙/内衬资产在位（3 mesh）");
+        Check(ceilingShell?.MaterialOverride != null && wainscotShell?.MaterialOverride != null
+                && linerShell?.MaterialOverride != null,
+            "教室样板间：S35/S40 吊顶/墙裙/内衬材质覆盖成功");
 
         // S37：教案本 + 粉笔灰带 2 个运行时盒 → classroom_props.glb 的 2 个 mesh。
         var propsRoot = room?.FindChild("Vis_ClassroomProps", true, false);
