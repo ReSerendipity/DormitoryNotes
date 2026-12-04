@@ -362,13 +362,25 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb` 的 2 mesh；
   `ClassroomPilot.cs` 11 → 6、全局 **89 → 84**；P1A 1098、audit 219/0、行走全过。
   室内机位被课桌/讲台遮挡，无像素 A/B，以 GLB AABB 与代码值逐项一致为等价证据。
-  ⑰ **宿舍勒脚 + 门头压梁已收口**（S36，报告 `S36-report.md`）——
+  ⑰ **宿舍勒脚 + 门头压梁已收口**（S36，提交 `acb8abd`，报告 `S36-report.md`）——
   `PlinthBand_Dorm_F1/F2/B/L/R` + `PorchLintel_Dorm` 共 6 处源码调用
   → `dorm_plinth_lintel.glb`（6 mesh / images=0 / 0 collider），节点名与
   translation 全保留（AUD-423/427 按前缀计数、AUD-429 零碰撞）；
   根名取 `Vis_DormPlinthLintel` 避开计数前缀；`CampusSpike.cs` 77 → 71、
   全局 **84 → 78**；P1A 1098、audit 219/0、行走全过；无像素 A/B
   （GLB 位移/尺寸六项逐值对上旧代码，见报告 §二表）。
+  > 剩余 78 的构成（`check_no_code_geom.py --list` 实测）：`CampusSpike.cs` 71 =
+  > 203/水房墙与 Dorm 楼板等 `Dorm*` 11 + 校门 fallback `Gate*` 10 +
+  > helper 传名（`Slab`/`Pillar`/`Building*`/`AddRoomWall`）11 +
+  > 地面薄板 `Tread_*`4/`Apron_*`4/`Track_*`4/`Path_TB*`2 +
+  > 玻璃与亮窗 `Vis_Wing*`3/`Vis_TeachLinkGlass`1/`WGlowD_*`2/`DuskPane`1 +
+  > `BulbGlobe`3 + `RoofAntenna_*`3 + `Step_*`1 + `StairRampVis`1 + 其余零散；
+  > `ClassroomPilot.cs` 6（`ClassroomLessonPlan`、`ClassroomChalkDust`、
+  > 壁灯 `Body`+`Glow`、helper 无名 2）；`PlayerAvatar.cs` 1。
+  > 下一批候选：① `ClassroomLessonPlan` + `ClassroomChalkDust`——已 grep 确认
+  > 审计/P1a/tests 都不按名或尺寸取这两件；② `RoofAntenna_*` 3 处其实**当前不可达**
+  > （三个调用点分别传 `visualFromAsset:true` / `roofAntenna:false`，AUD-426 又要求
+  > 运行时计数为 0），属可删的死 fallback——删代码需要用户点头，不擅自做。
   项目级 skill：`.trae/skills/p1-2-geom-batch/SKILL.md`（选件/直接路径/提交纪律）。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。

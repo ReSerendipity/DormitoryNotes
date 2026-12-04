@@ -830,6 +830,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 49 | `c364bae` | perf(android)：移动端阴影由 4 splits / 70 m 收到 **2 splits / 55 m**（PC 高档不变）；当前 HEAD `9b869bc` 重出包 1,082,373,627 B，真机三机位均 `Thermal Status=0` —— 19:00 **58.9 fps / p95 18.28 / >33 ms 0.9%**、21:00 正立面 **57.3 / 20.19 / 3.4%**、图书馆 **57.7 / 18.62 / 2.2%**，P1-1 三项全过；PC `dc 1225→1214` 只降 11，归因指向 shadow pass；附 `--perf-dchist` / `--perf-shadow2` 诊断 |
 | 50 | `146ae7d` | feat(asset)：S34 食堂/宿舍女儿墙 + 压顶 16 mesh → `facade_parapets.glb`；保留节点 translation 与直接路径（AUD-430），非本栋件立即 `Free()`；`CampusSpike.cs` 85 → 77、全局 **97 → 89**；audit 219/0、P1A 1096、行走全过 |
 | 51 | `12f51fb` | feat(asset)：S35 教室吊顶/横梁/墙裙 5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb` 2 mesh；`ClassroomPilot.cs` 11 → 6、全局 **89 → 84**；P1A 1098（新增 2 条）、audit 219/0、行走全过；无像素 A/B（室内机位被课桌/讲台遮挡，AABB 逐值一致） |
+| 52 | `acb8abd` | feat(asset)：S36 宿舍勒脚 5 段 + 门头压梁 6 处 → `dorm_plinth_lintel.glb`（6 mesh / 0 collider），节点名与 translation 保留、根名避开 `PlinthBand_`/`PorchLintel_` 前缀；`CampusSpike.cs` 77 → 71、全局 **84 → 78**；audit 219/0、P1A 1098、605/605、行走全过；GLB 位移/尺寸六项逐值对上旧代码（无像素 A/B） |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
