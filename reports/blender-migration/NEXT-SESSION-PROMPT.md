@@ -97,12 +97,12 @@ python art\tools\check_no_code_geom.py                            # CHECK_NO_COD
 pwsh -NoProfile -File tools\perf_regression.ps1
 ```
 
-> 当前 HEAD 口径（2026-12-04 S37 后实测）：build 0 error / 38 警告、
+> 当前 HEAD 口径（2026-12-04 S38 后实测）：build 0 error / 38 警告、
 > headless `SPIKE_PASS built=1713 walked=101.3m on_floor=True` +
-> `DORM2F_WALK 4/4`/`ROOM 2/2`/`WATER 2/2` + `P1A_PASS checks=1100`、
+> `DORM2F_WALK 4/4`/`ROOM 2/2`/`WATER 2/2` + `P1A_PASS checks=1102`、
 > audit `checks=219 na=1 failures=0 groups=48/48`、`dotnet test` 605/605、
-> code geom `hits=76 baseline=76`。
-> perf 未在 S36/S37 复测（两批只减源码盒体、MeshInstance 数不变）；
+> code geom `hits=74 baseline=74`。
+> perf 未在 S36/S37/S38 复测（三批只减源码盒体、MeshInstance 数不变）；
 > 最近一次实测见 FINAL §九·4 与 §6（`--p1perf` dc≈1224 / prim≈1.78M / vram 1726 MB）。
 > `P1A` 的 checks 数会随内容变，以实际输出为准，不要背数字。
 
@@ -244,8 +244,9 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 - **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 12:23 从 `9b869bc` 工作树导出的
   **1,082,373,627 B** 包（含 `c364bae` 的移动端阴影改动，已安装到 `dc57ebe3`）；`DynamicResolution.cs` 与
-  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，下一轮优先 P1-2 剩余 76 处代码几何；
-  若还要真机复测，先按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
+  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，P1-2 已推进到 S38（剩 74 处，
+  见 §8 P1-2 的「无安全靶子」结论）；若还要真机复测，先重导出包并按下方「历史步骤」重跑，
+  并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
   2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
@@ -392,7 +393,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   > 确认它是否遍历灯根子级改发光（若是，mesh 必须仍挂在同一灯根下）；
   > ② `RoofAntenna_*` 3 处属**可删的死 fallback**（AUD-426 要求运行时计数为 0），
   > 但删代码超出「资产化」范围，需用户点头才做。
-  ⑲ **教室壁灯灯体 + 发光片已收口**（S38，报告 `S38-report.md`）——
+  ⑲ **教室壁灯灯体 + 发光片已收口**（S38，提交 `9bf71c9`，报告 `S38-report.md`）——
   `AddClassroomWallLamp` 的 `Body`/`Glow` 2 处 → `classroom_wall_trim.glb`
   （2 mesh / 0 collider，按**灯根局部坐标**烘焙）；`OmniLight3D` 名 `Light`
   仍由代码挂在灯根下（`DayNightLighting` 唯一取光路径），实例名与 mesh 名避开
