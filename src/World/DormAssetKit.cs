@@ -62,6 +62,36 @@ namespace DormitoryNotes.Spike
                 ApplySharedDormMaterial(child, asset);
         }
 
+        /// <summary>
+        /// S43：把多 mesh 墙壳 GLB 的指定子节点提升到目标父节点的**直接子级**
+        /// （P1a 用 `<room>/<Name>` 直接路径取值），移动前后保持 GlobalTransform，
+        /// 之后释放只剩空壳的 glb 根。只搬 <paramref name="names"/> 里列出的 mesh，
+        /// 其余子节点随根一起释放；每件按名换回调用方给的共享材质。
+        /// </summary>
+        private static void AdoptDormShell(Node3D? root, Node3D parent, string[] names, Material mat)
+        {
+            if (root == null)
+                return;
+
+            var keep = new HashSet<string>(names);
+            var children = new List<Node>();
+            foreach (Node child in root.GetChildren())
+                children.Add(child);
+
+            foreach (Node child in children)
+            {
+                if (child is not MeshInstance3D mesh || !keep.Contains(mesh.Name.ToString()))
+                    continue;
+                Transform3D global = mesh.GlobalTransform;
+                root.RemoveChild(mesh);
+                parent.AddChild(mesh);
+                mesh.GlobalTransform = global;
+                mesh.MaterialOverride = mat;
+            }
+
+            root.QueueFree();
+        }
+
         private static IReadOnlyList<ColliderBox> LoadDormColliders(string asset)
         {
             string path = DormAssetDir + asset + ".colliders.json";
