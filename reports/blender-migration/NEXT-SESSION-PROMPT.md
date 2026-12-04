@@ -358,7 +358,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   节点 translation 保留（AUD-430 读 `Position.Y`），本栋 8 件提升为
   `parent` 直接子级，另一栋 8 件立即 `Free()`；AUD-421/422/430/541 通过，
   `CampusSpike.cs` 85 → 77、全局 **97 → 89**。
-  ⑯ **教室吊顶/横梁/墙裙已收口**（S35，报告 `S35-report.md`）——
+  ⑯ **教室吊顶/横梁/墙裙已收口**（S35，提交 `12f51fb`，报告 `S35-report.md`）——
   5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb` 的 2 mesh；
   `ClassroomPilot.cs` 11 → 6、全局 **89 → 84**；P1A 1098、audit 219/0、行走全过。
   室内机位被课桌/讲台遮挡，无像素 A/B，以 GLB AABB 与代码值逐项一致为等价证据。
