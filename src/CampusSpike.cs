@@ -4822,38 +4822,12 @@ public partial class CampusSpike : Node3D
         return body;
     }
 
-    /// <summary>围墙正门（源仓 BuildGate 逐值：双柱/横梁/柱帽/柱础/牌匾底板/校名，
-    /// 门洞中央在线上；校名 Label3D 面朝门外 +z）。柱/梁带碰撞（源仓默认），
-    /// 帽/础/匾/字无碰撞（源仓 hasCollider:false）。</summary>
+    /// <summary>围墙正门：P22 的 `gate_campus.glb` 是唯一视觉（含刻字/折叠门）。
+    /// S42 起删除 10 处程序化盒体 fallback；`SchoolSign` 仅保留为 AUD-620d 的
+    /// 不可见文本标记（GLB 内已有实体刻字），不再承担可见校名。</summary>
     private void BuildSchoolGate(Node3D parent)
     {
         const float GateZ = 51f;
-        var gateMat = GeometryKit.Solid("SchoolGate", new Color(0.45f, 0.2f, 0.18f));
-
-        parent.AddChild(GeometryKit.Box("GatePillarLeft", new Vector3(0.7f, 4f, 0.7f),
-            new Vector3(-4.4f, 2f, GateZ), gateMat));
-        parent.AddChild(GeometryKit.Box("GatePillarLeft_Collider", new Vector3(0.7f, 4f, 0.7f),
-            new Vector3(-4.4f, 2f, GateZ), gateMat));
-        parent.AddChild(GeometryKit.Box("GatePillarRight", new Vector3(0.7f, 4f, 0.7f),
-            new Vector3(4.4f, 2f, GateZ), gateMat));
-        parent.AddChild(GeometryKit.Box("GateBeam", new Vector3(9.5f, 0.6f, 0.7f),
-            new Vector3(0f, 3.9f, GateZ), gateMat));
-        parent.AddChild(GeometryKit.Box("GateBeam_Collider", new Vector3(9.5f, 0.6f, 0.7f),
-            new Vector3(0f, 3.9f, GateZ), gateMat));
-
-        // M5·A1d V03 逐值：柱帽坐梁顶（4.20 起缝）、柱础落地收边、匾垫字与门梁之间
-        var gateTrim = GeometryKit.Solid("GateTrim", new Color(0.34f, 0.31f, 0.29f));
-        parent.AddChild(GeometryKit.Box("GatePillarCap_L", new Vector3(1.05f, 0.14f, 1.05f),
-            new Vector3(-4.4f, 4.27f, GateZ), gateTrim));
-        parent.AddChild(GeometryKit.Box("GatePillarCap_R", new Vector3(1.05f, 0.14f, 1.05f),
-            new Vector3(4.4f, 4.27f, GateZ), gateTrim));
-        parent.AddChild(GeometryKit.Box("GatePillarBase_L", new Vector3(0.95f, 0.35f, 0.95f),
-            new Vector3(-4.4f, 0.175f, GateZ), gateTrim));
-        parent.AddChild(GeometryKit.Box("GatePillarBase_R", new Vector3(0.95f, 0.35f, 0.95f),
-            new Vector3(4.4f, 0.175f, GateZ), gateTrim));
-        parent.AddChild(GeometryKit.Box("GatePlaque", new Vector3(6.6f, 0.95f, 0.08f),
-            new Vector3(0f, 3.9f, GateZ - 0.40f),
-            GeometryKit.Solid("GatePlaqueBoard", new Color(0.18f, 0.14f, 0.10f))));
 
         var sign = new Label3D
         {
@@ -4864,13 +4838,13 @@ public partial class CampusSpike : Node3D
             PixelSize = 0.016f, // ≈1.5m 字高（源仓 Sign fontSize:4）
             Modulate = new Color(0.95f, 0.85f, 0.55f),
             Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+            Visible = false, // 审计标记；可见校名由 gate_campus.glb 的刻字承担
         };
         sign.RotationDegrees = new Vector3(0, 180, 0); // 面朝门外 +z（考生进门视角，Unity 同向）
         parent.AddChild(sign);
-        BuiltCount += 15;
+        BuiltCount += 1;
 
-        // P22 样板件：Blender 建模的花岗岩校门（刻字 + 折叠铁门）替换上面的程序化盒体。
-        // 只替换"视觉"，所有 *_Collider 原样保留，碰撞体与审计口径不变。
+        // P22 样板件：Blender 建模的花岗岩校门（刻字 + 折叠铁门）替换原程序化盒体。
         BuildGateModel(parent);
         BuildGateApron(parent);
         BuildGateLamps(parent);
@@ -5003,17 +4977,8 @@ public partial class CampusSpike : Node3D
             }
         }
 
-        foreach (string hidden in new[]
-                 {
-                     "GatePillarLeft", "GatePillarRight", "GateBeam", "GatePillarCap_L",
-                     "GatePillarCap_R", "GatePillarBase_L", "GatePillarBase_R", "GatePlaque", "SchoolSign",
-                 })
-        {
-            if (parent.GetNodeOrNull(hidden) is Node3D d)
-            {
-                d.Visible = false;
-            }
-        }
+        // S42：程序化校门盒体已删；SchoolSign 在创建时即 Visible=false（AUD-620d 标记），
+        // 这里不再需要隐藏列表。
     }
 
     // ──────────────────────────────────────────────
