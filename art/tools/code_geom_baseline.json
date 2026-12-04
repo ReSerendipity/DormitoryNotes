@@ -3,6 +3,6 @@
   "files": {
     "src/CampusSpike.cs": 77,
     "src/PlayerAvatar.cs": 1,
-    "src/World/ClassroomPilot.cs": 11
+    "src/World/ClassroomPilot.cs": 6
   }
 }
