@@ -252,13 +252,14 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   DRS 三组 A/B 全否。下一步压 draw call / 材质切换，先按组数出 1227 dc 的大头；在 dc 降下来前
   不再调 DRS。原始报告见 `reports/s19-p11-simpleperf-day.txt`。
 
-- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 **19:29:07** 从
-  `dea6ae2` + 并行 S39（仅删死分支）工作树导出的 **1,082,395,808 B** 包，已安装到 `dc57ebe3`
-  （19:29:59）；`DynamicResolution.cs` 与 `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。
+- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 已重出为 12-04 **21:53:42**
+  从 HEAD `f10d49c`（S41 后）导出的 **1,082,404,309 B** 包，SHA-256
+  `1A3E851C40F3F01C537549FD8A2D503C185737FA50562460E1A1D906B152D778`，
+  v2/v3 签名验证通过；**尚未安装/真机复测**（21:54 时 adb 设备列表为空，RMX5010 未连接）。
   P1-1 三机位 60 fps 量级已过；P1-2 已到 **67 处**（S39 `fd2692f` 删死分支 +
-  S40 `284742a` 内衬合并 + S41 空调外机，HEAD 口径一致）；当前 APK **不含 S40/S41**
-  （S39 只是不可达代码，对包内容无影响），要验证 S40/S41 需重出包。
-  若还要真机复测，先重导出包并按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
+  S40 `284742a` 内衬合并 + S41 `d94f199` 空调外机，HEAD 口径一致）；当前 APK 已含
+  S40/S41，等设备重新连接后 `adb install -r -d` 安装即可复测。
+  若还要真机复测，按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
   2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
