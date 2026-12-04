@@ -255,19 +255,22 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 - **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 已重出为 12-04 **22:06:37**
   从 HEAD `67b2dac`（S42 后）导出的 **1,082,404,309 B** 包，SHA-256
   `993A8BCE45A0D9FE8CE880189EAA0C7756B4E93811B1B4A731147357920C4FDD`，
-  v2/v3 签名验证通过；**尚未安装/真机复测**（22:07 时 adb 设备列表仍为空，RMX5010 未连接）。
+  v2/v3 签名验证通过；**22:18:33 已安装到 `dc57ebe3` 并完成三机位复测**：
+  19:00 主路 **60.2 fps / p95 16.82 / >33 ms 0.0%**（Thermal 1）、21:00 正立面
+  **60.0 / 18.25 / 0.0%**（Thermal 1）、21:00 图书馆 **60.1 / 16.84 / 0.0%**（Thermal 0），
+  DRS 均 0.90；相对 P1-1 基线 60.3 / 60.0 / 60.2 无回退。
   P1-1 三机位 60 fps 量级已过；P1-2 已到 **57 处**（S39 `fd2692f` 删死分支 +
   S40 `284742a` 内衬合并 + S41 `d94f199` 空调外机 + S42 `67b2dac` 校门 fallback，
-  HEAD 口径一致）；当前 APK 已含 S40/S41/S42，等设备重新连接后
-  `adb install -r -d` 安装即可复测。
-  若还要真机复测，按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
+  HEAD 口径一致）；当前 APK 已含 S40/S41/S42。
+  真机量尺必须 `atrace -b 65536`，默认 2 MB 缓冲丢事件会假报 59 fps。
+  测试后已恢复用户存档与 `stay_on_while_plugged_in=0`，应用已停止。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
   2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
   3. `& $godot --path . --export-debug "Android" builds\android\DormitoryNotes-debug.apk`（后台跑，`export_exit=0`）；
   4. `adb install -r -d`；`adb shell dumpsys thermalservice` 确认 `status=0/1`；
   5. 三个机位各一条 15 s trace + 一张截图：19:00 校门（`_dn_road_day` 改 1140）、21:00 正立面（1260）、
-     21:00 图书馆贴墙（`_dn_save_lib_night`）；每次记 `[DRS]` 档位与热状态；
+     21:00 图书馆贴墙（`_dn_save_lib_night`）；每次记 `[DRS]` 档位与热状态；trace 必须 `atrace -b 65536`；
   6. `dumpsys meminfo` 记 PSS/Graphics；
   7. 性能基线本轮**未**重取：5 次采样里有一次 `6.87 ms / dc 1219` 的未建完场景读数，保留 33.68 ms
      基线，理由见 FINAL §九·4；
