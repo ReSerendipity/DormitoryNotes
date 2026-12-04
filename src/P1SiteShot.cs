@@ -315,6 +315,21 @@ public partial class P1SiteShot : Node
                     shadowSuns++;
                 }
             }
+            int shadow2Suns = 0;
+            if (HasArg("--perf-shadow2"))
+            {
+                var suns = new System.Collections.Generic.List<DirectionalLight3D>();
+                CollectSuns(GetTree().Root, suns);
+                foreach (DirectionalLight3D sun in suns)
+                {
+                    if (!sun.ShadowEnabled)
+                        continue;
+                    sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits;
+                    sun.DirectionalShadowMaxDistance = 55f;
+                    shadow2Suns++;
+                }
+                GD.Print($"P1PERF_AB shadow2={shadow2Suns}");
+            }
 
             int fogOff = 0;
             if (HasArg("--perf-nofog"))
@@ -490,6 +505,8 @@ public partial class P1SiteShot : Node
             // 显存归因（S18-P0）：把场景里所有 surface 的 albedo 贴图按资源去重统计，
             // 用来判断"每件 glb 各带一张同图集"到底叠了多少副本。
             DumpAlbedoTextures();
+            if (HasArg("--perf-dchist"))
+                DumpDrawCallHistory();
             GetTree().Quit(0);
             return;
         }
@@ -637,8 +654,7 @@ public partial class P1SiteShot : Node
 
         if (S29Mode())
         {
-            // S29 南门石作 + 二/三号门廊：白天三机位 + 南门夜景；
-            // A/B 用 --s29-tag=old/new 区分文件名。
+            // S29 南门石作 + 二/三号门廊：白天三机位；A/B 用 --s29-tag=old/new 区分文件名。
             HidePlayerVisuals(player);
             string tag = ArgValue("--s29-tag=") ?? "new";
             await Shoot(clock, player, playerCam, 540, new Vector3(0f, 1.7f, 13f), 0f, 0.03f,
@@ -1111,6 +1127,121 @@ public partial class P1SiteShot : Node
             GD.Print($"P1PERF_TEX   {kv.Key} uses={kv.Value.Uses} {kv.Value.W}x{kv.Value.H} " +
                 $"{kv.Value.Bytes / 1048576.0:F1}MB(decoded)");
         }
+    }
+
+    /// <summary>
+    /// draw call 归因：按父节点/祖父节点和节点名前缀统计可见 GeometryInstance3D 的 surface 数。
+    /// 只读，用来定位 1227 dc 主要落在哪些构建组；不改变场景。
+    /// </summary>
+    private void DumpDrawCallHistory()
+    {
+        var byParent = new System.Collections.Generic.Dictionary<string, (int Meshes, int Surfaces, int Instances)>();
+        var byPrefix = new System.Collections.Generic.Dictionary<string, (int Meshes, int Surfaces, int Instances)>();
+        var shadowByParent = new System.Collections.Generic.Dictionary<string, (int Meshes, int Surfaces, int Instances)>();
+        var nodes = new System.Collections.Generic.List<GeometryInstance3D>();
+        CollectGeometryInstances(GetTree().Root, nodes);
+        Camera3D? camera = GetViewport().GetCamera3D();
+        int visibleNodes = 0;
+        int frustumNodes = 0;
+        foreach (GeometryInstance3D gi in nodes)
+        {
+            if (!gi.IsVisibleInTree())
+                continue;
+            visibleNodes++;
+            int surfaces;
+            int instances;
+            if (gi is MeshInstance3D mi && mi.Mesh != null)
+            {
+                surfaces = mi.Mesh.GetSurfaceCount();
+                instances = 1;
+            }
+            else if (gi is MultiMeshInstance3D mmi && mmi.Multimesh?.Mesh != null)
+            {
+                surfaces = mmi.Multimesh.Mesh.GetSurfaceCount();
+                instances = mmi.Multimesh.InstanceCount;
+            }
+            else
+            {
+                continue;
+            }
+            if (surfaces <= 0)
+                continue;
+
+            Node? parent = gi.GetParent();
+            string parentName = parent?.Name.ToString() ?? "?";
+            string grandName = parent?.GetParent()?.Name.ToString() ?? "?";
+            string parentKey = grandName + "/" + parentName;
+            if (gi.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
+                AddDrawGroup(shadowByParent, parentKey, surfaces, instances);
+
+            if (camera != null && !IsAabbInFrustum(gi, camera))
+                continue;
+            frustumNodes++;
+            AddDrawGroup(byParent, parentKey, surfaces, instances);
+
+            string prefix = gi.Name.ToString();
+            int underscore = prefix.IndexOf('_');
+            if (underscore > 0)
+                prefix = prefix.Substring(0, underscore);
+            if (prefix.StartsWith("@", System.StringComparison.Ordinal))
+                prefix = "<generated>";
+            AddDrawGroup(byPrefix, prefix, surfaces, instances);
+        }
+
+        GD.Print($"P1DC_TOTAL groups={byParent.Count} prefixes={byPrefix.Count} " +
+            $"visible={visibleNodes} frustum={frustumNodes} shadow_groups={shadowByParent.Count}");
+        DumpDrawGroups("PARENT", byParent);
+        DumpDrawGroups("PREFIX", byPrefix);
+        DumpDrawGroups("SHADOW_PARENT", shadowByParent);
+    }
+
+    private static bool IsAabbInFrustum(GeometryInstance3D gi, Camera3D camera)
+    {
+        Aabb box = gi.GetAabb();
+        Transform3D xform = gi.GlobalTransform;
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = new Vector3(
+                (i & 1) == 0 ? box.Position.X : box.End.X,
+                (i & 2) == 0 ? box.Position.Y : box.End.Y,
+                (i & 4) == 0 ? box.Position.Z : box.End.Z);
+            if (camera.IsPositionInFrustum(xform * corner))
+                return true;
+        }
+        return false;
+    }
+
+    private static void AddDrawGroup(
+        System.Collections.Generic.Dictionary<string, (int Meshes, int Surfaces, int Instances)> groups,
+        string key, int surfaces, int instances)
+    {
+        groups.TryGetValue(key, out var cur);
+        groups[key] = (cur.Meshes + 1, cur.Surfaces + surfaces, cur.Instances + instances);
+    }
+
+    private static void DumpDrawGroups(
+        string tag,
+        System.Collections.Generic.Dictionary<string, (int Meshes, int Surfaces, int Instances)> groups)
+    {
+        var rows = new System.Collections.Generic.List<
+            System.Collections.Generic.KeyValuePair<string, (int Meshes, int Surfaces, int Instances)>>(groups);
+        rows.Sort((a, b) => b.Value.Surfaces.CompareTo(a.Value.Surfaces));
+        int printed = 0;
+        foreach (var kv in rows)
+        {
+            if (printed++ >= 30)
+                break;
+            GD.Print($"P1DC_{tag} {kv.Key} meshes={kv.Value.Meshes} " +
+                $"surfaces={kv.Value.Surfaces} instances={kv.Value.Instances}");
+        }
+    }
+
+    private static void CollectGeometryInstances(Node node, System.Collections.Generic.List<GeometryInstance3D> sink)
+    {
+        if (node is GeometryInstance3D gi)
+            sink.Add(gi);
+        foreach (Node child in node.GetChildren())
+            CollectGeometryInstances(child, sink);
     }
 
     private static void CollectMeshes(Node node, System.Collections.Generic.List<MeshInstance3D> sink)
