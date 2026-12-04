@@ -6410,26 +6410,28 @@ else
         // 所以踢脚线只铺 x∈[6.6,20.3]（203 寝室与水房门口以西），避免横穿门洞。
         var corridorTrim = new Node3D { Name = "Dorm2F_CorridorTrim" };
         interior.AddChild(corridorTrim);
-        corridorTrim.AddChild(GeometryKit.Box("CorridorSkirt_N", new Vector3(13.7f, 0.12f, 0.03f),
-            new Vector3(13.45f, 3.06f, -83.985f), skirtMat));
-        corridorTrim.AddChild(GeometryKit.Box("CorridorSkirt_S", new Vector3(13.7f, 0.12f, 0.03f),
-            new Vector3(13.45f, 3.06f, -82.015f), skirtMat));
+        // ── 1F 楼梯前室（门厅隔墙后 1.5m 深，正对隔墙门洞 x 7.4~8.6）
+        // S30：两片视觉墙 + 2F 两条走廊踢脚合成 dorm_hall_trim.glb（4 mesh），
+        // 节点名保持；两片墙的 *_Body 碰撞盒仍在下面单独建。
+        var hallTrim = InstantiateDormAsset("dorm_hall_trim", interior, "DormHallTrim",
+            Vector3.Zero);
+        if (hallTrim != null)
+        {
+            OverrideSiteAssetMaterial(hallTrim, "Dorm1F_Vestibule_N", floorMat);
+            OverrideSiteAssetMaterial(hallTrim, "Dorm1F_Vestibule_E", floorMat);
+            OverrideSiteAssetMaterial(hallTrim, "CorridorSkirt_N", skirtMat);
+            OverrideSiteAssetMaterial(hallTrim, "CorridorSkirt_S", skirtMat);
+        }
+        interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_N_Body",
+            new Vector3(6.9f, 2.8f, 0.2f), new Vector3(9.75f, 1.4f, -84.1f)));
+        interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_E_Body",
+            new Vector3(0.2f, 2.8f, 1.5f), new Vector3(13.3f, 1.4f, -83.25f)));
+        BuiltCount += 2;
         // 西端公告板：S07 换 hall_notice_board glb（木框+玻璃门+锁，1.5×1.0）。
         // 原 CorridorBoard_Frame/_Paper 两个代码盒并入一件，主节点名保持
         // CorridorBoard_Frame（无审计/交互按名引用，见 S07-report.md）。
         InstantiateHallAsset("hall_notice_board", corridorTrim, "CorridorBoard_Frame",
             new Vector3(6.35f, 3.95f, -83.1f), -90f);
-
-        // ── 1F 楼梯前室（门厅隔墙后 1.5m 深，正对隔墙门洞 x 7.4~8.6）
-        interior.AddChild(GeometryKit.Box("Dorm1F_Vestibule_N", new Vector3(6.9f, 2.8f, 0.2f),
-            new Vector3(9.75f, 1.4f, -84.1f), floorMat));
-        interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_N_Body",
-            new Vector3(6.9f, 2.8f, 0.2f), new Vector3(9.75f, 1.4f, -84.1f)));
-        interior.AddChild(GeometryKit.Box("Dorm1F_Vestibule_E", new Vector3(0.2f, 2.8f, 1.5f),
-            new Vector3(13.3f, 1.4f, -83.25f), floorMat));
-        interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_E_Body",
-            new Vector3(0.2f, 2.8f, 1.5f), new Vector3(13.3f, 1.4f, -83.25f)));
-        BuiltCount += 2;
 
         // ── 直跑楼梯：11 级可见踏步（第 12 级由 2F 楼板边缘充当）
         var stair = new Node3D { Name = "Dorm2F_Stair" };
@@ -6671,12 +6673,17 @@ else
             RotationDegrees = new Vector3(0, 180f, 0),
             Scale = new Vector3(0.95f, 1f, 1.95f),
         };
-        ext.AddChild(GeometryKit.Box("KenneyBase", new Vector3(0.88f, 0.10f, 0.94f),
-            new Vector3(0, 0.05f, 0), woodMat));
-        ext.AddChild(GeometryKit.Box("KenneyMattress", new Vector3(0.84f, 0.16f, 0.90f),
-            new Vector3(0, 0.18f, 0), linenMat));
-        ext.AddChild(GeometryKit.Box("KenneyPillow", new Vector3(0.50f, 0.08f, 0.22f),
-            new Vector3(0, 0.30f, -0.32f), GeometryKit.Solid("ExtBedPillow", new Color("d8d3c6"))));
+        // S30：床架/床垫/枕头三件视觉盒收进 dorm_ext_bed_kenney.glb，
+        // 仍挂在 ExtBed_Kenney 下（P1a 只校验该根零碰撞与存在）。
+        var extBed = InstantiateDormAsset("dorm_ext_bed_kenney", ext, "KenneyBedTrim",
+            Vector3.Zero);
+        if (extBed != null)
+        {
+            OverrideSiteAssetMaterial(extBed, "KenneyBase", woodMat);
+            OverrideSiteAssetMaterial(extBed, "KenneyMattress", linenMat);
+            OverrideSiteAssetMaterial(extBed, "KenneyPillow",
+                GeometryKit.Solid("ExtBedPillow", new Color("d8d3c6")));
+        }
         room.AddChild(ext);
 
         // ── 外部 Kit 床头柜（(21.30,3.00,-85.75)，S06 换 dorm_nightstand glb；yaw -90 对齐
