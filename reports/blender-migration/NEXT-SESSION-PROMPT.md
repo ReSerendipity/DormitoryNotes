@@ -228,6 +228,14 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   `reports/s19-p11shadow-head-1900-road.png` / `-2100-nightface.png` / `-2100-lib.png`。
 - **视觉取舍待确认**：55 m 外无远景阴影、近景只剩 2 级联；近景树/灯杆/角色投影仍在，但该档位是否接受
   需按实拍确认。若退回 4 splits / 70 m，日景会回到 52.4 fps 量级。
+- **2026-12-04 19:40 S34–S38 后最终验收**：工作树 HEAD `dea6ae2` + 并行 S39（只删 `roofAntenna`
+  死分支，运行期等价、未提交）重出 **1,082,395,808 B / 19:29:07**，覆盖装后三机位各 15 s，
+  `Thermal Status=0`：19:00 主路 **60.3 / p95 16.78 / >33 0.0%**；21:00 正立面 **60.0 / 18.32 / 0.0%**；
+  21:00 图书馆 **60.2 / 16.78 / 0.0%**，三机位 DRS 0.90。比 12:23 包 +1.4 / +2.7 / +2.5 fps。
+  实拍 `reports/s19-p11shadow-final-{1900-road,2100-nightface,2100-lib}.png`，报告
+  `reports/s19-p11-shadow-final-acceptance.md`。视觉上近景投影都在、55 m 外无可见断裂；仍待用户确认档位。
+  启动 logcat 新发现 S33 `NamePlaque_Teach already has a parent`（父级移动未生效，画面不变），
+  待 P1-2 并行线修，不要在本文件上抢改。
 - **历史基线（2026-12-03 20:39，HEAD `8275b76`）**（提交 `fd4615f`，回填 `fa3ee65`，诊断 `fcd7638`）：
   debug 包 1,060,055,873 B；六门禁全绿；三机位均为 `Thermal Status=0`：
   19:00 主路 **52.4 fps @0.75 / p95 33.37 / >33 ms 9.3%**（57 未过）；
@@ -242,11 +250,11 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   DRS 三组 A/B 全否。下一步压 draw call / 材质切换，先按组数出 1227 dc 的大头；在 dc 降下来前
   不再调 DRS。原始报告见 `reports/s19-p11-simpleperf-day.txt`。
 
-- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 12:23 从 `9b869bc` 工作树导出的
-  **1,082,373,627 B** 包（含 `c364bae` 的移动端阴影改动，已安装到 `dc57ebe3`）；`DynamicResolution.cs` 与
-  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，P1-2 已推进到 S38（剩 74 处，
-  见 §8 P1-2 的「无安全靶子」结论）；若还要真机复测，先重导出包并按下方「历史步骤」重跑，
-  并记得恢复用户存档与 `power stayon false`。
+- **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 **19:29:07** 从
+  `dea6ae2` + 并行 S39（仅删死分支）工作树导出的 **1,082,395,808 B** 包，已安装到 `dc57ebe3`
+  （19:29:59）；`DynamicResolution.cs` 与 `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。
+  P1-1 三机位 60 fps 量级已过；P1-2 HEAD 口径 74，工作树 S39 实测 codegeom 71 但**未提交**。
+  若还要真机复测，先重导出包并按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
   2. 跑 §5 六门禁（含 `dotnet test`，确认 P1a 检查数变化是 WO 线预期内的）；
