@@ -299,11 +299,17 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
   22:18:33 已安装到 `dc57ebe3`，22:19–22:30 完成三机位复测 **60.2 / 60.0 / 60.1 fps**，
   `>33 ms` 全 0.0%，DRS 0.90，报告 `S42-device-verify.md`。
   **§三 的帧时口径仍只限本机 Windows + Intel Arc + Vulkan**，不是真机数。
-- **已提交，没 rebase 可做**：分刀提交见 §十一（至 S42 `67b2dac`）；
-  2026-12-04 fetch 后实测本地领先 `origin/main` **150 个提交**（截至 `bac92cf`）、落后 0，
+- **已提交并已推送，没 rebase 可做**：分刀提交见 §十一（至 S42 `67b2dac`）；
+  2026-12-04 fetch 后实测本地领先 `origin/main` **153 个提交**（截至 `cd893ca`）、落后 0，
   `origin/main` 是 HEAD 的祖先（线性历史），`git pull --rebase` 返回
   `Current branch main is up to date.`——P3-4 结项。
-  未推送（150 个提交仍在本地），push 属显式动作等用户点头。
+  **2026-12-04 已推送（用户点头后执行）**：`git push origin main` 返回
+  `1abcb3b..cd893ca  main -> main`，推送当时 `origin/main` 与 `HEAD` 同为 `cd893ca`，
+  `git status -sb` 不再显示 `[ahead]`——P0 结项。随后回填本文档的提交也一并推送，
+  当前 HEAD 以 `git log -1` 为准。
+  远端对 `assets/art/raw/ai_hero_v4_*.fbx` 报了 GitHub 50 MB 建议线警告
+  （最大 `ai_hero_v4_sprint.fbx` 70.24 MB），未触 100 MB 硬限，推送成功；
+  后续再入库 raw FBX 需先看该阈值，超 100 MB 的单个文件会被拒收。
 
 ## 九、剩余风险（按优先级）
 

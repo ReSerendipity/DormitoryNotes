@@ -9,10 +9,12 @@
 
 ## 0. 60 秒摘要
 
-截至 **2026-12-04 晚**，`main` 的 HEAD 是 **`bac92cf`**，工作树 tracked 改动为 0。
+截至 **2026-12-04 晚**，`main` **已全部推送**：`origin/main == HEAD`，ahead 0 / behind 0，
+工作树 tracked 改动为 0。最后一次大 push 是 `1abcb3b..cd893ca`（153 条）；
+随后这条文档提交也一并推送，所以**具体 HEAD 以 `git log -1` 为准，不要背哈希**。
 
-> 计数口径：`bac92cf` / 150 是代码基线快照；本文件相关提交（`ce5f476`、`6e5c64f`
-> 及后续文档提交）会使 HEAD 与 ahead 数增加，实际以 `git log -1` 和
+> 计数口径：`bac92cf` / 150 是代码基线快照；`ce5f476`、`6e5c64f`、`cd893ca` 三条交接文档提交
+> 使其变为 **153**；本条文档提交再 +1。ahead / behind 一律以
 > `git rev-list --count origin/main..HEAD` 为准。
 
 已经完成的部分：
@@ -28,16 +30,16 @@
   `P1A_PASS checks=1102`、`SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48`、
   `CHECK_NO_CODE_GEOM_PASS hits=57 baseline=57`；**性能门禁待按 §7.2 重取基线**。
 
-真正剩下的只有三类：
+真正剩下的只有两类（推送已于 2026-12-04 完成，不再阻塞 —— `1abcb3b..cd893ca`，
+远端 HEAD 与本地一致，无 ahead）：
 
-1. **推送 150+ 个本地提交**：需要用户明确点头；这是目前唯一必须由用户拍板的发布动作。
-2. **在干净 HEAD 重取 PC 性能基线**：`tools/perf_baseline.json` 仍是 33.68 ms 的旧基线，
+1. **在干净 HEAD 重取 PC 性能基线**：`tools/perf_baseline.json` 仍是 33.68 ms 的旧基线，
    取数时工作树不干净；这是低风险、纯测量的下一刀。
-3. **P1-2 剩余 57 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
+2. **P1-2 剩余 57 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
    继续降必须先改 `SceneWiringAudit` / `P1aSelfTest` 判据，或者接受 dc/UV 风险。
    **未获用户明确同意，不要开始。**
 
-推荐顺序：**先问是否 push → 不 push 就重取性能基线 → P1-2 只在用户点头后做。**
+推荐顺序：**push 已完成 → 直接按 §7.2 重取性能基线 → P1-2 只在用户点头后做。**
 
 ---
 
@@ -81,8 +83,8 @@
 
 | 项 | 当前值 |
 |---|---|
-| HEAD | `bac92cf` |
-| 本地领先 `origin/main` | **150+ 个提交**（代码基线 `bac92cf` 为 150；以命令为准） |
+| HEAD | 以 `git log -1` 为准（勿背哈希）；**已推送** |
+| 远端 | `origin/main == HEAD`，ahead 0 / behind 0；最后一次大 push `1abcb3b..cd893ca`（153 条） |
 | tracked 工作树 | 干净（0 处 `M/A/D`） |
 | 未跟踪噪声 | 35 项，属并行线/测试夹具，不碰 |
 | 代码几何 | **57** = `CampusSpike.cs` 56 + `PlayerAvatar.cs` 1；`ClassroomPilot.cs` 0 |
@@ -192,23 +194,33 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 
 | 优先级 | 任务 | 当前状态 | 是否需用户拍板 | 验收 |
 |---|---|---|---|---|
-| P0 | 推送 150+ 个本地提交 | 已完成所有前置，未 push | **是** | `origin/main == HEAD`，无 ahead |
+| P0 | 推送 150+ 个本地提交 | **已完成 2026-12-04**（`1abcb3b..cd893ca`，153 条） | 已拍板 | `origin/main == HEAD`，无 ahead ✅ |
 | P1 | 干净 HEAD 重取性能基线 | 可立即做 | 否（纯测量） | 新 `perf_baseline.json` + `PERF_GATE_PASS` |
 | P1-2 | 剩余 57 处继续降 | 默认停在 57 | **是** | 先改审计/测试，再资产化；dc 不升 |
 | P2 | 验证 `--p22-crowdperf` | 未验 | 否（可选） | 能退出，记录结果 |
 | P2 | 同步 `teach_glass` 粗糙度 | 源 0.03 / 运行期 0.45 | 否（小刀） | 源与运行期一致，白天无点状高光 |
-| P3 | 文档清理 | 已基本完成 | 否 | 无 142/包落后旧口径；push 后补远端状态 |
+| P3 | 文档清理 | 已基本完成 | 否 | 无 142/包落后旧口径；远端状态已补（`cd893ca`） |
 | 可选 | S41/S42 设备近景复核 | 未做 | 否 | 空调/校门近景无浮空、无缺失 |
 | 暂不做 | P2-4 设置 UI / P3-3 8GB / release | 用户明确暂缓 | — | 不重复开工 |
 
-### 7.1 P0：推送 150+ 个本地提交（需用户明确点头）
+### 7.1 P0：推送 150+ 个本地提交（**2026-12-04 已完成**）
+
+**结果（保留步骤供下次复用）**
+
+- 用户点头后执行：`git fetch` → ahead **153** / behind **0** → `git push origin main` →
+  `1abcb3b..cd893ca  main -> main`，退出码 0。
+- 验收：`git rev-parse HEAD` 与 `git rev-parse origin/main` 同为 `cd893ca`；
+  `git status -sb` 只剩 `## main...origin/main`，无 `[ahead]`。
+- 远端警告（不阻塞）：`assets/art/raw/ai_hero_v4_*.fbx` 中 5 个文件超过 GitHub 50 MB 建议线，
+  最大 `ai_hero_v4_sprint.fbx` 70.24 MB；均未触 100 MB 硬限，推送成功。
+  **后续再入库 raw FBX 先看体积**，单文件 >100 MB 会被远端拒收（届时才需要 LFS）。
 
 **背景**
 
-- 本地 `main` 已领先 `origin/main` **150+ 个提交**（代码基线 `bac92cf` 为 150，本文件相关提交另加）。
+- 本地 `main` 曾领先 `origin/main` **153 个提交**（代码基线 `bac92cf` 为 150，
+  三条交接文档提交另加）。
 - 这些提交包含 S20–S42 的资产化、P1-1 阴影、S42 校门清理、S42 真机复测报告，
   以及并行 WO 线已入库的提交。
-- 远端没有这些提交；不 push 就没有异地备份，也没有共享给其他人。
 
 **前置**
 
@@ -220,7 +232,7 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 
 ```powershell
 git fetch origin
-git rev-list --count origin/main..HEAD          # 期望 150+（以实际为准）
+git rev-list --count origin/main..HEAD          # 2026-12-04 实测 153；下次以实际为准
 git log --oneline origin/main..HEAD | Select-Object -First 10
 git push origin main
 git status -sb                                  # 期望 ## main...origin/main（无 ahead）
@@ -423,8 +435,8 @@ src/PlayerAvatar.cs  1 处
 ### 7.6 P3：文档清理（已基本完成，push 后补状态）
 
 - `FINAL.md` §八 的「包落后于 S40」已改为「当前包已含 S42」；
-- 「领先 142 个提交」与「未推送 142 个」已改为 **150**（截至 `bac92cf`）；
-- 若后续执行 push，再把「未推送」改为「已推送」并记录远端 HEAD。
+- 「领先 142 个提交」与「未推送 142 个」已改为 **153**（截至 `cd893ca`）；
+- **push 已执行**，`FINAL.md` §八 与 §3 表已同步为「已推送、远端 HEAD `cd893ca`、ahead 0」。
 
 **验收**
 
@@ -734,7 +746,7 @@ d39c79a docs(p3-4): 记录 rebase 结论（线性领先 142，无需重放）
 ## 15. 一页速查
 
 ```
-HEAD：bac92cf（代码基线），main 领先 origin/main 150+（以命令为准）
+HEAD：以 git log -1 为准；已推送，origin/main == HEAD，ahead 0 / behind 0
 门禁：build 0err / tests 605 / SPIKE built=1699 walked=101.3m / P1A 1102 /
       audit 219·na1·0fail·48组 / codegeom 57 / perf 基线待重取
 真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1；标题「继续」(1400,620)
@@ -744,7 +756,7 @@ HEAD：bac92cf（代码基线），main 领先 origin/main 150+（以命令为�
 DRS：0.90↔0.60，GPU 17.5/13.0ms，帧距 20.5/17.2ms，降 0.05/0.35s，升 0.10/4s
 夜景：P1-1 三机位 60.3 / 60.0 / 60.2；S42 包 60.2 / 60.0 / 60.1
 红线：Blender-only 几何 / codegeom 只降 / AC_* 无损 / 只出 debug 包 / 不 add -A / 提交 -s
-下一步：先问 push；不 push 就重取 33.68 ms 性能基线；P1-2 57 处未经同意不动
+下一步：push 已完成 → 重取 33.68 ms 性能基线；P1-2 57 处未经同意不动
 ```
 
 ---
