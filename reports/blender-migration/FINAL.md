@@ -370,8 +370,8 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **76 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
-   仍是代码盒；护栏只能防新增，不能减存量。已收口十八批：①「教室陈设」——10 件 cls 资产替掉
+3. **69 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
+   仍是代码盒；护栏只能防新增，不能减存量。已收口廿一批：①「教室陈设」——10 件 cls 资产替掉
    `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），顺手修掉五处 1.25× 缩放残留
    （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），见 `S20-report.md`；
    ②「操场/校园道具」——长椅 6 / 垃圾桶 5 / 旗杆基座 + 旗面 1 / 道闸 4 = 19 处盒体换成 5 件
@@ -413,14 +413,20 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ⑳「教室南墙内衬 + `AddRoomWall` 死分支」——`Liner` 4 个运行时盒并入
    `classroom_shell_trim.glb` 的第 3 个 mesh `ClassroomSouthLiner`，另删 6 个调用全传
    `visual:false` 的 `if (visual)` 分支（0 运行时盒），`ClassroomPilot.cs` 2 → 0、全局
-   74 → 72；P1a 两条断言扩成 3 mesh / 3 材质（仍 1102），见 `S40-report.md`。
-   剩余 **72** = `CampusSpike.cs` 71 + `PlayerAvatar.cs` 1（工作树并行 S39 已把
-   `CampusSpike.cs` 打到 68，含 S39 时为 **69**；S39 尚未提交）。
+   74 → 72；P1a 两条断言扩成 3 mesh / 3 材质（仍 1102），见 `S40-report.md`；
+   ㉑「不可达死代码清理」——`BuildFacadeTrim` 的 `roofAntenna && !visualFromAsset`
+   分支（`RoofAntenna_<tag>_Bar/Bar2/Bar3` 3 处 `GeometryKit.Box` + 1 处 Cylinder）
+   三处调用永不满足条件（教学楼传 `visualFromAsset:true`、食堂/宿舍传
+   `roofAntenna:false`），整分支连同 `roofAntenna` 形参删除，`CampusSpike.cs`
+   71 → 68、全局 **72 → 69**；`built=1713` 逐字不变即「从未执行」的直接证据，
+   见 `S39-report.md`。
+   剩余 **69** = `CampusSpike.cs` 68 + `PlayerAvatar.cs` 1。
    大头是 203/水房墙与门洞过梁、楼梯踏步、校门 fallback、操场/外环地面薄板。
-   > P1-2 到 S40 的安全靶子已收口：`ClassroomPilot` 清零；`CampusSpike` 的 71 处除钉死件外，
-   > 还有**当前不可达的 `RoofAntenna_*` 死分支 3 处**（三个调用点分别传
-   > `visualFromAsset:true` / `roofAntenna:false`，AUD-426 又要求运行时计数为 0）——
-   > 并行线 S39 已删、待提交，本刀不替它回填。
+   > P1-2 到这里收口：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，
+   > `CampusSpike` 的 68 处全是审计/P1a 按名钉死件（203/水房墙体与过梁、楼板、
+   > 踏步、门套、墙裙）、地面薄板、亮窗玻璃与 `BulbGlobe` 发光片、校门 10 处
+   > fallback——继续降必须先改 `SceneWiringAudit` / `P1aSelfTest` 的判据，
+   > 那已不属于「资产化」而是重做护栏，未经用户点头不做。
    > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
    > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
 4. **性能回归（P2 → 已补半自动门禁，2026-12-03）**：旧 `--p22-perf` / `--p22-crowdperf` 仍**卡在场景构建之后**
