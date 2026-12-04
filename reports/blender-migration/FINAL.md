@@ -823,6 +823,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 47 | `0e93339` | chore(skill)：新增项目级 `.trae/skills/p1-2-geom-batch`，固化选件/直接路径/导出/门禁/提交纪律 |
 | 48 | `f8ddfe7` | feat(asset)：S33 四块楼名匾背板 → `facade_name_plaques.glb` / `lib_name_plaque.glb`，Label3D 保留；全局 **99 → 97** |
 | 49 | `c364bae` | perf(android)：移动端阴影由 4 splits / 70 m 收到 **2 splits / 55 m**（PC 高档不变）；当前 HEAD `9b869bc` 重出包 1,082,373,627 B，真机三机位均 `Thermal Status=0` —— 19:00 **58.9 fps / p95 18.28 / >33 ms 0.9%**、21:00 正立面 **57.3 / 20.19 / 3.4%**、图书馆 **57.7 / 18.62 / 2.2%**，P1-1 三项全过；PC `dc 1225→1214` 只降 11，归因指向 shadow pass；附 `--perf-dchist` / `--perf-shadow2` 诊断 |
+| 50 | `146ae7d` | feat(asset)：S34 食堂/宿舍女儿墙 + 压顶 16 mesh → `facade_parapets.glb`；保留节点 translation 与直接路径（AUD-430），非本栋件立即 `Free()`；`CampusSpike.cs` 85 → 77、全局 **97 → 89**；audit 219/0、P1A 1096、行走全过 |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
