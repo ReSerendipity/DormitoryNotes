@@ -284,7 +284,7 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 
 - **范围**：S00–S18 只做迁移，未加玩法/数值/剧情。**S20 起进入 P1-2 资产化**（见 §九·3）：
   cls / teach / prop / site / dorm 五套 kit 陆续把代码盒体换成 Blender GLB，
-  代码几何 238 → **57 处**（S39 `fd2692f` 删不可达天线分支 + S40 `284742a` 内衬合并 +
+  代码几何 238 → **47 处**（S39 `fd2692f` 删不可达天线分支 + S40 `284742a` 内衬合并 +
   S41 空调外机资产化与 facade 子节点重挂 + S42 删校门 10 处 fallback）；
   这些是本文件成文后追加的工作，§三 的性能数字仍按当时口径。
 - **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
@@ -384,8 +384,8 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **57 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
-   仍是代码盒；护栏只能防新增，不能减存量。已收口廿一批：①「教室陈设」——10 件 cls 资产替掉
+3. **47 处代码几何（P1，2026-12-04 从 238 降下来，S43 再降到 47）**：教学楼内部、宿舍 2F 建筑壳
+   仍是代码盒；护栏只能防新增，不能减存量。已收口廿二批：①「教室陈设」——10 件 cls 资产替掉
    `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），顺手修掉五处 1.25× 缩放残留
    （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），见 `S20-report.md`；
    ②「操场/校园道具」——长椅 6 / 垃圾桶 5 / 旗杆基座 + 旗面 1 / 道闸 4 = 19 处盒体换成 5 件
@@ -446,16 +446,26 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    `SchoolSign` 改为不可见 `Label3D` 以保住 `AUD-620d`，`BuildGateModel` 的隐藏列表
    删除；`CampusSpike.cs` **66 → 56**、全局 **67 → 57**，`SPIKE_PASS built`
    **1713 → 1699**；`s42-gate-front-0900.png` 实拍门体/刻字/折叠门在位，见 `S42-report.md`。
-   剩余 **57** = `CampusSpike.cs` 56 + `PlayerAvatar.cs` 1。
-   除地面薄板、亮窗玻璃、`BulbGlobe` 发光片外，大头是 203/水房墙与门洞过梁、
-   楼梯踏步、宿舍 2F 楼板/门套/墙裙。
+   ㉔「203/水房墙壳」——`BuildDormRoom203` 六段墙（WA/WB/WN/WS_P0/WS_P1/WS_Lintel）
+   + `BuildDormWaterRoom` 四段墙（WA/WS_P0/WS_P1/WS_Lintel）的视觉盒收进
+   `dorm_room203_shell.glb`（6 mesh / 12,712 B）与 `dorm_water_shell.glb`（4 mesh / 8,728 B），
+   节点 `translation` 保留世界位移、按名换回共享 `DormWall2F` 材质；10 个 `*_Body`
+   碰撞盒一行未动。判据未放宽，只把 `BoxMesh.Size` 换成 `Mesh.GetAabb().Size`：
+   P1a 仍反算出门洞净宽 1.00 / 净高 2.10（容差 0.001）。`CampusSpike.cs` **56 → 46**、
+   全局 **57 → 47**，`SPIKE_PASS built=1699` 不变（墙件原本不计入 BuiltCount），
+   `P1A 1102` / `AUD 219·na1·0fail·48` 不变，见 `S43-report.md`。
+   > 性能门禁当轮为红（35.7–39.1 ms vs 30.96 基线），但 `git stash` 撤回本批源码后
+   > 同机对照是 34.1 / 37.6 ms、`dc` 同样在 1188↔1189 跳 —— 判为机器夜间漂移，
+   > 基线**未**重取，待机器回到取基线时的状态复跑。
+   剩余 **47** = `CampusSpike.cs` 46 + `PlayerAvatar.cs` 1。
+   除地面薄板、亮窗玻璃、`BulbGlobe` 发光片外，大头是楼梯踏步、宿舍 2F 楼板/门套/墙裙。
    > P1-2 当前口径：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，
    > `CampusSpike` 的可资产化立面件已基本清完；继续降只剩两类——
    > 改 `SceneWiringAudit` / `P1aSelfTest` 判据去资产化按名钉死件（已不属于
    > 「资产化」而是重做护栏），或动地面薄板/亮窗玻璃（会增 dc 或改 UV）。
    > 未经用户点头不做。
-   > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
-   > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
+   > 宿舍 2F 剩下的楼板/踏步/门套/墙裙仍被 AUD-282/283/521 与 P1a 按名钉着，
+   > 墙壳这一组已按「先改判据取值方式、判据本身不放宽」的方式做完（S43）。
 4. **性能回归（P2 → 已补半自动门禁，2026-12-03）**：旧 `--p22-perf` / `--p22-crowdperf` 仍**卡在场景构建之后**
    （复跑：55 s 只到 `SPIKE_BUILT nodes=1893`，之后没有任何 `P22_PERF`；stderr 只有
    `owner ... inconsistent` 警告和 Warning 级栈，不是崩溃——像 `RunSpillPerfProbe` 里某个 await 不再回）。
@@ -935,6 +945,8 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 58 | `d94f199` | feat(asset)：S41 空调外机 `Body`/`Bracket` 2 处源码盒 + `Fan` 圆柱 → `ac_unit.glb`（3 mesh / 10,940 B / 0 collider），6 台 `Vis_AC_*` 位置与 yaw 逐值不动，AUD-711 仍 6 台零碰撞；同步修 S33/S34 的 `RemoveChild` 未命中，`FacadeDetailsTeach/NamePlaque_Teach`、`FacadeDetails/Parapet_Canteen_B/F` 路径建立、`already has a parent` 归零；`CampusSpike.cs` **68 → 66**、全局 **69 → 67**；audit 219/0、P1A 1102、605/605、行走全过；报告 `S41-report.md` |
 | 59 | `67b2dac` | feat(spike)：S42 用户明确同意后删除 `BuildSchoolGate` 的 10 个程序化盒 fallback（双柱/横梁/柱帽/柱础/牌匾/两个 `_Collider`），`gate_campus.glb` 成唯一视觉；`SchoolSign` 改不可见 `Label3D` 保住 AUD-620d，隐藏列表删除；`CampusSpike.cs` **66 → 56**、全局 **67 → 57**；`SPIKE_PASS built` **1713 → 1699**；audit 219/0、P1A 1102、605/605、行走全过；`s42-gate-front-0900.png` 实拍门体/刻字/折叠门在位；报告 `S42-report.md` |
 | 60 | `0a9ef6f` | test(android)：S42 干净包三机位复测——`67b2dac` 包 1,082,404,309 B / SHA `993A8BCE...C4FDD`，22:18:33 安装；`atrace -b 65536` 各 15 s：19:00 主路 **60.2 / p95 16.82 / >33 0.0%**、21:00 正立面 **60.0 / 18.25 / 0.0%**、图书馆 **60.1 / 16.84 / 0.0%**，DRS 0.90；相对 P1-1 基线无回退；三张实拍入库，报告 `S42-device-verify.md` |
+| 61 | 见 `git log` | perf(gate)：干净 HEAD 重取 PC 性能基线 **33.68 → 30.96 ms**（dc 1188 / prim 1,789,424 / vram 1726），九次采样 30.29–32.02，复现 30.70 `PERF_GATE_PASS` |
+| 62 | 见 `git log` | feat(asset)：S43 203/水房墙壳 10 段 → `dorm_room203_shell.glb` + `dorm_water_shell.glb`；`BoxMesh.Size` 判据改 `Mesh.GetAabb().Size`（门洞 1.0×2.1 不放宽）；**57 → 47**；perf 门禁当轮红属机器漂移，基线未重取；报告 `S43-report.md` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。

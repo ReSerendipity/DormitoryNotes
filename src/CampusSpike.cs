@@ -6556,39 +6556,37 @@ else
         float wallY = floorY + roomH / 2f;
 
         // 两侧墙（内表面 = 房间边界）
-        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WA", new Vector3(wallT, roomH, roomD),
-            new Vector3(x0 - wallT / 2f, wallY, cz), wallMat));
-        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WA_Body", new Vector3(wallT, roomH, roomD),
-            new Vector3(x0 - wallT / 2f, wallY, cz)));
-        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WB", new Vector3(wallT, roomH, roomD),
-            new Vector3(x1 + wallT / 2f, wallY, cz), wallMat));
-        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WB_Body", new Vector3(wallT, roomH, roomD),
-            new Vector3(x1 + wallT / 2f, wallY, cz)));
-
-        // 里墙（房间北侧，床头顶墙）
-        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WN", new Vector3(roomW + wallT * 2f, roomH, wallT),
-            new Vector3(cx, wallY, zN - wallT / 2f), wallMat));
-        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WN_Body",
-            new Vector3(roomW + wallT * 2f, roomH, wallT), new Vector3(cx, wallY, zN - wallT / 2f)));
-
-        // 走廊侧墙：1.0×2.1 门洞（中心 x=cx），两侧墙垛 + 门楣
+        // S43：六段墙壳视觉收进 dorm_room203_shell.glb，节点保留世界位移；
+        // 碰撞仍是下面的 *_Body StaticBox（尺寸/位置与资产化前逐值一致）。
         float pierY = floorY + doorH / 2f;
         float pW0 = (doorW == 0f) ? 0f : (cx - doorW / 2f) - (x0 - wallT);
         float pW1 = (x1 + wallT) - (cx + doorW / 2f);
         float pier0X = (x0 - wallT + (cx - doorW / 2f)) / 2f;
         float pier1X = ((cx + doorW / 2f) + x1 + wallT) / 2f;
-        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WS_P0", new Vector3(pW0, doorH, wallT),
-            new Vector3(pier0X, pierY, zS + wallT / 2f), wallMat));
+        float lintelH = roomH - doorH;
+
+        var shell = InstantiateDormAsset("dorm_room203_shell", room, "Room203Shell",
+            Vector3.Zero);
+        AdoptDormShell(shell, room, new[]
+        {
+            "Dorm2F_RoomL0_WA", "Dorm2F_RoomL0_WB", "Dorm2F_RoomL0_WN",
+            "Dorm2F_RoomL0_WS_P0", "Dorm2F_RoomL0_WS_P1", "Dorm2F_RoomL0_WS_Lintel",
+        }, wallMat);
+
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WA_Body", new Vector3(wallT, roomH, roomD),
+            new Vector3(x0 - wallT / 2f, wallY, cz)));
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WB_Body", new Vector3(wallT, roomH, roomD),
+            new Vector3(x1 + wallT / 2f, wallY, cz)));
+
+        // 里墙（房间北侧，床头顶墙）
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WN_Body",
+            new Vector3(roomW + wallT * 2f, roomH, wallT), new Vector3(cx, wallY, zN - wallT / 2f)));
+
+        // 走廊侧墙：1.0×2.1 门洞（中心 x=cx），两侧墙垛 + 门楣
         room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WS_P0_Body", new Vector3(pW0, doorH, wallT),
             new Vector3(pier0X, pierY, zS + wallT / 2f)));
-        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WS_P1", new Vector3(pW1, doorH, wallT),
-            new Vector3(pier1X, pierY, zS + wallT / 2f), wallMat));
         room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WS_P1_Body", new Vector3(pW1, doorH, wallT),
             new Vector3(pier1X, pierY, zS + wallT / 2f)));
-        float lintelH = roomH - doorH;
-        room.AddChild(GeometryKit.Box("Dorm2F_RoomL0_WS_Lintel",
-            new Vector3(roomW + wallT * 2f, lintelH, wallT),
-            new Vector3(cx, floorY + doorH + lintelH / 2f, zS + wallT / 2f), wallMat));
         room.AddChild(GeometryKit.StaticBox("Dorm2F_RoomL0_WS_Lintel_Body",
             new Vector3(roomW + wallT * 2f, lintelH, wallT),
             new Vector3(cx, floorY + doorH + lintelH / 2f, zS + wallT / 2f)));
@@ -6761,29 +6759,29 @@ else
         float wallY = floorY + roomH / 2f;
 
         // 西侧墙（其余三面由楼体墙承当）
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_WA", new Vector3(wallT, roomH, zS - zN),
-            new Vector3(x0 - wallT / 2f, wallY, cz), wallMat));
-        room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WA_Body",
-            new Vector3(wallT, roomH, zS - zN), new Vector3(x0 - wallT / 2f, wallY, cz)));
-
-        // 走廊侧墙：1.8×2.4 门洞（中心 x=cx；源仓 InteriorKit L691-711）
+        // S43：四段墙壳视觉收进 dorm_water_shell.glb，碰撞仍是 *_Body StaticBox。
         float pierY = floorY + doorH / 2f;
         float p0W = (cx - doorW / 2f) - (x0 - wallT);
         float p1W = x1 - (cx + doorW / 2f);
         float p0X = ((x0 - wallT) + (cx - doorW / 2f)) / 2f;
         float p1X = ((cx + doorW / 2f) + x1) / 2f;
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_WS_P0", new Vector3(p0W, doorH, wallT),
-            new Vector3(p0X, pierY, zN - wallT / 2f), wallMat));
+        float lintelH = roomH - doorH;
+
+        var shell = InstantiateDormAsset("dorm_water_shell", room, "WaterShell", Vector3.Zero);
+        AdoptDormShell(shell, room, new[]
+        {
+            "Dorm2F_Water_WA", "Dorm2F_Water_WS_P0", "Dorm2F_Water_WS_P1",
+            "Dorm2F_Water_WS_Lintel",
+        }, wallMat);
+
+        room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WA_Body",
+            new Vector3(wallT, roomH, zS - zN), new Vector3(x0 - wallT / 2f, wallY, cz)));
+
+        // 走廊侧墙：1.8×2.4 门洞（中心 x=cx；源仓 InteriorKit L691-711）
         room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WS_P0_Body", new Vector3(p0W, doorH, wallT),
             new Vector3(p0X, pierY, zN - wallT / 2f)));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_WS_P1", new Vector3(p1W, doorH, wallT),
-            new Vector3(p1X, pierY, zN - wallT / 2f), wallMat));
         room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WS_P1_Body", new Vector3(p1W, doorH, wallT),
             new Vector3(p1X, pierY, zN - wallT / 2f)));
-        float lintelH = roomH - doorH;
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_WS_Lintel",
-            new Vector3(x1 - (x0 - wallT), lintelH, wallT),
-            new Vector3((x0 - wallT + x1) / 2f, floorY + doorH + lintelH / 2f, zN - wallT / 2f), wallMat));
         room.AddChild(GeometryKit.StaticBox("Dorm2F_Water_WS_Lintel_Body",
             new Vector3(x1 - (x0 - wallT), lintelH, wallT),
             new Vector3((x0 - wallT + x1) / 2f, floorY + doorH + lintelH / 2f, zN - wallT / 2f)));
