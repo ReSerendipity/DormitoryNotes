@@ -366,8 +366,8 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **89 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
-   仍是代码盒；护栏只能防新增，不能减存量。已收口十五批：①「教室陈设」——10 件 cls 资产替掉
+3. **84 处代码几何（P1，2026-12-04 从 238 降下来）**：教学楼内部、宿舍 2F 建筑壳
+   仍是代码盒；护栏只能防新增，不能减存量。已收口十六批：①「教室陈设」——10 件 cls 资产替掉
    `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），顺手修掉五处 1.25× 缩放残留
    （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），见 `S20-report.md`；
    ②「操场/校园道具」——长椅 6 / 垃圾桶 5 / 旗杆基座 + 旗面 1 / 道闸 4 = 19 处盒体换成 5 件
@@ -392,8 +392,10 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ⑭「四块楼名匾背板」——Teach/Canteen/Dorm/Lib → 2 件 GLB，Label3D 保留
    （99 → 97），见 `S33-report.md`；
    ⑮「食堂/宿舍女儿墙 + 压顶」——两栋 16 件 → `facade_parapets.glb`，
-   保留节点 translation 与直接路径（97 → 89），见 `S34-report.md`。
-   剩余 89 = `CampusSpike.cs` 77 + `ClassroomPilot.cs` 11 + `PlayerAvatar.cs` 1；
+   保留节点 translation 与直接路径（97 → 89），见 `S34-report.md`；
+   ⑯「教室吊顶/横梁/墙裙」——5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb`
+   的 2 个 mesh（89 → 84），`ClassroomPilot.cs` 11 → 6，见 `S35-report.md`。
+   剩余 84 = `CampusSpike.cs` 77 + `ClassroomPilot.cs` 6 + `PlayerAvatar.cs` 1；
    大头是 203/水房墙与门洞过梁、楼梯踏步、校门 fallback、操场/外环地面薄板。
    > 宿舍 2F 剩下的楼板/踏步/门套/墙裙被 AUD-282/283/521 与 P1a 按名钉着 `BoxMesh` 尺寸与节点路径，
    > GLB 化会打红审计且平面盒不省 dc——判定留代码，理由见 `S22-report.md` §七。
@@ -824,6 +826,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 48 | `f8ddfe7` | feat(asset)：S33 四块楼名匾背板 → `facade_name_plaques.glb` / `lib_name_plaque.glb`，Label3D 保留；全局 **99 → 97** |
 | 49 | `c364bae` | perf(android)：移动端阴影由 4 splits / 70 m 收到 **2 splits / 55 m**（PC 高档不变）；当前 HEAD `9b869bc` 重出包 1,082,373,627 B，真机三机位均 `Thermal Status=0` —— 19:00 **58.9 fps / p95 18.28 / >33 ms 0.9%**、21:00 正立面 **57.3 / 20.19 / 3.4%**、图书馆 **57.7 / 18.62 / 2.2%**，P1-1 三项全过；PC `dc 1225→1214` 只降 11，归因指向 shadow pass；附 `--perf-dchist` / `--perf-shadow2` 诊断 |
 | 50 | `146ae7d` | feat(asset)：S34 食堂/宿舍女儿墙 + 压顶 16 mesh → `facade_parapets.glb`；保留节点 translation 与直接路径（AUD-430），非本栋件立即 `Free()`；`CampusSpike.cs` 85 → 77、全局 **97 → 89**；audit 219/0、P1A 1096、行走全过 |
+| 51 | 本批 | feat(asset)：S35 教室吊顶/横梁/墙裙 5 处源码盒体（运行时 6 盒）→ `classroom_shell_trim.glb` 2 mesh；`ClassroomPilot.cs` 11 → 6、全局 **89 → 84**；P1A 1098（新增 2 条）、audit 219/0、行走全过；无像素 A/B（室内机位被课桌/讲台遮挡，AABB 逐值一致） |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。

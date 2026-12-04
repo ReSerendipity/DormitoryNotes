@@ -100,6 +100,18 @@ public partial class CampusSpike
         Material greenPaint = GeometryKit.Textured("ClassroomGreenPaint", SurfaceTextures.GreenPaint,
             new Vector3(2f, 1f, 1f), new Color(0.86f, 0.92f, 0.85f));
         Material paper = GeometryKit.Solid("ClassroomPaper", new Color(0.93f, 0.91f, 0.84f));
+
+        // S35：吊顶（1）+ 横梁（2）+ 墙裙（3）共 6 个运行时盒（5 处源码调用）
+        // → classroom_shell_trim.glb（2 mesh；位置已按世界坐标烘焙，room 根在原点）。
+        // 运行期按 mesh 名覆盖回共享 ceilingMat / greenPaint，不引新贴图。
+        var classroomShell = InstantiateSiteAsset(SiteAssetDir, "classroom_shell_trim", room,
+            "Vis_ClassroomShellTrim", Vector3.Zero);
+        if (classroomShell != null)
+        {
+            OverrideSiteAssetMaterial(classroomShell, "ClassroomCeiling", ceilingMat);
+            OverrideSiteAssetMaterial(classroomShell, "ClassroomWainscot", greenPaint);
+        }
+
         // S11：两跨真窗洞不再单独摆 cls_window（比洞口大、会与立面窗模块重影）；
         // 整樘由教学楼立面的 teach_window_module 承担，其 teach_glass Alpha=0.12 双面半透，
         // G4「窗外看内」口径不变（同为 0.12，未改洞口尺寸）。
@@ -131,16 +143,7 @@ public partial class CampusSpike
             new Vector3(eWallX, ClassroomDoorHeight + (ceil - ClassroomDoorHeight) / 2f,
                 ClassroomDoorCenterZ), plaster, visual: false);
 
-        // ── 2. 吊顶 + 两道横梁（吊顶不挂碰撞：玩家跳不到 4.5m）──
-        room.AddChild(GeometryKit.Box("ClassroomCeiling",
-            new Vector3(wallLenX + ClassroomWallThickness, 0.15f, wallLenZ + ClassroomWallThickness),
-            new Vector3(cx, ceil + 0.075f, wallMidZ), ceilingMat));
-        for (int i = 0; i < 2; i++)
-        {
-            float bz = i == 0 ? -61.0f : -57.0f;
-            room.AddChild(GeometryKit.Box("ClassroomBeam_" + i,
-                new Vector3(wallLenX, 0.28f, 0.24f), new Vector3(cx, ceil - 0.14f, bz), ceilingMat));
-        }
+        // ── 2. 吊顶 + 两道横梁（S35 已随 classroom_shell_trim 资产）──
 
         // ── 3. 南墙真窗洞：S11 起由教学楼立面窗模块（teach_window_module，84 樘含这两格）
         //        承担，本文件不再重复摆窗（红线：不动教室家具/设备，只去重）。──
@@ -163,15 +166,7 @@ public partial class CampusSpike
         Liner("ClassroomSouthLiner_Top", w0L, w1R,
             ClassroomWindowSillY + ClassroomWindowHeight, linerY1);
 
-        // ── 4. 墙裙：南墙窗下 0.85–2.0m 连续绿裙 + 东西墙 0–1.1m 绿裙 ──
-        room.AddChild(GeometryKit.Box("ClassroomWainscot_S",
-            new Vector3(wallLenX, ClassroomWindowSillY - 0.85f, 0.02f),
-            new Vector3(cx, 0.85f + (ClassroomWindowSillY - 0.85f) / 2f, ClassroomSouthZ - 0.012f),
-            greenPaint));
-        room.AddChild(GeometryKit.Box("ClassroomWainscot_W",
-            new Vector3(0.02f, 1.1f, wallLenZ), new Vector3(wx0 + 0.012f, 0.55f, wallMidZ), greenPaint));
-        room.AddChild(GeometryKit.Box("ClassroomWainscot_E",
-            new Vector3(0.02f, 1.1f, wallLenZ), new Vector3(wx1 - 0.012f, 0.55f, wallMidZ), greenPaint));
+        // ── 4. 墙裙：南墙窗下 0.85–2.0m + 东西墙 0–1.1m（S35 已随 classroom_shell_trim 资产）──
 
         // ── 5. 教室门：门套/门扇改为 cls kit 资产（门扇开 90° 贴东墙北侧门垛，不占门洞净宽）──
         //     铰链在 (wx1, d0-0.025)、yaw 180°：扇面 x∈[wx1-0.98, wx1]、厚 0.049，与灰模 box 同足迹。

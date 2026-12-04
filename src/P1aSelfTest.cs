@@ -5361,6 +5361,16 @@ public partial class P1aSelfTest : Node
         Node3D? room = GetNodeOrNull<Node3D>(roomPath);
         Check(room != null, "教室样板间：Teach1F_ClassroomPilot 在树");
 
+        // S35：吊顶/横梁 + 墙裙 6 个运行时盒 → classroom_shell_trim.glb 的 2 个 mesh。
+        // 节点名不参与审计直接路径，这里按递归名确认资产在位、两份共享材质都覆盖成功。
+        var shellRoot = room?.FindChild("Vis_ClassroomShellTrim", true, false);
+        var ceilingShell = room?.FindChild("ClassroomCeiling", true, false) as MeshInstance3D;
+        var wainscotShell = room?.FindChild("ClassroomWainscot", true, false) as MeshInstance3D;
+        Check(shellRoot != null && ceilingShell != null && wainscotShell != null,
+            "教室样板间：S35 吊顶/墙裙资产在位（2 mesh）");
+        Check(ceilingShell?.MaterialOverride != null && wainscotShell?.MaterialOverride != null,
+            "教室样板间：S35 吊顶/墙裙材质覆盖成功");
+
         // ① 灰模计数：24 桌 24 椅，碰撞逐件留名（AUD 与 P1a 同源）
         int desks = CountByPrefix(room, "ClassroomDeskCol_");
         int chairs = CountByPrefix(room, "ClassroomChairCol_");
