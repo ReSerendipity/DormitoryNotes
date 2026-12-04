@@ -790,6 +790,8 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 44 | `0e92677` | feat(asset)：S30 宿舍门厅墙/走廊踢脚/203 床覆层 → `dorm_hall_trim.glb`（4 mesh）+ `dorm_ext_bed_kenney.glb`（3 mesh）；全局 **122 → 115**；7 节点坐标/尺寸逐项一致 |
 | 45 | `776a57e` | feat(asset)：S31 203 踢脚 3 段 + 水房墙裙 5 + 门套/把手 4 → 2 件 GLB；全局 **115 → 103**；修 P1a 直接路径（mesh 移到 room 直接子级） |
 | 46 | `2e4df75` | fix(teach)：S32 删除教学楼 `visualFromAsset` 下仍重复生成的 4 段勒脚；AUD-423 改判「宿舍 5 + `Teach1F_ShellCanopy` 在位」；全局 **103 → 99** |
+| 47 | `0e93339` | chore(skill)：新增项目级 `.trae/skills/p1-2-geom-batch`，固化选件/直接路径/导出/门禁/提交纪律 |
+| 48 | `f8ddfe7` | feat(asset)：S33 四块楼名匾背板 → `facade_name_plaques.glb` / `lib_name_plaque.glb`，Label3D 保留；全局 **99 → 97** |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。
