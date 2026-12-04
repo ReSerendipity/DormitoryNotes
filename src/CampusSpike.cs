@@ -6631,14 +6631,10 @@ else
         BuiltCount += 5; // 门套：glb root + 4 个 DoorTrim 子 mesh
 
         // 踢脚线（源仓 `_SkirtA` 一件/间：三面墙贴地 0.08 高、0.02 厚）
+        // S31：三段进 dorm_room203_skirt.glb，仍挂在 SkirtA 根下；AUD-521 数 3 个 mesh。
         var skirt = new Node3D { Name = "Dorm2F_RoomL0_SkirtA" };
         room.AddChild(skirt);
-        skirt.AddChild(GeometryKit.Box("SkirtN", new Vector3(roomW - 0.04f, 0.08f, 0.02f),
-            new Vector3(cx, floorY + 0.04f, zN + 0.01f), trimMat));
-        skirt.AddChild(GeometryKit.Box("SkirtW", new Vector3(0.02f, 0.08f, roomD - 0.04f),
-            new Vector3(x0 + 0.01f, floorY + 0.04f, cz), trimMat));
-        skirt.AddChild(GeometryKit.Box("SkirtE", new Vector3(0.02f, 0.08f, roomD - 0.04f),
-            new Vector3(x1 - 0.01f, floorY + 0.04f, cz), trimMat));
+        InstantiateDormAsset("dorm_room203_skirt", skirt, "SkirtTrim", Vector3.Zero);
 
         // ── 玩家床（交互体）：床心 (21.30,3.41,-87.02)，床边站位 (22.58,3.05,-87.02) yaw90
         // S06：视觉换 dorm_bed_single / dorm_bed_mattress / dorm_bed_quilt 三个 glb；
@@ -6821,43 +6817,43 @@ else
             new Vector3(x1 - (x0 - wallT), lintelH, wallT),
             new Vector3((x0 - wallT + x1) / 2f, floorY + doorH + lintelH / 2f, zN - wallT / 2f)));
 
-        // 三段瓷砖墙裙（源仓 `_TileBand_` 口径：背墙 + 左右各一）
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_Back",
-            new Vector3(x1 - x0 - 0.2f, 1.5f, 0.04f),
-            new Vector3(cx, floorY + 0.75f, zS + 0.02f), tileMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_L",
-            new Vector3(0.04f, 1.5f, zS - zN - 0.3f),
-            new Vector3(x0 + 0.02f, floorY + 0.75f, cz), tileMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_R",
-            new Vector3(0.04f, 1.5f, zS - zN - 0.3f),
-            new Vector3(x1 - 0.02f, floorY + 0.75f, cz), tileMat));
-
-        // 门洞侧（走廊侧）墙裙：跳过 1.8m 开口，只贴左右墙垛内表面（高 1.5 定稿）
-        float openL = cx - doorW / 2f, openR = cx + doorW / 2f;
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_Front_L",
-            new Vector3(openL - x0, 1.5f, 0.04f),
-            new Vector3((x0 + openL) / 2f, floorY + 0.75f, zN + 0.02f), tileMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_TileBand_Front_R",
-            new Vector3(x1 - openR, 1.5f, 0.04f),
-            new Vector3((openR + x1) / 2f, floorY + 0.75f, zN + 0.02f), tileMat));
-
-        // 门套 4 件（照 203 口径：横件宽 +0.16、侧件 0.08、小件 0.05、深 0.12）；
-        // 纯视觉件零碰撞，侧件内表面正好落在开口边界，不缩净宽/净高。
+        // 瓷砖与门套共用的门套材质（S31：材质覆盖在下面的实例化里使用）。
         var trimMat = GeometryKit.Solid("DormDoorTrim", new Color("8a6a4e"));
-        float trimZ = zN - wallT / 2f; // 走廊侧墙面（与 203 门套同口径）
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_0",
-            new Vector3(doorW + 0.16f, 0.08f, 0.12f),
-            new Vector3(cx, floorY + doorH + 0.04f, trimZ), trimMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_1",
-            new Vector3(0.08f, doorH, 0.12f),
-            new Vector3(cx - doorW / 2f - 0.04f, floorY + doorH / 2f, trimZ), trimMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_2",
-            new Vector3(0.08f, doorH, 0.12f),
-            new Vector3(cx + doorW / 2f + 0.04f, floorY + doorH / 2f, trimZ), trimMat));
-        room.AddChild(GeometryKit.Box("Dorm2F_Water_DoorTrim_3",
-            new Vector3(0.05f, 0.08f, 0.05f),
-            new Vector3(cx + doorW / 2f - 0.1f, floorY + 1.0f, trimZ - 0.07f),
-            GeometryKit.Solid("DoorHandle", new Color("b8a06a"))));
+
+        // 三段瓷砖墙裙（源仓 `_TileBand_` 口径：背墙 + 左右各一）
+        // S31：5 段墙裙 + 4 件门套/把手进 dorm_water_finish.glb，节点 translation 保留，
+        // AUD-301 用门套 0/1/2 的 GlobalPosition 反算净宽/净高。
+        var waterFinish = InstantiateDormAsset("dorm_water_finish", room, "WaterFinish",
+            Vector3.Zero);
+        if (waterFinish != null)
+        {
+            // P1a 按 <roomPath>/Dorm2F_Water_DoorTrim_* 直接路径取值：
+            // 把 glb 里的 9 个 mesh 从 WaterFinish 根下移到 room 直接子级，全局变换不变。
+            foreach (Node child in waterFinish.GetChildren())
+            {
+                if (child is Node3D child3D)
+                {
+                    Transform3D global = child3D.GlobalTransform;
+                    waterFinish.RemoveChild(child3D);
+                    room.AddChild(child3D);
+                    child3D.GlobalTransform = global;
+                }
+            }
+            if (waterFinish.GetChildCount() == 0)
+                waterFinish.QueueFree();
+            foreach (string band in new[]
+                     {
+                         "Dorm2F_Water_TileBand_Back", "Dorm2F_Water_TileBand_L",
+                         "Dorm2F_Water_TileBand_R", "Dorm2F_Water_TileBand_Front_L",
+                         "Dorm2F_Water_TileBand_Front_R",
+                     })
+                OverrideSiteAssetMaterial(room, band, tileMat);
+            for (int i = 0; i < 4; i++)
+                OverrideSiteAssetMaterial(room, $"Dorm2F_Water_DoorTrim_{i}",
+                    i == 3 ? GeometryKit.Solid("DoorHandle", new Color("b8a06a")) : trimMat);
+        }
+
+        // 门套 4 件已随 S31 的 dorm_water_finish.glb 一起实例化（见上）。
 
         // 三台盥洗位（S07 资产化）：旧代码盒柜 1.1×0.75×0.5 ×3 → hall_sink_trough 长条水槽
         // （3.4×0.55×0.85，中心同房心 x=23.05、贴南墙 z=-79.6）+ hall_faucet ×3
