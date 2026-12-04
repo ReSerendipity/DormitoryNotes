@@ -11,7 +11,7 @@
 《住校手记》的 Godot 迁移（S00–S18）已经收口：126 件 Blender GLB 入库、显存 5535 → 1922 MB、
 §九·5 六条视觉遗留全部修完、安卓真机首轮与夜景对照已完成、移动端动态分辨率（DRS）已上线并实测
 （夜景正立面 33.7–36.3 → **52.5–53.8 fps**）、性能回归门禁已落地。
-**剩下的是「把剩下的代码几何（78 处，已从 238 降下来）换成 Blender 件」「P1-1 已完成三机位验收（移动端 2 splits / 55 m，58.9 / 57.3 / 57.7 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
+**剩下的是「把剩下的代码几何（76 处，已从 238 降下来）换成 Blender 件」「P1-1 已完成三机位验收（移动端 2 splits / 55 m，58.9 / 57.3 / 57.7 fps）」「WO 并行批收口后重出干净包」三类硬骨头。**
 
 ---
 
@@ -47,8 +47,8 @@
 
 ## 3. 不可违反的约束（违反即回退）
 
-1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=78 baseline=78`
-   （分文件：`CampusSpike.cs` 71 / `World/ClassroomPilot.cs` 6 / `PlayerAvatar.cs` 1，冻结在
+1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须 `PASS ... hits=76 baseline=76`
+   （分文件：`CampusSpike.cs` 71 / `World/ClassroomPilot.cs` 4 / `PlayerAvatar.cs` 1，冻结在
    `art/tools/code_geom_baseline.json`）。白名单：`P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 2. **贴图口径**：最大边 ≤1.5 m 用 1024²、>1.5 m 用 2048²（`export_kit.py --tex-max`）；
    `assets/art/models/**` 全部 VRAM 压缩（`compress/mode=2`，法线走 BC5）；
@@ -240,7 +240,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 - **当前包/代码状态**：`builds\android\DormitoryNotes-debug.apk` 是 12-04 12:23 从 `9b869bc` 工作树导出的
   **1,082,373,627 B** 包（含 `c364bae` 的移动端阴影改动，已安装到 `dc57ebe3`）；`DynamicResolution.cs` 与
-  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，下一轮优先 P1-2 剩余 78 处代码几何；
+  `SceneWiringAudit.cs` 均在 HEAD，无 DRS 改动。P1-1 三项已过，下一轮优先 P1-2 剩余 76 处代码几何；
   若还要真机复测，先按下方「历史步骤」重跑，并记得恢复用户存档与 `power stayon false`。
 - **历史步骤（已完成）**
   1. 确认 `git status` 只剩本刀改动、`src/Core/DynamicResolution.cs` 未被动过；
@@ -263,7 +263,7 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
 
 ### P1-2 §九·3：238 处代码几何 → Blender 件（最大一块，按批推进）
 
-- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 71 / `World/ClassroomPilot.cs` 6 / `PlayerAvatar.cs` 1（2026-12-04 S36 后）。
+- **背景**：`check_no_code_geom.py` 冻结 `CampusSpike.cs` 71 / `World/ClassroomPilot.cs` 4 / `PlayerAvatar.cs` 1（2026-12-04 S37 后）。
   这些是教学楼内部剩余盒体、看台/跑道弧段、停车道闸、宿舍 2F 等。
 - **方法（每批都走同一套）**
   1. 在 `art/src/<category>/*.blend` 里建模（1 unit = 1 m、pivot 底面中心、正面 -Z、禁止非均匀缩放、单件 ≤2 材质槽）；
@@ -369,18 +369,25 @@ adb shell screencap -p /sdcard/x.png; adb pull /sdcard/x.png reports\x.png   # �
   根名取 `Vis_DormPlinthLintel` 避开计数前缀；`CampusSpike.cs` 77 → 71、
   全局 **84 → 78**；P1A 1098、audit 219/0、行走全过；无像素 A/B
   （GLB 位移/尺寸六项逐值对上旧代码，见报告 §二表）。
-  > 剩余 78 的构成（`check_no_code_geom.py --list` 实测）：`CampusSpike.cs` 71 =
-  > 203/水房墙与 Dorm 楼板等 `Dorm*` 11 + 校门 fallback `Gate*` 10 +
-  > helper 传名（`Slab`/`Pillar`/`Building*`/`AddRoomWall`）11 +
-  > 地面薄板 `Tread_*`4/`Apron_*`4/`Track_*`4/`Path_TB*`2 +
+  > S36 后 `--list` 实测的 78 处构成：`CampusSpike.cs` 71 = 203/水房墙与 Dorm 楼板等
+  > `Dorm*` 11 + 校门 fallback `Gate*` 10 + helper 传名（`Slab`/`Pillar`/`Building*`/
+  > `AddRoomWall`）11 + 地面薄板 `Tread_*`4/`Apron_*`4/`Track_*`4/`Path_TB*`2 +
   > 玻璃与亮窗 `Vis_Wing*`3/`Vis_TeachLinkGlass`1/`WGlowD_*`2/`DuskPane`1 +
   > `BulbGlobe`3 + `RoofAntenna_*`3 + `Step_*`1 + `StairRampVis`1 + 其余零散；
-  > `ClassroomPilot.cs` 6（`ClassroomLessonPlan`、`ClassroomChalkDust`、
-  > 壁灯 `Body`+`Glow`、helper 无名 2）；`PlayerAvatar.cs` 1。
-  > 下一批候选：① `ClassroomLessonPlan` + `ClassroomChalkDust`——已 grep 确认
-  > 审计/P1a/tests 都不按名或尺寸取这两件；② `RoofAntenna_*` 3 处其实**当前不可达**
-  > （三个调用点分别传 `visualFromAsset:true` / `roofAntenna:false`，AUD-426 又要求
-  > 运行时计数为 0），属可删的死 fallback——删代码需要用户点头，不擅自做。
+  > `ClassroomPilot.cs` 6；`PlayerAvatar.cs` 1。
+  ⑱ **教室教案本 + 粉笔灰带已收口**（S37，报告 `S37-report.md`）——
+  `ClassroomLessonPlan` + `ClassroomChalkDust` 2 处 → `classroom_props.glb`
+  （2 mesh / 0 collider，位置烘焙进顶点，与 S35 同口径）；`ClassroomPilot.cs`
+  6 → 4、全局 **78 → 76**；P1A **1100**（新增 2 条：资产在位 + 材质覆盖，
+  资产缺失不再静默）、audit 219/0、605/605、行走全过；GLB AABB 逐值一致，
+  无像素 A/B。
+  > 剩余 76 = `CampusSpike.cs` 71 + `ClassroomPilot.cs` 4 + `PlayerAvatar.cs` 1。
+  > `CampusSpike` 的 71 处几乎全是钉死件（203/水房墙与过梁、楼梯踏步、楼板）、
+  > 校门 fallback、地面薄板、发光窗片与当前不可达的 `RoofAntenna_*` 死分支。
+  > 下一批候选：① 壁灯 `Body`/`Glow`——先把 `DayNightLighting` 收集逻辑读完，
+  > 确认它是否遍历灯根子级改发光（若是，mesh 必须仍挂在同一灯根下）；
+  > ② `RoofAntenna_*` 3 处属**可删的死 fallback**（AUD-426 要求运行时计数为 0），
+  > 但删代码超出「资产化」范围，需用户点头才做。
   项目级 skill：`.trae/skills/p1-2-geom-batch/SKILL.md`（选件/直接路径/提交纪律）。
   > 加件前先想一遍显存：`--no-tex` + 运行期共享图集已是 prop / cls 两个 kit 的既定范式
   > （`export_kit.py --no-tex`，材质走 `GeometryKit.AtlasAsset`），新 kit 一律照此办理。

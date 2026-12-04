@@ -100,6 +100,7 @@ public partial class CampusSpike
         Material greenPaint = GeometryKit.Textured("ClassroomGreenPaint", SurfaceTextures.GreenPaint,
             new Vector3(2f, 1f, 1f), new Color(0.86f, 0.92f, 0.85f));
         Material paper = GeometryKit.Solid("ClassroomPaper", new Color(0.93f, 0.91f, 0.84f));
+        Material dust = GeometryKit.Solid("ClassroomDust", new Color(0.80f, 0.80f, 0.76f));
 
         // S35：吊顶（1）+ 横梁（2）+ 墙裙（3）共 6 个运行时盒（5 处源码调用）
         // → classroom_shell_trim.glb（2 mesh；位置已按世界坐标烘焙，room 根在原点）。
@@ -110,6 +111,16 @@ public partial class CampusSpike
         {
             OverrideSiteAssetMaterial(classroomShell, "ClassroomCeiling", ceilingMat);
             OverrideSiteAssetMaterial(classroomShell, "ClassroomWainscot", greenPaint);
+        }
+
+        // S37：讲台上的教案本 + 黑板下的粉笔灰带（2 处代码盒体）→ classroom_props.glb
+        // （2 mesh / 0 collider，位置已烘焙）。两件无人按名/尺寸取用，只换几何来源。
+        var classroomProps = InstantiateSiteAsset(SiteAssetDir, "classroom_props", room,
+            "Vis_ClassroomProps", Vector3.Zero);
+        if (classroomProps != null)
+        {
+            OverrideSiteAssetMaterial(classroomProps, "ClassroomLessonPlan", paper);
+            OverrideSiteAssetMaterial(classroomProps, "ClassroomChalkDust", dust);
         }
 
         // S11：两跨真窗洞不再单独摆 cls_window（比洞口大、会与立面窗模块重影）；
@@ -208,9 +219,8 @@ public partial class CampusSpike
         Vector3 podiumPos = new Vector3(cx - 2.2f, 0f, -64.62f);
         PlaceCls(room, "cls_podium", "ClassroomPodium", podiumPos, 180f, "ClassroomPodiumMat");
         AttachPropColliders(room, "ClassroomPodium", "cls_podium", podiumPos, 180f);
-        // 教案本 / 水杯：讲台面 0.97（旧值 0.792/0.824 同属缩放期残留，埋在台体里）
-        room.AddChild(GeometryKit.Box("ClassroomLessonPlan", new Vector3(0.30f, 0.03f, 0.22f),
-            new Vector3(cx - 2.35f, 0.985f, -64.58f), paper));
+        // 水杯：讲台面 0.97（旧值 0.792/0.824 同属缩放期残留，埋在台体里）；
+        // S37：教案本已进 classroom_props.glb。
         room.AddChild(GeometryKit.Cylinder("ClassroomTeacherCup", 0.12f, 0.08f,
             new Vector3(cx - 2.02f, 1.03f, -64.70f), paper));
 
@@ -315,9 +325,7 @@ public partial class CampusSpike
         umbrella.Rotation = new Vector3(0.12f, 0f, 0.10f);
         room.AddChild(umbrella);
 
-        room.AddChild(GeometryKit.Box("ClassroomChalkDust", new Vector3(1.5f, 0.004f, 0.22f),
-            new Vector3(cx - 0.2f, 0.012f, ClassroomNorthZ + 0.28f),
-            GeometryKit.Solid("ClassroomDust", new Color(0.80f, 0.80f, 0.76f))));
+        // S37：粉笔灰带已随 classroom_props.glb 一起实例化（见 §共享材质后）。
 
         // ── 13. 灯：2 盏教室吊灯（cls_lamp_pendant 资产，吊杆+灯罩+匀光板一体）+ 1 盏门厅壁灯（都进 DayNightLighting 教学楼组）──
         float pendantBaseY = ceil - 1.305f; // 资产匀光板底→吊顶 3.6m（资产尺寸不随缩放根变）

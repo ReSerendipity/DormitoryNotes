@@ -5371,6 +5371,15 @@ public partial class P1aSelfTest : Node
         Check(ceilingShell?.MaterialOverride != null && wainscotShell?.MaterialOverride != null,
             "教室样板间：S35 吊顶/墙裙材质覆盖成功");
 
+        // S37：教案本 + 粉笔灰带 2 个运行时盒 → classroom_props.glb 的 2 个 mesh。
+        var propsRoot = room?.FindChild("Vis_ClassroomProps", true, false);
+        var planMesh = room?.FindChild("ClassroomLessonPlan", true, false) as MeshInstance3D;
+        var dustMesh = room?.FindChild("ClassroomChalkDust", true, false) as MeshInstance3D;
+        Check(propsRoot != null && planMesh != null && dustMesh != null,
+            "教室样板间：S37 教案本/粉笔灰带资产在位（2 mesh）");
+        Check(planMesh?.MaterialOverride != null && dustMesh?.MaterialOverride != null,
+            "教室样板间：S37 教案本/粉笔灰带材质覆盖成功");
+
         // ① 灰模计数：24 桌 24 椅，碰撞逐件留名（AUD 与 P1a 同源）
         int desks = CountByPrefix(room, "ClassroomDeskCol_");
         int chairs = CountByPrefix(room, "ClassroomChairCol_");
