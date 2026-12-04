@@ -11,8 +11,9 @@
 
 截至 **2026-12-04 晚**，`main` 的 HEAD 是 **`bac92cf`**，工作树 tracked 改动为 0。
 
-> 计数口径：`bac92cf` / 150 是代码基线快照；本文件自身提交（首次 `ce5f476`）会使
-> HEAD 与 ahead 数各 +1，实际以 `git log -1` 和 `git rev-list --count origin/main..HEAD` 为准。
+> 计数口径：`bac92cf` / 150 是代码基线快照；本文件相关提交（`ce5f476`、`6e5c64f`
+> 及后续文档提交）会使 HEAD 与 ahead 数增加，实际以 `git log -1` 和
+> `git rev-list --count origin/main..HEAD` 为准。
 
 已经完成的部分：
 
@@ -29,7 +30,7 @@
 
 真正剩下的只有三类：
 
-1. **推送 150 个本地提交**：需要用户明确点头；这是目前唯一必须由用户拍板的发布动作。
+1. **推送 150+ 个本地提交**：需要用户明确点头；这是目前唯一必须由用户拍板的发布动作。
 2. **在干净 HEAD 重取 PC 性能基线**：`tools/perf_baseline.json` 仍是 33.68 ms 的旧基线，
    取数时工作树不干净；这是低风险、纯测量的下一刀。
 3. **P1-2 剩余 57 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
@@ -81,7 +82,7 @@
 | 项 | 当前值 |
 |---|---|
 | HEAD | `bac92cf` |
-| 本地领先 `origin/main` | **150 个提交**（以 `git rev-list --count origin/main..HEAD` 为准） |
+| 本地领先 `origin/main` | **150+ 个提交**（代码基线 `bac92cf` 为 150；以命令为准） |
 | tracked 工作树 | 干净（0 处 `M/A/D`） |
 | 未跟踪噪声 | 35 项，属并行线/测试夹具，不碰 |
 | 代码几何 | **57** = `CampusSpike.cs` 56 + `PlayerAvatar.cs` 1；`ClassroomPilot.cs` 0 |
@@ -191,7 +192,7 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 
 | 优先级 | 任务 | 当前状态 | 是否需用户拍板 | 验收 |
 |---|---|---|---|---|
-| P0 | 推送 150 个本地提交 | 已完成所有前置，未 push | **是** | `origin/main == HEAD`，无 ahead |
+| P0 | 推送 150+ 个本地提交 | 已完成所有前置，未 push | **是** | `origin/main == HEAD`，无 ahead |
 | P1 | 干净 HEAD 重取性能基线 | 可立即做 | 否（纯测量） | 新 `perf_baseline.json` + `PERF_GATE_PASS` |
 | P1-2 | 剩余 57 处继续降 | 默认停在 57 | **是** | 先改审计/测试，再资产化；dc 不升 |
 | P2 | 验证 `--p22-crowdperf` | 未验 | 否（可选） | 能退出，记录结果 |
@@ -200,11 +201,11 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 | 可选 | S41/S42 设备近景复核 | 未做 | 否 | 空调/校门近景无浮空、无缺失 |
 | 暂不做 | P2-4 设置 UI / P3-3 8GB / release | 用户明确暂缓 | — | 不重复开工 |
 
-### 7.1 P0：推送 150 个本地提交（需用户明确点头）
+### 7.1 P0：推送 150+ 个本地提交（需用户明确点头）
 
 **背景**
 
-- 本地 `main` 已领先 `origin/main` **150 个提交**（截至 `bac92cf`）。
+- 本地 `main` 已领先 `origin/main` **150+ 个提交**（代码基线 `bac92cf` 为 150，本文件相关提交另加）。
 - 这些提交包含 S20–S42 的资产化、P1-1 阴影、S42 校门清理、S42 真机复测报告，
   以及并行 WO 线已入库的提交。
 - 远端没有这些提交；不 push 就没有异地备份，也没有共享给其他人。
@@ -219,7 +220,7 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 
 ```powershell
 git fetch origin
-git rev-list --count origin/main..HEAD          # 期望 150（以实际为准）
+git rev-list --count origin/main..HEAD          # 期望 150+（以实际为准）
 git log --oneline origin/main..HEAD | Select-Object -First 10
 git push origin main
 git status -sb                                  # 期望 ## main...origin/main（无 ahead）
@@ -733,7 +734,7 @@ d39c79a docs(p3-4): 记录 rebase 结论（线性领先 142，无需重放）
 ## 15. 一页速查
 
 ```
-HEAD：bac92cf，main 领先 origin/main 150（截至 2026-12-04）
+HEAD：bac92cf（代码基线），main 领先 origin/main 150+（以命令为准）
 门禁：build 0err / tests 605 / SPIKE built=1699 walked=101.3m / P1A 1102 /
       audit 219·na1·0fail·48组 / codegeom 57 / perf 基线待重取
 真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1；标题「继续」(1400,620)
