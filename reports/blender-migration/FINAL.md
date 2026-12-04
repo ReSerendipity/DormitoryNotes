@@ -581,6 +581,9 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 
    - **P1-1 三项验收全部过线**：日景 58.9 ≥ 57；正立面 57.3 ≥ 50、p95 20.19 ≤ 35、>33 ms 3.4% ≤ 10%；
      图书馆 57.7、p95 18.62、>33 ms 2.2%。三机位 DRS 均稳定在 0.90，不再靠 0.75 换帧。
+   - **门禁**：build 0 error / 38 warning；xUnit **605/605**；`SPIKE_PASS built=1713`、`DORM2F_WALK 4/4`、
+     `P1A_PASS checks=1096`、`SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48`、
+     `CHECK_NO_CODE_GEOM_PASS files=3 hits=97 baseline=97`。
    - **归因**：同机位 PC `--p1perf` 为 `dc=1214 / prim=1,795,994`，S26–S33 资产化只比 1225 少 11 dc，
      不足以解释 52.4→58.9；主因是 shadow pass 从 4 级联收到 2 级联（此前 PC A/B：整帧 1225 dc 中
      804 dc 属阴影 pass，`--perf-noshadow` 直接掉到 421）。**未单独出 Android 4-split 对照包**，
