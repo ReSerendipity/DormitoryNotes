@@ -2524,6 +2524,24 @@ public partial class CampusSpike : Node3D
         // 宿舍楼（20×12×12，门洞 1.2×2.4，正面 z=-79）——源仓 roofTank:true
         BuildFacadeTrim(details, "Dorm", new Vector3(16, 0, -85), new Vector3(20, 12, 12),
             0.6f, true, true, false, "宿舍楼", 5.1f);
+
+        // S33：三块楼名匾背板收进 facade_name_plaques.glb（campus 世界坐标），
+        // Label3D 仍由 BuildFacadeTrim 创建。教学楼节点移到 teachDetails 以保持既有路径。
+        var plaques = InstantiateSiteAsset(SiteAssetDir, "facade_name_plaques", campus,
+            "Vis_FacadeNamePlaques", Vector3.Zero);
+        if (plaques != null)
+        {
+            Material board = GeometryKit.Solid("BoardFrame", new Color(0.30f, 0.25f, 0.18f));
+            foreach (string tag in new[] { "Teach", "Canteen", "Dorm" })
+                OverrideSiteAssetMaterial(plaques, "NamePlaque_" + tag, board);
+            if (FindSiteMesh(plaques, "NamePlaque_Teach") is Node3D teachPlaque)
+            {
+                Transform3D global = teachPlaque.GlobalTransform;
+                plaques.RemoveChild(teachPlaque);
+                teachDetails.AddChild(teachPlaque);
+                teachPlaque.GlobalTransform = global;
+            }
+        }
     }
 
     private void BuildFacadeTrim(Node3D parent, string tag, Vector3 basePos, Vector3 size,
@@ -2717,9 +2735,8 @@ public partial class CampusSpike : Node3D
         }
 
         // ── 楼名匾（源仓 571-577）：板宽按字数推导，贴墙面 4cm ──
-        float plaqueW = plaqueText.Length * 0.52f + 0.5f;
-        parent.AddChild(GeometryKit.Box("NamePlaque_" + tag,
-            new Vector3(plaqueW, 0.85f, 0.06f), new Vector3(cx, plaqueY, z1 + 0.04f), boardMat));
+        // S33：背板由 BuildFacadeDetails 统一实例化 facade_name_plaques.glb，
+        // 这里只保留 Label3D（AUD-428 同时要求 NamePlaque_* 节点与文字）。
         var label = new Label3D
         {
             Name = "PlaqueText_" + tag,
@@ -4452,8 +4469,11 @@ public partial class CampusSpike : Node3D
         // 2.1m 匾放 5.6 会压窗；放上带既不挡窗也从草坪一眼可读。
         // 匾长 2.1 沿 z，三字按 0.55m 字高（96×0.0057）总宽 ≈1.65m，留 0.2m 边。
         var boardFrame = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
-        lib.AddChild(GeometryKit.Box("NamePlaque_Lib", new Vector3(0.06f, 0.85f, 2.1f),
-            new Vector3(5.53f, 7.4f, 0f), boardFrame));
+        // S33：背板进 lib_name_plaque.glb（lib 局部坐标），LibrarySign 保留。
+        var libPlaque = InstantiateSiteAsset(SiteAssetDir, "lib_name_plaque", lib,
+            "NamePlaque_Lib", Vector3.Zero);
+        if (libPlaque != null)
+            OverrideAllSiteAssetMaterials(libPlaque, boardFrame);
         var sign = new Label3D
         {
             Name = "LibrarySign",
