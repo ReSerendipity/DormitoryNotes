@@ -5621,15 +5621,17 @@ public partial class P1aSelfTest : Node
         Check(shellOk, "宿舍 2F 阶段 2：房壳 6 段墙件在树（两墙/里墙/两垛/门楣）");
 
         MeshInstance3D? lintel = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_Lintel");
-        var lintelBox = lintel?.Mesh as BoxMesh;
         MeshInstance3D? pier0 = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_P0");
         MeshInstance3D? pier1 = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_P1");
-        var pier0Box = pier0?.Mesh as BoxMesh;
-        var pier1Box = pier1?.Mesh as BoxMesh;
-        float doorTop = lintel != null ? lintel.GlobalPosition.Y - (lintelBox?.Size.Y ?? 0) / 2f : 0f;
-        float doorLeft = pier0 != null ? pier0.GlobalPosition.X + (pier0Box?.Size.X ?? 0) / 2f : 0f;
-        float doorRight = pier1 != null ? pier1.GlobalPosition.X - (pier1Box?.Size.X ?? 0) / 2f : 0f;
-        Check(lintelBox != null && pier0Box != null && pier1Box != null
+        // S43：墙壳已换 dorm_room203_shell.glb，不再是 BoxMesh；尺寸统一取 mesh AABB，
+        // 判据仍是「节点位移 ± 半尺寸」反算的门洞净宽 1.0 / 净高 2.1，未放宽。
+        Vector3? lintelSize = lintel?.Mesh?.GetAabb().Size;
+        Vector3? pier0Size = pier0?.Mesh?.GetAabb().Size;
+        Vector3? pier1Size = pier1?.Mesh?.GetAabb().Size;
+        float doorTop = lintel != null ? lintel.GlobalPosition.Y - (lintelSize?.Y ?? 0) / 2f : 0f;
+        float doorLeft = pier0 != null ? pier0.GlobalPosition.X + (pier0Size?.X ?? 0) / 2f : 0f;
+        float doorRight = pier1 != null ? pier1.GlobalPosition.X - (pier1Size?.X ?? 0) / 2f : 0f;
+        Check(lintelSize != null && pier0Size != null && pier1Size != null
               && Mathf.Abs(doorRight - doorLeft - 1.0f) < 0.001f
               && Mathf.Abs(doorTop - 5.1f) < 0.001f,
             $"宿舍 2F 阶段 2：门洞净宽 {doorRight - doorLeft:F2}m、净高 {doorTop - 3f:F2}m（1.0×2.1）");
