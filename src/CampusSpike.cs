@@ -2390,9 +2390,7 @@ public partial class CampusSpike : Node3D
                 ShadowEnabled = false,
             };
             bulb.AddChild(light);
-            bulb.AddChild(GeometryKit.Box("BulbGlobe", new Vector3(0.16f, 0.22f, 0.16f),
-                new Vector3(0, -0.1f, 0), GeometryKit.Glow("InteriorBulb",
-                    new Color(1f, 0.93f, 0.72f), 1f)));
+            AddBulbGlobe(bulb);
             campus.AddChild(bulb);
             BuiltCount++;
         }
@@ -2418,9 +2416,7 @@ public partial class CampusSpike : Node3D
                 ShadowEnabled = false,
             };
             bulb.AddChild(light);
-            bulb.AddChild(GeometryKit.Box("BulbGlobe", new Vector3(0.16f, 0.22f, 0.16f),
-                new Vector3(0, -0.1f, 0), GeometryKit.Glow("InteriorBulb",
-                    new Color(1f, 0.93f, 0.72f), 1f)));
+            AddBulbGlobe(bulb);
             campus.AddChild(bulb);
             BuiltCount++;
         }
@@ -2453,9 +2449,7 @@ public partial class CampusSpike : Node3D
                 ShadowEnabled = false,
             };
             bulb.AddChild(light);
-            bulb.AddChild(GeometryKit.Box("BulbGlobe", new Vector3(0.16f, 0.22f, 0.16f),
-                new Vector3(0, -0.1f, 0), GeometryKit.Glow("InteriorBulb",
-                    new Color(1f, 0.93f, 0.72f), 1f)));
+            AddBulbGlobe(bulb);
             campus.AddChild(bulb);
             BuiltCount++;
         }
@@ -2472,6 +2466,9 @@ public partial class CampusSpike : Node3D
         // 与教学楼 23 盏同一套参数。亮度从 3.0 收到 1.2：Unshaded 下输出≈albedo+emission，
         // 原来的 3.0 会把窗面推到过曝（近看是一块死白），1.2 与教学楼 1.15 同一档。
         Material dormLit = GlowUnshaded("WindowGlowDorm", new Color("ffdca8"), 1.2f);
+        // S44 边界：两片**留代码 BoxMesh**——AUD-412 明确要求 WGlowD_0/1 与 WGlowT_0/1 的
+        // Mesh 必须是 BoxMesh（「发光材质语义」判据）。GLB 换进来是 ArrayMesh，审计直接红，
+        // 因此本批只资产化灯泡发光体，窗光片不动。
         var dormPane0 = GeometryKit.Box("WGlowD_0", new Vector3(1.42f, 1.26f, 0.012f),
             new Vector3(11, 6.4f, -78.9905f), dormLit);
         AttachWindowSpill(dormPane0);
@@ -2482,6 +2479,25 @@ public partial class CampusSpike : Node3D
         campus.AddChild(dormPane1);
         BuiltCount += 2;
     }
+
+    /// <summary>
+    /// S44：灯泡发光体（0.16×0.22×0.16、下挂 0.1、自发光 InteriorBulb）改
+    /// `prop/prop_bulb_globe.glb`（1 mesh，单 mesh 件收回根）。灯节点名与 OmniLight3D
+    /// 不动，BuiltCount 口径不变（只数灯节点）。
+    /// </summary>
+    private static void AddBulbGlobe(Node3D bulb)
+    {
+        var globe = InstantiateSiteAsset(PropAssetDir, "prop_bulb_globe", bulb, "BulbGlobe",
+            new Vector3(0, -0.1f, 0));
+        if (globe != null)
+            OverrideAllSiteAssetMaterials(globe, InteriorBulbMaterial);
+    }
+
+    /// <summary>S44：三处灯泡共用的 InteriorBulb 自发光（原为每个调用点各建一份）。</summary>
+    private static Material? _interiorBulbMaterial;
+
+    private static Material InteriorBulbMaterial => _interiorBulbMaterial ??=
+        GeometryKit.Glow("InteriorBulb", new Color(1f, 0.93f, 0.72f), 1f);
 
     // ──────────────────────────────────────────────
     // 场景几何复刻批（P0 简化构件）
