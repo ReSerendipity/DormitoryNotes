@@ -284,8 +284,9 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
 
 - **范围**：S00–S18 只做迁移，未加玩法/数值/剧情。**S20 起进入 P1-2 资产化**（见 §九·3）：
   cls / teach / prop / site / dorm 五套 kit 陆续把代码盒体换成 Blender GLB，
-  代码几何 238 → **47 处**（S39 `fd2692f` 删不可达天线分支 + S40 `284742a` 内衬合并 +
-  S41 空调外机资产化与 facade 子节点重挂 + S42 删校门 10 处 fallback）；
+  代码几何 238 → **44 处**（S39 `fd2692f` 删不可达天线分支 + S40 `284742a` 内衬合并 +
+  S41 空调外机资产化与 facade 子节点重挂 + S42 删校门 10 处 fallback +
+  S43 墙壳 10 段 + S44 灯泡发光体）；
   这些是本文件成文后追加的工作，§三 的性能数字仍按当时口径。
 - **没压源贴图，只改导入压缩**：PNG/JPG 本体一个字节没动，改的是 `.import` 的 `compress/mode`（§3.1）。
   真要再降体积，得回 Blender 侧按件裁图集或改 512²，那是独立一批（P3-3，用户 2026-12-03 拍板暂不做）。
@@ -384,7 +385,7 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    ① 不承重件关阴影**已上**（13 件，-2.6% 阴影图元，帧时在噪声内）；
    ② 亮窗 Spill 合并**否决**——点光离墙 0.26 m，合并后照度按 1/r² 掉到 1/25–1/250，且 range 一放大就穿墙
    刷地面亮斑；贴墙光卡替代版实测更慢且观感更差。这 2 ms 要省只能换实现（lightmap/decal），不是旋钮。
-3. **47 处代码几何（P1，2026-12-04 从 238 降下来，S43 再降到 47）**：教学楼内部、宿舍 2F 建筑壳
+3. **44 处代码几何（P1，2026-12-04 从 238 降下来，S43 到 47、S44 到 44）**：教学楼内部、宿舍 2F 建筑壳
    仍是代码盒；护栏只能防新增，不能减存量。已收口廿二批：①「教室陈设」——10 件 cls 资产替掉
    `ClassroomPilot.cs` 的 21 处盒体 + 2 根指针（32 → 11 命中），顺手修掉五处 1.25× 缩放残留
    （作业本/书包埋在学生桌里、教案本/水杯埋在讲台里、扫帚整件落在清扫柜体内），见 `S20-report.md`；
@@ -457,8 +458,18 @@ v4 身体/头部，两张 4K fallback 不常驻，所以只省 26 MB；4K 两张
    > 性能门禁当轮为红（35.7–39.1 ms vs 30.96 基线），但 `git stash` 撤回本批源码后
    > 同机对照是 34.1 / 37.6 ms、`dc` 同样在 1188↔1189 跳 —— 判为机器夜间漂移，
    > 基线**未**重取，待机器回到取基线时的状态复跑。
-   剩余 **47** = `CampusSpike.cs` 46 + `PlayerAvatar.cs` 1。
-   除地面薄板、亮窗玻璃、`BulbGlobe` 发光片外，大头是楼梯踏步、宿舍 2F 楼板/门套/墙裙。
+   ㉕「灯泡发光体」——`BuildLightingProps` 三处 `BulbGlobe`（宿舍 F1 门厅 ×2、宿舍 F2
+   走廊 ×2、教学楼 ×5，运行时 9 盏）收进 `prop/prop_bulb_globe.glb`（1 mesh / 2,596 B），
+   实例根落在灯节点内同一偏移 `(0,-0.1,0)`，按名换回共享 `InteriorBulb`；灯节点名、
+   `OmniLight3D`、`BuiltCount` 全不动。`CampusSpike.cs` **46 → 43**、全局 **47 → 44**。
+   > 本批先试了宿舍南立面两片亮窗（`WGlowD_0/1`），`--audit` 直接红在
+   > **AUD-412「窗光片均为 BoxMesh」**（`WGlowT_0/1`、`WGlowD_0/1` 的 `Mesh` 必须是
+   > `BoxMesh`，GLB 是 `ArrayMesh`）。判据不放宽，窗光片整组撤回留代码，只留灯泡。
+   > 顺带修了 `AdoptDormShell` 只扫直接子级的坑（glTF 两层包装会整包释放），
+   > 见 `S44-report.md` §6。
+   剩余 **44** = `CampusSpike.cs` 43 + `PlayerAvatar.cs` 1。
+   除地面薄板、亮窗玻璃（`WGlowD` 已证伪）、`BulbGlobe`（本批已做完）外，大头是楼梯踏步、
+   宿舍 2F 楼板/门套/墙裙。
    > P1-2 当前口径：`ClassroomPilot` 已由 S35/S37/S38/S40 清零，
    > `CampusSpike` 的可资产化立面件已基本清完；继续降只剩两类——
    > 改 `SceneWiringAudit` / `P1aSelfTest` 判据去资产化按名钉死件（已不属于
@@ -947,6 +958,7 @@ adb shell dumpsys thermalservice | Select-String "Thermal Status"
 | 60 | `0a9ef6f` | test(android)：S42 干净包三机位复测——`67b2dac` 包 1,082,404,309 B / SHA `993A8BCE...C4FDD`，22:18:33 安装；`atrace -b 65536` 各 15 s：19:00 主路 **60.2 / p95 16.82 / >33 0.0%**、21:00 正立面 **60.0 / 18.25 / 0.0%**、图书馆 **60.1 / 16.84 / 0.0%**，DRS 0.90；相对 P1-1 基线无回退；三张实拍入库，报告 `S42-device-verify.md` |
 | 61 | 见 `git log` | perf(gate)：干净 HEAD 重取 PC 性能基线 **33.68 → 30.96 ms**（dc 1188 / prim 1,789,424 / vram 1726），九次采样 30.29–32.02，复现 30.70 `PERF_GATE_PASS` |
 | 62 | 见 `git log` | feat(asset)：S43 203/水房墙壳 10 段 → `dorm_room203_shell.glb` + `dorm_water_shell.glb`；`BoxMesh.Size` 判据改 `Mesh.GetAabb().Size`（门洞 1.0×2.1 不放宽）；**57 → 47**；perf 门禁当轮红属机器漂移，基线未重取；报告 `S43-report.md` |
+| 63 | 见 `git log` | feat(asset)：S44 灯泡发光体 3 处 → `prop_bulb_globe.glb`（9 盏，`BuiltCount` 不变）；亮窗片 `WGlowD` 因 **AUD-412 要求 `Mesh is BoxMesh`** 整组撤回；`AdoptDormShell` 改递归取件（glTF 两层包装坑）；**47 → 44**；报告 `S44-report.md` |
 
 > `.gitignore` 把 `reports/**/*.png|jpg|log` 全部忽略，收口图与性能日志按仓库既定做法
 > 用 `git add -f` 逐条指定入库。

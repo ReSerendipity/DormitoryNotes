@@ -22,20 +22,20 @@
 - Godot 迁移 S00–S18 收口：126 件 Blender GLB、显存 5535 → 1922 MB。
 - P1-1 移动端阴影收口：Android 统一 **2 splits / 55 m**，用户已接受；
   S34–S38 最终三机位 **60.3 / 60.0 / 60.2 fps**，`>33 ms` 全 0.0%。
-- S20–S43 把代码几何从 **238 → 47 处**：`CampusSpike.cs` 46 + `PlayerAvatar.cs` 1，
+- S20–S44 把代码几何从 **238 → 44 处**：`CampusSpike.cs` 43 + `PlayerAvatar.cs` 1，
   `ClassroomPilot.cs` 已清零。
 - S42 干净包已从 `67b2dac` 导出，22:18:33 安装到 `dc57ebe3`，随后完成三机位复测：
   **60.2 / 60.0 / 60.1 fps**，`>33 ms` 全 0.0%，DRS 0.90，相对 P1-1 基线无回退。
 - 静态/场景五门禁绿：build 0 error、xUnit 605/605、`SPIKE_PASS built=1699 walked=101.3m`、
   `P1A_PASS checks=1102`、`SCENE_AUDIT_PASS checks=219 na=1 failures=0 groups=48/48`、
-  `CHECK_NO_CODE_GEOM_PASS hits=47 baseline=47`；**性能门禁已于 2026-12-04 重取基线**
+  `CHECK_NO_CODE_GEOM_PASS hits=44 baseline=44`；**性能门禁已于 2026-12-04 重取基线**
   （30.96 ms / dc 1188 / prim 1,789,424 / vram 1726，复现 30.70 ms `PERF_GATE_PASS`）。
 
 真正剩下的只有一类（推送与性能基线均已完成，2026-12-04）：
 
-1. **P1-2 剩余 47 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
+1. **P1-2 剩余 44 处的处置**：剩余都是审计/测试按名钉死的结构件、地面薄板、亮窗玻璃；
    继续降必须先改 `SceneWiringAudit` / `P1aSelfTest` 判据，或者接受 dc/UV 风险。
-   **未获用户明确同意，不要开始。**（S43 已完成墙壳一组：57 → 47。）
+   **未获用户明确同意，不要开始。**（S43 墙壳 57 → 47；S44 灯泡 47 → 44。）
 
 推荐顺序：**push、性能基线都已结项 → 只剩 P1-2，且必须在用户点头后才动。**
 
@@ -85,7 +85,7 @@
 | 远端 | `origin/main == HEAD`，ahead 0 / behind 0；最后一次大 push `1abcb3b..cd893ca`（153 条） |
 | tracked 工作树 | 干净（0 处 `M/A/D`） |
 | 未跟踪噪声 | 35 项，属并行线/测试夹具，不碰 |
-| 代码几何 | **47** = `CampusSpike.cs` 46 + `PlayerAvatar.cs` 1；`ClassroomPilot.cs` 0 |
+| 代码几何 | **44** = `CampusSpike.cs` 43 + `PlayerAvatar.cs` 1；`ClassroomPilot.cs` 0 |
 | 场景自检 | `SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` |
 | 行走 | `DORM2F_WALK 4/4`、`ROOM 2/2`、`WATER 2/2` |
 | P1A | `P1A_PASS checks=1102` |
@@ -103,7 +103,7 @@
 ## 4. 不可违反的约束（违反即回退）
 
 1. **代码几何只许降不许升**：`python art\tools\check_no_code_geom.py` 必须
-   `CHECK_NO_CODE_GEOM_PASS files=2 hits=47 baseline=47`。
+   `CHECK_NO_CODE_GEOM_PASS files=2 hits=44 baseline=44`。
    分文件基线：`CampusSpike.cs` 56 / `World/ClassroomPilot.cs` 0 / `PlayerAvatar.cs` 1，
    冻结在 `art/tools/code_geom_baseline.json`。
    白名单：`src/P1aSelfTest.cs`、`src/P22GateShot.cs`、`src/World/PropColliders.cs`。
@@ -177,7 +177,7 @@ dotnet test tests\DormitoryNotesGodot.Tests.csproj -v q --nologo # 605/605
 
 # 5) 代码几何护栏
 python art\tools\check_no_code_geom.py
-#   CHECK_NO_CODE_GEOM_PASS files=2 hits=47 baseline=47
+#   CHECK_NO_CODE_GEOM_PASS files=2 hits=44 baseline=44
 
 # 6) 性能回归（GUI，3 次中位数，+8% 判红）
 pwsh -NoProfile -File tools\perf_regression.ps1
@@ -195,7 +195,7 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 |---|---|---|---|---|
 | P0 | 推送 150+ 个本地提交 | **已完成 2026-12-04**（`1abcb3b..cd893ca`，153 条） | 已拍板 | `origin/main == HEAD`，无 ahead ✅ |
 | P1 | 干净 HEAD 重取性能基线 | **已完成 2026-12-04**：30.96 ms / dc 1188 / prim 1,789,424 / vram 1726 | 否（纯测量） | 新 `perf_baseline.json` + `PERF_GATE_PASS` ✅ |
-| P1-2 | 剩余 47 处继续降 | S43 已做墙壳一组（57 → 47），默认停在 47 | **是** | 先改审计/测试，再资产化；dc 不升 |
+| P1-2 | 剩余 44 处继续降 | S43 墙壳（57 → 47）、S44 灯泡（47 → 44），默认停在 44 | **是** | 先改审计/测试，再资产化；dc 不升 |
 | P2 | 验证 `--p22-crowdperf` | 未验 | 否（可选） | 能退出，记录结果 |
 | P2 | 同步 `teach_glass` 粗糙度 | 源 0.03 / 运行期 0.45 | 否（小刀） | 源与运行期一致，白天无点状高光 |
 | P3 | 文档清理 | 已基本完成 | 否 | 无 142/包落后旧口径；远端状态已补（`cd893ca`） |
@@ -335,22 +335,25 @@ pwsh -NoProfile -File tools\perf_regression.ps1
 
 ---
 
-### 7.3 P1-2：剩余 47 处的处置（需用户拍板，默认不动）
+### 7.3 P1-2：剩余 44 处的处置（需用户拍板，默认不动）
 
 **进度**
 
 - **S43 已做「203/水房墙体」一组**：10 处源码盒 → `dorm_room203_shell.glb`（6 mesh）+
   `dorm_water_shell.glb`（4 mesh），`BoxMesh.Size` 判据改成 `Mesh.GetAabb().Size`
   （判据本身不放宽），**57 → 47**，见 `S43-report.md`。
-- 剩下的 47 处仍是「按名钉死 / 地面薄板 / 亮窗玻璃 / 灯头片」四类。
+- **S44 已做「灯泡发光体」一组**：3 处 `BulbGlobe`（运行时 9 盏）→ `prop_bulb_globe.glb`，
+  **47 → 44**，见 `S44-report.md`。同一批试过亮窗片 `WGlowD_0/1`，**AUD-412 要求
+  `Mesh is BoxMesh`**，整组撤回——`WGlowD` 这一簇从此按「判据钉死」处理，不要再试。
+- 剩下的 44 处仍是「按名钉死 / 地面薄板 / 亮窗玻璃 / 灯头片」四类。
 
 **背景**
 
-代码几何从 238 降到 47，具体构成（`python art\tools\check_no_code_geom.py --list`）：
+代码几何从 238 降到 44，具体构成（`python art\tools\check_no_code_geom.py --list`）：
 
 ```
-src/CampusSpike.cs  46 处
-  聚簇：(无名)×7, Vis×6, Tread×4, Apron×4, Track×4, BulbGlobe×3, SouthGate×2, Path×2
+src/CampusSpike.cs  43 处
+  聚簇：(无名)×7, Vis×6, Tread×4, Apron×4, Track×4, SouthGate×2, Path×2, WGlowD×2
 
 src/PlayerAvatar.cs  1 处
   聚簇：(无名)×1
@@ -376,12 +379,12 @@ src/PlayerAvatar.cs  1 处
 > 改成 `Mesh.GetAabb().Size`；但门洞净宽 1.0 / 净高 2.1 的判据仍在。下次若要动
 > 楼板/踏步，同样先改取值方式再资产化。
 
-**选项 A（推荐默认）：停在 47，不再降**
+**选项 A（推荐默认）：停在 44，不再降**
 
 理由：
 
 - P1-1 三机位已经 60 fps 量级，代码几何护栏的目的已经达到；
-- 剩余 47 处基本不贡献主性能机位的 dc/帧时，继续资产化收益极低；
+- 剩余 44 处基本不贡献主性能机位的 dc/帧时，继续资产化收益极低；
 - 改审计/测试判据的风险高于收益，容易把「护栏」改成「装饰」。
 
 **选项 B：先重做审计/测试，再资产化钉死件**
@@ -411,7 +414,7 @@ src/PlayerAvatar.cs  1 处
 
 **不要做**
 
-- 不要为了把 47 降到 46 去删 `PlayerAvatar` 的 `Box()` 辅助函数；它背后是整套角色衣饰。
+- 不要为了把 44 降到 43 去删 `PlayerAvatar` 的 `Box()` 辅助函数；它背后是整套角色衣饰。
 - 不要在没有用户同意的情况下改 `SceneWiringAudit`/`P1aSelfTest` 的判据。
 - 不要把 `GeometryKit` 原语改名后按名隐藏；按名找不到时用实例序号/子级遍历。
 
@@ -616,7 +619,7 @@ adb shell run-as com.reserendipity.dormitorynotes sha256sum files/save_auto.json
 - P2-1/P2-2：DRS 0.60 下限够用；阈值已进 AUD-592/593。
 - P2-3：`--p22-perf` 已能跑完，保留 `P22_PERF ready` 日志；`--p22-crowdperf` 未验。
 
-### 9.2 P1-2 二十四批资产化（238 → 47）
+### 9.2 P1-2 二十五批资产化（238 → 44）
 
 | 批次 | 结果 | 关键内容 |
 |---|---|---|
@@ -644,6 +647,7 @@ adb shell run-as com.reserendipity.dormitorynotes sha256sum files/save_auto.json
 | S41 | 69 → 67 | 空调外机 `Body`/`Bracket`/`Fan` → `ac_unit.glb`；修 facade 子节点重挂 |
 | S42 | 67 → 57 | 删校门 10 处程序化盒 fallback；`gate_campus.glb` 成唯一视觉 |
 | S43 | 57 → 47 | 203 六段 + 水房四段墙壳 → 2 件 GLB；`BoxMesh.Size` 判据改 `Mesh.GetAabb().Size`，门洞 1.0×2.1 不放宽；perf 门禁当轮红属机器漂移 |
+| S44 | 47 → 44 | 灯泡发光体 3 处（9 盏）→ `prop_bulb_globe.glb`；亮窗片 `WGlowD` 因 **AUD-412 要求 `Mesh is BoxMesh`** 撤回；`AdoptDormShell` 改递归取件；同机对照 dc 1189 → 1174、帧时在噪声内 |
 
 > S40 的代码工作先于 S39 提交，但 S39 的计数是 72 → 69；因此叙事顺序按 S40 → S39 排，
 > 提交顺序以 FINAL §十一 为准。
@@ -780,7 +784,7 @@ d39c79a docs(p3-4): 记录 rebase 结论（线性领先 142，无需重放）
 ```
 HEAD：以 git log -1 为准；已推送，origin/main == HEAD，ahead 0 / behind 0
 门禁：build 0err / tests 605 / SPIKE built=1699 walked=101.3m / P1A 1102 /
-      audit 219·na1·0fail·48组 / codegeom 47 / perf 30.96ms·dc1188·vram1726（已重取）
+      audit 219·na1·0fail·48组 / codegeom 44 / perf 30.96ms·dc1188·vram1726（已重取）
 真机：monkey -p com.reserendipity.dormitorynotes -c LAUNCHER 1；标题「继续」(1400,620)
 改时间：推 reports\_dn_road_day_1900.json → run-as cp → force-stop → monkey → 继续
 量帧：atrace -b 65536 -t 15 gfx + tools\atrace_fps.py；必须带 Thermal Status
@@ -788,65 +792,62 @@ HEAD：以 git log -1 为准；已推送，origin/main == HEAD，ahead 0 / behin
 DRS：0.90↔0.60，GPU 17.5/13.0ms，帧距 20.5/17.2ms，降 0.05/0.35s，升 0.10/4s
 夜景：P1-1 三机位 60.3 / 60.0 / 60.2；S42 包 60.2 / 60.0 / 60.1
 红线：Blender-only 几何 / codegeom 只降 / AC_* 无损 / 只出 debug 包 / 不 add -A / 提交 -s
-下一步：push 与 perf 基线均已结项；P1-2 已做到 47，再降需用户点头
+下一步：push 与 perf 基线均已结项；P1-2 已做到 44，再降需用户点头
 ```
 
 ---
 
-## 附录 A：剩余 47 处的精确清单（S43 之后）
+## 附录 A：剩余 44 处的精确清单（S44 之后）
 
 > 行号会随代码移动，以 `python art\tools\check_no_code_geom.py --list` 为准。
 > 这份清单用于判断「哪些能资产化、哪些必须留代码」，不是让你逐行删。
 
-### A.1 `src/CampusSpike.cs`（46 处）
+### A.1 `src/CampusSpike.cs`（43 处）
 
 ```
 621: SouthGate_PostL_Lamp
 650: SouthGate_BeamMesh
 816: Path_TB2
 820: Path_TB3
-2393: BulbGlobe
-2421: BulbGlobe
-2456: BulbGlobe
-2475: WGlowD_0
-2479: WGlowD_1
-2784: Tread_S
-2786: Tread_N
-2788: Tread_W
-2790: Tread_E
-2794: Apron_S
-2796: Apron_N
-2798: Apron_W
-2800: Apron_E
-2862: Pebble_ + i
-2902: SouthEdgeShelf
-2904: SouthEdgeBerm
-2917: 参数化 name + "_Mesh"
-3924: Track_North
-3926: Track_South
-3928: Track_West
-3930: Track_East
-3933: Field
-3986: TrackArc_ + c + "_" + s
-4009: Surface
-4914: Vis_GateApronRoad
-4922: Vis_GateOuterGround
-5209: 参数化 name
-5216: 参数化 name
-5469: WGlowT_ + litSeq
-5519: DuskPane_ + i
-5849: Vis_WingGlassPane
-5852: Vis_WingGlassPane
-5855: Vis_WingSideGlass
-5858: Vis_TeachLinkGlass
-6044: 参数化 name
-6052: 参数化 name + "_RoofTrim"
-6211: 参数化 name + "_RoofTrim"
-6374: 参数化 name（楼板）
-6415: Step_ + i
-6432: StairRampVis
-6501: Dorm1F_Floor
-6508: Teach1F_Floor
+2472: WGlowD_0      ← AUD-412 要求 BoxMesh，不能资产化
+2476: WGlowD_1      ← 同上
+2800: Tread_S
+2802: Tread_N
+2804: Tread_W
+2806: Tread_E
+2810: Apron_S
+2812: Apron_N
+2814: Apron_W
+2816: Apron_E
+2878: Pebble_ + i
+2918: SouthEdgeShelf
+2920: SouthEdgeBerm
+2933: 参数化 name + "_Mesh"
+3940: Track_North
+3942: Track_South
+3944: Track_West
+3946: Track_East
+3949: Field
+4002: TrackArc_ + c + "_" + s
+4025: Surface
+4930: Vis_GateApronRoad
+4938: Vis_GateOuterGround
+5225: 参数化 name（Slab）
+5232: 参数化 name（Pillar）
+5485: WGlowT_ + litSeq   ← AUD-411/412
+5535: DuskPane_ + i
+5865: Vis_WingGlassPane
+5868: Vis_WingGlassPane
+5871: Vis_WingSideGlass
+5874: Vis_TeachLinkGlass
+6060: 参数化 name
+6068: 参数化 name + "_RoofTrim"   ← AUD-430
+6227: 参数化 name + "_RoofTrim"
+6390: 参数化 name（楼板）        ← AUD-282
+6431: Step_ + i                 ← AUD-283
+6448: StairRampVis
+6517: Dorm1F_Floor
+6524: Teach1F_Floor
 ```
 
 > S43 已把原来的 10 段 `Dorm2F_RoomL0_*` / `Dorm2F_Water_*` 墙盒移出本清单，
@@ -868,7 +869,7 @@ DRS：0.90↔0.60，GPU 17.5/13.0ms，帧距 20.5/17.2ms，降 0.05/0.35s，升 
 | 约束 | 出处 |
 |---|---|
 | 视觉几何一律 Blender | `README.md` 建模政策；2026-11-28 用户明确 |
-| 代码几何 47 基线 | `art/tools/code_geom_baseline.json`；`check_no_code_geom.py` |
+| 代码几何 44 基线 | `art/tools/code_geom_baseline.json`；`check_no_code_geom.py` |
 | AC_* 六张无损 | AUD-551；FINAL §九·5 |
 | 宿舍 2F 留代码 | AUD-282/283/521；`S22-report.md` §七；`P1aSelfTest` |
 | 长椅铁件名 | AUD-716；`S21-report.md` |

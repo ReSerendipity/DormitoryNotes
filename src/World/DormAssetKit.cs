@@ -67,6 +67,8 @@ namespace DormitoryNotes.Spike
         /// （P1a 用 `<room>/<Name>` 直接路径取值），移动前后保持 GlobalTransform，
         /// 之后释放只剩空壳的 glb 根。只搬 <paramref name="names"/> 里列出的 mesh，
         /// 其余子节点随根一起释放；每件按名换回调用方给的共享材质。
+        /// S44：改成递归找——glTF 里常出现「导入根 → 资产名 Node3D → mesh」两层
+        /// （dorm_glow_panes 就是这种），只扫直接子级会一个都匹配不上，最后整包被释放。
         /// </summary>
         private static void AdoptDormShell(Node3D? root, Node3D parent, string[] names, Material mat)
         {
@@ -74,16 +76,18 @@ namespace DormitoryNotes.Spike
                 return;
 
             var keep = new HashSet<string>(names);
-            var children = new List<Node>();
-            foreach (Node child in root.GetChildren())
-                children.Add(child);
-
-            foreach (Node child in children)
+            var meshes = new List<MeshInstance3D>();
+            foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
             {
-                if (child is not MeshInstance3D mesh || !keep.Contains(mesh.Name.ToString()))
-                    continue;
+                if (node is MeshInstance3D mesh && keep.Contains(mesh.Name.ToString()))
+                    meshes.Add(mesh);
+            }
+
+            foreach (MeshInstance3D mesh in meshes)
+            {
                 Transform3D global = mesh.GlobalTransform;
-                root.RemoveChild(mesh);
+                // 递归找到的 mesh 可能是孙节点（导入根 → 资产名 → mesh），从真实父级摘。
+                mesh.GetParent()?.RemoveChild(mesh);
                 parent.AddChild(mesh);
                 mesh.GlobalTransform = global;
                 mesh.MaterialOverride = mat;
