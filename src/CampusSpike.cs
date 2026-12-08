@@ -7158,7 +7158,12 @@ else
         // spike 漏挂——F 键无从响应、电量 100% 永不变、夜间楼梯间无光源。按源仓挂到 Player 根；
         // 光锥由 Flashlight._Ready 从父节点找到相机后挂到 Camera3D 下（同源仓 GetComponentInChildren<Camera>）。
         player.AddChild(new Flashlight { Name = "Flashlight" });
-        player.Position = new Vector3(0, 1.0f, 4); // 南门外起步，面向 -Z
+        // 运行时角色使用 spike 控制器，但体力结算/跳跃消耗/读档仍由 PlayerStats 承担。
+        player.AddChild(new PlayerStats { Name = "PlayerStats" });
+        player.Position = new Vector3(
+            Core.GameConstants.PlayerSpawnX, Core.GameConstants.PlayerSpawnY, Core.GameConstants.PlayerSpawnZ);
+        // 南门外起步，面向 -Z；出生点唯一真源在 GameConstants，「新开局」周目重置读同一组常量。
+        player.RotationDegrees = new Vector3(0f, Core.GameConstants.PlayerSpawnYawDegrees, 0f);
         AddChild(player);
         BuiltCount++;
 

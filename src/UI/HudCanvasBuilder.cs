@@ -366,11 +366,26 @@ namespace DormitoryNotes.UI
             distRoot.AddChild(indicator);
             indicator.Bind(distText, distRoot);
 
-            // P11-2 按需显示：空闲 8s 只淡出时刻/状态文字，罗盘、图标栏、任务卡常驻
-            //（参考图 HUD 是持续在屏；罗盘与四图标不能随空闲消失）。
-            HudAutoFade.Attach(hud, 8f,
-                new CanvasItem[] { time, day, period, sanity, staminaTop, battery },
-                new CanvasItem[] { sanity, staminaTop, battery, period });
+            // P11-2 按需显示 + QA-HUDFADE 修正：淡出清单由 HudFadeRules 派生，装配处不再手写。
+            // 时刻/星期/时段是 8 天日程玩法的主读数，常驻不参与淡出（旧口径把六项全淡出、
+            // watch 里却没有 time/day，静止 8s 后玩家读不出任何时间信息）；
+            // 理智/体力/手电仍是次级读数，空闲淡出、自身一变即淡回。罗盘与四图标本就常驻。
+            (HudFadeSlot Slot, CanvasItem Item)[] fadeSlots =
+            {
+                (HudFadeSlot.Time, time),
+                (HudFadeSlot.Day, day),
+                (HudFadeSlot.Period, period),
+                (HudFadeSlot.Sanity, sanity),
+                (HudFadeSlot.Stamina, staminaTop),
+                (HudFadeSlot.Battery, battery),
+            };
+            var fadable = new System.Collections.Generic.List<CanvasItem>();
+            foreach ((HudFadeSlot slot, CanvasItem item) in fadeSlots)
+            {
+                if (HudFadeRules.IsIdleFadable(slot))
+                    fadable.Add(item);
+            }
+            HudAutoFade.Attach(hud, 8f, fadable, fadable);
 
             return hud;
         }

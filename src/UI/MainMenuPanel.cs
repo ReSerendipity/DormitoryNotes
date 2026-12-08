@@ -168,6 +168,15 @@ namespace DormitoryNotes.UI
         {
             // 新周目清掉上一轮结局标记；「继续」的结局重演分支不走这里。
             EndingPanel.ClearEndingState();
+
+            // QA-NEWRUN（八天人工通关补测第 4 节第 5 条）：旧实现只调
+            // GameManager.StartNewGame()，而它仅清关系运行时/线索/里程碑并切 Playing，
+            // 于是「回主菜单→新开局」会沿用上一周目的天数、时钟、学业、宿舍分、饭卡、
+            // 理智、背包、NPC 信任与玩家位置。重置必须走这条「新开局专属」路径——
+            // GameManager.StartNewGame() 同时被「继续」和读档面板复用，不能往里塞重置。
+            // 顺序：先按开局档清账（QuestManager 靠 GameLoadedEvent 重派第 1 天日程），
+            // 再切 Playing。
+            SaveSystem.Instance?.StartNewRun();
             GameManager.Instance?.StartNewGame();
         }
 
