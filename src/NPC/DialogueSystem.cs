@@ -28,7 +28,7 @@ namespace DormitoryNotes.NPC
         /// 从 3 提到 4：跑腿选项要与原有闲聊选项并存，不能被挤掉一条。</summary>
         private const int MaxDisplayedChoices = 4;
 
-        [Export] private int _defaultTrust = 20;
+        [Export] private int _defaultTrust = GameConstants.NpcTrustStart;
 
     /// <summary>最近一次对话的 id（钩子/深交段结算登记用，P7 批 3a）。</summary>
     public string LastDialogueId { get; private set; } = "";

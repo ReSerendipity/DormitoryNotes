@@ -54,6 +54,7 @@ public partial class P1aSelfTest : Node
         TestDutyAcademicFlow();
         TestSaveSystemFlow();
         TestCompressedSemesterEndToEnd();
+        TestQaNewRunResetsSemester();
         TestLoadWeekdayHudRollback();
         await TestNewGameQuestPanelFirstFrame();
         await TestLoadClearsStaleQuestPanel();
@@ -1032,6 +1033,117 @@ public partial class P1aSelfTest : Node
         academic.Free(); clock.Free(); violation.Free(); sanity.Free(); pressure.Free(); game.Free();
         EventBus.ClearAll();
         Check(GameManager.Instance == null, "压缩学期段清理后 Instance 置空");
+    }
+
+    // ── QA-NEWRUN：主菜单「新开局」必须给出干净周目 ──
+    // 八天人工通关补测第 4 节第 5 条。旧实现里「新开局」只调 GameManager.StartNewGame()，
+    // 而它仅清关系运行时/线索/里程碑并切 Playing；天数、时钟、学业、宿舍分、饭卡、理智、
+    // 压抑、违规、处分、NPC 信任与已完成对话全部沿用上一周目。该类断言必须走真实存档管线
+    // （写盘→LoadManualSlot 造脏周目→StartNewRun 重置），手工逐个 ApplySave 会绕过顺序契约。
+    private void TestQaNewRunResetsSemester()
+    {
+        EventBus.ClearAll();
+
+        var game = new GameManager { Name = "QaNewRunGame" };
+        var clock = new TimeManager { Name = "QaNewRunClock" };
+        var pressure = new PressureManager { Name = "QaNewRunPressure" };
+        var sanity = new SanityManager { Name = "QaNewRunSanity" };
+        var violation = new ViolationManager { Name = "QaNewRunViolation" };
+        var punishment = new PunishmentSystem { Name = "QaNewRunPunishment" };
+        var academic = new AcademicSystem { Name = "QaNewRunAcademic" };
+        var curfew = new CurfewSystem { Name = "QaNewRunCurfew" };
+        var money = new MoneySystem { Name = "QaNewRunMoney" };
+        var dialogue = new NPC.DialogueSystem { Name = "QaNewRunDialogue" };
+        var save = new SaveSystem { Name = "QaNewRunSave" };
+        AddChild(game); AddChild(clock); AddChild(pressure); AddChild(sanity);
+        AddChild(violation); AddChild(punishment); AddChild(academic); AddChild(curfew);
+        AddChild(money); AddChild(dialogue); AddChild(save);
+
+        string dir = System.IO.Path.Combine(
+            ProjectSettings.GlobalizePath("user://"), "qa_newrun_saves");
+        if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+        System.IO.Directory.CreateDirectory(dir);
+        save.DebugSetRootDir(dir);
+
+        game.StartNewGame();
+
+        // 造一份「学期末脏周目」：第 8 天深夜、学业高、宿舍分被扣穿、饭卡见底、
+        // 理智崩溃边缘、违规/处分在册、NPC 已深交、跑腿已完成一条。
+        var dirty = new Core.Data.SaveData
+        {
+            SaveVersion = GameConstants.CurrentSaveVersion,
+            CurrentDay = 8,
+            CurrentWeek = 2,
+            CurrentDayOfWeek = 0,
+            CurrentTime = 1410,
+            GradeScore = 93f,
+            DormScore = 17,
+            MoneyBalance = 3,
+            SanityValue = 12f,
+            PressureValue = 88f,
+            ConsecutiveLowSanityDays = 3,
+            ViolationScore = 40,
+            StaminaValue = 5f,
+            BatteryValue = 0f,
+            DirtValue = 90f,
+            Punishment = new Core.Data.PunishmentSaveData
+            {
+                ServedTier = 2,
+                FreeSlotLocks = 1,
+                DayLocks = 1,
+            },
+            CompletedQuests = new List<string> { "errand_breakfast" },
+            NPCRelations = new List<Core.Data.NPCRelationSaveData>
+            {
+                new Core.Data.NPCRelationSaveData
+                {
+                    NpcId = "roommate_a",
+                    Trust = 72,
+                    CompletedDialogues = new List<string> { "dlg_roommate_a_hook" },
+                },
+            },
+        };
+        System.IO.File.WriteAllText(
+            SaveSystem.SlotPath(dir, "1"),
+            System.Text.Json.JsonSerializer.Serialize(dirty, SaveSystem.SaveJsonOptions));
+
+        Check(save.LoadManualSlot(1), "QA-NEWRUN 前置：脏周目经真实读档管线入位");
+        Check(game.CurrentDay == 8 && clock.CurrentTime == 1410
+              && Mathf.IsEqualApprox(academic.Grade, 93f) && curfew.DormScore == 17
+              && money.Balance == 3 && dialogue.GetTrust("roommate_a") == 72,
+            "QA-NEWRUN 前置：脏周目读数齐备（第 8 天 23:30/学业 93/宿舍 17/饭卡 3/信任 72）");
+
+        // 主菜单「新开局」的编排：SaveSystem.StartNewRun() + GameManager.StartNewGame()
+        save.StartNewRun();
+        game.StartNewGame();
+
+        Check(game.CurrentDay == 1 && game.CurrentWeek == 1
+              && clock.CurrentTime == GameConstants.DayStartTime,
+            $"QA-NEWRUN 新开局回到第 1 天 05:30（实 day={game.CurrentDay} week={game.CurrentWeek} time={clock.CurrentTime}）");
+        Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart),
+            $"QA-NEWRUN 学业分回到开局及格档（实={academic.Grade}）");
+        Check(curfew.DormScore == GameConstants.DormScoreStart,
+            $"QA-NEWRUN 宿舍分回到满分（实={curfew.DormScore}）");
+        Check(money.Balance == GameConstants.MoneyAllowancePerMonth,
+            $"QA-NEWRUN 饭卡回到月额（实={money.Balance}）");
+        Check(Mathf.IsEqualApprox(sanity.Sanity, GameConstants.SanityStart)
+              && Mathf.IsEqualApprox(pressure.PressureValue, GameConstants.PressureStart),
+            $"QA-NEWRUN 理智/压抑回到开局（实 sanity={sanity.Sanity} pressure={pressure.PressureValue}）");
+        Check(violation.ViolationScore == 0, "QA-NEWRUN 违规分清零");
+        Check(punishment.ServedTier == 0, "QA-NEWRUN 处分档清零");
+        Check(dialogue.GetTrust("roommate_a") == GameConstants.NpcTrustStart,
+            $"QA-NEWRUN NPC 信任回到开局基线（实={dialogue.GetTrust("roommate_a")} 基线={GameConstants.NpcTrustStart}）");
+        Check(game.CurrentState == GameState.Playing, "QA-NEWRUN 重置后仍正常进入 Playing");
+
+        // 同步 Free（不是 QueueFree）：下一段紧接着 new GameManager()，单例防御会
+        // 因 Instance 尚未置空而把自己的节点 QueueFree 掉，整段断言链就会拿到失效实例
+        // 并在后续 async 续段里抛 ObjectDisposedException。口径对齐压缩学期段。
+        EventBus.ClearAll();
+        save.Free(); dialogue.Free(); money.Free(); curfew.Free();
+        academic.Free(); punishment.Free(); violation.Free();
+        sanity.Free(); pressure.Free(); clock.Free(); game.Free();
+        if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+        Check(GameManager.Instance == null, "QA-NEWRUN 段清理后 GameManager.Instance 置空");
     }
 
     // ── 读档跨午夜星期回退（试玩缺陷 1）──
@@ -2713,6 +2825,22 @@ public partial class P1aSelfTest : Node
         Check(!hud.Visible, "P1e GameState 切 MainMenu：HUD 整层隐藏");
         game.ChangeState(GameState.Playing);
         Check(hud.Visible, "P1e 回 Playing：HUD 恢复");
+
+        // —— QA-HUDFADE（八天人工通关补测 P1 缺陷）：时刻/星期/时段必须常驻 ——
+        // 本作是 8 天日程驱动、清晨与早操各只有 30 游戏分钟窗口；玩家「站着决定要不要
+        // 赶路」时最需要看时刻与天数，而旧结构把这三行也放进 HudAutoFade 的淡出 targets，
+        // 且 watch 列表里没有 time/day，于是静止 8s 后整块透明、HUD 读不出任何时间信息，
+        // 只有体力/理智/手电/时段自己变化才会短暂唤回。真实输入复测已截图复现
+        // （reports/qa-full-playthrough-2026-12-08/hudfade-01-after12s.png OCR 为空，
+        //  hudfade-02-during-move.png 同一区域可读出「15:12 第1周星期一 下午课程」）。
+        Check(UI.HudFadeRules.IsAlwaysVisible(UI.HudFadeSlot.Time)
+              && UI.HudFadeRules.IsAlwaysVisible(UI.HudFadeSlot.Day)
+              && UI.HudFadeRules.IsAlwaysVisible(UI.HudFadeSlot.Period),
+            "QA-HUDFADE 时刻/星期/时段不参与空闲淡出（日程驱动游戏不得把时间藏起来）");
+        Check(UI.HudFadeRules.IsIdleFadable(UI.HudFadeSlot.Sanity)
+              && UI.HudFadeRules.IsIdleFadable(UI.HudFadeSlot.Stamina)
+              && UI.HudFadeRules.IsIdleFadable(UI.HudFadeSlot.Battery),
+            "P11-2 理智/体力/手电仍按空闲淡出（按需显示口径不回退）");
 
         // —— DialoguePanel 端到端（DialogueSystem 四事件 → 面板渲染，P1d 契约联测）——
         var dialogue = new DialogueSystem { Name = "P1eHudDialogue" };
