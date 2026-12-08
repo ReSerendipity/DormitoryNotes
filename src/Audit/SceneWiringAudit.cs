@@ -2928,13 +2928,42 @@ namespace DormitoryNotes.Audit
             // P9 性能批（2026-11-19）销账：SSIL 实测占约 5.4 fps（40.4→46.0），
             // 高档改为 SSAO-only。before=SSAO+SSIL；after=SSAO 开、SSIL 关。
             // 判据从「必须开 SSIL」翻成「必须关 SSIL」，防止后续无意重开吃掉 45 fps 预算。
+            // AUD-704/705 口径修正（2026-12-08 八天人工通关补测的回归下钻）：
+            // 这两条原文案写死「默认高档」，但默认档是会随 HQ-10 这类画质决策变的，
+            // 审计真正该验的是「当前生效档位下，装配出来的 Environment 是否自洽」。
+            // 因此判据改为读 VisualQualitySettings.Current：
+            //   · 高度雾/天空雾/空气透视 —— 非 Low 就该有；
+            //   · 体积雾 —— High-only，属高档能力，显式升档验一次再还原。
+            // 不依赖 Default 常量（画质默认档本身可能尚未落地），也不为了变绿
+            // 把默认档改回 High。
             Check(postEnv != null && postEnv.SsaoEnabled && !postEnv.SsilEnabled,
-                "AUD-704", "P9 默认高档：SSAO 开启、SSIL 关闭（性能批销账）");
-            Check(postEnv != null && postEnv.VolumetricFogEnabled
-                  && postEnv.FogHeightDensity > 0.001f
+                "AUD-704", $"P9 当前档（{World.VisualQualitySettings.Current}）：SSAO 开启、SSIL 关闭（性能批销账）");
+            Check(postEnv != null && postEnv.FogHeightDensity > 0.001f
                   && postEnv.FogSkyAffect > 0.01f
                   && postEnv.FogAerialPerspective > 0.01f,
-                "AUD-705", "P9 默认高档：高度雾+体积雾+天空雾/空气透视");
+                "AUD-705",
+                $"P9 当前档（{World.VisualQualitySettings.Current}）：高度雾+天空雾+空气透视" +
+                $"（实 height={postEnv?.FogHeightDensity:F4} sky={postEnv?.FogSkyAffect:F3} " +
+                $"ap={postEnv?.FogAerialPerspective:F3} vol={postEnv?.VolumetricFogEnabled}）");
+
+            // 体积雾是 High-only：显式升档验能力，验完还原，不动默认档。
+            if (postEnv != null)
+            {
+                World.VisualQuality beforeQuality = World.VisualQualitySettings.Current;
+                try
+                {
+                    World.VisualQualitySettings.Current = World.VisualQuality.High;
+                    World.VisualQualitySettings.ApplyFog(postEnv);
+                    Check(postEnv.VolumetricFogEnabled && postEnv.FogHeightDensity > 0.001f,
+                        "AUD-705h",
+                        $"P9 高档能力：体积雾+高度雾（显式升档验证，实 vol={postEnv.VolumetricFogEnabled}）");
+                }
+                finally
+                {
+                    World.VisualQualitySettings.Current = beforeQuality;
+                    World.VisualQualitySettings.ApplyFog(postEnv);
+                }
+            }
 
             // AUD-720（性能批新增）：3D 内部缩放 0.9 + FSR1，是高档回到 45+ 的
             // 一半预算；若后续改回 1.0/关闭缩放，必须重新实测并留 before/after。
@@ -3144,10 +3173,13 @@ namespace DormitoryNotes.Audit
 
         private void AuditLake()
         {
-            // AUD-7xx（方案 A，源仓 CampusBuilder.cs:307-417）：水面/驳岸/阻挡与主路收岸。
+            // AUD-729~734（方案 A，源仓 CampusBuilder.cs:307-417）：水面/驳岸/阻挡与主路收岸。
+            // 编号说明：这一段历史上占用了 AUD-701~706，与 AuditPostFx 的 P9 批同一批号
+            // 完全重号（一次失败日志里「AUD-705」同时可能是体积雾或湖阻挡盒）。
+            // 2026-12-08 人工通关补测回归时按失败无法定位下钻到此，整体迁到未占用的 729~734。
             Node3D? lake = FindNodeByName(_spike, "Lake") as Node3D;
             Check(lake != null && lake.Position.IsEqualApprox(new Vector3(-6, 0, -102)),
-                "AUD-701",
+                "AUD-729",
                 $"湖体节点唯一、湖心=(-6,-102)（实={(lake == null ? "无" : lake.Position.ToString())}）");
 
             int waterCount = CountByPrefix(_spike, "WaterSurface");
@@ -3156,7 +3188,7 @@ namespace DormitoryNotes.Audit
                 && Mathf.IsEqualApprox(wm.Height, 0.1f)
                 && Mathf.IsEqualApprox(wm.TopRadius, 14f)
                 && Mathf.IsEqualApprox(water!.GlobalPosition.Y + wm.Height / 2f, 0.35f);
-            Check(waterOk, "AUD-702",
+            Check(waterOk, "AUD-730",
                 $"水面唯一、r=14、高 0.1、顶面 y=0.35（实={waterCount}）");
 
             float clearance = -1f;
@@ -3176,7 +3208,7 @@ namespace DormitoryNotes.Audit
                     Mathf.Clamp(center.X, min.X, max.X), Mathf.Clamp(center.Y, min.Z, max.Z));
                 clearance = center.DistanceTo(nearest) - bankOuter;
             }
-            Check(clearance >= 0.3f, "AUD-703",
+            Check(clearance >= 0.3f, "AUD-731",
                 $"驳岸外缘 r={bankOuter:F2} 与宿舍楼体净空≥0.3m（实={clearance:F2}m）");
 
             // S15：主路视觉是 MultiMesh 铺装，北端从模块 CustomAabb 取（节点无偏移）。
@@ -3190,7 +3222,7 @@ namespace DormitoryNotes.Audit
                 waterSouth = lake.GlobalPosition.Z + wm2.TopRadius;
                 roadOk = roadNorth > waterSouth && roadNorth - waterSouth <= 2f;
             }
-            Check(roadOk, "AUD-704",
+            Check(roadOk, "AUD-732",
                 $"主路北端收在岸前（路端 {roadNorth:F1} / 水面南缘 {waterSouth:F1}）");
 
             StaticBody3D? blocker = FindNodeByName(_spike, "LakeWaterZone") as StaticBody3D;
@@ -3201,7 +3233,7 @@ namespace DormitoryNotes.Audit
             Check(blocker != null && blockerShape != null
                   && blocker.GlobalPosition.IsEqualApprox(new Vector3(-6, 0.9f, -102))
                   && blockerShape.Size.IsEqualApprox(new Vector3(22, 3, 22)),
-                "AUD-705", "阻挡盒 22×3×22 与湖心同心且无网格（世界 (-6,0.9,-102)）");
+                "AUD-733", "阻挡盒 22×3×22 与湖心同心且无网格（世界 (-6,0.9,-102)）");
 
             Area3D? zone = FindNodeByName(_spike, "LakeZoneArea") as Area3D;
             bool zoneOk = zone != null && FindByType<World.LakeZone>(zone) != null
@@ -3216,7 +3248,7 @@ namespace DormitoryNotes.Audit
                         zoneShapeOk = true;
                 }
             }
-            Check(zoneOk && zoneShapeOk, "AUD-706",
+            Check(zoneOk && zoneShapeOk, "AUD-734",
                 "LakeZone 已挂载（Area3D r=11 = 实体盒半宽，区域边=盒面；冲岸走 PlayerMover）");
         }
 
