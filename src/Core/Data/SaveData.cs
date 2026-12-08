@@ -118,6 +118,61 @@ namespace DormitoryNotes.Core.Data
 
         // 统计
         public float TotalPlayTime;
+
+        /// <summary>
+        /// 新周目的初始档。开局值一律取 GameConstants 的唯一口径（与字段初始化器、
+        /// 旧档迁移同源），不在这里重述数字。
+        ///
+        /// 为什么要有这份工厂：GameManager.StartNewGame() 同时是「读档后进入游戏」的共用
+        /// 入口，把重置塞进它会清掉继续游戏的存档；而直接喂一份 `new SaveData()` 走还原
+        /// 管线更糟——学业分会变 0（开局应是及格档 50）、宿舍分变 0（应是满分）、
+        /// 饭卡变 0（吃不起饭）、且缺 PlayerPosition 字段会让读档路径「保持当前位置」
+        /// 把玩家留在上一周目的终点。QA-NEWRUN 测试钉住这些语义值。
+        /// </summary>
+        public static SaveData NewRunDefaults() => new SaveData
+        {
+            SaveVersion = GameConstants.CurrentSaveVersion,
+            SaveName = "新周目",
+
+            // 进度：第 1 天（星期一）05:30 起床
+            CurrentDay = 1,
+            CurrentWeek = 1,
+            CurrentDayOfWeek = (int)Weekday.Monday,
+            CurrentTime = GameConstants.DayStartTime,
+
+            // 属性：平静开局，理智/体力/手电满值
+            PressureValue = GameConstants.PressureStart,
+            SanityValue = GameConstants.SanityStart,
+            StaminaValue = GameConstants.StaminaStart,
+            GradeScore = GameConstants.GradeScoreStart,
+            ViolationScore = 0,
+            ConsecutiveLowSanityDays = 0,
+
+            // 生活：宿舍分满分、饭卡按月额、衣服干净、手电关
+            DirtValue = 0f,
+            DirtyPenaltyDay = 0,
+            DormScore = GameConstants.DormScoreStart,
+            MoneyBalance = GameConstants.MoneyAllowancePerMonth,
+            MoneyLastGrantMonth = 0,
+            BatteryValue = GameConstants.BatteryStart,
+            FlashlightOn = false,
+
+            // 处分：无记录
+            Punishment = default,
+
+            // 进度类账本全部留空（列表字段初始化器已 new()）
+            // ActiveQuests / CompletedQuests / Items / TakenPickupIds / ExamHistory /
+            // DiaryEntries / MoneyLedger / LearnedInfoIds / DiscoveredClues / NPCRelations
+
+            // 新周目必须带出生点：HasPlayerPosition=false 的语义是「旧档缺字段，保持当前位置」，
+            // 用在开局上就等于把玩家留在上一周目结束的地方。
+            HasPlayerPosition = true,
+            PlayerPosition = new SerializableVector3(
+                GameConstants.PlayerSpawnX, GameConstants.PlayerSpawnY, GameConstants.PlayerSpawnZ),
+            PlayerRotationY = GameConstants.PlayerSpawnYawDegrees,
+
+            TotalPlayTime = 0f,
+        };
     }
 
     public struct ItemSlotSaveData
