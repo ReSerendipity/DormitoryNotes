@@ -410,6 +410,28 @@ namespace DormitoryNotes.Core
             return true;
         }
 
+        /// <summary>
+        /// 新周目：把 <see cref="SaveData.NewRunDefaults"/> 走同一条还原管线
+        /// （进度→时间→压抑→理智→违规→处分→业务系统），因此背包/信任/已完成对话/
+        /// 体力/手电/玩家位置都由各系统自己按开局档清账，不在 Core 里另开第二套重置逻辑。
+        ///
+        /// 刻意不复用 LoadFromSlot：那会带「已读取存档」toast，且要求磁盘上真有这个槽。
+        /// 也刻意不改 GameManager.StartNewGame()：它同时是读档后进入游戏的共用入口，
+        /// 在里面重置会把「继续」的存档清掉。
+        /// </summary>
+        public bool StartNewRun()
+        {
+            SaveData data = SaveData.NewRunDefaults();
+            Restore(data);
+            EventBus.Publish(new GameLoadedEvent(data.CurrentDay, data.CurrentTime, NewRunSlotName));
+            EventBus.Publish(new NoticeEvent(
+                $"新的一学期开始了（第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)}）"));
+            return true;
+        }
+
+        /// <summary>新周目不是存档槽，这里只是给 GameLoadedEvent 一个可辨识的来源名。</summary>
+        public const string NewRunSlotName = "新周目";
+
         private static SaveData? Read(string path)
         {
             string json = File.ReadAllText(path);
