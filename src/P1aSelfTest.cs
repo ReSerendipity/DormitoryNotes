@@ -1428,7 +1428,7 @@ public partial class P1aSelfTest : Node
     }
 
     /// <summary>水平速度（蹲/跑断言用；Unity velocity.sqrMagnitude 口径的垂直分量剔除）。</summary>
-    private static float P1bHorizontalSpeed(PlayerController player) =>
+    private static float P1bHorizontalSpeed(FirstPersonController player) =>
         new Vector2(player.Velocity.X, player.Velocity.Z).Length();
 
     /// <summary>带计数器的 Interactable 测试子类（焦点/交互虚方法派发取证）。</summary>
@@ -1454,13 +1454,7 @@ public partial class P1aSelfTest : Node
     {
         EventBus.ClearAll();
 
-        var rt = new FirstPersonController { Name = "P1gSavePlayer" };
-        rt.AddChild(new Camera3D { Name = "Camera3D", Position = new Vector3(0f, 1.7f, 0f) });
-        rt.AddChild(new CollisionShape3D
-        {
-            Name = "CollisionShape3D",
-            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f },
-        });
+        var rt = PlayerFactory.Build("P1gSavePlayer", selfTestDrive: true);
         AddChild(rt);
         await WaitP1b(0.2f);
 
@@ -1508,19 +1502,13 @@ public partial class P1aSelfTest : Node
     {
         EventBus.ClearAll();
 
-        var rt = new FirstPersonController { Name = "P1gSouthWalker" };
-        rt.AddChild(new Camera3D { Name = "Camera3D", Position = new Vector3(0f, 1.7f, 0f) });
-        rt.AddChild(new CollisionShape3D
-        {
-            Name = "CollisionShape3D",
-            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.8f },
-        });
+        var rt = PlayerFactory.Build("P1gSouthWalker", selfTestDrive: true);
         rt.Position = new Vector3(0f, 1.0f, 40f); // 南环土带内，边界前约 11m
         AddChild(rt);
         await WaitP1b(0.2f);
 
         rt.LookTowards(new Vector3(0f, 0f, 1f)); // +Z（南）
-        // 边界取证仍按 6.5m/s 冲刺跑满 2s；正常移动速度降到 2.0/3.2 后，
+        // 边界取证仍按 6.5m/s 冲刺跑满 2s；正常移动速度降到 1.15/3.2 后，
         // 用默认速度只能走 6.4m，会在到边界前误判「中途卡住」。
         rt.WalkSpeed = 6.5f;
         rt.SprintSpeed = 6.5f;
@@ -1615,34 +1603,26 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == game && game.CurrentState == GameState.Playing,
             "P1b GameManager 挂树置 Instance 且进入 Playing");
 
-        // —— 玩家组装（Unity 同物体多组件 → 节点树等价，PlayerController 注记⑨）——
-        var player = new PlayerController { Name = "P1bPlayer", SelfTestDrive = true };
-        player.AddChild(new CollisionShape3D
-        {
-            Name = "CollisionShape3D",
-            Shape = new CapsuleShape3D { Radius = 0.5f, Height = 1.8f }, // Unity CharacterController 默认半径 0.5
-        });
-        var cam = new Camera3D { Name = "Camera3D" };
-        player.AddChild(cam);
-        var stats = new PlayerStats { Name = "PlayerStats" };
-        var flashlight = new Flashlight { Name = "Flashlight" };
+        // —— 玩家组装：走生产同款 PlayerFactory（2026-12-12 收口，数值只有一份）——
+        var player = PlayerFactory.Build("P1bPlayer", selfTestDrive: true);
+        var cam = player.GetNode<Camera3D>("Camera3D");
+        var stats = player.GetNode<PlayerStats>("PlayerStats");
+        var flashlight = player.GetNode<Flashlight>("Flashlight");
         var interaction = new InteractionSystem { Name = "InteractionSystem", SelfTestDrive = true };
-        player.AddChild(stats);
-        player.AddChild(flashlight);
         player.AddChild(interaction);
         player.Position = new Vector3(3f, 1.5f, 6f);
         AddChild(player);
 
         Check(SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? reg) && reg == player,
-            "P1b PlayerController._EnterTree 登记玩家锚点");
-        Check(!player.IsCrouching && !player.IsRunning && !player.IsAirborne,
-            "P1b 初始站立/未奔跑/着地");
+            "P1b FirstPersonController._EnterTree 登记玩家锚点");
+        Check(!player.IsCrouching && !player.IsRunning && !player.IsOnFloor(),
+            "P1b 初始站立/未奔跑/空中（入树首帧尚未落地）");
 
         // —— 落地 + 蹲高 lerp 收敛 ——
         await WaitP1b(0.6f);
         Check(player.IsOnFloor(), "P1b 玩家落地（IsOnFloor）");
-        Check(Mathf.Abs(cam.Position.Y - 1.7f) < 0.01f,
-            "P1b 相机高 lerp 收敛到 1.7（crouchTransitionSpeed=10）");
+        Check(Mathf.Abs(cam.Position.Y - PlayerFactory.EyeHeight) < 0.01f,
+            $"P1b 相机高 lerp 收敛到生产眼高 {PlayerFactory.EyeHeight}（crouchTransitionSpeed=10）");
 
         // —— PlayerStats 事件链（同步段：Publish→TickOnce 之间无帧插入）——
         EventBus.Publish(new ExternalStaminaDrainEvent(30f, "冰湖"));
@@ -1704,7 +1684,7 @@ public partial class P1aSelfTest : Node
         _p1bStamina.Clear();
         player.SelfTestJumpEdge = true;
         await WaitP1b(0.06f);
-        Check(player.IsAirborne, "P1b 起跳离地");
+        Check(!player.IsOnFloor(), "P1b 起跳离地");
         bool jumpDeducted = false;
         foreach (var e in _p1bStamina)
             if (Mathf.Abs(e.OldValue - e.NewValue - GameConstants.StaminaJumpCost) < 0.01f
@@ -1714,12 +1694,12 @@ public partial class P1aSelfTest : Node
         await WaitP1b(1.2f); // 跳高 1.1m 全弹道 ≈0.94s，落地并恢复
         Check(player.IsOnFloor(), "P1b 跳后回地面");
 
-        // —— 奔跑速度档 ——
+        // —— 奔跑速度档（生产值：SprintSpeed 3.2 / WalkSpeed 1.15）——
         player.SelfTestMoveInput = new Vector2(0f, 1f);
         player.SelfTestSprint = true;
         await WaitP1b(0.2f);
         Check(player.IsRunning, "P1b Shift+移动进入奔跑");
-        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 6f) < 0.05f, "P1b 奔跑水平速度 6");
+        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 3.2f) < 0.05f, "P1b 奔跑水平速度 3.2");
 
         // —— 蹲：遮蔽奔跑（源仓 IsRunning 属性含 !IsCrouching）——
         player.SelfTestCrouchEdge = true;
@@ -1737,35 +1717,34 @@ public partial class P1aSelfTest : Node
         stats.ApplySave(5f); // <15 → 力竭（0.2s 内恢复不解除：5+1=6）
         await WaitP1b(0.2f);
         Check(!player.IsRunning, "P1b 力竭无法奔跑");
-        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 3f) < 0.05f, "P1b 力竭退回行走速度 3");
+        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 1.15f) < 0.05f, "P1b 力竭退回行走速度 1.15");
         player.SelfTestMoveInput = Vector2.Zero;
         player.SelfTestSprint = false;
 
-        // —— 视角：度语义偏航/俯仰与 ±85 钳制（SelfTestLookDelta 为鼠标原始增量，
-        //    HandleLook 内乘 rotationSpeed=2，断言按源仓语义 ×2）——
+        // —— 视角：走与鼠标同一条 AddMobileLook 路径（0.0025 rad/px，±1.4 rad 钳制）——
+        const float pxToDeg = 0.0025f * 180f / Mathf.Pi;
         float yawBefore = player.RotationDegrees.Y;
         player.SelfTestLookDelta = new Vector2(10f, 0f);
         await WaitP1b(0.05f);
-        Check(Mathf.Abs(Mathf.Wrap(player.RotationDegrees.Y - (yawBefore + 20f), -180f, 180f)) < 0.05f,
-            "P1b 鼠标 X 偏航 +20 度（10×rotationSpeed2）");
+        Check(Mathf.Abs(Mathf.Wrap(player.RotationDegrees.Y - (yawBefore - 10f * pxToDeg), -180f, 180f)) < 0.05f,
+            "P1b 鼠标 X 10px → 偏航 -1.43 度（0.0025 rad/px）");
         player.SelfTestLookDelta = new Vector2(0f, 10f);
         await WaitP1b(0.05f);
-        Check(Mathf.Abs(Mathf.RadToDeg(cam.Rotation.X) - (-20f)) < 0.05f,
-            "P1b 鼠标 Y 俯仰 -20 度（10×rotationSpeed2）");
+        Check(Mathf.Abs(Mathf.RadToDeg(cam.Rotation.X) - (-10f * pxToDeg)) < 0.05f,
+            "P1b 鼠标 Y 10px → 俯仰 -1.43 度");
         player.SelfTestLookDelta = new Vector2(0f, -5000f);
         await WaitP1b(0.05f);
-        Check(Mathf.Abs(Mathf.RadToDeg(cam.Rotation.X) - 85f) < 0.05f,
-            "P1b 俯仰钳制到 +85 度");
+        Check(Mathf.Abs(Mathf.RadToDeg(cam.Rotation.X) - Mathf.RadToDeg(1.4f)) < 0.05f,
+            "P1b 俯仰钳制到 +1.4 rad（80.2 度）");
 
-        // —— 保底：掉出世界送回出生点 ——
-        // 送回后角色是自由落体，0.06s 里 Y 已经往下漂几厘米，所以判据取
-        // 「XZ 回到出生点 + 已越过虚空线」而不是三维距离（人群资产换档会改帧时长，旧判据会飘红）。
+        // —— 保底：掉出世界送回最后站稳点（VoidYThreshold=-20，1.5s 冷却）——
+        Vector3 lastSafe = player.GlobalPosition;
         player.GlobalPosition = new Vector3(0f, -30f, 0f);
         await WaitP1b(0.06f);
         Vector3 voidPos = player.GlobalPosition;
-        Check(Mathf.Abs(voidPos.X - 3f) < 0.05f && Mathf.Abs(voidPos.Z - 6f) < 0.05f
-              && voidPos.Y > -25f,
-            "P1b 掉出世界保底回出生点（_voidYThreshold=-25）");
+        Check(Mathf.Abs(voidPos.X - lastSafe.X) < 0.2f && Mathf.Abs(voidPos.Z - lastSafe.Z) < 0.2f
+              && voidPos.Y > -20f,
+            "P1b 掉出世界保底回最后站稳点（VoidYThreshold=-20）");
 
         // —— Flashlight：开关/耗尽自动关/表现同步 ——
         flashlight.Toggle();
@@ -1796,7 +1775,7 @@ public partial class P1aSelfTest : Node
         // —— 清理与退出语义 ——
         player.Free();
         Check(!SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _),
-            "P1b PlayerController._ExitTree 注销玩家锚点");
+            "P1b FirstPersonController._ExitTree 注销玩家锚点");
         Check(_p1bPosture[^1].Crouching == false,
             "P1b 退出时按站立广播姿态（巡查员隐蔽加成不残留）");
         game.Free();
@@ -7388,11 +7367,11 @@ public partial class P1aSelfTest : Node
         AddChild(clock);
         game.StartNewGame();
 
-        var player = new Player.PlayerController { Name = "P4BedPlayer" };
+        var player = PlayerFactory.Build("P4BedPlayer", selfTestDrive: true);
         AddChild(player);
         Check(SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? registered)
               && registered == player,
-            "P4 床-前置：PlayerController 入树登记 PlayerKey（TD-0003）");
+            "P4 床-前置：FirstPersonController 入树登记 PlayerKey（TD-0003）");
 
         var bedHost = new Node3D { Name = "P4BedHost" };
         AddChild(bedHost);
@@ -7501,10 +7480,8 @@ public partial class P1aSelfTest : Node
         game.StartNewGame();
         clock.RestoreTime(1410);
 
-        var player = new FirstPersonController { Name = "QaSleepPlayer" };
-        player.AddChild(new Camera3D { Name = "Camera3D" });
+        var player = PlayerFactory.Build("QaSleepPlayer", selfTestDrive: true);
         AddChild(player);
-        SpawnAnchors.Register(SpawnAnchors.PlayerKey, player);
 
         var quest = new QuestManager { Name = "QaSleepQuest" };
         AddChild(quest);

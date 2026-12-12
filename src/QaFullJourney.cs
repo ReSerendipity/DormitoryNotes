@@ -32,11 +32,19 @@ public partial class QaFullJourney : Node
     public const string RequestArg = "--qa-journey";
     public const string LogPrefix = "QAJ";
 
-    private const string ReportDirectory =
-        "c:/Users/user/repo/DormitoryNotes/reports/qa-full-playthrough-2026-12-08";
+    // 报告目录不写死本机路径：默认工程内 reports/，可用 DN_QA_REPORT_DIR 覆盖。
+    private static readonly string ReportDirectory = ResolveReportDirectory();
     private const string ReportFileName = "engine-journey.json";
     private const float QuestSettleSeconds = 0.35f;
     private const int MaxDialogueSteps = 80;
+
+    private static string ResolveReportDirectory()
+    {
+        string env = OS.GetEnvironment("DN_QA_REPORT_DIR");
+        return string.IsNullOrEmpty(env)
+            ? ProjectSettings.GlobalizePath("res://reports/qa-full-playthrough-2026-12-08")
+            : env;
+    }
 
     private static readonly string[] NpcIds =
     {
