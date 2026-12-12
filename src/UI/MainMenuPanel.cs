@@ -18,6 +18,7 @@ namespace DormitoryNotes.UI
     public partial class MainMenuPanel : Control
     {
         private Control? _panelRoot;
+        private Control? _host;
         private Button? _newGameButton;
         private Button? _continueButton;
         private Button? _loadButton;
@@ -37,6 +38,8 @@ namespace DormitoryNotes.UI
 
         private Action? _pendingConfirm;
 
+        private Tween? _introTween;
+
         public bool IsOpen => _panelRoot != null && _panelRoot.Visible;
 
         public void Bind(Control panelRoot, Button newGame, Button continueGame, Button load,
@@ -45,6 +48,7 @@ namespace DormitoryNotes.UI
             Button confirmYes, Button confirmNo)
         {
             _panelRoot = panelRoot;
+            _host = panelRoot.GetParent() as Control;
             _newGameButton = newGame;
             _continueButton = continueGame;
             _loadButton = load;
@@ -78,6 +82,8 @@ namespace DormitoryNotes.UI
 
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            if (_host != null)
+                _host.Visible = false;
             if (_confirmRoot != null)
                 _confirmRoot.Visible = false;
 
@@ -99,7 +105,7 @@ namespace DormitoryNotes.UI
             if (e.NewState == GameState.MainMenu)
                 ShowPanel();
             else
-                HidePanel();
+                HidePanel(closeOverlays: e.OldState == GameState.MainMenu);
         }
 
         private void OnSaveCompleted(SaveCompletedEvent e)
@@ -117,22 +123,33 @@ namespace DormitoryNotes.UI
                 return;
 
             _panelRoot.Visible = true;
+            if (_host != null)
+                _host.Visible = true;
             HideConfirm();
             RefreshContinue();
+            PlayIntro();
 
             if (DisplayServer.GetName() != "headless")
                 Input.MouseMode = Input.MouseModeEnum.Visible;
         }
 
-        private void HidePanel()
+        private void HidePanel(bool closeOverlays = true)
         {
+            _introTween?.Kill();
+            _introTween = null;
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            if (_host != null)
+                _host.Visible = false;
             HideConfirm();
 
-            // 主菜单收起时一并关掉它拉起的覆盖层，避免读档/设置面板悬空。
-            _savePanel?.Close();
-            _settingsPanel?.Close();
+            // 只在真正离开主菜单时清理它拉起的覆盖层。Playing→Paused（例如右上 O）
+            // 也会广播状态变化；隐藏的主菜单若此时 Close，会误关游戏中打开的设置。
+            if (closeOverlays)
+            {
+                _savePanel?.Close();
+                _settingsPanel?.Close();
+            }
 
             if (GameManager.Instance != null &&
                 GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState) &&
@@ -140,6 +157,86 @@ namespace DormitoryNotes.UI
             {
                 Input.MouseMode = Input.MouseModeEnum.Captured;
             }
+        }
+
+        /// <summary>
+        /// 启动动画：封面缓慢推近，标题/副标题/按钮依次淡入。
+        /// 这不是过场 CG，但至少让开机不是一帧静态黑底。
+        /// </summary>
+        private void PlayIntro()
+        {
+            if (_panelRoot == null)
+                return;
+
+            _introTween?.Kill();
+            _introTween = null;
+
+            var items = new Control?[]
+            {
+                _panelRoot.GetNodeOrNull<Control>("Title"),
+                _panelRoot.GetNodeOrNull<Control>("Subtitle"),
+                _newGameButton,
+                _continueButton,
+                _loadButton,
+                _settingsButton,
+                _quitButton,
+                _panelRoot.GetNodeOrNull<Control>("Hint"),
+            };
+
+            foreach (Control? item in items)
+            {
+                if (item != null)
+                {
+                    item.Modulate = Colors.White;
+                    item.Scale = Vector2.One;
+                }
+            }
+
+            var cover = _panelRoot.GetNodeOrNull<TextureRect>("Cover");
+            if (cover != null)
+            {
+                cover.PivotOffset = cover.Size / 2f;
+                cover.Scale = Vector2.One;
+            }
+
+            if (!HudTheme.MotionEnabled)
+                return;
+
+            _introTween = CreateTween();
+            _introTween.SetParallel(true);
+
+            if (cover != null)
+            {
+                cover.Scale = new Vector2(1.035f, 1.035f);
+                _introTween.TweenProperty(cover, "scale", Vector2.One, 7f)
+                    .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+            }
+
+            FadeItem(_panelRoot.GetNodeOrNull<Control>("Title"), 0.05f, 0.9f);
+            FadeItem(_panelRoot.GetNodeOrNull<Control>("Subtitle"), 0.35f, 0.8f);
+
+            Button?[] buttons = { _newGameButton, _continueButton, _loadButton, _settingsButton, _quitButton };
+            for (int i = 0; i < buttons.Length; i++)
+                FadeItem(buttons[i], 0.55f + i * 0.06f, 0.45f);
+
+            FadeItem(_panelRoot.GetNodeOrNull<Control>("Hint"), 0.9f, 0.5f);
+
+            Control? title = _panelRoot.GetNodeOrNull<Control>("Title");
+            if (title != null)
+            {
+                title.PivotOffset = title.Size / 2f;
+                title.Scale = new Vector2(0.96f, 0.96f);
+                _introTween.TweenProperty(title, "scale", Vector2.One, 0.9f)
+                    .SetDelay(0.05f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+            }
+        }
+
+        private void FadeItem(Control? item, float delay, float duration)
+        {
+            if (item == null || _introTween == null)
+                return;
+            item.Modulate = new Color(1f, 1f, 1f, 0f);
+            _introTween.TweenProperty(item, "modulate:a", 1f, duration).SetDelay(delay);
         }
 
         private void RefreshContinue()
