@@ -9,7 +9,7 @@
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
 - xUnit：633/633（`tests/DormitoryNotesGodot.Tests.csproj`）。
-- headless：`SPIKE_PASS built=1699 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1144`。
+- headless：`SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1144`。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
 - 画质：默认 Medium（HQ-10），帧率低于 45 只提示、不自动降档。
 - 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
@@ -181,7 +181,7 @@
   详见验收报告 §二十一。
 - 当前读数（2026-12-12 复核，取代 2026-11-19 P9-E2 读数）：Rebuild 0 错 / 30 条 addon 警告、
   `dotnet test` 633/633、headless
-  `SPIKE_PASS built=1699 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
+  `SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
   `P1A_PASS checks=1144`、
   `--audit checks=220 na=1 failures=0 groups=48/48`。画质默认 Medium（HQ-10），
   AutoTuner 低于 45fps 只提示不降档；旧读数 49.4–55.0 fps 为 P9 高档时期，仅作历史对照。
@@ -275,7 +275,7 @@ godot --headless --path . --build-solutions
 ### 自检与运行
 
 ```
-# headless 自检（判定口径：必须看到 SPIKE_PASS 且 waypoints=5/5 才算通过；
+# headless 自检（判定口径：必须看到 SPIKE_PASS 且 waypoints=5 才算通过；
 # 退出码 0 不足以判定——配额被引擎掐断时退出码同样是 0）
 # P1a 起自检还含 P1A_PASS（Core 纯逻辑断言：EventBus/TimeRules），同样必须出现
 godot --headless --path . --quit-after 30000
@@ -377,7 +377,7 @@ builds/windows/
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
   `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
 - 基线（HEAD `e120c99`）：Rebuild 0 警 0 错；`dotnet test` 538/538；headless
-  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`；
+  `SPIKE_PASS built=933 waypoints=5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`；
   `--audit checks=159 na=2 failures=0 groups=43/43`。
 - P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、其余 11 盏可见件（`33fdce9`）、
   水面 UV 漂移 + tint（`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。
