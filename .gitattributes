@@ -1,0 +1,34 @@
+# 行尾统一（2026-12-12 审查收口）
+# 背景：此前无 .gitattributes 且 core.autocrlf=true，工作树 169 个 LF / 33 个 CRLF，
+# 每次 git 操作都刷 "LF will be replaced by CRLF"，下次 checkout 还会产生整文件 diff。
+# 口径：索引与工作树统一 LF；二进制显式声明，避免被当文本处理。
+* text=auto
+
+*.cs text eol=lf
+*.gd text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.cfg text eol=lf
+*.godot text eol=lf
+*.import text eol=lf
+*.uid text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.ps1 text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.txt text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.glb binary
+*.fbx binary
+*.blend binary
+*.pck binary
+*.apk binary
+*.zip binary
+*.so binary
+*.dll binary
