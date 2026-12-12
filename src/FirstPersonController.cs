@@ -12,10 +12,10 @@ namespace DormitoryNotes.Spike;
 /// 第三轮 B1：运行时角色此前只有走/跑/跳，蹲伏只存在于未挂载的 PlayerController（P1b 迁移件）；
 /// 此处按源仓 HandleCrouch 逐值补齐（1.5 速度 / 0.9 蹲高 / 过渡 10 / 视点下降 0.8）。
 /// </summary>
-public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarget
+public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarget, IPlayerMovementState
 {
-    [Export] public float WalkSpeed { get; set; } = 4.0f;
-    [Export] public float SprintSpeed { get; set; } = 6.5f;
+    [Export] public float WalkSpeed { get; set; } = 1.15f;
+    [Export] public float SprintSpeed { get; set; } = 3.2f;
     [Export] public float CrouchSpeed { get; set; } = 1.5f;
     [Export] public float JumpVelocity { get; set; } = 4.5f;
     [Export] public float MouseSensitivity { get; set; } = 0.0025f;
@@ -23,13 +23,22 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     [Export] public float CrouchEyeDrop { get; set; } = 0.8f;
     [Export] public float CrouchTransitionSpeed { get; set; } = 10f;
 
+    /// <summary>低于此高度判定掉出世界，送回最后一次站稳的位置。</summary>
+    [Export] public float VoidYThreshold { get; set; } = -20f;
+
     /// <summary>自检直驱入口：置 SelfTestDrive=true 时覆盖键盘输入。</summary>
     public Vector2 SelfTestMoveInput { get; set; }
+    /// <summary>自检直驱：注入鼠标增量（像素），_PhysicsProcess 消费后清零（与移动沿同款语义）。</summary>
+    public Vector2 SelfTestLookDelta { get; set; }
     public bool SelfTestDrive { get; set; }
     /// <summary>蹲伏沿（等价 keydown 单次触发；由 _PhysicsProcess 消费后清零）。</summary>
     public bool SelfTestCrouchEdge { get; set; }
 
     public bool IsCrouching { get; private set; }
+    public bool IsRunning { get; private set; }
+    public bool IsMoving => new Vector2(Velocity.X, Velocity.Z).LengthSquared() > 0.1f;
+
+    private PlayerStats? _stats;
 
     /// <summary>
     /// 坐下等「锁移动」状态（WO-09c 长凳交互经 SetSeated 写入）：物理位移整段冻结
@@ -79,6 +88,10 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     public bool MobileSprintHeld { get; set; }
     /// <summary>移动端跳跃沿，_PhysicsProcess 消费后清零。</summary>
     public bool MobileJumpEdge { get; set; }
+    /// <summary>取证/自检用跳跃沿；与移动端沿同义，消费后清零。</summary>
+    public bool SelfTestJumpEdge { get; set; }
+    /// <summary>自检驱动时是否按冲刺处理；默认 true，走姿取证可关。</summary>
+    public bool SelfTestSprint { get; set; } = true;
 
     private bool _mobileInput;
     private bool _thirdPerson;
@@ -92,8 +105,14 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     private float _standShapeY;
     private float _standCameraY;
     private float _currentCameraY;
+    private bool _jumpWasPressed;
     // M7AM：第三人称机位的固定俯仰偏移；移动端/第一人称归零。
     private float _cameraPitchOffset;
+
+    // 最后一次脚踩实地的位置（掉出地图时回退）。只在 IsOnFloor 时更新，
+    // 不写坐姿/空中位置，避免把半空落点记成安全点。
+    private Vector3 _lastSafePosition;
+    private float _lastVoidRescueAt = -100f;
 
     public void SetCameraPitchOffset(float offset)
     {
@@ -104,9 +123,11 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     {
         _mobileInput = DisplayServer.GetName() == "android" || OS.HasFeature("mobile");
         _camera = GetNode<Camera3D>("Camera3D");
+        _stats = GetNodeOrNull<PlayerStats>("PlayerStats");
         _yaw = Rotation.Y;
         _standCameraY = _camera.Position.Y;
         _currentCameraY = _standCameraY;
+        _lastSafePosition = GlobalPosition;
 
         foreach (Node child in GetChildren())
         {
@@ -193,6 +214,11 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     /// </summary>
     public void ApplySave(Vector3 position, float rotationY)
     {
+        // 旧档/坏档可能把坠落中的坐标写进存档（y 已经在虚空里）：
+        // 这种点不能当读档落点，退回最后一次站稳的位置。
+        if (position.Y <= VoidYThreshold)
+            position = SafeRescuePoint();
+
         PlayerMover.Teleport(this, position, rotationY);
         _yaw = Mathf.DegToRad(rotationY);
         _pitch = 0f;
@@ -216,6 +242,11 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     public override void _UnhandledInput(InputEvent e)
     {
+        bool playing = GameManager.Instance != null &&
+                       GameManager.Instance.CurrentState == GameState.Playing;
+        if (!playing)
+            return;
+
         if (e is InputEventMouseMotion mm && !_mobileInput && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             _yaw -= mm.Relative.X * MouseSensitivity;
@@ -224,14 +255,14 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
         }
         else if (e is InputEventKey key && key.Pressed && !key.Echo
-                 && (key.Keycode == Key.V || key.PhysicalKeycode == Key.V))
+                 && e.IsActionPressed(InputActions.ToggleView))
         {
             // WO-01：PC 第一/第三人称切换（移动端走屏幕按钮，不抢 V）。
             if (!_mobileInput)
                 SetThirdPerson(!_thirdPerson);
         }
         else if (!MovementLocked && e is InputEventKey crouchKey && crouchKey.Pressed && !crouchKey.Echo
-                 && (crouchKey.Keycode == Key.C || crouchKey.PhysicalKeycode == Key.C))
+                 && e.IsActionPressed(InputActions.Crouch))
         {
             // 源仓 Input.GetKeyDown(KeyCode.C)：按沿切换（键盘/真实注入都走事件，不轮询）
             SetCrouching(!IsCrouching);
@@ -317,13 +348,31 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
+
+        if (!SelfTestDrive && (GameManager.Instance == null ||
+            GameManager.Instance.CurrentState != GameState.Playing))
+        {
+            Velocity = Vector3.Zero;
+            IsRunning = false;
+            _jumpWasPressed = Input.IsActionPressed(InputActions.Jump);
+            return;
+        }
+
         HandleCrouch(dt);
+
+        // 自检视角注入：与鼠标走同一条 AddMobileLook 路径，测的是真实 yaw/pitch 语义。
+        if (SelfTestDrive && SelfTestLookDelta != Vector2.Zero)
+        {
+            AddMobileLook(SelfTestLookDelta);
+            SelfTestLookDelta = Vector2.Zero;
+        }
 
         if (MovementLocked)
         {
             // 坐姿：位置由交互件摆好并冻结（胶囊碰撞已摘除），不能再跑重力/移动，
             // 否则没有碰撞的身体会直接落穿地面。视角仍由 HandleCrouch 负责下沉。
             Velocity = Vector3.Zero;
+            _jumpWasPressed = Input.IsActionPressed(InputActions.Jump);
             return;
         }
 
@@ -333,33 +382,43 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         if (SelfTestDrive)
         {
             input = SelfTestMoveInput;
-            sprint = true; // 自检走点用跑速压缩 headless 帧数
+            sprint = SelfTestSprint; // 自检走点用跑速压缩 headless 帧数
             jump = false;
         }
         else if (_mobileInput)
         {
             input = MobileMoveInput;
             sprint = MobileSprintHeld;
-            jump = MobileJumpEdge || Input.IsPhysicalKeyPressed(Key.Space);
+            bool spaceHeld = Input.IsActionPressed(InputActions.Jump);
+            jump = MobileJumpEdge || (spaceHeld && !_jumpWasPressed);
+            _jumpWasPressed = spaceHeld;
             MobileJumpEdge = false;
         }
         else
         {
             input = new Vector2(
-                (Input.IsPhysicalKeyPressed(Key.D) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(Key.A) ? 1f : 0f),
-                (Input.IsPhysicalKeyPressed(Key.W) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(Key.S) ? 1f : 0f));
-            sprint = Input.IsPhysicalKeyPressed(Key.Shift);
-            jump = Input.IsPhysicalKeyPressed(Key.Space);
+                Input.GetAxis(InputActions.MoveLeft, InputActions.MoveRight),
+                Input.GetAxis(InputActions.MoveBack, InputActions.MoveForward));
+            sprint = Input.IsActionPressed(InputActions.Sprint);
+            bool spaceHeld = Input.IsActionPressed(InputActions.Jump);
+            jump = spaceHeld && !_jumpWasPressed;
+            _jumpWasPressed = spaceHeld;
         }
 
         if (input.LengthSquared() > 1f)
         {
             input = input.Normalized();
         }
+        if (SelfTestJumpEdge)
+        {
+            jump = true;
+            SelfTestJumpEdge = false;
+        }
         Vector3 dir = Transform.Basis * new Vector3(input.X, 0, -input.Y);
 
-        // 源仓 GetCurrentSpeed：蹲下优先（蹲时不跑）
-        sprint = sprint && !IsCrouching;
+        // 源仓 GetCurrentSpeed：蹲下优先（蹲时不跑）；力竭时只能步行。
+        sprint = sprint && !IsCrouching && (_stats == null || !_stats.IsExhausted);
+        IsRunning = sprint;
         float speed = LocomotionRules.SelectSpeed(
             IsCrouching, sprint, WalkSpeed, SprintSpeed, CrouchSpeed);
         Vector3 v = Velocity;
@@ -369,7 +428,8 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         if (IsOnFloor())
         {
             // 源仓跳跃前置：着地且未蹲下
-            if (jump && !IsCrouching)
+            if (jump && !IsCrouching && (_stats == null ||
+                _stats.TryConsumeStamina(GameConstants.StaminaJumpCost)))
             {
                 v.Y = JumpVelocity;
             }
@@ -381,6 +441,54 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
         Velocity = v;
         MoveAndSlide();
+
+        // 掉出世界保底：Ground_Collider 只覆盖 x∈[-60,60]、z∈[-135,35]，
+        // 校门外的路肩/地图边缘没有碰撞，一脚踩空就会无限下坠。这里每帧兜底。
+        if (GlobalPosition.Y <= VoidYThreshold)
+        {
+            RescueFromVoid();
+            return;
+        }
+
+        if (IsOnFloor() && !MovementLocked)
+            _lastSafePosition = GlobalPosition;
+    }
+
+    /// <summary>可回退的安全点：最后站稳点 → 床位 → 南门出生点。</summary>
+    private Vector3 SafeRescuePoint()
+    {
+        if (_lastSafePosition.Y > VoidYThreshold + 1f)
+            return _lastSafePosition;
+
+        if (SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? bed) && bed != null
+            && bed.GlobalPosition.Y > VoidYThreshold + 1f)
+        {
+            return bed.GlobalPosition;
+        }
+
+        return new Vector3(0f, 1.0f, 4f);
+    }
+
+    /// <summary>
+    /// 掉到 VoidYThreshold 以下时送回安全点。用 PlayerMover.Teleport 而不是直改
+    /// GlobalPosition，保证 CharacterBody3D 的碰撞查询/速度一起复位。
+    /// </summary>
+    private void RescueFromVoid()
+    {
+        float now = Time.GetTicksMsec() / 1000f;
+        Vector3 target = SafeRescuePoint();
+
+        PlayerMover.Teleport(this, target, RotationDegrees.Y);
+        Velocity = Vector3.Zero;
+        _lastSafePosition = target;
+
+        // 下坠中每帧都会触发，加 1.5s 冷却，避免刷屏与反复传送。
+        if (now - _lastVoidRescueAt >= 1.5f)
+        {
+            _lastVoidRescueAt = now;
+            EventBus.Publish(new NoticeEvent("你掉出了地图，已送回安全位置。"));
+            GD.Print($"[VoidRescue] from below {VoidYThreshold:F0}m -> {target}");
+        }
     }
 
     /// <summary>
@@ -437,3 +545,4 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         EventBus.Publish(new PlayerPostureChangedEvent(IsCrouching));
     }
 }
+

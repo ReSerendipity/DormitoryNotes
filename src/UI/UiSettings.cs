@@ -1,12 +1,13 @@
 using Godot;
 using DormitoryNotes.Core;
+using DormitoryNotes.World;
 
 namespace DormitoryNotes.UI
 {
     /// <summary>
-    /// P9-D3 UI 可访问性持久化（2026-11-18）：字号档与高对比写
+    /// P9-D3 / HQ-10 UI 设置持久化：字号档、高对比、动效与画质写
     /// <c>user://ui_settings.cfg</c>（与结局标记同用 ConfigFile，不新建存档结构）。
-    /// 读取只发生在 GUI 启动的 HUD 建造之前；headless 审计/自检不读，保持基线可复现。
+    /// 读取只发生在 GUI 启动的 HUD/场景建造之前；headless 审计/自检不读，保持基线可复现。
     /// </summary>
     public static class UiSettings
     {
@@ -47,6 +48,34 @@ namespace DormitoryNotes.UI
             Error err = cfg.Save(path);
             if (err != Error.Ok)
                 GD.PushWarning($"[P9] ui settings save failed: {err}");
+        }
+
+        /// <summary>HQ-10：读取玩家画质档；缺键/损坏回退 Medium，返回 false 仅表示没有可用配置。</summary>
+        public static bool TryLoadQuality(out VisualQuality quality,
+            string path = UiAccessibilityRules.SettingsPath)
+        {
+            quality = VisualQualitySettings.Default;
+            var cfg = new ConfigFile();
+            if (cfg.Load(path) != Error.Ok)
+                return false;
+
+            Variant value = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.QualityKey, VisualQualitySettings.Default.ToString());
+            quality = VisualQualitySettings.Parse(value.AsString(), VisualQualitySettings.Default);
+            return true;
+        }
+
+        /// <summary>HQ-10：只写 quality 键，保留同一 cfg 内的字号/对比/动效值。</summary>
+        public static void SaveQuality(VisualQuality quality,
+            string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            cfg.Load(path);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.QualityKey,
+                quality.ToString());
+            Error err = cfg.Save(path);
+            if (err != Error.Ok)
+                GD.PushWarning($"[P9] quality setting save failed: {err}");
         }
     }
 }
