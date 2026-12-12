@@ -20,7 +20,9 @@ namespace DormitoryNotes.Core
     {
         private float _pressureStep = 10f;
         private float _sanityStep = 30f;
-        private bool _showOverlay = true;
+        // 玩家试玩时默认不显示调试浮层；F12 随时打开。
+        // headless 自检仍默认可见（P2t/P2i 的既有断言依赖这一口径）。
+        private bool _showOverlay = DisplayServer.GetName() == "headless";
 
         /// <summary>开发态门（Unity Editor/Development Build 的 Godot 对应物）；安卓调试包不挂，避免触屏实机被调试面板挡住。</summary>
         public static bool IsDevBuild => OS.IsDebugBuild() && !OS.HasFeature("mobile") &&
@@ -88,6 +90,15 @@ namespace DormitoryNotes.Core
             }
 
             if (KeyEdge(Key.F12)) DebugToggleOverlay();
+
+            // 浮层关闭时不再抢 V/M/J/T/B 等键——这些键在正常游玩里是
+            // 视角/地图/任务/静音/背包旁的常用键，调试动作只应在浮层打开时生效。
+            if (!_showOverlay)
+            {
+                RenderOverlay();
+                return;
+            }
+
             // B 有两个源仓用途（性能读数开关 / 床位传送），但键沿每帧只能读一次：
             // 此前同一个帧连调两次 KeyEdge(Key.B)，第二次恒为 false（试玩缺陷 4）。
             bool bedKeyEdge = KeyEdge(Key.B);

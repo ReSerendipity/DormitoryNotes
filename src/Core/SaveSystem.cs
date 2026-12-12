@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using Godot;
 using DormitoryNotes.Core.Data;
@@ -68,6 +69,12 @@ namespace DormitoryNotes.Core
         private string _saveRootDir = ".";
 
         /// <summary>
+        /// headless 自检/审计的存档根目录覆盖：进程级设置，避免自检写坏玩家真档。
+        /// GUI 启动保持 null，走真实 user://。
+        /// </summary>
+        public static string? DebugRootOverride { get; set; }
+
+        /// <summary>
         /// STJ 序列化口径：SaveData 全公共字段须 IncludeFields；缩进对齐源仓 prettyPrint。
         /// public：序列化语义是存档格式契约的一部分，tests/ 双轨直测。
         /// </summary>
@@ -90,6 +97,12 @@ namespace DormitoryNotes.Core
             }
 
             Instance = this;
+            // headless 自检隔离优先：绝不把 P1A/审计的中间态写进玩家真档
+            if (!string.IsNullOrEmpty(DebugRootOverride))
+            {
+                _saveRootDir = DebugRootOverride;
+                return;
+            }
             // Application.persistentDataPath 的 Godot 等价：user:// 全局化
             string userDir = ProjectSettings.GlobalizePath("user://");
             if (!string.IsNullOrEmpty(userDir))
@@ -278,13 +291,9 @@ namespace DormitoryNotes.Core
             }
 
             string path = SlotPath(_saveRootDir, slotName);
-            try
+            if (!TryWriteAtomic(path, json, out string writeError))
             {
-                File.WriteAllText(path, json);
-            }
-            catch (Exception e)
-            {
-                GD.PrintErr($"[Save] 写入 {path} 失败：" + e.Message);
+                GD.PrintErr($"[Save] 写入 {path} 失败：{writeError}");
                 EventBus.Publish(new NoticeEvent("存档失败：无法写入文件。"));
                 return false;
             }
@@ -410,6 +419,28 @@ namespace DormitoryNotes.Core
             return true;
         }
 
+        /// <summary>
+        /// 新周目：把 <see cref="SaveData.NewRunDefaults"/> 走同一条还原管线
+        /// （进度→时间→压抑→理智→违规→处分→业务系统），因此背包/信任/已完成对话/
+        /// 体力/手电/玩家位置都由各系统自己按开局档清账，不在 Core 里另开第二套重置逻辑。
+        ///
+        /// 刻意不复用 LoadFromSlot：那会带「已读取存档」toast，且要求磁盘上真有这个槽。
+        /// 也刻意不改 GameManager.StartNewGame()：它同时是读档后进入游戏的共用入口，
+        /// 在里面重置会把「继续」的存档清掉。
+        /// </summary>
+        public bool StartNewRun()
+        {
+            SaveData data = SaveData.NewRunDefaults();
+            Restore(data);
+            EventBus.Publish(new GameLoadedEvent(data.CurrentDay, data.CurrentTime, NewRunSlotName));
+            EventBus.Publish(new NoticeEvent(
+                $"新的一学期开始了（第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)}）"));
+            return true;
+        }
+
+        /// <summary>新周目不是存档槽，这里只是给 GameLoadedEvent 一个可辨识的来源名。</summary>
+        public const string NewRunSlotName = "新周目";
+
         private static SaveData? Read(string path)
         {
             string json = File.ReadAllText(path);
@@ -495,6 +526,68 @@ namespace DormitoryNotes.Core
             catch (Exception e)
             {
                 GD.PrintErr("[Save] 损坏存档备份失败：" + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 原子写存档：先写 <c>save_x.json.tmp</c> 并 fsync，再备份旧档为 <c>.bak</c>，
+        /// 最后同目录 rename 覆盖。任何一步失败都保留原档——进程被杀 / 断电 / 磁盘满
+        /// 不再留下半截 JSON（旧实现直接 WriteAllText 覆盖，最坏情况整槽丢失）。
+        ///
+        /// 跨平台取舍：不用 File.Replace（Android/Mono 上可能 PlatformNotSupported），
+        /// 改「拷贝旧档 → Move(overwrite)」；同目录 rename 在 NTFS/ext4 上原子，
+        /// 两次系统调用之间崩溃也只会留下完整旧档 + 完整 .bak。
+        /// public 供 tests/ 直接注入失败路径。
+        /// </summary>
+        public static bool TryWriteAtomic(string path, string content, out string error)
+        {
+            error = string.Empty;
+            string? dir = Path.GetDirectoryName(path);
+            string tmp = path + ".tmp";
+            string backup = path + ".bak";
+
+            try
+            {
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                // FileShare.None：第二个存档进程不能同时写同一槽
+                // 注：Godot 的 FileAccess 枚举会遮蔽 System.IO.FileAccess，必须写全名
+                using (var stream = new FileStream(
+                           tmp, FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                {
+                    writer.Write(content);
+                    writer.Flush();
+                    stream.Flush(true); // 落盘再替换，防「rename 成功但内容是空的」
+                }
+
+                if (File.Exists(path))
+                {
+                    File.Copy(path, backup, true);
+                    File.Move(tmp, path, true);
+                }
+                else
+                {
+                    File.Move(tmp, path);
+                }
+
+                return true;
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                try
+                {
+                    if (File.Exists(tmp))
+                        File.Delete(tmp);
+                }
+                catch
+                {
+                    // 清理失败不覆盖原始错误
+                }
+
+                return false;
             }
         }
 

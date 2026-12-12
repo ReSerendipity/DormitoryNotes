@@ -45,7 +45,7 @@ jobs:
         name: Checkout
 
       - uses: actions/setup-dotnet@v4
-        name: Setup .NET SDK 10（镜像本机 ~/.dotnet 10.0.403 实测口径；csproj 目标 net8.0）
+        name: Setup .NET SDK 10（镜像本机 ~/.dotnet 10.0.403 实测口径；csproj 目标 net9.0）
         with:
           dotnet-version: '10.0.x'
 
@@ -70,7 +70,11 @@ jobs:
 
       - name: Import assets（全新 runner 必须先重建导入缓存）
         run: |
-          GODOT_CONSOLE="$(dirname "$(which godot)")"/*_console.exe
+          # setup-godot 默认把 Godot 装到 $GITHUB_WORKSPACE/godot，PATH 里的 godot 只是入口；
+          # Windows 必须用同目录的 *_console.exe 才能拿到同步 stdout。
+          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE" -maxdepth 6 -iname '*_console.exe' 2>/dev/null | head -n 1 || true)"
+          [ -n "$GODOT_CONSOLE" ] || GODOT_CONSOLE="$(which godot)"
+          echo "Godot console: $GODOT_CONSOLE"
           "$GODOT_CONSOLE" --headless --path . --import
 
       # 审计退出码 0/1 即门控；SCENE_AUDIT_PASS 行为取证（含 failures 计数）。
@@ -78,5 +82,16 @@ jobs:
       - name: Scene wiring audit
         run: |
           set -o pipefail
-          GODOT_CONSOLE="$(dirname "$(which godot)")"/*_console.exe
-          "$GODOT_CONSOLE" --headless --path . -- --audit | tee audit-output.log | grep -E "SCENE_AUDIT_PASS"
+          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE" -maxdepth 6 -iname '*_console.exe' 2>/dev/null | head -n 1 || true)"
+          [ -n "$GODOT_CONSOLE" ] || GODOT_CONSOLE="$(which godot)"
+          echo "Godot console: $GODOT_CONSOLE"
+          # 不打 grep：失败行 SCENE_AUDIT_FAIL 必须留在日志里，门控仍由 pipefail+退出码
+          "$GODOT_CONSOLE" --headless --path . -- --audit | tee audit-output.log
+
+      - name: Upload audit log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-output
+          path: audit-output.log
+

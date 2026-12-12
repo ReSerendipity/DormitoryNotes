@@ -5,14 +5,24 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
+## 当前读数（2026-12-12 复核）
+
+- 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
+- xUnit：633/633（`tests/DormitoryNotesGodot.Tests.csproj`）。
+- headless：`SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1144`。
+- 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
+- 画质：默认 Medium（HQ-10），帧率低于 45 只提示、不自动降档。
+- 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
+
+
 ## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口）
 
 - **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；C# 只保留碰撞体、语义区、锚点、合批与灯光。
-- **收口现状**：126 件 GLB / 190.4 MB / 11 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample）/ 33 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
+- **收口现状（2026-12-12 复核）**：178 件 GLB / 168.6 MB / 30 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 33 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
 - **剩余代码几何 238 处 / 3 个文件**（`CampusSpike.cs` 205、`World/ClassroomPilot.cs` 32、`PlayerAvatar.cs` 1），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
 - **贴图导入**：`assets/art/models/**` 全部 `compress/mode=2`（VRAM 压缩 / BC7，法线图 `normal_map=1` 走 BC5，mipmap 保持开）；`assets/art/surfaces/AC_*` 6 张 CC0 地面图按 AUD-551 保持**无损**（压缩会在整片路面/广场上出带状）。改口径：`python art\tools\set_tex_import.py --apply` 再 `godot --headless --path . --import`，源图不动、可 `git checkout` 回退。收口实测显存 5535 → **1922 MB**（models 297 张 → 2026，再 `assets/art/textures/**` 33 张图集 → 1922）。
 - 口径总账与风险：[reports/blender-migration/FINAL.md](reports/blender-migration/FINAL.md)。
-- Blender 源文件必须入库 `art/src/<category>/*.blend`（11 个，逐批复现命令见各批 `Sxx-report.md` §可重跑命令）。
+- Blender 源文件必须入库 `art/src/<category>/*.blend`（30 个，逐批复现命令见各批 `Sxx-report.md` §可重跑命令）。
 - 单位 1 unit = 1 m、pivot 在底面中心、正面朝 -Z、**禁止非均匀缩放**（教学楼 `_teachingScaleRoot` 1.25× 在资产化时撤掉）。
 - 材质走 glTF PBR（albedo/normal/roughness/metallic/AO），单件 ≤2 槽、实例共享（AUD-541）；重复件须"单 mesh 单材质"以便 MultiMesh。
 - 碰撞不用 trimesh：由代码包围盒/凸包表驱动 `StaticBody3D`；AUD 计数判据随批次按实测改口径。
@@ -169,13 +179,12 @@
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
   审计 43→44 组（AUD-255~258），GUI 截图 `builds/windows/shot-p7-*.png`（不入库）。
   详见验收报告 §二十一。
-- 当前读数（2026-11-19 P9-E2 复跑）：Rebuild 0 错 / 30 条 addon 警告（并行对话桥）、
-  `dotnet test` 574/574、headless
-  `SPIKE_PASS built=1864 waypoints=5/5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
-  `P1A_PASS checks=1073`（磁盘有自动档分支；无自动档时 1072）、
-  `--audit checks=208 na=1 failures=0 groups=48/48`。高档前台 probe 49.4–55.0 fps、
-  正常启动 auto 48.4–51.3（3/3 保持高档）；中/低档 120 fps（vsync 上限）。
-  B2/B3/E 的 40.7/39.9/40.6 与 47.2、39.3/40.2 均为性能批前旧读数。
+- 当前读数（2026-12-12 复核，取代 2026-11-19 P9-E2 读数）：Rebuild 0 错 / 30 条 addon 警告、
+  `dotnet test` 633/633、headless
+  `SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` +
+  `P1A_PASS checks=1144`、
+  `--audit checks=220 na=1 failures=0 groups=48/48`。画质默认 Medium（HQ-10），
+  AutoTuner 低于 45fps 只提示不降档；旧读数 49.4–55.0 fps 为 P9 高档时期，仅作历史对照。
   性能读数必须让 Godot 窗口在前台；未聚焦时 Windows 会压到 35–42 fps。
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
@@ -194,7 +203,7 @@
   `DOTNET_ROOT` 才会被 MSBuild 与 GodotTools 发现。
 - **SDK 8 未安装且按用户决定不下载**；本仓不宣称「已支持 SDK 8」。
 
-正式构建路径（唯一验证口径，实测 0 警告 0 错误）：
+正式构建路径（唯一验证口径，实测 0 错误 / 30 条第三方 addon 警告，`src/` 0 条）：
 
 ```powershell
 $env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
@@ -211,6 +220,13 @@ dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 
 ```powershell
 dotnet test tests/DormitoryNotesGodot.Tests.csproj
+```
+
+四条基线一键复跑（Rebuild + xUnit + headless 自检 + 场景审计，约 2.5 分钟；
+`-SkipHeadless` 只跑前两条）：
+
+```powershell
+powershell -File tools/verify.ps1
 ```
 
 ### 集成测试（gdUnit4Net 第三轨，2026-11-18 接入）
@@ -259,7 +275,7 @@ godot --headless --path . --build-solutions
 ### 自检与运行
 
 ```
-# headless 自检（判定口径：必须看到 SPIKE_PASS 且 waypoints=5/5 才算通过；
+# headless 自检（判定口径：必须看到 SPIKE_PASS 且 waypoints=5 才算通过；
 # 退出码 0 不足以判定——配额被引擎掐断时退出码同样是 0）
 # P1a 起自检还含 P1A_PASS（Core 纯逻辑断言：EventBus/TimeRules），同样必须出现
 godot --headless --path . --quit-after 30000
@@ -361,7 +377,7 @@ builds/windows/
 - 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
   `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
 - 基线（HEAD `e120c99`）：Rebuild 0 警 0 错；`dotnet test` 538/538；headless
-  `SPIKE_PASS built=933 waypoints=5/5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`；
+  `SPIKE_PASS built=933 waypoints=5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`；
   `--audit checks=159 na=2 failures=0 groups=43/43`。
 - P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、其余 11 盏可见件（`33fdce9`）、
   水面 UV 漂移 + tint（`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using DormitoryNotes.Core;
@@ -160,6 +160,7 @@ namespace DormitoryNotes.Spike
         private float _crouchBlend;
         private float _crouchOffset;
         private bool _crouchPosed;
+        private float _airBlend;
         private float _gaitScale;
         private bool _gaitIdle = true;
         private bool _idleHold = true;
@@ -200,18 +201,58 @@ namespace DormitoryNotes.Spike
         private const float GaitMinScale = 0.9f;
         private const float GaitMaxScale = 3.2f;
         private const float GaitAccel = 7f;
-        // WO-08c：v4 重定向后从 GLB 实测（art/tools/retarget_hero_v3_locomotion.py 日志）——
-        // walk 2.0s/步幅 0.427m → clip 地速 0.427 m/s；run 1.1s/步幅 0.584m → 1.062 m/s。
-        // 旧值 0.70 / 2.60 高估 run 约 2.4×，是 4.0m/s 下倍率只给 1.54×、脚底拖地滑行的根因。
-        // 倍率上限按「步频不超过 ≈4.5 步/秒」给到 2.5×；4.0m/s 仍有约 1/3 残余滑步，
-        // 6.5m/s 冲刺需要真冲刺 clip（见 WO-08 报告 §残余滑步）。
-        private const float LocomotionRunSpeed = 1.2f;
-        private const float WalkClipGroundSpeedV3 = 0.427f;
-        private const float RunClipGroundSpeedV3 = 1.062f;
+
+        // HQ-03/09：头部只有一个 basecolor 贴图可用。用亮度拆发丝/皮肤：
+        // 黑发低粗糙 + 冷色偏移 + 轻微边缘光，皮肤保持 0.74 粗糙；
+        // 不再给头部接已判弃的 normal/roughness 原图。
+        private const string HeroHeadShaderCode = @"
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D albedo_tex : source_color;
+uniform float hair_roughness = 0.55;
+uniform float skin_roughness = 0.70;
+uniform float hair_tint = 0.22;
+
+void fragment() {
+    vec3 c = texture(albedo_tex, UV).rgb;
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float hair = 1.0 - smoothstep(0.045, 0.20, lum);
+    ALBEDO = mix(c, c * vec3(0.88, 0.94, 1.03), hair * hair_tint);
+    ROUGHNESS = mix(skin_roughness, hair_roughness, hair);
+    SPECULAR = mix(0.14, 0.18, hair);
+    METALLIC = 0.0;
+    RIM = 0.10 * hair;
+    RIM_TINT = 0.42;
+}
+";
+        // HQ 实测（reports/hero-quality/hq07b-stride-walkrun2.log）：
+        // 正常 walk 的脚相对身体行程 0.67m/周期，run 0.88m；蹲姿把步幅压到 0.45m，
+        // 所以蹲行必须单独用 CrouchClipGroundSpeed，不能跟站姿 walk 共用。
+        private const float WalkClipGroundSpeedV3 = 0.67f;
+        private const float RunClipGroundSpeedV3 = 0.88f;
+        private const float CrouchClipGroundSpeedV3 = 0.45f;
         private const float WalkPlayMin = 0.90f;
-        private const float WalkPlayMax = 2.50f;
         private const float RunPlayMin = 0.95f;
-        private const float RunPlayMax = 2.50f;
+
+        // —— HQ-07c 程序化走姿 ——
+        // HQ walk clip 的腿在摆动相横跨身体中线（正面看两腿交叉成麻花），步幅又只有
+        // 0.67m/周期：要靠 2.99× 播放去凑 2.0m/s，步频 3.1 周期/秒，观感是「螺旋腿 + 碎步风暴」。
+        // 正常站姿不再靠 clip 倍率：冻结在 passing 相（手臂下垂、躯干中立）→ 腿复位 →
+        // 矢状面两骨 IK 驱动脚落在「前 0.29m → 后 0.29m」的地面轨迹上，支撑相脚贴地、
+        // 摆动相抬 6cm。相位按「真实地速 ÷ 每周期步幅」推进，腿只在矢状面里动，不可能交叉。
+        private const float WalkCycleMeters = 0.9f;   // 每周期（两步）行进
+        private const float WalkDuty = 0.58f;         // 支撑相占比
+        private const float WalkHipDrop = 0.035f;     // 髋比 rest 低多少（走路微屈膝）
+        private const float WalkFootLift = 0.06f;     // 摆动相抬脚
+        private const float WalkArmDeg = 15f;
+        private const float WalkElbowDeg = 10f;
+        private float _walkPhase;
+        private float _walkBlend;
+        private float _walkLegA = -1f;
+        private float _walkLegB = -1f;
+        private float _walkHipToAnkle = -1f;
+        private float _walkSkelScale = 1f;
 
         /// <summary>
         /// M7AS / M7AV：AI 生成并绑骨的写实主角。
@@ -226,7 +267,11 @@ namespace DormitoryNotes.Spike
             // WO-08：Tripo H3.1 高模 v3（144k→120k tris / 4K PBR / 8K 源贴图）。
             // 已在 Blender 预处理到 1.70m 身高、脚底原点，scale=1。
             // WO-08c：v4 全身（图生 3D 双视图 + Tripo 绑骨 67 骨）优先；v3 半身作兜底。
-            if (TryLoadCharacterModel("res://assets/art/models/avatar/ai_hero_v4_all.glb", 1f,
+            // HQ：v4 原几何重导（60fps/切线/无内嵌贴图），先于 v4 原包加载；
+            // 若 Godot 尚未导入或文件缺失，自动回退到 ai_hero_v4_all.glb。
+            if (TryLoadCharacterModel("res://assets/art/models/avatar/ai_hero_v4_hq.glb", 1f,
+                    new Vector3(0f, 270f, 0f))
+                || TryLoadCharacterModel("res://assets/art/models/avatar/ai_hero_v4_all.glb", 1f,
                     new Vector3(0f, 270f, 0f))
                 || TryLoadCharacterModel("res://assets/art/models/avatar/ai_hero_v3_all.glb", 1f,
                     new Vector3(0f, 270f, 0f))
@@ -301,16 +346,16 @@ namespace DormitoryNotes.Spike
             Material? headMat = null;
             if (headAlbedo != null)
             {
-                // 皮肤按 M7BG 的口径：只削高光，粗糙 0.78、镜面 0.16，避免「磨砂塑料脸」。
-                headMat = new StandardMaterial3D
+                // HQ-03：头部 normal/roughness 原图已判弃（面部黑斑/银灰斑块），
+                // 只保留 basecolor；用亮度区分发丝/皮肤，给发丝低粗糙与冷色偏移。
+                var headShader = new Shader { Code = HeroHeadShaderCode };
+                var headShaderMat = new ShaderMaterial
                 {
                     ResourceName = "HeroV4Head",
-                    AlbedoTexture = headAlbedo,
-                    Metallic = 0f,
-                    MetallicSpecular = 0.16f,
-                    Roughness = 0.78f,
-                    TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                    Shader = headShader,
                 };
+                headShaderMat.SetShaderParameter("albedo_tex", headAlbedo);
+                headMat = headShaderMat;
             }
             int headSurfaces = 0;
             foreach (var mesh in _aiModelNode
@@ -586,10 +631,10 @@ namespace DormitoryNotes.Spike
             model.Scale = new Vector3(AvatarWidthScale, 1f, AvatarDepthScale);
             AddChild(model);
             ScaleHeadCluster(model);
-            _legL = model.FindChild("LegL", true, false) as Node3D;
-            _legR = model.FindChild("LegR", true, false) as Node3D;
-            _armL = model.FindChild("ArmL", true, false) as Node3D;
-            _armR = model.FindChild("ArmR", true, false) as Node3D;
+            _legL = (model.FindChild("LegL", true, false) as Node3D)!;
+            _legR = (model.FindChild("LegR", true, false) as Node3D)!;
+            _armL = (model.FindChild("ArmL", true, false) as Node3D)!;
+            _armR = (model.FindChild("ArmR", true, false) as Node3D)!;
             if (_legL == null || _legR == null || _armL == null || _armR == null)
             {
                 model.QueueFree();
@@ -878,7 +923,7 @@ namespace DormitoryNotes.Spike
         /// <summary>角色自阴影关闭后，用一张椭圆软阴影补回脚下的接地感。</summary>
         private void AddBlobShadow()
         {
-            var image = Image.Create(64, 64, false, Image.Format.Rgba8);
+            var image = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
             for (int y = 0; y < 64; y++)
             {
                 for (int x = 0; x < 64; x++)
@@ -994,9 +1039,8 @@ namespace DormitoryNotes.Spike
         }
 
         /// <summary>
-        /// WO-08c 三动作档位：停步 idle（1×）、1.2m/s 以下 walk（按实测地速反解倍率）、
-        /// 以上 run。4.0m/s 落在 run 2.50× 上限，6.5m/s 冲刺同顶上限（残余滑步见报告）。
-        /// 蹲行固定 1× 播走，不再把走路 clip 快放到 2×。
+        /// 三动作档位：停步 idle（1×）、正常移动 walk（2.0m/s，按实测 0.67m/周期反解 2.99×）、
+        /// Shift 冲刺 run（3.2m/s，3.20× 上限，滑步比 0.12）；蹲行用 0.45m/周期的蹲姿地速反解。
         /// </summary>
         private void UpdateLocomotion(Vector3 velocity, float speed, float delta)
         {
@@ -1056,17 +1100,17 @@ namespace DormitoryNotes.Spike
             _crouchClipActive = false;
             string clip;
             float target;
-            if (speed < LocomotionRunSpeed)
+            if (_owner.IsCrouching || !_owner.IsRunning)
             {
                 clip = _clipWalk;
                 target = _owner.IsCrouching
-                    ? 1f
-                    : Mathf.Clamp(speed / WalkClipGroundSpeedV3, WalkPlayMin, WalkPlayMax);
+                    ? Mathf.Clamp(speed / CrouchClipGroundSpeedV3, 1f, GaitMaxScale)
+                    : Mathf.Clamp(speed / WalkClipGroundSpeedV3, WalkPlayMin, GaitMaxScale);
             }
             else
             {
                 clip = _clipRun;
-                target = Mathf.Clamp(speed / RunClipGroundSpeedV3, RunPlayMin, RunPlayMax);
+                target = Mathf.Clamp(speed / RunClipGroundSpeedV3, RunPlayMin, GaitMaxScale);
             }
             if (velocity.Dot(-_owner.GlobalTransform.Basis.Z) < -0.05f)
             {
@@ -1167,6 +1211,12 @@ namespace DormitoryNotes.Spike
         // 骨架 +X 落在人物的 −X 上；第一版用 +X，实测手往身后甩了 22cm）。
         private const float CrouchUpperArmDeg = Player.CrouchPose.UpperArmDeg;
         private const float CrouchElbowDeg = Player.CrouchPose.ElbowDeg;
+        // 跳跃没有独立 clip：起跳后冻结 idle，按竖直速度叠一个对称收腿。
+        // 竖直速度越大越接近顶点，收腿越深；落地前自动放平，避免空中还在跑步。
+        private const float AirBlendSpeed = 10f;
+        private const float AirThighDeg = 18f;
+        private const float AirKneeDeg = 60f;
+        private const float AirSpineDeg = 4f;
         // 站立定格帧：扫完整条 2s 步行循环（tools/probe_idle_frame.gd），
         // t=0.25 时两脚踝都在 0.140、差 0.000，是唯一「双脚都在地上」的 passing 相；
         // 用 rest 姿态站立会让手臂张成 A-pose，所以站立也借这一帧。
@@ -1248,6 +1298,181 @@ namespace DormitoryNotes.Spike
             _aiModelNode.Position = AiModelOffset + new Vector3(0f, _crouchOffset, 0f);
         }
 
+        /// <summary>把双腿骨恢复到绑定姿态，去掉 walk passing 相残留的左右不对称。</summary>
+        private void ResetLegPoseToRest()
+        {
+            if (_skel == null)
+                return;
+            int[] bones = { _hipsBone, _spineBone, _spine1Bone,
+                _upLegBoneL, _upLegBoneR, _shinBoneL, _shinBoneR, _footBoneL, _footBoneR };
+            foreach (int bone in bones)
+            {
+                if (bone < 0)
+                    continue;
+                Transform3D rest = _skel.GetBoneRest(bone);
+                _skel.SetBonePosePosition(bone, rest.Origin);
+                _skel.SetBonePoseRotation(bone, rest.Basis.GetRotationQuaternion());
+            }
+        }
+
+        /// <summary>空中以 walk passing 为底、叠对称收腿；不依赖 jump clip，落地由 locomotion 接管。</summary>
+        private void ApplyJumpPose()
+        {
+            if (_skel == null || _aiModelNode == null || _airBlend <= 0.0005f)
+                return;
+            // 顶点附近 tuck=1，起跳/落地 tuck=0；用 smoothstep 让过渡不突然。
+            float raw = Mathf.Clamp(1f - Mathf.Abs(_owner.Velocity.Y) / 4.5f, 0f, 1f);
+            float tuck = raw * raw * (3f - 2f * raw);
+            float blend = _airBlend;
+            float thigh = Mathf.DegToRad(10f + AirThighDeg * tuck) * blend;
+            float knee = Mathf.DegToRad(18f + AirKneeDeg * tuck) * blend;
+            BendBone(_upLegBoneL, thigh);
+            BendBone(_upLegBoneR, -thigh);
+            BendBone(_shinBoneL, -knee);
+            BendBone(_shinBoneR, knee);
+            BendBone(_footBoneL, knee - thigh);
+            BendBone(_footBoneR, thigh - knee);
+            BendBone(_spineBone, Mathf.DegToRad(AirSpineDeg * tuck) * blend);
+            // 手臂略向后下方压，避免空中还保持待机时的抱手姿势。
+            float arm = Mathf.DegToRad(8f + 14f * tuck) * blend;
+            BendBoneInSkeletonSpace(_upperArmBoneL, Vector3.Left, -arm);
+            BendBoneInSkeletonSpace(_upperArmBoneR, Vector3.Left, -arm);
+        }
+
+        /// <summary>
+        /// HQ-07c 程序化走姿：把 walk 冻结在 passing 相，腿用矢状面两骨 IK 重写，
+        /// 手臂从 passing 相叠前后摆。彻底绕开 clip 的交叉腿与超高步频。
+        /// </summary>
+        private void ApplyWalkPose(float delta)
+        {
+            if (_skel == null || _aiModelNode == null)
+                return;
+            float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
+            bool walking = _hasLocomotion && _activeClip == _clipWalk
+                && !_owner.IsCrouching && !_owner.IsRunning && !_seated
+                && !_idleHold && !_crouchClipActive && _airBlend <= 0.05f
+                && Mathf.Abs(_gaitScale) > 0.05f && speed > 0.12f;
+            if (!walking)
+            {
+                _walkBlend = 0f;
+                return;
+            }
+            EnsureWalkLegMetrics();
+            if (_walkLegA <= 0f)
+                return;
+            _walkBlend = Mathf.MoveToward(_walkBlend, 1f, 10f * delta);
+            if (_walkBlend <= 0.0005f)
+                return;
+
+            // 底座冻在 passing 相：手臂自然下垂、躯干中立。腿随后整体复位重写。
+            _aiAnim!.SpeedScale = 0f;
+            double length = _aiAnim.CurrentAnimationLength;
+            if (length > 0.01)
+                _aiAnim.Seek(length * 0.25, true);
+            ResetLegBonesToRest();
+
+            _walkPhase = Mathf.Wrap(_walkPhase + speed / WalkCycleMeters * Mathf.Tau * delta,
+                0f, Mathf.Tau);
+            float b = _walkBlend;
+            float halfSwing = WalkCycleMeters * WalkDuty * 0.5f;
+            float hipH = _walkHipToAnkle - WalkHipDrop;
+
+            // 髋下沉：脚保持 rest 踝高贴地，靠 Hips 骨在位（脚不穿地、身体微屈膝）。
+            if (_hipsBone >= 0)
+            {
+                Transform3D hipsRest = _skel.GetBoneRest(_hipsBone);
+                _skel.SetBonePosePosition(_hipsBone,
+                    hipsRest.Origin + new Vector3(0f, -WalkHipDrop * b / _walkSkelScale, 0f));
+            }
+
+            SolveWalkLeg(_upLegBoneL, _shinBoneL, _footBoneL, _walkPhase, halfSwing, hipH, b);
+            SolveWalkLeg(_upLegBoneR, _shinBoneR, _footBoneR,
+                Mathf.Wrap(_walkPhase + Mathf.Pi, 0f, Mathf.Tau), halfSwing, hipH, b);
+
+            float armL = Mathf.DegToRad(WalkArmDeg) * Mathf.Sin(_walkPhase + Mathf.Pi);
+            float armR = Mathf.DegToRad(WalkArmDeg) * Mathf.Sin(_walkPhase);
+            BendBoneInSkeletonSpace(_upperArmBoneL, Vector3.Left, armL * b);
+            BendBoneInSkeletonSpace(_upperArmBoneR, Vector3.Left, armR * b);
+            BendBoneInSkeletonSpace(_foreArmBoneL, Vector3.Left, Mathf.DegToRad(WalkElbowDeg) * b);
+            BendBoneInSkeletonSpace(_foreArmBoneR, Vector3.Left, Mathf.DegToRad(WalkElbowDeg) * b);
+        }
+
+        /// <summary>单腿 IK：脚在半周期内沿地面从髋前扫到髋后，摆动相抬脚画弧。</summary>
+        private void SolveWalkLeg(int upBone, int shinBone, int footBone,
+            float phase, float halfSwing, float hipH, float blend)
+        {
+            float p = Mathf.Wrap(phase / Mathf.Tau, 0f, 1f);
+            float zf;
+            float lift;
+            if (p < WalkDuty)
+            {
+                float t = p / WalkDuty;
+                zf = halfSwing * (1f - 2f * t);
+                lift = 0f;
+            }
+            else
+            {
+                float t = (p - WalkDuty) / (1f - WalkDuty);
+                zf = -halfSwing + 2f * halfSwing * t;
+                lift = WalkFootLift * Mathf.Sin(t * Mathf.Pi);
+            }
+            float hf = hipH - lift;
+            float d = Mathf.Sqrt(zf * zf + hf * hf);
+            float reach = _walkLegA + _walkLegB - 0.004f;
+            d = Mathf.Clamp(d, 0.15f, reach);
+            float alpha = Mathf.Atan2(zf, hf);
+            float beta = Mathf.Acos(Mathf.Clamp(
+                (_walkLegA * _walkLegA + d * d - _walkLegB * _walkLegB)
+                / (2f * _walkLegA * d), -1f, 1f));
+            float knee = Mathf.Pi - Mathf.Acos(Mathf.Clamp(
+                (_walkLegA * _walkLegA + _walkLegB * _walkLegB - d * d)
+                / (2f * _walkLegA * _walkLegB), -1f, 1f));
+            float thigh = alpha + beta;
+            BendBone(upBone, thigh * blend);
+            BendBone(shinBone, -knee * blend);
+            BendBone(footBone, (knee - thigh) * blend);
+        }
+
+        /// <summary>读一次大腿/小腿长与髋踝竖直距（rest，模型局部）。</summary>
+        private void EnsureWalkLegMetrics()
+        {
+            if (_walkLegA > 0f || _skel == null)
+                return;
+            if (_upLegBoneL < 0 || _shinBoneL < 0 || _footBoneL < 0)
+                return;
+            Transform3D hip = _skel.GetBoneGlobalRest(_upLegBoneL);
+            Transform3D knee = _skel.GetBoneGlobalRest(_shinBoneL);
+            Transform3D ankle = _skel.GetBoneGlobalRest(_footBoneL);
+            // 骨架空间与主角空间之间有导入缩放：腿长/髋高/下沉都换算到主角空间（米）。
+            Transform3D skelToAvatar = GlobalTransform.AffineInverse() * _skel.GlobalTransform;
+            _walkSkelScale = skelToAvatar.Basis.Scale.Y;
+            if (_walkSkelScale <= 0.01f)
+                _walkSkelScale = 1f;
+            _walkLegA = (knee.Origin - hip.Origin).Length() * _walkSkelScale;
+            _walkLegB = (ankle.Origin - knee.Origin).Length() * _walkSkelScale;
+            _walkHipToAnkle = (hip.Origin.Y - ankle.Origin.Y) * _walkSkelScale;
+            if (_walkHipToAnkle <= 0.2f)
+                _walkHipToAnkle = _walkLegA + _walkLegB;
+            GD.Print($"HQ-07c walk IK legA={_walkLegA:F3} legB={_walkLegB:F3} " +
+                $"hipToAnkle={_walkHipToAnkle:F3}");
+        }
+
+        private void ResetLegBonesToRest()
+        {
+            if (_skel == null)
+                return;
+            int[] bones = { _upLegBoneL, _upLegBoneR, _shinBoneL, _shinBoneR,
+                _footBoneL, _footBoneR };
+            foreach (int bone in bones)
+            {
+                if (bone < 0)
+                    continue;
+                Transform3D rest = _skel.GetBoneRest(bone);
+                _skel.SetBonePosePosition(bone, rest.Origin);
+                _skel.SetBonePoseRotation(bone, rest.Basis.GetRotationQuaternion());
+            }
+        }
+
         /// <summary>在当前姿态上叠加一段绕骨骼局部 X 的旋转（不动动画本身）。</summary>
         private void BendBone(int bone, float radians)
         {
@@ -1298,6 +1523,15 @@ namespace DormitoryNotes.Spike
 
         /// <summary>当前播放倍率（取证打印用，负数表示倒退）。</summary>
         public float GaitScale => _gaitScale;
+
+        /// <summary>HQ-07c：正常走是否已由程序化 IK 步态接管（播放倍率不再参与推进）。</summary>
+        public bool ProceduralWalkActive => _walkBlend > 0.5f;
+
+        /// <summary>当前实际加载的主角资产文件名（HQ 取证日志用）。</summary>
+        public string AssetFile => _aiAssetFile;
+
+        /// <summary>当前资产是否带 walk/run 位移 clip。</summary>
+        public bool HasLocomotion => _hasLocomotion;
 
         /// <summary>M7BO 取证：两只脚踝骨的世界坐标（脚底贴地判据用）。</summary>
         public bool TryGetFootWorld(out Vector3 left, out Vector3 right)
@@ -1353,6 +1587,7 @@ namespace DormitoryNotes.Spike
         public bool DebugAnimPlaying => _aiAnim?.IsPlaying() ?? false;
         public bool DebugIdleHold => _idleHold;
         public float DebugGaitScale => _gaitScale;
+        public float DebugAirBlend => _airBlend;
         /// <summary>WO-09d 取证：当前实际在播的 clip 名（张望/坐姿都要看这一眼）。</summary>
         public string DebugActiveClip => _activeClip;
 
@@ -1660,8 +1895,43 @@ namespace DormitoryNotes.Spike
             }
             if (_aiModel)
             {
-                UpdateAiWalk(_owner.Velocity, (float)delta);
+                // 楼梯/路沿的瞬时空脚不触发跳姿：竖直速度足够大，或已经进入空中姿态才继续。
+                bool airborne = !_owner.IsOnFloor() && !_seated &&
+                    (_airBlend > 0.15f || Mathf.Abs(_owner.Velocity.Y) > 1.0f);
+                if (airborne && _hasLocomotion)
+                {
+                    _airBlend = Mathf.MoveToward(_airBlend, 1f, AirBlendSpeed * (float)delta);
+                    // 空中不播跑步：把 walk 停在 passing 相（双臂自然下垂、双脚并拢），
+                    // 再叠对称收腿。直接用 rest 会变成 A-pose 张臂，用 idle 会带进抱手。
+                    if (_skel != null)
+                    {
+                        if (_clipWalk.Length > 0)
+                        {
+                            PlayAiClip(_clipWalk);
+                            _aiAnim!.SpeedScale = 0f;
+                            double length = _aiAnim.CurrentAnimationLength;
+                            if (length > 0.01)
+                                _aiAnim.Seek(length * 0.25, true);
+                            ResetLegPoseToRest();
+                        }
+                        else
+                        {
+                            _aiAnim!.Stop();
+                            _skel.ResetBonePoses();
+                        }
+                    }
+                    _gaitIdle = true;
+                    _idleHold = false;
+                    _crouchClipActive = false;
+                }
+                else
+                {
+                    _airBlend = Mathf.MoveToward(_airBlend, 0f, AirBlendSpeed * (float)delta);
+                    UpdateAiWalk(_owner.Velocity, (float)delta);
+                }
+                ApplyJumpPose();
                 ApplyCrouchPose((float)delta);
+                ApplyWalkPose((float)delta);
                 return;
             }
             _time += (float)delta * (4.6f + speed * 0.9f);
@@ -1918,6 +2188,7 @@ namespace DormitoryNotes.Spike
 
     }
 }
+
 
 
 

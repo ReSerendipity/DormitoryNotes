@@ -20,6 +20,8 @@ namespace DormitoryNotes.Spike;
 public partial class CampusSpike : Node3D
 {
     public int BuiltCount { get; private set; }
+    // _Ready 的本地截图门控需要传给稍后执行的 MountRuntimeSystems（跳过开机启动画面）。
+    private bool _screenshotRun;
 
     // P7 批 3b：人群组（BuildCampus 建群、MountRuntimeSystems 接线调度器）
     private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
@@ -122,22 +124,39 @@ public partial class CampusSpike : Node3D
 
     public override void _Ready()
     {
+        // 输入动作先注册：移动/跳跃/蹲/交互不再依赖硬编码物理键（可改键/手柄的前置）
+        Core.InputActions.EnsureRegistered();
+
         // P9-D3（2026-11-18）：GUI 启动时在 HUD 建造前读入字号档/高对比/动效；
         // headless 自检与审计不读，保持 100%/标准/动效开的可复现基线。
         // 截图门控（--p1e-shot/--p9-shot）同样跳过，否则玩家本地设置会污染对照图。
         bool screenshotRun = false;
-        foreach (string arg in OS.GetCmdlineUserArgs())
+        if (Core.DevMode.Enabled)
         {
-            if (arg == "--p1e-shot" || arg == "--p9-shot" || arg == "--p1g-shot" || arg == "--p1d-dorm"
-                || arg == "--p1h-hall" || arg == "--p1i-uniform" || arg == "--p1lib-shot"
-                || arg == "--p1site-shot" || arg == "--s21-shot" || arg == "--s22-shot")
+            foreach (string arg in OS.GetCmdlineUserArgs())
             {
-                screenshotRun = true;
-                break;
+                if (arg == "--p1e-shot" || arg == "--p9-shot" || arg == "--p1g-shot" || arg == "--p1d-dorm"
+                    || arg == "--p1h-hall" || arg == "--p1i-uniform" || arg == "--p1lib-shot"
+                    || arg == "--p1site-shot" || arg == "--s21-shot" || arg == "--s22-shot"
+                    || arg == "--hero-closeup-shot")
+                {
+                    screenshotRun = true;
+                    _screenshotRun = true;
+                    break;
+                }
             }
         }
         if (DisplayServer.GetName() != "headless" && !screenshotRun)
+        {
             UI.HudTheme.LoadPersistedAccessibility();
+            // HQ-10：GUI 建造环境前读画质档；缺配置回退 Medium，截图/自检不读玩家档。
+            bool qualityLoaded = UI.UiSettings.TryLoadQuality(
+                out World.VisualQuality savedQuality);
+            if (qualityLoaded)
+                World.VisualQualitySettings.Current = savedQuality;
+            GD.Print($"[HQ-10] quality={World.VisualQualitySettings.Current} " +
+                     $"persisted={qualityLoaded}");
+        }
 
         // P2 场景接线批：内容库先行物化（命名 NPC 与后续系统接线都从它取资产；
         // 坏定义不静默——逐条吵出；幂等观测量在 P1aSelfTest 的 P2Content 段对账）
@@ -161,7 +180,29 @@ public partial class CampusSpike : Node3D
 
         if (DisplayServer.GetName() == "headless")
         {
-            if (Audit.SceneWiringAudit.IsRequested())
+            // 发布构建的 headless 启动不跑任何自检/审计入口（截图参数也走不到这里）
+            if (!Core.DevMode.Enabled)
+            {
+                GD.Print("[Dev] release 构建：跳过 headless 自检入口");
+                return;
+            }
+
+            // 自检/审计进程绝不触碰玩家真档：存档根目录重定向到独立沙箱。
+            string selftestSaves = System.IO.Path.Combine(
+                ProjectSettings.GlobalizePath("user://"), "selftest_saves");
+            if (System.IO.Directory.Exists(selftestSaves))
+                System.IO.Directory.Delete(selftestSaves, true);
+            System.IO.Directory.CreateDirectory(selftestSaves);
+            SaveSystem.DebugRootOverride = selftestSaves;
+
+            if (OS.GetCmdlineUserArgs().Contains(QaFullJourney.RequestArg))
+            {
+                // 临时 QA 全旅程：真实运行栈 + 引擎辅助传送/推钟/对话直驱。
+                // 与 SpikeSelfTest/P1aSelfTest/Audit 互斥，避免共用 EventBus 和单例。
+                MountRuntimeSystems();
+                AddChild(new QaFullJourney { Name = "QaFullJourney" });
+            }
+            else if (Audit.SceneWiringAudit.IsRequested())
             {
                 // P3 审计链（批 1）：独立入口，不跑 P1a/SPIKE 自检，避免共用单例互扰；
                 // 装运行栈（与 GUI 同一 MountRuntimeSystems），审计对真接线判真伪
@@ -177,6 +218,20 @@ public partial class CampusSpike : Node3D
                 AddChild(new SpikeSelfTest());
                 AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
             }
+        }
+        else if (!Core.DevMode.Enabled)
+        {
+            // 发布构建：只装正式运行栈，不认任何取证/自检参数
+            MountRuntimeSystems();
+        }
+        else if (UiPanelsShot.IsRequested())
+        {
+            AddChild(new UiPanelsShot());
+        }
+        else if (HeroQualityShot.IsRequested())
+        {
+            // HQ-11 主角近景/背包/全身固定机位证据（--hero-closeup-shot 门控，dev-only）
+            AddChild(new HeroQualityShot());
         }
         else if (P1eHudScreenshot.IsRequested())
         {
@@ -422,6 +477,28 @@ public partial class CampusSpike : Node3D
         UI.EndingPanel endingPanel = HudCanvasBuilder.BuildEndingPanel(panels);
         HudCanvasBuilder.BuildMainMenuPanel(panels, savePanel, settings, endingPanel);
         HudCanvasBuilder.BuildPausePanel(panels, savePanel, settings);
+
+        // 开机启动画面（2026-12-07）：静帧主视觉 + 引擎内缓推，盖在主菜单上方播一遍后自毁。
+        // headless 自检/审计与截图门控不装——五门禁读数与对照图不受影响。
+        if (DisplayServer.GetName() != "headless" && !_screenshotRun)
+            UI.BootSplash.Attach(panels);
+
+        // 玩家快捷键面板：J 任务 / M 地图 / O 设置 / F1 操作说明。
+        // 建在 PausePanel 之后，保证从暂停/主菜单打开时压在最上层。
+        var mapPanel = new UI.MapPanel { Name = "MapPanelNode" };
+        mapPanel.Build(panels);
+        var questLog = new UI.QuestLogPanel { Name = "QuestLogPanelNode" };
+        questLog.Build(panels, quest);
+        var helpPanel = new UI.HelpPanel { Name = "HelpPanelNode" };
+        helpPanel.Build(panels);
+        AddChild(new UI.HudHotkeys
+        {
+            Name = "HudHotkeys",
+            QuestLog = questLog,
+            Map = mapPanel,
+            Settings = settings,
+            Help = helpPanel,
+        });
 
         // 开机停 MainMenu 态（GameManager 默认态，Unity Setup 语义）——不调
         // StartNewGame：MainMenuPanel 状态驱动自动打开，点「新开局」进 Playing；
@@ -2559,6 +2636,7 @@ public partial class CampusSpike : Node3D
                 // GLB 内部还有一层 facade_name_plaques 根，实际父级不是 plaques。
                 // 对真实父级 RemoveChild，才能建立 FacadeDetailsTeach/NamePlaque_Teach 路径。
                 teachPlaque.GetParent()?.RemoveChild(teachPlaque);
+                ClearOwnership(teachPlaque);
                 teachDetails.AddChild(teachPlaque);
                 teachPlaque.GlobalTransform = global;
             }
@@ -2618,6 +2696,7 @@ public partial class CampusSpike : Node3D
                     }
                     Transform3D global = part.GlobalTransform;
                     holder.RemoveChild(part);
+                    ClearOwnership(part);
                     parent.AddChild(part);
                     part.GlobalTransform = global;
                     OverrideSiteAssetMaterial(part, n, parapetMat);
@@ -4158,6 +4237,19 @@ public partial class CampusSpike : Node3D
     /// Hoop_Rack / BreachShell 都靠这层壳）；这个把 mesh 提上来当根，给「要直接读 mesh 尺寸/材质」
     /// 的件用（标线、岸线、井盖、修补块——AUD-703/717 读的就是 mesh AABB）。
     /// </summary>
+    /// <summary>
+    /// 运行期 reparent 前清 Owner（2026-12-12）：GLB 实例的 mesh/子节点带 Owner，
+    /// 直接挂到新父节点会刷 "will make owner ... inconsistent"（每轮启动约 50 条），
+    /// 且会让节点归属混乱。运行期不保存场景，清空即可。
+    /// </summary>
+    private static void ClearOwnership(Node node)
+    {
+        if (node.Owner != null)
+            node.Owner = null;
+        foreach (Node child in node.GetChildren())
+            ClearOwnership(child);
+    }
+
     private MeshInstance3D? InstantiateSiteMesh(string asset, Node3D parent, string name,
         Vector3 position, float yawDegrees = 0f)
     {
@@ -4176,6 +4268,7 @@ public partial class CampusSpike : Node3D
         }
         inst.RemoveChild(mesh);
         inst.QueueFree();
+        ClearOwnership(mesh);
         mesh.Name = name;
         mesh.Position = position;
         mesh.RotationDegrees = new Vector3(0f, yawDegrees, 0f);
@@ -4627,6 +4720,7 @@ public partial class CampusSpike : Node3D
         {
             inst.RemoveChild(onlyChild);
             inst.Free();
+            ClearOwnership(onlyChild);
             inst = onlyChild;
         }
         inst.Name = name;
@@ -6296,6 +6390,7 @@ else
         {
             inst.RemoveChild(onlyChild);
             inst.Free();
+            ClearOwnership(onlyChild);
             inst = onlyChild;
         }
         inst.Name = name;
@@ -6820,6 +6915,7 @@ else
                 {
                     Transform3D global = child3D.GlobalTransform;
                     waterFinish.RemoveChild(child3D);
+                    ClearOwnership(child3D);
                     room.AddChild(child3D);
                     child3D.GlobalTransform = global;
                 }
@@ -7025,6 +7121,7 @@ else
             foreach (Node child in shell.GetChildren())
             {
                 shell.RemoveChild(child);
+                ClearOwnership(child);
                 lamp.AddChild(child);
             }
             shell.QueueFree();
@@ -7132,33 +7229,13 @@ else
 
     private void SpawnPlayer()
     {
-        var player = new FirstPersonController { Name = "Player" };
-        var shape = new CollisionShape3D
-        {
-            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
-        };
-        // P10 组 4：FOV 75→68，收紧视野换电影感构图；中心交互射线不变。
-        var camera = new Camera3D { Name = "Camera3D", Position = new Vector3(0, 0.6f, 0), Current = true, Fov = 68f };
-        // WO-03：PC 高档开一档很轻的远景景深；中低档不挂，避免额外采样。
-        if (World.VisualQualitySettings.Current == World.VisualQuality.High
-            && !OS.HasFeature("mobile"))
-        {
-            camera.Attributes = new CameraAttributesPractical
-            {
-                DofBlurFarEnabled = true,
-                DofBlurFarDistance = 32f,
-                DofBlurFarTransition = 18f,
-                DofBlurAmount = 0.05f,
-            };
-        }
+        // 装配唯一真源在 PlayerFactory（相机高/胶囊/手电/体力与自检共用一份数值）
+        var player = PlayerFactory.Build(PlayerFactory.DefaultPlayerName, selfTestDrive: false);
 
-        player.AddChild(shape);
-        player.AddChild(camera);
-        // 试玩缺陷 5（源仓偏离）：源仓 SceneSetupTool:691 在玩家 body 上 AddComponent<Flashlight>()，
-        // spike 漏挂——F 键无从响应、电量 100% 永不变、夜间楼梯间无光源。按源仓挂到 Player 根；
-        // 光锥由 Flashlight._Ready 从父节点找到相机后挂到 Camera3D 下（同源仓 GetComponentInChildren<Camera>）。
-        player.AddChild(new Flashlight { Name = "Flashlight" });
-        player.Position = new Vector3(0, 1.0f, 4); // 南门外起步，面向 -Z
+        player.Position = new Vector3(
+            Core.GameConstants.PlayerSpawnX, Core.GameConstants.PlayerSpawnY, Core.GameConstants.PlayerSpawnZ);
+        // 南门外起步，面向 -Z；出生点唯一真源在 GameConstants，「新开局」周目重置读同一组常量。
+        player.RotationDegrees = new Vector3(0f, Core.GameConstants.PlayerSpawnYawDegrees, 0f);
         AddChild(player);
         BuiltCount++;
 

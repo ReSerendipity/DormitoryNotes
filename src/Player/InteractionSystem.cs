@@ -98,7 +98,7 @@ namespace DormitoryNotes.Player
                 return true;
             }
 
-            bool pressed = Input.IsPhysicalKeyPressed(Key.E);
+            bool pressed = Input.IsActionPressed(InputActions.Interact);
             bool edge = pressed && !_interactKeyWasPressed;
             _interactKeyWasPressed = pressed;
             return edge;

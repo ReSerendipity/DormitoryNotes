@@ -9,7 +9,9 @@ namespace DormitoryNotes.Spike;
 /// </summary>
 public partial class SpikeSelfTest : Node
 {
-    private const float DeadlineSec = 45f;
+    // 正常移动速度 2.0/3.2 后，南门→宿舍全程不再靠 6.5m/s 冲刺压缩时间；
+    // 45s 会在第 4 个走点前超时，放宽到 90s（只影响自检窗口，不参与玩法判据）。
+    private const float DeadlineSec = 90f;
     private const float ReachRadius = 1.2f;
     private const float MinWalkedMeters = 40f;
 
@@ -32,6 +34,10 @@ public partial class SpikeSelfTest : Node
     {
         _main = GetParent<CampusSpike>();
         _player = _main.GetNode<FirstPersonController>("Player");
+        // 自检走点仍按旧 6.5m/s 跑，保证在 P1a 的 P1f/P2 传送断言开始前走完；
+        // 正常玩法速度已降到 2.0/3.2，不能把自检窗口也一起拉长。
+        _player.WalkSpeed = 6.5f;
+        _player.SprintSpeed = 6.5f;
         _lastPos = _player.GlobalPosition;
     }
 

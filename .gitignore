@@ -54,6 +54,12 @@ reports/**/*.import
 reports/char/
 reports/*.txt
 reports/*.py
+# 下划线前缀＝一次性取证中间件（存档快照/帧率 stderr/临时消息），不当交付物
+reports/_*.json
+reports/_*.err
+reports/_*.md
+# 主角试验导出（非交付资产；正式件在 assets/art/models/avatar/）
+reports/hero-quality/*.glb
 
 # 校门贴图导出中间副本（assets/art/gate/ 下原件已入库；运行时走 gate_campus.glb 内嵌贴图）
 assets/art/gate_campus_*.png

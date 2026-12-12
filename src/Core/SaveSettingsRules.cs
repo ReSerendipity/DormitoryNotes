@@ -48,18 +48,19 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
-        /// 设置项是否已实证可用。AudioManager 只有代码总线增益与静音事件、没有公开音量总线；
-        /// 画质档需要新建设置系统，均超出「禁止为设置项新建系统」红线，故只有静音/全屏为真。
+        /// 设置项是否可用。HQ-10 起画质档由 VisualQualitySettings + 设置面板落地，
+        /// 与静音/全屏一并放行；音量总线仍未公开，继续灰置。
         /// </summary>
         public static bool IsSettingSupported(SettingsItem item)
         {
-            return item == SettingsItem.Mute || item == SettingsItem.Fullscreen;
+            return item == SettingsItem.Mute || item == SettingsItem.Fullscreen
+                || item == SettingsItem.Quality;
         }
 
-        /// <summary>未实证项的灰置文案（面板预建文本用同一口径）。</summary>
+        /// <summary>未实证项的灰置文案；画质已支持，只保留音量。</summary>
         public static string UnsupportedSettingLabel(SettingsItem item)
         {
-            return item == SettingsItem.Volume ? "音量调节：后续版本" : "画质档：后续版本";
+            return item == SettingsItem.Volume ? "音量调节：后续版本" : string.Empty;
         }
     }
 }

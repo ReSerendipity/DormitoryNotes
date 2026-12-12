@@ -1,20 +1,21 @@
 using Godot;
 using DormitoryNotes.Core;
 using DormitoryNotes.Core.Events;
+using DormitoryNotes.World;
 
 namespace DormitoryNotes.UI
 {
     /// <summary>
-    /// 设置面板（SYS-02b 最小集）：只接已存在的系统，不为设置项新建任何系统。
-    /// 已实证可用＝静音（AudioMuteToggledEvent → AudioManager 现成总线）与全屏
-    /// （Screen.fullScreen）。音量总线未公开、画质档需新系统，均灰置「后续版本」。
+    /// 设置面板（SYS-02b 最小集 + HQ-10 画质）：静音、全屏、字号/对比/动效、
+    /// 画质 Low/Medium/High 循环。音量总线仍未公开，保持说明文本。
     ///
     /// Godot 迁移注记（P1e 第 14 批）：MonoBehaviour→Control；Awake 置 Instance →
     /// _Ready；Update 的 Esc 沿 → _Process+物理键上帧状态；Time.frameCount →
     /// Engine.GetProcessFrames()；Screen.fullScreen → DisplayServer.WindowGet/SetMode；
     /// Cursor → Input.MouseMode（headless 下跳过，P1b 先例）。
     /// 布局直译（源仓 CreateSettingsPanel 段）：Box 760×620 黑 96%；标题 40pt (0,240)；
-    /// 静音/全屏按钮 320×50 (0,130)/(0,60)；音量/画质 18pt (0,-10)/(0,-60)；提示 14pt (0,-120)。
+    /// 静音/全屏按钮 320×50 (0,130)/(0,60)；音量说明/画质按钮 18pt (0,-68)/(0,-108)；
+    /// 提示 14pt (0,-152)。
     /// </summary>
     public partial class SettingsPanel : Control
     {
@@ -25,8 +26,8 @@ namespace DormitoryNotes.UI
         private Button? _fontScaleButton;
         private Button? _contrastButton;
         private Button? _motionButton;
+        private Button? _qualityButton;
         private Label? _volumeLabel;
-        private Label? _qualityLabel;
 
         private bool _isOpen;
         private bool _muted;
@@ -38,6 +39,7 @@ namespace DormitoryNotes.UI
         public static SettingsPanel? Instance { get; private set; }
 
         public bool IsOpen => _isOpen;
+        public bool HasPanelRoot => _panelRoot != null && GodotObject.IsInstanceValid(_panelRoot);
 
         public override void _Ready()
         {
@@ -77,7 +79,7 @@ namespace DormitoryNotes.UI
         /// （Refresh 直写 mute/fullscreen 按钮的 Text，视觉同构）。</summary>
         public void Bind(Control panelRoot, Button close, Button mute,
             Button fullscreen, Button fontScale, Button contrast, Button motion,
-            Label volume, Label quality)
+            Label volume, Button quality)
         {
             _panelRoot = panelRoot;
             _closeButton = close;
@@ -87,7 +89,7 @@ namespace DormitoryNotes.UI
             _contrastButton = contrast;
             _motionButton = motion;
             _volumeLabel = volume;
-            _qualityLabel = quality;
+            _qualityButton = quality;
 
             // 信号订阅在 Bind 尾：Godot _Ready 早于 Bind（DialoguePanel 同款时序坑），
             // Awake 里的订阅直译搬到这里才能拿到非空按钮
@@ -103,12 +105,11 @@ namespace DormitoryNotes.UI
                 _contrastButton.Pressed += OnContrastClicked;
             if (_motionButton != null)
                 _motionButton.Pressed += OnMotionClicked;
+            if (_qualityButton != null)
+                _qualityButton.Pressed += OnQualityClicked;
 
-            // 未实证项灰置：文案与判据同源，避免搭建与运行时口径漂移。
             if (_volumeLabel != null)
-                _volumeLabel.Text = SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Volume);
-            if (_qualityLabel != null)
-                _qualityLabel.Text = SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Quality);
+                _volumeLabel.Text = "音量：使用上方「静音」开关控制系统总音量";
 
             Refresh();
         }
@@ -177,6 +178,20 @@ namespace DormitoryNotes.UI
         {
             HudTheme.SetMotionEnabled(!HudTheme.MotionEnabled);
             UiSettings.Save(HudTheme.FontScale, HudTheme.HighContrast, HudTheme.MotionEnabled);
+            Refresh();
+        }
+
+        /// <summary>
+        /// HQ-10：循环 Low → Medium → High → Low，立即应用到环境/太阳/PC 渲染比例，
+        /// 并只写 ui_settings.cfg 的 quality 键。headless 自检不落玩家配置。
+        /// </summary>
+        private void OnQualityClicked()
+        {
+            VisualQualitySettings.Current =
+                VisualQualitySettings.Next(VisualQualitySettings.Current);
+            VisualQualitySettings.ApplyRuntime(GetTree().Root);
+            if (DisplayServer.GetName() != "headless")
+                UiSettings.SaveQuality(VisualQualitySettings.Current);
             Refresh();
         }
 
@@ -250,10 +265,16 @@ namespace DormitoryNotes.UI
                 PanelFactory.SetSelected(_motionButton, !HudTheme.MotionEnabled);
             }
 
+            if (_qualityButton != null)
+            {
+                _qualityButton.Text = VisualQualitySettings.ButtonLabel(VisualQualitySettings.Current);
+                // Medium 是默认档；Low/High 都是玩家显式选择，按钮呈选中态便于辨认。
+                PanelFactory.SetSelected(_qualityButton,
+                    VisualQualitySettings.Current != VisualQualitySettings.Default);
+            }
+
             if (_volumeLabel != null)
                 _volumeLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.35f));
-            if (_qualityLabel != null)
-                _qualityLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.35f));
         }
     }
 }

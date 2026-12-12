@@ -28,7 +28,7 @@ namespace DormitoryNotes.NPC
         /// 从 3 提到 4：跑腿选项要与原有闲聊选项并存，不能被挤掉一条。</summary>
         private const int MaxDisplayedChoices = 4;
 
-        [Export] private int _defaultTrust = 20;
+        [Export] private int _defaultTrust = GameConstants.NpcTrustStart;
 
     /// <summary>最近一次对话的 id（钩子/深交段结算登记用，P7 批 3a）。</summary>
     public string LastDialogueId { get; private set; } = "";
@@ -245,6 +245,14 @@ namespace DormitoryNotes.NPC
             LastDialogueId = _script.DialogueId;
             GetTrust(npc.NpcId); // 建立默认信任度条目
 
+            // E 按下触发交互后仍处于按住状态；不清掉沿状态，对话的下一帧会把
+            // 同一次 E 当成“继续”，第一句甚至选项句会被瞬间跳过。
+            _advanceKeyWasPressed = Input.IsPhysicalKeyPressed(Key.E)
+                                     || Input.IsPhysicalKeyPressed(Key.Enter)
+                                     || Input.IsPhysicalKeyPressed(Key.Space);
+            for (int i = 0; i < _choiceKeyWasPressed.Length; i++)
+                _choiceKeyWasPressed[i] = false;
+
             gm.ChangeState(GameState.Dialogue);
             EventBus.Publish(new DialogueStartedEvent(npc.DisplayName));
 
@@ -275,6 +283,12 @@ namespace DormitoryNotes.NPC
                 && TryPick(_contentLibrary, "dlg_exam_eve") is DialogueData examEve)
                 return examEve;
 
+            // 跑腿接/交选项由 EnsureErrandChoices 挂在 DefaultDialogue 的枢纽行。
+            // 若一次性的日常钩子或高信任深交段整体替换脚本，玩家就再也接不到/交不了
+            // 这些任务。只要当前确有可接或待交的跑腿，就保留默认枢纽对话。
+            if (HasAvailableErrandAction(npc))
+                return npc.DefaultDialogue!;
+
             if (hookPending && TryPick(_contentLibrary, hookId) is DialogueData hook)
                 return hook;
             if (deepUnlocked && TryPick(_contentLibrary, deepId) is DialogueData deep)
@@ -288,6 +302,35 @@ namespace DormitoryNotes.NPC
         private static DialogueData? TryPick(Core.Data.ContentLibrary? library, string dialogueId)
         {
             return library != null ? library.DialogueById(dialogueId) : null;
+        }
+
+        /// <summary>默认枢纽脚本里是否存在当前可执行的跑腿接取/交付。</summary>
+        private static bool HasAvailableErrandAction(NPCData npc)
+        {
+            ErrandManager? board = ErrandManager.Instance;
+            if (board == null || npc.DefaultDialogue?.Lines == null)
+                return false;
+
+            foreach (DialogueLineData line in npc.DefaultDialogue.Lines)
+            {
+                if (line.Choices == null)
+                    continue;
+
+                foreach (DialogueChoiceData choice in line.Choices)
+                {
+                    if (choice == null || string.IsNullOrEmpty(choice.ErrandId))
+                        continue;
+
+                    if (choice.Action == ErrandChoiceAction.Accept
+                        && board.IsRequestable(choice.ErrandId, npc.NpcId))
+                        return true;
+                    if (choice.Action == ErrandChoiceAction.Deliver
+                        && board.IsAwaitingDelivery(choice.ErrandId, npc.NpcId))
+                        return true;
+                }
+            }
+
+            return false;
         }
 
         public override void _Process(double delta)

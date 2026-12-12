@@ -171,7 +171,9 @@ namespace DormitoryNotes.Spike
             UI.EndingPanel.ClearEndingState(); // 不留脏标记（截图轮的演示结局）
 
             // 主菜单初始态（ContinueToMainMenu 已切 MainMenu：GameStateChangedEvent → Show）
-            await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+            // 1.6s 让 PlayIntro 的按钮淡入（0.55s 起 0.45s）真正结束，否则截图只有封面/标题，
+            // 不能用来看按钮对比度与底衬。
+            await ToSignal(GetTree().CreateTimer(1.6), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), MainMenuShotPath);
 
             // M7AM 追加：结局 host 收起后，主菜单的鼠标不能被残留全屏 Stop 层吞掉。

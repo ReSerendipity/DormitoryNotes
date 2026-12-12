@@ -60,6 +60,20 @@ namespace DormitoryNotes.Core
         public const float SanityMonsterContact = 25f; // 被黑影接触
         public const float SanityDarkDrainPerMin = 1f; // 黑暗环境
 
+        // 玩家出生点（南门外起步，面向 -Z）。唯一真源：场景搭建与「新开局」周目重置都读这里，
+        // 避免两处各写一份坐标导致新周目把玩家放回上一周目的位置。
+        public const float PlayerSpawnX = 0f;
+        public const float PlayerSpawnY = 1f;
+        public const float PlayerSpawnZ = 4f;
+        public const float PlayerSpawnYawDegrees = 0f;
+
+        // 各系统开局值（新周目重置与旧档迁移共用同一口径，不在第二处重述）
+        public const float SanityStart = 100f;
+        public const float PressureStart = 0f;
+        public const float StaminaStart = 100f;
+        public const float BatteryStart = 100f;
+        public const int NpcTrustStart = 20;                       // 具名 NPC 开局信任基线
+
         // 任务
         public const float QuestDisplayRange = 50f;   // 目标距离提示显示范围（米）
 

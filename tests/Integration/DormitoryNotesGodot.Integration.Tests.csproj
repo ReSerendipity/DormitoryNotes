@@ -1,8 +1,8 @@
 <Project Sdk="Godot.NET.Sdk/4.7.2">
 
   <PropertyGroup>
-    <!-- 与游戏工程同 SDK/GodotSharp 版本（4.7.2）、同 net8.0 + RollForward 口径 -->
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- 与游戏工程同 SDK/GodotSharp 版本（4.7.2）及目标框架，避免 ProjectReference NU1201 -->
+    <TargetFramework>net9.0</TargetFramework>
     <RollForward>Major</RollForward>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>

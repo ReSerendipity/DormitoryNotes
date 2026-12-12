@@ -69,7 +69,8 @@ public static class SurfaceTextures
             return cached;
         }
 
-        if (FileOverrides.TryGetValue(def.Name, out string filePath)
+        if (FileOverrides.TryGetValue(def.Name, out string? filePath)
+            && filePath != null
             && TryLoadOverride(filePath, out ImageTexture? fromFile, out bool fromFileNonFlat))
         {
             Cache[def.Name] = fromFile;

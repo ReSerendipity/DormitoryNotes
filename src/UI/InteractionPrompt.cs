@@ -10,10 +10,14 @@ namespace DormitoryNotes.UI
     public partial class InteractionPrompt : Control
     {
         private Label? _promptText;
+        private Control? _root;
 
         public override void _Ready()
         {
-            Modulate = new Color(1, 1, 1, 0f); // CanvasGroup.alpha = 0
+            // 淡入淡出必须作用在整条提示（胶囊底 + 文字）的宿主上；
+            // 只淡自己会让 PromptBack 永远留在屏幕中间变成空胶囊。
+            _root = GetParent() as Control;
+            SetAlpha(0f);
         }
 
         public void Bind(Label promptText)
@@ -26,7 +30,15 @@ namespace DormitoryNotes.UI
             if (_promptText != null)
                 _promptText.Text = text;
 
-            Modulate = new Color(1, 1, 1, visible ? 1f : 0f);
+            SetAlpha(visible ? 1f : 0f);
+        }
+
+        private void SetAlpha(float alpha)
+        {
+            // 自身 alpha 供既有 P1a 断言读取；宿主 alpha 才是真正让胶囊底一起淡出的那一层。
+            Modulate = new Color(1f, 1f, 1f, alpha);
+            if (_root != null)
+                _root.Modulate = new Color(1f, 1f, 1f, alpha);
         }
     }
 }

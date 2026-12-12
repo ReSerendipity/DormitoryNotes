@@ -28,12 +28,12 @@ namespace DormitoryNotes.Player
         [Export] private float _stamina = 100f;
 
         private StaminaCalculator _calc = null!;
-        private PlayerController? _controller;
+        private IPlayerMovementState? _movement;
 
         public override void _Ready()
         {
             _calc = new StaminaCalculator(_stamina);
-            _controller = GetParent() as PlayerController;
+            _movement = GetParent() as IPlayerMovementState;
         }
 
         public override void _EnterTree()
@@ -68,8 +68,8 @@ namespace DormitoryNotes.Player
         /// </summary>
         public void TickOnce(float deltaTime)
         {
-            bool isRunning = _controller != null && _controller.IsRunning;
-            bool isMoving = _controller != null && _controller.IsMoving;
+            bool isRunning = _movement != null && _movement.IsRunning;
+            bool isMoving = _movement != null && _movement.IsMoving;
             _calc.Tick(deltaTime, isRunning, isMoving);
         }
 

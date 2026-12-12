@@ -1,8 +1,9 @@
 # 架构 — DormitoryNotes-Godot
 
 > 治理定位：`delivery=service`、`lifecycle=active`（`governance/desired-state.json`）。
-> 本文按 2026-11-03 的实际目录结构生成；数据流与边界须由维护者在实现变更时同步复核。
-> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策），§2 文件计数仍为 11-03 口径。
+> 本文按 2026-11-03 的目录结构生成；2026-12-12 复核并重算了 §2 文件计数（含 `.uid` 侧车）。
+> 数据流与边界须由维护者在实现变更时同步复核。
+> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策）。
 
 ## 1. 定位
 
@@ -11,18 +12,18 @@
 ## 2. 组件与依赖方向
 
 ```text
-应用层：src/ (238)
-测试层：tests/ (46)
-支撑层：.github/ (1)、docs/ (1)
-根级层：根级文件 (6)
+应用层：src/ (432；其中 .cs 204)
+测试层：tests/ (274；其中 .cs 49)
+支撑层：.github/ (2)、docs/ (8)
+根级层：根级文件 (10)
 ```
 
 | 组件 | 目录 | 文件数 | 代表文件 |
 |---|---|---|---|
-| `src` | `src/` | 238 | `src/CampusSpike.cs`, `src/CampusSpike.cs.uid`, `src/Core/AcademicSystem.cs` |
-| `tests` | `tests/` | 46 | `tests/AreaStackTests.cs`, `tests/AreaStackTests.cs.uid`, `tests/AudioRulesTests.cs` |
-| 根级文件 | `/` | 6 | `.editorconfig`, `.gitignore`, `DormitoryNotesGodot.csproj` |
-| `docs` | `docs/` | 1 | `docs/agent-contract.md` |
+| `src` | `src/` | 432 | `src/CampusSpike.cs`, `src/PlayerFactory.cs`, `src/Core/InputActions.cs` |
+| `tests` | `tests/` | 274 | `tests/SaveRulesTests.cs`, `tests/Integration/` |
+| 根级文件 | `/` | 10 | `.editorconfig`, `.gitattributes`, `.gitignore`, `DormitoryNotesGodot.csproj` |
+| `docs` | `docs/` | 8 | `docs/agent-contract.md`, `docs/scene-wiring-audit.md` |
 
 依赖方向：入口层（应用 / 页面）调用领域层（业务模块），领域层依赖基础设施层（脚本、配置、模型资产）；反向引用不允许。
 
@@ -67,3 +68,15 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
 - AI 资产工具链（团结 Cowork，与团结引擎无关）：口径、价格与坑见
   `docs/tuanjie-cowork-ai-asset-guide.md`；现行主角资产 `assets/art/ai_avatar_v2_*.glb`
   即该链路产物（绑骨/动作/贴图迁移细节见指南 §4/§7）。
+
+## 8. 开发态与发布边界（2026-12-12 增补）
+
+- 玩家装配唯一真源 `src/PlayerFactory.cs`：生产 `CampusSpike.SpawnPlayer` 与 P1a 自检共用
+  相机高 0.6 / 胶囊 0.35×1.7 / 手电 / 体力，不再各搭一套。
+- 单一控制器：运行时只有 `FirstPersonController`；P1b 迁移件 `PlayerController` 已删除。
+- 输入动作 `src/Core/InputActions.cs`：移动/跳跃/蹲/交互走 InputMap 动作名，物理键仅作默认绑定；
+  改键面板与手柄只需改绑定，不动业务代码。
+- 开发态门控 `src/Core/DevMode.cs`：自检、审计、截图、QA 全旅程入口在 release 构建不可达。
+  注意代码仍在同一程序集内（C# 整程序集编译）；要真正剔除需拆独立 csproj，见
+  `reports/review-2026-12-12.md` 待办。
+- 仓库卫生：`.gitattributes` 统一 LF；`tools/verify.ps1` 一键复跑四条基线。
