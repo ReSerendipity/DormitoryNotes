@@ -29,6 +29,7 @@ namespace DormitoryNotes.UI
         private Label? _descriptionText;
         private Button? _useButton;
         private Button? _dropButton;
+        private Button? _closeButton;
 
         // 源仓 Serialized 颜色三态（[SerializeField] 默认值照搬）
         private static readonly Color SlotNormalColor = new(1f, 1f, 1f, 0.07f);
@@ -40,6 +41,11 @@ namespace DormitoryNotes.UI
         private int _selected = -1;
         private bool _tabWasPressed;
         private bool _qWasPressed;
+        private bool _escapeWasPressed;
+        private int _tabHandledFrame = -1;
+
+        /// <summary>本帧 Esc 已由背包消费，防止暂停面板同帧恢复游戏。</summary>
+        public static int LastEscapeFrame { get; private set; } = -1;
 
         /// <summary>供暂停面板判定「这次 Paused 是背包打开的」——两者共用同一状态值。</summary>
         public static InventoryPanel? Instance { get; private set; }
@@ -66,7 +72,8 @@ namespace DormitoryNotes.UI
 
         public void Bind(Control panelRoot, Button[] slotButtons, Label[] slotNameTexts,
             Label[] slotCountTexts, TextureRect[] slotIcons, Label[] slotFallbackTexts,
-            TextureRect detailIcon, Label descriptionText, Button useButton, Button dropButton)
+            TextureRect detailIcon, Label descriptionText, Button useButton, Button dropButton,
+            Button closeButton)
         {
             _panelRoot = panelRoot;
             _slotButtons = slotButtons;
@@ -78,6 +85,7 @@ namespace DormitoryNotes.UI
             _descriptionText = descriptionText;
             _useButton = useButton;
             _dropButton = dropButton;
+            _closeButton = closeButton;
 
             // 订阅在 Bind 尾（_Ready 早于 Bind 的既证时序坑）；格位点击监听一次挂足
             // 捕获索引（源仓在 RefreshSlots 里每轮重挂的等价简化——Disabled 已挡输入）
@@ -90,10 +98,41 @@ namespace DormitoryNotes.UI
                 _useButton.Pressed += OnUseClicked;
             if (_dropButton != null)
                 _dropButton.Pressed += OnDropClicked;
+            if (_closeButton != null)
+                _closeButton.Pressed += Close;
             EventBus.Subscribe<InventoryChangedEvent>(OnInventoryChanged);
 
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+        }
+
+        public override void _UnhandledInput(InputEvent e)
+        {
+            if (e is not InputEventKey key || !key.Pressed || key.Echo)
+                return;
+
+            if (key.Keycode == Key.Tab || key.PhysicalKeycode == Key.Tab)
+            {
+                _tabWasPressed = true;
+                int frame = (int)Engine.GetProcessFrames();
+                if (_tabHandledFrame != frame)
+                {
+                    _tabHandledFrame = frame;
+                    if (_isOpen)
+                        Close();
+                    else if (GameManager.Instance?.CurrentState == GameState.Playing)
+                        Open();
+                }
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
+            if (_isOpen && e.IsActionPressed("ui_cancel"))
+            {
+                LastEscapeFrame = (int)Engine.GetProcessFrames();
+                Close();
+                GetViewport().SetInputAsHandled();
+            }
         }
 
         public override void _Process(double delta)
@@ -102,9 +141,11 @@ namespace DormitoryNotes.UI
             if (gm == null || _panelRoot == null)
                 return;
 
-            bool tabPressed = Input.IsPhysicalKeyPressed(Key.Tab);
-            if (tabPressed && !_tabWasPressed)
+            bool tabPressed = Input.IsPhysicalKeyPressed(Key.Tab) || Input.IsKeyPressed(Key.Tab);
+            if (tabPressed && !_tabWasPressed &&
+                _tabHandledFrame != (int)Engine.GetProcessFrames())
             {
+                _tabHandledFrame = (int)Engine.GetProcessFrames();
                 if (_isOpen)
                     Close();
                 else if (gm.CurrentState == GameState.Playing)
@@ -122,6 +163,14 @@ namespace DormitoryNotes.UI
                 RefreshSlots();
             }
             _qWasPressed = qPressed;
+
+            bool escapePressed = Input.IsPhysicalKeyPressed(Key.Escape) || Input.IsKeyPressed(Key.Escape);
+            if (_isOpen && escapePressed && !_escapeWasPressed)
+            {
+                LastEscapeFrame = (int)Engine.GetProcessFrames();
+                Close();
+            }
+            _escapeWasPressed = escapePressed;
         }
 
         private void OnInventoryChanged(InventoryChangedEvent e)
@@ -248,7 +297,7 @@ namespace DormitoryNotes.UI
             {
                 _descriptionText.Text = has
                     ? inv!.Slots[_selected].Item!.Description
-                    : "点击左侧物品格查看说明";
+                    : "点击左侧物品格查看说明\n\n物品分类\n· 消耗品：电池、食物，可使用或丢弃\n· 任务物品：推进剧情，不可丢弃\n· 证件/钥匙：开门或触发对话";
             }
 
             // 详情区同步图标（F-0010 AC1）；缺图留空即可（说明文本里有全名）

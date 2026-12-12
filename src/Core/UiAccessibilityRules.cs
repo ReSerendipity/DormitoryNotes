@@ -17,6 +17,8 @@ namespace DormitoryNotes.Core
         public const string FontScaleKey = "font_scale";
         public const string HighContrastKey = "high_contrast";
         public const string MotionKey = "motion";
+        /// <summary>HQ-10：画质档与可访问性共用 ui_settings.cfg 的 accessibility 段。</summary>
+        public const string QualityKey = "quality";
 
         /// <summary>三档字号（比例，不是像素）。</summary>
         public static readonly float[] FontScales = { 1f, 1.25f, 1.5f };
