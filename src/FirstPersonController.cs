@@ -28,6 +28,8 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     /// <summary>自检直驱入口：置 SelfTestDrive=true 时覆盖键盘输入。</summary>
     public Vector2 SelfTestMoveInput { get; set; }
+    /// <summary>自检直驱：注入鼠标增量（像素），_PhysicsProcess 消费后清零（与移动沿同款语义）。</summary>
+    public Vector2 SelfTestLookDelta { get; set; }
     public bool SelfTestDrive { get; set; }
     /// <summary>蹲伏沿（等价 keydown 单次触发；由 _PhysicsProcess 消费后清零）。</summary>
     public bool SelfTestCrouchEdge { get; set; }
@@ -253,14 +255,14 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
         }
         else if (e is InputEventKey key && key.Pressed && !key.Echo
-                 && (key.Keycode == Key.V || key.PhysicalKeycode == Key.V))
+                 && e.IsActionPressed(InputActions.ToggleView))
         {
             // WO-01：PC 第一/第三人称切换（移动端走屏幕按钮，不抢 V）。
             if (!_mobileInput)
                 SetThirdPerson(!_thirdPerson);
         }
         else if (!MovementLocked && e is InputEventKey crouchKey && crouchKey.Pressed && !crouchKey.Echo
-                 && (crouchKey.Keycode == Key.C || crouchKey.PhysicalKeycode == Key.C))
+                 && e.IsActionPressed(InputActions.Crouch))
         {
             // 源仓 Input.GetKeyDown(KeyCode.C)：按沿切换（键盘/真实注入都走事件，不轮询）
             SetCrouching(!IsCrouching);
@@ -352,18 +354,25 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         {
             Velocity = Vector3.Zero;
             IsRunning = false;
-            _jumpWasPressed = Input.IsPhysicalKeyPressed(Key.Space);
+            _jumpWasPressed = Input.IsActionPressed(InputActions.Jump);
             return;
         }
 
         HandleCrouch(dt);
+
+        // 自检视角注入：与鼠标走同一条 AddMobileLook 路径，测的是真实 yaw/pitch 语义。
+        if (SelfTestDrive && SelfTestLookDelta != Vector2.Zero)
+        {
+            AddMobileLook(SelfTestLookDelta);
+            SelfTestLookDelta = Vector2.Zero;
+        }
 
         if (MovementLocked)
         {
             // 坐姿：位置由交互件摆好并冻结（胶囊碰撞已摘除），不能再跑重力/移动，
             // 否则没有碰撞的身体会直接落穿地面。视角仍由 HandleCrouch 负责下沉。
             Velocity = Vector3.Zero;
-            _jumpWasPressed = Input.IsPhysicalKeyPressed(Key.Space);
+            _jumpWasPressed = Input.IsActionPressed(InputActions.Jump);
             return;
         }
 
@@ -380,7 +389,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         {
             input = MobileMoveInput;
             sprint = MobileSprintHeld;
-            bool spaceHeld = Input.IsPhysicalKeyPressed(Key.Space);
+            bool spaceHeld = Input.IsActionPressed(InputActions.Jump);
             jump = MobileJumpEdge || (spaceHeld && !_jumpWasPressed);
             _jumpWasPressed = spaceHeld;
             MobileJumpEdge = false;
@@ -388,10 +397,10 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
         else
         {
             input = new Vector2(
-                (Input.IsPhysicalKeyPressed(Key.D) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(Key.A) ? 1f : 0f),
-                (Input.IsPhysicalKeyPressed(Key.W) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(Key.S) ? 1f : 0f));
-            sprint = Input.IsPhysicalKeyPressed(Key.Shift);
-            bool spaceHeld = Input.IsPhysicalKeyPressed(Key.Space);
+                Input.GetAxis(InputActions.MoveLeft, InputActions.MoveRight),
+                Input.GetAxis(InputActions.MoveBack, InputActions.MoveForward));
+            sprint = Input.IsActionPressed(InputActions.Sprint);
+            bool spaceHeld = Input.IsActionPressed(InputActions.Jump);
             jump = spaceHeld && !_jumpWasPressed;
             _jumpWasPressed = spaceHeld;
         }
