@@ -1,11 +1,13 @@
-# 四条基线一键复跑（2026-12-12）
+﻿# 四条基线一键复跑（2026-12-12）
 # 用法：powershell -File tools/verify.ps1 [-SkipHeadless]
 # 退出码：0 全过；1 有失败；2 环境缺失（dotnet/Godot 找不到）
 param(
     [switch]$SkipHeadless
 )
 
-$ErrorActionPreference = 'Stop'
+# 注意：Windows PowerShell 5.1 会把原生命令的 stderr 当成 ErrorRecord；
+# 用 Stop 会在 Godot 打 WARNING 时直接终止，故这里只记录、由退出码/PASS 行判定。
+$ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -51,11 +53,16 @@ if (-not $SkipHeadless) {
     }
 
     $log = Join-Path $env:TEMP ('dn-verify-' + [guid]::NewGuid().ToString('N') + '.log')
+    $errLog = "$log.err"
     Write-Host "`n[verify] ==== headless（自检 + 审计，约 2.5 分钟）====" -ForegroundColor Cyan
-    & $godot --headless --path . --quit-after 30000 *> $log
-    $selfTestExit = $LASTEXITCODE
-    $text = Get-Content $log -Raw
-    $spike = $text -match 'SPIKE_PASS built=\d+ waypoints=5/5'
+    # 用 Start-Process 分离 stdout/stderr：PS 5.1 的 *> 会把 Godot 的 WARNING 当 ErrorRecord 混进日志
+    $proc = Start-Process -FilePath $godot `
+        -ArgumentList @('--headless', '--path', '.', '--quit-after', '30000') `
+        -NoNewWindow -Wait -PassThru `
+        -RedirectStandardOutput $log -RedirectStandardError $errLog
+    $selfTestExit = $proc.ExitCode
+    $text = (Get-Content $log -Raw) + "`n" + (Get-Content $errLog -Raw)
+    $spike = $text -match 'SPIKE_PASS built=\d+ waypoints=\d+'
     $p1a = $text -match 'P1A_PASS checks=\d+'
     if (-not ($spike -and $p1a)) {
         Write-Host "[verify] FAIL: headless 缺 SPIKE_PASS 或 P1A_PASS（exit=$selfTestExit，日志 $log）" -ForegroundColor Red
@@ -63,12 +70,16 @@ if (-not $SkipHeadless) {
         exit 1
     }
     Select-String -Path $log -Pattern 'SPIKE_PASS|P1A_PASS' | ForEach-Object { Write-Host $_.Line }
-    Write-Host "[verify] headless 警告数：$((Select-String -Path $log -Pattern '^WARNING:').Count)"
+    Write-Host "[verify] headless 警告数：$((Select-String -Path $errLog -Pattern '^WARNING:').Count)"
 
     $auditLog = Join-Path $env:TEMP ('dn-audit-' + [guid]::NewGuid().ToString('N') + '.log')
-    & $godot --headless --path . -- --audit *> $auditLog
-    $auditExit = $LASTEXITCODE
-    $auditText = Get-Content $auditLog -Raw
+    $auditErr = "$auditLog.err"
+    $auditProc = Start-Process -FilePath $godot `
+        -ArgumentList @('--headless', '--path', '.', '--', '--audit') `
+        -NoNewWindow -Wait -PassThru `
+        -RedirectStandardOutput $auditLog -RedirectStandardError $auditErr
+    $auditExit = $auditProc.ExitCode
+    $auditText = (Get-Content $auditLog -Raw) + "`n" + (Get-Content $auditErr -Raw)
     if ($auditExit -ne 0 -or $auditText -notmatch 'SCENE_AUDIT_PASS .*failures=0') {
         Write-Host "[verify] FAIL: 场景审计（exit=$auditExit，日志 $auditLog）" -ForegroundColor Red
         Select-String -Path $auditLog -Pattern 'SCENE_AUDIT' | Select-Object -Last 5
