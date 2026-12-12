@@ -1,8 +1,8 @@
 # 《住校手记》CI —— 镜像 README「构建口径（D11）」唯一验证链到 GitHub Actions。
 #
-# ⚠️ 治理对齐注记（候拍板）：ARCHITECTURE.md §6 要求 CI 改动与治理仓 §20「远端载体口径」对齐；
-#    本 workflow 为「先写好、标注待对齐」状态——推送/启用前须核对 ReSerendipity/.github/governance §20，
-#    由维护者拍板后删除本注记。引入依据：reports/wheels-survey-2026-11-18.md §6 第 1 项
+# 启用：2026-12-12 用户拍板（仓库转 public 后启用；三轮红因与修复见
+# reports/review-2026-12-12.md §6：console 通配符 / 审计 grep 过滤 / 文本哈希 CRLF 差异）。
+# 引入依据：reports/wheels-survey-2026-11-18.md §6 第 1 项
 #    （工程外围四件套·不碰运行时语义；用户 2026-11-18「开始动工」授权）。
 #
 # 范围（首轮，全部为机器可判定的稳定判据）：
