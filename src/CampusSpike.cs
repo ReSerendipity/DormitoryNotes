@@ -20,6 +20,8 @@ namespace DormitoryNotes.Spike;
 public partial class CampusSpike : Node3D
 {
     public int BuiltCount { get; private set; }
+    // _Ready 的本地截图门控需要传给稍后执行的 MountRuntimeSystems（跳过开机启动画面）。
+    private bool _screenshotRun;
 
     // P7 批 3b：人群组（BuildCampus 建群、MountRuntimeSystems 接线调度器）
     private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
@@ -130,14 +132,25 @@ public partial class CampusSpike : Node3D
         {
             if (arg == "--p1e-shot" || arg == "--p9-shot" || arg == "--p1g-shot" || arg == "--p1d-dorm"
                 || arg == "--p1h-hall" || arg == "--p1i-uniform" || arg == "--p1lib-shot"
-                || arg == "--p1site-shot" || arg == "--s21-shot" || arg == "--s22-shot")
+                || arg == "--p1site-shot" || arg == "--s21-shot" || arg == "--s22-shot"
+                || arg == "--hero-closeup-shot")
             {
                 screenshotRun = true;
+                _screenshotRun = true;
                 break;
             }
         }
         if (DisplayServer.GetName() != "headless" && !screenshotRun)
+        {
             UI.HudTheme.LoadPersistedAccessibility();
+            // HQ-10：GUI 建造环境前读画质档；缺配置回退 Medium，截图/自检不读玩家档。
+            bool qualityLoaded = UI.UiSettings.TryLoadQuality(
+                out World.VisualQuality savedQuality);
+            if (qualityLoaded)
+                World.VisualQualitySettings.Current = savedQuality;
+            GD.Print($"[HQ-10] quality={World.VisualQualitySettings.Current} " +
+                     $"persisted={qualityLoaded}");
+        }
 
         // P2 场景接线批：内容库先行物化（命名 NPC 与后续系统接线都从它取资产；
         // 坏定义不静默——逐条吵出；幂等观测量在 P1aSelfTest 的 P2Content 段对账）
@@ -161,7 +174,22 @@ public partial class CampusSpike : Node3D
 
         if (DisplayServer.GetName() == "headless")
         {
-            if (Audit.SceneWiringAudit.IsRequested())
+            // 自检/审计进程绝不触碰玩家真档：存档根目录重定向到独立沙箱。
+            string selftestSaves = System.IO.Path.Combine(
+                ProjectSettings.GlobalizePath("user://"), "selftest_saves");
+            if (System.IO.Directory.Exists(selftestSaves))
+                System.IO.Directory.Delete(selftestSaves, true);
+            System.IO.Directory.CreateDirectory(selftestSaves);
+            SaveSystem.DebugRootOverride = selftestSaves;
+
+            if (OS.GetCmdlineUserArgs().Contains(QaFullJourney.RequestArg))
+            {
+                // 临时 QA 全旅程：真实运行栈 + 引擎辅助传送/推钟/对话直驱。
+                // 与 SpikeSelfTest/P1aSelfTest/Audit 互斥，避免共用 EventBus 和单例。
+                MountRuntimeSystems();
+                AddChild(new QaFullJourney { Name = "QaFullJourney" });
+            }
+            else if (Audit.SceneWiringAudit.IsRequested())
             {
                 // P3 审计链（批 1）：独立入口，不跑 P1a/SPIKE 自检，避免共用单例互扰；
                 // 装运行栈（与 GUI 同一 MountRuntimeSystems），审计对真接线判真伪
@@ -177,6 +205,15 @@ public partial class CampusSpike : Node3D
                 AddChild(new SpikeSelfTest());
                 AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
             }
+        }
+        else if (UiPanelsShot.IsRequested())
+        {
+            AddChild(new UiPanelsShot());
+        }
+        else if (HeroQualityShot.IsRequested())
+        {
+            // HQ-11 主角近景/背包/全身固定机位证据（--hero-closeup-shot 门控，dev-only）
+            AddChild(new HeroQualityShot());
         }
         else if (P1eHudScreenshot.IsRequested())
         {
@@ -422,6 +459,28 @@ public partial class CampusSpike : Node3D
         UI.EndingPanel endingPanel = HudCanvasBuilder.BuildEndingPanel(panels);
         HudCanvasBuilder.BuildMainMenuPanel(panels, savePanel, settings, endingPanel);
         HudCanvasBuilder.BuildPausePanel(panels, savePanel, settings);
+
+        // 开机启动画面（2026-12-07）：静帧主视觉 + 引擎内缓推，盖在主菜单上方播一遍后自毁。
+        // headless 自检/审计与截图门控不装——五门禁读数与对照图不受影响。
+        if (DisplayServer.GetName() != "headless" && !_screenshotRun)
+            UI.BootSplash.Attach(panels);
+
+        // 玩家快捷键面板：J 任务 / M 地图 / O 设置 / F1 操作说明。
+        // 建在 PausePanel 之后，保证从暂停/主菜单打开时压在最上层。
+        var mapPanel = new UI.MapPanel { Name = "MapPanelNode" };
+        mapPanel.Build(panels);
+        var questLog = new UI.QuestLogPanel { Name = "QuestLogPanelNode" };
+        questLog.Build(panels, quest);
+        var helpPanel = new UI.HelpPanel { Name = "HelpPanelNode" };
+        helpPanel.Build(panels);
+        AddChild(new UI.HudHotkeys
+        {
+            Name = "HudHotkeys",
+            QuestLog = questLog,
+            Map = mapPanel,
+            Settings = settings,
+            Help = helpPanel,
+        });
 
         // 开机停 MainMenu 态（GameManager 默认态，Unity Setup 语义）——不调
         // StartNewGame：MainMenuPanel 状态驱动自动打开，点「新开局」进 Playing；
