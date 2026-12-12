@@ -3,9 +3,9 @@ using Godot;
 namespace DormitoryNotes.World
 {
     /// <summary>
-    /// P9 画质档（2026-11-18 拍板：默认高档）。
-    /// A 批只落地静态默认值；设置面板/持久化归 P9-D（AUD-708），本类预留 Current
-    /// 供后续运行时切换。低档回到「只天空/tonemap」的保守口径。
+    /// P9 画质档（2026-12-07 HQ-10：PC 默认 Medium，玩家可在设置里切 Low/Medium/High）。
+    /// 低档回到「只天空/tonemap」的保守口径；中/高档保留阴影与雾的分级。
+    /// 自动调档器只提示、不写 <see cref="Current"/>，画质选择权归玩家。
     /// </summary>
     public enum VisualQuality
     {
@@ -16,7 +16,71 @@ namespace DormitoryNotes.World
 
     public static class VisualQualitySettings
     {
-        public static VisualQuality Current { get; set; } = VisualQuality.High;
+        public const VisualQuality Default = VisualQuality.Medium;
+        public static VisualQuality Current { get; set; } = Default;
+
+        /// <summary>PC 3D 渲染比例：Low 收到 0.8，Medium/High 保持项目基线 0.9。</summary>
+        public static float RenderScale => Current == VisualQuality.Low ? 0.8f : 0.9f;
+
+        /// <summary>设置面板循环顺序 Low → Medium → High → Low。</summary>
+        public static VisualQuality Next(VisualQuality quality)
+        {
+            return quality switch
+            {
+                VisualQuality.Low => VisualQuality.Medium,
+                VisualQuality.Medium => VisualQuality.High,
+                _ => VisualQuality.Low,
+            };
+        }
+
+        /// <summary>配置值解析；空/损坏回退到默认 Medium，不使用 Enum 的 0 默认值。</summary>
+        public static VisualQuality Parse(string? value, VisualQuality fallback = Default)
+        {
+            return System.Enum.TryParse(value, true, out VisualQuality parsed)
+                   && System.Enum.IsDefined(typeof(VisualQuality), parsed)
+                ? parsed
+                : fallback;
+        }
+
+        public static string DisplayName(VisualQuality quality)
+        {
+            return quality switch
+            {
+                VisualQuality.Low => "低",
+                VisualQuality.Medium => "中",
+                _ => "高",
+            };
+        }
+
+        /// <summary>设置按钮文案：画质：低 / 画质：中 / 画质：高。</summary>
+        public static string ButtonLabel(VisualQuality quality)
+        {
+            return $"画质：{DisplayName(quality)}";
+        }
+
+        /// <summary>把当前档位应用到世界环境、太阳与 PC 3D 渲染比例；移动端比例交给 DRS。</summary>
+        public static void ApplyRuntime(Node root)
+        {
+            if (root == null || !GodotObject.IsInstanceValid(root))
+                return;
+
+            var worldEnv = root.FindChild("WorldEnvironment", true, false) as WorldEnvironment;
+            var sun = root.FindChild("SunLight", true, false) as DirectionalLight3D;
+            if (worldEnv?.Environment != null)
+                ApplyEnvironment(worldEnv.Environment);
+            if (sun != null)
+                ApplySun(sun);
+            ApplyRenderScale(root.GetViewport());
+        }
+
+        /// <summary>PC 渲染比例；移动端由 DynamicResolution 独占，避免两套缩放互抢。</summary>
+        public static void ApplyRenderScale(Viewport? viewport)
+        {
+            if (viewport == null || OS.HasFeature("mobile"))
+                return;
+            viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
+            viewport.Scaling3DScale = RenderScale;
+        }
 
         public static bool SsaoEnabled => Current != VisualQuality.Low;
         // P9 性能批（2026-11-19）：SSIL 在 1920×1080 核显上实测约 -5.4 fps
@@ -80,6 +144,9 @@ namespace DormitoryNotes.World
             // （PC A/B 1225→421，关阴影少 804 dc）；Android 统一收到 2 splits / 55 m，
             // 保留近景投影，换掉远景第 3/4 级联。PC 高档口径不变。
             bool mobile = OS.HasFeature("mobile");
+            // Low 档在核显 1920 画布上仍只有 30–40fps；阴影 pass 占整帧 dc
+            // 约 2/3（P9 A/B 1225→421），直接关掉换帧率，Medium/High 不动。
+            sun.ShadowEnabled = Current != VisualQuality.Low;
             sun.DirectionalShadowMode = Current == VisualQuality.Low || mobile
                 ? DirectionalLight3D.ShadowMode.Parallel2Splits
                 : DirectionalLight3D.ShadowMode.Parallel4Splits;
