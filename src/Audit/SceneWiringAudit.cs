@@ -2389,7 +2389,7 @@ namespace DormitoryNotes.Audit
                 ("Grass.png",
                     "5D69048193B246A73C996B892607FB36C75D0C60AFCB2DAB8AA12DE3C0B2D9BD"),
                 ("LICENSE-quaternius.txt",
-                    "120710E542C3EBAF83856C4EB55B4A1E680593B39302EBA7FDC5D942DFE78C58"),
+                    "B7A9351CA5F22CA91178B292748892E521515A6E98189DBFCD32A9CEFEABE5EF"),
             };
             const string dir = "res://assets/art/models/nature/";
             int filesOk = 0;
@@ -2404,9 +2404,23 @@ namespace DormitoryNotes.Audit
                     continue;
                 }
 
+                // 文本资产按 LF 归一后取哈希：Windows autocrlf / .gitattributes eol 会让
+                // 同一 blob 在不同机器上检出为 CRLF，直接哈希会得到机器相关结果（CI 曾红）。
+                byte[] bytes = System.IO.File.ReadAllBytes(abs);
+                if (file.EndsWith(".txt", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    using var buffer = new System.IO.MemoryStream(bytes.Length);
+                    for (int i = 0; i < bytes.Length; i++)
+                    {
+                        if (bytes[i] == (byte)'\r' && i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n')
+                            continue;
+                        buffer.WriteByte(bytes[i]);
+                    }
+                    bytes = buffer.ToArray();
+                }
+
                 string actual = System.Convert.ToHexString(
-                    System.Security.Cryptography.SHA256.HashData(
-                        System.IO.File.ReadAllBytes(abs)));
+                    System.Security.Cryptography.SHA256.HashData(bytes));
                 if (!actual.Equals(sha, System.StringComparison.OrdinalIgnoreCase))
                 {
                     if (firstFileBad.Length == 0)
