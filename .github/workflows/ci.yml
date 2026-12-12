@@ -70,7 +70,11 @@ jobs:
 
       - name: Import assets（全新 runner 必须先重建导入缓存）
         run: |
-          GODOT_CONSOLE="$(ls "$(dirname "$(which godot)")"/*_console.exe | head -n 1)"
+          # setup-godot 默认把 Godot 装到 $GITHUB_WORKSPACE/godot，PATH 里的 godot 只是入口；
+          # Windows 必须用同目录的 *_console.exe 才能拿到同步 stdout。
+          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE/godot" -iname '*_console.exe' 2>/dev/null | head -n 1)"
+          [ -n "$GODOT_CONSOLE" ] || GODOT_CONSOLE="$(which godot)"
+          echo "Godot console: $GODOT_CONSOLE"
           "$GODOT_CONSOLE" --headless --path . --import
 
       # 审计退出码 0/1 即门控；SCENE_AUDIT_PASS 行为取证（含 failures 计数）。
@@ -78,5 +82,7 @@ jobs:
       - name: Scene wiring audit
         run: |
           set -o pipefail
-          GODOT_CONSOLE="$(ls "$(dirname "$(which godot)")"/*_console.exe | head -n 1)"
+          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE/godot" -iname '*_console.exe' 2>/dev/null | head -n 1)"
+          [ -n "$GODOT_CONSOLE" ] || GODOT_CONSOLE="$(which godot)"
+          echo "Godot console: $GODOT_CONSOLE"
           "$GODOT_CONSOLE" --headless --path . -- --audit | tee audit-output.log | grep -E "SCENE_AUDIT_PASS"
