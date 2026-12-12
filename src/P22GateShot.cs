@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
@@ -29,7 +29,9 @@ namespace DormitoryNotes.Spike
                 return true;
             foreach (string arg in OS.GetCmdlineUserArgs())
             {
-                if (arg == "--p22-shot")
+                // --p22-perf / --p22-crowdperf 也走本探针；只认 --p22-shot 会让
+                // 单独跑性能命令时节点根本不挂载，进程停在 SPIKE_BUILT 后空转。
+                if (arg == "--p22-shot" || arg == "--p22-perf" || arg == "--p22-crowdperf")
                     return true;
             }
             return false;
@@ -69,6 +71,7 @@ namespace DormitoryNotes.Spike
         public override void _Ready()
         {
             _tag = ParseTag();
+            GD.Print($"P22_GATE ready tag={_tag} args={string.Join(" ", OS.GetCmdlineUserArgs())}");
             // Intel Arc/D3D12 连续九张 1080p 截图会在第 7 张附近丢设备；
             // 允许分段取证：--p22-skip=N --p22-take=M，两次进程各拍一段。
             _skip = ParseIntArg("--p22-skip=", 0);
@@ -117,6 +120,21 @@ namespace DormitoryNotes.Spike
             if (HasUserArg("--p22-stride"))
             {
                 _ = RunStrideProbe();
+                return;
+            }
+            if (HasUserArg("--p22-jump"))
+            {
+                _ = RunJumpProbe();
+                return;
+            }
+            if (HasUserArg("--p22-walk"))
+            {
+                _ = RunWalkProbe(false);
+                return;
+            }
+            if (HasUserArg("--p22-run"))
+            {
+                _ = RunWalkProbe(true);
                 return;
             }
             if (HasUserArg("--p22-crouch"))
@@ -1067,7 +1085,9 @@ namespace DormitoryNotes.Spike
         /// </summary>
         private async Task RunStrideProbe()
         {
+            GD.Print("P22_STRIDE start");
             (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            GD.Print("P22_STRIDE scene ready");
             clock.ProcessMode = Node.ProcessModeEnum.Disabled;
             PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
             if (avatar == null)
@@ -1076,6 +1096,7 @@ namespace DormitoryNotes.Spike
                 GetTree().Quit(1);
                 return;
             }
+            GD.Print($"P22_STRIDE avatar asset={avatar.AssetFile} locomotion={avatar.HasLocomotion}");
             avatar.EnableThirdPerson(true);
 
             var floorBody = new StaticBody3D { Name = "StrideFloor", Position = new Vector3(600f, -0.05f, 600f) };
@@ -1087,17 +1108,18 @@ namespace DormitoryNotes.Spike
             AddChild(floorBody);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
 
-            await MeasureGait(player, avatar, 4.0f, false, true, "walk-legacy");
-            await MeasureGait(player, avatar, 4.0f, false, false, "walk-new");
-            await MeasureGait(player, avatar, 6.5f, false, true, "run-legacy");
-            await MeasureGait(player, avatar, 6.5f, false, false, "run-new");
-            await MeasureGait(player, avatar, 4.0f, true, true, "crouch-legacy");
-            await MeasureGait(player, avatar, 4.0f, true, false, "crouch-new");
+            await MeasureGait(player, avatar, 1.15f, false, true, "walk-legacy");
+            await MeasureGait(player, avatar, 1.15f, false, false, "walk-new");
+            await MeasureGait(player, avatar, 3.2f, false, true, "run-legacy");
+            await MeasureGait(player, avatar, 3.2f, false, false, "run-new");
+            await MeasureGait(player, avatar, 1.5f, true, true, "crouch-legacy");
+            await MeasureGait(player, avatar, 1.5f, true, false, "crouch-new");
 
             // 视觉证据：回到校园实景（越肩机位已知正确），新映射走姿连拍 + 一张蹲姿。
             // 空地上的数字够客观了，但观感要在地图里看：地面、影子、镜头距离都不同。
-            player.SprintSpeed = 4.0f;
-            player.WalkSpeed = 4.0f;
+            player.SprintSpeed = 3.2f;
+            player.WalkSpeed = 1.15f;
+            player.SelfTestSprint = false;
             if (player.IsCrouching)
             {
                 player.SelfTestCrouchEdge = true;
@@ -1125,7 +1147,105 @@ namespace DormitoryNotes.Spike
             GetTree().Quit(0);
         }
 
-        /// <summary>在空地上按固定速度直走两秒，算接触相的脚底滑步速度与滑步比。</summary>
+        /// <summary>
+        /// 跳跃取证：`--p22-shot --p22-jump`。在校园实景原地跳，按时间点连拍；
+        /// 相机跟人一起升，靠地面/影子的相对位置判断是否真的离地、腿是否收起来。
+        /// </summary>
+        private async Task RunJumpProbe()
+        {
+            GD.Print("P22_JUMP start");
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar == null)
+            {
+                GD.Print("P22_JUMP avatar missing");
+                GetTree().Quit(1);
+                return;
+            }
+            avatar.EnableThirdPerson(true);
+            // 全身机位：越肩机位会把起跳后的腿裁出画外。
+            avatar.SetMobileThirdPerson(true);
+            var floorBody = new StaticBody3D { Name = "JumpFloor", Position = new Vector3(-2f, -0.05f, 9f) };
+            floorBody.AddChild(new CollisionShape3D
+            {
+                Name = "JumpFloorShape",
+                Shape = new BoxShape3D { Size = new Vector3(20f, 0.1f, 20f) },
+            });
+            AddChild(floorBody);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+
+            player.WalkSpeed = 0f;
+            player.SprintSpeed = 0f;
+            player.ApplySave(new Vector3(-2f, 0.85f, 9f), 0f);
+            if (GetTree().Root.FindChild("PanelsCanvas", true, false) is CanvasLayer panels)
+                panels.Visible = false;
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = false;
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            camera.Rotation = new Vector3(0.10f, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(2.5f), SceneTreeTimer.SignalName.Timeout);
+            GD.Print($"P22_JUMP ready state={GameManager.Instance?.CurrentState} " +
+                $"pos={player.GlobalPosition} onFloor={player.IsOnFloor()}");
+            player.MobileJumpEdge = true;
+            player.SelfTestJumpEdge = true;
+            GD.Print($"P22_JUMP trigger onFloor={player.IsOnFloor()} vy={player.Velocity.Y:F2}");
+            for (int i = 0; i < 5; i++)
+            {
+                await ToSignal(GetTree().CreateTimer(0.12f), SceneTreeTimer.SignalName.Timeout);
+                GD.Print($"P22_JUMP {i} onFloor={player.IsOnFloor()} vy={player.Velocity.Y:F2} " +
+                    $"y={player.GlobalPosition.Y:F2} air={avatar.DebugAirBlend:F2}");
+                await SaveBrowShot($"p22-{_tag}-jump-{i}");
+            }
+            player.SelfTestDrive = false;
+            GetTree().Quit(0);
+        }
+
+        /// <summary>走/跑取证：`--p22-walk` / `--p22-run`。正常 W 与 Shift 冲刺在校园实景连拍。</summary>
+        private async Task RunWalkProbe(bool sprint)
+        {
+            GD.Print($"P22_WALK start sprint={sprint}");
+            (TimeManager clock, FirstPersonController player, Camera3D camera) = await PrepareProbeScene();
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            PlayerAvatar? avatar = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
+            if (avatar == null)
+            {
+                GD.Print("P22_WALK avatar missing");
+                GetTree().Quit(1);
+                return;
+            }
+            avatar.EnableThirdPerson(true);
+            avatar.SetMobileThirdPerson(true);
+            player.ApplySave(new Vector3(-2f, 0.85f, 9f), 0f);
+            if (GetTree().Root.FindChild("PanelsCanvas", true, false) is CanvasLayer panels)
+                panels.Visible = false;
+            if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
+                hud.Visible = false;
+            clock.ProcessMode = Node.ProcessModeEnum.Inherit;
+            clock.AdvanceMinutes(720 - clock.CurrentTime);
+            clock.ProcessMode = Node.ProcessModeEnum.Disabled;
+            camera.Rotation = new Vector3(0.10f, 0f, 0f);
+            player.WalkSpeed = 1.15f;
+            player.SprintSpeed = 3.2f;
+            player.SelfTestSprint = sprint;
+            player.SelfTestDrive = true;
+            player.SelfTestMoveInput = new Vector2(0f, 1f);
+            await ToSignal(GetTree().CreateTimer(1.2f), SceneTreeTimer.SignalName.Timeout);
+            string label = sprint ? "run" : "walk";
+            // 长按 W 连续走，连拍覆盖一个完整步周期（1.0m 周期 / 1.25m/s = 0.8s）。
+            for (int i = 0; i < 12; i++)
+            {
+                GD.Print($"P22_WALK {i} clip={avatar.DebugActiveClip} scale={avatar.DebugGaitScale:F2}");
+                await SaveBrowShot($"p22-{_tag}-{label}-{i}");
+                await ToSignal(GetTree().CreateTimer(0.07f), SceneTreeTimer.SignalName.Timeout);
+            }
+            player.SelfTestDrive = false;
+            player.SelfTestMoveInput = Vector2.Zero;
+            GetTree().Quit(0);
+        }
+
         private async Task MeasureGait(FirstPersonController player, PlayerAvatar avatar,
             float speed, bool crouch, bool legacy, string label)
         {
@@ -1135,6 +1255,7 @@ namespace DormitoryNotes.Spike
             }
             player.SprintSpeed = speed;
             player.WalkSpeed = speed;
+            player.SelfTestSprint = label.StartsWith("run");
             avatar.SetGaitLegacy(legacy);
             player.ApplySave(new Vector3(600f, 0.95f, 600f), 0f);
             player.SelfTestDrive = true;
@@ -1185,10 +1306,14 @@ namespace DormitoryNotes.Spike
             float strideL = StrideExcursion(fl, fwd);
             float strideR = StrideExcursion(fr, fwd);
             float stride = (strideL + strideR) * 0.5f;
-            float ground = stride * Mathf.Abs(avatar.GaitScale);
+            // HQ-07c：程序化 IK 步态下播放倍率不再推进位移，地面速度由相位直接对齐身体速度；
+            // stride 对照「每周期 1.0m × 支撑相 0.58」= 0.58m 的摆幅期望值。
+            bool proc = avatar.ProceduralWalkActive;
+            float ground = proc ? bodySpeed : stride * Mathf.Abs(avatar.GaitScale);
             float slip = Mathf.Max(0f, bodySpeed - ground);
             GD.Print($"M7BO stride {label} speed={speed:F2} crouch={crouch} legacy={legacy} " +
                 $"body={bodySpeed:F2} strideL={strideL:F2} strideR={strideR:F2} stride={stride:F2} " +
+                $"proc={proc} expect={1.0f * 0.58f:F2} " +
                 $"ground={ground:F2} slip={slip:F2} ratio={Mathf.Clamp(slip / Mathf.Max(bodySpeed, 0.01f), 0f, 9f):F2} " +
                 $"scale={avatar.GaitScale:F2} frames={t.Count} took={elapsed:F2}s");
         }
@@ -2036,6 +2161,7 @@ namespace DormitoryNotes.Spike
         }
     }
 }
+
 
 
 

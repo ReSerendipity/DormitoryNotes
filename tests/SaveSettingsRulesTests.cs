@@ -50,17 +50,17 @@ namespace DormitoryNotesGodot.Tests
         [InlineData(SettingsItem.Mute, true)]
         [InlineData(SettingsItem.Fullscreen, true)]
         [InlineData(SettingsItem.Volume, false)]   // 未实证项灰置
-        [InlineData(SettingsItem.Quality, false)]
-        public void IsSettingSupported_OnlyMuteAndFullscreen(SettingsItem item, bool expected)
+        [InlineData(SettingsItem.Quality, true)]   // HQ-10 画质可选
+        public void IsSettingSupported_MuteFullscreenAndQuality(SettingsItem item, bool expected)
         {
             Assert.Equal(expected, SaveSettingsRules.IsSettingSupported(item));
         }
 
         [Fact]
-        public void UnsupportedSettingLabel_GreyTextWording()
+        public void UnsupportedSettingLabel_OnlyVolumeKeepsPlaceholder()
         {
             Assert.Equal("音量调节：后续版本", SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Volume));
-            Assert.Equal("画质档：后续版本", SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Quality));
+            Assert.Equal(string.Empty, SaveSettingsRules.UnsupportedSettingLabel(SettingsItem.Quality));
         }
     }
 }
