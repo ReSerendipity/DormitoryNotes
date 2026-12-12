@@ -133,38 +133,61 @@ namespace DormitoryNotes.UI
 
             // ── 右上：参考图四图标（背包/任务/地图/设置），下方保留紧凑数值 ──
             var topRight = new Control { Name = "TopRight" };
-            HudTheme.PlaceTopRight(topRight, 120f, 28f, 300f, 120f);
+            HudTheme.PlaceTopRight(topRight, 120f, 28f, 320f, 120f);
             topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topRight);
 
-            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(300f, 118f), 12, 0.02f);
+            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(320f, 118f), 12, 0.02f);
             statusBack.Position = Vector2.Zero;
             topRight.AddChild(statusBack);
 
             var iconKinds = new[]
             {
-                (HudGlyphKind.Backpack, "背包"),
-                (HudGlyphKind.Quest, "任务"),
-                (HudGlyphKind.Map, "地图"),
-                (HudGlyphKind.Settings, "设置"),
+                (HudGlyphKind.Backpack, "背包", "Tab"),
+                (HudGlyphKind.Quest, "任务", "J"),
+                (HudGlyphKind.Map, "地图", "M"),
+                (HudGlyphKind.Settings, "设置", "O"),
             };
             for (int i = 0; i < iconKinds.Length; i++)
             {
-                float x = 4f + i * 74f;
+                float x = 2f + i * 78f;
                 var glyph = new HudGlyph
                 {
                     Name = "Icon" + (i + 1),
                     Kind = iconKinds[i].Item1,
-                    Position = new Vector2(x, 6f),
+                    Position = new Vector2(x + 14f, 6f),
                     Size = new Vector2(38f, 38f),
                 };
                 topRight.AddChild(glyph);
 
-                Label iconLabel = HudTheme.MakeLabel("IconLabel" + (i + 1), 13, HorizontalAlignment.Center);
+                Label iconLabel = HudTheme.MakeLabel("IconLabel" + (i + 1), 11, HorizontalAlignment.Center);
                 iconLabel.Position = new Vector2(x, 45f);
-                iconLabel.Size = new Vector2(38f, 20f);
-                iconLabel.Text = iconKinds[i].Item2;
+                iconLabel.Size = new Vector2(66f, 20f);
+                iconLabel.Text = iconKinds[i].Item3 + " " + iconKinds[i].Item2;
                 topRight.AddChild(iconLabel);
+
+                // 整格透明按钮：图标和文字不再只是装饰；键盘快捷键仍由 HudHotkeys 处理。
+                int iconIndex = i;
+                var hit = new Button
+                {
+                    Name = "IconButton" + (i + 1),
+                    Flat = true,
+                    Position = new Vector2(x, 4f),
+                    Size = new Vector2(66f, 64f),
+                    FocusMode = Control.FocusModeEnum.None,
+                    TooltipText = iconKinds[i].Item3 + " " + iconKinds[i].Item2,
+                };
+                hit.Pressed += () =>
+                {
+                    var hotkeys = HudHotkeys.Instance;
+                    if (hotkeys == null)
+                        return;
+                    if (iconIndex == 0) hotkeys.OpenInventoryFromHud();
+                    else if (iconIndex == 1) hotkeys.ToggleQuestFromHud();
+                    else if (iconIndex == 2) hotkeys.ToggleMapFromHud();
+                    else hotkeys.ToggleSettingsFromHud();
+                };
+                topRight.AddChild(hit);
             }
 
             // 三行数值缩成图标下的一行，保留原节点路径与事件绑定。
@@ -493,18 +516,19 @@ namespace DormitoryNotes.UI
             Label volume = PanelFactory.MakeCenteredLabel(box, "VolumeLabel",
                 Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Volume),
                 18, 0f, -68f, 420f, 28f);
-            Label quality = PanelFactory.MakeCenteredLabel(box, "QualityLabel",
-                Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Quality),
-                18, 0f, -108f, 420f, 28f);
+            Button qualityButton = PanelFactory.MakeCenteredButton(box, "QualityButton",
+                World.VisualQualitySettings.ButtonLabel(World.VisualQualitySettings.Current),
+                0f, -108f, 420f, 42f);
 
-            PanelFactory.MakeCenteredLabel(box, "Hint", "字号/对比/动效立即生效；音量与画质档待后续版本接入",
+            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 画质可点击切换；Esc 或关闭按钮退出",
                 14, 0f, -152f, 680f, 24f);
 
             Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -230f, 200f, 46f);
 
             var settings = new SettingsPanel { Name = "SettingsPanelNode" };
             host.AddChild(settings);
-            settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion, volume, quality);
+            settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion, volume,
+                qualityButton);
             box.Visible = false;
             return settings;
         }
@@ -938,10 +962,13 @@ namespace DormitoryNotes.UI
             Button dropButton = PanelFactory.MakeTopLeftButton(box, "DropButton", "丢弃",
                 706f, 430f, 146f, 44f);
 
+            Button closeButton = PanelFactory.MakeTopLeftButton(box, "CloseButton", "关闭",
+                706f, 500f, 146f, 44f);
+
             var panel = new InventoryPanel { Name = "InventoryPanelNode" };
             host.AddChild(panel);
             panel.Bind(box, buttons, names, counts, icons, fallbacks,
-                detailIcon, desc, useButton, dropButton);
+                detailIcon, desc, useButton, dropButton, closeButton);
             box.Visible = false;
             return panel;
         }
@@ -960,17 +987,63 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
-            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.94f));
+            // 封面底衬：1920×1080 的 Box 在 aspect=expand 下会上下留出世界画面，
+            // 主菜单必须是整屏的，先铺一层全屏黑底再放 Box。
+            var backdrop = new ColorRect
+            {
+                Name = "Backdrop",
+                Color = new Color(0.02f, 0.03f, 0.045f, 1f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.AddChild(backdrop);
+
+            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
+
+            // P1e 之后的封面修补：不再是一整块黑底 + 五颗按钮。
+            // 底图用当前版本的一张干净夜景取景（无 HUD），上面压暗保证标题可读。
+            var cover = new TextureRect
+            {
+                Name = "Cover",
+                Texture = GD.Load<Texture2D>("res://assets/boot/menu_bg.png"),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+                Position = Vector2.Zero,
+                Size = new Vector2(1920f, 1080f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            box.AddChild(cover);
+
+            var tint = new ColorRect
+            {
+                Name = "CoverTint",
+                Color = new Color(0.015f, 0.02f, 0.03f, 0.58f),
+                Position = Vector2.Zero,
+                Size = new Vector2(1920f, 1080f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            box.AddChild(tint);
 
             Label title = HudTheme.MakeLabel("Title", 52, HorizontalAlignment.Center);
             HudTheme.PlaceTopCenter(title, 120f, 900f, 80f);
             title.Text = "住校手记";
+            title.AddThemeConstantOverride("outline_size", 10);
+            title.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.62f));
             box.AddChild(title);
 
             Label subtitle = HudTheme.MakeLabel("Subtitle", 18, HorizontalAlignment.Center);
             HudTheme.PlaceTopCenter(subtitle, 196f, 900f, 32f);
             subtitle.Text = "一个学期，一点一点渗进来的日常";
+            subtitle.AddThemeConstantOverride("outline_size", 6);
+            subtitle.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.55f));
             box.AddChild(subtitle);
+
+            // 按钮栈底衬：封面是亮窗教学楼，浅色按钮直接压上去文字发灰。
+            // 加一块半透明深色圆角卡，把五个按钮从背景里“托”出来。
+            Panel menuCard = HudTheme.MakeRoundedPanel("MenuCard",
+                new Vector2(360f, 380f), 20, new Color(0.015f, 0.02f, 0.03f, 0.58f));
+            HudTheme.PlaceCenter(menuCard, 56f, 360f, 380f);
+            box.AddChild(menuCard);
 
             Button newGame = PanelFactory.MakeCenteredButton(box, "NewGameButton", "新开局",
                 0f, 80f, 260f, 52f);
@@ -982,10 +1055,16 @@ namespace DormitoryNotes.UI
                 0f, -124f, 260f, 52f);
             Button quit = PanelFactory.MakeCenteredButton(box, "QuitButton", "退出",
                 0f, -192f, 260f, 52f);
+            foreach (Button button in new[] { newGame, continueGame, loadGame, settings, quit })
+                LightenMainMenuButton(button);
 
             Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Center);
-            HudTheme.PlaceBottomCenter(hint, 34f, 600f, 24f);
-            hint.Text = MobileUi ? "返回键 / 右上Ⅱ 暂停" : "Esc 打开暂停菜单";
+            HudTheme.PlaceBottomCenter(hint, 30f, 1540f, 24f);
+            hint.Text = MobileUi
+                ? "左侧摇杆移动 · 右侧拖动转视角 · 右下按钮 跑/蹲/视/用/跳 · 返回键 暂停"
+                : "WASD 移动 · 鼠标转视角 · E 交互 · Tab 背包 · J 任务 · M 地图 · O 设置 · F1 操作说明 · Esc 暂停";
+            hint.AddThemeConstantOverride("outline_size", 6);
+            hint.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.6f));
             box.AddChild(hint);
 
             // 二次确认（覆盖自动档/退出）：源仓 Confirm 同款，PanelFactory 统一实现
@@ -1007,6 +1086,16 @@ namespace DormitoryNotes.UI
                 && DormitoryNotes.Core.GameManager.Instance.CurrentState
                    == DormitoryNotes.Core.GameState.MainMenu;
             return panel;
+        }
+
+        private static void LightenMainMenuButton(Button button)
+        {
+            button.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
+            button.AddThemeColorOverride("font_hover_color", new Color(1f, 0.86f, 0.56f));
+            button.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.78f, 0.42f));
+            button.AddThemeColorOverride("font_focus_color", new Color(1f, 0.86f, 0.56f));
+            button.AddThemeConstantOverride("outline_size", 3);
+            button.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.72f));
         }
 
         /// <summary>暂停面板（源仓 CreatePausePanel 段逐值直译）：

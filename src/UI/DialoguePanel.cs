@@ -22,6 +22,7 @@ namespace DormitoryNotes.UI
         private Label? _bodyText;
         private Label? _hintText;
         private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[4];
+        private readonly Button?[] _choiceButtons = new Button?[4];
         private Button? _farewellButton;
 
         /// <summary>
@@ -62,7 +63,28 @@ namespace DormitoryNotes.UI
             _bodyText = body;
             _hintText = hint;
             for (int i = 0; i < _choiceTexts.Length && i < choices.Length; i++)
-                _choiceTexts[i] = choices[i];
+            {
+                RichTextLabel? choice = choices[i];
+                if (choice == null)
+                    continue;
+
+                _choiceTexts[i] = choice;
+
+                // RichTextLabel 默认忽略鼠标；在同位置放透明按钮承接点击，
+                // 让“1/2/3/4”既可用键盘，也可直接用鼠标选择任务分支。
+                int index = i;
+                var hit = new Button
+                {
+                    Name = "ChoiceButton_" + i,
+                    Flat = true,
+                    Position = choice.Position,
+                    Size = choice.Size,
+                    FocusMode = Control.FocusModeEnum.None,
+                };
+                hit.Pressed += () => NPC.DialogueSystem.Instance?.DebugSelectChoice(index);
+                choice.GetParent()?.AddChild(hit);
+                _choiceButtons[i] = hit;
+            }
 
             _farewellButton = farewell;
             _farewellButton.Pressed += OnFarewellPressed;
@@ -121,10 +143,12 @@ namespace DormitoryNotes.UI
                 {
                     choice.Visible = true;
                     choice.Text = $"[color=#8B0000]{i + 1}.[/color] {e.Labels[i]}";
+                    SetChoiceButtonVisible(i, true);
                 }
                 else
                 {
                     choice.Visible = false;
+                    SetChoiceButtonVisible(i, false);
                 }
             }
         }
@@ -141,8 +165,17 @@ namespace DormitoryNotes.UI
             ClearChoices();
         }
 
+        private void SetChoiceButtonVisible(int index, bool visible)
+        {
+            if (index >= 0 && index < _choiceButtons.Length && _choiceButtons[index] != null)
+                _choiceButtons[index]!.Visible = visible;
+        }
+
         private void ClearChoices()
         {
+            for (int i = 0; i < _choiceButtons.Length; i++)
+                SetChoiceButtonVisible(i, false);
+
             foreach (RichTextLabel? label in _choiceTexts)
             {
                 if (label == null)
