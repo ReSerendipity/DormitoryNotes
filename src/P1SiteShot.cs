@@ -101,7 +101,7 @@ public partial class P1SiteShot : Node
             if (arg.StartsWith(prefix, System.StringComparison.Ordinal))
                 return arg.Substring(prefix.Length);
         }
-        return null;
+        return string.Empty;
     }
 
     /// <summary>
@@ -1001,8 +1001,8 @@ public partial class P1SiteShot : Node
                     }
                     if (px < minX || px > maxX || py < minY || py > maxY)
                         continue;
-                    // MultiMesh/蒙皮件的 AABB 常被撑到整屏，投影矩形失去意义，直接排除。
-                    if (m is MultiMeshInstance3D || m.Skin != null || (maxX - minX) * (maxY - minY) > 3_000_000f)
+                    // 蒙皮件/Skin AABB 常被撑到整屏，投影矩形失去意义，直接排除。
+                    if (m.Skin != null || (maxX - minX) * (maxY - minY) > 3_000_000f)
                         continue;
                     float d = camera.GlobalPosition.DistanceTo(box.GetCenter());
                     found.Add((d, $"{m.Name} world={box.GetCenter()} rect=({minX:F0},{minY:F0})-({maxX:F0},{maxY:F0}) d={d:F1}"));

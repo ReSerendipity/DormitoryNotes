@@ -631,10 +631,10 @@ void fragment() {
             model.Scale = new Vector3(AvatarWidthScale, 1f, AvatarDepthScale);
             AddChild(model);
             ScaleHeadCluster(model);
-            _legL = model.FindChild("LegL", true, false) as Node3D;
-            _legR = model.FindChild("LegR", true, false) as Node3D;
-            _armL = model.FindChild("ArmL", true, false) as Node3D;
-            _armR = model.FindChild("ArmR", true, false) as Node3D;
+            _legL = (model.FindChild("LegL", true, false) as Node3D)!;
+            _legR = (model.FindChild("LegR", true, false) as Node3D)!;
+            _armL = (model.FindChild("ArmL", true, false) as Node3D)!;
+            _armR = (model.FindChild("ArmR", true, false) as Node3D)!;
             if (_legL == null || _legR == null || _armL == null || _armR == null)
             {
                 model.QueueFree();
@@ -923,7 +923,7 @@ void fragment() {
         /// <summary>角色自阴影关闭后，用一张椭圆软阴影补回脚下的接地感。</summary>
         private void AddBlobShadow()
         {
-            var image = Image.Create(64, 64, false, Image.Format.Rgba8);
+            var image = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
             for (int y = 0; y < 64; y++)
             {
                 for (int x = 0; x < 64; x++)
@@ -1365,7 +1365,7 @@ void fragment() {
                 return;
 
             // 底座冻在 passing 相：手臂自然下垂、躯干中立。腿随后整体复位重写。
-            _aiAnim.SpeedScale = 0f;
+            _aiAnim!.SpeedScale = 0f;
             double length = _aiAnim.CurrentAnimationLength;
             if (length > 0.01)
                 _aiAnim.Seek(length * 0.25, true);
@@ -1908,7 +1908,7 @@ void fragment() {
                         if (_clipWalk.Length > 0)
                         {
                             PlayAiClip(_clipWalk);
-                            _aiAnim.SpeedScale = 0f;
+                            _aiAnim!.SpeedScale = 0f;
                             double length = _aiAnim.CurrentAnimationLength;
                             if (length > 0.01)
                                 _aiAnim.Seek(length * 0.25, true);
@@ -1916,7 +1916,7 @@ void fragment() {
                         }
                         else
                         {
-                            _aiAnim.Stop();
+                            _aiAnim!.Stop();
                             _skel.ResetBonePoses();
                         }
                     }
