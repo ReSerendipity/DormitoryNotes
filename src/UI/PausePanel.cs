@@ -109,13 +109,18 @@ namespace DormitoryNotes.UI
 
         private bool TryTogglePause()
         {
+            // 地图/任务/操作说明用自己的键开关；Esc 不越过它们开暂停。
+            if (OtherModalOpen())
+                return false;
             // 存读档/设置覆盖层打开时 Esc 归它们消费：同一帧不得再把玩家放回运行态。
             if (SavePanel.Instance != null && SavePanel.Instance.IsOpen)
                 return false;
             if (SettingsPanel.Instance != null && SettingsPanel.Instance.IsOpen)
                 return false;
             if (SavePanel.LastEscapeFrame == (int)Engine.GetProcessFrames() ||
-                SettingsPanel.LastEscapeFrame == (int)Engine.GetProcessFrames())
+                SettingsPanel.LastEscapeFrame == (int)Engine.GetProcessFrames() ||
+                InfoOverlayPanel.LastEscapeFrame == (int)Engine.GetProcessFrames() ||
+                InventoryPanel.LastEscapeFrame == (int)Engine.GetProcessFrames())
                 return false;
 
             GameManager? gm = GameManager.Instance;
@@ -149,9 +154,17 @@ namespace DormitoryNotes.UI
             // 背包打开时同样处于 Paused，但它有自己的一套面板与光标逻辑，不叠暂停菜单。
             if (InventoryPanel.Instance != null && InventoryPanel.Instance.IsOpen)
                 return;
+            if (OtherModalOpen())
+                return;
 
             ShowPanel();
         }
+
+        private static bool OtherModalOpen() =>
+            (SettingsPanel.Instance?.IsOpen ?? false) ||
+            (MapPanel.Instance?.IsOpen ?? false) ||
+            (QuestLogPanel.Instance?.IsOpen ?? false) ||
+            (HelpPanel.Instance?.IsOpen ?? false);
 
         // 名字走 ShowPanel/HidePanel（QuestPanel.HidePanel 先例）：源仓 Show/Hide 与
         // Godot CanvasItem 内建重名（CS0108 遮蔽），改名保住显式控制
