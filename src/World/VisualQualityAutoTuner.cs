@@ -1,12 +1,15 @@
 using Godot;
+using DormitoryNotes.Core;
+using DormitoryNotes.Core.Events;
 
 namespace DormitoryNotes.World
 {
     /// <summary>
-    /// P9-7（2026-11-18 拍板）：默认高档；实测平均低于 45 fps 时自动降中档并记录。
-    /// 仅在正常 GUI 启动（无 `--` 用户参数、非 headless）时运行，避免污染审计/截图/
-    /// 自检基线；跳过前 2.5s（着色器编译/首帧抖动），再取 3s 平均。
-    /// 降档只重写环境/太阳的画质项，不改雾密度基线/天空数值。
+    /// P9-7 画质提示器（2026-12-07 HQ-10：只提示、不自动改档）。
+    /// PC 默认 Medium；玩家在设置面板选 Low/Medium/High，本节点不再写
+    /// <see cref="VisualQualitySettings.Current"/>，也不改渲染比例。
+    /// 进入 Playing 后预热 2.5s，再取 3s 平均；低于 45 fps 只发一次
+    /// 「可在设置中降低画质」提示，避免自动降档覆盖玩家选择。
     /// </summary>
     public partial class VisualQualityAutoTuner : Node
     {
@@ -25,6 +28,14 @@ namespace DormitoryNotes.World
             if (_done)
                 return;
 
+            // 主菜单/暂停/对话的帧率不代表游戏内负载；离开 Playing 时重新预热。
+            if (GameManager.Instance == null ||
+                GameManager.Instance.CurrentState != GameState.Playing)
+            {
+                ResetSampling();
+                return;
+            }
+
             _elapsed += delta;
             if (_elapsed < WarmupSeconds)
                 return;
@@ -38,26 +49,24 @@ namespace DormitoryNotes.World
 
             _done = true;
             double average = _samples > 0 ? _sum / _samples : 0.0;
+            VisualQuality quality = VisualQualitySettings.Current;
             if (average >= MinimumAverageFps)
             {
-                GD.Print($"[P9] quality=High average={average:F1}fps (>=45)");
+                GD.Print($"[P9] quality={quality} average={average:F1}fps (>=45, player-selected)");
                 return;
             }
 
-            if (VisualQualitySettings.Current == VisualQuality.Low)
-                return;
+            GD.Print($"[P9] quality={quality} average={average:F1}fps (<45, player-selected; " +
+                     "auto downgrade disabled)");
+            EventBus.Publish(new NoticeEvent("帧率偏低，可在设置中降低画质。"));
+        }
 
-            VisualQualitySettings.Current = VisualQuality.Medium;
-            var worldEnv = GetTree().Root.FindChild("WorldEnvironment", true, false)
-                as WorldEnvironment;
-            var sun = GetTree().Root.FindChild("SunLight", true, false) as DirectionalLight3D;
-            if (worldEnv?.Environment is Environment environment)
-                VisualQualitySettings.ApplyEnvironment(environment);
-            if (sun != null)
-                VisualQualitySettings.ApplySun(sun);
-
-            GD.Print($"[P9] auto quality=Medium average={average:F1}fps (<45), " +
-                     "体积雾关闭、阴影距离收到 55m");
+        private void ResetSampling()
+        {
+            _elapsed = 0;
+            _sampleTime = 0;
+            _sum = 0;
+            _samples = 0;
         }
     }
 }
