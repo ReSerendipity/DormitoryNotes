@@ -45,7 +45,7 @@ jobs:
         name: Checkout
 
       - uses: actions/setup-dotnet@v4
-        name: Setup .NET SDK 10（镜像本机 ~/.dotnet 10.0.403 实测口径；csproj 目标 net8.0）
+        name: Setup .NET SDK 10（镜像本机 ~/.dotnet 10.0.403 实测口径；csproj 目标 net9.0）
         with:
           dotnet-version: '10.0.x'
 
