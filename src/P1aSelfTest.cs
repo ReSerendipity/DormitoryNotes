@@ -35,6 +35,12 @@ public partial class P1aSelfTest : Node
     private int _failures;
     private int _checks;
 
+    // 任务文案与 QuestManager.BuildQuestTable 同源；改剧情文案时只改这里，
+    // 断言仍钉「标题/描述/目标点」三者一致，不把测试变成第二份剧情表。
+    private const string DawnQuestTitle = "清晨作息";
+    private const string DawnQuestDesc = "前往宿舍门口，随后去操场参加早操";
+    private const string CanteenQuestDesc = "到达食堂入口；如需用餐，请在窗口购买";
+
     /// <summary>断言链完成标志（P1A_PASS/P1A_FAIL 打印后置位）。
     /// SpikeSelfTest 走点 PASS 后等待本标志再退出——两自检并行赛跑中
     /// 走点的 Quit 曾两次把未完成的断言链拦腰截断（P1f 实证）。</summary>
@@ -95,6 +101,7 @@ public partial class P1aSelfTest : Node
         await TestP2InputSmoke();
         TestP4FakeQuest();
         await TestP4DormBed();
+        await TestQaSleepQuestRequiresSleep();
         await TestWiringRound();
         await TestP1gSavePlayerPosition();
         await TestP1gSouthBoundary();
@@ -1223,8 +1230,8 @@ public partial class P1aSelfTest : Node
         game.StartNewGame();
         await WaitP1b(0.5f);
         Check(EffectiveAlpha(hud.QuestPanel!) > 0.95f
-              && QuestTitleText(hud.GetNode<Label>("QuestPanel/QuestTitle")) == "任务目标"
-              && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "起床洗漱，赶去早操 (0/1)",
+              && QuestTitleText(hud.GetNode<Label>("QuestPanel/QuestTitle")) == DawnQuestTitle
+              && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == DawnQuestDesc,
             $"新开局首帧任务面板即有标题与目标（进入 Playing 时补发当前任务槽；"
             + $"实 alpha={EffectiveAlpha(hud.QuestPanel!):F2} "
             + $"title=「{hud.GetNode<Label>("QuestPanel/QuestTitle").Text}」 "
@@ -1266,7 +1273,7 @@ public partial class P1aSelfTest : Node
 
         game.StartNewGame();
         await WaitP1b(0.5f);
-        Check(QuestTitleText(title) == "任务目标" && desc.Text == "起床洗漱，赶去早操 (0/1)",
+        Check(QuestTitleText(title) == DawnQuestTitle && desc.Text == DawnQuestDesc,
             $"缺陷 6 前置：新开局面板显示黎明任务（实 title=「{title.Text}」 desc=「{desc.Text}」）");
 
         // 读档前残留态：完成提示（QuestCompletedEvent → ShowCompleted：标题「… 已完成」、描述清空）
@@ -1279,8 +1286,8 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new GameLoadedEvent(game.CurrentDay, clock.CurrentTime, "自动档"));
         await WaitP1b(0.5f);
         Check(EffectiveAlpha(hud.QuestPanel!) > 0.95f
-              && QuestTitleText(title) == "任务目标"
-              && desc.Text == "起床洗漱，赶去早操 (0/1)",
+              && QuestTitleText(title) == DawnQuestTitle
+              && desc.Text == DawnQuestDesc,
             $"读档后重播当前时段任务，不残留「已完成」提示（任务不入档为源仓同构设计；"
             + $"实 alpha={EffectiveAlpha(hud.QuestPanel!):F2} "
             + $"title=「{title.Text}」 desc=「{desc.Text}」）");
@@ -1513,6 +1520,10 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.2f);
 
         rt.LookTowards(new Vector3(0f, 0f, 1f)); // +Z（南）
+        // 边界取证仍按 6.5m/s 冲刺跑满 2s；正常移动速度降到 2.0/3.2 后，
+        // 用默认速度只能走 6.4m，会在到边界前误判「中途卡住」。
+        rt.WalkSpeed = 6.5f;
+        rt.SprintSpeed = 6.5f;
         rt.SelfTestDrive = true;
         rt.SelfTestMoveInput = new Vector2(0f, 1f);
         await WaitP1b(2.0f); // 跑速 6.5 → 13m，足以撞到 z=51 边界
@@ -2735,6 +2746,9 @@ public partial class P1aSelfTest : Node
         // —— InteractionPrompt ——
         Check(Mathf.IsEqualApprox(hud.InteractionPrompt!.Modulate.A, 0f),
             "P1e 交互提示初始透明");
+        Check(Mathf.IsEqualApprox(
+                  hud.GetNode<Control>("InteractionPrompt").Modulate.A, 0f),
+            "P1e 交互胶囊宿主初始透明（空胶囊回归）");
         EventBus.Publish(new InteractionPromptChangedEvent(true, "[E] 交互"));
         Check(hud.InteractionPrompt.Modulate.A > 0.99f
               && hud.GetNode<Label>("InteractionPrompt/PromptText").Text == "[E] 交互",
@@ -2864,7 +2878,9 @@ public partial class P1aSelfTest : Node
         Check(choice0.Visible && choice1.Visible && choice2.Visible && !choice3.Visible
               && choice0.Text.Contains("[color=#8B0000]1.[/color] 没什么事"),
             "P1e 三普通选项全显示+第 4 行空置+序号红标 BBCode");
-        dialogue.DebugSelectChoice(0);
+        Check(GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").Visible,
+            "QA-P2 对话选项有可点击鼠标按钮");
+        GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").EmitSignal(Button.SignalName.Pressed);
         Check(dialogue.GetTrust("roommate_a") == 25 && dlgHint.Text == "[E] 继续",
             "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回 [E]");
         dialogue.DebugAdvance();
@@ -2886,9 +2902,35 @@ public partial class P1aSelfTest : Node
         Check(settingsBox.Visible && settings.IsOpen, "P1e 设置面板打开");
         Check(GetNode<ColorRect>("PanelsCanvas/SettingsPanel/Box/Background").Color.A == 1f,
             "P1e 设置面板底板不透明（模态遮住下层暂停文字，试玩缺陷 5）");
-        Check(GetNode<Label>("PanelsCanvas/SettingsPanel/Box/VolumeLabel").Text == "音量调节：后续版本"
-              && GetNode<Label>("PanelsCanvas/SettingsPanel/Box/QualityLabel").Text == "画质档：后续版本",
-            "P1e 灰置文案与判据同源");
+        Check(GetNode<Label>("PanelsCanvas/SettingsPanel/Box/VolumeLabel").Text.Contains("静音")
+              && GetNode<Button>("PanelsCanvas/SettingsPanel/Box/QualityButton").Text.Contains("画质"),
+            "QA-P3 设置页明确说明可用操作，不显示失效占位");
+        var qualityButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/QualityButton");
+        VisualQuality qualityBefore = VisualQualitySettings.Current;
+        try
+        {
+            VisualQualitySettings.Current = VisualQuality.Medium;
+            settings.Close();
+            settings.Open(); // 重开走 Refresh，按钮文本按当前档位重算
+            Check(qualityButton.Text == "画质：中", "HQ-10 画质按钮默认显示中档");
+            qualityButton.EmitSignal(Button.SignalName.Pressed);
+            Check(VisualQualitySettings.Current == VisualQuality.High
+                  && qualityButton.Text == "画质：高",
+                "HQ-10 画质按钮循环：中→高立即生效");
+            qualityButton.EmitSignal(Button.SignalName.Pressed);
+            Check(VisualQualitySettings.Current == VisualQuality.Low
+                  && qualityButton.Text == "画质：低",
+                "HQ-10 画质按钮循环：高→低立即生效");
+            qualityButton.EmitSignal(Button.SignalName.Pressed);
+            Check(VisualQualitySettings.Current == VisualQuality.Medium
+                  && qualityButton.Text == "画质：中",
+                "HQ-10 画质按钮循环：低→中闭合");
+        }
+        finally
+        {
+            VisualQualitySettings.Current = qualityBefore;
+            VisualQualitySettings.ApplyRuntime(GetTree().Root);
+        }
         var muteButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/MuteButton");
         Check(muteButton.Text == "静音：关", "P1e 静音初始关（按钮文本即 Label 等价）");
         Check(!UI.PanelFactory.IsSelected(muteButton), "D2 静音初始未选中");
@@ -3068,9 +3110,10 @@ public partial class P1aSelfTest : Node
         Check(GetNode<Button>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_2").Disabled
               && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_2/Name").Text == "",
             "P1e 空格禁用+名字为空");
-        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text == "点击左侧物品格查看说明"
+        Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text
+                  .StartsWith("点击左侧物品格查看说明")
               && GetNode<Button>("PanelsCanvas/InventoryPanel/Box/UseButton").Disabled,
-            "P1e 详情初始：占位说明+使用禁用");
+            "P1e 详情初始：占位说明（含物品分类）+使用禁用");
         GetNode<Button>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_1").EmitSignal(Button.SignalName.Pressed);
         Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text == "测试物品"
               && !GetNode<Button>("PanelsCanvas/InventoryPanel/Box/UseButton").Disabled
@@ -3081,11 +3124,12 @@ public partial class P1aSelfTest : Node
             "P1e InventoryChangedEvent 驱动格位刷新（×2→×5）");
         GetNode<Button>("PanelsCanvas/InventoryPanel/Box/DropButton").EmitSignal(Button.SignalName.Pressed);
         Check(GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Slots/Slot_1/Name").Text == ""
-              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text == "点击左侧物品格查看说明",
+              && GetNode<Label>("PanelsCanvas/InventoryPanel/Box/Description").Text
+                  .StartsWith("点击左侧物品格查看说明"),
             "P1e 丢弃整格：格位清空+选中回落（旧索引不可信清选）");
-        invPanel.DebugClose();
+        GetNode<Button>("PanelsCanvas/InventoryPanel/Box/CloseButton").EmitSignal(Button.SignalName.Pressed);
         Check(!invBox.Visible && !invPanel.IsOpen && game.CurrentState == GameState.Playing,
-            "P1e Tab 关闭：面板隐藏+由运行态进则恢复 Playing");
+            "QA-P2 新增关闭按钮：面板隐藏+恢复 Playing");
         invSys.QueueFree();
         invPanel.QueueFree();
         await WaitP1b(0.05f);
@@ -3226,6 +3270,26 @@ public partial class P1aSelfTest : Node
         HUDManager hud = HudCanvasBuilder.Build(this);
         var panels = GetNode<CanvasLayer>("PanelsCanvas");
         SettingsPanel settings = HudCanvasBuilder.BuildSettingsPanel(panels);
+
+        // HQ-10：画质持久化走独立临时 cfg，验证只写 quality 键后能原样读回。
+        const string qualityPath = "user://selftest_quality.cfg";
+        string qualityAbs = ProjectSettings.GlobalizePath(qualityPath);
+        DirAccess.RemoveAbsolute(qualityAbs);
+        try
+        {
+            UiSettings.SaveQuality(VisualQuality.High, qualityPath);
+            Check(UiSettings.TryLoadQuality(out VisualQuality savedQuality, qualityPath)
+                  && savedQuality == VisualQuality.High,
+                "HQ-10 画质持久化：High 写入 ui_settings 后读回");
+            Check(!UiSettings.TryLoadQuality(out VisualQuality missingQuality,
+                      "user://selftest_quality_missing.cfg")
+                  && missingQuality == VisualQuality.Medium,
+                "HQ-10 画质缺配置回退 Medium（不落 Enum 0=Low）");
+        }
+        finally
+        {
+            DirAccess.RemoveAbsolute(qualityAbs);
+        }
 
         Label time = hud.GetNode<Label>("TopLeft/TimeDisplay");
         Button mute = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/MuteButton");
@@ -3653,11 +3717,20 @@ public partial class P1aSelfTest : Node
         // 门厅 z∈[-82.2,-79.0]、前室 z∈[-84.0,-82.25]；胶囊半径 0.35，站在 z=-82.3 时
         // 前沿 -81.95 同时压住门厅。按体积反比优先级（前室 27777 > 门厅 5405），应判前室。
         spikePlayer.GlobalPosition = new Vector3(8, 1, -82.3f);
+        if (spikePlayer is FirstPersonController boundaryPlayer)
+        {
+            // 前序走点若留下水平速度，0.3s 内会从 -82.3 漂回门厅，误判成 Hall；
+            // 这里先把驱动器停掉再让 Area3D 做包含判定。
+            boundaryPlayer.SelfTestDrive = false;
+            boundaryPlayer.SelfTestMoveInput = Vector2.Zero;
+            boundaryPlayer.Velocity = Vector3.Zero;
+        }
         await WaitP1b(0.3f);
         Check(registry != null && registry.CurrentKind == AreaKind.DormitoryStairwell
               && registry.CurrentFloor == 0,
             $"P1f 边界重叠取更具体体积（kind={registry?.CurrentKind}，应 Stairwell 而非 Hall）");
-        GD.Print($"S4_SAVEZONE 1F stair-boundary kind={registry?.CurrentKind} floor={registry?.CurrentFloor}");
+        GD.Print($"S4_SAVEZONE 1F stair-boundary kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
+                 $"pos={spikePlayer.GlobalPosition} vel={(spikePlayer as FirstPersonController)?.Velocity}");
 
         // —— 宿舍 2F 走廊（阶段 4）：同一存档判定在 floor=1 生效，1F 语义不变 ——
         spikePlayer.GlobalPosition = new Vector3(16, 3.9f, -83f);
@@ -4392,11 +4465,15 @@ public partial class P1aSelfTest : Node
               && _p2wChoiceOffers[^1].Labels.Length == 4,
             "P2w 挂单后：接单口消失、交付口顶到首格（+3 基座）");
 
+        dialogue.AddTrust("roommate_a", 100);
+        Check(_p2wChoiceOffers.Count >= 1 && _p2wChoiceOffers[^1].Labels[0] == "把早餐交给他",
+            "QA-P2 高信任深交段不吞跑腿交付：可交付时仍使用默认枢纽");
         dialogue.DebugSelectChoice(0);
         Check(_p2wNotices.Count == 2 && _p2wNotices[^1].Message == "东西还没到手，先按任务说明去取。",
             "P2w 空手交付被拒（真文案，对话停在原句）");
         Check(board.ActiveCount == 1, "P2w 拒交付不摘单");
 
+        int trustBeforeDelivery = dialogue.GetTrust("roommate_a");
         inventory.Add(library.ItemById("canteen_breakfast")!, 1);
         dialogue.DebugSelectChoice(0);
         Check(_p2wNotices.Count == 3
@@ -4404,8 +4481,8 @@ public partial class P1aSelfTest : Node
             "P2w 交付成功提示（信任/理智真数值）");
         Check(Core.ItemCarrier.Count("canteen_breakfast") == 0,
             "P2w ItemCarrier 交付扣减（一份早餐离手）");
-        Check(dialogue.GetTrust("roommate_a") == 30,
-            "P2w 交付信任结算：20 默认 +10 奖励 = 30（DialogueSystem 账本）");
+        Check(dialogue.GetTrust("roommate_a") == Mathf.Clamp(trustBeforeDelivery + 10, 0, 100),
+            $"P2w 交付信任结算：交付前 {trustBeforeDelivery} +10（上限 100，DialogueSystem 账本）");
         Check(board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
             "P2w 跑腿板结单：挂单清零、完成态入账");
         Check(_p2wQuestCleared.Count == 1 && !_p2wQuestCleared[^1].Completed,
@@ -4717,10 +4794,10 @@ public partial class P1aSelfTest : Node
         AddChild(questManager);
         await WaitP1b(0.4f);
 
-        Check(qStarted.Exists(e => e.Description == "前往食堂 (0/1)"
-                                  && e.TargetName == "食堂入口"
-                                  && !e.Description.Contains("吃")),
-            "复验#1 07:00 下发早餐任务：文案「前往食堂 (0/1)」与到达食堂入口判据一致（不含吃/取餐承诺）");
+        Check(qStarted.Exists(e => e.Title == "早餐时段"
+                                  && e.Description == CanteenQuestDesc
+                                  && e.TargetName == "食堂入口"),
+            $"复验#1 07:00 下发早餐任务：文案「{CanteenQuestDesc}」与到达食堂入口判据一致（只承诺到入口）");
         Check(qProgressed.Exists(e => e.TargetName == "食堂入口")
               && qCompleted.Count == 0,
             "复验#1 早餐窗口取餐位（距入口 4.0m>2.5m）不结算——源仓语义非取餐即完成");
@@ -4736,7 +4813,7 @@ public partial class P1aSelfTest : Node
         await WaitP1b(0.3f);
         Check(qCompleted.Count == completedBefore
               && !qCleared.Exists(e => !e.Completed)
-              && qStarted.FindAll(e => e.Description == "前往食堂 (0/1)").Count == 1,
+              && qStarted.FindAll(e => e.Description == CanteenQuestDesc).Count == 1,
             "复验#1 07:30 切上午课程后早餐完成不被回退（无 completed=false 清任务）");
 
         // 终版复验 #8：午餐同一判据（食堂入口 2.5m）。先离开入口避免任务一置就结算。
@@ -4746,10 +4823,9 @@ public partial class P1aSelfTest : Node
         int completedBeforeLunch = qCompleted.Count;
         clock.AdvanceMinutes(720 - clock.CurrentTime); // 12:00 → 午餐
         await WaitP1b(0.4f);
-        Check(qStarted.FindAll(e => e.Description == "前往食堂 (0/1)"
-                                   && e.TargetName == "食堂入口"
-                                   && !e.Description.Contains("吃")).Count == 2,
-            "复验#8 12:00 午餐任务文案「前往食堂 (0/1)」与食堂入口到达判据一致（不含吃/取餐承诺）");
+        Check(qStarted.FindAll(e => e.Description == CanteenQuestDesc
+                                   && e.TargetName == "食堂入口").Count == 2,
+            $"复验#8 12:00 午餐任务文案「{CanteenQuestDesc}」与食堂入口到达判据一致（只承诺到入口）");
         Check(qCompleted.Count == completedBeforeLunch,
             "复验#8 午餐未到食堂入口前不结算（距入口 15.6m>2.5m）");
         breakfastProbe.GlobalPosition = new Vector3(10.5f, 0f, -45);
@@ -7038,6 +7114,106 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentState == GameState.Playing && !mainMenuUi.IsOpen,
             "P2i 主菜单重新打开后点击「新开局」仍有效（回主菜单不吞点击）");
 
+        // —— QA：M/J/O/F1/Tab 与 HUD 图标共用开关，Esc 只关当前模态页 ——
+        // 复用生产装配的 HudHotkeys/面板，避免测试里多出第二套监听器同时开关两页。
+        var qaHotkeys = UI.HudHotkeys.Instance;
+        if (qaHotkeys == null)
+        {
+            qaHotkeys = new UI.HudHotkeys { Name = "P2iQaHotkeys" };
+            AddChild(qaHotkeys);
+        }
+
+        var qaMap = qaHotkeys.Map;
+        if (qaMap == null || !GodotObject.IsInstanceValid(qaMap))
+        {
+            qaMap = new UI.MapPanel { Name = "MapPanel" };
+            qaMap.Build(panels);
+            qaHotkeys.Map = qaMap;
+        }
+
+        var qaQuestLog = qaHotkeys.QuestLog;
+        if (qaQuestLog == null || !GodotObject.IsInstanceValid(qaQuestLog))
+        {
+            var qaQuest = new Quest.QuestManager { Name = "P2iQaQuest" };
+            AddChild(qaQuest);
+            qaQuestLog = new UI.QuestLogPanel { Name = "QuestLogPanel" };
+            qaQuestLog.Build(panels, qaQuest);
+            qaHotkeys.QuestLog = qaQuestLog;
+        }
+
+        var qaHelp = qaHotkeys.Help;
+        if (qaHelp == null || !GodotObject.IsInstanceValid(qaHelp))
+        {
+            qaHelp = new UI.HelpPanel { Name = "HelpPanel" };
+            qaHelp.Build(panels);
+            qaHotkeys.Help = qaHelp;
+        }
+        var allSettings = new List<UI.SettingsPanel>();
+        foreach (Node n in FindChildren("*", "", true, false))
+        {
+            if (n is UI.SettingsPanel sp && GodotObject.IsInstanceValid(sp)
+                && sp.HasPanelRoot && !sp.IsQueuedForDeletion())
+                allSettings.Add(sp);
+        }
+        qaHotkeys.Settings = allSettings.Count > 0 ? allSettings[^1] : settingsUi;
+        await WaitP1b(0.1f);
+
+        await PushKey(Key.M);
+        Check(qaMap.IsOpen && game.CurrentState == GameState.Paused && !pauseUi.IsOpen,
+            "QA-P2 M 打开地图：Paused 且不叠加暂停菜单");
+        await PushEscape();
+        Check(!qaMap.IsOpen && game.CurrentState == GameState.Playing && !pauseUi.IsOpen,
+            "QA-P2 地图上的 Esc 只关地图并恢复 Playing");
+
+        GetNode<Button>("HUDCanvas/TopRight/IconButton3").EmitSignal(Button.SignalName.Pressed);
+        Check(qaMap.IsOpen, "QA-P2 点击地图图标可打开同一地图页");
+        GetNode<Button>("PanelsCanvas/MapPanel/Panel/CloseButton").EmitSignal(Button.SignalName.Pressed);
+        Check(!qaMap.IsOpen && game.CurrentState == GameState.Playing,
+            "QA-P2 地图关闭按钮可用并恢复 Playing");
+
+        await PushKey(Key.J);
+        Check(qaQuestLog.IsOpen, "QA-P2 J 打开任务页");
+        await PushEscape();
+        Check(!qaQuestLog.IsOpen && game.CurrentState == GameState.Playing,
+            "QA-P2 任务页 Esc 只关当前页");
+
+        await PushKey(Key.O);
+        UI.SettingsPanel activeSettings = qaHotkeys.Settings!;
+        Check(activeSettings.IsOpen && game.CurrentState == GameState.Paused,
+            $"QA-P2 O 打开设置（target={activeSettings.Name}, state={game.CurrentState}）");
+        await PushEscape();
+        Check(!activeSettings.IsOpen && game.CurrentState == GameState.Playing && !pauseUi.IsOpen,
+            "QA-P2 设置 Esc 关闭后不残留暂停菜单");
+
+        await PushKey(Key.F1);
+        Check(qaHelp.IsOpen, "QA-P2 F1 打开操作说明");
+        await PushKey(Key.F1);
+        Check(!qaHelp.IsOpen && game.CurrentState == GameState.Playing,
+            "QA-P2 F1 再按关闭操作说明");
+
+        var qaInventory = UI.InventoryPanel.Instance!;
+        await PushKey(Key.Tab);
+        Check(qaInventory.IsOpen && game.CurrentState == GameState.Paused,
+            $"QA-P2 Tab 打开背包（open={qaInventory.IsOpen}, state={game.CurrentState}）");
+        await PushEscape();
+        Check(!qaInventory.IsOpen && game.CurrentState == GameState.Playing && !pauseUi.IsOpen,
+            "QA-P2 背包 Esc 只关背包并恢复 Playing");
+
+        GetNode<Button>("HUDCanvas/TopRight/IconButton1").EmitSignal(Button.SignalName.Pressed);
+        Check(qaInventory.IsOpen, "QA-P2 点击背包图标可打开背包");
+        GetNode<Button>("PanelsCanvas/InventoryPanel/Box/CloseButton").EmitSignal(Button.SignalName.Pressed);
+        Check(!qaInventory.IsOpen && game.CurrentState == GameState.Playing,
+            "QA-P2 背包图标入口与关闭按钮形成闭环");
+
+        GetNode<Button>("HUDCanvas/TopRight/IconButton2").EmitSignal(Button.SignalName.Pressed);
+        Check(qaQuestLog.IsOpen, "QA-P2 点击任务图标可打开任务页");
+        qaQuestLog.Close();
+        GetNode<Button>("HUDCanvas/TopRight/IconButton4").EmitSignal(Button.SignalName.Pressed);
+        Check(activeSettings.IsOpen, "QA-P2 点击设置图标可打开设置页");
+        activeSettings.Close();
+        await WaitP1b(0.1f);
+
+        // 生产 HudHotkeys 随场景保留；仅清理本段临时补建的任务管理器。
         // —— 清理 ——
         EventBus.ClearAll();
         probe.QueueFree();
@@ -7306,6 +7482,59 @@ public partial class P1aSelfTest : Node
         Check(GameManager.Instance == null && SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _) ==
               (priorPlayer != null && GodotObject.IsInstanceValid(priorPlayer)),
             "P4 床-清理：GameManager 置空、玩家锚点按前置状态还回");
+    }
+
+    /// <summary>
+    /// QA 就寝任务：走到床边/到时段都不能代替真正上床；SleptEvent 才完成。
+    /// 同时覆盖床锚点晚于 QuestManager 注册的真实装配顺序。
+    /// </summary>
+    private async Task TestQaSleepQuestRequiresSleep()
+    {
+        SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? priorBed);
+        SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? priorPlayer);
+        SpawnAnchors.Unregister(SpawnAnchors.BedKey, priorBed);
+
+        var game = new GameManager { Name = "QaSleepGame" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "QaSleepClock" };
+        AddChild(clock);
+        game.StartNewGame();
+        clock.RestoreTime(1410);
+
+        var player = new FirstPersonController { Name = "QaSleepPlayer" };
+        player.AddChild(new Camera3D { Name = "Camera3D" });
+        AddChild(player);
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, player);
+
+        var quest = new QuestManager { Name = "QaSleepQuest" };
+        AddChild(quest);
+        await WaitP1b(0.35f);
+        Check(quest.HasDisplayedQuest && quest.DisplayedTitle == "熄灯就寝"
+              && quest.DisplayedTargetName == "203床位",
+            "QA-P0 床锚点晚注册时仍创建熄灯就寝任务");
+
+        var bedAnchor = new Node3D { Name = "QaLateBedAnchor", Position = new Vector3(21.58f, 3.05f, -87.02f) };
+        AddChild(bedAnchor);
+        SpawnAnchors.Register(SpawnAnchors.BedKey, bedAnchor);
+        player.GlobalPosition = bedAnchor.Position;
+        await WaitP1b(0.65f);
+        Check(quest.HasDisplayedQuest && quest.DisplayedTitle == "熄灯就寝",
+            "QA-P0 站在床边不自动完成就寝任务");
+
+        EventBus.Publish(new SleptEvent(game.CurrentDay));
+        await WaitP1b(0.2f);
+        Check(!quest.HasDisplayedQuest, "QA-P0 上床睡觉事件才完成就寝任务");
+
+        quest.QueueFree();
+        player.QueueFree();
+        clock.QueueFree();
+        game.QueueFree();
+        bedAnchor.QueueFree();
+        await WaitP1b(0.1f);
+        if (priorPlayer != null && GodotObject.IsInstanceValid(priorPlayer))
+            SpawnAnchors.Register(SpawnAnchors.PlayerKey, priorPlayer);
+        if (priorBed != null && GodotObject.IsInstanceValid(priorBed))
+            SpawnAnchors.Register(SpawnAnchors.BedKey, priorBed);
     }
 
     /// <summary>对话联测夹具：l1（线性）→ l2（选项）→ l3（收尾）；errandChoice=true 时第二项为跑腿。</summary>

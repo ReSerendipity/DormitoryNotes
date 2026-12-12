@@ -1,0 +1,55 @@
+[
+  {
+    "shot": "approach-quest.png",
+    "texts": [
+      "上午课程",
+      "到法教室门口：到民后由学业系现结算"
+    ],
+    "target": "教室门口",
+    "dist": null
+  },
+  {
+    "shot": "approach-quest.png",
+    "texts": [
+      "上午课程",
+      "到达教室门口：到课后由学业票统结算"
+    ],
+    "target": "教室门口",
+    "dist": null
+  },
+  {
+    "shot": "approach-quest.png",
+    "texts": [
+      "上午课程",
+      "到达教室门口：到课后由学业票统结算"
+    ],
+    "target": "教室门口",
+    "dist": null
+  },
+  {
+    "shot": "approach-quest.png",
+    "texts": [
+      "上午课程",
+      "到达教室门口：到课后由学业系统结算"
+    ],
+    "target": "教室门口",
+    "dist": null
+  },
+  {
+    "shot": "approach-quest.png",
+    "texts": [
+      "上午课程",
+      "到法教室门口：到课后由学业票统结算"
+    ],
+    "target": "教室门口",
+    "dist": null
+  },
+  {
+    "shot": "approach-quest.png",
+    "texts": [
+      "上午课程"
+    ],
+    "target": "",
+    "dist": null
+  }
+]
