@@ -12,6 +12,13 @@ namespace DormitoryNotes.Core
         void ApplySave(Vector3 position, float rotationY);
     }
 
+    /// <summary>体力系统所需的最小移动读数；新旧两套玩家控制器均可实现。</summary>
+    public interface IPlayerMovementState
+    {
+        bool IsRunning { get; }
+        bool IsMoving { get; }
+    }
+
     /// <summary>
     /// 玩家瞬移工具。直接改 transform.position 会与 CharacterController 缓存的
     /// 碰撞/着地状态打架（表现为卡进墙体或落地判定失效），
