@@ -68,6 +68,12 @@ namespace DormitoryNotes.Core
         private string _saveRootDir = ".";
 
         /// <summary>
+        /// headless 自检/审计的存档根目录覆盖：进程级设置，避免自检写坏玩家真档。
+        /// GUI 启动保持 null，走真实 user://。
+        /// </summary>
+        public static string? DebugRootOverride { get; set; }
+
+        /// <summary>
         /// STJ 序列化口径：SaveData 全公共字段须 IncludeFields；缩进对齐源仓 prettyPrint。
         /// public：序列化语义是存档格式契约的一部分，tests/ 双轨直测。
         /// </summary>
@@ -90,6 +96,12 @@ namespace DormitoryNotes.Core
             }
 
             Instance = this;
+            // headless 自检隔离优先：绝不把 P1A/审计的中间态写进玩家真档
+            if (!string.IsNullOrEmpty(DebugRootOverride))
+            {
+                _saveRootDir = DebugRootOverride;
+                return;
+            }
             // Application.persistentDataPath 的 Godot 等价：user:// 全局化
             string userDir = ProjectSettings.GlobalizePath("user://");
             if (!string.IsNullOrEmpty(userDir))
