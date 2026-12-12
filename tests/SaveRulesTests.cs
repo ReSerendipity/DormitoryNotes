@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Xunit;
 using DormitoryNotes.Core;
@@ -179,6 +181,77 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(0.9f, back.PlayerPosition.Y);
             Assert.Equal(-30.25f, back.PlayerPosition.Z);
             Assert.Equal(180f, back.PlayerRotationY);
+        }
+
+        // ── 原子写（2026-12-12）：旧实现直接 WriteAllText 覆盖，进程被杀会留半截档 ──
+
+        [Fact]
+        public void AtomicWrite_NewSlot_WritesUtf8WithoutBom()
+        {
+            string dir = NewTempDir();
+            try
+            {
+                string path = Path.Combine(dir, "save_1.json");
+
+                Assert.True(SaveSystem.TryWriteAtomic(path, "{\"SaveVersion\":10}", out string error), error);
+                Assert.Equal("{\"SaveVersion\":10}", File.ReadAllText(path));
+                byte[] head = File.ReadAllBytes(path).Take(3).ToArray();
+                Assert.False(head.SequenceEqual(new byte[] { 0xEF, 0xBB, 0xBF }));
+                Assert.False(File.Exists(path + ".tmp"));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void AtomicWrite_Overwrite_KeepsPreviousVersionAsBak()
+        {
+            string dir = NewTempDir();
+            try
+            {
+                string path = Path.Combine(dir, "save_auto.json");
+                Assert.True(SaveSystem.TryWriteAtomic(path, "v1", out _));
+                Assert.True(SaveSystem.TryWriteAtomic(path, "v2", out _));
+
+                Assert.Equal("v2", File.ReadAllText(path));
+                Assert.Equal("v1", File.ReadAllText(path + ".bak"));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void AtomicWrite_Failure_LeavesOriginalIntactAndNoTmp()
+        {
+            string dir = NewTempDir();
+            try
+            {
+                string path = Path.Combine(dir, "save_2.json");
+                Assert.True(SaveSystem.TryWriteAtomic(path, "original", out _));
+
+                // 注入失败：把 .tmp 预先占成目录，FileStream 打不开
+                string tmp = path + ".tmp";
+                Directory.CreateDirectory(tmp);
+
+                Assert.False(SaveSystem.TryWriteAtomic(path, "new", out string error));
+                Assert.NotEqual(string.Empty, error);
+                Assert.Equal("original", File.ReadAllText(path));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        private static string NewTempDir()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "dn-save-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            return dir;
         }
     }
 }

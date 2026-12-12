@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using Godot;
 using DormitoryNotes.Core.Data;
@@ -290,13 +291,9 @@ namespace DormitoryNotes.Core
             }
 
             string path = SlotPath(_saveRootDir, slotName);
-            try
+            if (!TryWriteAtomic(path, json, out string writeError))
             {
-                File.WriteAllText(path, json);
-            }
-            catch (Exception e)
-            {
-                GD.PrintErr($"[Save] 写入 {path} 失败：" + e.Message);
+                GD.PrintErr($"[Save] 写入 {path} 失败：{writeError}");
                 EventBus.Publish(new NoticeEvent("存档失败：无法写入文件。"));
                 return false;
             }
@@ -529,6 +526,68 @@ namespace DormitoryNotes.Core
             catch (Exception e)
             {
                 GD.PrintErr("[Save] 损坏存档备份失败：" + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// 原子写存档：先写 <c>save_x.json.tmp</c> 并 fsync，再备份旧档为 <c>.bak</c>，
+        /// 最后同目录 rename 覆盖。任何一步失败都保留原档——进程被杀 / 断电 / 磁盘满
+        /// 不再留下半截 JSON（旧实现直接 WriteAllText 覆盖，最坏情况整槽丢失）。
+        ///
+        /// 跨平台取舍：不用 File.Replace（Android/Mono 上可能 PlatformNotSupported），
+        /// 改「拷贝旧档 → Move(overwrite)」；同目录 rename 在 NTFS/ext4 上原子，
+        /// 两次系统调用之间崩溃也只会留下完整旧档 + 完整 .bak。
+        /// public 供 tests/ 直接注入失败路径。
+        /// </summary>
+        public static bool TryWriteAtomic(string path, string content, out string error)
+        {
+            error = string.Empty;
+            string? dir = Path.GetDirectoryName(path);
+            string tmp = path + ".tmp";
+            string backup = path + ".bak";
+
+            try
+            {
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                // FileShare.None：第二个存档进程不能同时写同一槽
+                // 注：Godot 的 FileAccess 枚举会遮蔽 System.IO.FileAccess，必须写全名
+                using (var stream = new FileStream(
+                           tmp, FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                {
+                    writer.Write(content);
+                    writer.Flush();
+                    stream.Flush(true); // 落盘再替换，防「rename 成功但内容是空的」
+                }
+
+                if (File.Exists(path))
+                {
+                    File.Copy(path, backup, true);
+                    File.Move(tmp, path, true);
+                }
+                else
+                {
+                    File.Move(tmp, path);
+                }
+
+                return true;
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                try
+                {
+                    if (File.Exists(tmp))
+                        File.Delete(tmp);
+                }
+                catch
+                {
+                    // 清理失败不覆盖原始错误
+                }
+
+                return false;
             }
         }
 
