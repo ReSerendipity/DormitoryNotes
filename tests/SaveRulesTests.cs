@@ -253,5 +253,64 @@ namespace DormitoryNotesGodot.Tests
             Directory.CreateDirectory(dir);
             return dir;
         }
+
+        // ── 冻结的 v10 存档夹具：字段语义或版本口径被改动时必须先改这里 ──
+        private const string GoldenV10Save = """
+        {
+          "SaveVersion": 10,
+          "SaveTime": "2026-12-01 08:00",
+          "SaveName": "DormitoryNotes",
+          "CurrentDay": 3,
+          "CurrentWeek": 1,
+          "CurrentTime": 400,
+          "CurrentDayOfWeek": 3,
+          "PressureValue": 42.5,
+          "SanityValue": 70,
+          "StaminaValue": 88,
+          "MoneyBalance": 120,
+          "DormScore": 100,
+          "PlayerPosition": { "X": 1.5, "Y": 0.85, "Z": -30.25 },
+          "PlayerRotationY": 180
+        }
+        """;
+
+        [Fact]
+        public void GoldenV10Save_DeserializesWithStableFieldSemantics()
+        {
+            SaveData data = SaveSystem.DeserializeSaveData(GoldenV10Save)!;
+
+            Assert.Equal(10, data.SaveVersion);
+            Assert.Equal(3, data.CurrentDay);
+            Assert.Equal(400, data.CurrentTime);
+            Assert.Equal(42.5f, data.PressureValue);
+            Assert.Equal(70f, data.SanityValue);
+            Assert.Equal(88f, data.StaminaValue);
+            Assert.Equal(120, data.MoneyBalance);
+            Assert.Equal(100, data.DormScore);
+            Assert.True(data.HasPlayerPosition);
+            Assert.Equal(1.5f, data.PlayerPosition.X);
+            Assert.Equal(-30.25f, data.PlayerPosition.Z);
+            Assert.Equal(180f, data.PlayerRotationY);
+
+            // STJ 会执行字段初始化器：缺的集合必须是非 null 的空表，而不是 null（源仓 JsonUtility 差异）
+            Assert.NotNull(data.ActiveQuests);
+            Assert.NotNull(data.CompletedQuests);
+            Assert.NotNull(data.Items);
+            Assert.NotNull(data.TakenPickupIds);
+        }
+
+        [Fact]
+        public void GoldenV10Save_RoundTripsWithoutLosingCoreFields()
+        {
+            SaveData first = SaveSystem.DeserializeSaveData(GoldenV10Save)!;
+            string json = JsonSerializer.Serialize(first, SaveSystem.SaveJsonOptions);
+            SaveData second = SaveSystem.DeserializeSaveData(json)!;
+
+            Assert.Equal(first.CurrentDay, second.CurrentDay);
+            Assert.Equal(first.CurrentTime, second.CurrentTime);
+            Assert.Equal(first.PressureValue, second.PressureValue);
+            Assert.Equal(first.PlayerPosition.ToVector3(), second.PlayerPosition.ToVector3());
+            Assert.Equal(first.HasPlayerPosition, second.HasPlayerPosition);
+        }
     }
 }
