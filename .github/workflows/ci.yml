@@ -72,7 +72,7 @@ jobs:
         run: |
           # setup-godot 默认把 Godot 装到 $GITHUB_WORKSPACE/godot，PATH 里的 godot 只是入口；
           # Windows 必须用同目录的 *_console.exe 才能拿到同步 stdout。
-          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE/godot" -iname '*_console.exe' 2>/dev/null | head -n 1)"
+          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE" -maxdepth 6 -iname '*_console.exe' 2>/dev/null | head -n 1 || true)"
           [ -n "$GODOT_CONSOLE" ] || GODOT_CONSOLE="$(which godot)"
           echo "Godot console: $GODOT_CONSOLE"
           "$GODOT_CONSOLE" --headless --path . --import
@@ -82,7 +82,8 @@ jobs:
       - name: Scene wiring audit
         run: |
           set -o pipefail
-          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE/godot" -iname '*_console.exe' 2>/dev/null | head -n 1)"
+          GODOT_CONSOLE="$(find "$GITHUB_WORKSPACE" -maxdepth 6 -iname '*_console.exe' 2>/dev/null | head -n 1 || true)"
           [ -n "$GODOT_CONSOLE" ] || GODOT_CONSOLE="$(which godot)"
           echo "Godot console: $GODOT_CONSOLE"
           "$GODOT_CONSOLE" --headless --path . -- --audit | tee audit-output.log | grep -E "SCENE_AUDIT_PASS"
+
