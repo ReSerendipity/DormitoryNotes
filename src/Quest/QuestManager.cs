@@ -44,6 +44,8 @@ namespace DormitoryNotes.Quest
             /// 跑腿要在人前把物品交出去（对话里的交付选项），走到跟前不算办事。
             /// </summary>
             public bool AutoCompleteOnReach = true;
+            /// <summary>DormStudy/LightsOut：走到床边只完成引导，真正就寝由 SleptEvent 结算。</summary>
+            public bool CompleteOnSlept;
         }
 
         private readonly Dictionary<TimePeriod, QuestDef> _questsByPeriod = new();
@@ -70,6 +72,12 @@ namespace DormitoryNotes.Quest
         private Node3D? _player;
 
         public bool HasActiveQuest => _active != null;
+
+        /// <summary>当前 HUD 显示槽的真实文本（跑腿 &gt; 假任务 &gt; 时段任务）。J 任务面板读取。</summary>
+        public string DisplayedTitle => Displayed?.Title ?? "";
+        public string DisplayedDescription => Displayed?.Description ?? "";
+        public string DisplayedTargetName => Displayed?.TargetName ?? "";
+        public bool HasDisplayedQuest => Displayed != null;
 
         /// <summary>场景接线批：挂树前注入四个目标点（等价源仓 SceneSetupTool 写入
         /// QuestManager._classroomDoor/_trackCenter/_dormitoryDoor/_canteenDoor）。
@@ -121,6 +129,7 @@ namespace DormitoryNotes.Quest
             EventBus.Subscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
             EventBus.Subscribe<GameStateChangedEvent>(OnGameStateChanged);
             EventBus.Subscribe<GameLoadedEvent>(OnGameLoaded);
+            EventBus.Subscribe<SleptEvent>(OnSlept);
         }
 
         public override void _ExitTree()
@@ -131,6 +140,7 @@ namespace DormitoryNotes.Quest
             EventBus.Unsubscribe<FakeQuestFinishedEvent>(OnFakeQuestFinished);
             EventBus.Unsubscribe<GameStateChangedEvent>(OnGameStateChanged);
             EventBus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
+            EventBus.Unsubscribe<SleptEvent>(OnSlept);
         }
 
         /// <summary>
@@ -209,33 +219,35 @@ namespace DormitoryNotes.Quest
             _questsByPeriod.Clear();
             _weekendQuests.Clear();
 
-            AddQuest(TimePeriod.Dawn, "任务目标", "起床洗漱，赶去早操 (0/1)",
-                "宿舍", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.MorningExercise, "早操任务", "跟随班级方阵跑步",
+            AddQuest(TimePeriod.Dawn, "清晨作息", "前往宿舍门口，随后去操场参加早操",
+                "宿舍门口", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.MorningExercise, "早操任务", "到达操场跑道，跟随班级方阵跑步",
                 "操场跑道", _trackCenter, _exerciseRadius);
-            AddQuest(TimePeriod.MorningStudy, "任务目标", "赶在早自习前到达教室 (0/1)",
-                "教学楼入口", _classroomDoor, _reachRadius);
-            // 终版复验 #7/#8：文案与判据对齐。源仓 QuestManager 对早/午餐的完成条件都是抵达
-            // 「食堂入口」2.5m，取餐/食用都不结算；原文案带“吃”的承诺与判据不符。
-            // 晚餐不属于时段任务（FreeTime 不派任务，晚餐由 CanteenWindow 真实食用结算）。
-            AddQuest(TimePeriod.Breakfast, "任务目标", "前往食堂 (0/1)",
+            AddQuest(TimePeriod.MorningStudy, "任务目标", "早自习前到达教室门口 (0/1)",
+                "教室门口", _classroomDoor, _reachRadius);
+            // 这些时段任务的真实判据是抵达入口，不声称完成用餐/洗澡/上课；
+            // 具体生活操作由对应的食堂、水房、洗衣与床铺交互结算。
+            AddQuest(TimePeriod.Breakfast, "早餐时段", "到达食堂入口；如需用餐，请在窗口购买",
                 "食堂入口", _canteenDoor, _reachRadius);
-            AddQuest(TimePeriod.Lunch, "任务目标", "前往食堂 (0/1)",
+            AddQuest(TimePeriod.Lunch, "午餐时段", "到达食堂入口；如需用餐，请在窗口购买",
                 "食堂入口", _canteenDoor, _reachRadius);
-            AddQuest(TimePeriod.NoonBreak, "任务目标", "回宿舍午休 (0/1)",
-                "宿舍入口", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.MorningClass, "上午课程", "前往教室上课 (0/1)",
-                "教学楼入口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.AfternoonClass, "下午课程", "前往教室上课 (0/1)",
-                "教学楼入口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.EveningStudy, "任务目标", "晚自习前往教室 (0/1)",
-                "教学楼入口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.DormitoryDuty, "任务目标", "回宿舍：洗澡、洗漱、洗衣服 (0/1)",
-                "宿舍入口", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.DormStudy, "任务目标", "宿舍自习，23:30 熄灯前上床 (0/1)",
-                "宿舍门", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.LightsOut, "任务目标", "熄灯就寝 (0/1)",
-                "宿舍床位", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.NoonBreak, "午休时段", "返回宿舍入口；午休操作以床位/宿舍交互为准",
+                "宿舍门口", _dormitoryDoor, _reachRadius);
+            AddQuest(TimePeriod.MorningClass, "上午课程", "到达教室门口；到课后由学业系统结算",
+                "教室门口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.AfternoonClass, "下午课程", "到达教室门口；到课后由学业系统结算",
+                "教室门口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.EveningStudy, "晚自习", "到达教室门口；晚自习收益由学业系统结算",
+                "教室门口", _classroomDoor, _reachRadius);
+            AddQuest(TimePeriod.DormitoryDuty, "宿舍内务", "返回宿舍；洗澡、洗漱、洗衣请分别与水房设施交互",
+                "宿舍门口", _dormitoryDoor, _reachRadius);
+
+            Node3D? bed = SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? bedAnchor)
+                ? bedAnchor : null;
+            AddQuest(TimePeriod.DormStudy, "睡前准备", "返回203床边；23:30 熄灯后按 E 上床睡觉",
+                "203床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
+            AddQuest(TimePeriod.LightsOut, "熄灯就寝", "在203床边按 E 上床睡觉",
+                "203床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
 
             // 周六全天照常课程，下午课程时段的任务标注为周测（F-0005 AC：周六含周测类任务）
             AddWeekendQuest(Weekday.Saturday, TimePeriod.AfternoonClass, "周测",
@@ -247,9 +259,10 @@ namespace DormitoryNotes.Quest
         }
 
         private void AddQuest(TimePeriod period, string title, string description,
-            string targetName, Node3D? target, float radius)
+            string targetName, Node3D? target, float radius,
+            bool autoCompleteOnReach = true, bool completeOnSlept = false)
         {
-            if (target == null)
+            if (target == null && !completeOnSlept)
             {
                 GD.Print($"[Quest] 时段 {period} 的任务未配置目标点，已跳过");
                 return;
@@ -261,7 +274,9 @@ namespace DormitoryNotes.Quest
                 Description = description,
                 TargetName = targetName,
                 Target = target,
-                Radius = radius
+                Radius = radius,
+                AutoCompleteOnReach = autoCompleteOnReach,
+                CompleteOnSlept = completeOnSlept,
             };
         }
 
@@ -337,7 +352,11 @@ namespace DormitoryNotes.Quest
                 return;
 
             // 跑腿的锚点是运行期登记的，可能查不到（NPC 未生成/取物点没建）；
-            // 这时只显示文字，不发距离——指不到地方的箭头比没有箭头更坏
+            // 这时只显示文字，不发距离——指不到地方的箭头比没有箭头更坏。
+            // 床锚点由场景后段 DormBed 注册，允许在首帧之后补接。
+            if (shown.Target == null && shown.CompleteOnSlept &&
+                SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? lateBed))
+                shown.Target = lateBed;
             if (shown.Target == null)
                 return;
 
@@ -460,9 +479,23 @@ namespace DormitoryNotes.Quest
                 return;
 
             string title = _active.Title;
-            ClearActiveQuest(completed: true, silent: _errand != null);
-            EventBus.Publish(new QuestCompletedEvent(title));
+            bool anotherQuestShown = _errand != null || _fake != null;
+            ClearActiveQuest(completed: true, silent: anotherQuestShown);
+
+            // 日程在后台完成时，跑腿/假任务仍占着显示槽。不能发 QuestCompleted
+            // 把它们顶掉并自动隐藏，否则玩家会丢失当前真正要办的事。
+            if (anotherQuestShown)
+                PublishDisplayed();
+            else
+                EventBus.Publish(new QuestCompletedEvent(title));
+
             GameManager.Instance?.Sanity?.Restore(5f, "完成任务");
+        }
+
+        private void OnSlept(SleptEvent e)
+        {
+            if (_active is { CompleteOnSlept: true })
+                CompleteQuest();
         }
 
         private void ClearActiveQuest(bool completed, bool silent = false)
