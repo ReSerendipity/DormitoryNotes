@@ -70,7 +70,7 @@ jobs:
 
       - name: Import assets（全新 runner 必须先重建导入缓存）
         run: |
-          GODOT_CONSOLE="$(dirname "$(which godot)")"/*_console.exe
+          GODOT_CONSOLE="$(ls "$(dirname "$(which godot)")"/*_console.exe | head -n 1)"
           "$GODOT_CONSOLE" --headless --path . --import
 
       # 审计退出码 0/1 即门控；SCENE_AUDIT_PASS 行为取证（含 failures 计数）。
@@ -78,5 +78,5 @@ jobs:
       - name: Scene wiring audit
         run: |
           set -o pipefail
-          GODOT_CONSOLE="$(dirname "$(which godot)")"/*_console.exe
+          GODOT_CONSOLE="$(ls "$(dirname "$(which godot)")"/*_console.exe | head -n 1)"
           "$GODOT_CONSOLE" --headless --path . -- --audit | tee audit-output.log | grep -E "SCENE_AUDIT_PASS"
