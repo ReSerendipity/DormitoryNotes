@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace DormitoryNotes.Core;
@@ -97,6 +98,60 @@ public static class InputActions
         SetDeadzone(LookDown, 0.18f);
 
         _registered = true;
+    }
+
+    /// <summary>
+    /// CTL-04：按当前改键表重写可改键动作的键盘事件（手柄按钮/摇杆轴原样保留）。
+    /// 每个动作先清空键盘事件再写，避免换绑后旧键残留；
+    /// 对话推进额外保留回车/空格两个内置次键（面板只暴露一个主键）。
+    /// </summary>
+    public static void ApplyKeyBindings(IReadOnlyDictionary<string, Key> bindings)
+    {
+        EnsureRegistered();
+
+        foreach (KeyBindingDef def in KeyBindingRules.Definitions)
+        {
+            Key key = bindings.TryGetValue(def.Action, out Key bound) && KeyBindingRules.IsBindable(bound)
+                ? bound
+                : def.Default;
+
+            RemoveKeyEvents(def.Action);
+            AddKey(def.Action, key);
+
+            foreach (Key secondary in SecondaryKeys(def.Action))
+            {
+                if (secondary != key)
+                    AddKey(def.Action, secondary);
+            }
+        }
+    }
+
+    /// <summary>当前输入表里某动作的第一个键盘键（取证/自检用）。</summary>
+    public static Key PrimaryKey(string action)
+    {
+        foreach (InputEvent existing in InputMap.ActionGetEvents(action))
+        {
+            if (existing is InputEventKey key && key.PhysicalKeycode != Key.None)
+                return key.PhysicalKeycode;
+        }
+        return Key.None;
+    }
+
+    /// <summary>对话推进的次键：回车/空格始终可用，鼠标点击另有面板入口。</summary>
+    private static Key[] SecondaryKeys(string action)
+    {
+        return action == DialogueAdvance
+            ? new[] { Key.Enter, Key.Space }
+            : System.Array.Empty<Key>();
+    }
+
+    private static void RemoveKeyEvents(string action)
+    {
+        foreach (InputEvent existing in InputMap.ActionGetEvents(action))
+        {
+            if (existing is InputEventKey)
+                InputMap.ActionEraseEvent(action, existing);
+        }
     }
 
     private static void EnsureAction(string action)

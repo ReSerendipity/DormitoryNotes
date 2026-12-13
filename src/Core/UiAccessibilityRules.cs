@@ -27,6 +27,8 @@ namespace DormitoryNotes.Core
         public const string MasterVolumeKey = "volume_master";
         public const string MusicVolumeKey = "volume_music";
         public const string SfxVolumeKey = "volume_sfx";
+        /// <summary>CTL-04：改键表独立段，键名即 InputMap 动作名。</summary>
+        public const string KeyBindSectionName = "keybindings";
 
         /// <summary>三档字号（比例，不是像素）。</summary>
         public static readonly float[] FontScales = { 1f, 1.25f, 1.5f };

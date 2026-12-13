@@ -515,6 +515,10 @@ namespace DormitoryNotes.UI
             Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", 0f, 150f, 320f, 50f);
             Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 90f, 320f, 50f);
 
+            // CTL-04：改键入口与静音/全屏同一行右侧，不挤压下方既有设置行。
+            Button keyBindButton = PanelFactory.MakeCenteredButton(box, "KeyBindButton", "改键",
+                270f, 90f, 160f, 50f);
+
             // P9-D3：可访问性三键（字号循环 / 高对比 / 动效），并排放在原音量行上方。
             Button fontScale = PanelFactory.MakeCenteredButton(box, "FontScaleButton",
                 Core.UiAccessibilityRules.FontScaleLabel(UI.HudTheme.FontScale),
@@ -557,18 +561,77 @@ namespace DormitoryNotes.UI
                 World.VisualQualitySettings.ButtonLabel(World.VisualQualitySettings.Current),
                 0f, -192f, 420f, 42f);
 
-            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 视角 / 音量 / 画质可调；Esc 或关闭按钮退出",
+            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 视角 / 音量 / 画质 / 改键可调；Esc 或关闭按钮退出",
                 14, 0f, -232f, 680f, 24f);
 
             Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -300f, 200f, 46f);
+
+            // CTL-04：二级模态先建、settings 后建，再把它抬到 panels 顶层，
+            // 打开时压住设置页。默认隐藏，不参与命中。
+            KeyBindPanel keyBindPanel = BuildKeyBindPanel(panels);
 
             var settings = new SettingsPanel { Name = "SettingsPanelNode" };
             host.AddChild(settings);
             settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion,
                 sensitivity, fov, invert, master, music, sfx,
-                masterLabel, musicLabel, sfxLabel, qualityButton);
+                masterLabel, musicLabel, sfxLabel, qualityButton,
+                keyBindButton, keyBindPanel);
+
+            Control? keyBindHost = keyBindPanel.GetParent() as Control;
+            if (keyBindHost != null)
+                panels.MoveChild(keyBindHost, panels.GetChildCount() - 1);
+
             box.Visible = false;
             return settings;
+        }
+
+        /// <summary>
+        /// CTL-04 改键面板：760×640 不透明模态，10 行动作（移动/冲刺/跳跃/蹲/交互/
+        /// 对话推进/切视角）。每行「动作名 + 当前键按钮」，另有恢复默认/关闭。
+        /// </summary>
+        public static KeyBindPanel BuildKeyBindPanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "KeyBindPanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.MouseFilter = Control.MouseFilterEnum.Ignore; // 关闭态放行，与 Settings/Save 同口径
+            panels.AddChild(host);
+
+            Control box = MakeWindowBox(host, "Box", 760f, 640f,
+                new Color(0.04f, 0.04f, 0.05f, 1f), 16);
+
+            PanelFactory.MakeCenteredLabel(box, "Title", "改键", 40, 0f, 250f, 600f, 60f);
+            PanelFactory.MakeCenteredLabel(box, "Hint", "点一行，再按新键；手柄键位保持默认",
+                14, 0f, 205f, 680f, 24f);
+
+            var rows = new System.Collections.Generic.Dictionary<string, Button>();
+            float y = 158f;
+            foreach (Core.KeyBindingDef def in Core.KeyBindingRules.Definitions)
+            {
+                PanelFactory.MakeCenteredLabel(box, "RowLabel_" + def.Action, def.Label,
+                    18, -215f, y, 180f, 30f, HorizontalAlignment.Left);
+
+                Button keyButton = PanelFactory.MakeCenteredButton(box, "Key_" + def.Action,
+                    Core.KeyBindingRules.Describe(Core.KeyBindingRules.Get(def.Action)),
+                    120f, y, 300f, 34f);
+                rows[def.Action] = keyButton;
+
+                y -= 40f;
+            }
+
+            Label status = PanelFactory.MakeCenteredLabel(box, "StatusLabel",
+                "点动作行后按新键；Esc 取消", 15, 0f, -238f, 660f, 26f);
+            status.AddThemeColorOverride("font_color", new Color(0.78f, 0.80f, 0.84f));
+
+            Button reset = PanelFactory.MakeCenteredButton(box, "ResetButton", "恢复默认",
+                -110f, -288f, 200f, 44f);
+            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭",
+                120f, -288f, 200f, 44f);
+
+            var panel = new KeyBindPanel { Name = "KeyBindPanelNode" };
+            host.AddChild(panel);
+            panel.Bind(box, close, reset, status, rows);
+            box.Visible = false;
+            return panel;
         }
 
         /// <summary>存读档面板（源仓 CreateSavePanel 段逐值直译）：Box 1200×760。</summary>
@@ -1202,7 +1265,7 @@ namespace DormitoryNotes.UI
             string[] order =
             {
                 "InventoryPanel", "MainMenuPanel", "PausePanel",
-                "SavePanel", "SettingsPanel", "EndingPanel",
+                "SavePanel", "SettingsPanel", "KeyBindPanel", "EndingPanel",
             };
             int present = 0;
             foreach (string name in order)
