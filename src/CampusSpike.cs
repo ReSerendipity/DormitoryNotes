@@ -269,6 +269,11 @@ public partial class CampusSpike : Node3D
             // S06 宿舍 203 集成取证四机位（--p1d-dorm 门控，dev-only；同 --p1g-shot 自装最小运行栈）
             AddChild(new P1dDormShot());
         }
+        else if (Dlg03Shot.IsRequested())
+        {
+            // DLG-03 对话双人机位实拍（--dlg03-shot 门控，dev-only；走真实 FocusNode 路径）
+            AddChild(new Dlg03Shot());
+        }
         else if (P1hHallShot.IsRequested())
         {
             // S07 水房 + 门厅走廊集成取证四机位（--p1h-hall 门控，dev-only；同款先例）
