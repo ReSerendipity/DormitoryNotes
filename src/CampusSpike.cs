@@ -6921,10 +6921,13 @@ else
         BuiltCount += 2; // 书架：1 glb + 1 碰撞
 
         // ── S06 杂物组（脸盆/暖瓶/饭盒/书堆/衣架，0.8×0.37×0.54）：桌面
-        // 取代原来的暖瓶/木塞/搪瓷缸三件代码圆柱（旧 5893–5899），避免同一件摆两遍。
-        InstantiateDormAsset("dorm_props_set", room, "PropsSet",
-            new Vector3(25.40f, floorY + 0.75f, -86.45f), 0f);
-        BuiltCount += 1; // 杂物组：1 glb
+        // ART-02 / Cowork：换成 2026-12-13 资产生成的书桌生活件组合
+        // （台灯/课本/搪瓷杯/笔筒/便签/充电线，3808 tris）。模型原始包围盒
+        // 约 1.24×1.86×1.14m，按 0.35 缩到桌面尺度，根点抬到桌面。
+        InstantiateDormAsset("dorm_desk_set", room, "DeskPropSet",
+            new Vector3(25.40f, 3.95f, -86.45f), 90f,
+            new Vector3(0.35f, 0.35f, 0.35f));
+        BuiltCount += 1; // 书桌生活件：1 glb
 
         // 值日工具角（B3）：东北墙角——扫帚（柄带碰撞供交互射线）+ 刷头 + 簸箕
         // （带碰撞交互命中体）+ DutyStation 交互件（"扫地擦地（值日）"）。
