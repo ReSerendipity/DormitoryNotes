@@ -150,12 +150,31 @@ public partial class CampusSpike : Node3D
         {
             UI.HudTheme.LoadPersistedAccessibility();
             // HQ-10：GUI 建造环境前读画质档；缺配置回退 Medium，截图/自检不读玩家档。
+            // VIS-01：允许 `--quality=Low|Medium|High` 临时覆盖，做同机位 A/B 基准，
+            // 不改玩家持久化配置。
+            string? qualityOverride = null;
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                const string prefix = "--quality=";
+                if (arg.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase))
+                    qualityOverride = arg[prefix.Length..];
+            }
+
             bool qualityLoaded = UI.UiSettings.TryLoadQuality(
                 out World.VisualQuality savedQuality);
-            if (qualityLoaded)
-                World.VisualQualitySettings.Current = savedQuality;
-            GD.Print($"[HQ-10] quality={World.VisualQualitySettings.Current} " +
-                     $"persisted={qualityLoaded}");
+            if (qualityOverride != null)
+            {
+                World.VisualQualitySettings.Current = World.VisualQualitySettings.Parse(
+                    qualityOverride, World.VisualQualitySettings.Default);
+                GD.Print($"[HQ-10] quality={World.VisualQualitySettings.Current} source=cli");
+            }
+            else
+            {
+                if (qualityLoaded)
+                    World.VisualQualitySettings.Current = savedQuality;
+                GD.Print($"[HQ-10] quality={World.VisualQualitySettings.Current} " +
+                         $"persisted={qualityLoaded}");
+            }
         }
 
         // P2 场景接线批：内容库先行物化（命名 NPC 与后续系统接线都从它取资产；
