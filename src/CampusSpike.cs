@@ -6929,6 +6929,21 @@ else
             new Vector3(0.35f, 0.35f, 0.35f));
         BuiltCount += 1; // 书桌生活件：1 glb
 
+        // Cowork 2D：203 北墙旧校园海报（1024²，褪色/胶带痕），贴在床与书桌之间。
+        // 北墙内表面 z=zN=-88.1；QuadMesh 默认 +Z 朝向室内。
+        var poster = new MeshInstance3D
+        {
+            Name = "WallPoster203",
+            Mesh = new QuadMesh { Size = new Vector2(0.62f, 0.82f) },
+            Position = new Vector3(24.2f, 4.35f, -88.045f),
+            RotationDegrees = Vector3.Zero,
+            MaterialOverride = GeometryKit.PngAsset("DormWallPoster",
+                "res://assets/art/textures/dorm/dorm_wall_poster.png",
+                Vector3.One, Colors.White),
+        };
+        room.AddChild(poster);
+        BuiltCount += 1;
+
         // 值日工具角（B3）：东北墙角——扫帚（柄带碰撞供交互射线）+ 刷头 + 簸箕
         // （带碰撞交互命中体）+ DutyStation 交互件（"扫地擦地（值日）"）。
         var dutyCorner = new Node3D { Name = "DutyCorner", Position = new Vector3(25.4f, floorY, -87.65f) };

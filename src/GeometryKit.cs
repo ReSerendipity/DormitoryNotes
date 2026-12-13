@@ -592,6 +592,34 @@ public static class GeometryKit
     }
 
     /// <summary>
+    /// 单张 PNG 材质（Cowork 生成的海报/贴纸）：按名进 SolidCache 共享，
+    /// 不做逐实例克隆；调用方负责路径存在与导入。
+    /// </summary>
+    public static StandardMaterial3D PngAsset(string name, string path,
+        Vector3 uvScale, Color tint)
+    {
+        if (SolidCache.TryGetValue(name, out var cached))
+            return cached;
+
+        Texture2D? texture = GD.Load<Texture2D>(path);
+        if (texture == null)
+            GD.PushWarning($"PngAsset 贴图未导入：{path}");
+
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = tint,
+            AlbedoTexture = texture,
+            Uv1Scale = uvScale,
+            Roughness = 0.95f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps,
+            // 海报用 QuadMesh，墙面朝向容错：双面渲染避免 +/-X 轴约定差异导致背面剔除。
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
+        SolidCache[name] = mat;
+        return mat;
+    }
+
+    /// <summary>
     /// 灯头类发光材质挂 CC0 底材：白昼灭 Emission 时露出 PaintedMetal 贴图，
     /// 夜间恢复暖光；共享缓存口径与 Solid/Textured 相同（AUD-541 不破）。
     /// </summary>
