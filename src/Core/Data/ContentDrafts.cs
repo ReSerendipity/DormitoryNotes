@@ -26,6 +26,12 @@ namespace DormitoryNotes.Core.Data
     /// </summary>
     public static class ContentDrafts
     {
+        /// <summary>
+        /// DLG-06 台词终稿版本（2026-12-13）：19 份登记对话的正文冻结于此版本；
+        /// 任何正文改动必须同时升版本并跑 ContentDraftsTests 的终稿体检。
+        /// </summary>
+        public const string TextVersion = "2026-12-13.1";
+
         /// <summary>对话资产登记项：dialogueId ↔ 落盘路径（管线与审计共用同一份登记）。</summary>
         public class DialogueRegistration
         {
@@ -1023,7 +1029,7 @@ namespace DormitoryNotes.Core.Data
                         Choice("转移话题：食堂今天有红烧肉。", "food")
                     }),
                 Line("press", "周远",
-                    "拖着，停顿，在404门口停下。我室友以前说，那间屋不住学生。", "press2"),
+                    "那脚步拖得很慢，在404门口停下。我室友以前说，那间屋不住学生。", "press2"),
                 Line("press2", "周远", "不是只有一晚。我搬来第一周就开始数了，一礼拜顶多三回，都在两点往后。", "press3"),
                 Line("press3", "周远", "有一回我掀帘子瞅了一眼。走廊空的，尽头那门关着。声音不是从尽头来的，是从上头来的。", "press4"),
                 Line("press4", "周远", "前楼的王师傅说，这楼老了，房梁干了就弹，弹得跟脚步似的，咯噔，咯噔。木头的事，不怪楼。", "press5"),

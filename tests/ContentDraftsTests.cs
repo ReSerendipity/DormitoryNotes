@@ -220,6 +220,34 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
+        public void DialogueTextFreeze_AllNineteenScriptsClosedAndClean()
+        {
+            Assert.False(string.IsNullOrWhiteSpace(ContentDrafts.TextVersion));
+
+            var offenders = new List<string>();
+            ContentDrafts.DialogueRegistration[] regs = ContentDrafts.RegisteredDialogues();
+            Assert.Equal(19, regs.Length);
+
+            foreach (ContentDrafts.DialogueRegistration reg in regs)
+            {
+                foreach (DialogueLineData line in ContentDrafts.DialogueLines(reg.DialogueId))
+                {
+                    string id = $"{reg.DialogueId}:{line.LineId}";
+                    if (line.Text.Contains("拖着，停顿") || line.Text.Contains("TODO")
+                        || line.Text.Contains("待补") || line.Text.Contains("待定"))
+                        offenders.Add(id + " 残留草稿标记");
+
+                    if (line.Text.Length == 0)
+                        offenders.Add(id + " 空文本");
+                    else if ("，、：—-".Contains(line.Text[^1]))
+                        offenders.Add(id + " 半句结尾 " + line.Text[^1]);
+                }
+            }
+
+            Assert.Empty(offenders);
+        }
+
+        [Fact]
         public void RoommateA_StartChoices_AreVerbatimThreeBaseOptions()
         {
             // start 行只带 3 个普通选项（跑腿接/交由管线幂等插补，不进草稿——防挤占的另一半）
