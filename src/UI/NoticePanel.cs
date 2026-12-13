@@ -18,6 +18,9 @@ namespace DormitoryNotes.UI
     public partial class NoticePanel : Control
     {
         private Label? _noticeText;
+        /// <summary>通知条根控件（用于对话时上移，避免压住对话框选项）。</summary>
+        private Control? _panelRoot;
+        private float _baseBottom = 150f;
         /// <summary>淡入淡出的实际作用节点。源仓 CanvasGroup 挂在通知条根物体（背景+文本是其子），
         /// 故这里由 Bind 传入根控件；Godot 迁移初版把驱动节点建成了背景/文本的兄弟，
         /// 其 Modulate 只影响自身（空壳），背景与文案永远全亮——第三轮「自动存档提示常驻」根因。</summary>
@@ -53,6 +56,8 @@ namespace DormitoryNotes.UI
             EventBus.Subscribe<NoticeEvent>(OnNotice);
             EventBus.Subscribe<ItemPickedUpEvent>(OnItemPickedUp);
             EventBus.Subscribe<SaveCompletedEvent>(OnSaveCompleted);
+            EventBus.Subscribe<DialogueStartedEvent>(OnDialogueStarted);
+            EventBus.Subscribe<DialogueEndedEvent>(OnDialogueEnded);
         }
 
         public override void _ExitTree()
@@ -62,14 +67,50 @@ namespace DormitoryNotes.UI
             EventBus.Unsubscribe<NoticeEvent>(OnNotice);
             EventBus.Unsubscribe<ItemPickedUpEvent>(OnItemPickedUp);
             EventBus.Unsubscribe<SaveCompletedEvent>(OnSaveCompleted);
+            EventBus.Unsubscribe<DialogueStartedEvent>(OnDialogueStarted);
+            EventBus.Unsubscribe<DialogueEndedEvent>(OnDialogueEnded);
         }
 
-        public void Bind(Label noticeText, Control? fadeRoot = null)
+        public void Bind(Label noticeText, Control? fadeRoot = null, float baseBottom = 150f)
         {
             _noticeText = noticeText;
             _fadeRoot = fadeRoot ?? this;
+            _panelRoot = fadeRoot;
+            _baseBottom = baseBottom;
             // 绑定即隐藏（源仓 CanvasGroup 初值 alpha=0，占位/背景不上屏）
             _fadeRoot.Modulate = new Color(1, 1, 1, 0f);
+        }
+
+        /// <summary>对话时把通知条抬到屏幕上方，避免盖住对话框选项；结束后回原位。</summary>
+        private void OnDialogueStarted(DialogueStartedEvent e)
+        {
+            // 顶部中央比“对话框正上方”更不挡人物/场景；对话框在底部 86–426px。
+            SetTop(110f);
+        }
+
+        private void OnDialogueEnded(DialogueEndedEvent e)
+        {
+            SetBottom(_baseBottom);
+        }
+
+        private void SetTop(float top)
+        {
+            if (_panelRoot == null)
+                return;
+
+            float height = Mathf.Max(40f, _panelRoot.Size.Y);
+            float viewportHeight = _panelRoot.GetViewportRect().Size.Y;
+            SetBottom(Mathf.Max(0f, viewportHeight - top - height));
+        }
+
+        private void SetBottom(float bottom)
+        {
+            if (_panelRoot == null)
+                return;
+
+            float height = Mathf.Max(40f, _panelRoot.Size.Y);
+            _panelRoot.OffsetTop = -(bottom + height);
+            _panelRoot.OffsetBottom = -bottom;
         }
 
         private void OnItemPickedUp(ItemPickedUpEvent e)

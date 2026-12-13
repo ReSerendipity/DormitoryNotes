@@ -632,16 +632,18 @@ namespace DormitoryNotes.Audit
                 for (int i = 0; i < 4; i++)
                     childrenOk &= box.GetNodeOrNull<RichTextLabel>("Choice_" + i) != null;
 
-                // 源仓 CreateDialoguePanel 几何：Box 1120×270、底缘上 86（HudTheme 底中锚）
+                // DLG-01（2026-12-13）：对话框 1120×340（字号档 150% 时 510），底缘上 86。
+                // 旧的 270 高度放不下 22px 正文 + 20px 选项；审计口径随设计同步。
+                float dialogueHeight = 340f * Mathf.Max(1f, UI.HudTheme.FontScale);
                 geometryOk = Mathf.IsEqualApprox(box.AnchorTop, 1f)
                              && Mathf.IsEqualApprox(box.OffsetBottom, -86f)
                              && Mathf.IsEqualApprox(box.OffsetRight - box.OffsetLeft, 1120f)
-                             && Mathf.IsEqualApprox(box.OffsetBottom - box.OffsetTop, 270f);
+                             && Mathf.IsEqualApprox(box.OffsetBottom - box.OffsetTop, dialogueHeight);
             }
             Check(panel != null && host != null && childrenOk, "AUD-261",
                 "对话面板实例在树且建造器接线齐备（宿主+说话人/正文/提示+4 行选项）");
             Check(geometryOk && box != null && !box.Visible, "AUD-262",
-                "对话框几何钉（1120×270、底上 86）且默认隐藏");
+                "对话框几何钉（1120×340、底上 86）且默认隐藏");
 
             // P9-D1（2026-11-18）：HUD 主题件在树——三块暗玻璃底衬 + 屏幕中心准星。
             // 只判存在与类型，不动 P1e 的既有坐标/字号断言。
