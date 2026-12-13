@@ -144,6 +144,11 @@ public partial class CampusSpike : Node3D
         // 输入动作先注册：移动/跳跃/蹲/交互不再依赖硬编码物理键（可改键/手柄的前置）
         Core.InputActions.EnsureRegistered();
 
+        // PERF-02：移动端锁 60fps。RMX5010 是 120Hz 屏，不锁时 GPU/CPU 会按 120
+        // 帧空转，5 分钟即 Thermal 3；120Hz 原生刷新留到 PERF-03 单独做。
+        if (OS.HasFeature("mobile"))
+            Engine.MaxFps = 60;
+
         // P9-D3（2026-11-18）：GUI 启动时在 HUD 建造前读入字号档/高对比/动效；
         // headless 自检与审计不读，保持 100%/标准/动效开的可复现基线。
         // 截图门控（--p1e-shot/--p9-shot）同样跳过，否则玩家本地设置会污染对照图。
