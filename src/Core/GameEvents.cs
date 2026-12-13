@@ -714,6 +714,32 @@ namespace DormitoryNotes.Core.Events
         Whisper,
     }
 
+    /// <summary>CTL-02 脚步层：走/跑/蹲的支撑脚步，以及起跳与落地。</summary>
+    public enum FootstepKind
+    {
+        Walk,
+        Run,
+        Crouch,
+        Jump,
+        Land,
+    }
+
+    /// <summary>
+    /// CTL-02：由 FootstepDriver 按实际位移/落地沿发布，AudioManager 消费。
+    /// Volume 是 0..1 的单次音量意图，最终还乘总线增益与主音量。
+    /// </summary>
+    public readonly struct FootstepEvent
+    {
+        public readonly FootstepKind Kind;
+        public readonly float Volume;
+
+        public FootstepEvent(FootstepKind kind, float volume)
+        {
+            Kind = kind;
+            Volume = volume;
+        }
+    }
+
     /// <summary>
     /// 臆想音请求（F-0009×F-0012 联动）：DelusionSystem（Pressure 程序集）不持有
     /// 播放器/素材，只按触发逻辑发请求；AudioManager 走 SFX 总线，

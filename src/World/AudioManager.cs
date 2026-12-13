@@ -42,6 +42,11 @@ namespace DormitoryNotes.World
         private AudioStream? _sfxPickup;
         private AudioStream? _sfxHeartbeat;
         private AudioStream? _sfxWhisper;
+        // CTL-02 脚步层
+        private AudioStream? _sfxStep;
+        private AudioStream? _sfxStepRun;
+        private AudioStream? _sfxJump;
+        private AudioStream? _sfxLand;
 
         [Export(PropertyHint.None, "总线增益平滑速率（每秒趋近比例）")]
         private float _gainLerpSpeed = 2.5f;
@@ -89,6 +94,7 @@ namespace DormitoryNotes.World
             EventBus.Subscribe<InteractionPerformedEvent>(OnInteractionPerformed);
             EventBus.Subscribe<DelusionSoundRequestedEvent>(OnDelusionSoundRequested);
             EventBus.Subscribe<AudioMuteToggledEvent>(OnMuteToggled);
+            EventBus.Subscribe<FootstepEvent>(OnFootstep);
             EventBus.Subscribe<ApplySaveEvent>(OnApplySave);
         }
 
@@ -102,6 +108,7 @@ namespace DormitoryNotes.World
             EventBus.Unsubscribe<InteractionPerformedEvent>(OnInteractionPerformed);
             EventBus.Unsubscribe<DelusionSoundRequestedEvent>(OnDelusionSoundRequested);
             EventBus.Unsubscribe<AudioMuteToggledEvent>(OnMuteToggled);
+            EventBus.Unsubscribe<FootstepEvent>(OnFootstep);
             EventBus.Unsubscribe<ApplySaveEvent>(OnApplySave);
         }
 
@@ -111,7 +118,9 @@ namespace DormitoryNotes.World
         /// </summary>
         public void Bind(AudioStream? ambDay, AudioStream? ambNight,
             AudioStream? sfxConfirm, AudioStream? sfxNotify, AudioStream? sfxQuest,
-            AudioStream? sfxPickup, AudioStream? sfxHeartbeat, AudioStream? sfxWhisper)
+            AudioStream? sfxPickup, AudioStream? sfxHeartbeat, AudioStream? sfxWhisper,
+            AudioStream? sfxStep = null, AudioStream? sfxStepRun = null,
+            AudioStream? sfxJump = null, AudioStream? sfxLand = null)
         {
             if (ambDay != null) _ambDay = ambDay;
             if (ambNight != null) _ambNight = ambNight;
@@ -121,6 +130,10 @@ namespace DormitoryNotes.World
             if (sfxPickup != null) _sfxPickup = sfxPickup;
             if (sfxHeartbeat != null) _sfxHeartbeat = sfxHeartbeat;
             if (sfxWhisper != null) _sfxWhisper = sfxWhisper;
+            if (sfxStep != null) _sfxStep = sfxStep;
+            if (sfxStepRun != null) _sfxStepRun = sfxStepRun;
+            if (sfxJump != null) _sfxJump = sfxJump;
+            if (sfxLand != null) _sfxLand = sfxLand;
         }
 
         /// <summary>
@@ -139,6 +152,10 @@ namespace DormitoryNotes.World
                 "SfxPickup" => _sfxPickup,
                 "SfxHeartbeat" => _sfxHeartbeat,
                 "SfxWhisper" => _sfxWhisper,
+                "SfxStep" => _sfxStep,
+                "SfxStepRun" => _sfxStepRun,
+                "SfxJump" => _sfxJump,
+                "SfxLand" => _sfxLand,
                 _ => null,
             };
         }
@@ -161,6 +178,31 @@ namespace DormitoryNotes.World
         }
 
         private void OnInventoryChanged(InventoryChangedEvent e) => PlaySfx(_sfxPickup, 0.9f);
+
+        /// <summary>CTL-02：脚步层按档位选素材；跑/蹲用轻微变调区分，避免同一条听感重复。</summary>
+        private void OnFootstep(FootstepEvent e)
+        {
+            AudioStream? clip = e.Kind switch
+            {
+                FootstepKind.Walk => _sfxStep,
+                FootstepKind.Run => _sfxStepRun ?? _sfxStep,
+                FootstepKind.Crouch => _sfxStep,
+                FootstepKind.Jump => _sfxJump,
+                FootstepKind.Land => _sfxLand,
+                _ => _sfxStep,
+            };
+
+            float pitch = e.Kind switch
+            {
+                FootstepKind.Crouch => 0.88f,
+                FootstepKind.Run => 1.07f,
+                FootstepKind.Jump => 1.03f,
+                FootstepKind.Land => 0.93f,
+                _ => 1f,
+            };
+
+            PlaySfx(clip, e.Volume, pitch);
+        }
 
         private void OnInteractionPerformed(InteractionPerformedEvent e) => PlaySfx(_sfxConfirm, 0.8f);
 
@@ -275,12 +317,13 @@ namespace DormitoryNotes.World
             _ambFading = false;
         }
 
-        private void PlaySfx(AudioStream? clip, float volume01)
+        private void PlaySfx(AudioStream? clip, float volume01, float pitch = 1f)
         {
             if (clip == null || volume01 <= 0.001f)
                 return; // 素材槽空走安静回退（源仓同款）
 
             _sfxSource.Stream = clip;
+            _sfxSource.PitchScale = pitch;
             _sfxSource.VolumeDb = LinearToDb(volume01 * _sfxGainCurrent * _masterGain);
             _sfxSource.Play();
         }

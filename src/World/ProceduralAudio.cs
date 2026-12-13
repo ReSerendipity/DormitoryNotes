@@ -59,21 +59,40 @@ namespace DormitoryNotes.World
         {
             Id = "SfxWhisper", Name = "SFX_Whisper", Seconds = 1.1f, Synth = SynthWhisper,
         };
+        // CTL-02：脚步层（走/跑/蹲共用 Step，跑用更脆的一版；起跳/落地各一条）
+        public static readonly Def SfxStep = new Def
+        {
+            Id = "SfxStep", Name = "SFX_Step", Seconds = 0.13f, Synth = SynthStep,
+        };
+        public static readonly Def SfxStepRun = new Def
+        {
+            Id = "SfxStepRun", Name = "SFX_StepRun", Seconds = 0.11f, Synth = SynthStepRun,
+        };
+        public static readonly Def SfxJump = new Def
+        {
+            Id = "SfxJump", Name = "SFX_Jump", Seconds = 0.18f, Synth = SynthJump,
+        };
+        public static readonly Def SfxLand = new Def
+        {
+            Id = "SfxLand", Name = "SFX_Land", Seconds = 0.24f, Synth = SynthLand,
+        };
 
-        /// <summary>与源仓 All 同序的 8 个槽定义（审计按此逐槽核对）。</summary>
+        /// <summary>与源仓 All 同序的槽定义（审计按此逐槽核对；CTL-02 追加四条脚步层）。</summary>
         public static readonly IReadOnlyList<Def> All = new[]
         {
             AmbDay, AmbNight, SfxConfirm, SfxNotify,
             SfxQuest, SfxPickup, SfxHeartbeat, SfxWhisper,
+            SfxStep, SfxStepRun, SfxJump, SfxLand,
         };
 
-        /// <summary>按 Id 生成 8 个内存音频流并绑定到 AudioManager 的素材槽。</summary>
+        /// <summary>按 Id 生成全部内存音频流并绑定到 AudioManager 的素材槽。</summary>
         public static void BindAll(AudioManager audio)
         {
             audio.Bind(
                 Build(AmbDay), Build(AmbNight),
                 Build(SfxConfirm), Build(SfxNotify), Build(SfxQuest),
-                Build(SfxPickup), Build(SfxHeartbeat), Build(SfxWhisper));
+                Build(SfxPickup), Build(SfxHeartbeat), Build(SfxWhisper),
+                Build(SfxStep), Build(SfxStepRun), Build(SfxJump), Build(SfxLand));
         }
 
         /// <summary>生成单个音频流：16bit 单声道 44.1kHz，环境声带循环。纯内存，零资源。</summary>
@@ -223,6 +242,76 @@ namespace DormitoryNotes.World
                 lp = lp * 0.86f + white * 0.14f;
                 float e = Mathf.Sin(Mathf.Pi * Mathf.Clamp(t / 1.05f, 0f, 1f));
                 x[i] = env[i] * Mathf.Clamp(lp * e * 2.2f, -1f, 1f);
+            }
+            return x;
+        }
+
+        private static float[] SynthStep(int n, float dt)
+        {
+            var env = Base(n);
+            var x = new float[n];
+            var rng = new Random(1301);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i * dt;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                // 鞋底摩擦：低通噪声 + 80Hz 落地闷响
+                lp = lp * 0.72f + white * 0.28f;
+                float thump = Mathf.Sin(2f * Mathf.Pi * 82f * t) * (float)Math.Exp(-t * 55f);
+                x[i] = env[i] * Mathf.Clamp(lp * (float)Math.Exp(-t * 38f) * 1.1f + thump * 0.35f, -1f, 1f) * 0.75f;
+            }
+            return x;
+        }
+
+        private static float[] SynthStepRun(int n, float dt)
+        {
+            var env = Base(n);
+            var x = new float[n];
+            var rng = new Random(1302);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i * dt;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                lp = lp * 0.55f + white * 0.45f;
+                float thump = Mathf.Sin(2f * Mathf.Pi * 104f * t) * (float)Math.Exp(-t * 70f);
+                x[i] = env[i] * Mathf.Clamp(lp * (float)Math.Exp(-t * 48f) * 1.3f + thump * 0.42f, -1f, 1f) * 0.85f;
+            }
+            return x;
+        }
+
+        private static float[] SynthJump(int n, float dt)
+        {
+            var env = Base(n);
+            var x = new float[n];
+            var rng = new Random(1303);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i * dt;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                lp = lp * 0.86f + white * 0.14f;
+                float rise = 1f - Mathf.Exp(-t * 14f);
+                x[i] = env[i] * lp * rise * (float)Math.Exp(-t * 12f) * 0.9f;
+            }
+            return x;
+        }
+
+        private static float[] SynthLand(int n, float dt)
+        {
+            var env = Base(n);
+            var x = new float[n];
+            var rng = new Random(1304);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i * dt;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                lp = lp * 0.82f + white * 0.18f;
+                float thump = Mathf.Sin(2f * Mathf.Pi * 64f * t) * (float)Math.Exp(-t * 18f);
+                float body = Mathf.Sin(2f * Mathf.Pi * 38f * t) * (float)Math.Exp(-t * 9f) * 0.5f;
+                x[i] = env[i] * Mathf.Clamp(lp * (float)Math.Exp(-t * 22f) * 1.6f + thump * 0.55f + body, -1f, 1f) * 0.9f;
             }
             return x;
         }
