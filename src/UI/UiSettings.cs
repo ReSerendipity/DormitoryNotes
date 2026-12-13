@@ -114,5 +114,41 @@ namespace DormitoryNotes.UI
             if (err != Error.Ok)
                 GD.PushWarning($"[CTL-04] view settings save failed: {err}");
         }
+
+        /// <summary>AUD-02：读主/音乐/音效三档音量；缺键回 1，损坏值走 AudioMix.Sanitize。</summary>
+        public static void LoadAudio(string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            if (cfg.Load(path) != Error.Ok)
+                return;
+
+            Variant master = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.MasterVolumeKey, 1.0);
+            Variant music = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.MusicVolumeKey, 1.0);
+            Variant sfx = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.SfxVolumeKey, 1.0);
+
+            World.AudioSettings.Set(
+                Core.AudioMix.Sanitize(master.AsDouble()),
+                Core.AudioMix.Sanitize(music.AsDouble()),
+                Core.AudioMix.Sanitize(sfx.AsDouble()));
+        }
+
+        /// <summary>AUD-02：只写三档音量，保留同一 cfg 内的其他设置。</summary>
+        public static void SaveAudio(string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            cfg.Load(path);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.MasterVolumeKey,
+                World.AudioSettings.Master);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.MusicVolumeKey,
+                World.AudioSettings.Music);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.SfxVolumeKey,
+                World.AudioSettings.Sfx);
+            Error err = cfg.Save(path);
+            if (err != Error.Ok)
+                GD.PushWarning($"[AUD-02] audio settings save failed: {err}");
+        }
     }
 }
