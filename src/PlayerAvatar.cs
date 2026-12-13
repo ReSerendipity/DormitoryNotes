@@ -23,6 +23,8 @@ namespace DormitoryNotes.Spike
         private float _camHeight = CamHeight;
         private float _camDist = CamDist;
         private float _currentCamDistance = CamDist;
+        private Node3D? _dialogueFocus;
+        private bool _dialogueCamera;
 
         public static PlayerAvatar? Attach(FirstPersonController owner)
         {
@@ -48,6 +50,10 @@ namespace DormitoryNotes.Spike
             _camera = owner.GetNode<Camera3D>("Camera3D");
             // A/B 用：`--p22-stride-legacy` 保留旧 SpeedScale 映射，量「改前」的滑步
             _gaitLegacy = OS.GetCmdlineUserArgs().Contains("--p22-stride-legacy");
+            // DLG-03：真实 NPC 交互传入 FocusNode 时才接管对话机位；
+            // P1A/P1e 直接 StartDialogue(NPCData) 的夹具没有 FocusNode，不会被改机位。
+            EventBus.Subscribe<DialogueStartedEvent>(OnDialogueStarted);
+            EventBus.Subscribe<DialogueEndedEvent>(OnDialogueEnded);
 
             // 胶囊中心在 y=0.85，脚底在 -0.85：本节点原点放在脚底
             Position = new Vector3(0f, -0.85f, 0f);
@@ -1650,6 +1656,8 @@ void fragment() {
 
         public void EnableThirdPerson(bool on)
         {
+            if (!on)
+                EndDialogueCamera(false);
             // 取证/桌面机位：34° 长焦越肩；M7AM 把主角推到约 78% 屏高、画面左侧。
             _camSide = CamSide;
             _camHeight = CamHeight;
@@ -1824,9 +1832,76 @@ void fragment() {
             PlayGlance();
         }
 
+        /// <summary>
+        /// DLG-03：真实交互的对话开始时，把相机从越肩切到双人机位。
+        /// 只有 DialogueSystem.FocusNode 存在才接管；P1A/P1e 的假 NPC 不受影响。
+        /// </summary>
+        private void OnDialogueStarted(DialogueStartedEvent _)
+        {
+            if (!_third)
+                return;
+
+            var focus = DormitoryNotes.NPC.DialogueSystem.Instance?.FocusNode;
+            if (focus == null || !GodotObject.IsInstanceValid(focus))
+                return;
+
+            _dialogueFocus = focus;
+            _dialogueCamera = true;
+            _camera.TopLevel = true;
+            UpdateDialogueCamera(0f, true);
+        }
+
+        private void OnDialogueEnded(DialogueEndedEvent _)
+        {
+            EndDialogueCamera();
+        }
+
+        private void UpdateDialogueCamera(float delta, bool snap = false)
+        {
+            if (_dialogueFocus == null || !GodotObject.IsInstanceValid(_dialogueFocus))
+            {
+                EndDialogueCamera();
+                return;
+            }
+
+            var (want, lookAt) = DormitoryNotes.Player.DialogueCameraRules.Frame(
+                _owner.GlobalPosition - Vector3.Up * 0.85f,
+                _dialogueFocus.GlobalPosition - Vector3.Up *
+                (DormitoryNotes.NPC.DialogueSystem.Instance?.FocusFeetOffset ?? 0.85f));
+
+            // 近景机位落在玩家眼睛处：对话时隐藏玩家模型，避免后脑/背包挡镜头。
+            float blend = snap ? 1f : 1f - Mathf.Exp(-10f * Mathf.Max(0f, delta));
+            _camera.GlobalPosition = _camera.GlobalPosition.Lerp(want, blend);
+            if (_camera.GlobalPosition.DistanceSquaredTo(lookAt) > 0.0001f)
+                _camera.LookAt(lookAt, Vector3.Up);
+            _camera.Fov = Mathf.Lerp(_camera.Fov, 55f, blend);
+            Visible = false;
+        }
+
+        private void EndDialogueCamera(bool restore = true)
+        {
+            if (!_dialogueCamera && _dialogueFocus == null)
+                return;
+
+            _dialogueCamera = false;
+            _dialogueFocus = null;
+            _camera.TopLevel = false;
+            if (!restore)
+                return;
+
+            _camera.Position = new Vector3(_camSide, _camHeight, _currentCamDistance);
+            _camera.Rotation = new Vector3(CamPitch, 0f, 0f);
+            _camera.Fov = CamFov;
+            if (_third)
+                Visible = _currentCamDistance > 1.1f;
+        }
+
         public override void _ExitTree()
         {
+            EndDialogueCamera(false);
             EventBus.Unsubscribe<DelusionWhisperEvent>(OnWhisper);
+            EventBus.Unsubscribe<DialogueStartedEvent>(OnDialogueStarted);
+            EventBus.Unsubscribe<DialogueEndedEvent>(OnDialogueEnded);
         }
 
         public void ClearEvidenceWalkPose()
@@ -1912,7 +1987,10 @@ void fragment() {
                 return;
             }
 
-            UpdateCameraCollision((float)delta);
+            if (_dialogueCamera)
+                UpdateDialogueCamera((float)delta);
+            else
+                UpdateCameraCollision((float)delta);
             float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
             if (_poseLocked)
             {
