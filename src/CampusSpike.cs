@@ -691,20 +691,22 @@ public partial class CampusSpike : Node3D
             Cc0SurfaceTextures.Concrete030, new Vector3(2.7f, 0.8f, 0.2f),
             new Color(0.96f, 0.97f, 1f));
 
-        StandardMaterial3D granite = GeometryKit.Textured("SouthGateGranite",
-            SurfaceTextures.Cement, new Vector3(6.0f, 10.0f, 1f),
+        // ART-02：门柱原先用 Cement 6×10 平铺，近景读成电视雪花；
+        // 改成带粗糙度的平滑石色，保留轻微冷灰差，不再用高频噪声贴图。
+        StandardMaterial3D granite = GeometryKit.Solid("SouthGateGraniteSmooth",
             new Color(0.47f, 0.48f, 0.49f));
-        granite.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        granite.Roughness = 0.92f;
+        granite.Metallic = 0f;
 
-        StandardMaterial3D postStone = GeometryKit.Textured("SouthGatePostStone",
-            SurfaceTextures.Cement, new Vector3(5.0f, 10.0f, 1f),
+        StandardMaterial3D postStone = GeometryKit.Solid("SouthGatePostStoneSmooth",
             new Color(0.45f, 0.46f, 0.47f));
-        postStone.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        postStone.Roughness = 0.94f;
+        postStone.Metallic = 0f;
 
-        StandardMaterial3D gateCap = GeometryKit.Textured("SouthGateCapStone",
-            SurfaceTextures.Cement, new Vector3(4.0f, 4.0f, 1f),
+        StandardMaterial3D gateCap = GeometryKit.Solid("SouthGateCapStoneSmooth",
             new Color(0.43f, 0.44f, 0.45f));
-        gateCap.ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        gateCap.Roughness = 0.90f;
+        gateCap.Metallic = 0f;
 
         Pillar(campus, "SouthGate_PostL", new Vector3(0.82f, 3.30f, 0.82f), new Vector3(-8.0f, 1.65f, 1.5f),
             postStone);
@@ -4029,6 +4031,21 @@ public partial class CampusSpike : Node3D
         // （roughness 0.25 烘在 ORM 里），ReflectionProbe 原样保留。
         SiteTiles.Field(campus, "Vis_WetForecourt", "site_plaza_slab",
             new Rect2(-17f, -50f, 34f, 68f), 0.022f, 2f, 2f, SiteTiles.Trim(), true, 0.07f);
+
+        // ART-02：2×2m 石板之间的缝会透出下面的草地绿线；在石板下 9mm 放一块
+        // 深灰平面兜底（PlaneMesh 不是道具几何，code_geom 护栏只统计 Box），不参与碰撞。
+        var seamUnderlay = GeometryKit.Solid("ForecourtSeamUnderlay",
+            new Color(0.055f, 0.065f, 0.075f));
+        seamUnderlay.Roughness = 0.96f;
+        var seamPlane = new MeshInstance3D
+        {
+            Name = "Vis_ForecourtSeamUnderlay",
+            Mesh = new PlaneMesh { Size = new Vector2(34f, 68f) },
+            Position = new Vector3(0f, 0.009f, -16f),
+            MaterialOverride = seamUnderlay,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        campus.AddChild(seamPlane);
         // S15：4m/2m 假缝整组删除——板缝已做进 site_plaza_slab 模块几何（5mm 边降），\n        // 再留一层共面细条只会闪线。\n        // 湿地不是只靠天空高光：放一枚一次性 ReflectionProbe，把校门/教学楼/树
         // 的暗部收进反射立方图，低粗糙度地面才会出现建筑倒影。
         campus.AddChild(new ReflectionProbe
