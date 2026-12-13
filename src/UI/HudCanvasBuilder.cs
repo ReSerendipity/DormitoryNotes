@@ -537,22 +537,36 @@ namespace DormitoryNotes.UI
                 Core.ViewSettings.InvertLabel(Core.ViewSettings.InvertY),
                 215f, -20f, 200f, 42f);
 
-            Label volume = PanelFactory.MakeCenteredLabel(box, "VolumeLabel",
-                Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Volume),
-                18, 0f, -75f, 420f, 28f);
+            Label masterLabel = PanelFactory.MakeCenteredLabel(box, "MasterVolumeLabel",
+                Core.AudioMix.Label("主音量", World.AudioSettings.Master),
+                16, -220f, -72f, 220f, 24f, HorizontalAlignment.Left);
+            HSlider master = PanelFactory.MakeCenteredSlider(box, "MasterVolumeSlider",
+                120f, -72f, 300f, 24f, World.AudioSettings.Master);
+            Label musicLabel = PanelFactory.MakeCenteredLabel(box, "MusicVolumeLabel",
+                Core.AudioMix.Label("音乐", World.AudioSettings.Music),
+                16, -220f, -108f, 220f, 24f, HorizontalAlignment.Left);
+            HSlider music = PanelFactory.MakeCenteredSlider(box, "MusicVolumeSlider",
+                120f, -108f, 300f, 24f, World.AudioSettings.Music);
+            Label sfxLabel = PanelFactory.MakeCenteredLabel(box, "SfxVolumeLabel",
+                Core.AudioMix.Label("音效", World.AudioSettings.Sfx),
+                16, -220f, -144f, 220f, 24f, HorizontalAlignment.Left);
+            HSlider sfx = PanelFactory.MakeCenteredSlider(box, "SfxVolumeSlider",
+                120f, -144f, 300f, 24f, World.AudioSettings.Sfx);
+
             Button qualityButton = PanelFactory.MakeCenteredButton(box, "QualityButton",
                 World.VisualQualitySettings.ButtonLabel(World.VisualQualitySettings.Current),
-                0f, -120f, 420f, 42f);
+                0f, -192f, 420f, 42f);
 
-            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 视角 / 画质可点击切换；Esc 或关闭按钮退出",
-                14, 0f, -165f, 680f, 24f);
+            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 视角 / 音量 / 画质可调；Esc 或关闭按钮退出",
+                14, 0f, -232f, 680f, 24f);
 
-            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -270f, 200f, 46f);
+            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -300f, 200f, 46f);
 
             var settings = new SettingsPanel { Name = "SettingsPanelNode" };
             host.AddChild(settings);
             settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion,
-                sensitivity, fov, invert, volume, qualityButton);
+                sensitivity, fov, invert, master, music, sfx,
+                masterLabel, musicLabel, sfxLabel, qualityButton);
             box.Visible = false;
             return settings;
         }

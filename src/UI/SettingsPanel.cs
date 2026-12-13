@@ -6,16 +6,16 @@ using DormitoryNotes.World;
 namespace DormitoryNotes.UI
 {
     /// <summary>
-    /// 设置面板（SYS-02b 最小集 + HQ-10 画质）：静音、全屏、字号/对比/动效、
-    /// 画质 Low/Medium/High 循环。音量总线仍未公开，保持说明文本。
+    /// 设置面板（SYS-02b 最小集 + HQ-10 画质 + AUD-02 音量）：
+    /// 静音、全屏、字号/对比/动效、视角、主/音乐/音效滑杆、画质循环。
     ///
     /// Godot 迁移注记（P1e 第 14 批）：MonoBehaviour→Control；Awake 置 Instance →
     /// _Ready；Update 的 Esc 沿 → _Process+物理键上帧状态；Time.frameCount →
     /// Engine.GetProcessFrames()；Screen.fullScreen → DisplayServer.WindowGet/SetMode；
     /// Cursor → Input.MouseMode（headless 下跳过，P1b 先例）。
-    /// 布局直译（源仓 CreateSettingsPanel 段）：Box 760×620 黑 96%；标题 40pt (0,240)；
-    /// 静音/全屏按钮 320×50 (0,130)/(0,60)；音量说明/画质按钮 18pt (0,-68)/(0,-108)；
-    /// 提示 14pt (0,-152)。
+    /// 布局直译（源仓 CreateSettingsPanel 段）：Box 760×700 黑 96%；标题 40pt (0,240)；
+    /// 静音/全屏按钮 320×50 (0,150)/(0,90)；可访问性三键 (0,30)；视角三键 (0,-20)；
+    /// AUD-02 三档音量滑杆 (0,-72/-108/-144)；画质 (0,-192)；提示 (0,-232)；关闭 (0,-300)。
     /// </summary>
     public partial class SettingsPanel : Control
     {
@@ -30,10 +30,16 @@ namespace DormitoryNotes.UI
         private Button? _sensitivityButton;
         private Button? _fovButton;
         private Button? _invertButton;
-        private Label? _volumeLabel;
+        private HSlider? _masterSlider;
+        private HSlider? _musicSlider;
+        private HSlider? _sfxSlider;
+        private Label? _masterLabel;
+        private Label? _musicLabel;
+        private Label? _sfxLabel;
 
         private bool _isOpen;
         private bool _muted;
+        private bool _syncingAudio;
         private bool _escapeWasPressed;
 
         /// <summary>供暂停面板判定「Esc 是否已被本面板消费」，避免同一帧把玩家放回运行态。</summary>
@@ -83,7 +89,9 @@ namespace DormitoryNotes.UI
         public void Bind(Control panelRoot, Button close, Button mute,
             Button fullscreen, Button fontScale, Button contrast, Button motion,
             Button sensitivity, Button fov, Button invert,
-            Label volume, Button quality)
+            HSlider master, HSlider music, HSlider sfx,
+            Label masterLabel, Label musicLabel, Label sfxLabel,
+            Button quality)
         {
             _panelRoot = panelRoot;
             _closeButton = close;
@@ -95,7 +103,12 @@ namespace DormitoryNotes.UI
             _sensitivityButton = sensitivity;
             _fovButton = fov;
             _invertButton = invert;
-            _volumeLabel = volume;
+            _masterSlider = master;
+            _musicSlider = music;
+            _sfxSlider = sfx;
+            _masterLabel = masterLabel;
+            _musicLabel = musicLabel;
+            _sfxLabel = sfxLabel;
             _qualityButton = quality;
 
             // 信号订阅在 Bind 尾：Godot _Ready 早于 Bind（DialoguePanel 同款时序坑），
@@ -118,11 +131,14 @@ namespace DormitoryNotes.UI
                 _fovButton.Pressed += OnFovClicked;
             if (_invertButton != null)
                 _invertButton.Pressed += OnInvertClicked;
+            if (_masterSlider != null)
+                _masterSlider.ValueChanged += OnMasterVolumeChanged;
+            if (_musicSlider != null)
+                _musicSlider.ValueChanged += OnMusicVolumeChanged;
+            if (_sfxSlider != null)
+                _sfxSlider.ValueChanged += OnSfxVolumeChanged;
             if (_qualityButton != null)
                 _qualityButton.Pressed += OnQualityClicked;
-
-            if (_volumeLabel != null)
-                _volumeLabel.Text = "音量：使用上方「静音」开关控制系统总音量";
 
             Refresh();
         }
@@ -228,6 +244,48 @@ namespace DormitoryNotes.UI
             var player = GetTree().GetFirstNodeInGroup("Player") as DormitoryNotes.Spike.FirstPersonController;
             player?.ApplyViewSettings();
             Refresh();
+        }
+
+        private void OnMasterVolumeChanged(double value)
+        {
+            if (_syncingAudio)
+                return;
+            AudioSettings.Master = AudioMix.Sanitize(value);
+            ApplyAudioSettings();
+        }
+
+        private void OnMusicVolumeChanged(double value)
+        {
+            if (_syncingAudio)
+                return;
+            AudioSettings.Music = AudioMix.Sanitize(value);
+            ApplyAudioSettings();
+        }
+
+        private void OnSfxVolumeChanged(double value)
+        {
+            if (_syncingAudio)
+                return;
+            AudioSettings.Sfx = AudioMix.Sanitize(value);
+            ApplyAudioSettings();
+        }
+
+        private void ApplyAudioSettings()
+        {
+            AudioSettings.Apply();
+            if (DisplayServer.GetName() != "headless")
+                UiSettings.SaveAudio();
+            UpdateAudioLabels();
+        }
+
+        private void UpdateAudioLabels()
+        {
+            if (_masterLabel != null)
+                _masterLabel.Text = AudioMix.Label("主音量", AudioSettings.Master);
+            if (_musicLabel != null)
+                _musicLabel.Text = AudioMix.Label("音乐", AudioSettings.Music);
+            if (_sfxLabel != null)
+                _sfxLabel.Text = AudioMix.Label("音效", AudioSettings.Sfx);
         }
 
         /// <summary>
@@ -342,8 +400,15 @@ namespace DormitoryNotes.UI
                 PanelFactory.SetSelected(_invertButton, ViewSettings.InvertY);
             }
 
-            if (_volumeLabel != null)
-                _volumeLabel.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.35f));
+            _syncingAudio = true;
+            if (_masterSlider != null)
+                _masterSlider.Value = AudioSettings.Master;
+            if (_musicSlider != null)
+                _musicSlider.Value = AudioSettings.Music;
+            if (_sfxSlider != null)
+                _sfxSlider.Value = AudioSettings.Sfx;
+            _syncingAudio = false;
+            UpdateAudioLabels();
         }
     }
 }

@@ -23,6 +23,10 @@ namespace DormitoryNotes.Core
         public const string SensitivityKey = "look_sensitivity";
         public const string FirstPersonFovKey = "first_person_fov";
         public const string InvertYKey = "invert_y";
+        /// <summary>AUD-02：主/音乐/音效三档音量共用 ui_settings.cfg。</summary>
+        public const string MasterVolumeKey = "volume_master";
+        public const string MusicVolumeKey = "volume_music";
+        public const string SfxVolumeKey = "volume_sfx";
 
         /// <summary>三档字号（比例，不是像素）。</summary>
         public static readonly float[] FontScales = { 1f, 1.25f, 1.5f };

@@ -65,6 +65,10 @@ namespace DormitoryNotes.World
             // 源仓 Awake：双播放器（环境 loop / SFX 单发）
             _ambSource = new AudioStreamPlayer { Name = "AmbSource" };
             _sfxSource = new AudioStreamPlayer { Name = "SfxSource" };
+            AudioSettings.EnsureBuses();
+            _ambSource.Bus = AudioSettings.MusicBus;
+            _sfxSource.Bus = AudioSettings.SfxBus;
+            AudioSettings.Apply();
             AddChild(_ambSource);
             AddChild(_sfxSource);
 
