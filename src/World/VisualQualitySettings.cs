@@ -82,7 +82,13 @@ namespace DormitoryNotes.World
             viewport.Scaling3DScale = RenderScale;
         }
 
-        public static bool SsaoEnabled => Current != VisualQuality.Low;
+        public static bool SsaoEnabled => SsaoEnabledFor(Current, OS.HasFeature("mobile"));
+
+        /// <summary>VIS-04：Forward Mobile 不支持 SSAO/SSIL；移动端无论档位都关。</summary>
+        public static bool SsaoEnabledFor(VisualQuality quality, bool mobile)
+        {
+            return quality != VisualQuality.Low && !mobile;
+        }
         // P9 性能批（2026-11-19）：SSIL 在 1920×1080 核显上实测约 -5.4 fps
         // （40.4→46.0），高档改为 SSAO-only；参数保留，后续换硬件可单独复查。
         public static bool SsilEnabled => false;
