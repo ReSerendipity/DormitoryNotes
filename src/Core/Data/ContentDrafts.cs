@@ -1508,11 +1508,16 @@ namespace DormitoryNotes.Core.Data
         public static DialogueLineData Line(string lineId, string speaker, string text,
             string nextLineId = "", List<DialogueChoiceData>? choices = null)
         {
+            // DLG-04：混写句在这一处拆干净（旁白 beat 与台词分家），
+            // 全部 199 行（含运行时补丁行）共用同一条入口，呈现层不再猜。
+            Core.DialogueBeat beat = Core.DialoguePresentation.Normalize(speaker, text);
+
             return new DialogueLineData
             {
                 LineId = lineId,
-                Speaker = speaker,
-                Text = text,
+                Speaker = beat.Speaker,
+                Text = beat.Text,
+                Narration = beat.Narration,
                 NextLineId = nextLineId,
                 Choices = choices ?? new List<DialogueChoiceData>()
             };

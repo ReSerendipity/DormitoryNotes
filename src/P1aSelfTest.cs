@@ -2999,7 +2999,7 @@ public partial class P1aSelfTest : Node
         Check(noticeRoot.OffsetBottom < -400f,
             $"DLG-01 对话时通知条上移，不压选项（实 offset={noticeRoot.OffsetBottom:F0}）");
         dlgPanel.ClickAdvance();
-        Check(dlgBody.Text == "有事吗？" && dlgHint.Text == "点击选项 / 数字键",
+        Check(dlgBody.Text == "有事吗？" && dlgHint.Text.StartsWith("点击选项 / 数字键"),
             "DLG-02 点击对话框推进到选项句，提示「点击选项 / 数字键」");
         dlgPanel.ClickAdvance();
         Check(dlgBody.Text == "有事吗？",
@@ -3018,7 +3018,7 @@ public partial class P1aSelfTest : Node
         Check(GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").Visible,
             "QA-P2 对话选项有可点击鼠标按钮");
         GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").EmitSignal(Button.SignalName.Pressed);
-        Check(dialogue.GetTrust("roommate_a") == 25 && dlgHint.Text == "点击 / [E] 继续",
+        Check(dialogue.GetTrust("roommate_a") == 25 && dlgHint.Text.StartsWith("点击 / [E] 继续"),
             "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回「点击 / [E] 继续」");
         dialogue.DebugAdvance();
         Check(!dlgBox.Visible, "P1e 对话结束：Box 隐藏");
@@ -3030,6 +3030,60 @@ public partial class P1aSelfTest : Node
         dialogue.DebugAdvance();
         Check(choice0.Visible && !choice1.Visible && !choice2.Visible,
             "P1e 跑腿选项被过滤：仅普通选项可见（端到端 IsChoiceAvailable）");
+        dialogue.RequestFarewell();
+
+        // —— DLG-04 旁白/历史/跳过/自动 ——
+        Check(Core.DialoguePresentation.CountPovLeaks(
+                  Core.Data.ContentDrafts.DialogueLines("dlg_roommate_a")) == 0,
+            "DLG-04 POV 混写清零（周远默认段逐句无「他…」动作 beat 冒充台词）");
+        var narrNpc = new Core.Data.NPCData { NpcId = "narr_test", DisplayName = "周远" };
+        var narrScript = new Core.Data.DialogueData { DialogueId = "dlg_narr_test" };
+        narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n1", "",
+            "他抬头看了一眼墙上的钟。", "n2"));
+        narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n2", "周远",
+            "他把书合上，站起来：「走吧。」", "n3"));
+        narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n3", "", "灯灭了。"));
+        narrNpc.DefaultDialogue = narrScript;
+        var narrStrip = GetNode<Control>("PanelsCanvas/DialoguePanel/NarrationStrip");
+        var narrText = GetNode<Label>("PanelsCanvas/DialoguePanel/NarrationStrip/NarrationText");
+        dialogue.StartDialogue(narrNpc);
+        Check(dlgSpeaker.Text == Core.DialoguePresentation.NarratorLabel
+              && dlgBody.Text == "他抬头看了一眼墙上的钟。"
+              && !narrStrip.Visible,
+            "DLG-04 空 speaker 整句按「旁白」渲染（不再回落成 NPC 名）");
+        dialogue.DebugAdvance();
+        Check(dlgSpeaker.Text == "周远" && dlgBody.Text == "走吧。"
+              && narrStrip.Visible && narrText.Text == "他把书合上，站起来。",
+            "DLG-04 动作 beat 与台词拆分：旁白条独立显示，台词只留可听见的话");
+        Check(Core.DialogueHistory.Count >= 3
+              && Core.DialogueHistory.Snapshot()[^1].Text == "走吧。",
+            "DLG-04 对话历史按展示顺序入账（含旁白与拆出的台词）");
+        dialogue.ToggleAuto();
+        Check(dialogue.AutoEnabled, "DLG-04 自动推进可开启");
+        dialogue._Process(6.0);
+        Check(dlgBody.Text == "灯灭了。", "DLG-04 自动推进按字数延时走到下一句");
+        dialogue._Process(6.0);
+        Check(!dialogue.IsActive && !dlgBox.Visible, "DLG-04 自动推进走到结尾并收面板");
+        if (dialogue.AutoEnabled)
+            dialogue.ToggleAuto();
+        // 已读跳过：第二遍同一脚本才允许
+        dialogue.StartDialogue(narrNpc);
+        Check(dialogue.IsReplay && dialogue.CanSkip, "DLG-04 已读重播标记为可跳过");
+        Check(dialogue.SkipToChoice() && !dialogue.IsActive,
+            "DLG-04 已读跳过直达结尾（无选项脚本）");
+        // 历史面板
+        dialogue.StartDialogue(narrNpc);
+        GetNode<Button>("PanelsCanvas/DialoguePanel/Box/HistoryButton")
+            .EmitSignal(Button.SignalName.Pressed);
+        Check(UI.DialogueHistoryPanel.Instance is { IsOpen: true }
+              && GetNode<Control>("PanelsCanvas/DialogueHistoryPanel/Box").Visible
+              && GetNode<RichTextLabel>("PanelsCanvas/DialogueHistoryPanel/Box/HistoryText").Text.Length > 0,
+            "DLG-04 历史面板可打开并显示已发生的对话");
+        GetNode<Button>("PanelsCanvas/DialogueHistoryPanel/Box/CloseButton")
+            .EmitSignal(Button.SignalName.Pressed);
+        Check(UI.DialogueHistoryPanel.Instance is { IsOpen: false },
+            "DLG-04 历史面板可关闭");
+        dialogue.RequestFarewell();
 
         // —— Settings/Save 面板（第 14 批；菜单覆盖层底座）——
         var panels = GetNode<CanvasLayer>("PanelsCanvas");
@@ -7834,9 +7888,12 @@ public partial class P1aSelfTest : Node
         var script = new Core.Data.DialogueData { DialogueId = "dlg_p1e_" + npcId };
         script.Lines.Add(new Core.Data.DialogueLineData
         {
-            LineId = "l1", Text = "吃了没？", NextLineId = "l2",
+            LineId = "l1", Speaker = displayName, Text = "吃了没？", NextLineId = "l2",
         });
-        var line2 = new Core.Data.DialogueLineData { LineId = "l2", Text = "有事吗？" };
+        var line2 = new Core.Data.DialogueLineData
+        {
+            LineId = "l2", Speaker = displayName, Text = "有事吗？",
+        };
         line2.Choices.Add(new Core.Data.DialogueChoiceData
         {
             Label = "没什么事", NextLineId = "l3", TrustDelta = 5,
@@ -7858,7 +7915,10 @@ public partial class P1aSelfTest : Node
             });
         }
         script.Lines.Add(line2);
-        script.Lines.Add(new Core.Data.DialogueLineData { LineId = "l3", Text = "那先这样。", NextLineId = "" });
+        script.Lines.Add(new Core.Data.DialogueLineData
+        {
+            LineId = "l3", Speaker = displayName, Text = "那先这样。", NextLineId = "",
+        });
         npc.DefaultDialogue = script;
         return npc;
     }

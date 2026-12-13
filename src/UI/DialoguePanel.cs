@@ -24,6 +24,18 @@ namespace DormitoryNotes.UI
         private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[6];
         private readonly Button?[] _choiceButtons = new Button?[6];
         private Button? _farewellButton;
+        private Control? _narrationRoot;
+        private Label? _narrationText;
+        private Button? _historyButton;
+        private Button? _autoButton;
+        private Button? _skipButton;
+        private DialogueHistoryPanel? _historyPanel;
+        private bool _historyWasOpen;
+
+        private static readonly Color SpeakerColor = new Color(0.85f, 0.3f, 0.3f, 1f);
+        private static readonly Color NarratorColor = new Color(0.72f, 0.75f, 0.80f, 1f);
+        private static readonly Color BodyColor = new Color(0.93f, 0.93f, 0.93f, 1f);
+        private static readonly Color NarratorBodyColor = new Color(0.78f, 0.81f, 0.86f, 1f);
 
         /// <summary>
         /// 对话期间光标是否已解除捕获（与 PausePanel.CursorReleased 同语义位）：
@@ -56,12 +68,20 @@ namespace DormitoryNotes.UI
 
         /// <summary>建造器接线（源仓 SerializedObject 写引用的等价）。</summary>
         public void Bind(Control panelRoot, Label speaker, Label body, Label hint,
-            RichTextLabel?[] choices, Button farewell)
+            RichTextLabel?[] choices, Button farewell,
+            Control narrationRoot, Label narrationText,
+            Button history, Button auto, Button skip, DialogueHistoryPanel historyPanel)
         {
             _panelRoot = panelRoot;
             _speakerText = speaker;
             _bodyText = body;
             _hintText = hint;
+            _narrationRoot = narrationRoot;
+            _narrationText = narrationText;
+            _historyButton = history;
+            _autoButton = auto;
+            _skipButton = skip;
+            _historyPanel = historyPanel;
 
             // DLG-02：点击对话框空白/正文继续；选项按钮与告辞按钮会先吃掉自己的点击。
             _panelRoot.GuiInput += OnPanelGuiInput;
@@ -98,6 +118,102 @@ namespace DormitoryNotes.UI
 
             _farewellButton = farewell;
             _farewellButton.Pressed += OnFarewellPressed;
+
+            if (_historyButton != null)
+                _historyButton.Pressed += OnHistoryPressed;
+            if (_autoButton != null)
+                _autoButton.Pressed += OnAutoPressed;
+            if (_skipButton != null)
+                _skipButton.Pressed += OnSkipPressed;
+        }
+
+        /// <summary>DLG-04：H 历史 / J 自动 / K 已读跳过；历史打开时 H/Esc 由历史面板自己收。</summary>
+        public override void _Input(InputEvent e)
+        {
+            var dialogue = NPC.DialogueSystem.Instance;
+            if (dialogue == null || !dialogue.IsActive)
+                return;
+            if (e is not InputEventKey key || !key.Pressed || key.Echo)
+                return;
+            if (_historyPanel is { IsOpen: true })
+                return;
+
+            switch (key.PhysicalKeycode)
+            {
+                case Key.H:
+                    OnHistoryPressed();
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.J:
+                    OnAutoPressed();
+                    GetViewport().SetInputAsHandled();
+                    break;
+                case Key.K:
+                    OnSkipPressed();
+                    GetViewport().SetInputAsHandled();
+                    break;
+            }
+        }
+
+        public override void _Process(double delta)
+        {
+            // 历史面板关闭后恢复自动推进（面板本身不反向依赖 DialogueSystem）。
+            if (_historyWasOpen && _historyPanel is { IsOpen: false })
+            {
+                _historyWasOpen = false;
+                if (NPC.DialogueSystem.Instance != null)
+                    NPC.DialogueSystem.Instance.AutoPaused = false;
+            }
+        }
+
+        private void OnHistoryPressed()
+        {
+            var dialogue = NPC.DialogueSystem.Instance;
+            if (dialogue == null || !dialogue.IsActive || _historyPanel == null)
+                return;
+
+            dialogue.AutoPaused = true;
+            _historyWasOpen = true;
+            _historyPanel.Open(DialogueHistory.Snapshot());
+        }
+
+        private void OnAutoPressed()
+        {
+            var dialogue = NPC.DialogueSystem.Instance;
+            if (dialogue == null || !dialogue.IsActive)
+                return;
+
+            dialogue.ToggleAuto();
+            RefreshControls();
+        }
+
+        private void OnSkipPressed()
+        {
+            var dialogue = NPC.DialogueSystem.Instance;
+            if (dialogue == null || !dialogue.IsActive)
+                return;
+
+            if (!dialogue.SkipToChoice() && _hintText != null)
+                _hintText.Text = "未读对话不能跳过（读完一遍后可用）";
+        }
+
+        private void RefreshControls()
+        {
+            var dialogue = NPC.DialogueSystem.Instance;
+
+            if (_autoButton != null)
+            {
+                bool auto = dialogue != null && dialogue.AutoEnabled;
+                _autoButton.Text = auto ? "自动：开" : "自动：关";
+                PanelFactory.SetSelected(_autoButton, auto);
+            }
+
+            if (_skipButton != null)
+            {
+                bool canSkip = dialogue != null && dialogue.CanSkip;
+                _skipButton.Disabled = !canSkip;
+                _skipButton.TooltipText = canSkip ? "跳到下一个选项/结尾（已读）" : "读完一遍后才能跳过";
+            }
         }
 
         private void OnPanelGuiInput(InputEvent e)
@@ -142,21 +258,48 @@ namespace DormitoryNotes.UI
             if (_bodyText != null)
                 _bodyText.Text = string.Empty;
 
+            if (_narrationRoot != null)
+                _narrationRoot.Visible = false;
+
+            _historyPanel?.Close();
             ClearChoices();
+            RefreshControls();
         }
 
         private void OnLine(DialogueLineEvent e)
         {
-            if (_speakerText != null && !string.IsNullOrEmpty(e.Speaker))
-                _speakerText.Text = e.Speaker;
+            bool narration = string.IsNullOrEmpty(e.Speaker);
+
+            if (_speakerText != null)
+            {
+                _speakerText.Text = narration ? DialoguePresentation.NarratorLabel : e.Speaker;
+                _speakerText.AddThemeColorOverride("font_color",
+                    narration ? NarratorColor : SpeakerColor);
+            }
 
             if (_bodyText != null)
+            {
                 _bodyText.Text = e.Text;
+                _bodyText.AddThemeColorOverride("font_color",
+                    narration ? NarratorBodyColor : BodyColor);
+            }
+
+            if (_narrationRoot != null)
+                _narrationRoot.Visible = !string.IsNullOrEmpty(e.Narration);
+
+            if (_narrationText != null)
+                _narrationText.Text = e.Narration;
 
             ClearChoices();
 
             if (_hintText != null)
-                _hintText.Text = e.HasChoices ? "点击选项 / 数字键" : "点击 / [E] 继续";
+            {
+                _hintText.Text = e.HasChoices
+                    ? "点击选项 / 数字键  ·  [H] 历史"
+                    : "点击 / [E] 继续  ·  [H] 历史  ·  [J] 自动";
+            }
+
+            RefreshControls();
         }
 
         private void OnChoices(DialogueChoiceOfferEvent e)
@@ -188,6 +331,12 @@ namespace DormitoryNotes.UI
         {
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+
+            if (_narrationRoot != null)
+                _narrationRoot.Visible = false;
+
+            _historyPanel?.Close();
+            _historyWasOpen = false;
 
             // 收尾统一回到 Playing（EndDialogue 固定出口），恢复第一人称捕获。
             CursorReleased = false;

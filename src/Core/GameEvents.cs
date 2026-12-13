@@ -465,11 +465,16 @@ namespace DormitoryNotes.Core.Events
         public readonly string Speaker;
         public readonly string Text;
         public readonly bool HasChoices;
-        public DialogueLineEvent(string speaker, string text, bool hasChoices)
+        /// <summary>DLG-04：与台词同帧展示的动作旁白（空=无）。</summary>
+        public readonly string Narration;
+
+        public DialogueLineEvent(string speaker, string text, bool hasChoices,
+            string narration = "")
         {
             Speaker = speaker;
             Text = text;
             HasChoices = hasChoices;
+            Narration = narration;
         }
     }
 

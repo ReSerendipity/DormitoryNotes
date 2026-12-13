@@ -502,11 +502,16 @@ namespace DormitoryNotesGodot.Tests
             DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周远", "甲"));
             ContentPipeline.EnsureErrandChoices(dialogue, "start", "errand_test", "take", "done");
 
-            Assert.Equal("他揉了揉眼睛：「行，那我等着。过了时候我可不收了。」\n" +
+            // DLG-04：兜底字面量也走 ContentDrafts.Line 的 beat 拆分口径。
+            DialogueLineData take = ContentPipeline.FindLine(dialogue, "take")!;
+            Assert.Equal("行，那我等着。过了时候我可不收了。\n" +
                          "（跑腿：在对应时段内去取物品，再回来交给他。过期作废）",
-                ContentPipeline.FindLine(dialogue, "take")!.Text);
-            Assert.Equal("他接过去，含混地说了句谢了。",
-                ContentPipeline.FindLine(dialogue, "done")!.Text);
+                take.Text);
+            Assert.Equal("他揉了揉眼睛。", take.Narration);
+
+            DialogueLineData done = ContentPipeline.FindLine(dialogue, "done")!;
+            Assert.Equal("他接过去，含混地说了句谢了。", done.Text);
+            Assert.Equal("", done.Speaker);
             Assert.Equal("答应他：去取了东西再回来交给他",
                 ContentPipeline.FindLine(dialogue, "start")!.Choices[0].Label);
             Assert.Equal("把东西交给他",
