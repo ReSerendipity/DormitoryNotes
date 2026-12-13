@@ -5,13 +5,13 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前读数（2026-12-12 复核）
+## 当前读数（2026-12-13 复核）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
-- xUnit：633/633（`tests/DormitoryNotesGodot.Tests.csproj`）。
-- headless：`SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1144`。
+- xUnit：675/675（`tests/DormitoryNotesGodot.Tests.csproj`）。
+- headless：`P1A_PASS checks=1169`（2026-12-13 体验批后）；`SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` 为 12-12 读数，未随本批重跑。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
-- 画质：默认 Medium（HQ-10），帧率低于 45 只提示、不自动降档。
+- 画质：默认 Medium（HQ-10）；2026-12-13 VIS-01 基准：Arc 核显 1920×1080 High 34.5fps / Medium 41.1fps / Low 65.3fps，详见 `reports/` 与交付报告。
 - 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
 
 
@@ -29,7 +29,7 @@
 - 存量盘点与迁移批次：[reports/modeling-audit-2026-11-28.md](reports/modeling-audit-2026-11-28.md)（436 处代码调用点 / 1979 mesh）。
 - 迁移执行：[reports/blender-migration/README.md](reports/blender-migration/README.md)（19 个会话的派工包，先读 `PIPELINE.md`）。
 
-## 当前阶段：P7 批 3 全批收口（2026-11-20；3a 关系/3b 种群/3c 线索/3e 主线五轨+E5/3f 场景件——结局判定对齐 GDD §12 五轨制，台词初稿候审改，Replay 缺口 E5-R1 候批）
+## 当前阶段：2026-12-13 体验批（DLG/CTL/ART/VIS 代码切片；剩余资产/真机/真人验证见总账）
 
 - **M7CG 质量样板间·教室（2026-11-28）**：按 [质量样板间决策](reports/quality-bar-and-classroom-pilot-2026-11-28.md) §4
   阶段 1–3 落地教学楼 1F 西端教室——楼壳上切两跨**真窗洞**（局部 1.9×1.6，窗心 y=2.4）与 1.0×2.1 教室门，
