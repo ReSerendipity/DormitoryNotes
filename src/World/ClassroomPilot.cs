@@ -280,6 +280,19 @@ public partial class CampusSpike
         // 板报 pivot 在底边中心、正面朝 -Y；yaw -90 后正面朝 -X（室内）。
         PlaceCls(room, "cls_notice_board", "ClassroomNoticeBoard",
             new Vector3(wx1 - 0.03f, 1.52f - 0.73f, -60.4f), -90f, "ClassroomNoticeBoardMat");
+        // Cowork 2D：后墙板报内容（1024²，粉笔/剪纸边框）。板报资产原生正面朝 -X，
+        // 图像贴在板面前 5cm，尺寸略小于板框，避免盖住木框。
+        var boardArt = new MeshInstance3D
+        {
+            Name = "ClassroomBoardArt",
+            Mesh = new QuadMesh { Size = new Vector2(1.10f, 0.72f) },
+            Position = new Vector3(wx1 - 0.085f, 1.50f, -60.4f),
+            RotationDegrees = new Vector3(0f, -90f, 0f),
+            MaterialOverride = GeometryKit.PngAsset("ClassroomBoardPoster",
+                "res://assets/art/textures/cls/classroom_board_poster.png",
+                Vector3.One, Colors.White),
+        };
+        room.AddChild(boardArt);
         // 课程表 / 荣誉栏在西墙，正面朝 +X → yaw +90。
         PlaceCls(room, "cls_timetable", "ClassroomTimetable",
             new Vector3(wx0 + 0.03f, 1.296f - 0.63f, -60.55f), 90f, "ClassroomTimetableMat");
