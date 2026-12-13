@@ -106,26 +106,18 @@ public partial class Dlg03Shot : Node
     {
         var npc = new Core.Data.NPCData { NpcId = "dlg03_speaker", DisplayName = "周远" };
         var script = new Core.Data.DialogueData { DialogueId = "dlg_dlg03_speaker" };
-        script.Lines.Add(new Core.Data.DialogueLineData
-        {
-            LineId = "l1",
-            Text = "他把名单折回袖子里，声音压得很低：「今晚熄灯以后别急着睡。走廊尽头那扇门要是响了三下，你先别应声。」",
-            NextLineId = "l2",
-        });
-        var line2 = new Core.Data.DialogueLineData
-        {
-            LineId = "l2",
-            Text = "「等我把手电递给你，我们再一起过去看。」",
-        };
+        script.Lines.Add(Core.Data.ContentDrafts.Line("l1", "周远",
+            "他把名单折回袖子里，声音压得很低：「今晚熄灯以后别急着睡。走廊尽头那扇门要是响了三下，你先别应声。」",
+            "l2"));
+        var line2 = Core.Data.ContentDrafts.Line("l2", "周远",
+            "等我把手电递给你，我们再一起过去看。");
         line2.Choices.Add(new Core.Data.DialogueChoiceData
         {
             Label = "好", NextLineId = "l3", TrustDelta = 5,
         });
         script.Lines.Add(line2);
-        script.Lines.Add(new Core.Data.DialogueLineData
-        {
-            LineId = "l3", Text = "他点点头，先回床那边去了。", NextLineId = "",
-        });
+        script.Lines.Add(Core.Data.ContentDrafts.Line("l3", "",
+            "他点点头，先回床那边去了。"));
         npc.DefaultDialogue = script;
         return npc;
     }

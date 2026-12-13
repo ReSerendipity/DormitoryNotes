@@ -388,15 +388,26 @@ namespace DormitoryNotesGodot.Tests
             var (library, _, _) = BuildStandard();
             DialogueData dlgA = library.DialogueById("dlg_roommate_a")!;
 
-            Assert.Equal("他揉了揉眼睛：「行，那我等着。过了早饭点我可不吃了。」\n" +
+            // DLG-04 起落库态是「旁白 beat 与台词分家」的呈现口径：Text 只留可听见的话，
+            // 动作 beat 进 Narration（跑腿提示行仍逐字保留在正文尾部）。
+            DialogueLineData take = ContentPipeline.FindLine(dlgA, "errand_take")!;
+            Assert.Equal("行，那我等着。过了早饭点我可不吃了。\n" +
                          "（跑腿：早餐时段内去食堂窗口取一份早餐，再回来交给他。过期作废）",
-                ContentPipeline.FindLine(dlgA, "errand_take")!.Text);
-            Assert.Equal("他递来一支笔：「晚自习前把作业补了，自由活动时段去取纸。」\n" +
+                take.Text);
+            Assert.Equal("他揉了揉眼睛。", take.Narration);
+
+            DialogueLineData hw = ContentPipeline.FindLine(dlgA, "hw_take")!;
+            Assert.Equal("晚自习前把作业补了，自由活动时段去取纸。\n" +
                          "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给他。过期作废）",
-                ContentPipeline.FindLine(dlgA, "hw_take")!.Text);
-            Assert.Equal("他撕了半张纸写上班号塞你手里：「就说是 203 的，赵磊让取的。」\n" +
+                hw.Text);
+            Assert.Equal("他递来一支笔。", hw.Narration);
+
+            DialogueLineData roster = ContentPipeline.FindLine(
+                library.DialogueById("dlg_roommate_c"), "roster_take")!;
+            Assert.Equal("就说是 203 的，赵磊让取的。\n" +
                          "（跑腿：清晨时段内去教导处领一沓值日表，交给赵磊。过了晨练作废）",
-                ContentPipeline.FindLine(library.DialogueById("dlg_roommate_c"), "roster_take")!.Text);
+                roster.Text);
+            Assert.Equal("他撕了半张纸写上班号塞你手里。", roster.Narration);
         }
 
         [Fact]

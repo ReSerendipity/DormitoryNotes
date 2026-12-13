@@ -81,6 +81,15 @@ namespace DormitoryNotes.Spike
                 dialogueShot.DebugAdvance();
             }, DialogueFilteredShotPath);
 
+            // DLG-04：历史面板开态（50 条上限；此处展示本进程已发生的两句）
+            await CaptureDialogue(dialogueShot =>
+            {
+                dialogueShot.StartDialogue(MakeNpc("roommate_a", "周远", makeErrandChoice: false));
+                dialogueShot.DebugAdvance();
+                GetNode<Button>("PanelsCanvas/DialoguePanel/Box/HistoryButton")
+                    .EmitSignal(Button.SignalName.Pressed);
+            }, DialogueHistoryShotPath);
+
             // 设置面板开态 + 存读面板开态（含覆盖确认卡弹出态）
             var saveSys = new SaveSystem { Name = "P1eShotSaveSystem" };
             AddChild(saveSys);
@@ -91,6 +100,14 @@ namespace DormitoryNotes.Spike
             settings.Open();
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), SettingsShotPath);
+
+            // CTL-04：改键面板开态（10 行动作 + 恢复默认/关闭）
+            GetNode<Button>("PanelsCanvas/SettingsPanel/Box/KeyBindButton")
+                .EmitSignal(Button.SignalName.Pressed);
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), KeyBindShotPath);
+            GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/CloseButton")
+                .EmitSignal(Button.SignalName.Pressed);
 
             // P9-D3：同机位 150% + 高对比（只改本进程内存态，不写 user:// 配置）
             UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
@@ -251,14 +268,20 @@ namespace DormitoryNotes.Spike
 
         private static string DialogueShotPath => ReportPaths.ShotFile("p1e-dialogue-screenshot.png");
         private static string DialogueFilteredShotPath => ReportPaths.ShotFile("p1e-dialogue-filtered-screenshot.png");
+        private static string DialogueHistoryShotPath => ReportPaths.ShotFile("p1e-dialogue-history.png");
+        private static string KeyBindShotPath => ReportPaths.ShotFile("p1e-keybind-panel.png");
 
         /// <summary>挂 DialogueSystem → 驱动到目标态 → 稳定一拍 → 存图（沿用 --p1e-shot 门控）。
         /// 存图后自动收尾本次对话——StartDialogue 守卫 GameState==Playing，
         /// 不收尾会让下一段的驱动被状态门拦下（首轮实测教训）。</summary>
         private async Task CaptureDialogue(System.Action<NPC.DialogueSystem> drive, string path)
         {
-            var dialogue = new NPC.DialogueSystem { Name = "P1eShotDialogue" };
-            AddChild(dialogue);
+            // 复用同一个实例：DialogueSystem._Ready 有单例守卫，每次 new 会让后建者自毁，
+            // 面板里的 NPC.DialogueSystem.Instance 仍指向旧实例（历史/跳过按钮会误判不在对话中）。
+            NPC.DialogueSystem dialogue = NPC.DialogueSystem.Instance
+                ?? new NPC.DialogueSystem { Name = "P1eShotDialogue" };
+            if (dialogue.GetParent() == null)
+                AddChild(dialogue);
             drive(dialogue);
 
             await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
@@ -283,19 +306,14 @@ namespace DormitoryNotes.Spike
         {
             var npc = new Core.Data.NPCData { NpcId = npcId, DisplayName = displayName };
             var script = new Core.Data.DialogueData { DialogueId = "dlg_shot_" + npcId };
-            script.Lines.Add(new Core.Data.DialogueLineData
-            {
-                LineId = "l1", Text = makeErrandChoice
-                    ? "文博欲言又止：「帮我带样东西成不？」"
-                    : "吃了没？今早的粥又稀得能照见人影。",
-                NextLineId = "l2",
-            });
-            var line2 = new Core.Data.DialogueLineData
-            {
-                LineId = "l2",
+            script.Lines.Add(Core.Data.ContentDrafts.Line("l1", displayName,
+                makeErrandChoice ? "文博欲言又止：「帮我带样东西成不？」" : "吃了没？今早的粥又稀得能照见人影。",
+                "l2"));
+            var line2 = Core.Data.ContentDrafts.Line("l2", displayName,
                 // DLG-01：故意用 100+ 字长句，截图用于验证正文自动换行（不参与 P1A 断言）。
-                Text = makeErrandChoice ? "就是去小卖部捎包烟——跑腿的事，回头谢你。" : "他把名单折回袖子里，声音压得很低：「今晚熄灯以后别急着睡。走廊尽头那扇门要是响了三下，你先别应声，等我把手电递给你，我们再一起过去看。要是听见有人叫你的名字，也别回头，先看我的手势。」",
-            };
+                makeErrandChoice
+                    ? "就是去小卖部捎包烟——跑腿的事，回头谢你。"
+                    : "他把名单折回袖子里，声音压得很低：「今晚熄灯以后别急着睡。走廊尽头那扇门要是响了三下，你先别应声，等我把手电递给你，我们再一起过去看。要是听见有人叫你的名字，也别回头，先看我的手势。」");
             line2.Choices.Add(new Core.Data.DialogueChoiceData
             {
                 Label = "没什么事", NextLineId = "l3", TrustDelta = 5,
@@ -318,10 +336,7 @@ namespace DormitoryNotes.Spike
                 });
             }
             script.Lines.Add(line2);
-            script.Lines.Add(new Core.Data.DialogueLineData
-            {
-                LineId = "l3", Text = "那先这样。", NextLineId = "",
-            });
+            script.Lines.Add(Core.Data.ContentDrafts.Line("l3", displayName, "那先这样。"));
             npc.DefaultDialogue = script;
             return npc;
         }
