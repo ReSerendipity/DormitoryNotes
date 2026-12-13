@@ -507,41 +507,52 @@ namespace DormitoryNotes.UI
             // 缺陷 5：设置/存读档是叠在暂停层上的模态面板，源仓 96% 底板会让下层的
             // 「暂停」大字透出成重影（试玩 60/61/64、36/93）。模态底板改为不透明以遮住下层；
             // z 序仍由 EnsureSourcePanelOrder 归位（Pause 在下、模态在上），不另建层级。
-            Control box = MakeWindowBox(host, "Box", 760f, 620f,
+            Control box = MakeWindowBox(host, "Box", 760f, 700f,
                 new Color(0.04f, 0.04f, 0.05f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "设置", 40, 0f, 240f, 600f, 60f);
 
-            Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", 0f, 130f, 320f, 50f);
-            Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 60f, 320f, 50f);
+            Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", 0f, 150f, 320f, 50f);
+            Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 90f, 320f, 50f);
 
             // P9-D3：可访问性三键（字号循环 / 高对比 / 动效），并排放在原音量行上方。
             Button fontScale = PanelFactory.MakeCenteredButton(box, "FontScaleButton",
                 Core.UiAccessibilityRules.FontScaleLabel(UI.HudTheme.FontScale),
-                -215f, -8f, 200f, 42f);
+                -215f, 30f, 200f, 42f);
             Button contrast = PanelFactory.MakeCenteredButton(box, "ContrastButton",
                 Core.UiAccessibilityRules.ContrastLabel(UI.HudTheme.HighContrast),
-                0f, -8f, 200f, 42f);
+                0f, 30f, 200f, 42f);
             Button motion = PanelFactory.MakeCenteredButton(box, "MotionButton",
                 Core.UiAccessibilityRules.MotionLabel(UI.HudTheme.MotionEnabled),
-                215f, -8f, 200f, 42f);
+                215f, 30f, 200f, 42f);
+
+            // CTL-04：视角三键（灵敏度 / 第一人称 FOV / 反转 Y）。
+            Button sensitivity = PanelFactory.MakeCenteredButton(box, "SensitivityButton",
+                Core.ViewSettings.SensitivityLabel(Core.ViewSettings.SensitivityScale),
+                -215f, -20f, 200f, 42f);
+            Button fov = PanelFactory.MakeCenteredButton(box, "FovButton",
+                Core.ViewSettings.FovLabel(Core.ViewSettings.FirstPersonFov),
+                0f, -20f, 200f, 42f);
+            Button invert = PanelFactory.MakeCenteredButton(box, "InvertButton",
+                Core.ViewSettings.InvertLabel(Core.ViewSettings.InvertY),
+                215f, -20f, 200f, 42f);
 
             Label volume = PanelFactory.MakeCenteredLabel(box, "VolumeLabel",
                 Core.SaveSettingsRules.UnsupportedSettingLabel(Core.SettingsItem.Volume),
-                18, 0f, -68f, 420f, 28f);
+                18, 0f, -75f, 420f, 28f);
             Button qualityButton = PanelFactory.MakeCenteredButton(box, "QualityButton",
                 World.VisualQualitySettings.ButtonLabel(World.VisualQualitySettings.Current),
-                0f, -108f, 420f, 42f);
+                0f, -120f, 420f, 42f);
 
-            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 画质可点击切换；Esc 或关闭按钮退出",
-                14, 0f, -152f, 680f, 24f);
+            PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 视角 / 画质可点击切换；Esc 或关闭按钮退出",
+                14, 0f, -165f, 680f, 24f);
 
-            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -230f, 200f, 46f);
+            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭", 0f, -270f, 200f, 46f);
 
             var settings = new SettingsPanel { Name = "SettingsPanelNode" };
             host.AddChild(settings);
-            settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion, volume,
-                qualityButton);
+            settings.Bind(box, close, mute, fullscreen, fontScale, contrast, motion,
+                sensitivity, fov, invert, volume, qualityButton);
             box.Visible = false;
             return settings;
         }

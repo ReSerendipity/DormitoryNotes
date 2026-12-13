@@ -19,6 +19,10 @@ namespace DormitoryNotes.Core
         public const string MotionKey = "motion";
         /// <summary>HQ-10：画质档与可访问性共用 ui_settings.cfg 的 accessibility 段。</summary>
         public const string QualityKey = "quality";
+        /// <summary>CTL-04：视角设置共用 ui_settings.cfg。</summary>
+        public const string SensitivityKey = "look_sensitivity";
+        public const string FirstPersonFovKey = "first_person_fov";
+        public const string InvertYKey = "invert_y";
 
         /// <summary>三档字号（比例，不是像素）。</summary>
         public static readonly float[] FontScales = { 1f, 1.25f, 1.5f };

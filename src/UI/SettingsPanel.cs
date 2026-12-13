@@ -27,6 +27,9 @@ namespace DormitoryNotes.UI
         private Button? _contrastButton;
         private Button? _motionButton;
         private Button? _qualityButton;
+        private Button? _sensitivityButton;
+        private Button? _fovButton;
+        private Button? _invertButton;
         private Label? _volumeLabel;
 
         private bool _isOpen;
@@ -79,6 +82,7 @@ namespace DormitoryNotes.UI
         /// （Refresh 直写 mute/fullscreen 按钮的 Text，视觉同构）。</summary>
         public void Bind(Control panelRoot, Button close, Button mute,
             Button fullscreen, Button fontScale, Button contrast, Button motion,
+            Button sensitivity, Button fov, Button invert,
             Label volume, Button quality)
         {
             _panelRoot = panelRoot;
@@ -88,6 +92,9 @@ namespace DormitoryNotes.UI
             _fontScaleButton = fontScale;
             _contrastButton = contrast;
             _motionButton = motion;
+            _sensitivityButton = sensitivity;
+            _fovButton = fov;
+            _invertButton = invert;
             _volumeLabel = volume;
             _qualityButton = quality;
 
@@ -105,6 +112,12 @@ namespace DormitoryNotes.UI
                 _contrastButton.Pressed += OnContrastClicked;
             if (_motionButton != null)
                 _motionButton.Pressed += OnMotionClicked;
+            if (_sensitivityButton != null)
+                _sensitivityButton.Pressed += OnSensitivityClicked;
+            if (_fovButton != null)
+                _fovButton.Pressed += OnFovClicked;
+            if (_invertButton != null)
+                _invertButton.Pressed += OnInvertClicked;
             if (_qualityButton != null)
                 _qualityButton.Pressed += OnQualityClicked;
 
@@ -178,6 +191,42 @@ namespace DormitoryNotes.UI
         {
             HudTheme.SetMotionEnabled(!HudTheme.MotionEnabled);
             UiSettings.Save(HudTheme.FontScale, HudTheme.HighContrast, HudTheme.MotionEnabled);
+            Refresh();
+        }
+
+        /// <summary>CTL-04：灵敏度档循环；鼠标/触屏共用 ViewSettings.SensitivityScale。</summary>
+        private void OnSensitivityClicked()
+        {
+            int next = ViewSettings.NextIndex(
+                ViewSettings.IndexOfSensitivity(ViewSettings.SensitivityScale),
+                ViewSettings.SensitivityScales.Length);
+            ViewSettings.SensitivityScale = ViewSettings.SensitivityAt(next);
+            ApplyViewSettings();
+        }
+
+        /// <summary>CTL-04：第一人称 FOV 档循环；第三人称构图保持 50°。</summary>
+        private void OnFovClicked()
+        {
+            int next = ViewSettings.NextIndex(
+                ViewSettings.IndexOfFov(ViewSettings.FirstPersonFov),
+                ViewSettings.FirstPersonFovs.Length);
+            ViewSettings.FirstPersonFov = ViewSettings.FovAt(next);
+            ApplyViewSettings();
+        }
+
+        private void OnInvertClicked()
+        {
+            ViewSettings.InvertY = !ViewSettings.InvertY;
+            ApplyViewSettings();
+        }
+
+        private void ApplyViewSettings()
+        {
+            if (DisplayServer.GetName() != "headless")
+                UiSettings.SaveView();
+
+            var player = GetTree().GetFirstNodeInGroup("Player") as DormitoryNotes.Spike.FirstPersonController;
+            player?.ApplyViewSettings();
             Refresh();
         }
 
@@ -271,6 +320,26 @@ namespace DormitoryNotes.UI
                 // Medium 是默认档；Low/High 都是玩家显式选择，按钮呈选中态便于辨认。
                 PanelFactory.SetSelected(_qualityButton,
                     VisualQualitySettings.Current != VisualQualitySettings.Default);
+            }
+
+            if (_sensitivityButton != null)
+            {
+                _sensitivityButton.Text = ViewSettings.SensitivityLabel(ViewSettings.SensitivityScale);
+                PanelFactory.SetSelected(_sensitivityButton,
+                    !Mathf.IsEqualApprox(ViewSettings.SensitivityScale, 1f));
+            }
+
+            if (_fovButton != null)
+            {
+                _fovButton.Text = ViewSettings.FovLabel(ViewSettings.FirstPersonFov);
+                PanelFactory.SetSelected(_fovButton,
+                    !Mathf.IsEqualApprox(ViewSettings.FirstPersonFov, 68f));
+            }
+
+            if (_invertButton != null)
+            {
+                _invertButton.Text = ViewSettings.InvertLabel(ViewSettings.InvertY);
+                PanelFactory.SetSelected(_invertButton, ViewSettings.InvertY);
             }
 
             if (_volumeLabel != null)
