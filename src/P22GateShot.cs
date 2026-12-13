@@ -1576,12 +1576,22 @@ namespace DormitoryNotes.Spike
             // 帧时取 90 帧墙钟均值（含 VSync 后的实际节奏），与 gpu_ms 分开记，别混为一谈。
             double sumDt = 0.0;
             const int frameSamples = 90;
+            var frameTimes = new List<double>(frameSamples);
             for (int i = 0; i < frameSamples; i++)
             {
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                sumDt += GetProcessDeltaTime();
+                double dt = GetProcessDeltaTime();
+                sumDt += dt;
+                frameTimes.Add(dt * 1000.0);
             }
             double frameMs = sumDt / frameSamples * 1000.0;
+            // PERF-02 部分：1% low / 0.1% low。均值 18ms 掩盖不住偶发 33ms 卡顿，
+            // 排序后取最慢的 1% 帧（90 帧里约 1 帧），换算成等效 fps 一起记。
+            frameTimes.Sort();
+            double p1 = frameTimes[Mathf.Max(0, frameTimes.Count - Mathf.Max(1, frameTimes.Count / 100))];
+            double p01 = frameTimes[frameTimes.Count - 1];
+            GD.Print($"P22_PERF lows avg={frameMs:F2}ms p1={p1:F2}ms p1_fps={1000.0 / p1:F1} " +
+                $"worst={p01:F2}ms worst_fps={1000.0 / p01:F1}");
             long drawCalls = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             long primitives = (long)Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame);
             double vramMb = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024.0 * 1024.0);
