@@ -71,15 +71,15 @@ namespace DormitoryNotes.World
 
         [ExportGroup("氛围基线（美术 B 期）：写入 AtmosphereState，由 EnvironmentManager 合成")]
         [Export] private Color _dayFogColor = new Color(0.56f, 0.66f, 0.80f, 1f);
-        [Export] private Color _duskFogColor = new Color(0.58f, 0.34f, 0.22f, 1f);
+        [Export] private Color _duskFogColor = new Color(0.55f, 0.37f, 0.27f, 1f);
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
-        [Export] private Color _duskAmbientColor = new Color(0.36f, 0.30f, 0.24f, 1f);
+        [Export] private Color _duskAmbientColor = new Color(0.40f, 0.37f, 0.34f, 1f);
         [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
         // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
         // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
         // 随日出衰减的暖色，明度基本不动，只挪色温（不碰正午/黄昏/夜）。
-        [Export] private Color _dawnAmbientColor = new Color(0.36f, 0.25f, 0.19f, 1f);
+        [Export] private Color _dawnAmbientColor = new Color(0.44f, 0.33f, 0.26f, 1f);
         [Export] private Color _dawnSkyTint = new Color(0.62f, 0.44f, 0.46f, 1f);
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
@@ -88,7 +88,7 @@ namespace DormitoryNotes.World
         [Export] private float _dayAtmosphereThickness = 0.95f;
         [Export] private float _nightAtmosphereThickness = 0.60f;
         [Export] private Color _daySkyTint = new Color(0.55f, 0.66f, 0.80f, 1f);
-        [Export] private Color _duskSkyTint = new Color(0.80f, 0.50f, 0.32f, 1f);
+        [Export] private Color _duskSkyTint = new Color(0.76f, 0.55f, 0.40f, 1f);
         [Export] private Color _nightSkyTint = new Color(0.12f, 0.16f, 0.30f, 1f);
 
         /// <summary>
@@ -410,7 +410,7 @@ namespace DormitoryNotes.World
                 ambientColor = _nightAmbientColor.Lerp(_dayAmbientColor, t);
                 skyTint = _nightSkyTint.Lerp(_daySkyTint, t);
                 // P11-10：破晓暖色（权重随日出衰减，07:00 归零，保证与白天档连续）
-                float dawnWarm = (1f - t) * 0.65f;
+                float dawnWarm = (1f - t) * 0.50f;
                 ambientColor = ambientColor.Lerp(_dawnAmbientColor, dawnWarm);
                 skyTint = skyTint.Lerp(_dawnSkyTint, dawnWarm);
             }
@@ -537,15 +537,15 @@ namespace DormitoryNotes.World
             if (_duskFill == null || !IsInstanceValid(_duskFill))
                 _duskFill = GetTree().Root.FindChild("DuskFacadeFill", true, false) as OmniLight3D;
             if (_duskFill != null)
-                _duskFill.LightEnergy = warm * 1.05f;
+                _duskFill.LightEnergy = warm * 0.78f;
             if (_duskCoolFill == null || !IsInstanceValid(_duskCoolFill))
                 _duskCoolFill = GetTree().Root.FindChild("DuskFacadeCool", true, false) as OmniLight3D;
             if (_duskCoolFill != null)
-                _duskCoolFill.LightEnergy = warm * 0.95f;
+                _duskCoolFill.LightEnergy = warm * 0.70f;
             if (_duskPlazaFill == null || !IsInstanceValid(_duskPlazaFill))
                 _duskPlazaFill = GetTree().Root.FindChild("DuskPlazaFill", true, false) as OmniLight3D;
             if (_duskPlazaFill != null)
-                _duskPlazaFill.LightEnergy = warm * 0.35f;
+                _duskPlazaFill.LightEnergy = warm * 0.26f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
 
@@ -642,7 +642,7 @@ namespace DormitoryNotes.World
             if (minute < _dawnTime + 60)
                 color = new Color(0.55f, 0.62f, 0.75f); // 清晨冷蓝
             else if (minute > _duskTime - 90)
-                color = new Color(0.98f, 0.56f, 0.30f); // 黄昏
+                color = new Color(0.96f, 0.68f, 0.46f); // 黄昏
             else
                 color = new Color(0.95f, 0.93f, 0.88f); // 白天
 
