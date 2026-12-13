@@ -5,7 +5,7 @@ using DormitoryNotes.Core.Events;
 namespace DormitoryNotes.UI
 {
     /// <summary>
-    /// 对话面板：底部黑条 + 说话人 + 正文 + 预建 4 行选项 + 操作提示。
+    /// 对话面板：底部黑条 + 说话人 + 正文 + 预建 6 行选项 + 操作提示。
     /// 只订阅事件做渲染，输入归 DialogueSystem；节点全部由建造器预建。
     /// 组件挂在常活宿主上，视觉根 Box 默认隐藏。
     ///
@@ -21,8 +21,8 @@ namespace DormitoryNotes.UI
         private Label? _speakerText;
         private Label? _bodyText;
         private Label? _hintText;
-        private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[4];
-        private readonly Button?[] _choiceButtons = new Button?[4];
+        private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[6];
+        private readonly Button?[] _choiceButtons = new Button?[6];
         private Button? _farewellButton;
 
         /// <summary>

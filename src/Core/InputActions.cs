@@ -29,6 +29,8 @@ public static class InputActions
     public const string DialogueChoice2 = "dn_dialogue_choice_2";
     public const string DialogueChoice3 = "dn_dialogue_choice_3";
     public const string DialogueChoice4 = "dn_dialogue_choice_4";
+    public const string DialogueChoice5 = "dn_dialogue_choice_5";
+    public const string DialogueChoice6 = "dn_dialogue_choice_6";
     public const string LookLeft = "dn_look_left";
     public const string LookRight = "dn_look_right";
     public const string LookUp = "dn_look_up";
@@ -52,7 +54,7 @@ public static class InputActions
         AddKey(Interact, Key.E);
         AddKey(ToggleView, Key.V);
 
-        // 对话：E/Enter/Space 推进；1-4 选项（与鼠标点击共用同一语义）。
+        // 对话：E/Enter/Space 推进；1-6 选项（与鼠标点击共用同一语义）。
         AddKey(DialogueAdvance, Key.E);
         AddKey(DialogueAdvance, Key.Enter);
         AddKey(DialogueAdvance, Key.Space);
@@ -60,6 +62,8 @@ public static class InputActions
         AddKey(DialogueChoice2, Key.Key2);
         AddKey(DialogueChoice3, Key.Key3);
         AddKey(DialogueChoice4, Key.Key4);
+        AddKey(DialogueChoice5, Key.Key5);
+        AddKey(DialogueChoice6, Key.Key6);
 
         // 手柄：A 跳/推进，B 蹲，X 交互，Y 切视角，左摇杆移动。
         AddJoyButton(Jump, JoyButton.A);
@@ -71,6 +75,8 @@ public static class InputActions
         AddJoyButton(DialogueChoice2, JoyButton.DpadRight);
         AddJoyButton(DialogueChoice3, JoyButton.DpadDown);
         AddJoyButton(DialogueChoice4, JoyButton.DpadLeft);
+        AddJoyButton(DialogueChoice5, JoyButton.LeftShoulder);
+        AddJoyButton(DialogueChoice6, JoyButton.RightShoulder);
 
         AddJoyAxis(MoveForward, JoyAxis.LeftY, -1f);
         AddJoyAxis(MoveBack, JoyAxis.LeftY, 1f);
