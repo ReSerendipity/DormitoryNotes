@@ -100,6 +100,7 @@ public partial class P1aSelfTest : Node
         await TestP2Info();
         await TestP2DebugTool();
         await TestP2InputSmoke();
+        TestCtl02InputMap();
         TestP4FakeQuest();
         await TestP4DormBed();
         await TestQaSleepQuestRequiresSleep();
@@ -127,6 +128,34 @@ public partial class P1aSelfTest : Node
             _failures++;
             GD.PrintErr($"P1A_ASSERT_FAILED {label}");
         }
+    }
+
+    /// <summary>CTL-02：InputMap 动作/键盘/手柄轴注册口径。</summary>
+    private void TestCtl02InputMap()
+    {
+        InputActions.EnsureRegistered();
+        Check(InputMap.HasAction(InputActions.DialogueAdvance)
+              && InputMap.ActionGetEvents(InputActions.DialogueAdvance).Count >= 4,
+            "CTL-02 对话推进动作含 E/Enter/Space/手柄 A");
+        Check(InputMap.HasAction(InputActions.DialogueChoice1)
+              && InputMap.HasAction(InputActions.DialogueChoice4),
+            "CTL-02 四个对话选项动作已注册");
+        Check(HasJoyAxis(InputActions.MoveForward, JoyAxis.LeftY, -1f)
+              && HasJoyAxis(InputActions.MoveRight, JoyAxis.LeftX, 1f),
+            "CTL-02 左摇杆轴已绑定前后/左右");
+        Check(InputMap.ActionGetDeadzone(InputActions.MoveForward) <= 0.2f,
+            "CTL-02 移动轴死区 0.18");
+    }
+
+    private static bool HasJoyAxis(string action, JoyAxis axis, float value)
+    {
+        foreach (InputEvent e in InputMap.ActionGetEvents(action))
+        {
+            if (e is InputEventJoypadMotion motion && motion.Axis == axis
+                && Mathf.IsEqualApprox(motion.AxisValue, value))
+                return true;
+        }
+        return false;
     }
 
     // ── EventBus（对应 EventBusTests.cs 九个用例）──
