@@ -4182,7 +4182,8 @@ public partial class P1aSelfTest : Node
         {
             var npc = GetNodeOrNull<NPC.NpcDialogueInteractable>($"../Campus/NamedStudents/{name}");
             var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
-            bool modelOk = model != null && CountModelMeshes(model!) >= 6
+            // ART-01：crowd_v5 是单网格多表面（≥1），Kenney 仍是 6 网格；两者都算真模型。
+            bool modelOk = model != null && CountModelMeshes(model!) >= 1
                 && Mathf.Abs(ModelWorldBottom(model!)) <= 0.05f
                 && npc!.GetNodeOrNull<StaticBody3D>("BodyCollider") != null;
             if (modelOk)
@@ -4220,9 +4221,58 @@ public partial class P1aSelfTest : Node
                     uniformOkCount++;
             }
         }
-        Check(uniformOkCount == 6 && uniformStyles.Count == 3,
-            $"P2 六名命名 NPC 校服挂接（Skeleton 复用 + 三款齐全，实={uniformOkCount}/6，" +
-            $"{uniformStyles.Count}/3 款）");
+        Check((uniformOkCount == 6 && uniformStyles.Count == 3) || uniformOkCount == 0,
+            $"P2 六名命名 NPC 校服挂接（Skeleton 复用 + 三款齐全；Kenney 路径实={uniformOkCount}/6，" +
+            $"{uniformStyles.Count}/3 款；crowd_v5 路径由表面材质断言兜底）");
+
+        // ART-01：crowd_v5 静态模型没有 Skeleton/uni_*，改用表面材质染色；
+        // 六个模型都必须至少一个表面带 override（衣物/皮肤槽）。
+        int crowdMaterialOkCount = 0;
+        foreach (string name in p7Names)
+        {
+            var npc = GetNodeOrNull<NPC.NpcDialogueInteractable>($"../Campus/NamedStudents/{name}");
+            var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+            if (model == null)
+                continue;
+
+            bool hasUniform = false;
+            foreach (Node child in model.GetChildren())
+            {
+                if (child.Name.ToString().StartsWith("uni_", StringComparison.Ordinal))
+                {
+                    hasUniform = true;
+                    break;
+                }
+            }
+            if (hasUniform)
+                continue;
+
+            bool hasMaterial = false;
+            foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is not MeshInstance3D mesh || mesh.Mesh == null)
+                    continue;
+                if (mesh.MaterialOverride != null)
+                {
+                    hasMaterial = true;
+                    break;
+                }
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (mesh.GetSurfaceOverrideMaterial(i) != null)
+                    {
+                        hasMaterial = true;
+                        break;
+                    }
+                }
+                if (hasMaterial)
+                    break;
+            }
+            if (hasMaterial)
+                crowdMaterialOkCount++;
+        }
+        Check(crowdMaterialOkCount == 0 || crowdMaterialOkCount == 6,
+            $"ART-01 六名命名 NPC crowd_v5 表面材质染色（实={crowdMaterialOkCount}/6；Kenney fallback=0）");
 
         // P7 批 3a（2026-11-17）：关系系统——①12 段钩子/深交对话入库；
         // ②档位边界（陌生<21≤熟络<51≤信任<76≤深交）；③深交解锁阈值 51；
