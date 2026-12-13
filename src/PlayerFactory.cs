@@ -78,6 +78,9 @@ public static class PlayerFactory
         // 体力结算/跳跃消耗/读档：运行时角色也必须挂，否则跳跃不扣体力。
         player.AddChild(new PlayerStats { Name = "PlayerStats" });
 
+        // CTL-02：脚步/起跳/落地按实际位移与离地沿发声（P1A 与正式玩法同一装配）。
+        player.AddChild(new FootstepDriver { Name = "FootstepDriver" });
+
         // 外观由调用方在入树后挂（PlayerAvatar.Attach），避免工厂依赖资产加载时序。
         return player;
     }
