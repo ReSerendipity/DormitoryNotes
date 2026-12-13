@@ -2981,15 +2981,15 @@ namespace DormitoryNotes.Audit
                 }
             }
 
-            // AUD-720（性能批新增）：3D 内部缩放 0.9 + FSR1，是高档回到 45+ 的
-            // 一半预算；若后续改回 1.0/关闭缩放，必须重新实测并留 before/after。
+            // AUD-720（性能批新增）：3D 内部缩放 0.9；VIS-04 起统一 Bilinear，
+            // Forward Mobile 不再吃 FSR1 平台告警；若改回 1.0/关闭缩放必须重测。
             float renderScale = (float)ProjectSettings
                 .GetSetting("rendering/scaling_3d/scale", 1.0).AsDouble();
             int scalingMode = (int)ProjectSettings
                 .GetSetting("rendering/scaling_3d/mode", 0).AsDouble();
-            Check(Mathf.IsEqualApprox(renderScale, 0.9f) && scalingMode == 1,
+            Check(Mathf.IsEqualApprox(renderScale, 0.9f) && scalingMode == 0,
                 "AUD-720",
-                $"P9 性能批：3D 渲染缩放 0.9 + FSR1（实={renderScale:F2}/mode={scalingMode}）");
+                $"VIS-04：3D 渲染缩放 0.9 + Bilinear（实={renderScale:F2}/mode={scalingMode}）");
         }
 
         /// <summary>
