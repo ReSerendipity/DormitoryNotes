@@ -62,6 +62,11 @@ namespace DormitoryNotes.UI
             _speakerText = speaker;
             _bodyText = body;
             _hintText = hint;
+
+            // DLG-02：点击对话框空白/正文继续；选项按钮与告辞按钮会先吃掉自己的点击。
+            _panelRoot.GuiInput += OnPanelGuiInput;
+            _panelRoot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+
             for (int i = 0; i < _choiceTexts.Length && i < choices.Length; i++)
             {
                 RichTextLabel? choice = choices[i];
@@ -69,6 +74,7 @@ namespace DormitoryNotes.UI
                     continue;
 
                 _choiceTexts[i] = choice;
+                choice.MouseFilter = Control.MouseFilterEnum.Ignore;
 
                 // RichTextLabel 默认忽略鼠标；在同位置放透明按钮承接点击，
                 // 让“1/2/3/4”既可用键盘，也可直接用鼠标选择任务分支。
@@ -80,14 +86,39 @@ namespace DormitoryNotes.UI
                     Position = choice.Position,
                     Size = choice.Size,
                     FocusMode = Control.FocusModeEnum.None,
+                    MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+                    TooltipText = "点击选择",
                 };
                 hit.Pressed += () => NPC.DialogueSystem.Instance?.DebugSelectChoice(index);
+                hit.MouseEntered += () => choice.Modulate = new Color(1.0f, 0.92f, 0.72f, 1f);
+                hit.MouseExited += () => choice.Modulate = Colors.White;
                 choice.GetParent()?.AddChild(hit);
                 _choiceButtons[i] = hit;
             }
 
             _farewellButton = farewell;
             _farewellButton.Pressed += OnFarewellPressed;
+        }
+
+        private void OnPanelGuiInput(InputEvent e)
+        {
+            bool clicked = e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
+                           || e is InputEventScreenTouch { Pressed: true };
+            if (!clicked)
+                return;
+
+            ClickAdvance();
+            _panelRoot?.AcceptEvent();
+        }
+
+        /// <summary>点击推进的公开入口（P1A 直测；与 GuiInput 共用同一真源）。</summary>
+        public void ClickAdvance()
+        {
+            var dialogue = NPC.DialogueSystem.Instance;
+            if (dialogue == null || !dialogue.IsActive || dialogue.IsAwaitingChoice)
+                return;
+
+            dialogue.RequestAdvance();
         }
 
         private void OnFarewellPressed()
@@ -125,7 +156,7 @@ namespace DormitoryNotes.UI
             ClearChoices();
 
             if (_hintText != null)
-                _hintText.Text = e.HasChoices ? "按数字键选择" : "[E] 继续";
+                _hintText.Text = e.HasChoices ? "点击选项 / 数字键" : "点击 / [E] 继续";
         }
 
         private void OnChoices(DialogueChoiceOfferEvent e)

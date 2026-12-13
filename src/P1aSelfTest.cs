@@ -2950,14 +2950,18 @@ public partial class P1aSelfTest : Node
             $"DLG-01 对话框高度 ≥340（实={dlgBox.Size.Y:F1}）");
         Check(!dlgBox.Visible, "P1e 对话框默认隐藏");
         var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
+        var dlgPanel = GetNode<UI.DialoguePanel>("PanelsCanvas/DialoguePanel/DialoguePanelNode");
         dialogue.StartDialogue(dlgNpc);
         Check(dlgBox.Visible && dlgSpeaker.Text == "周远" && dlgBody.Text == "吃了没？",
             "P1e 对话开始：Box 显示+说话人+第一句已渲染（Started 清空后 StartDialogue 立即渲染首句，源仓同语义）");
         Check(noticeRoot.OffsetBottom < -400f,
             $"DLG-01 对话时通知条上移，不压选项（实 offset={noticeRoot.OffsetBottom:F0}）");
-        dialogue.DebugAdvance();
-        Check(dlgBody.Text == "有事吗？" && dlgHint.Text == "按数字键选择",
-            "P1e 台词句：正文+提示切换「按数字键选择」");
+        dlgPanel.ClickAdvance();
+        Check(dlgBody.Text == "有事吗？" && dlgHint.Text == "点击选项 / 数字键",
+            "DLG-02 点击对话框推进到选项句，提示「点击选项 / 数字键」");
+        dlgPanel.ClickAdvance();
+        Check(dlgBody.Text == "有事吗？",
+            "DLG-02 选项句点击空白不推进，避免误跳分支");
         var choice0 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_0");
         var choice1 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_1");
         var choice2 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_2");
@@ -2968,8 +2972,8 @@ public partial class P1aSelfTest : Node
         Check(GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").Visible,
             "QA-P2 对话选项有可点击鼠标按钮");
         GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").EmitSignal(Button.SignalName.Pressed);
-        Check(dialogue.GetTrust("roommate_a") == 25 && dlgHint.Text == "[E] 继续",
-            "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回 [E]");
+        Check(dialogue.GetTrust("roommate_a") == 25 && dlgHint.Text == "点击 / [E] 继续",
+            "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回「点击 / [E] 继续」");
         dialogue.DebugAdvance();
         Check(!dlgBox.Visible, "P1e 对话结束：Box 隐藏");
         Check(Mathf.IsEqualApprox(noticeRoot.OffsetBottom, -150f),
