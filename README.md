@@ -5,14 +5,17 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前读数（2026-12-13 复核）
+## 当前读数（2026-12-13 CTL-02/CTL-04/DLG-04 收口后复核）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
-- xUnit：691/691（`tests/DormitoryNotesGodot.Tests.csproj`）。
-- headless：`P1A_PASS checks=1171`（2026-12-13 体验批后）；`SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` 为 12-12 读数，未随本批重跑。
+- xUnit：723/723（`tests/DormitoryNotesGodot.Tests.csproj`）。
+- headless：`P1A_PASS checks=1198`（2026-12-13 三批后：CTL-04 +13、DLG-04 +11、CTL-02 +3）；`SPIKE_PASS built=1700 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4`。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
 - 画质：默认 Medium（HQ-10）；2026-12-13 VIS-01 基准：Arc 核显 1920×1080 High 34.5fps / Medium 41.1fps / Low 65.3fps，详见 `reports/` 与交付报告。
 - VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 阴影改 2 splits / 20m，三次 `--p22-perf` 20.47/20.16/19.80ms（均值 20.14ms、49.7fps、dc 560、prim 1,185,021、VRAM 1793MB）；已过 45fps 目标。High 保持 4 splits / 70m。
+- **CTL-04 改键面板（`63edf7a`）**：前进/后退/左移/右移/冲刺/跳跃/蹲/交互/对话推进/切视角 10 个动作可改键盘主键；Esc 保留、同键冲突整条拒绝并提示占用者；`ui_settings.cfg` 新增 `keybindings` 段，启动在建场景前读入。手柄按钮/摇杆轴保持默认。xUnit +14、P1A +13。
+- **DLG-04 旁白/历史/跳过/自动（`f7dc860`）**：`ContentDrafts.Line` 单一入口把「他…：「…」」混写句拆成 `Narration` + 台词，纯第三人称动作句转旁白（199 行 POV 混写清零）；空 speaker 按「旁白」灰字渲染并加独立 beat 条。历史环形缓冲 50 条（模态 H 打开）；跳过只对已读脚本开放；自动推进按字数 1.6–5.0s，历史打开时暂停。xUnit +10、P1A +11。
+- **CTL-02 脚步层/滑步（`be6ad4b`）**：`FootstepDriver` 按实际位移落脚步（走/蹲 0.45m、跑 0.88m）并发布起跳/落地沿；音效槽 8→12（走/跑/起跳/落地）。跑姿倍率上限 3.2×→3.64×，`--p22-shot --p22-stride` 实测 run slip 0.02m/s（支撑相约 1cm），walk 0.00；蹲速探针按真实 0.9m/s 复测。xUnit +8、P1A +3。
 - AUD-02：设置面板新增主/音乐/音效三档滑杆（0..1、步进 0.05），写 `user://ui_settings.cfg`；AudioManager 环境声走 Music、单发走 SFX 代码总线。
 - DLG-05：对话选项从 4 行扩到 6 行（框高 370），键盘 1–6、手柄十字键/肩键可选；仍不滚动，超过 6 条才丢弃。
 - PERF-01：新增诊断开关 `--perf-no-shadows/-ssao/-glow/-postgrade/-fog`；Arc 1920×1080 Medium 拆解见交付报告，阴影 −4.0ms、SSAO −1.4ms、辉光 −0.9ms，后期/雾方向相反未定论。
