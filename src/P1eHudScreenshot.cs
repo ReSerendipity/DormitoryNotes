@@ -293,7 +293,8 @@ namespace DormitoryNotes.Spike
             var line2 = new Core.Data.DialogueLineData
             {
                 LineId = "l2",
-                Text = makeErrandChoice ? "就是去小卖部捎包烟——跑腿的事，回头谢你。" : "有事吗？",
+                // DLG-01：故意用 100+ 字长句，截图用于验证正文自动换行（不参与 P1A 断言）。
+                Text = makeErrandChoice ? "就是去小卖部捎包烟——跑腿的事，回头谢你。" : "他把名单折回袖子里，声音压得很低：「今晚熄灯以后别急着睡。走廊尽头那扇门要是响了三下，你先别应声，等我把手电递给你，我们再一起过去看。要是听见有人叫你的名字，也别回头，先看我的手势。」",
             };
             line2.Choices.Add(new Core.Data.DialogueChoiceData
             {
