@@ -438,12 +438,14 @@ namespace DormitoryNotes.UI
             // P9-D2：圆角面板；DLG-01 把高度从 270 提到 340（150% 档 510）。
             Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, boxHeight), 14,
                 new Color(0f, 0f, 0f, 0.78f));
+            bg.MouseFilter = Control.MouseFilterEnum.Ignore;
             box.AddChild(bg);
 
             Label speaker = HudTheme.MakeLabel("Speaker", 24, HorizontalAlignment.Left);
             speaker.VerticalAlignment = VerticalAlignment.Top;
             speaker.Position = new Vector2(24f, 16f * s);
             speaker.Size = new Vector2(500f, 32f * s);
+            speaker.MouseFilter = Control.MouseFilterEnum.Ignore;
             speaker.AddThemeColorOverride("font_color", new Color(0.85f, 0.3f, 0.3f, 1f));
             box.AddChild(speaker);
 
@@ -453,6 +455,7 @@ namespace DormitoryNotes.UI
             body.Size = new Vector2(1072f, 120f * s);
             body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             body.ClipText = true;
+            body.MouseFilter = Control.MouseFilterEnum.Ignore;
             body.AddThemeConstantOverride("line_spacing", 6);
             box.AddChild(body);
 
@@ -464,6 +467,7 @@ namespace DormitoryNotes.UI
                 RichTextLabel choice = HudTheme.MakeRichLabel("Choice_" + i, 20, HorizontalAlignment.Left);
                 choice.Position = new Vector2(40f, (184f + i * 30f) * s);
                 choice.Size = new Vector2(1040f, 26f * s);
+                choice.MouseFilter = Control.MouseFilterEnum.Ignore;
                 box.AddChild(choice);
                 choiceLabels[i] = choice;
             }
@@ -473,7 +477,8 @@ namespace DormitoryNotes.UI
             hint.AnchorLeft = 1f; hint.AnchorRight = 1f; hint.AnchorTop = 1f; hint.AnchorBottom = 1f;
             hint.OffsetLeft = -16f - 260f; hint.OffsetRight = -16f;
             hint.OffsetTop = -(10f + 24f) * s; hint.OffsetBottom = -10f * s;
-            hint.Text = "[E] 继续";
+            hint.MouseFilter = Control.MouseFilterEnum.Ignore;
+            hint.Text = "点击 / [E] 继续";
             box.AddChild(hint);
 
             // D3 告辞：右上角，不压正文/选项；点击走 DialogueSystem.RequestFarewell → EndDialogue

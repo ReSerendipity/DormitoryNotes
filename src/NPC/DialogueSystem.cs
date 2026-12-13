@@ -52,7 +52,17 @@ namespace DormitoryNotes.NPC
         private bool _awaitingChoice;
 
         public bool IsActive => _script != null;
+        public bool IsAwaitingChoice => _awaitingChoice;
         public string CurrentNpcId => _npc != null ? _npc.NpcId : string.Empty;
+
+        /// <summary>鼠标/触屏点击对话框推进（DLG-02）：选项句不推进，避免点空白误跳分支。</summary>
+        public void RequestAdvance()
+        {
+            if (!IsActive || _awaitingChoice)
+                return;
+
+            AdvanceLine();
+        }
 
         // 键盘沿检测（自检直驱口旁路）
         private bool _advanceKeyWasPressed;
