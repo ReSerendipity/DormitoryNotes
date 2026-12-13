@@ -1871,13 +1871,14 @@ void fragment() {
                 _dialogueFocus.GlobalPosition - Vector3.Up *
                 (DormitoryNotes.NPC.DialogueSystem.Instance?.FocusFeetOffset ?? 0.85f));
 
-            // 近景机位落在玩家眼睛处：对话时隐藏玩家模型，避免后脑/背包挡镜头。
+            // DLG-03：双人越肩——玩家保留为前景背肩，NPC 正脸在视线中心。
+            // 相机已按房间宽度夹在说话人前 1.10–2.35m；玩家胶囊不会被塞进镜头。
             float blend = snap ? 1f : 1f - Mathf.Exp(-10f * Mathf.Max(0f, delta));
             _camera.GlobalPosition = _camera.GlobalPosition.Lerp(want, blend);
             if (_camera.GlobalPosition.DistanceSquaredTo(lookAt) > 0.0001f)
                 _camera.LookAt(lookAt, Vector3.Up);
-            _camera.Fov = Mathf.Lerp(_camera.Fov, 55f, blend);
-            Visible = false;
+            _camera.Fov = Mathf.Lerp(_camera.Fov, DormitoryNotes.Player.DialogueCameraRules.Fov, blend);
+            Visible = true;
         }
 
         private void EndDialogueCamera(bool restore = true)
