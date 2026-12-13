@@ -4125,6 +4125,34 @@ public partial class P1aSelfTest : Node
         Check(!sfx.Playing,
             "P1f SFX 事件流：五类触发全链无异常（空素材不启动播放，sfx.Playing 保持 false）");
 
+        // CTL-02：脚步层素材 + 位移驱动（正式运行同一套 FootstepDriver）
+        var boundAudio = new World.AudioManager { Name = "P1fAudioBound" };
+        AddChild(boundAudio);
+        World.ProceduralAudio.BindAll(boundAudio);
+        int boundSlots = 0;
+        foreach (World.ProceduralAudio.Def def in World.ProceduralAudio.All)
+        {
+            if (boundAudio.GetClip(def.Id) != null)
+                boundSlots++;
+        }
+        Check(World.ProceduralAudio.All.Count == 12 && boundSlots == 12,
+            $"CTL-02 音频槽扩到 12：8 原槽 + 走/跑/起跳/落地四件脚步层（实绑 {boundSlots}）");
+        EventBus.Publish(new FootstepEvent(FootstepKind.Run, 0.5f));
+        Check(boundAudio.GetNode<AudioStreamPlayer>("SfxSource").Stream
+              == boundAudio.GetClip("SfxStepRun"),
+            "CTL-02 FootstepEvent(Run) 切到跑步脚步素材（事件→AudioManager 端到端）");
+
+        var stepWalker = new FirstPersonController { Name = "P1fStepWalker" };
+        var stepDriver = new FootstepDriver { Name = "FootstepDriver" };
+        stepWalker.AddChild(stepDriver);
+        AddChild(stepWalker);
+        int walkSteps = stepDriver.DebugAdvanceMeters(1.0f, crouching: false, running: false);
+        int runSteps = stepDriver.DebugAdvanceMeters(1.0f, crouching: false, running: true);
+        Check(walkSteps == 2 && runSteps == 1 && stepDriver.StepCount == 3,
+            $"CTL-02 位移落脚步：走 1m=2 脚（0.45m/脚）、跑 1m=1 脚（0.88m/脚），实走 {walkSteps}/{runSteps}");
+        stepWalker.QueueFree();
+
+        boundAudio.QueueFree();
         audio.QueueFree();
         await WaitP1b(0.05f);
     }

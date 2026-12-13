@@ -1112,8 +1112,9 @@ namespace DormitoryNotes.Spike
             await MeasureGait(player, avatar, 1.15f, false, false, "walk-new");
             await MeasureGait(player, avatar, 3.2f, false, true, "run-legacy");
             await MeasureGait(player, avatar, 3.2f, false, false, "run-new");
-            await MeasureGait(player, avatar, 1.5f, true, true, "crouch-legacy");
-            await MeasureGait(player, avatar, 1.5f, true, false, "crouch-new");
+            // CTL-03 把蹲速从 1.5 降到 0.9，探针按当前真实蹲速量（旧 1.5 会顶到倍率上限）。
+            await MeasureGait(player, avatar, 0.9f, true, true, "crouch-legacy");
+            await MeasureGait(player, avatar, 0.9f, true, false, "crouch-new");
 
             // 视觉证据：回到校园实景（越肩机位已知正确），新映射走姿连拍 + 一张蹲姿。
             // 空地上的数字够客观了，但观感要在地图里看：地面、影子、镜头距离都不同。

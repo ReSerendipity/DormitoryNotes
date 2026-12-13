@@ -1117,7 +1117,9 @@ void fragment() {
             else
             {
                 clip = _clipRun;
-                target = Mathf.Clamp(speed / RunClipGroundSpeedV3, RunPlayMin, GaitMaxScale);
+                // CTL-02：跑姿上限改 3.7（3.2÷0.88），不再在 3.2× 截断留 12% 滑步。
+                target = Mathf.Clamp(speed / RunClipGroundSpeedV3, RunPlayMin,
+                    FootstepRules.RunGaitMaxScale);
             }
             if (velocity.Dot(-_owner.GlobalTransform.Basis.Z) < -0.05f)
             {

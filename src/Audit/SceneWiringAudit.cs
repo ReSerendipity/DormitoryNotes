@@ -1947,8 +1947,8 @@ namespace DormitoryNotes.Audit
                   && distinct.Count == World.ProceduralAudio.All.Count
                   && firstBad.Length == 0,
                 "AUD-512",
-                $"8 个音频槽全部绑定程序化合成流（16bit/44.1k/单声道、长度/循环/非静默逐槽核对，" +
-                $"绑定 {bound}/8、互异 {distinct.Count}/8" +
+                $"{World.ProceduralAudio.All.Count} 个音频槽全部绑定程序化合成流（16bit/44.1k/单声道、长度/循环/非静默逐槽核对，" +
+                $"绑定 {bound}/{World.ProceduralAudio.All.Count}、互异 {distinct.Count}/{World.ProceduralAudio.All.Count}" +
                 $"{(firstBad.Length > 0 ? "，首坏：" + firstBad : string.Empty)}）");
         }
 
