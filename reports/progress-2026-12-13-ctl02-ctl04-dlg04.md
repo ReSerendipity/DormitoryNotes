@@ -104,8 +104,8 @@ run-new   speed=3.20 body=3.19 stride=0.87 proc=False ground=3.17 slip=0.02 scal
 - **ART-02 剩余**：教学楼立面窗洞/空调/管线/雨棚、203 床品/衣柜、教室书包/讲台细节未做。
 - **VAL-04 / REL-01**：RMX5010 当前 `adb devices` 为 `unauthorized`，装不了包；
   REL-01 的当前 HEAD debug APK 已重出（见下），但安装/10 分钟未验。
-- **PERF-02**：低端机/1% low/30-45-60 三档未测；ART-01 新增六个 6 万顶点级蒙皮件后
-  的 Medium 帧率需重跑 `--p22-perf` 确认。
+- **PERF-02**：低端机/1% low/30-45-60 三档未测；桌面 Medium 已在 ART-01 减面后
+  重跑为 17.96/18.26ms（55.7/54.8fps），但 RMX5010 热稳态仍未测。
 - **CTL-02 的 12 帧 walk/run 侧/正录像**：脚步/滑步数值已量（run slip 0.02m/s），
   逐帧录像取证未做。
 
