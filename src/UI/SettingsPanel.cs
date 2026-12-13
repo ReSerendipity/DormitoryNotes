@@ -27,6 +27,8 @@ namespace DormitoryNotes.UI
         private Button? _contrastButton;
         private Button? _motionButton;
         private Button? _qualityButton;
+        private Button? _keyBindButton;
+        private KeyBindPanel? _keyBindPanel;
         private Button? _sensitivityButton;
         private Button? _fovButton;
         private Button? _invertButton;
@@ -75,7 +77,16 @@ namespace DormitoryNotes.UI
             if (!_isOpen)
                 return;
 
+            // CTL-04：改键面板是设置页的二级模态。它开着时 Esc 归它（先取消捕获再关
+            // 自己），不能让设置页先一步关掉、把改键面板留在屏上；沿状态照常更新，
+            // 免得面板关掉的那一帧把同一次 Esc 再当成设置页的关闭沿。
             bool pressed = Input.IsPhysicalKeyPressed(Key.Escape);
+            if (_keyBindPanel is { IsOpen: true })
+            {
+                _escapeWasPressed = pressed;
+                return;
+            }
+
             if (pressed && !_escapeWasPressed)
             {
                 LastEscapeFrame = (int)Engine.GetProcessFrames();
@@ -91,7 +102,7 @@ namespace DormitoryNotes.UI
             Button sensitivity, Button fov, Button invert,
             HSlider master, HSlider music, HSlider sfx,
             Label masterLabel, Label musicLabel, Label sfxLabel,
-            Button quality)
+            Button quality, Button? keyBind = null, KeyBindPanel? keyBindPanel = null)
         {
             _panelRoot = panelRoot;
             _closeButton = close;
@@ -110,6 +121,8 @@ namespace DormitoryNotes.UI
             _musicLabel = musicLabel;
             _sfxLabel = sfxLabel;
             _qualityButton = quality;
+            _keyBindButton = keyBind;
+            _keyBindPanel = keyBindPanel;
 
             // 信号订阅在 Bind 尾：Godot _Ready 早于 Bind（DialoguePanel 同款时序坑），
             // Awake 里的订阅直译搬到这里才能拿到非空按钮
@@ -139,6 +152,8 @@ namespace DormitoryNotes.UI
                 _sfxSlider.ValueChanged += OnSfxVolumeChanged;
             if (_qualityButton != null)
                 _qualityButton.Pressed += OnQualityClicked;
+            if (_keyBindButton != null)
+                _keyBindButton.Pressed += OnKeyBindClicked;
 
             Refresh();
         }
@@ -162,6 +177,7 @@ namespace DormitoryNotes.UI
                 return;
 
             _isOpen = false;
+            _keyBindPanel?.Close();
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
 
@@ -300,6 +316,12 @@ namespace DormitoryNotes.UI
             if (DisplayServer.GetName() != "headless")
                 UiSettings.SaveQuality(VisualQualitySettings.Current);
             Refresh();
+        }
+
+        /// <summary>CTL-04：打开二级改键面板（改键成功后由其自己写 ui_settings.cfg）。</summary>
+        private void OnKeyBindClicked()
+        {
+            _keyBindPanel?.Open();
         }
 
         private async void OnFullscreenClicked()

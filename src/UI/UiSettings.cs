@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using DormitoryNotes.Core;
 using DormitoryNotes.World;
@@ -113,6 +114,50 @@ namespace DormitoryNotes.UI
             Error err = cfg.Save(path);
             if (err != Error.Ok)
                 GD.PushWarning($"[CTL-04] view settings save failed: {err}");
+        }
+
+        /// <summary>
+        /// CTL-04：读取改键表。键名用 InpMap 动作名（dn_move_forward…），
+        /// 值用 Godot Key 枚举名；缺段/坏值回默认，冲突由 KeyBindingRules.Load 裁决。
+        /// </summary>
+        public static void LoadKeyBindings(string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            if (cfg.Load(path) != Error.Ok)
+            {
+                KeyBindingRules.ResetDefaults();
+                return;
+            }
+
+            var saved = new Dictionary<string, Key>();
+
+            foreach (KeyBindingDef def in KeyBindingRules.Definitions)
+            {
+                if (!cfg.HasSectionKey(UiAccessibilityRules.KeyBindSectionName, def.Action))
+                    continue;
+
+                Variant value = cfg.GetValue(UiAccessibilityRules.KeyBindSectionName, def.Action);
+                saved[def.Action] = KeyBindingRules.Parse(value.AsString());
+            }
+
+            KeyBindingRules.Load(saved);
+        }
+
+        /// <summary>CTL-04：只写改键段，保留同一 cfg 内的其它设置。</summary>
+        public static void SaveKeyBindings(string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            cfg.Load(path);
+
+            foreach (KeyValuePair<string, Key> pair in KeyBindingRules.Snapshot())
+            {
+                cfg.SetValue(UiAccessibilityRules.KeyBindSectionName, pair.Key,
+                    KeyBindingRules.Serialize(pair.Value));
+            }
+
+            Error err = cfg.Save(path);
+            if (err != Error.Ok)
+                GD.PushWarning($"[CTL-04] key bindings save failed: {err}");
         }
 
         /// <summary>AUD-02：读主/音乐/音效三档音量；缺键回 1，损坏值走 AudioMix.Sanitize。</summary>
