@@ -15,6 +15,7 @@
 - VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 三次 `--p22-perf` 22.68/23.06/23.05ms（均值 22.93ms、43.6fps、dc 1102、prim 1,771,655、VRAM 1716MB），仍低于 45fps 目标。
 - AUD-02：设置面板新增主/音乐/音效三档滑杆（0..1、步进 0.05），写 `user://ui_settings.cfg`；AudioManager 环境声走 Music、单发走 SFX 代码总线。
 - DLG-05：对话选项从 4 行扩到 6 行（框高 370），键盘 1–6、手柄十字键/肩键可选；仍不滚动，超过 6 条才丢弃。
+- PERF-01：新增诊断开关 `--perf-no-shadows/-ssao/-glow/-postgrade/-fog`；Arc 1920×1080 Medium 拆解见交付报告，阴影 −4.0ms、SSAO −1.4ms、辉光 −0.9ms，后期/雾方向相反未定论。
 - 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
 
 
