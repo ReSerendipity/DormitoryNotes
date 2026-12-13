@@ -424,28 +424,36 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
+            // DLG-01：正文 22px / 选项 20px / 说话人 24px；框高按字号档缩放。
+            // 1080p 基准下 1120×340，150% 档 1120×510，仍不遮角色上半身。
+            float s = Mathf.Max(1f, HudTheme.FontScale);
+            float boxHeight = 340f * s;
+
             var box = new Control { Name = "Box" };
-            HudTheme.PlaceBottomCenter(box, 86f, 1120f, 270f);
+            HudTheme.PlaceBottomCenter(box, 86f, 1120f, boxHeight);
             // D3：面板 Box 保持 STOP，按钮才能在同一层拿到点击；宿主仍为 Ignore。
             box.MouseFilter = Control.MouseFilterEnum.Stop;
             host.AddChild(box);
 
-            // P9-D2：对话框从直角黑矩形改为圆角面板（1120×270，半径 14，黑 78% 不变）。
-            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, 270f), 14,
+            // P9-D2：圆角面板；DLG-01 把高度从 270 提到 340（150% 档 510）。
+            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, boxHeight), 14,
                 new Color(0f, 0f, 0f, 0.78f));
             box.AddChild(bg);
 
-            Label speaker = HudTheme.MakeLabel("Speaker", 18, HorizontalAlignment.Left);
+            Label speaker = HudTheme.MakeLabel("Speaker", 24, HorizontalAlignment.Left);
             speaker.VerticalAlignment = VerticalAlignment.Top;
-            speaker.Position = new Vector2(24f, 14f);
-            speaker.Size = new Vector2(400f, 28f);
+            speaker.Position = new Vector2(24f, 16f * s);
+            speaker.Size = new Vector2(500f, 32f * s);
             speaker.AddThemeColorOverride("font_color", new Color(0.85f, 0.3f, 0.3f, 1f));
             box.AddChild(speaker);
 
-            Label body = HudTheme.MakeLabel("Body", 16, HorizontalAlignment.Left);
+            Label body = HudTheme.MakeLabel("Body", 22, HorizontalAlignment.Left);
             body.VerticalAlignment = VerticalAlignment.Top;
-            body.Position = new Vector2(24f, 46f);
-            body.Size = new Vector2(1072f, 92f);
+            body.Position = new Vector2(24f, 54f * s);
+            body.Size = new Vector2(1072f, 120f * s);
+            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            body.ClipText = true;
+            body.AddThemeConstantOverride("line_spacing", 6);
             box.AddChild(body);
 
             // 4 行选项：DialogueSystem.MaxDisplayedChoices 与行数一致（第 4 行留给跑腿选项）。
@@ -453,24 +461,24 @@ namespace DormitoryNotes.UI
             var choiceLabels = new RichTextLabel?[4];
             for (int i = 0; i < choiceLabels.Length; i++)
             {
-                RichTextLabel choice = HudTheme.MakeRichLabel("Choice_" + i, 15, HorizontalAlignment.Left);
-                choice.Position = new Vector2(40f, 140f + i * 24f);
-                choice.Size = new Vector2(1040f, 22f);
+                RichTextLabel choice = HudTheme.MakeRichLabel("Choice_" + i, 20, HorizontalAlignment.Left);
+                choice.Position = new Vector2(40f, (184f + i * 30f) * s);
+                choice.Size = new Vector2(1040f, 26f * s);
                 box.AddChild(choice);
                 choiceLabels[i] = choice;
             }
 
             // 提示：右下角（源仓 anchor(1,0) pivot(1,0) offset(-16,10)）
-            Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Right);
+            Label hint = HudTheme.MakeLabel("Hint", 16, HorizontalAlignment.Right);
             hint.AnchorLeft = 1f; hint.AnchorRight = 1f; hint.AnchorTop = 1f; hint.AnchorBottom = 1f;
-            hint.OffsetLeft = -16f - 240f; hint.OffsetRight = -16f;
-            hint.OffsetTop = -(10f + 22f); hint.OffsetBottom = -10f;
+            hint.OffsetLeft = -16f - 260f; hint.OffsetRight = -16f;
+            hint.OffsetTop = -(10f + 24f) * s; hint.OffsetBottom = -10f * s;
             hint.Text = "[E] 继续";
             box.AddChild(hint);
 
             // D3 告辞：右上角，不压正文/选项；点击走 DialogueSystem.RequestFarewell → EndDialogue
             Button farewell = PanelFactory.MakeTopLeftButton(box, "FarewellButton", "告辞",
-                996f, 10f, 96f, 30f);
+                996f, 10f * s, 96f, 30f * s);
 
             var panel = new DialoguePanel { Name = "DialoguePanelNode" };
             host.AddChild(panel);

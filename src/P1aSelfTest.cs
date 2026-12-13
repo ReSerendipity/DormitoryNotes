@@ -2938,11 +2938,23 @@ public partial class P1aSelfTest : Node
         var dlgSpeaker = GetNode<Label>("PanelsCanvas/DialoguePanel/Box/Speaker");
         var dlgBody = GetNode<Label>("PanelsCanvas/DialoguePanel/Box/Body");
         var dlgHint = GetNode<Label>("PanelsCanvas/DialoguePanel/Box/Hint");
+        var noticeRoot = GetNode<Control>("PanelsCanvas/NoticePanel");
+        // DLG-01：1080p 基准下正文 22px、说话人 24px、框高 340；正文必须自动换行，
+        // 否则 ContentDrafts 里 80–97 字的长台词会画到框外（2026-12-13 审查实测）。
+        Check(dlgBody.AutowrapMode == TextServer.AutowrapMode.WordSmart && dlgBody.ClipText,
+            "DLG-01 对话正文自动换行+裁切生效");
+        Check(dlgBody.GetThemeFontSize("font_size") >= 22
+              && dlgSpeaker.GetThemeFontSize("font_size") >= 24,
+            "DLG-01 对话正文/说话人字号 ≥22/24px（1080p 基准）");
+        Check(dlgBox.Size.Y >= 339f,
+            $"DLG-01 对话框高度 ≥340（实={dlgBox.Size.Y:F1}）");
         Check(!dlgBox.Visible, "P1e 对话框默认隐藏");
         var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
         dialogue.StartDialogue(dlgNpc);
         Check(dlgBox.Visible && dlgSpeaker.Text == "周远" && dlgBody.Text == "吃了没？",
             "P1e 对话开始：Box 显示+说话人+第一句已渲染（Started 清空后 StartDialogue 立即渲染首句，源仓同语义）");
+        Check(noticeRoot.OffsetBottom < -400f,
+            $"DLG-01 对话时通知条上移，不压选项（实 offset={noticeRoot.OffsetBottom:F0}）");
         dialogue.DebugAdvance();
         Check(dlgBody.Text == "有事吗？" && dlgHint.Text == "按数字键选择",
             "P1e 台词句：正文+提示切换「按数字键选择」");
@@ -2960,6 +2972,8 @@ public partial class P1aSelfTest : Node
             "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回 [E]");
         dialogue.DebugAdvance();
         Check(!dlgBox.Visible, "P1e 对话结束：Box 隐藏");
+        Check(Mathf.IsEqualApprox(noticeRoot.OffsetBottom, -150f),
+            $"DLG-01 对话结束通知条回原位（实 offset={noticeRoot.OffsetBottom:F0}）");
         // 跑腿选项过滤态（ErrandManager 候任务批：Request 选项不可见——源仓缺件路径语义）
         var dlgNpcB = MakeP1eDialogueNpc("roommate_b", "李文博", errandChoice: true);
         dialogue.StartDialogue(dlgNpcB);
