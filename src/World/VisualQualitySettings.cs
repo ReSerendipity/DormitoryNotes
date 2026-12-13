@@ -146,6 +146,15 @@ namespace DormitoryNotes.World
             env.VolumetricFogEnabled = VolumetricFogEnabled;
         }
 
+        /// <summary>
+        /// VIS-02：阴影级联数。High 保留 4 splits；Medium 降到 2 splits（55m 内近景
+        /// 投影保留，远景级联省掉）；Low/移动端同样 2 splits。
+        /// </summary>
+        public static int ShadowSplitCountFor(VisualQuality quality, bool mobile)
+        {
+            return quality == VisualQuality.High && !mobile ? 4 : 2;
+        }
+
         /// <summary>太阳侧：软阴影与级联；低档保留 2 splits。</summary>
         public static void ApplySun(DirectionalLight3D sun)
         {
@@ -156,7 +165,7 @@ namespace DormitoryNotes.World
             // Low 档在核显 1920 画布上仍只有 30–40fps；阴影 pass 占整帧 dc
             // 约 2/3（P9 A/B 1225→421），直接关掉换帧率，Medium/High 不动。
             sun.ShadowEnabled = Current != VisualQuality.Low;
-            sun.DirectionalShadowMode = Current == VisualQuality.Low || mobile
+            sun.DirectionalShadowMode = ShadowSplitCountFor(Current, mobile) == 2
                 ? DirectionalLight3D.ShadowMode.Parallel2Splits
                 : DirectionalLight3D.ShadowMode.Parallel4Splits;
             sun.DirectionalShadowBlendSplits = true;
@@ -171,7 +180,7 @@ namespace DormitoryNotes.World
                 : Current switch
                 {
                     VisualQuality.High => 70f,
-                    VisualQuality.Medium => 55f,
+                    VisualQuality.Medium => 25f,
                     _ => 35f,
                 };
             sun.DirectionalShadowFadeStart = 0.92f;

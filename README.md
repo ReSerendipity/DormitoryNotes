@@ -8,11 +8,11 @@
 ## 当前读数（2026-12-13 复核）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
-- xUnit：687/687（`tests/DormitoryNotesGodot.Tests.csproj`）。
+- xUnit：691/691（`tests/DormitoryNotesGodot.Tests.csproj`）。
 - headless：`P1A_PASS checks=1171`（2026-12-13 体验批后）；`SPIKE_PASS built=1699 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4` 为 12-12 读数，未随本批重跑。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
 - 画质：默认 Medium（HQ-10）；2026-12-13 VIS-01 基准：Arc 核显 1920×1080 High 34.5fps / Medium 41.1fps / Low 65.3fps，详见 `reports/` 与交付报告。
-- VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 三次 `--p22-perf` 22.68/23.06/23.05ms（均值 22.93ms、43.6fps、dc 1102、prim 1,771,655、VRAM 1716MB），仍低于 45fps 目标。
+- VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 阴影改 2 splits / 25m，五次 `--p22-perf` 18.96/21.99/24.36/24.81/19.01ms（均值 21.83ms、45.8fps、dc 617、prim 1,223,357、VRAM 1793MB）；均值达标但两次约 24.5ms，稳定性仍未收口。High 保持 4 splits / 70m。
 - AUD-02：设置面板新增主/音乐/音效三档滑杆（0..1、步进 0.05），写 `user://ui_settings.cfg`；AudioManager 环境声走 Music、单发走 SFX 代码总线。
 - DLG-05：对话选项从 4 行扩到 6 行（框高 370），键盘 1–6、手柄十字键/肩键可选；仍不滚动，超过 6 条才丢弃。
 - PERF-01：新增诊断开关 `--perf-no-shadows/-ssao/-glow/-postgrade/-fog`；Arc 1920×1080 Medium 拆解见交付报告，阴影 −4.0ms、SSAO −1.4ms、辉光 −0.9ms，后期/雾方向相反未定论。
