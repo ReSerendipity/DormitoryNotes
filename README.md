@@ -16,6 +16,7 @@
 - AUD-02：设置面板新增主/音乐/音效三档滑杆（0..1、步进 0.05），写 `user://ui_settings.cfg`；AudioManager 环境声走 Music、单发走 SFX 代码总线。
 - DLG-05：对话选项从 4 行扩到 6 行（框高 370），键盘 1–6、手柄十字键/肩键可选；仍不滚动，超过 6 条才丢弃。
 - PERF-01：新增诊断开关 `--perf-no-shadows/-ssao/-glow/-postgrade/-fog`；Arc 1920×1080 Medium 拆解见交付报告，阴影 −4.0ms、SSAO −1.4ms、辉光 −0.9ms，后期/雾方向相反未定论。
+- PERF-02：移动端 `Engine.MaxFps=60`；RMX5010 出生点静置从未锁帧 5 分钟 Thermal 3 降到锁帧 10 分钟 Thermal 2（电池 38.7°C），仍未回到 NONE。
 - 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
 
 
