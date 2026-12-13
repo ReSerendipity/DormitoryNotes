@@ -152,6 +152,12 @@ void fragment() {
                     continue;
 
                 mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+                // ART-01 性能：六名 NPC 各 6 万顶点级蒙皮，远处全量绘制会把 Medium
+                // 从 49.7fps 拖到 41fps（2026-12-13 --p22-perf 实测）。28m 外整体隐藏，
+                // 走近再出（淡入 2m），与人群 LOD 的 26m 阈值同量级。
+                mesh.VisibilityRangeEnd = 28f;
+                mesh.VisibilityRangeEndMargin = 2f;
+                mesh.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
                 for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
                 {
                     Material? src = mesh.Mesh.SurfaceGetMaterial(i);

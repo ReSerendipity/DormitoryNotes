@@ -49,7 +49,7 @@ public partial class Art01Shot : Node
         AddChild(floor);
 
         var packed = ResourceLoader.Load<PackedScene>(
-            "res://assets/art/models/avatar/ai_hero_v4_hq.glb");
+            "res://assets/art/models/npc/npc_lod_v1.glb");
         if (packed == null)
         {
             GD.PrintErr("ART01_SHOT_FAILED no hero glb");

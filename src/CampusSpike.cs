@@ -2220,13 +2220,13 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
-    /// ART-01：六名命名 NPC 用主角 v4 HQ 骨架（idle/walk/run 7 动作），按名换制服/发色；
-    /// 缺盘回 Kenney。crowd_v5 重绑实验已证伪（躯干权重迁移会炸），不再走那条路。
+    /// ART-01：六名命名 NPC 用主角 v4 HQ 的 25% 减面版（67 骨/7 动作/双材质），
+    /// 按名换制服/发色；缺盘回 Kenney。全量 HQ 六件同屏会把 Medium 拖到 41fps。
     /// </summary>
     private static PackedScene? LoadNamedCrowdModel(out string modelId)
     {
-        const string path = "res://assets/art/models/avatar/ai_hero_v4_hq.glb";
-        modelId = "hero_v4_hq_npc";
+        const string path = "res://assets/art/models/npc/npc_lod_v1.glb";
+        modelId = "npc_lod_v1";
         if (!ResourceLoader.Exists(path))
             return null;
         return ResourceLoader.Load<PackedScene>(path);
