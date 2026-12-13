@@ -47,6 +47,15 @@ namespace DormitoryNotes.NPC
         private readonly List<DialogueChoiceData> _visibleChoices = new();
 
         private NPCData? _npc;
+
+        /// <summary>
+        /// DLG-03：本次对话的说话人节点（真实交互入口传入）。自动化夹具直接
+        /// StartDialogue(NPCData) 时为空，对话相机不应接管 P1A/P1e 的取证机位。
+        /// </summary>
+        public Node3D? FocusNode { get; private set; }
+
+        /// <summary>FocusNode 原点到脚底的偏移：NpcDialogueInteractable 根在胶囊中心，默认 0.85m。</summary>
+        public float FocusFeetOffset { get; private set; } = 0.85f;
         private DialogueData? _script;
         private DialogueLineData? _currentLine;
         private bool _awaitingChoice;
@@ -239,7 +248,7 @@ namespace DormitoryNotes.NPC
         /// <summary>
         /// 开始对话。非 Playing 状态或对话进行中调用无效。
         /// </summary>
-        public void StartDialogue(NPCData npc)
+        public void StartDialogue(NPCData npc, Node3D? focusNode = null, float focusFeetOffset = 0.85f)
         {
             var gm = GameManager.Instance;
 
@@ -251,6 +260,8 @@ namespace DormitoryNotes.NPC
                 return;
 
             _npc = npc;
+            FocusNode = focusNode;
+            FocusFeetOffset = focusFeetOffset;
             _script = SelectDialogueFor(npc);
             LastDialogueId = _script.DialogueId;
             GetTrust(npc.NpcId); // 建立默认信任度条目
@@ -559,6 +570,7 @@ namespace DormitoryNotes.NPC
             _currentLine = null;
             _script = null;
             _npc = null;
+            FocusNode = null;
             _visibleChoices.Clear();
             _awaitingChoice = false;
 

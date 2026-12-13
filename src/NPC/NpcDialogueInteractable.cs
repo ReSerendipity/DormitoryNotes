@@ -64,7 +64,7 @@ namespace DormitoryNotes.NPC
             if (_npcData == null)
                 return;
 
-            DialogueSystem.Instance?.StartDialogue(_npcData);
+            DialogueSystem.Instance?.StartDialogue(_npcData, this);
         }
 
         private static T? FindDescendant<T>(Node node) where T : class
