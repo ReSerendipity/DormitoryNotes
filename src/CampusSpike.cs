@@ -486,7 +486,7 @@ public partial class CampusSpike : Node3D
         // 玩家快捷键面板：J 任务 / M 地图 / O 设置 / F1 操作说明。
         // 建在 PausePanel 之后，保证从暂停/主菜单打开时压在最上层。
         var mapPanel = new UI.MapPanel { Name = "MapPanelNode" };
-        mapPanel.Build(panels);
+        mapPanel.Build(panels, quest);
         var questLog = new UI.QuestLogPanel { Name = "QuestLogPanelNode" };
         questLog.Build(panels, quest);
         var helpPanel = new UI.HelpPanel { Name = "HelpPanelNode" };
