@@ -79,6 +79,28 @@ namespace DormitoryNotes.Quest
         public string DisplayedTargetName => Displayed?.TargetName ?? "";
         public bool HasDisplayedQuest => Displayed != null;
 
+        /// <summary>
+        /// 当前显示槽目标的世界坐标（QA-MAPMARKER，地图画目标点用）。
+        /// 刻意做成只读查询而不是新事件：QuestStartedEvent 有 8 处发布点，逐个扩参会把
+        /// 显示层需求渗进任务逻辑；面板按既有注入方式（同 QuestLogPanel.Build(panels, quest)）
+        /// 拿引用即时读，任务切换/接跑腿/假任务覆盖后地图重开就是最新值。
+        /// 假任务没有真目标（Target=null），返回 false——指不到地方的箭头比没有箭头更坏。
+        /// </summary>
+        public bool TryGetDisplayedTargetPosition(out Vector3 position, out string targetName)
+        {
+            position = Vector3.Zero;
+            targetName = string.Empty;
+
+            QuestDef? shown = Displayed;
+            Node3D? target = shown?.Target;
+            if (shown == null || target == null || !GodotObject.IsInstanceValid(target))
+                return false;
+
+            position = target.GlobalPosition;
+            targetName = shown.TargetName;
+            return true;
+        }
+
         /// <summary>场景接线批：挂树前注入四个目标点（等价源仓 SceneSetupTool 写入
         /// QuestManager._classroomDoor/_trackCenter/_dormitoryDoor/_canteenDoor）。
         /// 未注入等价源仓「Transform 未接线」——对应任务在 _Ready 建表时跳过。</summary>

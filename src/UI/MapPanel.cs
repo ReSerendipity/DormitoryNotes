@@ -12,6 +12,10 @@ namespace DormitoryNotes.UI
         public static MapPanel? Instance { get; private set; }
 
         private CampusMapView? _view;
+        private DormitoryNotes.Quest.QuestManager? _quest;
+
+        /// <summary>视图节点（自检读数用；生产不依赖）。</summary>
+        public CampusMapView? View => _view;
 
         public override void _Ready()
         {
@@ -24,10 +28,15 @@ namespace DormitoryNotes.UI
                 Instance = null;
         }
 
-        public void Build(CanvasLayer panels)
+        /// <summary>
+        /// quest 注入同 QuestLogPanel.Build(panels, quest) 的既有口径（QA-MAPMARKER）。
+        /// 传 null 时地图退回「只有玩家黄点」的旧行为，自检/截图夹具不受影响。
+        /// </summary>
+        public void Build(CanvasLayer panels, DormitoryNotes.Quest.QuestManager? quest = null)
         {
+            _quest = quest;
             BuildShell(panels, "MapPanel", "校园地图", new Vector2(1200f, 780f));
-            HintLabel!.Text = "M 关闭 · 示意图，方位以左上罗盘为准";
+            HintLabel!.Text = "M 关闭 · 示意图，方位以左上罗盘为准 · 红菱形是当前目标";
 
             _view = new CampusMapView
             {
@@ -42,7 +51,32 @@ namespace DormitoryNotes.UI
         public override void Open(bool resumeOnClose = true)
         {
             base.Open(resumeOnClose);
+            RefreshTargetMarker();
             _view?.QueueRedraw();
+        }
+
+        /// <summary>
+        /// 开图时即时读当前显示槽的目标。刻意不订阅任务事件：地图是按需打开的覆盖层，
+        /// 打开那一刻的读数就是玩家要用的读数，省掉一套跨层订阅与清理。
+        /// 公开是为了让自检能直接验这条读数链，不必走 Open 的暂停/光标副作用。
+        /// </summary>
+        public void RefreshTargetMarker()
+        {
+            if (_view == null)
+                return;
+
+            if (_quest != null && GodotObject.IsInstanceValid(_quest)
+                && _quest.TryGetDisplayedTargetPosition(out Vector3 pos, out string name))
+            {
+                _view.HasTarget = true;
+                _view.TargetPosition = pos;
+                _view.TargetName = name;
+            }
+            else
+            {
+                _view.HasTarget = false;
+                _view.TargetName = string.Empty;
+            }
         }
     }
 
@@ -56,6 +90,12 @@ namespace DormitoryNotes.UI
         private static readonly Color BlockColor = new(0.62f, 0.66f, 0.72f);
         private static readonly Color DormColor = new(0.72f, 0.58f, 0.52f);
         private static readonly Color AccentColor = new(0.95f, 0.72f, 0.32f);
+        private static readonly Color TargetColor = new(0.98f, 0.45f, 0.35f);
+
+        /// <summary>当前任务目标（QA-MAPMARKER），由 MapPanel 开图时写入。</summary>
+        public bool HasTarget;
+        public Vector3 TargetPosition;
+        public string TargetName = string.Empty;
 
         private Font? _font;
 
@@ -104,14 +144,39 @@ namespace DormitoryNotes.UI
             DrawArea(-44f, -72f, 12f, 8f, new Color(0.38f, 0.38f, 0.40f), "停车场");
 
             // 玩家
-            if (SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? player) && player != null)
+            bool hasPlayer = SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? player)
+                             && player != null;
+            Vector2 dot = hasPlayer ? ToMap(player!.GlobalPosition.X, player.GlobalPosition.Z)
+                                    : Vector2.Zero;
+            if (hasPlayer)
             {
-                Vector3 p = player.GlobalPosition;
-                Vector2 dot = ToMap(p.X, p.Z);
                 DrawCircle(dot, 7f, new Color(0f, 0f, 0f, 0.55f));
                 DrawCircle(dot, 5.5f, AccentColor);
                 DrawArc(dot, 11f, 0f, Mathf.Tau, 32, new Color(1f, 0.9f, 0.6f, 0.8f), 1.5f);
                 DrawLabel(dot + new Vector2(0f, -16f), "你在这里", 13, AccentColor);
+            }
+
+            // 当前任务目标（QA-MAPMARKER）：目标在 50m 外时 HUD 没有任何方位读数
+            // （QuestDisplayRange=50），这张图是玩家唯一的指向手段。
+            if (HasTarget)
+            {
+                Vector2 t = ToMap(TargetPosition.X, TargetPosition.Z);
+
+                if (hasPlayer)
+                {
+                    // 细连线给「往哪边偏」的粗方位；不画箭头避免被读成导航路径
+                    DrawLine(dot, t, new Color(TargetColor.R, TargetColor.G, TargetColor.B, 0.45f), 1.5f);
+                }
+
+                DrawCircle(t, 10f, new Color(0f, 0f, 0f, 0.55f));
+                Vector2[] diamond =
+                {
+                    t + new Vector2(0f, -8.5f), t + new Vector2(8.5f, 0f),
+                    t + new Vector2(0f, 8.5f), t + new Vector2(-8.5f, 0f),
+                };
+                DrawPolygon(diamond, new[] { TargetColor, TargetColor, TargetColor, TargetColor });
+                DrawLabel(t + new Vector2(0f, 24f),
+                    MapRules.TargetDisplayName(TargetName, TargetPosition.Y), 13, TargetColor);
             }
 
             DrawLabel(new Vector2(180f, 26f), "上北 · 下南 · 左西 · 右东", 12,

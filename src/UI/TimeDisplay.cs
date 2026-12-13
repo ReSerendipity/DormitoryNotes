@@ -19,6 +19,7 @@ namespace DormitoryNotes.UI
         private RichTextLabel? _periodText;
 
         private TimePeriod _lastPeriod;
+        private int _lastMinute;
         private string _confinementLabel = string.Empty;
 
         public override void _EnterTree()
@@ -47,8 +48,7 @@ namespace DormitoryNotes.UI
                 return;
 
             OnTimeChanged(new TimeChangedEvent(gm.Time.CurrentTime));
-            OnPeriodChanged(new TimePeriodChangedEvent(TimePeriod.Dawn, gm.Time.CurrentPeriod));
-            OnDayChanged(new DayChangedEvent(gm.CurrentDay, gm.CurrentWeekday, gm.CurrentWeek));
+            OnPeriodChanged(new TimePeriodChangedEvent(TimePeriod.Dawn, gm.Time.CurrentPeriod));            OnDayChanged(new DayChangedEvent(gm.CurrentDay, gm.CurrentWeekday, gm.CurrentWeek));
 
             if (gm.Punishment != null)
             {
@@ -69,6 +69,10 @@ namespace DormitoryNotes.UI
         {
             if (_timeText != null)
                 _timeText.Text = TimeRules.FormatTime(e.CurrentTime);
+
+            // 时段名跨午夜不改枚举值（LightsOut 覆盖 23:30–05:30），文案要按分钟重算
+            _lastMinute = e.CurrentTime;
+            RefreshPeriodText();
         }
 
         private void OnPeriodChanged(TimePeriodChangedEvent e)
@@ -88,7 +92,7 @@ namespace DormitoryNotes.UI
             if (_periodText == null)
                 return;
 
-            string baseText = GetPeriodDisplayName(_lastPeriod);
+            string baseText = GetPeriodDisplayName(_lastPeriod, _lastMinute);
             _periodText.Text = string.IsNullOrEmpty(_confinementLabel)
                 ? baseText
                 : $"{baseText} [color=#8B0000]({_confinementLabel})[/color]";
@@ -116,6 +120,9 @@ namespace DormitoryNotes.UI
 
         public static string GetPeriodDisplayName(TimePeriod period) =>
             PeriodNames.PeriodDisplayName(period);
+
+        public static string GetPeriodDisplayName(TimePeriod period, int minuteOfDay) =>
+            PeriodNames.PeriodDisplayName(period, minuteOfDay);
 
         public static string GetWeekdayDisplayName(Weekday day) =>
             PeriodNames.WeekdayDisplayName(day);

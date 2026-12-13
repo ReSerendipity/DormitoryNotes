@@ -61,6 +61,7 @@ public partial class P1aSelfTest : Node
         TestSaveSystemFlow();
         TestCompressedSemesterEndToEnd();
         TestQaNewRunResetsSemester();
+        TestQaMapTargetMarker();
         TestLoadWeekdayHudRollback();
         await TestNewGameQuestPanelFirstFrame();
         await TestLoadClearsStaleQuestPanel();
@@ -684,6 +685,19 @@ public partial class P1aSelfTest : Node
             "Drain(61) → 39/Critical（100-61=39，跌破 40 阈值跨档）");
         Check(pressure.ConsecutiveLowSanityDays == 1,
             "低理智经 GameManager.Pressure 懒解析通知到 PressureManager（跨系统事件路径）");
+
+        // —— QA-SANITYFLOOR 接线：首日扣穿停在下限，第 2 天起照旧见底 ——
+        sanity.Drain(999f, "QA-SANITYFLOOR 夹具");
+        Check(Mathf.IsEqualApprox(sanity.Sanity, GameConstants.FirstDaySanityFloor)
+              && sanity.CurrentTier != SanityTier.Breaking,
+            $"QA-SANITYFLOOR 首日 Drain 到底停在下限不进 Breaking（实={sanity.Sanity} tier={sanity.CurrentTier}）");
+        game.RestoreProgress(2);
+        sanity.Drain(999f, "QA-SANITYFLOOR 夹具");
+        Check(Mathf.IsEqualApprox(sanity.Sanity, 0f),
+            $"QA-SANITYFLOOR 第 2 天起无下限，仍可扣到 0（实={sanity.Sanity}）");
+        game.RestoreProgress(1);
+        sanity.Restore(100f, "QA-SANITYFLOOR 复位");
+
         sanity.Restore(61f, "安眠");
         Check(Mathf.IsEqualApprox(sanity.Sanity, 100f) && pressure.ConsecutiveLowSanityDays == 0,
             "回升越 40 线重置连续计数");
@@ -1151,6 +1165,71 @@ public partial class P1aSelfTest : Node
         sanity.Free(); pressure.Free(); clock.Free(); game.Free();
         if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
         Check(GameManager.Instance == null, "QA-NEWRUN 段清理后 GameManager.Instance 置空");
+    }
+
+    // ── QA-MAPMARKER：地图必须画出当前任务目标 ──
+    // 八天人工通关补测第 4 节第 12 条。QuestDisplayRange=50m 之外 HUD 没有任何方位读数，
+    // 而日常跨区距离 60–100m；地图原先只有玩家黄点，长距离寻路只能靠背地标。
+    // 这里验的是读数链（注入 quest → 开图刷新 → 视图拿到目标），渲染真理由截图取证。
+    private void TestQaMapTargetMarker()
+    {
+        EventBus.ClearAll();
+
+        var game = new GameManager { Name = "QaMapGame" };
+        var clock = new TimeManager { Name = "QaMapClock" };
+        AddChild(game);
+        AddChild(clock);
+
+        var classroom = new Node3D { Name = "QaMapClassroomDoor", Position = new Vector3(-17.2f, 0f, -55.2f) };
+        var track = new Node3D { Name = "QaMapTrackCenter", Position = new Vector3(-36f, 0f, -28f) };
+        var dorm = new Node3D { Name = "QaMapDormDoor", Position = new Vector3(16f, 0f, -78.5f) };
+        var canteen = new Node3D { Name = "QaMapCanteenDoor", Position = new Vector3(10.5f, 0f, -45f) };
+        AddChild(classroom); AddChild(track); AddChild(dorm); AddChild(canteen);
+
+        var quest = new Quest.QuestManager { Name = "QaMapQuestManager" };
+        quest.ConfigureTargets(classroom, track, dorm, canteen);
+        AddChild(quest); // _Ready 按当前时段（Dawn）派发「清晨作息」，目标=宿舍门口
+
+        game.StartNewGame();
+
+        var panels = new CanvasLayer { Name = "QaMapPanels" };
+        AddChild(panels);
+        var map = new UI.MapPanel { Name = "MapPanel" };
+        map.Build(panels, quest);
+        map.RefreshTargetMarker();
+
+        UI.CampusMapView? view = map.View;
+        Check(view != null && quest.HasDisplayedQuest && quest.DisplayedTitle == "清晨作息",
+            $"QA-MAPMARKER 前置：Dawn 日程任务已上台（实={quest.DisplayedTitle}）");
+        Check(view != null && view.HasTarget
+              && view.TargetName == "宿舍门口"
+              && view.TargetPosition.DistanceTo(new Vector3(16f, 0f, -78.5f)) < 0.01f,
+            "QA-MAPMARKER 地图拿到当前目标点（宿舍门口 @ (16,-78.5)）" +
+            $"（实 has={(view?.HasTarget ?? false)} name=「{view?.TargetName}」 pos={view?.TargetPosition}）");
+
+        // 换时段后重开必须跟到新的目标点（早操目标在操场，与宿舍相距 ~60m）
+        clock.RestoreTime(360);
+        map.RefreshTargetMarker();
+        Check(view != null && view.HasTarget && view.TargetName == "操场跑道"
+              && view.TargetPosition.DistanceTo(new Vector3(-36f, 0f, -28f)) < 0.01f,
+            $"QA-MAPMARKER 时段切换后目标点跟随（实 name=「{view?.TargetName}」 pos={view?.TargetPosition}）");
+
+        // 未注入 quest（自检/截图夹具路径）必须退回旧行为：不画任何目标
+        var barePanels = new CanvasLayer { Name = "QaMapBarePanels" };
+        AddChild(barePanels);
+        var bareMap = new UI.MapPanel { Name = "MapPanelBare" };
+        bareMap.Build(barePanels);
+        bareMap.RefreshTargetMarker();
+        Check(bareMap.View != null && !bareMap.View.HasTarget,
+            "QA-MAPMARKER 未注入 quest 时不画目标（夹具/旧装配路径行为不变）");
+
+        // 同步 Free：QueueFree 会把单例/订阅残留给下一段（QA-NEWRUN 段踩过）
+        EventBus.ClearAll();
+        map.Free(); panels.Free();
+        bareMap.Free(); barePanels.Free();
+        quest.Free();
+        canteen.Free(); dorm.Free(); track.Free(); classroom.Free();
+        clock.Free(); game.Free();
     }
 
     // ── 读档跨午夜星期回退（试玩缺陷 1）──
@@ -2698,6 +2777,23 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new ConfinementStateChangedEvent(true, "禁足"));
         Check(periodLabel.Text.Contains("[color=#8B0000](禁足)[/color]"),
             "P1e 禁足覆盖时段行（BBCode 红标直译）");
+
+        // —— QA-NIGHTLABEL：跨午夜凌晨改标「深夜（未就寝）」，时段枚举不动 ——
+        // RestoreTime(1415→5) 期间 CurrentPeriod 一直是 LightsOut，不会发 TimePeriodChanged；
+        // 文案必须靠 TimeChanged 重算，否则八天通关里玩家会看到「第 N 天 + 熄灯就寝」。
+        EventBus.Publish(new ConfinementStateChangedEvent(false, string.Empty));
+        clock.RestoreTime(1415);
+        Check(periodLabel.Text == "熄灯就寝",
+            $"QA-NIGHTLABEL 23:35 仍是就寝提示（实=「{periodLabel.Text}」）");
+        clock.RestoreTime(5);
+        Check(clock.CurrentPeriod == TimePeriod.LightsOut && periodLabel.Text == "深夜（未就寝）",
+            $"QA-NIGHTLABEL 00:05 枚举不变但文案转深夜（实 period={clock.CurrentPeriod} 文本=「{periodLabel.Text}」）");
+        clock.RestoreTime(329);
+        Check(periodLabel.Text == "深夜（未就寝）",
+            $"QA-NIGHTLABEL 05:29 起床前仍标深夜（实=「{periodLabel.Text}」）");
+        clock.RestoreTime(335);
+        Check(periodLabel.Text == "清晨洗漱",
+            $"QA-NIGHTLABEL 05:35 回 Dawn 正常显示（实=「{periodLabel.Text}」）");
 
         // —— StatsBar：三行数值 + 体力条填充与色档 ——
         Label sanityLabel = hud.GetNode<Label>("TopRight/SanityText");

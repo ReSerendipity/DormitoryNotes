@@ -34,12 +34,14 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
-        /// 消耗理智。
+        /// 消耗理智。首日有下限保护（QA-SANITYFLOOR，口径见 SanityRules）：
+        /// 取不到 GameManager 时按「无下限」处理，保持既有夹具与独立实例语义不变。
         /// </summary>
         public void Drain(float amount, string reason)
         {
             float oldValue = _sanity;
-            _sanity = Mathf.Max(0f, _sanity - amount);
+            int day = GameManager.Instance?.CurrentDay ?? 0;
+            _sanity = SanityRules.DrainTo(_sanity, amount, day, _maxSanity);
             OnSanityChanged(oldValue);
         }
 

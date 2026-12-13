@@ -40,7 +40,7 @@ namespace DormitoryNotes.Spike
             AddChild(quest);
 
             var map = new MapPanel { Name = "MapPanelNode" };
-            map.Build(panels);
+            map.Build(panels, quest);
             var questLog = new QuestLogPanel { Name = "QuestLogPanelNode" };
             questLog.Build(panels, quest);
             var help = new HelpPanel { Name = "HelpPanelNode" };
