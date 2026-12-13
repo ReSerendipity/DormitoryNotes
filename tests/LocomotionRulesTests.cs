@@ -45,5 +45,26 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(expected,
                 LocomotionRules.SelectSpeed(crouching, running, Walk, Run, Crouch), 4);
         }
+
+        [Fact]
+        public void MoveTowards_AcceleratesAndClampsToTarget()
+        {
+            // CTL-03：12 m/s²、0.1s → +1.2 m/s；1s 后不超过目标。
+            Assert.Equal(1.2f, LocomotionRules.MoveTowards(0f, 3.2f, 12f, 0.1f), 4);
+            Assert.Equal(3.2f, LocomotionRules.MoveTowards(0f, 3.2f, 12f, 1f), 4);
+        }
+
+        [Fact]
+        public void MoveTowards_DeceleratesToZero()
+        {
+            Assert.Equal(1.4f, LocomotionRules.MoveTowards(3.2f, 0f, 18f, 0.1f), 4);
+            Assert.Equal(0f, LocomotionRules.MoveTowards(3.2f, 0f, 18f, 1f), 4);
+        }
+
+        [Fact]
+        public void MoveTowards_NegativeDelta_DoesNotMove()
+        {
+            Assert.Equal(3.2f, LocomotionRules.MoveTowards(3.2f, 0f, 18f, -0.1f), 4);
+        }
     }
 }

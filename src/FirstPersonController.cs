@@ -16,9 +16,15 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 {
     [Export] public float WalkSpeed { get; set; } = 1.15f;
     [Export] public float SprintSpeed { get; set; } = 3.2f;
-    [Export] public float CrouchSpeed { get; set; } = 1.5f;
+    // CTL-03（2026-12-13）：蹲速 1.5 高于走速 1.15，蹲行成了最快无声移动；降到 0.9。
+    [Export] public float CrouchSpeed { get; set; } = 0.9f;
     [Export] public float JumpVelocity { get; set; } = 4.5f;
     [Export] public float MouseSensitivity { get; set; } = 0.0025f;
+    // CTL-03：起步/急停不再瞬间到速；收快放慢。
+    [Export] public float Acceleration { get; set; } = 12f;
+    [Export] public float Deceleration { get; set; } = 18f;
+    [Export] public float CoyoteTime { get; set; } = 0.12f;
+    [Export] public float JumpBufferTime { get; set; } = 0.12f;
     [Export] public float CrouchShapeHeight { get; set; } = 0.9f;
     [Export] public float CrouchEyeDrop { get; set; } = 0.8f;
     [Export] public float CrouchTransitionSpeed { get; set; } = 10f;
@@ -106,6 +112,8 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     private float _standCameraY;
     private float _currentCameraY;
     private bool _jumpWasPressed;
+    private float _coyoteTimer;
+    private float _jumpBufferTimer;
     // M7AM：第三人称机位的固定俯仰偏移；移动端/第一人称归零。
     private float _cameraPitchOffset;
 
@@ -355,6 +363,8 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             Velocity = Vector3.Zero;
             IsRunning = false;
             _jumpWasPressed = Input.IsActionPressed(InputActions.Jump);
+            _coyoteTimer = 0f;
+            _jumpBufferTimer = 0f;
             return;
         }
 
@@ -373,6 +383,8 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             // 否则没有碰撞的身体会直接落穿地面。视角仍由 HandleCrouch 负责下沉。
             Velocity = Vector3.Zero;
             _jumpWasPressed = Input.IsActionPressed(InputActions.Jump);
+            _coyoteTimer = 0f;
+            _jumpBufferTimer = 0f;
             return;
         }
 
@@ -414,24 +426,48 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
             jump = true;
             SelfTestJumpEdge = false;
         }
+
+        bool movingInput = input.LengthSquared() > 0.0001f;
         Vector3 dir = Transform.Basis * new Vector3(input.X, 0, -input.Y);
 
         // 源仓 GetCurrentSpeed：蹲下优先（蹲时不跑）；力竭时只能步行。
-        sprint = sprint && !IsCrouching && (_stats == null || !_stats.IsExhausted);
+        sprint = sprint && !IsCrouching && (_stats == null || !_stats.IsExhausted) && movingInput;
         IsRunning = sprint;
         float speed = LocomotionRules.SelectSpeed(
             IsCrouching, sprint, WalkSpeed, SprintSpeed, CrouchSpeed);
         Vector3 v = Velocity;
-        v.X = dir.X * speed;
-        v.Z = dir.Z * speed;
+
+        // CTL-03：生产路径按加速度收敛；SelfTestDrive 保留“一帧到速”的旧夹具语义，
+        // 否则 P1b 的速度档断言会被加速时间污染（测的是速度选择，不是手感）。
+        if (SelfTestDrive)
+        {
+            v.X = dir.X * speed;
+            v.Z = dir.Z * speed;
+        }
+        else
+        {
+            float accel = movingInput ? Acceleration : Deceleration;
+            v.X = LocomotionRules.MoveTowards(v.X, dir.X * speed, accel, dt);
+            v.Z = LocomotionRules.MoveTowards(v.Z, dir.Z * speed, accel, dt);
+        }
+
+        // CTL-03：coyote + 跳跃缓冲。按下沿只写缓冲；着地时刷新 coyote。
+        _jumpBufferTimer = jump
+            ? JumpBufferTime
+            : Mathf.Max(0f, _jumpBufferTimer - dt);
+        _coyoteTimer = IsOnFloor()
+            ? CoyoteTime
+            : Mathf.Max(0f, _coyoteTimer - dt);
 
         if (IsOnFloor())
         {
-            // 源仓跳跃前置：着地且未蹲下
-            if (jump && !IsCrouching && (_stats == null ||
-                _stats.TryConsumeStamina(GameConstants.StaminaJumpCost)))
+            // 源仓跳跃前置：着地且未蹲下；缓冲/coyote 都有效才起跳。
+            if (_jumpBufferTimer > 0f && _coyoteTimer > 0f && !IsCrouching
+                && (_stats == null || _stats.TryConsumeStamina(GameConstants.StaminaJumpCost)))
             {
                 v.Y = JumpVelocity;
+                _jumpBufferTimer = 0f;
+                _coyoteTimer = 0f;
             }
         }
         else
