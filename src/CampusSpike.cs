@@ -631,8 +631,9 @@ public partial class CampusSpike : Node3D
             worldEnv.Environment.SetGlowLevel(level, level is >= 2 and <= 5 ? 1f : 0f);
         AddChild(worldEnv);
         BuiltCount++;
-        // WO-03：PC 高档加全屏后期（调色/暗角/颗粒/色差）；HUD 在 CanvasLayer 1，不受影响。
-        if (World.VisualQualitySettings.Current == World.VisualQuality.High
+        // WO-03 / VIS-02：PC Medium/High 挂全屏后期（调色/暗角/颗粒/色差）；
+        // Low 只留天空/tonemap。HUD 在 CanvasLayer 1，不受影响。
+        if (World.VisualQualitySettings.PostGradeEnabled
             && !OS.HasFeature("mobile"))
             AddChild(new World.PostGradeOverlay { Name = "PostGradeOverlay" });
         GD.Print($"[P9] sky={(sky != null ? "shader" : "fallback")} " +

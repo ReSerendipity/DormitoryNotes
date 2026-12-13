@@ -35,6 +35,24 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Theory]
+        [InlineData(VisualQuality.High, true)]
+        [InlineData(VisualQuality.Medium, true)]
+        [InlineData(VisualQuality.Low, false)]
+        public void PostGradeEnabled_MediumAndHighOnly(VisualQuality quality, bool expected)
+        {
+            VisualQuality before = VisualQualitySettings.Current;
+            try
+            {
+                VisualQualitySettings.Current = quality;
+                Assert.Equal(expected, VisualQualitySettings.PostGradeEnabled);
+            }
+            finally
+            {
+                VisualQualitySettings.Current = before;
+            }
+        }
+
+        [Theory]
         [InlineData(VisualQuality.High, false, true)]
         [InlineData(VisualQuality.Medium, false, true)]
         [InlineData(VisualQuality.Low, false, false)]

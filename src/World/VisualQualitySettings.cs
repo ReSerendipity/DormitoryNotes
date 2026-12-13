@@ -84,6 +84,9 @@ namespace DormitoryNotes.World
 
         public static bool SsaoEnabled => SsaoEnabledFor(Current, OS.HasFeature("mobile"));
 
+        /// <summary>VIS-02：Medium/High 保留 PostGrade；Low 只留天空/tonemap。</summary>
+        public static bool PostGradeEnabled => Current != VisualQuality.Low;
+
         /// <summary>VIS-04：Forward Mobile 不支持 SSAO/SSIL；移动端无论档位都关。</summary>
         public static bool SsaoEnabledFor(VisualQuality quality, bool mobile)
         {
