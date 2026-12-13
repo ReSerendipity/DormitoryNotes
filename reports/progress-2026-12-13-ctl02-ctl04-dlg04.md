@@ -142,3 +142,16 @@ powershell -File tools/verify.ps1                 # 四基线
 & $godot --path . -- --p22-shot --p22-stride      # 步态/滑移读数
 python art\tools\check_no_code_geom.py            # 代码几何 baseline
 ```
+
+## 10. DLG-03 双人越肩机位（本轮新增，部分）
+
+- `DialogueCameraRules.Frame` 从“玩家眼睛近景 + 隐藏玩家”改为双人越肩：
+  相机落在说话人前 2.25m、向一侧让 0.95m，视线压说话人眼高 1.42m，FOV 50°；
+  玩家保留为前景背肩。窄房间按“玩家身后 0.35m”夹到 1.10m，不穿墙。
+- `PlayerAvatar.UpdateDialogueCamera` 不再 `Visible=false`，FOV 从 55 改 50；
+  对话面板加 5.5% 上下黑边（`LetterboxTop/Bottom`，鼠标穿透）。
+- 证据：`--dlg03-shot --dlg03-indoor` 用受控 `npc_lod_v1` 说话人 + 真实
+  `StartDialogue(npc, focus)` 路径出 `reports/p1e-dialogue-camera.png`：
+  NPC 正脸在画面中心、玩家背肩在右缘，机位距离 2.25m、FOV 50。
+- 判据：xUnit 725/725（`DialogueCameraRulesTests` 5 条全部改到新几何），P1A 1201。
+- 未达：宿舍/校门/教室/走廊/夜 5 段实拍、NPC 转头 eye line、遮挡淡出仍候补。
