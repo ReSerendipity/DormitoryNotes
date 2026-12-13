@@ -161,6 +161,16 @@ public partial class P1aSelfTest : Node
         return false;
     }
 
+    private static bool HasJoyButton(string action, JoyButton button)
+    {
+        foreach (InputEvent e in InputMap.ActionGetEvents(action))
+        {
+            if (e is InputEventJoypadButton joy && joy.ButtonIndex == button)
+                return true;
+        }
+        return false;
+    }
+
     // ── EventBus（对应 EventBusTests.cs 九个用例）──
 
     private readonly struct TestPingEvent
@@ -3100,7 +3110,72 @@ public partial class P1aSelfTest : Node
             ViewSettings.SensitivityScale = sensBefore;
             ViewSettings.FirstPersonFov = fovBefore;
             ViewSettings.InvertY = invertBefore;
-        }        Check(!UI.PanelFactory.IsSelected(muteButton), "D2 静音初始未选中");
+        }
+
+        // CTL-04 改键：面板存在、默认键可见、冲突拒绝、改键即时写 InputMap、恢复默认闭合。
+        var keyBindButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/KeyBindButton");
+        var keyBindHost = GetNode<Control>("PanelsCanvas/KeyBindPanel");
+        var keyBindBox = GetNode<Control>("PanelsCanvas/KeyBindPanel/Box");
+        Check(!keyBindBox.Visible, "CTL-04 改键面板默认隐藏");
+        Check(Core.KeyBindingRules.Definitions.Length >= 9,
+            $"CTL-04 可改键动作 ≥9（实 {Core.KeyBindingRules.Definitions.Length}）");
+        keyBindButton.EmitSignal(Button.SignalName.Pressed);
+        Check(keyBindBox.Visible && UI.KeyBindPanel.Instance is { IsOpen: true },
+            "CTL-04 设置页「改键」打开二级模态");
+        Check(GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/Key_dn_jump").Text == "空格"
+              && GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/Key_dn_move_forward").Text == "W",
+            "CTL-04 改键面板逐行动作显示当前键（跳跃=空格/前进=W）");
+        var keyPanelInstance = UI.KeyBindPanel.Instance!;
+        Check(!keyPanelInstance.DebugRebind(InputActions.Jump, Key.W)
+              && Core.KeyBindingRules.Get(InputActions.Jump) == Key.Space
+              && GetNode<Label>("PanelsCanvas/KeyBindPanel/Box/StatusLabel").Text.Contains("冲突"),
+            "CTL-04 同键冲突整条拒绝并提示占用者（跳跃不抢前进的 W）");
+        Check(!keyPanelInstance.DebugRebind(InputActions.Jump, Key.Escape)
+              && Core.KeyBindingRules.Get(InputActions.Jump) == Key.Space,
+            "CTL-04 Esc 保留给菜单，不允许绑定");
+        Check(keyPanelInstance.DebugRebind(InputActions.Jump, Key.F)
+              && InputActions.PrimaryKey(InputActions.Jump) == Key.F
+              && GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/Key_dn_jump").Text == "F",
+            "CTL-04 改跳跃→F：InputMap 主键与面板文案立即生效");
+        Check(HasJoyButton(InputActions.Jump, JoyButton.A),
+            "CTL-04 改键不动手柄：跳跃仍是手柄 A");
+        GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/ResetButton")
+            .EmitSignal(Button.SignalName.Pressed);
+        Check(InputActions.PrimaryKey(InputActions.Jump) == Key.Space
+              && Core.KeyBindingRules.Get(InputActions.Jump) == Key.Space
+              && GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/Key_dn_jump").Text == "空格",
+            "CTL-04 恢复默认：跳跃回空格并写回 InputMap");
+        Check(InputMap.ActionGetEvents(InputActions.DialogueAdvance).Count >= 4
+              && HasJoyButton(InputActions.DialogueAdvance, JoyButton.A),
+            "CTL-04 改键后对话推进仍保留回车/空格次键与手柄 A");
+        // 持久化闭环：写临时 cfg → 内存回默认 → 读回 → 再写 InputMap（等价重启路径）。
+        string keyCfg = "user://p1a_keybind_roundtrip.cfg";
+        try
+        {
+            Core.KeyBindingRules.TrySet(InputActions.Jump, Key.F, out _);
+            UI.UiSettings.SaveKeyBindings(keyCfg);
+            Core.KeyBindingRules.ResetDefaults();
+            UI.UiSettings.LoadKeyBindings(keyCfg);
+            InputActions.ApplyKeyBindings(Core.KeyBindingRules.Snapshot());
+            Check(Core.KeyBindingRules.Get(InputActions.Jump) == Key.F
+                  && InputActions.PrimaryKey(InputActions.Jump) == Key.F,
+                "CTL-04 改键写入 ui_settings.cfg 后重启可读回并重建 InputMap");
+        }
+        finally
+        {
+            Core.KeyBindingRules.ResetDefaults();
+            InputActions.ApplyKeyBindings(Core.KeyBindingRules.Snapshot());
+            string global = ProjectSettings.GlobalizePath(keyCfg);
+            if (System.IO.File.Exists(global))
+                System.IO.File.Delete(global);
+        }
+        Check(InputActions.PrimaryKey(InputActions.Jump) == Key.Space,
+            "CTL-04 持久化复位：跳跃回空格，不污染后续断言");
+        GetNode<Button>("PanelsCanvas/KeyBindPanel/Box/CloseButton")
+            .EmitSignal(Button.SignalName.Pressed);
+        Check(!keyBindBox.Visible, "CTL-04 改键面板可关闭并回到设置页");
+
+        Check(!UI.PanelFactory.IsSelected(muteButton), "D2 静音初始未选中");
         var fullscreenButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/FullscreenButton");
         Check(UI.PanelFactory.IsSelected(fullscreenButton)
               == (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen),
