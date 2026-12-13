@@ -1784,7 +1784,7 @@ public partial class P1aSelfTest : Node
         player.SelfTestCrouchEdge = true;
         await WaitP1b(0.15f);
         Check(player.IsCrouching && !player.IsRunning, "P1b 蹲下遮蔽奔跑");
-        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 1.5f) < 0.05f, "P1b 蹲行水平速度 1.5");
+        Check(Mathf.Abs(P1bHorizontalSpeed(player) - 0.9f) < 0.05f, "P1b 蹲行水平速度 0.9（CTL-03 低于走速）");
         Check(_p1bPosture.Count > 0 && _p1bPosture[^1].Crouching,
             "P1b 蹲下广播 PlayerPostureChangedEvent(true)");
         player.SelfTestCrouchEdge = true; // 再按起身

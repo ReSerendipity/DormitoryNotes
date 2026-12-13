@@ -31,5 +31,15 @@ namespace DormitoryNotes.Player
                 return runSpeed;
             return walkSpeed;
         }
+
+        /// <summary>
+        /// CTL-03：水平速度按加速度/减速度收敛。accel 或 dt 为负/零时保持原值，
+        /// 避免脚本误传把速度反向拉。
+        /// </summary>
+        public static float MoveTowards(float current, float target, float acceleration, float delta)
+        {
+            float maxDelta = Godot.Mathf.Max(0f, acceleration) * Godot.Mathf.Max(0f, delta);
+            return Godot.Mathf.MoveToward(current, target, maxDelta);
+        }
     }
 }
