@@ -10,6 +10,12 @@ namespace DormitoryNotes.UI
     /// </summary>
     public static class PeriodNames
     {
+        /// <summary>
+        /// 时刻感知的时段显示名（骨架：暂等价于单参版本）。
+        /// </summary>
+        public static string PeriodDisplayName(TimePeriod period, int minuteOfDay)
+            => PeriodDisplayName(period);
+
         public static string PeriodDisplayName(TimePeriod period)
         {
             return period switch

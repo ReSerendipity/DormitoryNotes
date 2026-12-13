@@ -80,6 +80,9 @@ namespace DormitoryNotes.Core
         // 理智连续低值阈值
         public const int LowSanityThreshold = 40;
         public const int LowSanityConsecutiveDaysForPressurePenalty = 3;
+        /// <summary>第 1 天理智下限（QA-SANITYFLOOR）：新手期一天全错过也不该直接跌进
+        /// Breaking 档并被「连续低理智 → 额外加压」恶性循环锁死整个学期。仅首日生效。</summary>
+        public const float FirstDaySanityFloor = 30f;
 
         // 巡查与校纪执行（F-0006）
         // 巡查员总数固定生成，"密度"只改启用数与感知参数：
