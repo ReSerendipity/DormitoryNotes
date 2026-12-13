@@ -121,11 +121,11 @@ builds/android/DormitoryNotes-debug-etc2.apk
 & $godot --headless --path . --export-debug "Android" "builds/android/DormitoryNotes-debug-etc2.apk"
 ```
 
-大小/SHA256（HEAD `e9aa538`，2026-12-13 20:53；含 ART-01 减面 NPC）：
+大小/SHA256（HEAD `e082283`，2026-12-13 21:17；含 ART-01 减面 NPC + DLG-03 机位）：
 
 ```text
 bytes  1,123,242,588（1.046 GiB）
-sha256 1EC9EB8F2B81B1F32AC1958A915FC26F4C4781F6D153B61B5281B80512FD9A89
+sha256 3A823799D8013A348041E04E92B8EE6D60E46E77187DAF8ED620EC4723F6ADFD
 ```
 
 详见 `reports/rel01-export-2026-12-13.txt`。当前 `adb devices` 为 `unauthorized`，
