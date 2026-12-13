@@ -91,10 +91,11 @@ run-new   speed=3.20 body=3.19 stride=0.87 proc=False ground=3.17 slip=0.02 scal
 | 项 | 读数 |
 |---|---|
 | Rebuild | 0 错误 / 30 条 addon 警告 |
-| xUnit | 724/724 |
-| headless | `P1A_PASS checks=1201` |
+| xUnit | 725/725 |
+| headless | `SPIKE_PASS built=1700 waypoints=5 walked=101.3m on_floor=True` + `P1A_PASS checks=1201` |
 | 场景审计 | `SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48` |
-| 桌面 Medium | 17.96 / 18.26ms（55.7 / 54.8fps），dc 557、prim 1,134,034、VRAM 1797MB |
+| 桌面 Medium | 18.26 / 17.96 / 18.53ms（54.8 / 55.7 / 54.0fps），1% low 25.08ms（39.9fps） |
+| 桌面 Low / High | 14.59ms（68.6fps）/ 25.06ms（39.9fps） |
 | 代码几何 | 未新增（只加纯逻辑/音频合成/UI/材质 shader，无 BoxMesh） |
 
 ## 7. 本轮未做（明确留给后续）
@@ -104,10 +105,7 @@ run-new   speed=3.20 body=3.19 stride=0.87 proc=False ground=3.17 slip=0.02 scal
 - **ART-02 剩余**：教学楼立面窗洞/空调/管线/雨棚、203 床品/衣柜、教室书包/讲台细节未做。
 - **VAL-04 / REL-01**：RMX5010 当前 `adb devices` 为 `unauthorized`，装不了包；
   REL-01 的当前 HEAD debug APK 已重出（见下），但安装/10 分钟未验。
-- **PERF-02**：低端机/1% low/30-45-60 三档未测；桌面 Medium 已在 ART-01 减面后
-  重跑为 17.96/18.26ms（55.7/54.8fps），但 RMX5010 热稳态仍未测。
-- **CTL-02 的 12 帧 walk/run 侧/正录像**：脚步/滑步数值已量（run slip 0.02m/s），
-  逐帧录像取证未做。
+- **PERF-02**：桌面三档已测（§12），Android 热稳态/低端机/30-45-60 锁档未测。
 
 ## 8. REL-01 当前 HEAD debug APK（本轮重出）
 
@@ -143,15 +141,70 @@ powershell -File tools/verify.ps1                 # 四基线
 python art\tools\check_no_code_geom.py            # 代码几何 baseline
 ```
 
-## 10. DLG-03 双人越肩机位（本轮新增，部分）
+## 10. DLG-03 双人越肩机位（`e525d69`）
 
-- `DialogueCameraRules.Frame` 从“玩家眼睛近景 + 隐藏玩家”改为双人越肩：
-  相机落在说话人前 2.25m、向一侧让 0.95m，视线压说话人眼高 1.42m，FOV 50°；
-  玩家保留为前景背肩。窄房间按“玩家身后 0.35m”夹到 1.10m，不穿墙。
-- `PlayerAvatar.UpdateDialogueCamera` 不再 `Visible=false`，FOV 从 55 改 50；
+- 机位参数改成**相对玩家**：身后 1.05m、肩侧 0.72m、眼高 1.52m、视线压说话人眼高 1.42m、FOV 50°。
+  旧版按「说话人前 2.25m」定机位，玩家离得近时相机会落到玩家肩上甚至身后（校门实拍暴露）。
+- `PlayerAvatar.UpdateDialogueCamera` 不再 `Visible=false`，玩家保留为前景背肩；
   对话面板加 5.5% 上下黑边（`LetterboxTop/Bottom`，鼠标穿透）。
-- 证据：`--dlg03-shot --dlg03-indoor` 用受控 `npc_lod_v1` 说话人 + 真实
-  `StartDialogue(npc, focus)` 路径出 `reports/p1e-dialogue-camera.png`：
-  NPC 正脸在画面中心、玩家背肩在右缘，机位距离 2.25m、FOV 50。
-- 判据：xUnit 725/725（`DialogueCameraRulesTests` 5 条全部改到新几何），P1A 1201。
-- 未达：宿舍/校门/教室/走廊/夜 5 段实拍、NPC 转头 eye line、遮挡淡出仍候补。
+- `--dlg03-five` 五场景实拍（真实 `StartDialogue(npc, focusNode)` + 出厂 `npc_lod_v1`）：
+  - `reports/dlg03-dorm-0902.png` 203 宿舍（床/衣柜/海报同框）
+  - `reports/dlg03-gate-0912.png` 校门
+  - `reports/dlg03-class-0922.png` 教室（课桌/板报同框）
+  - `reports/dlg03-hall-1210.png` 2F 走廊
+  - `reports/dlg03-night-2105.png` 夜校门（夹具补一盏 3.5m 暖光，不进包）
+- 判据：xUnit 725/725（`DialogueCameraRulesTests` 5 条按新几何重写），P1A 1201。
+- 未达：NPC 转头 eye line、遮挡淡出、台词口型仍在后续。
+
+## 11. CTL-02 12 帧步态取证（`8859844`）
+
+- 新增 `--ctl02-frames`：主路 (0,-26) 用 `SelfTestDrive` 真实驱动走/跑，专用相机
+  在正侧（+X 3.10m）与正前（-Z 3.10m）各拍 12 帧，拼 4×3 contact sheet。
+- 四张：`ctl02-walk-side.png` / `ctl02-walk-front.png` / `ctl02-run-side.png` /
+  `ctl02-run-front.png`（都是 1564×765）。跑姿侧拍能数清支撑相与腾空相。
+- 取证细节：主路人群会横穿镜头，夹具临时隐藏 `CrowdLod`；相机不能用 `LookAt`
+  （同一帧刚改 transform 会读到旧矩阵，角色被甩到画面角落），直接写 yaw/pitch。
+- 实测位移：walk 1.07–1.15m/组、run 2.67–2.88m/组，与 1.15 / 3.2m/s 吻合。
+
+## 12. PERF-02 桌面三档 + 1% low（本轮部分）
+
+`--p22-perf` 现在除均值外还打印排序后的 p1 / worst（`P22_PERF lows ...`）。桌面 Arc、1291 帧稳态：
+
+| 档 | 均值 ms | fps | 1% low ms | 1% low fps | dc | prim |
+|---|---|---|---|---|---|---|
+| Low | 14.59 / 15.23 | 68.6 / 65.7 | 20.69 | 48.3 | 462 | 835,266 |
+| Medium | 18.26 / 17.96 / 18.53 | 54.8 / 55.7 / 54.0 | 25.08 | 39.9 | 558 | 1,134,038 |
+| High | 25.06 / 27.60 | 39.9 / 36.2 | 37.89–45.36 | 22.0–26.4 | 1206 | 1,749,190 |
+
+- 结论：Medium 均值稳过 54fps，但 1% low 只有 39.9fps，长帧来自偶发 hitch；
+  High 均值已低于 45fps，属高端档不承诺 45。Low 冷启第一跑 p1 35.6ms（shader 编译），第二跑 20.69ms。
+- **未达**：Android/RMX5010 热稳态、30/45/60 目标帧率锁档、低端机仍未测。
+
+## 13. ART-02 置景现状复核（证据，不改资产）
+
+本轮把交接文档列的「还缺」逐项对照场景代码与实拍：
+
+| 项 | 现状 | 证据 |
+|---|---|---|
+| 教学楼窗洞进深/中挺/窗台 | 已在 `teach_window` 资产内（S11） | `reports/s11-window-closeup-0900.png`：窗洞有进深、双扇中挺、外挑窗台 |
+| 空调外机 | S11 立面设备，山墙/立面共 3 台（`build_ac_unit_s41.py`） | 同上，右侧墙面挂机+支架 |
+| 竖向管线/雨水管 | `DrainPipe_*` 每段两根 | 同上，钟楼两侧竖管 |
+| 门头雨棚 | `teach_canopy.glb` / `site_dorm_door_canopy.glb` | `s11-low-angle-0900.png` |
+| 203 床品/衣柜 | `dorm_bed_single+mattress+quilt`、`dorm_wardrobe`、`dorm_shelf` 全部在位 | `p1d-g2-bed-0902.png` |
+| 教室陈设 | 课桌/椅/板报/讲台/书包（`classroom_props`） | `p1g-g1-door-0910.png` … `g5-night-2100.png` |
+| 校门 09:00 / 主路 | 校门已出图；主路 17:50 的 `--p22-duskcurve` 夹具失效（拍到主菜单键艺，见 §14） | `s13-gate-front-0900.png` |
+| 203 夜 | `p1d-g4-night-2100.png` | 已重出 |
+
+结论：交接文档的 ART-02 清单大部分**已是既有资产**，不是缺口；真正还缺的是
+「主路 17:50」与「教室 g1–g5 逐张签收」（图已有，未逐张签字）。
+
+## 14. 本轮发现的新缺陷
+
+- `--p22-duskcurve` 六张全部拍到主菜单键艺（`住校手记` 大标题房子图），
+  不是游戏内画面——`PrepareProbeScene` 之后主菜单背景仍在前景。属取证夹具缺陷，
+  但 ART-03 的 17:30 读数因此拿不到。
+- ART-03 现状（p1f 四时段重出）：
+  - 06:00 晨：前景压成剪影，黑位死（交接文档「05:30 黑位压死」复现）。
+  - 19:00 昏：整帧橙褐、对比低（「17:30 过火」同源，太阳 16:30 起就写死橙红 + 三盏黄昏补光）。
+  - 23:00 夜：窗光/路灯可读，但地图边缘以下整块纯黑。
+  这三条要动 `DayNightLighting` 的太阳色/补光权重，属美术调色，未在本轮硬改。
