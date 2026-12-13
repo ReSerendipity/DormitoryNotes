@@ -208,3 +208,36 @@ python art\tools\check_no_code_geom.py            # 代码几何 baseline
   - 19:00 昏：整帧橙褐、对比低（「17:30 过火」同源，太阳 16:30 起就写死橙红 + 三盏黄昏补光）。
   - 23:00 夜：窗光/路灯可读，但地图边缘以下整块纯黑。
   这三条要动 `DayNightLighting` 的太阳色/补光权重，属美术调色，未在本轮硬改。
+
+## 15. ART-03 调色修正（`7befa66`）
+
+- 黄昏不再是 16:30 就开始的满档橙红：
+  - 太阳色 `(0.98,0.56,0.30)` → `(0.96,0.68,0.46)`；
+  - 黄昏雾 `(0.55,0.37,0.27)`、环境 `(0.40,0.37,0.34)`、天空 `(0.76,0.55,0.40)`（原三色都更褐）；
+  - 三盏黄昏补光 1.05/0.95/0.35 → 0.78/0.70/0.26。
+- 晨间：`_dawnAmbientColor` 抬到 `(0.44,0.33,0.26)`，`dawnWarm` 权重 0.65→0.50。
+- 重出 `p1f-lighting-dawn/noon/dusk/night`：06:00 主角与路面恢复可读（不再是纯剪影），
+  19:00 楼体回到灰蓝底 + 暖侧光，天空仍是橙云但不糊满整帧。
+- 判据：xUnit 725/725、P1A 1201、audit 220 PASS（无颜色断言被破坏）。
+- **未达**：23:00 地图边缘纯黑、流星尾迹、21:00 五机位矩阵仍未做。
+
+## 16. VAL-04 / REL-01 真机 10 分钟（本轮完成基础版）
+
+设备 RMX5010（`dc57ebe3`，Android 14 / 1264×2780）首次授权可用：
+
+- 安装：`adb install -r builds/android/DormitoryNotes-debug-etc2.apk` → `Success`（增量安装）。
+- 启动：`monkey -p com.reserendipity.dormitorynotes -c android.intent.category.LAUNCHER 1` →
+  `topResumedActivity=...GodotAppLauncher`，主菜单正常，键艺/HUD 无黑屏。
+- 点击「新开局」→ 覆盖存档确认 → 进入 06:00 第一天，任务「早操任务 → 操场跑道 48m」。
+- 触屏驱动：左摇杆区上划 8 次 → 人物前进、06:41 切「早自习 到达教学楼门口」；
+  再划 10 次 → 07:37 切「上午课程」；「用」按钮点击无异常；10 分钟后 13:08 仍在「午休时段」。
+- 10 分钟浸泡（23:34:54–23:45:08，脚本 `tools/val04-soak.ps1`）：
+  - **Thermal Status 全程 0（None）**，电池温度 24.4 → 31.4°C，无降频档触发；
+  - 应用全程前台，无崩溃、无软锁、无 ANR；
+  - `dumpsys gfxinfo`（窗口内 44 帧）：p50 5ms、p90 6ms、p95 7ms、p99 20ms，janky 1 帧（2.27%）。
+- 证据：`reports/val04-shot-1m/5m/10m/final.png`、`val04-shot-play.png`、`val04-shot-walk.png`、
+  `_val04-run.log`、`_val04-gfxinfo.txt`。
+- **未达**：对话/跑腿全链路未在真机点通（最近具名 NPC 在 203，未走过去）；
+  真机帧率仍缺 Godot 侧持续读数（`--print-fps` 传不进 Android），只有 gfxinfo 窗口统计。
+- 新缺陷：主路上路灯杆会正插在镜头中心（`val04-shot-interact/final` 同款），
+  CTL-01 的 NPC/遮挡淡出仍未覆盖静态杆件。
