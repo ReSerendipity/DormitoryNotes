@@ -77,5 +77,42 @@ namespace DormitoryNotes.UI
             if (err != Error.Ok)
                 GD.PushWarning($"[P9] quality setting save failed: {err}");
         }
+
+        /// <summary>CTL-04：读取灵敏度/FOV/反转；缺键回默认，损坏值走 Sanitize。</summary>
+        public static void LoadView(string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            if (cfg.Load(path) != Error.Ok)
+                return;
+
+            Variant sensitivity = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.SensitivityKey, 1.0);
+            Variant fov = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.FirstPersonFovKey, 68.0);
+            Variant invert = cfg.GetValue(UiAccessibilityRules.SectionName,
+                UiAccessibilityRules.InvertYKey, false);
+
+            Core.ViewSettings.SensitivityScale =
+                Core.ViewSettings.SanitizeSensitivity(sensitivity.AsDouble());
+            Core.ViewSettings.FirstPersonFov =
+                Core.ViewSettings.SanitizeFov(fov.AsDouble());
+            Core.ViewSettings.InvertY = invert.AsBool();
+        }
+
+        /// <summary>CTL-04：只写视角三键，保留同一 cfg 内的其他设置。</summary>
+        public static void SaveView(string path = UiAccessibilityRules.SettingsPath)
+        {
+            var cfg = new ConfigFile();
+            cfg.Load(path);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.SensitivityKey,
+                Core.ViewSettings.SensitivityScale);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.FirstPersonFovKey,
+                Core.ViewSettings.FirstPersonFov);
+            cfg.SetValue(UiAccessibilityRules.SectionName, UiAccessibilityRules.InvertYKey,
+                Core.ViewSettings.InvertY);
+            Error err = cfg.Save(path);
+            if (err != Error.Ok)
+                GD.PushWarning($"[CTL-04] view settings save failed: {err}");
+        }
     }
 }

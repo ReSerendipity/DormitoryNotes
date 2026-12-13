@@ -29,6 +29,10 @@ public static class InputActions
     public const string DialogueChoice2 = "dn_dialogue_choice_2";
     public const string DialogueChoice3 = "dn_dialogue_choice_3";
     public const string DialogueChoice4 = "dn_dialogue_choice_4";
+    public const string LookLeft = "dn_look_left";
+    public const string LookRight = "dn_look_right";
+    public const string LookUp = "dn_look_up";
+    public const string LookDown = "dn_look_down";
 
     private static bool _registered;
 
@@ -72,11 +76,19 @@ public static class InputActions
         AddJoyAxis(MoveBack, JoyAxis.LeftY, 1f);
         AddJoyAxis(MoveLeft, JoyAxis.LeftX, -1f);
         AddJoyAxis(MoveRight, JoyAxis.LeftX, 1f);
+        AddJoyAxis(LookLeft, JoyAxis.RightX, -1f);
+        AddJoyAxis(LookRight, JoyAxis.RightX, 1f);
+        AddJoyAxis(LookUp, JoyAxis.RightY, -1f);
+        AddJoyAxis(LookDown, JoyAxis.RightY, 1f);
 
         SetDeadzone(MoveForward, 0.18f);
         SetDeadzone(MoveBack, 0.18f);
         SetDeadzone(MoveLeft, 0.18f);
         SetDeadzone(MoveRight, 0.18f);
+        SetDeadzone(LookLeft, 0.18f);
+        SetDeadzone(LookRight, 0.18f);
+        SetDeadzone(LookUp, 0.18f);
+        SetDeadzone(LookDown, 0.18f);
 
         _registered = true;
     }

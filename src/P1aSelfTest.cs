@@ -143,6 +143,9 @@ public partial class P1aSelfTest : Node
         Check(HasJoyAxis(InputActions.MoveForward, JoyAxis.LeftY, -1f)
               && HasJoyAxis(InputActions.MoveRight, JoyAxis.LeftX, 1f),
             "CTL-02 左摇杆轴已绑定前后/左右");
+        Check(HasJoyAxis(InputActions.LookRight, JoyAxis.RightX, 1f)
+              && HasJoyAxis(InputActions.LookUp, JoyAxis.RightY, -1f),
+            "CTL-04 右摇杆轴已绑定视角");
         Check(InputMap.ActionGetDeadzone(InputActions.MoveForward) <= 0.2f,
             "CTL-02 移动轴死区 0.18");
     }
@@ -3055,7 +3058,39 @@ public partial class P1aSelfTest : Node
         }
         var muteButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/MuteButton");
         Check(muteButton.Text == "静音：关", "P1e 静音初始关（按钮文本即 Label 等价）");
-        Check(!UI.PanelFactory.IsSelected(muteButton), "D2 静音初始未选中");
+
+        // CTL-04：视角三键存在且能循环，退出时恢复静态值，避免污染后续断言。
+        var sensitivityButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/SensitivityButton");
+        var fovButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/FovButton");
+        var invertButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/InvertButton");
+        float sensBefore = ViewSettings.SensitivityScale;
+        float fovBefore = ViewSettings.FirstPersonFov;
+        bool invertBefore = ViewSettings.InvertY;
+        try
+        {
+            ViewSettings.SensitivityScale = 1f;
+            ViewSettings.FirstPersonFov = 68f;
+            ViewSettings.InvertY = false;
+            settings.Close();
+            settings.Open();
+            sensitivityButton.EmitSignal(Button.SignalName.Pressed);
+            fovButton.EmitSignal(Button.SignalName.Pressed);
+            invertButton.EmitSignal(Button.SignalName.Pressed);
+            Check(sensitivityButton.Text.Contains("1.25x")
+                  && Mathf.IsEqualApprox(ViewSettings.SensitivityScale, 1.25f),
+                "CTL-04 灵敏度按钮 1.0x→1.25x 立即生效");
+            Check(fovButton.Text.Contains("72")
+                  && Mathf.IsEqualApprox(ViewSettings.FirstPersonFov, 72f),
+                "CTL-04 FOV 按钮 68→72 立即生效");
+            Check(invertButton.Text.Contains("开") && ViewSettings.InvertY,
+                "CTL-04 反转 Y 按钮可切换");
+        }
+        finally
+        {
+            ViewSettings.SensitivityScale = sensBefore;
+            ViewSettings.FirstPersonFov = fovBefore;
+            ViewSettings.InvertY = invertBefore;
+        }        Check(!UI.PanelFactory.IsSelected(muteButton), "D2 静音初始未选中");
         var fullscreenButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/FullscreenButton");
         Check(UI.PanelFactory.IsSelected(fullscreenButton)
               == (DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen),
