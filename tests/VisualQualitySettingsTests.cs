@@ -53,6 +53,17 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Theory]
+        [InlineData(VisualQuality.High, false, 4)]
+        [InlineData(VisualQuality.Medium, false, 2)]
+        [InlineData(VisualQuality.Low, false, 2)]
+        [InlineData(VisualQuality.High, true, 2)]
+        public void ShadowSplitCount_HighKeepsFourOthersTwo(
+            VisualQuality quality, bool mobile, int expected)
+        {
+            Assert.Equal(expected, VisualQualitySettings.ShadowSplitCountFor(quality, mobile));
+        }
+
+        [Theory]
         [InlineData(VisualQuality.High, false, true)]
         [InlineData(VisualQuality.Medium, false, true)]
         [InlineData(VisualQuality.Low, false, false)]
