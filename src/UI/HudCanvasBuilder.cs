@@ -424,6 +424,30 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
+            // DLG-03：双人机位的 2.35:1 观感——上下各 5.5% 黑边，压在对话框之下，
+            // 不挡正文/选项，只在对话面板显示时出现。鼠标穿透。
+            var letterboxTop = new ColorRect
+            {
+                Name = "LetterboxTop",
+                Color = new Color(0f, 0f, 0f, 0.72f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            letterboxTop.SetAnchorsPreset(Control.LayoutPreset.TopWide);
+            letterboxTop.AnchorBottom = 0.055f;
+            letterboxTop.OffsetBottom = 0f;
+            host.AddChild(letterboxTop);
+
+            var letterboxBottom = new ColorRect
+            {
+                Name = "LetterboxBottom",
+                Color = new Color(0f, 0f, 0f, 0.72f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            letterboxBottom.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+            letterboxBottom.AnchorTop = 0.945f;
+            letterboxBottom.OffsetTop = 0f;
+            host.AddChild(letterboxBottom);
+
             // DLG-01 / DLG-05：正文 22px / 选项 20px / 说话人 24px；框高按字号档缩放。
             // 1080p 基准下 1120×370，150% 档 1120×555；6 行选项不压提示。
             float s = Mathf.Max(1f, HudTheme.FontScale);

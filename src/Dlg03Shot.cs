@@ -41,11 +41,13 @@ public partial class Dlg03Shot : Node
         AddChild(environment);
 
         FirstPersonController player = GetNode<FirstPersonController>("../Player");
+        bool indoor = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--dlg03-indoor") >= 0;
 
-        // 优先用院内真实 NPC（Kenney 模型 + 真实台词）；找不到再退回胶囊占位。
+        // 优先用院内真实 NPC（Kenney 模型 + 真实台词）；--dlg03-indoor 或找不到时
+        // 退回 203 的受控说话人，保证「玩家背肩 + NPC 正脸」的机位证据可复现。
         Node3D focus;
         Core.Data.NPCData npc;
-        var npcNode = GetTree().Root.FindChild("NPC_Roommate_A", true, false)
+        var npcNode = indoor ? null : GetTree().Root.FindChild("NPC_Roommate_A", true, false)
             as NPC.NpcDialogueInteractable;
         if (npcNode?.NpcData != null)
         {
@@ -56,24 +58,41 @@ public partial class Dlg03Shot : Node
         }
         else
         {
-            player.ApplySave(new Vector3(23.20f, 3.85f, -87.40f), 180f);
+            player.ApplySave(new Vector3(0.00f, 0.85f, -66.00f), 0f);
             var speaker = new Node3D
             {
                 Name = "Dlg03Speaker",
-                Position = new Vector3(23.20f, 3.85f, -85.00f),
+                Position = new Vector3(0.00f, 0.85f, -67.40f), RotationDegrees = new Vector3(0f, 90f, 0f),
             };
             AddChild(speaker);
-            speaker.AddChild(new MeshInstance3D
+            var packed = ResourceLoader.Load<PackedScene>(
+                "res://assets/art/models/npc/npc_lod_v1.glb");
+            if (packed != null)
             {
-                Name = "Body",
-                Mesh = new CapsuleMesh { Radius = 0.25f, Height = 1.45f },
-                Position = new Vector3(0f, 0.725f, 0f),
-                MaterialOverride = new StandardMaterial3D
+                var model = packed.Instantiate<Node3D>();
+                model.Name = "Dlg03SpeakerModel";
+                model.Position = new Vector3(0f, -0.85f, 0f);
+                speaker.AddChild(model);
+                model.Scale = Vector3.One * 1.22f; // npc_lod_v1 原生 1.39m → 目标 1.70m
+                NPC.NpcRiggedVisual.Apply(model, 0);
+                var anim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+                if (anim != null && anim.HasAnimation("idle"))
+                    anim.Play("idle");
+            }
+            else
+            {
+                speaker.AddChild(new MeshInstance3D
                 {
-                    AlbedoColor = new Color(0.62f, 0.66f, 0.72f),
-                    Roughness = 0.9f,
-                },
-            });
+                    Name = "Body",
+                    Mesh = new CapsuleMesh { Radius = 0.25f, Height = 1.45f },
+                    Position = new Vector3(0f, 0f, 0f),
+                    MaterialOverride = new StandardMaterial3D
+                    {
+                        AlbedoColor = new Color(0.62f, 0.66f, 0.72f),
+                        Roughness = 0.9f,
+                    },
+                });
+            }
             focus = speaker;
             npc = MakeNpc();
         }
