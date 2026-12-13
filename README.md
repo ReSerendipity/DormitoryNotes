@@ -8,14 +8,16 @@
 ## 当前读数（2026-12-13 CTL-02/CTL-04/DLG-04 收口后复核）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
-- xUnit：723/723（`tests/DormitoryNotesGodot.Tests.csproj`）。
-- headless：`P1A_PASS checks=1198`（2026-12-13 三批后：CTL-04 +13、DLG-04 +11、CTL-02 +3）；`SPIKE_PASS built=1700 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4`。
+- xUnit：724/724（`tests/DormitoryNotesGodot.Tests.csproj`）。
+- headless：`P1A_PASS checks=1201`（2026-12-13 四批后：CTL-04 +13、DLG-04 +11、CTL-02 +3、ART-01 +3）；`SPIKE_PASS built=1700 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4`。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
 - 画质：默认 Medium（HQ-10）；2026-12-13 VIS-01 基准：Arc 核显 1920×1080 High 34.5fps / Medium 41.1fps / Low 65.3fps，详见 `reports/` 与交付报告。
-- VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 阴影改 2 splits / 20m，三次 `--p22-perf` 20.47/20.16/19.80ms（均值 20.14ms、49.7fps、dc 560、prim 1,185,021、VRAM 1793MB）；已过 45fps 目标。High 保持 4 splits / 70m。
+- VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 阴影改 2 splits / 20m。ART-01 后（六个减面 NPC）两次热跑 `--p22-perf --quality=Medium` 17.96/18.26ms（55.7/54.8fps、dc 557、prim 1,134,034、VRAM 1797MB）；全量 HQ NPC 版本曾 23.9–24.4ms（41fps），已用 25% 减面 + 28m 可见距离压回。High 保持 4 splits / 70m。
 - **CTL-04 改键面板（`63edf7a`）**：前进/后退/左移/右移/冲刺/跳跃/蹲/交互/对话推进/切视角 10 个动作可改键盘主键；Esc 保留、同键冲突整条拒绝并提示占用者；`ui_settings.cfg` 新增 `keybindings` 段，启动在建场景前读入。手柄按钮/摇杆轴保持默认。xUnit +14、P1A +13。
 - **DLG-04 旁白/历史/跳过/自动（`f7dc860`）**：`ContentDrafts.Line` 单一入口把「他…：「…」」混写句拆成 `Narration` + 台词，纯第三人称动作句转旁白（199 行 POV 混写清零）；空 speaker 按「旁白」灰字渲染并加独立 beat 条。历史环形缓冲 50 条（模态 H 打开）；跳过只对已读脚本开放；自动推进按字数 1.6–5.0s，历史打开时暂停。xUnit +10、P1A +11。
 - **CTL-02 脚步层/滑步（`be6ad4b`）**：`FootstepDriver` 按实际位移落脚步（走/蹲 0.45m、跑 0.88m）并发布起跳/落地沿；音效槽 8→12（走/跑/起跳/落地）。跑姿倍率上限 3.2×→3.64×，`--p22-shot --p22-stride` 实测 run slip 0.02m/s（支撑相约 1cm），walk 0.00；蹲速探针按真实 0.9m/s 复测。xUnit +8、P1A +3。
+- **ART-01 具名 NPC 绑骨（`ba55de1`，部分）**：六名 NPC 改用已验收的主角 v4 HQ 骨架（67 骨、idle/walk/run 7 动作、1.70m）；六套外观按「制服乘色 + 4 档发色 + 6 档肤色」区分，衣物染色走 y 遮罩 shader，不染鞋子/脸。碰撞胶囊按视觉 AABB 重算（h≈1.45、r≈0.30）。`--art01-shot` 出正/背/侧 + 走姿近景四张。**遗留**：发型几何仍共用同一 bob，AUD-257~260 已改判 rigged 路径。
+- **DLG-06 台词冻结（`01d1bf4`，部分）**：`ContentDrafts.TextVersion=2026-12-13.1`；清掉最后一条「拖着，停顿」残句；新增 19 份脚本终稿体检（无 TODO/占位/待补/半句结尾）。文学审校仍候人工。
 - AUD-02：设置面板新增主/音乐/音效三档滑杆（0..1、步进 0.05），写 `user://ui_settings.cfg`；AudioManager 环境声走 Music、单发走 SFX 代码总线。
 - DLG-05：对话选项从 4 行扩到 6 行（框高 370），键盘 1–6、手柄十字键/肩键可选；仍不滚动，超过 6 条才丢弃。
 - PERF-01：新增诊断开关 `--perf-no-shadows/-ssao/-glow/-postgrade/-fog`；Arc 1920×1080 Medium 拆解见交付报告，阴影 −4.0ms、SSAO −1.4ms、辉光 −0.9ms，后期/雾方向相反未定论。

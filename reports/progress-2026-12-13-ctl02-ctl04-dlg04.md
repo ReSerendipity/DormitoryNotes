@@ -1,7 +1,7 @@
-# 交接文档执行进度：CTL-04 / DLG-04 / CTL-02（2026-12-13）
+# 交接文档执行进度：CTL-04 / DLG-04 / CTL-02 / ART-01 / DLG-06（2026-12-13）
 
 > 依据：`DormitoryNotes-未完成任务交接-2026-12-13.md` §4 建议顺序。
-> 起点 HEAD `3f04cdf`，工作树干净；本批三个任务各自单提交，收口后工作树干净。
+> 起点 HEAD `3f04cdf`，工作树干净；本批逐任务单提交，收口后工作树干净。
 > 本文只记本轮真实落地与读数，不含未做的资产/真人验证。
 
 ## 0. 起点基线（复跑确认）
@@ -52,30 +52,93 @@ run-new   speed=3.20 body=3.19 stride=0.87 proc=False ground=3.17 slip=0.02 scal
   run 残余 0.02m/s（支撑相约 0.25s ≈ 0.5cm），walk 0.00；蹲速探针同步改为真实 0.9m/s（旧 1.5 会顶上限，读数不具代表性）。
 - 判据：xUnit +8（脚步间距/档位/倍率/滑移公式/音量排序），P1A +3（12 槽全绑、FootstepEvent→素材、走 1m=2 脚/跑 1m=1 脚）。
 
-## 4. 收口读数（本批后）
+## 4. ART-01 具名 NPC 绑骨（`ba55de1`，部分）
+
+- **结论**：六名具名 NPC 不再用 `crowd_v5` 静态站桩，改为实例化
+  `assets/art/models/npc/npc_lod_v1.glb`（`ai_hero_v4_hq.glb` 的 25% 减面版：
+  67 骨、idle/walk/run/look_back/sit/sit_bench/crouch_idle 共 7 动作、1.70m、
+  17k+3k 顶点，双材质名仍为 `hero_body/hero_head`）。
+- **为什么不是 crowd_v5 重绑**：Blender 两版权重迁移（最近面插值 / 骨骼热力自动权重）
+  都把躯干炸成布条（2026-12-13 实测，预览图已删）。crowd_v5 是减面复制，重绑性价比为负；
+  直接复用已验收的主角骨架更稳。
+- **为什么再减面**：全量 HQ（60k+8k 顶点）×6 同屏，`--p22-perf --quality=Medium`
+  实测 23.9–24.4ms（约 41fps），跌破 45fps。减到 25% 并加 28m 可见距离后，
+  两次热跑 18.26 / 17.96ms（54.8 / 55.7fps），dc 557、prim 1,134,034、VRAM 1797MB。
+- **六套外观**：`NpcRiggedVisual` 按表面覆写材质：
+  - `hero_head` → 头部 basecolor + 发色 shader（黑/深棕/栗/冷黑四档），肤色乘色六档；
+  - 其余 → 身体图集 + 制服乘色 shader（藏青/米白/墨绿/卡其/酒红/灰蓝），
+    `model_pos.y` 遮罩只染 0.72–1.40m 的衣物带，鞋子/裤脚/脸不被染。
+- **碰撞**：胶囊按视觉 AABB 重算（h≈1.45、r≈0.30），不再固定 0.18×1.7。
+- **AUD 口径**：AUD-259 改判「六名 walk/idle 在位」；AUD-260 新增 rigged 路径
+  （`Skeleton3D` + `NpcUniform/NpcHead` 表面），audit 仍 `checks=220 failures=0`。
+- **证据**：`--art01-shot` 出
+  `reports/art01-npc-lineup-front.png` / `-back.png` / `-side.png` / `art01-npc-walk-closeup.png`；
+  `--p2w-shot` 宿舍/教学楼实景里也已是真模型。
+- **未达**：发型几何仍共用同一 bob，只差发色/肤色/制服；「六种发型」要另做头模，
+  本轮不伪造。
+
+## 5. DLG-06 台词冻结（`01d1bf4`，部分）
+
+- `ContentDrafts.TextVersion = "2026-12-13.1"`，19 份登记对话正文冻结。
+- 清掉最后一条草稿残句：周远 press 行「拖着，停顿，在404门口停下」→
+  「那脚步拖得很慢，在404门口停下」。
+- 新增 xUnit `DialogueTextFreeze_AllNineteenScriptsClosedAndClean`：
+  19 份脚本逐行查 TODO/占位/待补/待定 与半句结尾（，、：—-），0 命中。
+- **未达**：逐条文学审校（错字/断句/人设统一）仍需人工；本轮只完成机器可判的终稿体检。
+
+## 6. 收口读数（本批后）
 
 | 项 | 读数 |
 |---|---|
 | Rebuild | 0 错误 / 30 条 addon 警告 |
-| xUnit | 723/723 |
-| headless | `P1A_PASS checks=1198` |
+| xUnit | 724/724 |
+| headless | `P1A_PASS checks=1201` |
 | 场景审计 | `SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48` |
-| 代码几何 | 未新增（只加纯逻辑/音频合成/UI，无 BoxMesh） |
+| 桌面 Medium | 17.96 / 18.26ms（55.7 / 54.8fps），dc 557、prim 1,134,034、VRAM 1797MB |
+| 代码几何 | 未新增（只加纯逻辑/音频合成/UI/材质 shader，无 BoxMesh） |
 
-## 5. 本轮未做（明确留给后续）
+## 7. 本轮未做（明确留给后续）
 
-- **ART-01 NPC 绑骨**：仍需 Blender/Cowork 资产管线；本轮未动 `crowd_v5` 静态网格，避免重蹈「重贴图 FBX 直接转 GLB」的蒙皮错位。
-- **VAL-01 8 天真人通关**：必须 OS 键鼠 + 自然时钟真人输入，自动化不能替代；仍未跑。
-- **ART-02 剩余立面/203 床品/教室陈设**、**DLG-06 台词终稿**、**VAL-04/REL-01 Android 10 分钟与 debug 包**、**PERF-02 低端机/热稳态**：均未动。
-- 交接文档 §1.2 的 7 条发布闸门里，本轮关闭的是 CTL-04（改键）与 DLG-04（旁白/历史/跳过/自动）两条；CTL-02 的「脚步/脚滑」已落地，`12 帧 walk/run 侧/正`的录像取证仍需 GUI 连拍。
+- **VAL-01 8 天真人通关**：必须 OS 键鼠 + 自然时钟真人输入，自动化不能替代；未跑。
+  本轮跑过引擎自检/取证机位，不代表真人通关。
+- **ART-02 剩余**：教学楼立面窗洞/空调/管线/雨棚、203 床品/衣柜、教室书包/讲台细节未做。
+- **VAL-04 / REL-01**：RMX5010 当前 `adb devices` 为 `unauthorized`，装不了包；
+  REL-01 的当前 HEAD debug APK 已重出（见下），但安装/10 分钟未验。
+- **PERF-02**：低端机/1% low/30-45-60 三档未测；ART-01 新增六个 6 万顶点级蒙皮件后
+  的 Medium 帧率需重跑 `--p22-perf` 确认。
+- **CTL-02 的 12 帧 walk/run 侧/正录像**：脚步/滑步数值已量（run slip 0.02m/s），
+  逐帧录像取证未做。
 
-## 6. 复跑命令
+## 8. REL-01 当前 HEAD debug APK（本轮重出）
+
+```text
+builds/android/DormitoryNotes-debug-etc2.apk
+```
+
+导出命令：
+
+```powershell
+& $godot --headless --path . --export-debug "Android" "builds/android/DormitoryNotes-debug-etc2.apk"
+```
+
+大小/SHA256（HEAD `01d1bf4`，2026-12-13 20:36）：
+
+```text
+bytes  1,122,324,868（1.045 GiB）
+sha256 DDAC9719CCD98CA306AB07D0346B5E6A997AA44D61D4AA915794905A7E8D546B
+```
+
+详见 `reports/rel01-export-2026-12-13.txt`。当前 `adb devices` 为 `unauthorized`，
+安装/启动/10 分钟热测未做；按 DEC-07 不生成 release keystore/正式包。
+
+## 9. 复跑命令
 
 ```powershell
 $env:DOTNET_ROOT = "$env:USERPROFILE\.dotnet"
 $env:PATH = "$env:DOTNET_ROOT;$env:PATH"
 powershell -File tools/verify.ps1                 # 四基线
 & $godot --path . -- --p1e-shot                   # HUD/对话/历史/改键证据图
+& $godot --path . -- --art01-shot                 # NPC 六套外观正/背/侧 + 走姿
 & $godot --path . -- --p22-shot --p22-stride      # 步态/滑移读数
 python art\tools\check_no_code_geom.py            # 代码几何 baseline
 ```
