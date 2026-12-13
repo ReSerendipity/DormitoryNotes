@@ -27,6 +27,23 @@ public partial class CampusSpike : Node3D
     private NPC.StudentNPC[] _queueStudents = System.Array.Empty<NPC.StudentNPC>();
     private NPC.StudentNPC[] _strollStudents = System.Array.Empty<NPC.StudentNPC>();
 
+    // PERF-01：只读命令行诊断开关，不写玩家配置；用于同机位拆阴影/后期/雾/辉光成本。
+    private readonly bool _perfNoShadows = HasPerfFlag("--perf-no-shadows");
+    private readonly bool _perfNoPostGrade = HasPerfFlag("--perf-no-postgrade");
+    private readonly bool _perfNoFog = HasPerfFlag("--perf-no-fog");
+    private readonly bool _perfNoGlow = HasPerfFlag("--perf-no-glow");
+    private readonly bool _perfNoSsao = HasPerfFlag("--perf-no-ssao");
+
+    private static bool HasPerfFlag(string flag)
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == flag)
+                return true;
+        }
+        return false;
+    }
+
     // M7BY：人群近档 v2 模型。PackedScene 只加载一次，22 个实例共享网格与材质源；
     // 配色/校服变体靠 UniformVariants（按 RID×variant 缓存，5 份重建）。
     private PackedScene? _crowdV2Scene;
@@ -544,6 +561,8 @@ public partial class CampusSpike : Node3D
             ShadowEnabled = true,
         };
         World.VisualQualitySettings.ApplySun(sun);
+        if (_perfNoShadows)
+            sun.ShadowEnabled = false;
         AddChild(sun);
         BuiltCount++;
 
@@ -621,6 +640,18 @@ public partial class CampusSpike : Node3D
         World.VisualEnvironment.ApplyGlow(environment);
         // P9-A2：默认高档（SSAO+SSIL+高度雾+体积雾+4 splits 软阴影）。
         World.VisualQualitySettings.ApplyEnvironment(environment);
+        if (_perfNoFog)
+        {
+            environment.FogEnabled = false;
+            environment.VolumetricFogEnabled = false;
+        }
+        if (_perfNoGlow)
+            environment.GlowEnabled = false;
+        if (_perfNoSsao)
+        {
+            environment.SsaoEnabled = false;
+            environment.SsilEnabled = false;
+        }
 
         var worldEnv = new WorldEnvironment
         {
@@ -636,6 +667,7 @@ public partial class CampusSpike : Node3D
         // WO-03 / VIS-02：PC Medium/High 挂全屏后期（调色/暗角/颗粒/色差）；
         // Low 只留天空/tonemap。HUD 在 CanvasLayer 1，不受影响。
         if (World.VisualQualitySettings.PostGradeEnabled
+            && !_perfNoPostGrade
             && !OS.HasFeature("mobile"))
             AddChild(new World.PostGradeOverlay { Name = "PostGradeOverlay" });
         GD.Print($"[P9] sky={(sky != null ? "shader" : "fallback")} " +
