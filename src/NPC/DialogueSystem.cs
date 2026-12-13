@@ -26,7 +26,7 @@ namespace DormitoryNotes.NPC
 
         /// <summary>面板只预建 4 行选项，超出部分截断。
         /// 从 3 提到 4：跑腿选项要与原有闲聊选项并存，不能被挤掉一条。</summary>
-        private const int MaxDisplayedChoices = 4;
+        private const int MaxDisplayedChoices = 6;
 
         [Export] private int _defaultTrust = GameConstants.NpcTrustStart;
 
@@ -382,7 +382,9 @@ namespace DormitoryNotes.NPC
             0 => InputActions.DialogueChoice1,
             1 => InputActions.DialogueChoice2,
             2 => InputActions.DialogueChoice3,
-            _ => InputActions.DialogueChoice4,
+            3 => InputActions.DialogueChoice4,
+            4 => InputActions.DialogueChoice5,
+            _ => InputActions.DialogueChoice6,
         };
 
         /// <summary>自检直驱：线性推进一句（与 _Process 的 E 键共用真源）。</summary>
