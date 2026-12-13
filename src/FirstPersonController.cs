@@ -20,6 +20,8 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     [Export] public float CrouchSpeed { get; set; } = 0.9f;
     [Export] public float JumpVelocity { get; set; } = 4.5f;
     [Export] public float MouseSensitivity { get; set; } = 0.0025f;
+    // CTL-04：右摇杆视角速度（弧度/秒）；与鼠标灵敏度分开，避免手柄被 0.0025 量级压死。
+    [Export] public float GamepadLookSpeed { get; set; } = 2.4f;
     // CTL-03：起步/急停不再瞬间到速；收快放慢。
     [Export] public float Acceleration { get; set; } = 12f;
     [Export] public float Deceleration { get; set; } = 18f;
@@ -129,6 +131,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
     public override void _Ready()
     {
+        InputActions.EnsureRegistered();
         _mobileInput = DisplayServer.GetName() == "android" || OS.HasFeature("mobile");
         _camera = GetNode<Camera3D>("Camera3D");
         _stats = GetNodeOrNull<PlayerStats>("PlayerStats");
@@ -257,10 +260,9 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
 
         if (e is InputEventMouseMotion mm && !_mobileInput && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            _yaw -= mm.Relative.X * MouseSensitivity;
-            _pitch = Mathf.Clamp(_pitch - mm.Relative.Y * MouseSensitivity, -1.4f, 1.4f);
-            Rotation = new Vector3(0, _yaw, 0);
-            _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
+            float sens = MouseSensitivity * ViewSettings.SensitivityScale;
+            float invert = ViewSettings.InvertY ? -1f : 1f;
+            AddLookRadians(-mm.Relative.X * sens, -mm.Relative.Y * sens * invert);
         }
         else if (e is InputEventKey key && key.Pressed && !key.Echo
                  && e.IsActionPressed(InputActions.ToggleView))
@@ -282,10 +284,46 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     /// <summary>移动端右半屏拖动视角；与鼠标增量同一条 yaw/pitch 路径。</summary>
     public void AddMobileLook(Vector2 relative)
     {
-        _yaw -= relative.X * MouseSensitivity;
-        _pitch = Mathf.Clamp(_pitch - relative.Y * MouseSensitivity, -1.4f, 1.4f);
+        float sens = MouseSensitivity * ViewSettings.SensitivityScale;
+        float invert = ViewSettings.InvertY ? -1f : 1f;
+        AddLookRadians(-relative.X * sens, -relative.Y * sens * invert);
+    }
+
+    /// <summary>CTL-04：手柄右摇杆持续视角（_Process 轮询，桌面端）。</summary>
+    public override void _Process(double delta)
+    {
+        if (_mobileInput || MovementLocked)
+            return;
+
+        var gm = GameManager.Instance;
+        if (gm == null || gm.CurrentState != GameState.Playing)
+            return;
+
+        float x = Input.GetAxis(InputActions.LookLeft, InputActions.LookRight);
+        float y = Input.GetAxis(InputActions.LookUp, InputActions.LookDown);
+        if (x * x + y * y < 0.01f)
+            return;
+
+        float dt = (float)delta;
+        float invert = ViewSettings.InvertY ? -1f : 1f;
+        AddLookRadians(-x * GamepadLookSpeed * dt,
+            -y * GamepadLookSpeed * dt * invert);
+    }
+
+    /// <summary>鼠标/触屏/手柄共用的视角增量入口（弧度）。</summary>
+    private void AddLookRadians(float yawDelta, float pitchDelta)
+    {
+        _yaw += yawDelta;
+        _pitch = Mathf.Clamp(_pitch + pitchDelta, -1.4f, 1.4f);
         Rotation = new Vector3(0, _yaw, 0);
         _camera.Rotation = new Vector3(_pitch + _cameraPitchOffset, 0, 0);
+    }
+
+    /// <summary>设置面板改完灵敏度/FOV/反转后调用；第一人称立即换 FOV，第三人称保持构图。</summary>
+    public void ApplyViewSettings()
+    {
+        if (!_thirdPerson)
+            _camera.Fov = ViewSettings.FirstPersonFov;
     }
 
     public void ToggleCrouchMobile()
@@ -343,7 +381,7 @@ public partial class FirstPersonController : CharacterBody3D, ISaveTeleportTarge
     {
         _camera.Position = new Vector3(0f, _standCameraY, 0f);
         _camera.Rotation = Vector3.Zero;
-        _camera.Fov = 68f;
+        _camera.Fov = ViewSettings.FirstPersonFov;
     }
 
     /// <summary>自检走点用：把朝向直接对准 dir（绕过鼠标，等价鼠标转向的语义终态）。</summary>
