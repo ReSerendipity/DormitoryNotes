@@ -485,13 +485,86 @@ namespace DormitoryNotes.UI
             Button farewell = PanelFactory.MakeTopLeftButton(box, "FarewellButton", "告辞",
                 996f, 10f * s, 96f, 30f * s);
 
+            // DLG-04：历史/自动/已读跳过三键排在告辞左侧（同一行，不压说话人 500px 区）。
+            Button historyButton = PanelFactory.MakeTopLeftButton(box, "HistoryButton", "历史",
+                700f, 10f * s, 68f, 30f * s);
+            Button autoButton = PanelFactory.MakeTopLeftButton(box, "AutoButton", "自动：关",
+                776f, 10f * s, 76f, 30f * s);
+            Button skipButton = PanelFactory.MakeTopLeftButton(box, "SkipButton", "跳过",
+                860f, 10f * s, 68f, 30f * s);
+            skipButton.Disabled = true;
+
+            // DLG-04 旁白条：贴在对话框上缘之上，只在有动作 beat 时出现。
+            var narrationRoot = new Control { Name = "NarrationStrip" };
+            narrationRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            narrationRoot.Visible = false;
+            HudTheme.PlaceBottomCenter(narrationRoot, 86f + boxHeight + 8f, 1120f, 56f);
+            host.AddChild(narrationRoot);
+
+            Panel narrationBg = HudTheme.MakeRoundedPanel("Background",
+                new Vector2(1120f, 56f), 12, new Color(0f, 0f, 0f, 0.62f));
+            narrationBg.MouseFilter = Control.MouseFilterEnum.Ignore;
+            narrationRoot.AddChild(narrationBg);
+
+            Label narrationText = HudTheme.MakeLabel("NarrationText", 17, HorizontalAlignment.Left);
+            narrationText.Position = new Vector2(24f, 8f);
+            narrationText.Size = new Vector2(1072f, 40f);
+            narrationText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            narrationText.ClipText = true;
+            narrationText.MouseFilter = Control.MouseFilterEnum.Ignore;
+            narrationText.AddThemeColorOverride("font_color", new Color(0.82f, 0.85f, 0.90f, 1f));
+            narrationRoot.AddChild(narrationText);
+
+            DialogueHistoryPanel historyPanel = BuildDialogueHistoryPanel(panels);
+
             var panel = new DialoguePanel { Name = "DialoguePanelNode" };
             host.AddChild(panel);
-            panel.Bind(box, speaker, body, hint, choiceLabels, farewell);
+            panel.Bind(box, speaker, body, hint, choiceLabels, farewell,
+                narrationRoot, narrationText, historyButton, autoButton, skipButton, historyPanel);
 
             // 源仓建造段末行 box.SetActive(false) 的直译：默认隐藏（Bind 后设，
             // 因 Godot _Ready 早于 Bind 跑、Awake 的隐藏不生效——时序差异注记）
             box.Visible = false;
+        }
+
+        /// <summary>
+        /// DLG-04 对话历史：900×620 不透明模态，只读滚动最近 50 条，
+        /// H/Esc/关闭退出；打开时 DialoguePanel 会暂停自动推进。
+        /// </summary>
+        private static DialogueHistoryPanel BuildDialogueHistoryPanel(CanvasLayer panels)
+        {
+            var host = new Control { Name = "DialogueHistoryPanel" };
+            host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.MouseFilter = Control.MouseFilterEnum.Ignore;
+            panels.AddChild(host);
+
+            Control box = MakeWindowBox(host, "Box", 900f, 620f,
+                new Color(0.035f, 0.035f, 0.045f, 1f), 16);
+
+            PanelFactory.MakeCenteredLabel(box, "Title", "对话记录", 34, 0f, 255f, 600f, 50f);
+            Label count = PanelFactory.MakeCenteredLabel(box, "CountLabel", "最近 0 / 50 条",
+                15, 0f, 218f, 600f, 24f);
+            count.AddThemeColorOverride("font_color", new Color(0.62f, 0.65f, 0.70f, 1f));
+
+            RichTextLabel text = HudTheme.MakeRichLabel("HistoryText", 18, HorizontalAlignment.Left);
+            text.AnchorLeft = 0f; text.AnchorTop = 0f;
+            text.AnchorRight = 1f; text.AnchorBottom = 1f;
+            text.OffsetLeft = 34f; text.OffsetRight = -34f;
+            text.OffsetTop = 118f; text.OffsetBottom = -72f;
+            text.ScrollActive = true;
+            text.ScrollFollowing = true;
+            text.MouseFilter = Control.MouseFilterEnum.Stop;
+            text.AddThemeConstantOverride("line_separation", 4);
+            box.AddChild(text);
+
+            Button close = PanelFactory.MakeCenteredButton(box, "CloseButton", "关闭",
+                0f, -272f, 180f, 44f);
+
+            var panel = new DialogueHistoryPanel { Name = "DialogueHistoryPanelNode" };
+            host.AddChild(panel);
+            panel.Bind(box, text, count, close);
+            box.Visible = false;
+            return panel;
         }
 
         /// <summary>设置面板（源仓 CreateSettingsPanel 段逐值直译）：Box 760×620。</summary>
@@ -1252,7 +1325,7 @@ namespace DormitoryNotes.UI
         public static void EnsureSourcePanelOrder(CanvasLayer panels)
         {
             int earlyIndex = 0;
-            foreach (string early in new[] { "DialoguePanel", "NoticePanel" })
+            foreach (string early in new[] { "DialoguePanel", "DialogueHistoryPanel", "NoticePanel" })
             {
                 Control? node = panels.GetNodeOrNull<Control>(early);
                 if (node != null)

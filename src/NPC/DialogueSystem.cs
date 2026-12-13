@@ -60,9 +60,65 @@ namespace DormitoryNotes.NPC
         private DialogueLineData? _currentLine;
         private bool _awaitingChoice;
 
+        // DLG-04：自动推进 / 已读跳过 / 历史去重
+        private bool _auto;
+        private float _autoTimer;
+        private DialogueLineData? _lastHistoryLine;
+        private bool _replay;
+
         public bool IsActive => _script != null;
         public bool IsAwaitingChoice => _awaitingChoice;
         public string CurrentNpcId => _npc != null ? _npc.NpcId : string.Empty;
+
+        /// <summary>自动推进是否开启（跨对话保留，玩家可在对话条上随时切）。</summary>
+        public bool AutoEnabled => _auto;
+
+        /// <summary>历史面板打开时暂停自动推进，避免玩家回看时台词自己往前走。</summary>
+        public bool AutoPaused { get; set; }
+
+        /// <summary>只有整段看过一遍的对话才允许跳过（未读不给跳）。</summary>
+        public bool CanSkip => IsActive && _replay;
+
+        /// <summary>本次对话是否为「已读重播」（跳过按钮的可用条件）。</summary>
+        public bool IsReplay => _replay;
+
+        public void ToggleAuto()
+        {
+            _auto = !_auto;
+            _autoTimer = 0f;
+        }
+
+        /// <summary>
+        /// 已读跳过：快进到下一个选项/结尾。未读对话直接拒绝（返回 false），
+        /// 不让玩家靠连点跳过第一遍剧情。
+        /// </summary>
+        public bool SkipToChoice()
+        {
+            if (!CanSkip)
+                return false;
+
+            // 上限防脚本自环；正常脚本 3–12 句就撞到选项/结尾。
+            for (int guard = 0; guard < 200 && IsActive && !_awaitingChoice; guard++)
+            {
+                string nextId = _currentLine?.NextLineId ?? "";
+                if (string.IsNullOrEmpty(nextId))
+                {
+                    EndDialogue();
+                    return true;
+                }
+
+                DialogueLineData? next = FindLine(nextId);
+                if (next == null)
+                {
+                    EndDialogue();
+                    return true;
+                }
+
+                RenderLine(next);
+            }
+
+            return true;
+        }
 
         /// <summary>鼠标/触屏点击对话框推进（DLG-02）：选项句不推进，避免点空白误跳分支。</summary>
         public void RequestAdvance()
@@ -207,6 +263,14 @@ namespace DormitoryNotes.NPC
             }
         }
 
+        /// <summary>这段对话是否已经整段看完过（DLG-04 已读跳过的唯一判据）。</summary>
+        private bool HasSeenDialogue(string npcId, string dialogueId)
+        {
+            return !string.IsNullOrEmpty(npcId) && !string.IsNullOrEmpty(dialogueId)
+                && _seenDialogues.TryGetValue(npcId, out List<string>? seen)
+                && seen.Contains(dialogueId);
+        }
+
         /// <summary>记录「这段对话已经整段看完过」。空 id 与重复项直接忽略。</summary>
         private void RecordSeenDialogue(string npcId, string dialogueId)
         {
@@ -265,6 +329,10 @@ namespace DormitoryNotes.NPC
             InputActions.EnsureRegistered();
             _script = SelectDialogueFor(npc);
             LastDialogueId = _script.DialogueId;
+            _replay = HasSeenDialogue(npc.NpcId, _script.DialogueId);
+            _autoTimer = 0f;
+            _lastHistoryLine = null;
+            AutoPaused = false;
             GetTrust(npc.NpcId); // 建立默认信任度条目
 
             // E 按下触发交互后仍处于按住状态；不清掉沿状态，对话的下一帧会把
@@ -375,6 +443,17 @@ namespace DormitoryNotes.NPC
             if (advancePressed && !_advanceKeyWasPressed)
                 AdvanceLine();
             _advanceKeyWasPressed = advancePressed;
+
+            // DLG-04 自动推进：只在线性句上计时；选项句/历史面板打开时停表。
+            if (_auto && !AutoPaused && _currentLine != null)
+            {
+                _autoTimer += (float)delta;
+                if (_autoTimer >= DialoguePresentation.AutoDelaySeconds(_currentLine.Text))
+                {
+                    _autoTimer = 0f;
+                    AdvanceLine();
+                }
+            }
         }
 
         private static string ChoiceAction(int index) => index switch
@@ -506,10 +585,10 @@ namespace DormitoryNotes.NPC
         private void RenderLine(DialogueLineData line)
         {
             _currentLine = line;
+            _autoTimer = 0f;
 
-            string speaker = string.IsNullOrEmpty(line.Speaker) && _npc != null
-                ? _npc.DisplayName
-                : line.Speaker;
+            // DLG-04：空 speaker = 旁白，不再回落成 NPC 名（旧口径把「他不说话了」念成周远说话）。
+            string speaker = line.Speaker;
 
             _visibleChoices.Clear();
 
@@ -524,7 +603,16 @@ namespace DormitoryNotes.NPC
             bool hasChoices = _visibleChoices.Count > 0;
             _awaitingChoice = false;
 
-            EventBus.Publish(new DialogueLineEvent(speaker, line.Text, hasChoices));
+            // 历史：同一行因跑腿条件失败重画时不重复记；绕过行时按实际展示顺序记。
+            if (!ReferenceEquals(_lastHistoryLine, line))
+            {
+                if (!string.IsNullOrEmpty(line.Narration))
+                    DialogueHistory.Add("", line.Narration);
+                DialogueHistory.Add(speaker, line.Text);
+                _lastHistoryLine = line;
+            }
+
+            EventBus.Publish(new DialogueLineEvent(speaker, line.Text, hasChoices, line.Narration));
 
             if (hasChoices)
             {
@@ -579,6 +667,10 @@ namespace DormitoryNotes.NPC
             FocusNode = null;
             _visibleChoices.Clear();
             _awaitingChoice = false;
+            _autoTimer = 0f;
+            _lastHistoryLine = null;
+            AutoPaused = false;
+            _replay = false;
 
             EventBus.Publish(new DialogueEndedEvent(npcId));
             GameManager.Instance?.ChangeState(GameState.Playing);

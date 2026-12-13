@@ -19,9 +19,14 @@ namespace DormitoryNotes.Core.Data
     {
         /// <summary>对话内唯一 id，供 NextLineId / Choice 跳转引用。</summary>
         public string LineId = "";
-        /// <summary>留空则显示 NPC 名。</summary>
+        /// <summary>留空则显示 NPC 名；空 speaker 的整句按旁白渲染（DLG-04）。</summary>
         public string Speaker = "";
         public string Text = "";
+        /// <summary>
+        /// DLG-04：与台词同帧展示的动作 beat（「他揉了揉眼睛。」这类旁白）。
+        /// 由 ContentDrafts.Line 从混写句里拆出，台词正文只留可听见的话。
+        /// </summary>
+        public string Narration = "";
         /// <summary>线性下一句的 LineId；空 = 对话结束。</summary>
         public string NextLineId = "";
         /// <summary>非空则本句说完等待数字键选择，而非继续推进。</summary>

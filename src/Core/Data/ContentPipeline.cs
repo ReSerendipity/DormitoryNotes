@@ -167,10 +167,12 @@ namespace DormitoryNotes.Core.Data
                 }
                 else if (existing.Speaker != line.Speaker
                          || existing.Text != line.Text
+                         || existing.Narration != line.Narration
                          || existing.NextLineId != line.NextLineId)
                 {
                     existing.Speaker = line.Speaker;
                     existing.Text = line.Text;
+                    existing.Narration = line.Narration;
                     existing.NextLineId = line.NextLineId;
                     changed++;
                     // Unity 在此打"已按草稿同步（upsert 覆写标量字段，Choices 不动）"信息日志——
