@@ -4,31 +4,35 @@ using DormitoryNotes.Player;
 
 namespace DormitoryNotesGodot.Tests
 {
-    /// <summary>DLG-03 对话双人越肩机位纯几何回归。</summary>
+    /// <summary>DLG-03 对话双人越肩机位纯几何回归（机位相对玩家）。</summary>
     public class DialogueCameraRulesTests
     {
         [Fact]
-        public void Frame_SpeakerAhead_CameraSitsOnPlayerShoulderAt225m()
+        public void Frame_SpeakerAhead_CameraSitsBehindPlayerShoulder()
         {
             var (camera, lookAt) = DialogueCameraRules.Frame(
                 Vector3.Zero, new Vector3(0f, 0f, 2f));
 
-            Assert.InRange(camera.X, 0.90f, 1.00f);  // 越肩让位
-            Assert.InRange(camera.Y, 1.42f, 1.46f);
-            Assert.InRange(camera.Z, -0.30f, -0.20f); // 说话人前 2.25m，落在玩家身后 0.35m
+            Assert.InRange(camera.X, -0.78f, -0.66f);  // 肩侧让位 0.62m
+            Assert.InRange(camera.Y, 1.52f, 1.56f);
+            Assert.InRange(camera.Z, -1.10f, -1.00f); // 玩家身后 0.55m
             Assert.Equal(1.42f, lookAt.Y, 3);
             Assert.Equal(2.0f, lookAt.Z, 3);
             Assert.Equal(50f, DialogueCameraRules.Fov, 3);
         }
 
         [Fact]
-        public void Frame_NarrowRoom_ClampsTo155mAndDoesNotBuryCameraInWall()
+        public void Frame_CameraStaysBehindPlayerAtAnySpeakerDistance()
         {
-            var (camera, _) = DialogueCameraRules.Frame(
-                Vector3.Zero, new Vector3(0f, 0f, 1.2f));
-
-            Assert.InRange(camera.Z, -0.40f, -0.30f); // 1.2 - 1.55
-            Assert.True(camera.DistanceTo(new Vector3(0f, 1.42f, 1.2f)) <= 1.85f);
+            // 说话人贴脸（0.8m）或站远（8m），相机都应固定在玩家身后 0.55m，
+            // 不能因为说话人近就把相机挤到玩家身上（旧「说话人前 2.25m」的坑）。
+            foreach (float distance in new[] { 0.8f, 2.5f, 8f })
+            {
+                var (camera, _) = DialogueCameraRules.Frame(
+                    Vector3.Zero, new Vector3(0f, 0f, distance));
+                Assert.Equal(-1.05f, camera.Z, 2);
+                Assert.Equal(-0.72f, camera.X, 2);
+            }
         }
 
         [Fact]
@@ -39,8 +43,8 @@ namespace DormitoryNotesGodot.Tests
             var (left, _) = DialogueCameraRules.Frame(
                 Vector3.Zero, new Vector3(0f, 0f, 2f), -1f);
 
-            Assert.InRange(right.X, 0.90f, 1.00f);
-            Assert.InRange(left.X, -1.00f, -0.90f);
+            Assert.InRange(right.X, -0.78f, -0.66f);
+            Assert.InRange(left.X, 0.66f, 0.78f);
         }
 
         [Fact]
@@ -54,12 +58,12 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
-        public void Frame_SpeakerBehind_StillFramesBothSides()
+        public void Frame_SpeakerBehind_StillTurnsCameraAround()
         {
             var (camera, lookAt) = DialogueCameraRules.Frame(
                 Vector3.Zero, new Vector3(0f, 0f, -2f));
 
-            Assert.InRange(camera.Z, 0.25f, 0.45f);
+            Assert.InRange(camera.Z, 1.00f, 1.10f);
             Assert.Equal(-2.0f, lookAt.Z, 3);
         }
     }
