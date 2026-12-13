@@ -465,17 +465,18 @@ namespace DormitoryNotes.Audit
             Check(rotationOk, "AUD-256",
                 "六名命名 NPC 轮转款名逐字一致（k/m/o/e/k/f，5 款差异化）");
 
-            // AUD-257：真模型挂接——每名 Student 子树有 StudentModel 且 MeshInstance3D ≥6
-            // （ufbx 实测每款 6 网格：leg×2/torso/arm×2/head）
+            // AUD-257：真模型挂接——每名 Student 子树有 StudentModel；crowd_v5 是
+            // 单网格多表面（≥1），Kenney 仍是 6 网格。ART-01 后两者都算真模型。
             bool modelOk = true;
             foreach (string name in npcNames)
             {
                 var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
                 var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
-                if (model == null || CountMeshes(model) < 6)
+                if (model == null || CountMeshes(model) < 1)
                     modelOk = false;
             }
-            Check(modelOk, "AUD-257", "六名 NPC 真模型挂接（StudentModel 在树、网格 ≥6/名）");
+            Check(modelOk, "AUD-257",
+                "六名 NPC 真模型挂接（StudentModel 在树、网格 ≥1/名；crowd_v5 单网格）");
 
             // AUD-258：脚底贴地——StudentModel 世界系 AABB 底部 |y|≤5cm
             // （P0 地面平面 y=0；根系换算落位 Position.y=-BodyY 的结果判据）
@@ -494,23 +495,41 @@ namespace DormitoryNotes.Audit
             }
             Check(grounded, "AUD-258", "模型脚底贴地（世界 AABB 底部 |y|≤5cm）");
 
-            // AUD-259：FBX 自带动画库解扣（2026-11-17 用户放行，迁移计划 §3 预留项）——
-            // 每名 StudentModel 子树有 AnimationPlayer 且 walk/idle clips 在位
-            // （loop 由 BindAnimation 运行期置 Linear，判据只核存在性）。
+            // AUD-259：Kenney 路径每名 StudentModel 有 AnimationPlayer + walk/idle；
+            // crowd_v5 是 Tripo 静态网格（无骨架/动画），只允许“无 uni_* 且表面材质已染色”
+            // 的 crowd 路径跳过动画判据，不能把空模型静默放过。
             bool animOk = true;
+            int crowdCount = 0;
             foreach (string name in npcNames)
             {
                 var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
+                var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+                if (model == null)
+                {
+                    animOk = false;
+                    continue;
+                }
+
+                bool hasUniform = HasChildPrefix(model, "uni_");
+                bool crowd = !hasUniform && HasCrowdSurfaceMaterial(model);
+                if (crowd)
+                {
+                    crowdCount++;
+                    continue;
+                }
+
                 var anim = npc?.GetNodeOrNull<AnimationPlayer>("Student/StudentModel/AnimationPlayer");
                 if (anim == null || !anim.HasAnimation("walk") || !anim.HasAnimation("idle"))
                     animOk = false;
             }
-            Check(animOk, "AUD-259", "FBX 动画库在树（walk/idle clips 每名在位）");
+            Check(animOk, "AUD-259",
+                $"动画库：Kenney walk/idle 在位；crowd_v5 静态路径 {crowdCount}/6");
 
             // AUD-260（S08）：校服资产挂接——每名 StudentModel 下有 uni_* 宿主节点，内含
             // 恰好 1 张 MeshInstance3D 且 Skeleton 指向学生自身骨架（非空 = 复用 walk/idle）；
             // 三套款式（夏/秋/体育）在六人名下齐全。资产缺失/未绑骨架判红，不 skip。
             bool uniformOk = true;
+            int crowdMaterialCount = 0;
             var styleCounts = new Dictionary<string, int>();
             foreach (string name in npcNames)
             {
@@ -530,6 +549,11 @@ namespace DormitoryNotes.Audit
                 }
                 if (uni == null)
                 {
+                    if (model != null && HasCrowdSurfaceMaterial(model))
+                    {
+                        crowdMaterialCount++;
+                        continue;
+                    }
                     uniformOk = false;
                     continue;
                 }
@@ -552,8 +576,39 @@ namespace DormitoryNotes.Audit
                     uniformOk = false;
             }
 
-            Check(uniformOk && styleCounts.Count == 3, "AUD-260",
-                $"六名命名 NPC 校服挂接（单 mesh + Skeleton 复用学生骨架，实={styleCounts.Count}/3 款）");
+            Check((uniformOk && styleCounts.Count == 3) || crowdMaterialCount == 6, "AUD-260",
+                $"六名命名 NPC 校服/表面材质（Kenney {styleCounts.Count}/3 款；crowd_v5 {crowdMaterialCount}/6）");
+        }
+
+        private static bool HasChildPrefix(Node root, string prefix)
+        {
+            foreach (Node child in root.GetChildren())
+            {
+                if (child.Name.ToString().StartsWith(prefix, StringComparison.Ordinal))
+                    return true;
+                if (HasChildPrefix(child, prefix))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool HasCrowdSurfaceMaterial(Node root)
+        {
+            foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is not MeshInstance3D mesh)
+                    continue;
+                if (mesh.MaterialOverride != null)
+                    return true;
+                if (mesh.Mesh == null)
+                    continue;
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (mesh.GetSurfaceOverrideMaterial(i) != null)
+                        return true;
+                }
+            }
+            return false;
         }
 
         private static int CountMeshes(Node? root)

@@ -2006,7 +2006,10 @@ public partial class CampusSpike : Node3D
         var student = new StudentNPC { Name = "Student" };
         root.AddChild(student);
 
-        PackedScene? modelScene = LoadStudentModel(nodeName, out string modelId);
+        PackedScene? modelScene = LoadNamedCrowdModel(out string crowdId);
+        bool crowdModel = modelScene != null;
+        if (!crowdModel)
+            modelScene = LoadStudentModel(nodeName, out crowdId);
         if (modelScene != null)
         {
             // 主分支：真模型实例化。ufbx 实测 0 碰撞件（探针 2026-11-17），
@@ -2030,14 +2033,34 @@ public partial class CampusSpike : Node3D
             // 「学生站立贴地」语义目标一致，根系换算差异如实注记（验收报告 §二十一）。
             model.Position = new Vector3(0, -0.85f, 0);
 
-            // FBX 自带动画库解扣（迁移计划 §3 预留项，2026-11-17 用户放行）：
-            // 走行态 walk 循环、待立态 idle，缺席停播（StudentNPC.UpdateAnimation）。
-            student.BindAnimation(model.FindChild("AnimationPlayer", true, false)
-                as AnimationPlayer);
+            if (crowdModel)
+            {
+                // ART-01：crowd_v5 是 Tripo 静态网格（无骨架/无动画），正面朝 +X；
+                // 六名命名 NPC 只站桩，先统一成与主角同源的写实低模，衣物按名轮换，
+                // 脸部吃 CrowdV5Skin 槽，不跟衣物染色。Kenney 仍作资产缺失 fallback。
+                model.RotationDegrees = new Vector3(0, 270f, 0);
+                int variant = System.Math.Abs(StableNameHash(nodeName)) % CrowdV3Tints.Length;
+                StandardMaterial3D clothes = CrowdV3Material(variant);
+                StandardMaterial3D skin = CrowdSkinMaterial();
+                foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    if (node is not MeshInstance3D mesh)
+                        continue;
+                    if (!TryApplyCrowdSurfaces(mesh, clothes, skin))
+                        mesh.MaterialOverride = clothes;
+                }
+                student.BindAnimation(null);
+            }
+            else
+            {
+                // FBX 自带动画库解扣：走行态 walk 循环、待立态 idle。
+                student.BindAnimation(model.FindChild("AnimationPlayer", true, false)
+                    as AnimationPlayer);
+            }
         }
         else
         {
-            GD.PushError("[CampusSpike] 盘上无 Kenney 角色模型（M-5a 资产缺失）：" + modelId
+            GD.PushError("[CampusSpike] 盘上无命名 NPC 模型（M-5a 资产缺失）：" + crowdId
                 + " —— 回退胶囊拼装（学生不消失）");
             var uniform = GeometryKit.Solid("StudentUniform", new Color(0.2f, 0.33f, 0.55f));
             var backpack = GeometryKit.Solid("StudentBackpack", new Color(0.12f, 0.13f, 0.16f));
@@ -2084,7 +2107,7 @@ public partial class CampusSpike : Node3D
         // S08：校服三套（Blender 贴壳资产）——命名学生是 Kenney 骨架，骨骼名一致可直接
         // 复用 walk/idle；挂在真模型分支，降级胶囊分支无 Skeleton3D 自动跳过。
         // 款式按名稳定轮换（夏/秋/体育），换名不改变既有分配。
-        if (modelScene != null)
+        if (modelScene != null && !crowdModel)
         {
             UniformMeshes.Attach(student.GetNodeOrNull<Node3D>("StudentModel"),
                 UniformMeshes.StyleFor(nodeName));
@@ -2126,6 +2149,16 @@ public partial class CampusSpike : Node3D
         modelId = StudentModelPool[hash % StudentModelPool.Length];
         return ResourceLoader.Load<PackedScene>(
             $"res://assets/art/models/students/{modelId}.fbx");
+    }
+
+    /// <summary>ART-01：六名命名 NPC 优先用 crowd_v5 写实静态网格；缺盘回 Kenney。</summary>
+    private static PackedScene? LoadNamedCrowdModel(out string modelId)
+    {
+        const string path = "res://assets/art/models/nature/crowd_v5.glb";
+        modelId = "crowd_v5";
+        if (!ResourceLoader.Exists(path))
+            return null;
+        return ResourceLoader.Load<PackedScene>(path);
     }
 
     /// <summary>子树合并 AABB（局部系；transform 累乘 × mesh.GetAabb，探针算法搬正）。</summary>
