@@ -11,10 +11,17 @@ namespace DormitoryNotes.UI
     public static class PeriodNames
     {
         /// <summary>
-        /// 时刻感知的时段显示名（骨架：暂等价于单参版本）。
+        /// 时刻感知的时段显示名（QA-NIGHTLABEL）。LightsOut 覆盖 23:30–05:30 这一跨午夜区间，
+        /// 而天数在 00:00 就递增，于是跨日后的 00:00–05:29 会显示成「第 N 天 + 熄灯就寝」，
+        /// 读起来像新的一天还在催人就寝。这里只把这段凌晨改标为「深夜（未就寝）」，
+        /// 时段枚举、日程边界与所有按天结算逻辑一律不动。
         /// </summary>
         public static string PeriodDisplayName(TimePeriod period, int minuteOfDay)
-            => PeriodDisplayName(period);
+        {
+            if (period == TimePeriod.LightsOut && minuteOfDay < GameConstants.DayStartTime)
+                return "深夜（未就寝）";
+            return PeriodDisplayName(period);
+        }
 
         public static string PeriodDisplayName(TimePeriod period)
         {
