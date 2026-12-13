@@ -309,7 +309,7 @@ Blender（只有改资产时才用）：
    **M7BN 已解决**：13:13 重出 debug 包（203,552,946 B，含 M7BG–M7BM），装进 RMX5010 后
    19:05 晚自习 25 块亮窗 + 白条都上机了；截图 `reports/m7bm-android-*.png`。
 8. ~~移动端性能无客观实测~~ → **M7BN 已量**：`tools/atrace_fps.py` 解析 `atrace gfx` 的
-   `VkThread queueBuffer`，120Hz 屏上两段都 119.5–119.9fps、>33ms 帧 0；见 `reports/m7bm-android-fps.txt`。
+   `VkThread queueBuffer`，120Hz 屏上两段都 119.5–119.9fps（**atrace 2× 口径，实际 59–60fps**）、>33ms 帧 0；见 `reports/m7bm-android-fps.txt`。
    仍缺：低端机、60Hz 屏、发热 10 分钟后的稳态。
 9. 头发的镜面高光由 2048 roughness 贴图决定，几何改不动。
 10. `builds/probe_*.gd` 等历史探针脚本仍在 `builds/`（被 ignore，不影响构建）。
