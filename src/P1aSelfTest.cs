@@ -3027,9 +3027,15 @@ public partial class P1aSelfTest : Node
         Check(settingsBox.Visible && settings.IsOpen, "P1e 设置面板打开");
         Check(GetNode<ColorRect>("PanelsCanvas/SettingsPanel/Box/Background").Color.A == 1f,
             "P1e 设置面板底板不透明（模态遮住下层暂停文字，试玩缺陷 5）");
-        Check(GetNode<Label>("PanelsCanvas/SettingsPanel/Box/VolumeLabel").Text.Contains("静音")
+        Check(GetNode<Label>("PanelsCanvas/SettingsPanel/Box/MasterVolumeLabel").Text.Contains("主音量")
+              && GetNode<Label>("PanelsCanvas/SettingsPanel/Box/MusicVolumeLabel").Text.Contains("音乐")
+              && GetNode<Label>("PanelsCanvas/SettingsPanel/Box/SfxVolumeLabel").Text.Contains("音效")
               && GetNode<Button>("PanelsCanvas/SettingsPanel/Box/QualityButton").Text.Contains("画质"),
-            "QA-P3 设置页明确说明可用操作，不显示失效占位");
+            "AUD-02 设置页显示主/音乐/音效三档音量与画质，不显示失效占位");
+        Check(GetNode<HSlider>("PanelsCanvas/SettingsPanel/Box/MasterVolumeSlider").MaxValue == 1f
+              && GetNode<HSlider>("PanelsCanvas/SettingsPanel/Box/MusicVolumeSlider").Step == 0.05f
+              && GetNode<HSlider>("PanelsCanvas/SettingsPanel/Box/SfxVolumeSlider").Value <= 1f,
+            "AUD-02 三档音量滑杆 0..1、步进 0.05");
         var qualityButton = GetNode<Button>("PanelsCanvas/SettingsPanel/Box/QualityButton");
         VisualQuality qualityBefore = VisualQualitySettings.Current;
         try

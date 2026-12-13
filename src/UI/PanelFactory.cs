@@ -63,6 +63,33 @@ namespace DormitoryNotes.UI
             return button;
         }
 
+        /// <summary>
+        /// AUD-02：居中滑杆（0..1，步进 0.05）。只服务音量条，不改变既有按钮布局。
+        /// </summary>
+        public static HSlider MakeCenteredSlider(Control parent, string name,
+            float offsetX, float offsetY, float width, float height, float value)
+        {
+            float godotY = HudTheme.UnityY(offsetY);
+            var slider = new HSlider
+            {
+                Name = name,
+                MinValue = 0f,
+                MaxValue = 1f,
+                Step = 0.05f,
+                Value = value,
+                MouseDefaultCursorShape = Control.CursorShape.PointingHand,
+                FocusMode = Control.FocusModeEnum.All,
+            };
+            slider.AnchorLeft = 0.5f; slider.AnchorTop = 0.5f;
+            slider.AnchorRight = 0.5f; slider.AnchorBottom = 0.5f;
+            slider.OffsetLeft = offsetX - width / 2f;
+            slider.OffsetRight = offsetX + width / 2f;
+            slider.OffsetTop = godotY - height / 2f;
+            slider.OffsetBottom = godotY + height / 2f;
+            parent.AddChild(slider);
+            return slider;
+        }
+
         /// <summary>源仓 CreatePanelButton 直译：左上锚（topLeftOffset：x 右移、y 向下）
         /// + 白 12% 底（与 CreateCenteredButton 的 14% 是两档，源仓如此区分）+ 20pt 白字。
         /// 第 16 批新增（背包面板的「使用/丢弃」用这档）。</summary>

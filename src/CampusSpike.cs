@@ -150,6 +150,8 @@ public partial class CampusSpike : Node3D
         {
             UI.HudTheme.LoadPersistedAccessibility();
             UI.UiSettings.LoadView();
+            UI.UiSettings.LoadAudio();
+            World.AudioSettings.Apply();
             // HQ-10：GUI 建造环境前读画质档；缺配置回退 Medium，截图/自检不读玩家档。
             // VIS-01：允许 `--quality=Low|Medium|High` 临时覆盖，做同机位 A/B 基准，
             // 不改玩家持久化配置。
