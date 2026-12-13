@@ -180,7 +180,7 @@ namespace DormitoryNotes.World
                 : Current switch
                 {
                     VisualQuality.High => 70f,
-                    VisualQuality.Medium => 25f,
+                    VisualQuality.Medium => 20f,
                     _ => 35f,
                 };
             sun.DirectionalShadowFadeStart = 0.92f;
