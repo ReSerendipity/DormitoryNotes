@@ -102,9 +102,8 @@ run-new   speed=3.20 body=3.19 stride=0.87 proc=False ground=3.17 slip=0.02 scal
 
 - **VAL-01 8 天真人通关**：必须 OS 键鼠 + 自然时钟真人输入，自动化不能替代；未跑。
   本轮跑过引擎自检/取证机位，不代表真人通关。
-- **ART-02 剩余**：教学楼立面窗洞/空调/管线/雨棚、203 床品/衣柜、教室书包/讲台细节未做。
-- **VAL-04 / REL-01**：RMX5010 当前 `adb devices` 为 `unauthorized`，装不了包；
-  REL-01 的当前 HEAD debug APK 已重出（见下），但安装/10 分钟未验。
+- **ART-02 剩余**：清单多为既有资产（见 §13），仍缺主路 17:50 机位与逐张签收。
+- **VAL-04 / REL-01**：已装包并跑 10 分钟（见 §16）；仅对话/跑腿链路与 Godot 侧帧率读数仍缺。
 - **PERF-02**：桌面三档已测（§12），Android 热稳态/低端机/30-45-60 锁档未测。
 
 ## 8. REL-01 当前 HEAD debug APK（本轮重出）
@@ -241,3 +240,13 @@ python art\tools\check_no_code_geom.py            # 代码几何 baseline
   真机帧率仍缺 Godot 侧持续读数（`--print-fps` 传不进 Android），只有 gfxinfo 窗口统计。
 - 新缺陷：主路上路灯杆会正插在镜头中心（`val04-shot-interact/final` 同款），
   CTL-01 的 NPC/遮挡淡出仍未覆盖静态杆件。
+
+## 17. ART-04 主角近景体检（证据，未修资产）
+
+`--hero-closeup-shot` 在灰棚里出六张 1.0m/50mm 等效机位：
+`hero-closeup-front` / `-three-quarter` / `-side` / `-back` / `hero-full-body` / `hero-backpack-closeup`。
+
+- 正面 39.6° 竖 FOV 下头部占画面 > 50%，五官、鼻影、肤色可读，无明显颈部接缝（被立领遮住）。
+- 仍存缺陷：**发丝是整块头盔**，顶面有明显塑料高光；立领/肩线有锯齿状白边；
+  背包肩带与衣身交界处有贴图错位。这三条要动头发 shader/卡片与衣领几何，属资产返修，
+  本轮只出证据，未改模型。
