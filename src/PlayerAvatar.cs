@@ -22,6 +22,7 @@ namespace DormitoryNotes.Spike
         private float _camSide = CamSide;
         private float _camHeight = CamHeight;
         private float _camDist = CamDist;
+        private float _currentCamDistance = CamDist;
 
         public static PlayerAvatar? Attach(FirstPersonController owner)
         {
@@ -1653,6 +1654,7 @@ void fragment() {
             _camSide = CamSide;
             _camHeight = CamHeight;
             _camDist = CamDist;
+            _currentCamDistance = CamDist;
             _third = on;
             Visible = on;
             _owner.SetCameraPitchOffset(on ? CamPitch : 0f);
@@ -1680,6 +1682,7 @@ void fragment() {
             _camSide = side;
             _camHeight = height;
             _camDist = dist;
+            _currentCamDistance = dist;
         }
 
         /// <summary>
@@ -1691,6 +1694,7 @@ void fragment() {
             _camSide = MobileCamSide;
             _camHeight = MobileCamHeight;
             _camDist = MobileCamDist;
+            _currentCamDistance = MobileCamDist;
             _third = on;
             Visible = on;
             _owner.SetCameraPitchOffset(0f); // 移动端常规越肩不做固定俯仰偏移
@@ -1709,11 +1713,12 @@ void fragment() {
         }
 
         // WO-01：PC 默认越肩。旧 1.72m/34° 在 16:9 下会把角色头部切出画外；
-        // 改成 3.0m/40° 肩高机位：角色约占屏高 3/4、偏画面左侧，头/肩/背包完整。
+        // DLG/CTL-01（2026-12-13）：3.0m/40° 角色占屏约 78%，远高于任务书 25–40%；
+        // 改为 4.0m/50°，角色约占屏 40%，同时留出对话机位/小房间收放空间。
         private const float CamSide = 0.85f;
         private const float CamHeight = 0.45f;
-        private const float CamDist = 3.00f;
-        private const float CamFov = 40f;
+        private const float CamDist = 4.00f;
+        private const float CamFov = 50f;
         private const float CamPitch = 0.02f;
         private const float MobileCamSide = 0.50f;
         private const float MobileCamHeight = 0.55f;
@@ -1858,21 +1863,41 @@ void fragment() {
         }
 
         /// <summary>越肩相机防穿墙：从角色头部朝相机位打一条射线，被挡就缩短距离。</summary>
-        private void UpdateCameraCollision()
+        private void UpdateCameraCollision(float delta)
         {
+            // 取证机位允许负距离（相机放到角色前方），这种机位不做碰撞/淡出。
+            if (_camDist <= 0.01f)
+            {
+                _camera.Position = new Vector3(_camSide, _camHeight, _camDist);
+                _camera.Fov = CamFov;
+                Visible = _third;
+                return;
+            }
+
             var space = _owner.GetWorld3D().DirectSpaceState;
             Vector3 from = _owner.GlobalPosition + new Vector3(_camSide, _camHeight, 0f);
             Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(_camSide, _camHeight, _camDist);
             var query = PhysicsRayQueryParameters3D.Create(from, want, uint.MaxValue,
                 new Godot.Collections.Array<Rid> { _owner.GetRid() });
             var hit = space.IntersectRay(query);
-            float z = _camDist;
+            float target = _camDist;
             if (hit.Count > 0)
             {
                 var point = (Vector3)hit["position"];
-                z = Mathf.Max(0.5f, _camDist - (want - point).Length() - 0.18f);
+                target = Mathf.Max(0.5f, _camDist - (want - point).Length() - 0.18f);
             }
-            _camera.Position = new Vector3(_camSide, _camHeight, z);
+
+            // 收快放慢：贴墙时立刻拉近，离开墙面时缓慢回位，避免镜头“弹”。
+            float speed = target < _currentCamDistance ? 24f : 5f;
+            _currentCamDistance = Mathf.MoveToward(_currentCamDistance, target, speed * delta);
+            _camera.Position = new Vector3(_camSide, _camHeight, _currentCamDistance);
+
+            // 近距：FOV 从 40° 放宽到 52°，角色背/背包不再占满画面；
+            // 小于 0.78m 时隐藏角色，退化成肩后第一人称，避免镜头穿进后脑。
+            float close = Mathf.Clamp(
+                (_camDist - _currentCamDistance) / Mathf.Max(0.01f, _camDist - 1.1f), 0f, 1f);
+            _camera.Fov = Mathf.Lerp(CamFov, 58f, close);
+            Visible = _currentCamDistance > 1.1f;
         }
 
         public override void _Process(double delta)
@@ -1887,7 +1912,7 @@ void fragment() {
                 return;
             }
 
-            UpdateCameraCollision();
+            UpdateCameraCollision((float)delta);
             float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
             if (_poseLocked)
             {
