@@ -33,5 +33,16 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal("画质：中", VisualQualitySettings.ButtonLabel(VisualQuality.Medium));
             Assert.Equal("画质：高", VisualQualitySettings.ButtonLabel(VisualQuality.High));
         }
+
+        [Theory]
+        [InlineData(VisualQuality.High, false, true)]
+        [InlineData(VisualQuality.Medium, false, true)]
+        [InlineData(VisualQuality.Low, false, false)]
+        [InlineData(VisualQuality.High, true, false)]
+        [InlineData(VisualQuality.Medium, true, false)]
+        public void SsaoEnabledFor_MobileAlwaysOff(VisualQuality quality, bool mobile, bool expected)
+        {
+            Assert.Equal(expected, VisualQualitySettings.SsaoEnabledFor(quality, mobile));
+        }
     }
 }
