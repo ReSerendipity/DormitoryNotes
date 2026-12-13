@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Godot;
@@ -70,6 +71,7 @@ public partial class P1aSelfTest : Node
         await TestP1cWorld();
         TestCanteenMealTail();
         await TestP1dNpc();
+        TestArt01NamedNpcVisuals();
         TestP1eInventory();
         await TestP1eHud();
         await TestUiAccessibility();
@@ -2333,10 +2335,63 @@ public partial class P1aSelfTest : Node
     private void HandleP1dMonsterContacted(MonsterContactedEvent e) => _p1dMonsterContacted.Add(e);
     private void HandleP1dNotices(NoticeEvent e) => _p1dNotices.Add(e);
 
+    private void TestArt01NamedNpcVisuals()
+    {
+        string[] names =
+        {
+            "NPC_Roommate_A", "NPC_Roommate_B", "NPC_Roommate_C",
+            "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject",
+        };
+        int rigged = 0;
+        int animated = 0;
+        var tints = new HashSet<string>();
+        float capsuleHeight = 0f;
+        float capsuleRadius = 0f;
+
+        foreach (string name in names)
+        {
+            var npc = GetTree().Root.FindChild(name, true, false) as NPC.NpcDialogueInteractable;
+            var model = npc?.FindChild("StudentModel", true, false) as Node3D;
+            var skel = model?.FindChildren("*", "Skeleton3D", true, false)
+                .OfType<Skeleton3D>().FirstOrDefault();
+            var anim = model?.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+            if (skel != null && skel.GetBoneCount() >= 60)
+                rigged++;
+            if (anim != null && anim.HasAnimation("idle") && anim.HasAnimation("walk"))
+                animated++;
+
+            MeshInstance3D? mesh = model?.FindChildren("*", "MeshInstance3D", true, false)
+                .OfType<MeshInstance3D>().FirstOrDefault();
+            if (mesh != null)
+            {
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (mesh.GetSurfaceOverrideMaterial(i) is ShaderMaterial mat
+                        && mat.ResourceName == "NpcUniform")
+                        tints.Add(mat.GetShaderParameter("tint").AsColor().ToHtml());
+                }
+            }
+
+            var body = npc?.GetNodeOrNull<StaticBody3D>("BodyCollider");
+            if (body?.GetChild(0) is CollisionShape3D shape
+                && shape.Shape is CapsuleShape3D capsule)
+            {
+                capsuleHeight = capsule.Height;
+                capsuleRadius = capsule.Radius;
+            }
+        }
+
+        Check(rigged == 6 && animated == 6,
+            $"ART-01 六名 NPC 全部挂 67 骨骨架且 idle/walk 可播（实 rigged={rigged} animated={animated}）");
+        Check(tints.Count == 6,
+            $"ART-01 六套制服乘色互异（实 {tints.Count} 套）");
+        Check(capsuleHeight > 1.3f && capsuleHeight < 1.6f && capsuleRadius >= 0.22f,
+            $"ART-01 碰撞胶囊按视觉体宽重算（实 h={capsuleHeight:F2} r={capsuleRadius:F2}）");
+    }
+
     private async Task TestP1dNpc()
     {
         EventBus.ClearAll();
-        _p1dDlgStarted.Clear(); _p1dDlgLine.Clear(); _p1dDlgChoices.Clear();
         _p1dDlgEnded.Clear(); _p1dMonsterSpotted.Clear(); _p1dMonsterContacted.Clear();
         _p1dNotices.Clear();
         EventBus.Subscribe<DialogueStartedEvent>(HandleP1dDlgStarted);

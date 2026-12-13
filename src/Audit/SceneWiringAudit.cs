@@ -495,9 +495,8 @@ namespace DormitoryNotes.Audit
             }
             Check(grounded, "AUD-258", "模型脚底贴地（世界 AABB 底部 |y|≤5cm）");
 
-            // AUD-259：Kenney 路径每名 StudentModel 有 AnimationPlayer + walk/idle；
-            // crowd_v5 是 Tripo 静态网格（无骨架/动画），只允许“无 uni_* 且表面材质已染色”
-            // 的 crowd 路径跳过动画判据，不能把空模型静默放过。
+            // AUD-259：ART-01 起六名 NPC 统一走主角 v4 HQ 骨架（idle/walk 7 动作）；
+            // Kenney 仍作 fallback。空模型/缺动作仍判红。
             bool animOk = true;
             int crowdCount = 0;
             foreach (string name in npcNames)
@@ -523,18 +522,25 @@ namespace DormitoryNotes.Audit
                     animOk = false;
             }
             Check(animOk, "AUD-259",
-                $"动画库：Kenney walk/idle 在位；crowd_v5 静态路径 {crowdCount}/6");
+                $"动画库：六名 NPC walk/idle 在位（crowd_v5 静态 fallback {crowdCount}/6）");
 
             // AUD-260（S08）：校服资产挂接——每名 StudentModel 下有 uni_* 宿主节点，内含
             // 恰好 1 张 MeshInstance3D 且 Skeleton 指向学生自身骨架（非空 = 复用 walk/idle）；
             // 三套款式（夏/秋/体育）在六人名下齐全。资产缺失/未绑骨架判红，不 skip。
             bool uniformOk = true;
             int crowdMaterialCount = 0;
+            int riggedCount = 0;
             var styleCounts = new Dictionary<string, int>();
             foreach (string name in npcNames)
             {
                 var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
                 var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+                if (model != null && HasRiggedNpcSurface(model))
+                {
+                    riggedCount++;
+                    continue;
+                }
+
                 Node? uni = null;
                 if (model != null)
                 {
@@ -576,8 +582,29 @@ namespace DormitoryNotes.Audit
                     uniformOk = false;
             }
 
-            Check((uniformOk && styleCounts.Count == 3) || crowdMaterialCount == 6, "AUD-260",
-                $"六名命名 NPC 校服/表面材质（Kenney {styleCounts.Count}/3 款；crowd_v5 {crowdMaterialCount}/6）");
+            Check((uniformOk && styleCounts.Count == 3) || crowdMaterialCount == 6 || riggedCount == 6,
+                "AUD-260",
+                $"六名命名 NPC 校服/表面材质（Kenney {styleCounts.Count}/3 款；rigged {riggedCount}/6；crowd_v5 {crowdMaterialCount}/6）");
+        }
+
+        /// <summary>ART-01：NPC 是否走主角 v4 HQ 骨架 + NpcRiggedVisual 表面（NpcUniform/NpcHead）。</summary>
+        private static bool HasRiggedNpcSurface(Node root)
+        {
+            if (root.FindChildren("*", "Skeleton3D", true, false).Count == 0)
+                return false;
+
+            foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is not MeshInstance3D mesh || mesh.Mesh == null)
+                    continue;
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    Material? mat = mesh.GetSurfaceOverrideMaterial(i);
+                    if (mat != null && (mat.ResourceName == "NpcUniform" || mat.ResourceName == "NpcHead"))
+                        return true;
+                }
+            }
+            return false;
         }
 
         private static bool HasChildPrefix(Node root, string prefix)

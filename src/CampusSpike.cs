@@ -160,7 +160,7 @@ public partial class CampusSpike : Node3D
                 if (arg == "--p1e-shot" || arg == "--p9-shot" || arg == "--p1g-shot" || arg == "--p1d-dorm"
                     || arg == "--p1h-hall" || arg == "--p1i-uniform" || arg == "--p1lib-shot"
                     || arg == "--p1site-shot" || arg == "--s21-shot" || arg == "--s22-shot"
-                    || arg == "--hero-closeup-shot")
+                    || arg == "--hero-closeup-shot" || arg == "--art01-shot")
                 {
                     screenshotRun = true;
                     _screenshotRun = true;
@@ -315,6 +315,11 @@ public partial class CampusSpike : Node3D
         {
             // S06 宿舍 203 集成取证四机位（--p1d-dorm 门控，dev-only；同 --p1g-shot 自装最小运行栈）
             AddChild(new P1dDormShot());
+        }
+        else if (Art01Shot.IsRequested())
+        {
+            // ART-01 六套外观 / idle+walk 取证（--art01-shot，dev-only）
+            AddChild(new Art01Shot());
         }
         else if (Dlg03Shot.IsRequested())
         {
@@ -2051,6 +2056,9 @@ public partial class CampusSpike : Node3D
         var student = new StudentNPC { Name = "Student" };
         root.AddChild(student);
 
+        float bodyRadius = 0.18f;
+        float bodyHeight = 1.7f;
+
         PackedScene? modelScene = LoadNamedCrowdModel(out string crowdId);
         bool crowdModel = modelScene != null;
         if (!crowdModel)
@@ -2070,6 +2078,10 @@ public partial class CampusSpike : Node3D
             {
                 float s = 1.45f / rawHeight;
                 model.Scale = new Vector3(s, s, s);
+                // ART-01：碰撞胶囊按视觉体宽/身高重算（不再固定 0.18×1.7）。
+                bodyHeight = rawHeight * s;
+                bodyRadius = Mathf.Clamp(Mathf.Max(aabb.Size.X, aabb.Size.Z) * s * 0.5f,
+                    0.22f, 0.34f);
             }
 
             // 落位：ufbx 实测 FBX 原点=脚底（vmin_y=0、身高 2.7，探针 2026-11-17）→
@@ -2080,21 +2092,32 @@ public partial class CampusSpike : Node3D
 
             if (crowdModel)
             {
-                // ART-01：crowd_v5 是 Tripo 静态网格（无骨架/无动画），正面朝 +X；
-                // 六名命名 NPC 只站桩，先统一成与主角同源的写实低模，衣物按名轮换，
-                // 脸部吃 CrowdV5Skin 槽，不跟衣物染色。Kenney 仍作资产缺失 fallback。
+                // ART-01：用已验收的主角 v4 HQ 骨架/动作实例化（67 骨、7 动作、1.70m），
+                // 按表面换材质：hero_head 走头部贴图，其余走身体图集 + 六套制服乘色。
                 model.RotationDegrees = new Vector3(0, 270f, 0);
-                int variant = System.Math.Abs(StableNameHash(nodeName)) % CrowdV3Tints.Length;
-                StandardMaterial3D clothes = CrowdV3Material(variant);
-                StandardMaterial3D skin = CrowdSkinMaterial();
-                foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
+                // 六名具名 NPC 固定占满六套外观（哈希会撞色：实测 A/C/Homeroom/Subject 都落 5）。
+                int variant = nodeName switch
                 {
-                    if (node is not MeshInstance3D mesh)
-                        continue;
-                    if (!TryApplyCrowdSurfaces(mesh, clothes, skin))
-                        mesh.MaterialOverride = clothes;
+                    "NPC_Roommate_A" => 0,
+                    "NPC_Roommate_B" => 1,
+                    "NPC_Roommate_C" => 2,
+                    "NPC_ClassRep" => 3,
+                    "NPC_Homeroom" => 4,
+                    "NPC_Subject" => 5,
+                    _ => System.Math.Abs(StableNameHash(nodeName)) % 6,
+                };
+                NPC.NpcRiggedVisual.Apply(model, variant);
+
+                var crowdAnim = model.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+                student.BindAnimation(crowdAnim);
+                if (crowdAnim != null)
+                {
+                    if (crowdAnim.HasAnimation("idle"))
+                        crowdAnim.Play("idle");
+                    GD.Print($"[ART-01] {nodeName} rigged npc variant={variant} clips=" +
+                             $"{crowdAnim.GetAnimationList().Length} skeleton=" +
+                             $"{model.FindChildren("*", "Skeleton3D", true, false).Count}");
                 }
-                student.BindAnimation(null);
             }
             else
             {
@@ -2143,7 +2166,7 @@ public partial class CampusSpike : Node3D
         var colliderBody = new StaticBody3D { Name = "BodyCollider" };
         colliderBody.AddChild(new CollisionShape3D
         {
-            Shape = new CapsuleShape3D { Radius = 0.18f, Height = 1.7f },
+            Shape = new CapsuleShape3D { Radius = bodyRadius, Height = bodyHeight },
         });
         root.AddChild(colliderBody);
 
@@ -2196,11 +2219,14 @@ public partial class CampusSpike : Node3D
             $"res://assets/art/models/students/{modelId}.fbx");
     }
 
-    /// <summary>ART-01：六名命名 NPC 优先用 crowd_v5 写实静态网格；缺盘回 Kenney。</summary>
+    /// <summary>
+    /// ART-01：六名命名 NPC 用主角 v4 HQ 骨架（idle/walk/run 7 动作），按名换制服/发色；
+    /// 缺盘回 Kenney。crowd_v5 重绑实验已证伪（躯干权重迁移会炸），不再走那条路。
+    /// </summary>
     private static PackedScene? LoadNamedCrowdModel(out string modelId)
     {
-        const string path = "res://assets/art/models/nature/crowd_v5.glb";
-        modelId = "crowd_v5";
+        const string path = "res://assets/art/models/avatar/ai_hero_v4_hq.glb";
+        modelId = "hero_v4_hq_npc";
         if (!ResourceLoader.Exists(path))
             return null;
         return ResourceLoader.Load<PackedScene>(path);
