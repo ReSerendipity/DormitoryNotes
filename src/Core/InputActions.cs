@@ -10,7 +10,8 @@ namespace DormitoryNotes.Core;
 /// 启动时幂等注册默认键位；以后要做改键面板，只需换 InputMap 里的 events，
 /// 业务代码不用动。
 ///
-/// 只补「没有 events」的动作，不覆盖玩家/工程里已配置的绑定。
+/// CTL-02（2026-12-13）：补手柄按钮与左摇杆轴；对话推进/选项也走 InputMap，
+/// 不再在 DialogueSystem 里硬编码 E/Enter/Space/1-4。
 /// </summary>
 public static class InputActions
 {
@@ -23,6 +24,11 @@ public static class InputActions
     public const string Crouch = "dn_crouch";
     public const string Interact = "dn_interact";
     public const string ToggleView = "dn_toggle_view";
+    public const string DialogueAdvance = "dn_dialogue_advance";
+    public const string DialogueChoice1 = "dn_dialogue_choice_1";
+    public const string DialogueChoice2 = "dn_dialogue_choice_2";
+    public const string DialogueChoice3 = "dn_dialogue_choice_3";
+    public const string DialogueChoice4 = "dn_dialogue_choice_4";
 
     private static bool _registered;
 
@@ -42,22 +48,101 @@ public static class InputActions
         AddKey(Interact, Key.E);
         AddKey(ToggleView, Key.V);
 
+        // 对话：E/Enter/Space 推进；1-4 选项（与鼠标点击共用同一语义）。
+        AddKey(DialogueAdvance, Key.E);
+        AddKey(DialogueAdvance, Key.Enter);
+        AddKey(DialogueAdvance, Key.Space);
+        AddKey(DialogueChoice1, Key.Key1);
+        AddKey(DialogueChoice2, Key.Key2);
+        AddKey(DialogueChoice3, Key.Key3);
+        AddKey(DialogueChoice4, Key.Key4);
+
+        // 手柄：A 跳/推进，B 蹲，X 交互，Y 切视角，左摇杆移动。
+        AddJoyButton(Jump, JoyButton.A);
+        AddJoyButton(Crouch, JoyButton.B);
+        AddJoyButton(Interact, JoyButton.X);
+        AddJoyButton(ToggleView, JoyButton.Y);
+        AddJoyButton(DialogueAdvance, JoyButton.A);
+        AddJoyButton(DialogueChoice1, JoyButton.DpadUp);
+        AddJoyButton(DialogueChoice2, JoyButton.DpadRight);
+        AddJoyButton(DialogueChoice3, JoyButton.DpadDown);
+        AddJoyButton(DialogueChoice4, JoyButton.DpadLeft);
+
+        AddJoyAxis(MoveForward, JoyAxis.LeftY, -1f);
+        AddJoyAxis(MoveBack, JoyAxis.LeftY, 1f);
+        AddJoyAxis(MoveLeft, JoyAxis.LeftX, -1f);
+        AddJoyAxis(MoveRight, JoyAxis.LeftX, 1f);
+
+        SetDeadzone(MoveForward, 0.18f);
+        SetDeadzone(MoveBack, 0.18f);
+        SetDeadzone(MoveLeft, 0.18f);
+        SetDeadzone(MoveRight, 0.18f);
+
         _registered = true;
+    }
+
+    private static void EnsureAction(string action)
+    {
+        if (!InputMap.HasAction(action))
+            InputMap.AddAction(action);
     }
 
     private static void AddKey(string action, Key physicalKey)
     {
-        if (!InputMap.HasAction(action))
-            InputMap.AddAction(action);
+        EnsureAction(action);
 
-        // 已有绑定（工程或玩家改键）不覆盖
-        if (InputMap.ActionGetEvents(action).Count > 0)
-            return;
+        foreach (InputEvent existing in InputMap.ActionGetEvents(action))
+        {
+            if (existing is InputEventKey key && key.PhysicalKeycode == physicalKey)
+                return;
+        }
 
         InputMap.ActionAddEvent(action, new InputEventKey
         {
             PhysicalKeycode = physicalKey,
             Device = -1,
         });
+    }
+
+    private static void AddJoyButton(string action, JoyButton button)
+    {
+        EnsureAction(action);
+
+        foreach (InputEvent existing in InputMap.ActionGetEvents(action))
+        {
+            if (existing is InputEventJoypadButton joy && joy.ButtonIndex == button)
+                return;
+        }
+
+        InputMap.ActionAddEvent(action, new InputEventJoypadButton
+        {
+            ButtonIndex = button,
+            Device = -1,
+        });
+    }
+
+    private static void AddJoyAxis(string action, JoyAxis axis, float value)
+    {
+        EnsureAction(action);
+
+        foreach (InputEvent existing in InputMap.ActionGetEvents(action))
+        {
+            if (existing is InputEventJoypadMotion motion &&
+                motion.Axis == axis && Mathf.IsEqualApprox(motion.AxisValue, value))
+                return;
+        }
+
+        InputMap.ActionAddEvent(action, new InputEventJoypadMotion
+        {
+            Axis = axis,
+            AxisValue = value,
+            Device = -1,
+        });
+    }
+
+    private static void SetDeadzone(string action, float deadzone)
+    {
+        EnsureAction(action);
+        InputMap.ActionSetDeadzone(action, deadzone);
     }
 }

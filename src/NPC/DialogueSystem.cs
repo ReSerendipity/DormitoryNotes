@@ -262,15 +262,14 @@ namespace DormitoryNotes.NPC
             _npc = npc;
             FocusNode = focusNode;
             FocusFeetOffset = focusFeetOffset;
+            InputActions.EnsureRegistered();
             _script = SelectDialogueFor(npc);
             LastDialogueId = _script.DialogueId;
             GetTrust(npc.NpcId); // 建立默认信任度条目
 
             // E 按下触发交互后仍处于按住状态；不清掉沿状态，对话的下一帧会把
             // 同一次 E 当成“继续”，第一句甚至选项句会被瞬间跳过。
-            _advanceKeyWasPressed = Input.IsPhysicalKeyPressed(Key.E)
-                                     || Input.IsPhysicalKeyPressed(Key.Enter)
-                                     || Input.IsPhysicalKeyPressed(Key.Space);
+            _advanceKeyWasPressed = Input.IsActionPressed(InputActions.DialogueAdvance);
             for (int i = 0; i < _choiceKeyWasPressed.Length; i++)
                 _choiceKeyWasPressed[i] = false;
 
@@ -364,7 +363,7 @@ namespace DormitoryNotes.NPC
                 int count = Mathf.Min(_visibleChoices.Count, MaxDisplayedChoices);
                 for (int i = 0; i < count; i++)
                 {
-                    bool pressed = Input.IsPhysicalKeyPressed(Key.Key1 + i);
+                    bool pressed = Input.IsActionPressed(ChoiceAction(i));
                     if (pressed && !_choiceKeyWasPressed[i])
                         SelectChoice(i);
                     _choiceKeyWasPressed[i] = pressed;
@@ -372,14 +371,19 @@ namespace DormitoryNotes.NPC
                 return;
             }
 
-            bool advancePressed =
-                Input.IsPhysicalKeyPressed(Key.E) ||
-                Input.IsPhysicalKeyPressed(Key.Enter) ||
-                Input.IsPhysicalKeyPressed(Key.Space);
+            bool advancePressed = Input.IsActionPressed(InputActions.DialogueAdvance);
             if (advancePressed && !_advanceKeyWasPressed)
                 AdvanceLine();
             _advanceKeyWasPressed = advancePressed;
         }
+
+        private static string ChoiceAction(int index) => index switch
+        {
+            0 => InputActions.DialogueChoice1,
+            1 => InputActions.DialogueChoice2,
+            2 => InputActions.DialogueChoice3,
+            _ => InputActions.DialogueChoice4,
+        };
 
         /// <summary>自检直驱：线性推进一句（与 _Process 的 E 键共用真源）。</summary>
         public void DebugAdvance() => AdvanceLine();
