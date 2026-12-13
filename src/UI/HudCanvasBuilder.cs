@@ -424,10 +424,10 @@ namespace DormitoryNotes.UI
             host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
 
-            // DLG-01：正文 22px / 选项 20px / 说话人 24px；框高按字号档缩放。
-            // 1080p 基准下 1120×340，150% 档 1120×510，仍不遮角色上半身。
+            // DLG-01 / DLG-05：正文 22px / 选项 20px / 说话人 24px；框高按字号档缩放。
+            // 1080p 基准下 1120×370，150% 档 1120×555；6 行选项不压提示。
             float s = Mathf.Max(1f, HudTheme.FontScale);
-            float boxHeight = 340f * s;
+            float boxHeight = 370f * s;
 
             var box = new Control { Name = "Box" };
             HudTheme.PlaceBottomCenter(box, 86f, 1120f, boxHeight);
@@ -452,21 +452,21 @@ namespace DormitoryNotes.UI
             Label body = HudTheme.MakeLabel("Body", 22, HorizontalAlignment.Left);
             body.VerticalAlignment = VerticalAlignment.Top;
             body.Position = new Vector2(24f, 54f * s);
-            body.Size = new Vector2(1072f, 120f * s);
+            body.Size = new Vector2(1072f, 110f * s);
             body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             body.ClipText = true;
             body.MouseFilter = Control.MouseFilterEnum.Ignore;
             body.AddThemeConstantOverride("line_spacing", 6);
             box.AddChild(body);
 
-            // 4 行选项：DialogueSystem.MaxDisplayedChoices 与行数一致（第 4 行留给跑腿选项）。
+            // 6 行选项：DialogueSystem.MaxDisplayedChoices 与行数一致（跑腿选项也在其中）。
             // 序号富文本 → RichTextLabel BBCode（Label 无 BBCode 解析，上批实证）
-            var choiceLabels = new RichTextLabel?[4];
+            var choiceLabels = new RichTextLabel?[6];
             for (int i = 0; i < choiceLabels.Length; i++)
             {
                 RichTextLabel choice = HudTheme.MakeRichLabel("Choice_" + i, 20, HorizontalAlignment.Left);
-                choice.Position = new Vector2(40f, (184f + i * 30f) * s);
-                choice.Size = new Vector2(1040f, 26f * s);
+                choice.Position = new Vector2(40f, (170f + i * 27f) * s);
+                choice.Size = new Vector2(1040f, 24f * s);
                 choice.MouseFilter = Control.MouseFilterEnum.Ignore;
                 box.AddChild(choice);
                 choiceLabels[i] = choice;
