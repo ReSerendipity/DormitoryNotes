@@ -1,11 +1,11 @@
 $adb = 'C:\Users\HONOR\AppData\Local\Android\Sdk\platform-tools\adb.exe'
 $repo = 'C:\Users\HONOR\repo\DormitoryNotes'
 $dev = 'dc57ebe3'
-$log = Join-Path $repo 'reports\_val04-run.log'
+$log = Join-Path $repo 'reports\_val04c-run.log'
 "VAL04 start $(Get-Date -Format 'HH:mm:ss')" | Out-File -FilePath $log -Encoding utf8
 
 # logcat 后台抓 godot 与崩溃
-$cat = Start-Process -FilePath $adb -ArgumentList @('-s', $dev, 'logcat', '-v', 'time', '-s', 'godot:V', 'AndroidRuntime:E', 'libc:F') -RedirectStandardOutput (Join-Path $repo 'reports\_val04-godot.log') -NoNewWindow -PassThru
+$cat = Start-Process -FilePath $adb -ArgumentList @('-s', $dev, 'logcat', '-v', 'time', '-s', 'godot:V', 'AndroidRuntime:E', 'libc:F') -RedirectStandardOutput (Join-Path $repo 'reports\_val04c-godot.log') -NoNewWindow -PassThru
 
 function Snap([string]$name) {
     & $adb -s $dev shell screencap -p /sdcard/$name.png | Out-Null
@@ -18,11 +18,11 @@ for ($i = 1; $i -le 10; $i++) {
     $temp = & $adb -s $dev shell dumpsys battery | Select-String -Pattern 'temperature'
     $focus = (& $adb -s $dev shell dumpsys activity activities | Select-String -Pattern 'topResumedActivity' | Select-Object -First 1)
     "VAL04 t=$($i)m thermal=$thermal battery=$($temp -join '') top=$($focus -join '')" | Out-File -FilePath $log -Append -Encoding utf8
-    if ($i -eq 1 -or $i -eq 5 -or $i -eq 10) { Snap ("val04-shot-" + $i + "m") }
+    if ($i -eq 1 -or $i -eq 5 -or $i -eq 10) { Snap ("val04c-shot-" + $i + "m") }
 }
 
 # 收尾：帧统计 + 截图 + 结束进程
-& $adb -s $dev shell dumpsys gfxinfo com.reserendipity.dormitorynotes > (Join-Path $repo 'reports\_val04-gfxinfo.txt')
-Snap 'val04-shot-final'
+& $adb -s $dev shell dumpsys gfxinfo com.reserendipity.dormitorynotes > (Join-Path $repo 'reports\_val04c-gfxinfo.txt')
+Snap 'val04c-shot-final'
 Stop-Process -Id $cat.Id -Force
 "VAL04 done $(Get-Date -Format 'HH:mm:ss')" | Out-File -FilePath $log -Append -Encoding utf8
