@@ -106,6 +106,9 @@ namespace DormitoryNotes.UI
             if (!_visibleControls)
                 return;
 
+            // Godot 在 stretch=canvas_items 下已经把触摸点换算到视口坐标
+            // （真机日志：window 2382,901 → pos 2034.98,769.84，视口 2375×1080），
+            // 这里不能再除一次。之前「用」点不中，是复盘时用了窗口像素当按钮坐标。
             if (e is InputEventScreenTouch touch)
             {
                 if (touch.Pressed)
@@ -138,8 +141,21 @@ namespace DormitoryNotes.UI
                             Player.MobileJumpEdge = true;
                         break;
                     case "interact":
+                        // 懒解析：MobileControls 在 SpawnPlayer 里建、InteractionSystem 在
+                        // MountRuntimeSystems 里才挂到玩家身上，_Ready 那一刻查不到，
+                        // 缓存下来就永远是 null——真机「用」键点了等于没点（2026-12-14 定位）。
+                        _interaction ??= Player?.GetNodeOrNull<InteractionSystem>("InteractionSystem");
                         if (_interaction != null)
+                        {
                             _interaction.MobileInteractEdge = true;
+                            if (OS.IsDebugBuild())
+                                GD.Print($"[MOBILE] interact target=" +
+                                         $"{_interaction.CurrentTarget?.PromptText ?? "none"}");
+                        }
+                        else if (OS.IsDebugBuild())
+                        {
+                            GD.Print("[MOBILE] interact but InteractionSystem missing");
+                        }
                         break;
                     case "crouch":
                         Player?.ToggleCrouchMobile();
