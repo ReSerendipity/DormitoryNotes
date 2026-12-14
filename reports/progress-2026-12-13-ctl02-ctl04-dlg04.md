@@ -314,3 +314,33 @@ Godot 默认 `hit_from_inside=false` 直接穿透，相机照旧停在 4m 的柱
 - 宿舍门口「宿舍公告」木牌、以及宿舍楼「公共电话」箱体，从背面看文字是镜像的
   （`val04d-04-dialogue.png` / `val04f-04-aim.png`）。说明牌面用了双面材质但只画了正面 UV，
   背面应补一层素色或直接单面渲染。属 ART-02 小项，未改。
+
+## 23. VAL-04 真机「用」键失灵：根因与修复（`92efd7a`）
+
+上一节 §21 的猜测证实是**代码缺陷**，不是准星问题：
+
+- `MobileControls._Ready` 里 `_interaction = Player.GetNodeOrNull<InteractionSystem>(...)`，
+  但 `SpawnPlayer()`（`CampusSpike.cs:221`，挂 MobileControls）跑在
+  `MountRuntimeSystems()`（`:249`，才把 InteractionSystem 挂到玩家身上）之前，
+  缓存一次性写死为 `null`，`case "interact"` 的 `if (_interaction != null)` 永远不成立。
+- 真机日志实证：加临时打印后，触摸点**精确落在按钮中心**
+  （window 2382,901 → viewport 2034.98,769.84，按钮中心 2035,770，视口 2375×1080），
+  仍然没有任何交互日志；把 `_interaction` 改成懒解析后立刻出现
+  `[MOBILE] interact target=与李笑（值日生）交谈`。
+- 顺带纠正一个误判：Godot 在 `stretch=canvas_items` 下**已经**把触摸换算到视口坐标，
+  不需要再乘逆变换（中途加过一次，反而把按钮全点飞，已回退）。
+
+真机端到端（debug 包 + `run-as` 灌存档到 203 门口）：
+
+1. 交互提示 `[E] 与李笑（值日生）交谈`；
+2. 点「用」→ 对话打开：旁白条「他正把饭票数了一遍，又折起来塞进笔袋。」+
+   李笑「你中午去食堂？」+ 两个选项 + 历史/自动/跳过/告辞；
+3. 点一下推进 → 李笑「不用不用……唉，那你看办。素的多半份就行，别加肉。」；
+4. 点「历史」→ 900×620「对话记录 最近 3 / 50 条」，三条按旁白/李笑分色；
+5. 点「告辞」→ 回到游玩态，交互提示恢复。
+
+证据：`reports/val04h-02-dialogue.png`、`val04h-05-history.png`、`val04h-07-exit.png`，
+日志 `reports/_val04h-logcat.txt`。
+
+**遗留**：蹲/跑/跳三个键走的也是同一个 `PadButton` 命中链，本轮未逐个点验；
+§22 的镜像贴图未修。
