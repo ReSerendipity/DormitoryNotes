@@ -1600,6 +1600,9 @@ void fragment() {
         /// <summary>WO-09d 取证：当前实际在播的 clip 名（张望/坐姿都要看这一眼）。</summary>
         public string DebugActiveClip => _activeClip;
 
+        /// <summary>CTL-01 取证：第三人称当前实际相机距离（贴墙拉近后应明显小于 CamDist）。</summary>
+        public float DebugCameraDistance => _currentCamDistance;
+
         /// <summary>M7BP 取证：头骨世界坐标（蹲下后整体高度变化）。</summary>
         public bool TryGetHeadWorld(out Vector3 head)
         {
@@ -1953,16 +1956,24 @@ void fragment() {
             }
 
             var space = _owner.GetWorld3D().DirectSpaceState;
-            Vector3 from = _owner.GlobalPosition + new Vector3(_camSide, _camHeight, 0f);
+            // 起点放头部（不再带肩侧偏移）：带偏移时人贴着柱子站，起点会落进柱子内部，
+            // Godot 默认 hit_from_inside=false 的射线直接穿过去，相机就停在柱子里——
+            // 2026-12-13 真机截图里主角被整根灯柱挡没，就是这个原因。
+            Vector3 from = _owner.GlobalPosition + new Vector3(0f, _camHeight, 0f);
             Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(_camSide, _camHeight, _camDist);
             var query = PhysicsRayQueryParameters3D.Create(from, want, uint.MaxValue,
                 new Godot.Collections.Array<Rid> { _owner.GetRid() });
+            query.HitFromInside = true;
             var hit = space.IntersectRay(query);
             float target = _camDist;
             if (hit.Count > 0)
             {
                 var point = (Vector3)hit["position"];
-                target = Mathf.Max(0.5f, _camDist - (want - point).Length() - 0.18f);
+                // 按「命中点占全长的比例」换算回相机距离：相机轴带肩侧偏移，
+                // 直接减 (want-point) 会把横向分量算成纵深，贴柱时拉得过头。
+                float full = Mathf.Max(0.01f, (want - from).Length());
+                float t = Mathf.Clamp((point - from).Length() / full, 0f, 1f);
+                target = Mathf.Max(0.45f, _camDist * t - 0.20f);
             }
 
             // 收快放慢：贴墙时立刻拉近，离开墙面时缓慢回位，避免镜头“弹”。
