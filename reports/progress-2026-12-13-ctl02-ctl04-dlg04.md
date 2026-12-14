@@ -344,3 +344,14 @@ Godot 默认 `hit_from_inside=false` 直接穿透，相机照旧停在 4m 的柱
 
 **遗留**：蹲/跑/跳三个键走的也是同一个 `PadButton` 命中链，本轮未逐个点验；
 §22 的镜像贴图未修。
+
+## 24. 真机蹲键与帧率读数补充
+
+- 同一套 `PadButton` 命中链点「蹲」有效：角色明显下蹲（膝弯、重心下降），
+  说明按钮层本身没坏，坏的只有 `interact` 分支那个 null 缓存。
+  证据：`reports/val04h-08-crouch.png`。
+- 设备稳态帧率（Godot 自带 DRS 日志，debug 包）：
+  `[DRS] state scale=0.90 frame=16.7ms gpu=11.4–12.5ms`，
+  即 **60fps 锁满、GPU 11–12ms**，动态分辨率停在 0.90 档；
+  另有 `[P9] quality=Medium average=59.7fps (>=45, player-selected)`。
+  这是 VAL-04/PERF-02 第一份真机「持续」帧率读数（此前只有 gfxinfo 窗口统计）。
