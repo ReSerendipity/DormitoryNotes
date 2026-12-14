@@ -321,6 +321,11 @@ public partial class CampusSpike : Node3D
             // ART-01 六套外观 / idle+walk 取证（--art01-shot，dev-only）
             AddChild(new Art01Shot());
         }
+        else if (Ctl01PillarProbe.IsRequested())
+        {
+            // CTL-01 静态遮挡取证（--ctl01-pillar 门控，dev-only）
+            AddChild(new Ctl01PillarProbe());
+        }
         else if (Ctl02FrameStrip.IsRequested())
         {
             // CTL-02 12 帧步态 contact sheet（--ctl02-frames 门控，dev-only）
