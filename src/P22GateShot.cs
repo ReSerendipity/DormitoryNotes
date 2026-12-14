@@ -1489,6 +1489,13 @@ namespace DormitoryNotes.Spike
             HideDebugChrome();
             if (GetTree().Root.FindChild("HUDCanvas", true, false) is CanvasLayer hud)
                 hud.Visible = false;
+            // 主菜单挂在 PanelsCanvas 上，不是 HUDCanvas；开机还有一个 ZIndex=100 的
+            // BootSplash（静帧键艺 + 缓推），两者都会盖住取证画面——2026-12-13 的
+            // duskcurve 六张全是键艺，就是漏了这个。
+            if (GetTree().Root.FindChild("MainMenuPanel", true, false) is CanvasItem menu)
+                menu.Visible = false;
+            if (GetTree().Root.FindChild("BootSplash", true, false) is Node splash)
+                splash.QueueFree();
 
             FirstPersonController player = GetNode<FirstPersonController>("../Player");
             Camera3D camera = player.GetNode<Camera3D>("Camera3D");
