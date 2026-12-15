@@ -11,10 +11,10 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void SplitsActionBeatFromQuotedSpeech()
         {
-            DialogueBeat beat = DialoguePresentation.Normalize("周远",
+            DialogueBeat beat = DialoguePresentation.Normalize("周晚",
                 "他揉了揉眼睛：「行，那我等着。过了早饭点我可不吃了。」");
 
-            Assert.Equal("周远", beat.Speaker);
+            Assert.Equal("周晚", beat.Speaker);
             Assert.Equal("他揉了揉眼睛。", beat.Narration);
             Assert.Equal("行，那我等着。过了早饭点我可不吃了。", beat.Text);
         }
@@ -33,7 +33,7 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void PureThirdPersonActionBecomesNarration()
         {
-            DialogueBeat beat = DialoguePresentation.Normalize("周远",
+            DialogueBeat beat = DialoguePresentation.Normalize("周晚",
                 "他把餐盘接过去，先喝了口粥，含混地说了句谢了，下回帮你占座。");
 
             Assert.Equal("", beat.Speaker);
@@ -44,7 +44,7 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void KeepsTailHintAfterQuote()
         {
-            DialogueBeat beat = DialoguePresentation.Normalize("周远",
+            DialogueBeat beat = DialoguePresentation.Normalize("周晚",
                 "他点点头：「中午我走不开。」\n（跑腿：午餐时段内取便当）");
 
             Assert.Equal("他点点头。", beat.Narration);
@@ -54,10 +54,10 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void LeavesNormalSpeechUntouched()
         {
-            DialogueBeat beat = DialoguePresentation.Normalize("周远",
+            DialogueBeat beat = DialoguePresentation.Normalize("周晚",
                 "昨晚熄灯以后，走廊里那串脚步声，你也听见了吧？");
 
-            Assert.Equal("周远", beat.Speaker);
+            Assert.Equal("周晚", beat.Speaker);
             Assert.Equal("", beat.Narration);
             Assert.Equal("昨晚熄灯以后，走廊里那串脚步声，你也听见了吧？", beat.Text);
         }
@@ -65,11 +65,11 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void DoesNotTreatMentionOfThirdPersonAsPovLeak()
         {
-            Assert.False(DialoguePresentation.IsPovLeak("周远", "他比我还睡不成，硬撑。"));
+            Assert.False(DialoguePresentation.IsPovLeak("周晚", "他比我还睡不成，硬撑。"));
             Assert.False(DialoguePresentation.IsPovLeak("班主任",
                 "他嘴松，但没说全。表我签发在后黑板角上。"));
-            Assert.True(DialoguePresentation.IsPovLeak("周远", "他又翻了个身。"));
-            Assert.True(DialoguePresentation.IsPovLeak("周远", "（他愣了一下）我……先不去了。"));
+            Assert.True(DialoguePresentation.IsPovLeak("周晚", "他又翻了个身。"));
+            Assert.True(DialoguePresentation.IsPovLeak("周晚", "（他愣了一下）我……先不去了。"));
         }
 
         [Fact]
@@ -108,7 +108,7 @@ namespace DormitoryNotesGodot.Tests
             DialogueHistory.Clear();
 
             for (int i = 0; i < 60; i++)
-                DialogueHistory.Add("周远", $"第{i}句");
+                DialogueHistory.Add("周晚", $"第{i}句");
 
             Assert.Equal(50, DialogueHistory.Count);
             Assert.Equal("第10句", DialogueHistory.Snapshot()[0].Text);

@@ -84,11 +84,11 @@ namespace DormitoryNotes.Core
 
             _lastPenaltyDay = today;
 
-            // 对象先选室友周远（离得最近、人设话最多）；群体侧目等 D 块社交玩法再扩
+            // 对象先选室友周晚（离得最近、人设话最多）；群体侧目等 D 块社交玩法再扩
             EventBus.Publish(new DirtyClothesPenaltyEvent("roommate_a",
                 GameConstants.DirtyPenaltyTrustDelta));
             EventBus.Publish(new NoticeEvent(
-                "路过周远时他皱了皱鼻子：「你这件衣服……穿了有几天了吧。」"));
+                "路过周晚时他皱了皱鼻子：「你这件衣服……穿了有几天了吧。」"));
         }
 
         private void OnCollectSave(CollectSaveEvent e)

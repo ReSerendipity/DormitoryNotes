@@ -187,7 +187,9 @@ public partial class CampusSpike
         room.AddChild(ChalkLabel("ClassroomBoardTitle", "第七课　荷塘月色",
             new Vector3(cx, boardY + 0.32f, boardFrontZ + 0.01f), 0.0032f,
             new Color(0.93f, 0.95f, 0.90f), 64));
-        room.AddChild(ChalkLabel("ClassroomBoardNote", "10月28日　周三\n值日：周远　李笑",
+        // P0-07：原来写死"10月28日 周三"，与开局第 1 天星期一直接打脸。
+        // 黑板只留值日生——日期由日历系统说，不在场景里另写一份。
+        room.AddChild(ChalkLabel("ClassroomBoardNote", "值日：周晚　李笑",
             new Vector3(cx + 1.72f, boardY - 0.26f, boardFrontZ + 0.01f), 0.0022f,
             new Color(0.86f, 0.90f, 0.86f), 40));
         // 粉笔盒 / 板擦：坐在资产粉笔槽顶面（槽底=boardBottomY，槽高 0.05）——S20 起为 cls 资产
@@ -303,7 +305,7 @@ public partial class CampusSpike
 
         PlaceCls(room, "cls_honor_board", "ClassroomHonorBoard",
             new Vector3(wx0 + 0.03f, 1.376f - 0.43f, -58.55f), 90f, "ClassroomHonorBoardMat");
-        room.AddChild(WallLabel("ClassroomHonorText", "十月学习标兵\n周远　李笑　赵磊",
+        room.AddChild(WallLabel("ClassroomHonorText", "十月学习标兵\n周晚　李笑　赵蕾",
             new Vector3(wx0 + 0.075f, 1.376f, -58.55f), 0.0017f, 34, 90f,
             new Color(0.32f, 0.20f, 0.16f)));
 

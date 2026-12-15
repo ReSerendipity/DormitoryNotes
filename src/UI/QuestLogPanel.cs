@@ -62,8 +62,8 @@ namespace DormitoryNotes.UI
 
         public void Build(CanvasLayer panels, QuestManager quests)
         {
-            BuildShell(panels, "QuestLogPanel", "任务", new Vector2(900f, 620f));
-            HintLabel!.Text = "J/Esc 关闭 · 单任务槽，接单请与 NPC 对话";
+            BuildShell(panels, "QuestLogPanel", "本子上记着的事", new Vector2(900f, 620f));
+            HintLabel!.Text = "J/Esc 合上本子 · 同一时间只想着一件事";
             _quests = quests;
             _body = AddBodyLabel(string.Empty, 22);
             _body.CustomMinimumSize = new Vector2(820f, 300f);
@@ -82,21 +82,21 @@ namespace DormitoryNotes.UI
 
             if (_quests == null)
             {
-                _body.Text = "任务系统还没有接上。";
+                _body.Text = "本子还没翻开。";
                 return;
             }
 
             if (!_quests.HasDisplayedQuest)
             {
-                _body.Text = "当前没有日程任务或已接跑腿。\n\n" +
-                             "日程目标会随时段自动出现在左上角；跑腿需在对应时段与 NPC 对话，" +
-                             "选择「答应他」接取。本页只查看当前目标，不提供任务列表选择。";
+                _body.Text = "眼下没有要做的事。\n\n" +
+                             "一天里该做的事会随时段自己出现在左上角；" +
+                             "有人托你带东西、捎句话，得在对的时候跟人说上话，答应下来才算接下来。";
                 return;
             }
 
             string target = string.IsNullOrEmpty(_quests.DisplayedTargetName)
                 ? ""
-                : $"\n\n目标：{_quests.DisplayedTargetName}";
+                : $"\n\n去哪儿：{_quests.DisplayedTargetName}";
             _body.Text = $"◆ {_quests.DisplayedTitle}\n\n{_quests.DisplayedDescription}{target}";
         }
     }

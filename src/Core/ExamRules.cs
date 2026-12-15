@@ -6,11 +6,13 @@ namespace DormitoryNotes.Core
     /// 考试日程与成绩纯逻辑（A1 / F-0013-A1，GDD §3.4 考试制度 + §2.5 节律表 + §10.909 数值锁定口径）。
     /// 与 DutyRules / ErrandRules 同族：确定性、零场景依赖、纯逻辑测试直接断言。
     ///
-    /// 日程（压缩试玩口径：18 周 → 8 个游戏日）：
-    ///   周测 = 第 1 周周六（day 6，07:30 起算；长学期原为第 3 周起）
-    ///   期末 = 学期最后一天（day 8，17:30 午课→自由活动时结算）
-    ///   期中/月考 = 8 天内排不下，GetExamFor 不再排（学期外 day &gt; SemesterDays 一律 None，
-    ///   防止日程越界）。Enum 里仍保留这两种 Kind 供旧存档历史记录解析。
+    /// 日程（v0.2 二十一 Rip 程，2026-12-15）：
+    ///   day1  摸底（MockExam）：只建基线，不加压、不锁自由时段
+    ///   day4  期中（Midterm）
+    ///   day7  上学期期末（FinalExam）：大考，但**不再触发结局**
+    ///   day13 一模（MonthlyExam 槽）：志愿参考
+    ///   day19 高考（Gaokao）：6/7 语文+数学，17:30 估分；结局在这一场开
+    /// 周测取消（和期中挤在同一天），周六不再排考。
     ///
     /// 成绩 = 当前学业分取整钳 0-100 直接定档（**无随机**——§10.909 数值口径；
     /// 学业分由时段驱动慢涨积累，见 NextGradeAfterClass / NextGradeAfterSelfStudyHalfHour）。
@@ -25,15 +27,11 @@ namespace DormitoryNotes.Core
             if (day < 1 || day > GameConstants.SemesterDays)
                 return ExamKind.None;
 
-            // 期末大考 = 学期最后一天（day 8 周一，有午课时段，17:30 结算）
-            if (day == GameConstants.FinalExamDay)
-                return ExamKind.FinalExam;
-
-            int week = DutyRules.WeekIndexOf(day);                        // 0 基：第 1 周 = 0
-            bool saturday = ((day - 1) % GameConstants.DaysPerWeek) == (int)Weekday.Saturday;
-
-            if (saturday && week + 1 >= GameConstants.FirstWeeklyTestWeek)
-                return ExamKind.WeeklyTest;
+            if (day == GameConstants.MockExamDay)      return ExamKind.MockExam;
+            if (day == GameConstants.MidtermExamDay)   return ExamKind.Midterm;
+            if (day == GameConstants.TermFinalExamDay) return ExamKind.FinalExam;
+            if (day == GameConstants.FirstMockModelDay) return ExamKind.MonthlyExam;
+            if (day == GameConstants.GaokaoDay)        return ExamKind.Gaokao;
 
             return ExamKind.None;
         }
@@ -87,9 +85,11 @@ namespace DormitoryNotes.Core
             switch (kind)
             {
                 case ExamKind.WeeklyTest:                    return GameConstants.FailLocksWeekly;
+                case ExamKind.MockExam:                      return 0;   // 摸底只建基线，不锁
                 case ExamKind.MonthlyExam:
                 case ExamKind.Midterm:
-                case ExamKind.FinalExam:                     return GameConstants.FailLocksMajor;
+                case ExamKind.FinalExam:
+                case ExamKind.Gaokao:                        return GameConstants.FailLocksMajor;
                 default:                                     return 0;
             }
         }

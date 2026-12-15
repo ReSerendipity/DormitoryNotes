@@ -7,7 +7,8 @@ import bpy, math, os, random
 from mathutils import Euler
 import numpy as np
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+# 仓库根目录按本文件位置推（tools/blender/gate.py → 上两级），不再写死某台机器的用户目录。
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 OUT_GLB = os.path.join(ROOT, "assets", "art", "gate_campus.glb")
 TEX_DIR = os.path.join(ROOT, "assets", "art", "gate")
 PREVIEW_DIR = os.path.join(ROOT, "reports")
@@ -263,9 +264,15 @@ def build():
     inks += carve(lintel, body, 0.50, xs, [3.92] * 4, font, -0.36, 0.12, ink)
 
     # 柱面直接刻字（不再加凸起面板）；右柱按参考图改「第一中学」，深度加深到 0.10。
-    for i, (s, body_v) in enumerate(((-1, "住校手记"), (1, "第一中学"))):
-        ys = [3.40 - j * 0.56 for j in range(4)]
-        inks += carve(shafts[i], body_v, 0.38, [s * PILLAR_X] * 4, ys, font, -0.475, 0.10, ink)
+    # P0-06（2026-12-14）：左柱原刻「住校手记」——那是作品名，不是校名，读者会把
+    # 门楣当游戏标题。改刻校训「求实」（与设定圣经 §4.1 一致）。
+    for i, (s, body_v) in enumerate(((-1, "求实"), (1, "第一中学"))):
+        if len(body_v) == 4:
+            ys = [3.40 - j * 0.56 for j in range(4)]
+        else:
+            # 两个字的校训在四字柱位上居中，避免顶在上沿
+            ys = [2.87, 2.25]
+        inks += carve(shafts[i], body_v, 0.38, [s * PILLAR_X] * len(body_v), ys, font, -0.475, 0.10, ink)
 
     stone_obj = join(parts, "GateStone")
     uv_project(stone_obj)

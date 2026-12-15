@@ -48,8 +48,8 @@ namespace DormitoryNotes.Spike
             UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
 
             // 演示事件：让常驻隐藏的三件（alpha 初始 0）在截图里可见
-            EventBus.Publish(new QuestStartedEvent("任务目标",
-                "赶在早自习前到达教室 (0/1)", "教学楼入口", isFake: false));
+            EventBus.Publish(new QuestStartedEvent("早自习",
+                "到教室坐下，把书翻开", "教室门口", isFake: false));
             EventBus.Publish(new QuestProgressedEvent("教学楼入口", 13f, withinDisplayRange: true));
             EventBus.Publish(new InteractionPromptChangedEvent(true, "[E] 交互"));
             EventBus.Publish(new NoticeEvent("巡考老师从前门进来了，别东张西望。"));
@@ -68,7 +68,7 @@ namespace DormitoryNotes.Spike
             await CaptureDialogue(dialogueShot =>
             {
                 // 对话演示 1：三普通选项全显示
-                var npcA = MakeNpc("roommate_a", "周远", makeErrandChoice: false);
+                var npcA = MakeNpc("roommate_a", "周晚", makeErrandChoice: false);
                 dialogueShot.StartDialogue(npcA);
                 dialogueShot.DebugAdvance(); // 到选项句
             }, DialogueShotPath);
@@ -84,7 +84,7 @@ namespace DormitoryNotes.Spike
             // DLG-04：历史面板开态（50 条上限；此处展示本进程已发生的两句）
             await CaptureDialogue(dialogueShot =>
             {
-                dialogueShot.StartDialogue(MakeNpc("roommate_a", "周远", makeErrandChoice: false));
+                dialogueShot.StartDialogue(MakeNpc("roommate_a", "周晚", makeErrandChoice: false));
                 dialogueShot.DebugAdvance();
                 GetNode<Button>("PanelsCanvas/DialoguePanel/Box/HistoryButton")
                     .EmitSignal(Button.SignalName.Pressed);

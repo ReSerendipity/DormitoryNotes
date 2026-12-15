@@ -39,7 +39,7 @@ namespace DormitoryNotes.UI
             AddKeyRow(grid, "奔跑", "Shift", "蹲下", "C");
             AddKeyRow(grid, "跳跃", "空格", "交互/推进对话", "E");
             AddKeyRow(grid, "对话选项", "1 2 3 4", "手电", "F");
-            AddKeyRow(grid, "背包", "Tab", "任务", "J");
+            AddKeyRow(grid, "背包", "Tab", "本子（要做的事）", "J");
             AddKeyRow(grid, "地图", "M", "设置", "O");
             AddKeyRow(grid, "切换视角", "V", "暂停菜单", "Esc");
 

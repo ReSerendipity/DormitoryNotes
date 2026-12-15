@@ -163,6 +163,25 @@ namespace DormitoryNotes.Spike
         private int _upperArmBoneR = -1;
         private int _foreArmBoneL = -1;
         private int _foreArmBoneR = -1;
+        // 末端骨：标定屈伸轴时量「手/脚尖往哪走」，脚掌找平时也靠它兜底。
+        private int _toeBoneL = -1;
+        private int _toeBoneR = -1;
+        private int _handBoneL = -1;
+        private int _handBoneR = -1;
+        private int _headBone = -1;
+        // 上身骨：走路时要把 clip 烘进姿态的耸肩/含着脖子清掉，否则背影是「弓着腰」。
+        private int _upperChestBone = -1;
+        private int _neckBone = -1;
+        private int _shoulderBoneL = -1;
+        private int _shoulderBoneR = -1;
+        // 屈伸轴标定结果：每根骨一条「骨架空间左右横轴」（正转＝前摆/屈），按 rest 几何算一次。
+        private readonly Dictionary<int, Vector3> _bendAxis = new();
+        // 这套资产的静止姿态自带 ~67° 肘弯（前臂往前内侧收，A-pose 的握姿）。
+        // 摆臂前先按这个四元数把肘掰掉一大半（65%），再叠自己的肘角；
+        // 全掰直会把袖口那一圈绑在前臂上的顶点拉成细刺（A/B 见报告）。
+        private Quaternion _elbowFixL = Quaternion.Identity;
+        private Quaternion _elbowFixR = Quaternion.Identity;
+        private bool _bendReady;
         private float _ankleRestHeight = float.NaN;
         private float _crouchBlend;
         private float _crouchOffset;
@@ -236,8 +255,8 @@ void fragment() {
         // HQ 实测（reports/hero-quality/hq07b-stride-walkrun2.log）：
         // 正常 walk 的脚相对身体行程 0.67m/周期，run 0.88m；蹲姿把步幅压到 0.45m，
         // 所以蹲行必须单独用 CrouchClipGroundSpeed，不能跟站姿 walk 共用。
+        // run 的「0.88m/周期」不再当地速用：clip 只有 0.533s，见 RunCycleMetersV3。
         private const float WalkClipGroundSpeedV3 = 0.67f;
-        private const float RunClipGroundSpeedV3 = 0.88f;
         private const float CrouchClipGroundSpeedV3 = 0.45f;
         private const float WalkPlayMin = 0.90f;
         private const float RunPlayMin = 0.95f;
@@ -250,10 +269,24 @@ void fragment() {
         // 摆动相抬 6cm。相位按「真实地速 ÷ 每周期步幅」推进，腿只在矢状面里动，不可能交叉。
         private const float WalkCycleMeters = 0.9f;   // 每周期（两步）行进
         private const float WalkDuty = 0.58f;         // 支撑相占比
-        private const float WalkHipDrop = 0.035f;     // 髋比 rest 低多少（走路微屈膝）
+        private const float WalkHipDrop = 0.008f;     // 髋比 rest 低多少（走路微屈膝；3.5cm 会跪成半蹲）
         private const float WalkFootLift = 0.06f;     // 摆动相抬脚
         private const float WalkArmDeg = 15f;
         private const float WalkElbowDeg = 10f;
+        private const float WalkBounce = 0.010f;   // 走路重心起伏（每一步 1cm）
+        private const float WalkSpineDeg = 2f;     // 走路只留一点点前倾，脊柱基本直立
+        // —— 跑姿：同一条 IK，只抬占空比（<0.5 自然出腾空相）、加大步幅与摆臂 ——
+        private const float RunDuty = 0.34f;
+        private const float RunFootLift = 0.17f;
+        private const float RunHipDrop = 0.075f;
+        private const float RunHalfSwingMax = 0.33f;  // 半步幅上限（腿长 0.757m 的 44%）
+        private const float RunArmDeg = 34f;
+        private const float RunElbowDeg = 72f;
+        private const float RunSpineDeg = 6f;
+        private const float RunBounce = 0.045f;    // 跑步重心起伏（腾空段抬高 4.5cm）
+        // run clip 实测 0.88m/周期，而这条 clip 只有 0.533s：1× 播放的隐含地速是
+        // 0.88÷0.533 = 1.65 m/s，不是 0.88 m/s。直接拿步幅当地速会让跑步播快 1.9 倍。
+        private const float RunCycleMetersV3 = 0.88f;
         private float _walkPhase;
         private float _walkBlend;
         private float _walkLegA = -1f;
@@ -541,6 +574,15 @@ void fragment() {
                 _upperArmBoneR = FindBoneAny("RightArm", "Right_UpperArm");
                 _foreArmBoneL = FindBoneAny("LeftForeArm", "Left_LowerArm");
                 _foreArmBoneR = FindBoneAny("RightForeArm", "Right_LowerArm");
+                _toeBoneL = FindBoneAny("LeftToeBase", "Left_Toes", "LeftToes");
+                _toeBoneR = FindBoneAny("RightToeBase", "Right_Toes", "RightToes");
+                _handBoneL = FindBoneAny("LeftHand", "Left_Hand");
+                _handBoneR = FindBoneAny("RightHand", "Right_Hand");
+                _headBone = FindBoneAny("Head");
+                _upperChestBone = FindBoneAny("UpperChest", "Spine2");
+                _neckBone = FindBoneAny("Neck", "Neck1");
+                _shoulderBoneL = FindBoneAny("LeftShoulder", "Left_Shoulder");
+                _shoulderBoneR = FindBoneAny("RightShoulder", "Right_Shoulder");
                 // 站立踝高不在这里算：模型刚挂上、变换还没传播，量出来是错的（实测 -0.024），
                 // 改到 ApplyCrouchPose 里用真实姿态量一次（见 _ankleRestHeight 的惰性初始化）。
                 // M7BP：蹲姿要在 AnimationPlayer 写完之后再改骨骼，
@@ -1118,12 +1160,21 @@ void fragment() {
             {
                 clip = _clipRun;
                 // CTL-02：跑姿上限改 3.7（3.2÷0.88），不再在 3.2× 截断留 12% 滑步。
-                target = Mathf.Clamp(speed / RunClipGroundSpeedV3, RunPlayMin,
+                // HQ-07c：目标倍率必须按「这条 clip 1× 播放时的隐含地速」算，
+                // 不能拿每周期步幅当地速（0.88m 是 0.533s clip 的步幅，隐含 1.65 m/s）。
+                target = Mathf.Clamp(speed / ClipGroundSpeed(_clipRun, RunCycleMetersV3), RunPlayMin,
                     FootstepRules.RunGaitMaxScale);
             }
             if (velocity.Dot(-_owner.GlobalTransform.Basis.Z) < -0.05f)
             {
                 target = -target;
+            }
+            // 程序化步态接管时腿不再吃 clip：底座固定 walk clip（ApplyWalkPose 会冻在
+            // passing 相）。不锁的话 UpdateLocomotion 每帧把 run clip 切回来、
+            // ApplyWalkPose 再切回 walk，两个 clip 互相 crossfade，姿态会抖。
+            if (ProceduralGaitActive(speed))
+            {
+                clip = _clipWalk;
             }
             _gaitIdle = false;
             _idleHold = false;
@@ -1133,7 +1184,19 @@ void fragment() {
             {
                 _gaitScale = Mathf.Sign(target) * 0.05f;
             }
-            _aiAnim.SpeedScale = _gaitScale;
+            _aiAnim.SpeedScale = ProceduralGaitActive(speed) ? 0f : _gaitScale;
+        }
+
+        /// <summary>
+        /// 程序化步态是否接管双腿：站姿、在地面、不在蹲/坐/空中，且有可见位移。
+        /// UpdateLocomotion 与 ApplyWalkPose 共用同一条判据，避免两边状态打架。
+        /// </summary>
+        private bool ProceduralGaitActive(float speed)
+        {
+            return _hasLocomotion && _skel != null
+                && !_owner.IsCrouching && !_seated
+                && !_idleHold && !_crouchClipActive
+                && _airBlend <= 0.05f && speed > 0.12f;
         }
 
         /// <summary>
@@ -1198,6 +1261,15 @@ void fragment() {
             }
         }
 
+        /// <summary>clip 在 1× 播放时的隐含地速（m/s）：每周期步幅 ÷ clip 长度。</summary>
+        private float ClipGroundSpeed(string clip, float metersPerCycle)
+        {
+            if (_aiAnim == null || clip.Length == 0)
+                return metersPerCycle;
+            double length = _aiAnim.GetAnimation(clip)?.Length ?? 0.0;
+            return length > 0.01 ? metersPerCycle / (float)length : metersPerCycle;
+        }
+
         /// <summary>A/B 取证用：切回旧的速度→倍率映射（`--p22-stride-legacy` 同款）。</summary>
         public void SetGaitLegacy(bool legacy) => _gaitLegacy = legacy;
 
@@ -1235,6 +1307,7 @@ void fragment() {
         {
             if (_skel == null || _aiModelNode == null)
                 return;
+            EnsureBendAxes();
             // 怠速：动画保持播放但 speed_scale=0（每帧重写姿态，叠加的旋转才不会累积）
             if (_idleHold)
             {
@@ -1271,21 +1344,22 @@ void fragment() {
             BendBone(_upLegBoneR, thigh);
             BendBone(_shinBoneL, -knee);
             BendBone(_shinBoneR, -knee);
-            // 脚背补偿：小腿回了 knee，脚要保持原来的朝向就得转回来
-            BendBone(_footBoneL, knee - thigh);
-            BendBone(_footBoneR, knee - thigh);
+            // 脚背补偿：小腿回了 knee，脚要保持原来的朝向就得转回来。
+            // 不猜脚骨轴向，直接把脚掌朝向钉回静止姿态（见 LevelFoot）。
+            LevelFoot(_footBoneL, _crouchBlend);
+            LevelFoot(_footBoneR, _crouchBlend);
             // M7BQ：上身前倾一点，否则侧看是「深蹲」不是「潜行蹲」。
             // 只动两节脊柱，头不单独补——补错方向反而会仰头。
             BendBone(_spineBone, Mathf.DegToRad(CrouchSpineDeg) * _crouchBlend);
             BendBone(_spine1Bone, Mathf.DegToRad(CrouchSpine1Deg) * _crouchBlend);
-            // M7BR：手臂也收一点——上臂前摆 10°、肘弯 55°，手抬到身前；
+            // M7BR：手臂也收一点——上臂前摆 10°、肘弯 70°，手抬到身前；
             // 不这样做的话蹲行还是站着的摆臂，侧看头重脚轻。
             float upperArm = Mathf.DegToRad(CrouchUpperArmDeg) * _crouchBlend;
             float elbow = Mathf.DegToRad(CrouchElbowDeg) * _crouchBlend;
-            BendBoneInSkeletonSpace(_upperArmBoneL, Vector3.Left, upperArm);
-            BendBoneInSkeletonSpace(_upperArmBoneR, Vector3.Left, upperArm);
-            BendBoneInSkeletonSpace(_foreArmBoneL, Vector3.Left, elbow);
-            BendBoneInSkeletonSpace(_foreArmBoneR, Vector3.Left, elbow);
+            BendBone(_upperArmBoneL, upperArm);
+            BendBone(_upperArmBoneR, upperArm);
+            PoseElbow(_foreArmBoneL, _elbowFixL, elbow);
+            PoseElbow(_foreArmBoneR, _elbowFixR, elbow);
 
             if (grounding)
             {
@@ -1329,39 +1403,49 @@ void fragment() {
         {
             if (_skel == null || _aiModelNode == null || _airBlend <= 0.0005f)
                 return;
+            EnsureBendAxes();
             // 顶点附近 tuck=1，起跳/落地 tuck=0；用 smoothstep 让过渡不突然。
             float raw = Mathf.Clamp(1f - Mathf.Abs(_owner.Velocity.Y) / 4.5f, 0f, 1f);
             float tuck = raw * raw * (3f - 2f * raw);
             float blend = _airBlend;
+            // 收腿是对称的：两条大腿一起往前抬、小腿一起回折。
+            // 原来左右取相反符号（+L/−R），在局部 X 轴上确实是「对称」，
+            // 换成真正的矢状面轴后就变成一条腿前一条腿后的大劈叉——必须同号。
             float thigh = Mathf.DegToRad(10f + AirThighDeg * tuck) * blend;
             float knee = Mathf.DegToRad(18f + AirKneeDeg * tuck) * blend;
+            // 空中也要把上身的耸肩/含胸清掉，否则背影还是弓着
+            ResetUpperBody();
             BendBone(_upLegBoneL, thigh);
-            BendBone(_upLegBoneR, -thigh);
+            BendBone(_upLegBoneR, thigh);
             BendBone(_shinBoneL, -knee);
-            BendBone(_shinBoneR, knee);
-            BendBone(_footBoneL, knee - thigh);
-            BendBone(_footBoneR, thigh - knee);
+            BendBone(_shinBoneR, -knee);
+            LevelFoot(_footBoneL, blend);
+            LevelFoot(_footBoneR, blend);
             BendBone(_spineBone, Mathf.DegToRad(AirSpineDeg * tuck) * blend);
-            // 手臂略向后下方压，避免空中还保持待机时的抱手姿势。
+            // 手臂向后下方压，避免空中还保持待机时的抱手姿势。
             float arm = Mathf.DegToRad(8f + 14f * tuck) * blend;
-            BendBoneInSkeletonSpace(_upperArmBoneL, Vector3.Left, -arm);
-            BendBoneInSkeletonSpace(_upperArmBoneR, Vector3.Left, -arm);
+            BendBone(_upperArmBoneL, -arm);
+            BendBone(_upperArmBoneR, -arm);
+            PoseElbow(_foreArmBoneL, _elbowFixL, Mathf.DegToRad(18f) * blend);
+            PoseElbow(_foreArmBoneR, _elbowFixR, Mathf.DegToRad(18f) * blend);
         }
 
         /// <summary>
-        /// HQ-07c 程序化走姿：把 walk 冻结在 passing 相，腿用矢状面两骨 IK 重写，
-        /// 手臂从 passing 相叠前后摆。彻底绕开 clip 的交叉腿与超高步频。
+        /// HQ-07c 程序化步态：走与跑共用一条矢状面两骨 IK。把 walk 冻结在 passing 相，
+        /// 腿按「支撑相脚踩世界、摆动相抬脚画弧」重写，手臂从 passing 相叠前后摆，
+        /// 彻底绕开 clip 的交叉腿与超高步频。
+        /// 走/跑只换步幅、占空比、抬脚高度与摆臂：跑步 duty&lt;0.5，双脚离地相自然出现，
+        /// 不再靠把 clip 播到 3.6 倍去凑地速（那是「碎步风暴 + 滑步」的来源）。
         /// </summary>
         private void ApplyWalkPose(float delta)
         {
             if (_skel == null || _aiModelNode == null)
                 return;
             float speed = new Vector2(_owner.Velocity.X, _owner.Velocity.Z).Length();
-            bool walking = _hasLocomotion && _activeClip == _clipWalk
-                && !_owner.IsCrouching && !_owner.IsRunning && !_seated
-                && !_idleHold && !_crouchClipActive && _airBlend <= 0.05f
-                && Mathf.Abs(_gaitScale) > 0.05f && speed > 0.12f;
-            if (!walking)
+            bool gait = ProceduralGaitActive(speed)
+                && (_activeClip == _clipWalk || _activeClip == _clipRun)
+                && Mathf.Abs(_gaitScale) > 0.05f;
+            if (!gait && _walkBlend <= 0.0005f)
             {
                 _walkBlend = 0f;
                 return;
@@ -1369,61 +1453,104 @@ void fragment() {
             EnsureWalkLegMetrics();
             if (_walkLegA <= 0f)
                 return;
-            _walkBlend = Mathf.MoveToward(_walkBlend, 1f, 10f * delta);
+            EnsureBendAxes();
+            // 起步 / 停步都走 10→0 的渐变：停步时腿不是「啪」一下从跨步跳回 idle，
+            // 而是在 idle clip 的底姿上把步幅按同一个系数收回去（150ms 量级）。
+            _walkBlend = Mathf.MoveToward(_walkBlend, gait ? 1f : 0f, (gait ? 10f : 8f) * delta);
             if (_walkBlend <= 0.0005f)
+            {
+                _walkBlend = 0f;
+                if (_aiModelNode != null && !_crouchPosed)
+                    _aiModelNode.Position = AiModelOffset + new Vector3(0f, _crouchOffset, 0f);
                 return;
+            }
+
+            bool running = _owner.IsRunning;
+            float halfSwing = running
+                ? Mathf.Clamp(speed * 0.09f, 0.22f, RunHalfSwingMax)
+                : WalkCycleMeters * WalkDuty * 0.5f;
+            float duty = running ? RunDuty : WalkDuty;
+            float lift = running ? RunFootLift : WalkFootLift;
+            float hipDrop = running ? RunHipDrop : WalkHipDrop;
+            float armDeg = running ? RunArmDeg : WalkArmDeg;
+            float elbowDeg = running ? RunElbowDeg : WalkElbowDeg;
+            float leanDeg = running ? RunSpineDeg : WalkSpineDeg;
 
             // 底座冻在 passing 相：手臂自然下垂、躯干中立。腿随后整体复位重写。
-            _aiAnim!.SpeedScale = 0f;
-            double length = _aiAnim.CurrentAnimationLength;
-            if (length > 0.01)
-                _aiAnim.Seek(length * 0.25, true);
-            ResetLegBonesToRest();
+            // 停步渐变期间不再钉底座——那时底座已经 crossfade 到 idle，硬钉会打架。
+            if (gait)
+            {
+                PlayAiClip(_clipWalk);
+                _aiAnim!.SpeedScale = 0f;
+                double length = _aiAnim.CurrentAnimationLength;
+                if (length > 0.01)
+                    _aiAnim.Seek(length * 0.25, true);
+                ResetLegBonesToRest();
+                ResetUpperBody();
+            }
 
-            _walkPhase = Mathf.Wrap(_walkPhase + speed / WalkCycleMeters * Mathf.Tau * delta,
-                0f, Mathf.Tau);
+            float cycleMeters = Mathf.Max(0.25f, 2f * halfSwing / duty);
+            if (gait)
+            {
+                _walkPhase = Mathf.Wrap(_walkPhase + speed / cycleMeters * Mathf.Tau * delta,
+                    0f, Mathf.Tau);
+            }
             float b = _walkBlend;
-            float halfSwing = WalkCycleMeters * WalkDuty * 0.5f;
-            float hipH = _walkHipToAnkle - WalkHipDrop;
+            // 竖直起伏：一个周期两步 → 频率 ×2；支撑中点最低、腾空中点最高。
+            // 只靠腿的屈伸而身体高度不变，跑起来会读成「蹲着挪」——这 4.5cm 是跑姿的关键。
+            float bounceAmp = running ? RunBounce : WalkBounce;
+            float phase01 = _walkPhase / Mathf.Tau;
+            float bounce = -bounceAmp
+                * Mathf.Cos(Mathf.Tau * 2f * (phase01 - duty * 0.5f)) * b;
+            // 身体沉下去多少，脚的目标就要在模型空间里抬回来多少，否则支撑脚会跟着沉进地面。
+            float hipH = _walkHipToAnkle - hipDrop * b + bounce;
 
             // 髋下沉：脚保持 rest 踝高贴地，靠 Hips 骨在位（脚不穿地、身体微屈膝）。
             if (_hipsBone >= 0)
             {
                 Transform3D hipsRest = _skel.GetBoneRest(_hipsBone);
                 _skel.SetBonePosePosition(_hipsBone,
-                    hipsRest.Origin + new Vector3(0f, -WalkHipDrop * b / _walkSkelScale, 0f));
+                    hipsRest.Origin + new Vector3(0f, -hipDrop * b / _walkSkelScale, 0f));
             }
 
-            SolveWalkLeg(_upLegBoneL, _shinBoneL, _footBoneL, _walkPhase, halfSwing, hipH, b);
+            SolveWalkLeg(_upLegBoneL, _shinBoneL, _footBoneL, _walkPhase, halfSwing, hipH, b, duty, lift);
             SolveWalkLeg(_upLegBoneR, _shinBoneR, _footBoneR,
-                Mathf.Wrap(_walkPhase + Mathf.Pi, 0f, Mathf.Tau), halfSwing, hipH, b);
+                Mathf.Wrap(_walkPhase + Mathf.Pi, 0f, Mathf.Tau), halfSwing, hipH, b, duty, lift);
 
-            float armL = Mathf.DegToRad(WalkArmDeg) * Mathf.Sin(_walkPhase + Mathf.Pi);
-            float armR = Mathf.DegToRad(WalkArmDeg) * Mathf.Sin(_walkPhase);
-            BendBoneInSkeletonSpace(_upperArmBoneL, Vector3.Left, armL * b);
-            BendBoneInSkeletonSpace(_upperArmBoneR, Vector3.Left, armR * b);
-            BendBoneInSkeletonSpace(_foreArmBoneL, Vector3.Left, Mathf.DegToRad(WalkElbowDeg) * b);
-            BendBoneInSkeletonSpace(_foreArmBoneR, Vector3.Left, Mathf.DegToRad(WalkElbowDeg) * b);
+            float armL = Mathf.DegToRad(armDeg) * Mathf.Sin(_walkPhase + Mathf.Pi) * b;
+            float armR = Mathf.DegToRad(armDeg) * Mathf.Sin(_walkPhase) * b;
+            BendBone(_upperArmBoneL, armL);
+            BendBone(_upperArmBoneR, armR);
+            // walk clip 的 passing 帧 + rest 姿态都把肘弯烘进去了（静止肘角 ~67°，
+            // 正面看像「端着手机」）。摆臂前先掰掉大部分肘弯，再叠自己的肘角。
+            PoseElbow(_foreArmBoneL, _elbowFixL, Mathf.DegToRad(elbowDeg) * b);
+            PoseElbow(_foreArmBoneR, _elbowFixR, Mathf.DegToRad(elbowDeg) * b);
+            if (leanDeg > 0f)
+                BendBone(_spineBone, Mathf.DegToRad(leanDeg) * b);
+
+            // 整体竖直位移（含蹲姿已有的 offset，两者不会同时非零）
+            if (_aiModelNode != null)
+                _aiModelNode.Position = AiModelOffset + new Vector3(0f, _crouchOffset + bounce, 0f);
         }
 
         /// <summary>单腿 IK：脚在半周期内沿地面从髋前扫到髋后，摆动相抬脚画弧。</summary>
         private void SolveWalkLeg(int upBone, int shinBone, int footBone,
-            float phase, float halfSwing, float hipH, float blend)
+            float phase, float halfSwing, float hipH, float blend, float duty, float liftMeters)
         {
             float p = Mathf.Wrap(phase / Mathf.Tau, 0f, 1f);
             float zf;
             float lift;
-            if (p < WalkDuty)
+            if (p < duty)
             {
-                float t = p / WalkDuty;
+                float t = p / duty;
                 zf = halfSwing * (1f - 2f * t);
                 lift = 0f;
             }
             else
             {
-                float t = (p - WalkDuty) / (1f - WalkDuty);
+                float t = (p - duty) / (1f - duty);
                 zf = -halfSwing + 2f * halfSwing * t;
-                lift = WalkFootLift * Mathf.Sin(t * Mathf.Pi);
+                lift = liftMeters * Mathf.Sin(t * Mathf.Pi);
             }
             float hf = hipH - lift;
             float d = Mathf.Sqrt(zf * zf + hf * hf);
@@ -1439,7 +1566,7 @@ void fragment() {
             float thigh = alpha + beta;
             BendBone(upBone, thigh * blend);
             BendBone(shinBone, -knee * blend);
-            BendBone(footBone, (knee - thigh) * blend);
+            LevelFoot(footBone, blend);
         }
 
         /// <summary>读一次大腿/小腿长与髋踝竖直距（rest，模型局部）。</summary>
@@ -1482,32 +1609,156 @@ void fragment() {
             }
         }
 
-        /// <summary>在当前姿态上叠加一段绕骨骼局部 X 的旋转（不动动画本身）。</summary>
+        /// <summary>把单根骨写回静止姿态（用来清掉 clip 里烘死的肘弯等底姿态）。</summary>
+        private void ResetBoneToRest(int bone)
+        {
+            if (_skel == null || bone < 0)
+                return;
+            _skel.SetBonePoseRotation(bone, _skel.GetBoneRest(bone).Basis.GetRotationQuaternion());
+        }
+
+        /// <summary>
+        /// 清掉 clip 烘进上身的耸肩 / 含胸 / 低头，回到直立底姿态。
+        /// walk clip 的 passing 帧肩胛是往前扣的，背影看就是「弓着腰、头缩进肩里」；
+        /// 腿和手臂都由 IK 接管之后，上身没有理由再跟着 clip 走。
+        /// </summary>
+        private void ResetUpperBody()
+        {
+            ResetBoneToRest(_spineBone);
+            ResetBoneToRest(_spine1Bone);
+            ResetBoneToRest(_upperChestBone);
+            ResetBoneToRest(_neckBone);
+            ResetBoneToRest(_headBone);
+            ResetBoneToRest(_shoulderBoneL);
+            ResetBoneToRest(_shoulderBoneR);
+        }
+
+        /// <summary>
+        /// 屈伸：绕**骨架空间的左右横轴**转一段（正值＝向前/屈），方向和符号逐骨标定。
+        /// 这套 Tripo 骨（v4/v3）的局部轴不是「X 就是前后」——实测绕局部 X 转是外展
+        /// （腿往侧面甩、脚掌横着扫），绕局部 Z 才是矢状面屈伸；手臂骨的静止基还带
+        /// 45° 左右的 roll，局部轴根本对不齐，所以统一走骨架横轴。
+        /// pose 是「相对父骨的绝对朝向」（rest 时的 pose 就等于 rest），
+        /// 想在骨架空间多转 A，写回 P⁻¹·A·P·pose 即可（P＝父骨当前全局旋转）。
+        /// </summary>
         private void BendBone(int bone, float radians)
         {
             if (_skel == null || bone < 0 || Mathf.Abs(radians) < 0.00001f)
                 return;
-            Quaternion q = _skel.GetBonePoseRotation(bone);
-            _skel.SetBonePoseRotation(bone, q * new Quaternion(Vector3.Right, radians));
-        }
-
-        /// <summary>
-        /// 在当前姿态上叠加一段绕**骨架空间**指定轴的旋转。
-        /// 姿态旋转 q 是「骨骼局部 → 父骨」的变换，父骨在骨架空间的旋转是 P；
-        /// 想让骨骼在骨架空间多转 A，就要写回 P⁻¹·A·P·q。
-        /// </summary>
-        private void BendBoneInSkeletonSpace(int bone, Vector3 axis, float radians)
-        {
-            if (_skel == null || bone < 0 || Mathf.Abs(radians) < 0.00001f)
-                return;
+            Vector3 axis = _bendAxis.TryGetValue(bone, out Vector3 stored) ? stored : Vector3.Forward;
             int parent = _skel.GetBoneParent(bone);
             Quaternion parentRotation = parent >= 0
                 ? _skel.GetBoneGlobalPose(parent).Basis.GetRotationQuaternion()
                 : Quaternion.Identity;
-            Quaternion world = new Quaternion(axis, radians);
+            Quaternion world = new(axis, radians);
             Quaternion local = parentRotation.Inverse() * world * parentRotation;
             Quaternion q = _skel.GetBonePoseRotation(bone);
             _skel.SetBonePoseRotation(bone, local * q);
+        }
+
+        /// <summary>
+        /// 逐骨算出「绕骨架横轴正转时末端往哪走」，把方向统一成「正角度＝向前」。
+        /// 只读 rest 坐标、不写姿态，首帧量一次即可，不会有姿态闪一帧的副作用。
+        /// </summary>
+        private void EnsureBendAxes()
+        {
+            if (_bendReady || _skel == null || _upLegBoneL < 0 || _footBoneL < 0)
+                return;
+            _bendReady = true;
+            CalibrateBend(_upLegBoneL, _toeBoneL >= 0 ? _toeBoneL : _footBoneL, "Left_UpperLeg");
+            CalibrateBend(_upLegBoneR, _toeBoneR >= 0 ? _toeBoneR : _footBoneR, "Right_UpperLeg");
+            CalibrateBend(_shinBoneL, _toeBoneL >= 0 ? _toeBoneL : _footBoneL, "Left_LowerLeg");
+            CalibrateBend(_shinBoneR, _toeBoneR >= 0 ? _toeBoneR : _footBoneR, "Right_LowerLeg");
+            CalibrateBend(_spineBone, _headBone, "Spine");
+            CalibrateBend(_spine1Bone, _headBone, "Chest");
+            CalibrateBend(_upperArmBoneL, _handBoneL, "Left_UpperArm");
+            CalibrateBend(_upperArmBoneR, _handBoneR, "Right_UpperArm");
+            CalibrateBend(_foreArmBoneL, _handBoneL, "Left_LowerArm");
+            CalibrateBend(_foreArmBoneR, _handBoneR, "Right_LowerArm");
+            _elbowFixL = ElbowRestFix(_upperArmBoneL, _foreArmBoneL, _handBoneL);
+            _elbowFixR = ElbowRestFix(_upperArmBoneR, _foreArmBoneR, _handBoneR);
+            GD.Print($"RIG-AXIS elbowFix L={Mathf.RadToDeg(_elbowFixL.GetAngle()):F1}deg " +
+                     $"R={Mathf.RadToDeg(_elbowFixR.GetAngle()):F1}deg");
+        }
+
+        /// <summary>把前臂方向转到上臂方向的最短弧（骨架空间），用来清掉 rest 自带的肘弯。</summary>
+        private Quaternion ElbowRestFix(int upper, int fore, int hand)
+        {
+            if (_skel == null || upper < 0 || fore < 0 || hand < 0)
+                return Quaternion.Identity;
+            Vector3 u = (_skel.GetBoneGlobalRest(fore).Origin
+                - _skel.GetBoneGlobalRest(upper).Origin).Normalized();
+            Vector3 f = (_skel.GetBoneGlobalRest(hand).Origin
+                - _skel.GetBoneGlobalRest(fore).Origin).Normalized();
+            if (u.LengthSquared() < 0.5f || f.LengthSquared() < 0.5f)
+                return Quaternion.Identity;
+            return new Quaternion(f, u);
+        }
+
+        /// <summary>在当前姿态上叠一段骨架空间的任意旋转（BendBone 的通用版）。</summary>
+        private void RotateBoneSkeleton(int bone, Quaternion delta)
+        {
+            if (_skel == null || bone < 0)
+                return;
+            int parent = _skel.GetBoneParent(bone);
+            Quaternion p = parent >= 0
+                ? _skel.GetBoneGlobalPose(parent).Basis.GetRotationQuaternion()
+                : Quaternion.Identity;
+            Quaternion local = p.Inverse() * delta * p;
+            _skel.SetBonePoseRotation(bone, local * _skel.GetBonePoseRotation(bone));
+        }
+
+        /// <summary>先把肘掰直（清掉 rest 肘弯），再按需要弯到目标角度。</summary>
+        private void PoseElbow(int foreArmBone, Quaternion fix, float radians)
+        {
+            if (foreArmBone < 0)
+                return;
+            ResetBoneToRest(foreArmBone);
+            // 只掰 65%：完全掰直会把袖口/下摆上那些绑定到前臂的顶点拉出细刺
+            // （实测：--no-elbow-fix 时刺消失，掰直就出现）。留一点肘弯既自然又不拉丝。
+            RotateBoneSkeleton(foreArmBone, Quaternion.Identity.Slerp(fix, ElbowFixWeight));
+            BendBone(foreArmBone, radians);
+        }
+
+        private const float ElbowFixWeight = 0.65f;
+
+        private void CalibrateBend(int bone, int effector, string label)
+        {
+            if (bone < 0 || effector < 0 || _skel == null)
+                return;
+            Transform3D skelToAvatar = GlobalTransform.AffineInverse() * _skel.GlobalTransform;
+            Basis avatarToSkel = skelToAvatar.Basis.Inverse();
+            Vector3 lateral = (avatarToSkel * Vector3.Right).Normalized();
+            Vector3 forward = (avatarToSkel * Vector3.Forward).Normalized();
+            // 绕 lateral 正转 θ 时，末端相对关节 r 的速度是 θ·(lateral × r)：
+            // 它朝前就是「正角度＝前摆」，否则反过来。全程只读 rest 坐标，不写姿态，
+            // 不依赖当前帧的缓存（实测：靠模拟试转会因为 global pose 缓存滞后量出 1.6m 假值）。
+            Vector3 r = _skel.GetBoneGlobalRest(effector).Origin
+                - _skel.GetBoneGlobalRest(bone).Origin;
+            float score = lateral.Cross(r).Dot(forward);
+            float sign = score >= 0f ? 1f : -1f;
+            _bendAxis[bone] = lateral * sign;
+            GD.Print($"RIG-AXIS {label} bone={bone} sign={sign:+0;-0} score={score:F4}");
+        }
+
+        /// <summary>
+        /// 脚掌钉平：把脚骨在骨架空间的朝向写回静止姿态，抵消大腿＋小腿的累计旋转。
+        /// 不去猜「脚骨的哪根局部轴是俯仰」——这套骨的脚骨三根轴都不干净（绕 Z 是横扫、
+        /// 绕 X 是俯仰带侧偏）。pose 是相对父骨的绝对朝向，所以直接写
+        /// P⁻¹·restGlobal 就能让脚掌回到静止朝向（实测与 rest basis 逐项相同）。
+        /// </summary>
+        private void LevelFoot(int bone, float weight)
+        {
+            if (_skel == null || bone < 0 || weight <= 0.0001f)
+                return;
+            int parent = _skel.GetBoneParent(bone);
+            if (parent < 0)
+                return;
+            Quaternion p = _skel.GetBoneGlobalPose(parent).Basis.GetRotationQuaternion();
+            Quaternion restGlobal = _skel.GetBoneGlobalRest(bone).Basis.GetRotationQuaternion();
+            Quaternion want = p.Inverse() * restGlobal;
+            Quaternion q = _skel.GetBonePoseRotation(bone);
+            _skel.SetBonePoseRotation(bone, weight >= 0.999f ? want : q.Slerp(want, weight));
         }
 
         /// <summary>两只脚踝在本节点（原点在脚底）坐标系里的最低高度。</summary>

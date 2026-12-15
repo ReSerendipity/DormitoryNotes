@@ -112,7 +112,7 @@ namespace DormitoryNotes.Core
                 Kind = InfoKind.Rumor,
                 Text = "404据说放过器材，后来搬空了就锁着。有人说半夜见门缝透光——" +
                        "王师傅去看了一眼：路灯照在玻璃上。",
-                // 注：与周远 press 链（"那间屋不住学生"/房梁弹响）同一事件的两个口供
+                // 注：与周晚 press 链（"那间屋不住学生"/房梁弹响）同一事件的两个口供
             },
             new InfoDef
             {

@@ -32,7 +32,7 @@ namespace DormitoryNotesGodot.Tests
                     },
                     new DialogueLineData
                     {
-                        LineId = "l2", Speaker = "周远", Text = "第二句：带选项的提问？",
+                        LineId = "l2", Speaker = "周晚", Text = "第二句：带选项的提问？",
                         Choices =
                         {
                             new DialogueChoiceData
@@ -47,7 +47,7 @@ namespace DormitoryNotesGodot.Tests
                     },
                     new DialogueLineData
                     {
-                        LineId = "l3", Speaker = "周远", Text = "第三句：A 支收尾。",
+                        LineId = "l3", Speaker = "周晚", Text = "第三句：A 支收尾。",
                         NextLineId = "",
                     },
                 },
@@ -77,7 +77,7 @@ namespace DormitoryNotesGodot.Tests
 
             // R2：Speaker 空占位 NPC；非空原样
             Assert.Contains("NPC: 第一句（桥冒烟占位文本，非剧情内容）。", text);
-            Assert.Contains("周远: 第二句：带选项的提问？", text);
+            Assert.Contains("周晚: 第二句：带选项的提问？", text);
 
             // R3：responses 直达目的地（TrustDelta 不进 .dialogue——结算在模型侧，见头注）
             Assert.Contains("- 选项 A（信任 +2） => dlg_bridge_smoke_l3", text);

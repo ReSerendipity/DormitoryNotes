@@ -7,25 +7,28 @@ namespace DormitoryNotesGodot.Tests
     public class EndingFlowRulesTests
     {
         [Fact]
-        public void ShouldOpen_FinalExam_WhenNotReached_IsTrue()
+        public void ShouldOpen_Gaokao_WhenNotReached_IsTrue()
         {
-            Assert.True(EndingFlowRules.ShouldOpen(false, ExamKind.FinalExam));
+            Assert.True(EndingFlowRules.ShouldOpen(false, ExamKind.Gaokao));
         }
 
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void ShouldOpen_NonFinalExam_Never(bool alreadyReached)
+        public void ShouldOpen_NonGaokao_Never(bool alreadyReached)
         {
-            // 期中/小测不触发结局面板，无论是否已达成过
+            // 期中/期末/一模只出分，不触发结局面板
             Assert.False(EndingFlowRules.ShouldOpen(alreadyReached, ExamKind.Midterm));
+            Assert.False(EndingFlowRules.ShouldOpen(alreadyReached, ExamKind.FinalExam));
+            Assert.False(EndingFlowRules.ShouldOpen(alreadyReached, ExamKind.MonthlyExam));
+            Assert.False(EndingFlowRules.ShouldOpen(alreadyReached, ExamKind.MockExam));
         }
 
         [Fact]
-        public void ShouldOpen_AlreadyReached_FinalExam_IsFalse()
+        public void ShouldOpen_AlreadyReached_Gaokao_IsFalse()
         {
             // 本会话已达成过结局：不重复触发（重演走 ShouldReplay）
-            Assert.False(EndingFlowRules.ShouldOpen(true, ExamKind.FinalExam));
+            Assert.False(EndingFlowRules.ShouldOpen(true, ExamKind.Gaokao));
         }
 
         [Theory]
@@ -82,21 +85,22 @@ namespace DormitoryNotesGodot.Tests
         [InlineData(EndingTrack.E5_Echo)]   // 3e-4：回响轨同口径
         public void BodyFor_FiveTracks_LengthWithinDraftRange(EndingTrack track)
         {
-            // D9 初稿口径：每轨正文 80~150 字（按字符计，含标点）；
-            // 3e-1 五轨对齐：E2《有人陪着》/E4《收场》/E5《回响》为新文案初稿候审改（P8-7）。
+            // v0.2 重写口径：每轨正文 80~220 字（含标点）。上限放宽是因为 2006 年
+            // 具体物象（中巴、饭卡、估分）比旧稿多一层细节，但仍不允许写成长段落。
             int length = EndingContent.BodyFor(track).Length;
-            Assert.InRange(length, 80, 150);
+            Assert.InRange(length, 80, 220);
         }
 
         [Fact]
         public void BasisText_ContainsFourSnapshotLines()
         {
             string text = EndingContent.BasisText(91.5f, 8.2f, 3, 61);
-            Assert.StartsWith("判定依据", text);
-            Assert.Contains("压抑峰值：91.5（崩溃线 90）", text);
-            Assert.Contains("理智谷值：8.2（崩溃线 10）", text);
-            Assert.Contains("期末排名：第 3 名 / 41 人（百分位 7.3%）", text);
-            Assert.Contains("社交参与：61 次", text);
+            Assert.StartsWith("这一学期，账是这样的", text);
+            // 判定线跟着常量走：改线不该让测试变成一串要手改的数字
+            Assert.Contains($"心里最沉的时候：91.5（到 {EndingRules.CollapsePressureLine:0} 就撑不住了）", text);
+            Assert.Contains($"最清醒的时候：8.2（低到 {EndingRules.CollapseSanityLine:0} 就乱了）", text);
+            Assert.Contains("最后一次大考：第 3 名，全班 41 人", text);
+            Assert.Contains("和人说过话：61 次", text);
         }
 
         [Fact]
@@ -104,7 +108,7 @@ namespace DormitoryNotesGodot.Tests
         {
             // 越界名次钳到 1..41（名册 40 人 + 玩家）
             string text = EndingContent.BasisText(50f, 50f, 999, 0);
-            Assert.Contains("第 41 名 / 41 人（百分位 100%）", text);
+            Assert.Contains("第 41 名，全班 41 人", text);
         }
     }
 }

@@ -126,8 +126,9 @@ namespace DormitoryNotes.Core
             ExamKind kind = ExamRules.GetExamFor(_currentDay);
 
             // 期末大考固定在放学 17:30（AfternoonClass→FreeTime）出分；
-            // 午课结束 12:00 的结算点只放行周测，避免期末在中午提前开结局面板。
-            if (kind == ExamKind.FinalExam && !atDayEnd)
+            // 午课结束 12:00 的结算点只放行小考，避免期末在中午提前开结局面板。
+            // v0.2：高考那一场（Gaokao）同理，只在日末估分一次。
+            if ((kind == ExamKind.FinalExam || kind == ExamKind.Gaokao) && !atDayEnd)
                 return;
 
             int score = ExamRules.ExamScore(_grade);
@@ -193,10 +194,12 @@ namespace DormitoryNotes.Core
         {
             switch (kind)
             {
+                case ExamKind.MockExam:    return "摸底考";
                 case ExamKind.WeeklyTest:  return "周测";
-                case ExamKind.MonthlyExam: return "月考";
+                case ExamKind.MonthlyExam: return "一模";
                 case ExamKind.Midterm:     return "期中考试";
                 case ExamKind.FinalExam:   return "期末考试";
+                case ExamKind.Gaokao:      return "高考";
                 default:                   return "考试";
             }
         }
