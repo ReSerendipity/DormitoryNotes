@@ -10,15 +10,25 @@ namespace DormitoryNotes.Core
         public const float MaxStamina = 100f;
         public const float MaxSanity = 100f;
 
-        // 学期（试玩压缩：18 周长学期 → 8 个游戏日）。
-        // 8 天 = 第 1 周（day 1~7）+ 第 2 周周一（day 8）；期末大考固定在学期最后一天 17:30。
-        // 8 天内学业分只会被动涨到 57.4（day 8 午课结束再 +0.2）→ 期末得分 57、排名约 24/41，
-        // 故 E2 的"成绩后 30%"与 E4 的"前 30% + 社交 60"在压缩学期内不可达（详见结局可达性报告）；
-        // 不为维持旧结局去改学业分涨幅（时段驱动、无位置门控的 1.0/天口径保持原样）。
-        public const int SemesterDays = 8;
+        // ── 叙事真源（P0-06 / P0-23，2026-12-14）──
+        // 校名原来在场景里有两套（南门石柱/围墙 Label）、校门资产上还有第三套（刻「住校手记」，
+        // 那是作品名不是校名）。凡是玩家能读到的校名一律走这里，别再写第二份。
+        public const string SchoolName = "临江县第一中学";
+        public const string SchoolShortName = "一中";
+        public const string SchoolMotto = "求实";
+
+        /// <summary>故事年份（2005–2006 学年，2006 年 6 月高考）。只做文案/考据锚，不进玩法。</summary>
+        public const int StoryYear = 2006;
+
+        // 学期（v0.2 重构：7 章 / 21 天，2005-09 开学 → 2006-06 高考）。
+        // 一天 = 一章里的一个游戏日；章与章之间走"时间跳跃"过场，章内不跳。
+        // 日程（见 ExamRules）：
+        //   day1 摸底 / day4 期中 / day7 上学期期末 / day13 一模 / day19 高考估分
+        // 原 8 天压缩口径（周测 day6 + 期末 day8）随本次重构作废。
+        public const int SemesterDays = 21;
         public const int DaysPerWeek = 7;
-        /// <summary>压缩后的"期末周"长度：按 18 周→8 天同比缩（7 天 × 8/18 ≈ 3 天），
-        /// 取学期最后 3 天（第 6~8 天），让 E2 的期末周翻墙账本仍有窗口。</summary>
+        /// <summary>学期末尾窗口长度（21 天口径下正好是高考三天 day19~21），
+        /// 供结局翻墙账本统计用。</summary>
         public const int FinalWeekDays = 3;
 
         // 周结构（F-0005）：周日为半休日（上午照常上课、下午自由），校园人流量显著低于工作日
@@ -29,11 +39,12 @@ namespace DormitoryNotes.Core
         // 05:30 = 330 分钟。对齐现实中国住校生作息：清晨 05:30 起床洗漱（GDD §2.1）。
         public const int DayStartTime = 330;
 
-        // 压抑值阶段边界
-        public const float PressureNormalMax = 20f;
-        public const float PressureUneaseMax = 40f;
-        public const float PressureDistortionMax = 60f;
-        public const float PressureCollapseMax = 80f;
+        // 压抑值阶段边界（v0.2：21 天日程，日增 1.0 起底 → 一学期自然积累约 21，
+// 四档按 15/30/50/70 重排，让"什么都不做"停在轻微不安，出事才往深处走）
+        public const float PressureNormalMax = 15f;
+        public const float PressureUneaseMax = 30f;
+        public const float PressureDistortionMax = 50f;
+        public const float PressureCollapseMax = 70f;
 
         // 理智分档边界
         public const float SanityStableMin = 80f;
@@ -48,8 +59,8 @@ namespace DormitoryNotes.Core
         public const float StaminaRecoverWalk = 3f;
         public const float StaminaJumpCost = 8f;
 
-        // 每日压抑值自然增长
-        public const float PressureDailyBaseIncrease = 0.5f;
+        // 每日压抑值自然增长（v0.2：0.5 → 1.0。21 天 × 1.0 打底，配上事件才有高压轨）
+        public const float PressureDailyBaseIncrease = 1.0f;
 
         // 事件驱动压抑值增量
         public const float PressureWitnessMonster = 3f;   // 目击黑影
@@ -174,7 +185,7 @@ namespace DormitoryNotes.Core
         public const float DutyCleanPerSweep = 25f;                 // 扫一次地（值日交互，每日至多一次）回升量：封顶 100
         public const float DutyGoodAt = 50f;                        // ≥此=合格（检查日临时扫一次勉强够，敷衍但不被罚）
         public const float DutyExcellentAt = 80f;                   // ≥此=优秀（提前一天+检查日各扫一次才够）
-        public const int DutyRosterSize = 4;                        // 轮班名册人数（玩家+室友3，GDD §6.5）；赵磊 NPC 未实装，轮转仅作通知风味
+        public const int DutyRosterSize = 4;                        // 轮班名册人数（玩家+室友3，GDD §6.5）；赵蕾 NPC 未实装，轮转仅作通知风味
         public const int DutyExcellentTrustDelta = 2;               // 优秀检查：宿舍关系（信任）增量，经 DialogueSystem 记账
         public const int DutyGoodTrustDelta = 0;                    // 合格：无奖无罚
         public const int DutyPoorTrustDelta = -3;                   // 不合格：全班连累、室友不快
@@ -200,15 +211,21 @@ namespace DormitoryNotes.Core
 
         // ── F-0013-A1 学业与考试（GDD §3.4 成绩四档 / §3.4 考试制度 / §10.909 学业涨幅锁定口径）──
         // 2026-10-08 拍板：开局 50 分（及格档）、时段驱动慢涨封顶 100、考试节律照 GDD 原文。
+        // v0.2（2026-12-15）：日程改成 21 天里五场——摸底 day1 / 期中 day4 / 期末 day7 /
+        // 一模 day13 / 高考 day19。原来的"第 1 周周六周测"取消（周测和期中挤在同一天）。
         public const float GradeScoreStart = 50f;                   // 开局学业分（及格档；旧档迁移同补此值）
         public const float GradeScoreMax = 100f;                    // 封顶（考试定档 90+=优秀）
         public const float GradeGainPerClassPeriod = 0.2f;          // 每完整上课时段（早课/午课）+0.2
         public const float GradeGainPerSelfStudyHalfHour = 0.1f;    // 晚自习每完整 30 分钟 +0.1（每晚 6 个 = +0.6）
-        // 压缩试玩口径：第 1 周周六（day 6，07:30 起算）唯一一次周测；期中/月考在 8 天内排不下，
-        // 只保留学期最后一天（day 8）的期末大考——见 ExamRules 顶部日程说明。
-        public const int FirstWeeklyTestWeek = 1;                   // 周测起始周（长学期原为第 3 周）
-        public const int FinalExamDay = SemesterDays;               // 期末大考日 = 学期最后一天（day 8）
-        public const int FinalExamRevealMinute = 1050;              // 17:30 = 午课→自由活动，出分并开结局面板
+        // v0.2 五场考试的日号（单源：ExamRules 与测试都读这里，不再各写一个数字）。
+        public const int MockExamDay = 1;                           // 摸底：建基线，不压不锁
+        public const int MidtermExamDay = 4;                        // 期中
+        public const int TermFinalExamDay = 7;                      // 上学期期末（不再触发结局）
+        public const int FirstMockModelDay = 13;                    // 一模（复用 MonthlyExam 槽）
+        public const int GaokaoDay = 19;                            // 高考（6/7）估分，结局在这一场开
+        public const int FirstWeeklyTestWeek = 99;                  // 周测已取消（保留常量给旧档解析）
+        public const int FinalExamDay = GaokaoDay;                  // 旧名兼容：从 v0.2 起指"最后一场大考"
+        public const int FinalExamRevealMinute = 1050;              // 17:30 = 午课→自由活动，出分
 
         // ── F-0013-A2 排名公布与社交/压抑联动（GDD §3.4"排名波动直接影响社交与压抑值" / §4.3.2 学业高压节点 +3~5）──
         // 2026-10-08 拍板：班级 40 人同刻公布；大考揭晓 +4 / 排名倒退再 +3 / 周测不压；室友反应信任档位 +2/+1/-1/-3。

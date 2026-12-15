@@ -11,15 +11,17 @@ namespace DormitoryNotesGodot.Tests
     public class PressureCalculatorTests
     {
         [Theory]
+        // v0.2 四档边界：15 / 30 / 50 / 70。GetStage 是按整数档上界（+1）判的，
+        // 所以 15.9 仍算 Normal、16 才进 Unease——断言只用整数，别拿小数试。
         [InlineData(0f, PressureStage.Normal)]
-        [InlineData(20f, PressureStage.Normal)]
-        [InlineData(21f, PressureStage.Unease)]
-        [InlineData(40f, PressureStage.Unease)]
-        [InlineData(41f, PressureStage.Distortion)]
-        [InlineData(60f, PressureStage.Distortion)]
-        [InlineData(61f, PressureStage.Collapse)]
-        [InlineData(80f, PressureStage.Collapse)]
-        [InlineData(81f, PressureStage.Abyss)]
+        [InlineData(15f, PressureStage.Normal)]
+        [InlineData(16f, PressureStage.Unease)]
+        [InlineData(30f, PressureStage.Unease)]
+        [InlineData(31f, PressureStage.Distortion)]
+        [InlineData(50f, PressureStage.Distortion)]
+        [InlineData(51f, PressureStage.Collapse)]
+        [InlineData(70f, PressureStage.Collapse)]
+        [InlineData(71f, PressureStage.Abyss)]
         [InlineData(100f, PressureStage.Abyss)]
         public void GetStage_AtStageBoundaries_ReturnsConfiguredStage(float pressure, PressureStage expected)
         {

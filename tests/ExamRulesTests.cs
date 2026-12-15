@@ -10,31 +10,32 @@ namespace DormitoryNotesGodot.Tests
     public class ExamRulesTests
     {
         [Fact]
-        public void GetExamFor_WeeklyTest_OnFirstSaturdayOfCompressedSemester()
+        public void GetExamFor_FiveExams_OnTheirDays()
         {
-            // 8 天压缩学期：第 1 周周六 = day 6 是唯一周测日
-            Assert.Equal(ExamKind.WeeklyTest, ExamRules.GetExamFor(6));
-            Assert.Equal(ExamKind.None, ExamRules.GetExamFor(5));
+            // v0.2 二十一天：摸底 day1 / 期中 day4 / 期末 day7 / 一模 day13 / 高考 day19
+            Assert.Equal(ExamKind.MockExam, ExamRules.GetExamFor(GameConstants.MockExamDay));
+            Assert.Equal(ExamKind.Midterm, ExamRules.GetExamFor(GameConstants.MidtermExamDay));
+            Assert.Equal(ExamKind.FinalExam, ExamRules.GetExamFor(GameConstants.TermFinalExamDay));
+            Assert.Equal(ExamKind.MonthlyExam, ExamRules.GetExamFor(GameConstants.FirstMockModelDay));
+            Assert.Equal(ExamKind.Gaokao, ExamRules.GetExamFor(GameConstants.GaokaoDay));
         }
 
         [Fact]
-        public void GetExamFor_FinalExam_OnLastDay()
+        public void GetExamFor_WeeklyTest_Cancelled()
         {
-            // 期末 = 学期最后一天 day 8（周一，17:30 结算）
-            Assert.Equal(ExamKind.FinalExam, ExamRules.GetExamFor(GameConstants.FinalExamDay));
-            Assert.Equal(ExamKind.FinalExam, ExamRules.GetExamFor(8));
+            // 周测取消：全学期任何一天都不再是 WeeklyTest（和期中挤在同一天的源头已删）
+            for (int day = 1; day <= GameConstants.SemesterDays; day++)
+                Assert.NotEqual(ExamKind.WeeklyTest, ExamRules.GetExamFor(day));
         }
 
         [Theory]
-        [InlineData(9)]
-        [InlineData(13)]
-        [InlineData(20)]
+        [InlineData(22)]
         [InlineData(30)]
         [InlineData(55)]
         [InlineData(111)]
-        public void GetExamFor_OutsideCompressedSemester_None(int day)
+        public void GetExamFor_OutsideSemester_None(int day)
         {
-            // 学期外一律不排考：旧长学期的月考/期中/期末日号不再产生日程越界
+            // 学期外一律不排考：日程表只认 1..21，越界不产生第 22 天考试
             Assert.Equal(ExamKind.None, ExamRules.GetExamFor(day));
         }
 
@@ -78,9 +79,11 @@ namespace DormitoryNotesGodot.Tests
         {
             Assert.Equal(0, ExamRules.FailLocksFor(ExamKind.None));
             Assert.Equal(GameConstants.FailLocksWeekly, ExamRules.FailLocksFor(ExamKind.WeeklyTest));
+            Assert.Equal(0, ExamRules.FailLocksFor(ExamKind.MockExam));
             Assert.Equal(GameConstants.FailLocksMajor, ExamRules.FailLocksFor(ExamKind.MonthlyExam));
             Assert.Equal(GameConstants.FailLocksMajor, ExamRules.FailLocksFor(ExamKind.Midterm));
             Assert.Equal(GameConstants.FailLocksMajor, ExamRules.FailLocksFor(ExamKind.FinalExam));
+            Assert.Equal(GameConstants.FailLocksMajor, ExamRules.FailLocksFor(ExamKind.Gaokao));
         }
     }
 }

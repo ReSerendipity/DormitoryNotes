@@ -30,13 +30,13 @@ namespace DormitoryNotesGodot.Tests
             var (library, report, errors) = BuildStandard();
 
             Assert.Empty(errors);
-            Assert.Equal(40, report.AssetCount); // P7 批 3a：+12 钩子/深交段；3e-2：+1 考前夜
+            Assert.Equal(56, report.AssetCount); // +序章/点名/领被褥/电话+五场
             Assert.Equal(12, report.ItemCount);
             Assert.Equal(6, report.ErrandCount);
             Assert.Equal(120, report.SocialEventCount);
             Assert.Equal(60, report.SocialConflictCount);
             Assert.Equal(60, report.SocialReconcileCount);
-            Assert.Equal(19, report.DialogueCount); // P7 批 3a：+12；3e-2：+1 考前夜
+            Assert.Equal(35, report.DialogueCount); // +序章/点名/领被褥/电话+五场
             Assert.Equal(6, report.NpcCount);
 
             // 首跑观测量：物品/NPC 全新建，对话首建自带草稿行（upsert 0），
@@ -62,7 +62,7 @@ namespace DormitoryNotesGodot.Tests
                 $"二轮必须零补入：upsert={second.DialogueUpsertChanged} choices={second.ErrandChoicesChanged} " +
                 $"items={second.ItemsCreated} npcs={second.NpcsCreated}");
             Assert.Empty(errors);
-            Assert.Equal(40, second.AssetCount); // P7 批 3a+3e-2 同步
+            Assert.Equal(56, second.AssetCount); // +五场同步
 
             // ADR-0003「已存在不覆盖」：资产实例原样返回，不被重建
             Assert.Same(batteryBefore, library.ItemById("battery"));
@@ -167,32 +167,32 @@ namespace DormitoryNotesGodot.Tests
             // 早餐跑腿（F-0011，既有）
             AssertErrandEquals(new ErrandDef
             {
-                Id = "errand_breakfast", RequesterNpcId = "roommate_a", Title = "帮周远带早餐",
-                Description = "早自习前答应了他：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给他。过了早餐时段就作废。",
+                Id = "errand_breakfast", RequesterNpcId = "roommate_a", Title = "帮周晚带早餐",
+                Description = "早自习前答应了她：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给她。过了早餐时段就作废。",
                 ItemId = "canteen_breakfast", ItemCount = 1,
                 AcceptFrom = TimePeriod.Dawn, AcceptTo = TimePeriod.MorningStudy,
                 DeadlinePeriod = TimePeriod.Breakfast,
                 TrustReward = 10, SanityReward = 3f,
-                ExpireNotice = "食堂窗口把餐盘摞起来了，周远的早餐没等到——这趟作废。",
+                ExpireNotice = "食堂窗口把餐盘摞起来了，周晚的早餐没等到——这趟作废。",
                 Repeatable = true
             }, Resolve(library, "errand_breakfast"));
 
             // D1 日常帮助小任务：带饭 / 占座 / 抄作业
             AssertErrandEquals(new ErrandDef
             {
-                Id = "errand_bring_meal", RequesterNpcId = "roommate_a", Title = "帮周远带午饭",
-                Description = "周远中午被组长留住帮忙，托你午餐时段去食堂窗口取一份便当，再交给他。过了午餐时段就作废。",
+                Id = "errand_bring_meal", RequesterNpcId = "roommate_a", Title = "帮周晚带午饭",
+                Description = "周晚中午被组长留住帮忙，托你午餐时段去食堂窗口取一份便当，再交给她。过了午餐时段就作废。",
                 ItemId = "lunch_box", ItemCount = 1,
                 AcceptFrom = TimePeriod.Lunch, AcceptTo = TimePeriod.Lunch, DeadlinePeriod = TimePeriod.Lunch,
                 TrustReward = 8, SanityReward = 2f,
-                ExpireNotice = "午餐窗口收了，周远的便当没等到——这趟作废。",
+                ExpireNotice = "午餐窗口收了，周晚的便当没等到——这趟作废。",
                 Repeatable = true
             }, Resolve(library, "errand_bring_meal"));
 
             AssertErrandEquals(new ErrandDef
             {
-                Id = "errand_reserve_seat", RequesterNpcId = "roommate_a", Title = "帮周远占座",
-                Description = "午休时周远要去自习室，托你趁午休去教学楼步道取一张占座条，再交给他。过了午休时段就作废。",
+                Id = "errand_reserve_seat", RequesterNpcId = "roommate_a", Title = "帮周晚占座",
+                Description = "午休时周晚要去自习室，托你趁午休去教学楼步道取一张占座条，再交给她。过了午休时段就作废。",
                 ItemId = "seat_tag", ItemCount = 1,
                 AcceptFrom = TimePeriod.NoonBreak, AcceptTo = TimePeriod.NoonBreak,
                 DeadlinePeriod = TimePeriod.NoonBreak,
@@ -203,8 +203,8 @@ namespace DormitoryNotesGodot.Tests
 
             AssertErrandEquals(new ErrandDef
             {
-                Id = "errand_copy_homework", RequesterNpcId = "roommate_a", Title = "帮周远抄作业",
-                Description = "晚自习后周远要补作业，托你自由活动时段取一叠作业纸，再交给他。过了自由活动时段就作废。",
+                Id = "errand_copy_homework", RequesterNpcId = "roommate_a", Title = "帮周晚抄作业",
+                Description = "晚自习后周晚要补作业，托你自由活动时段取一叠作业纸，再交给她。过了自由活动时段就作废。",
                 ItemId = "homework_sheet", ItemCount = 1,
                 AcceptFrom = TimePeriod.FreeTime, AcceptTo = TimePeriod.FreeTime,
                 DeadlinePeriod = TimePeriod.FreeTime,
@@ -213,11 +213,11 @@ namespace DormitoryNotesGodot.Tests
                 Repeatable = true
             }, Resolve(library, "errand_copy_homework"));
 
-            // T5b 两趟（赵磊值日表 / 李笑包裹）
+            // T5b 两趟（赵蕾值日表 / 李笑包裹）
             AssertErrandEquals(new ErrandDef
             {
-                Id = "errand_roster", RequesterNpcId = "roommate_c", Title = "替赵磊领值日表",
-                Description = "教务重印值日表，赵磊托你清晨去教导处领一沓空白表，晨练前交到他手里。过了晨练就作废——表头等着填名字。",
+                Id = "errand_roster", RequesterNpcId = "roommate_c", Title = "替赵蕾领值日表",
+                Description = "教务重印值日表，赵蕾托你清晨去教导处领一沓空白表，晨练前交到她手里。过了晨练就作废——表头等着填名字。",
                 ItemId = "duty_roster", ItemCount = 1,
                 AcceptFrom = TimePeriod.Dawn, AcceptTo = TimePeriod.Dawn,
                 DeadlinePeriod = TimePeriod.MorningExercise,
@@ -229,7 +229,7 @@ namespace DormitoryNotesGodot.Tests
             AssertErrandEquals(new ErrandDef
             {
                 Id = "errand_parcel", RequesterNpcId = "roommate_b", Title = "替李笑取包裹",
-                Description = "李笑的家里寄了包裹到传达室，扣了两天。他托你下了晚自习顺路捎回来，熄灯前交给他。过了时段传达室落锁，这趟作废。",
+                Description = "李笑的家里寄了包裹到传达室，扣了两天。她托你下了晚自习顺路捎回来，熄灯前交给她。过了时段传达室落锁，这趟作废。",
                 ItemId = "mail_parcel", ItemCount = 1,
                 AcceptFrom = TimePeriod.EveningStudy, AcceptTo = TimePeriod.EveningStudy,
                 DeadlinePeriod = TimePeriod.DormitoryDuty,
@@ -250,9 +250,9 @@ namespace DormitoryNotesGodot.Tests
 
         public static TheoryData<string, string, string> NpcRows => new()
         {
-            { "roommate_a", "周远（上铺）", "dlg_roommate_a" },
+            { "roommate_a", "周晚（上铺）", "dlg_roommate_a" },
             { "roommate_b", "李笑（值日生）", "dlg_roommate_b" },
-            { "roommate_c", "赵磊（对铺）", "dlg_roommate_c" },
+            { "roommate_c", "赵蕾（对铺）", "dlg_roommate_c" },
             { "class_rep", "课代表", "dlg_class_rep" },
             { "homeroom", "班主任", "dlg_homeroom" },
             { "subject", "科任", "dlg_subject" }
@@ -309,10 +309,10 @@ namespace DormitoryNotesGodot.Tests
 
             string[] expectedLabels =
             {
-                "答应他：自由活动时段帮他取作业纸", "把作业纸交给他",
-                "答应他：午休去教学楼帮他带占座条", "把占座条交给他",
-                "答应他：中午去食堂带一份便当", "把便当交给他",
-                "答应他：去食堂窗口带一份早餐", "把早餐交给他",
+                "答应她：自由活动时段帮她取作业纸", "把作业纸交给她",
+                "答应她：午休去教学楼帮她带占座条", "把占座条交给她",
+                "答应她：中午去食堂带一份便当", "把便当交给她",
+                "答应她：去食堂窗口带一份早餐", "把早餐交给她",
                 "追问：什么样的脚步声？", "敷衍：你幻听了吧。", "转移话题：食堂今天有红烧肉。"
             };
             string[] expectedTargets =
@@ -356,13 +356,13 @@ namespace DormitoryNotesGodot.Tests
 
             var hubL = ContentPipeline.FindLine(dlgB, "hubL")!;
             Assert.Equal(4, hubL.Choices.Count);
-            Assert.Equal("答应他：下了晚自习去传达室取包裹", hubL.Choices[0].Label);
+            Assert.Equal("答应她：下了晚自习去传达室取包裹", hubL.Choices[0].Label);
             Assert.Equal(ErrandChoiceAction.Accept, hubL.Choices[0].Action);
             Assert.Equal("errand_parcel", hubL.Choices[0].ErrandId);
             Assert.Equal("parcel_take", hubL.Choices[0].NextLineId);
-            Assert.Equal("把包裹交给他", hubL.Choices[1].Label);
+            Assert.Equal("把包裹交给她", hubL.Choices[1].Label);
             Assert.Equal(ErrandChoiceAction.Deliver, hubL.Choices[1].Action);
-            Assert.Equal("问他要不要帮什么忙", hubL.Choices[2].Label);
+            Assert.Equal("问她要不要帮什么忙", hubL.Choices[2].Label);
             Assert.Equal("接着说宣传栏", hubL.Choices[3].Label);
 
             var dutyhub = ContentPipeline.FindLine(dlgC, "dutyhub")!;
@@ -371,9 +371,9 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(ErrandChoiceAction.Accept, dutyhub.Choices[0].Action);
             Assert.Equal("errand_roster", dutyhub.Choices[0].ErrandId);
             Assert.Equal("roster_take", dutyhub.Choices[0].NextLineId);
-            Assert.Equal("把值日表交给他", dutyhub.Choices[1].Label);
+            Assert.Equal("把值日表交给她", dutyhub.Choices[1].Label);
             Assert.Equal(ErrandChoiceAction.Deliver, dutyhub.Choices[1].Action);
-            Assert.Equal("问他有什么差事", dutyhub.Choices[2].Label);
+            Assert.Equal("问她有什么差事", dutyhub.Choices[2].Label);
             Assert.Equal("接着听值日的规矩", dutyhub.Choices[3].Label);
 
             // dlgC 的 start 无跑腿（值日表接单口在 dutyhub 枢纽行）——4 基座选项不动
@@ -392,22 +392,22 @@ namespace DormitoryNotesGodot.Tests
             // 动作 beat 进 Narration（跑腿提示行仍逐字保留在正文尾部）。
             DialogueLineData take = ContentPipeline.FindLine(dlgA, "errand_take")!;
             Assert.Equal("行，那我等着。过了早饭点我可不吃了。\n" +
-                         "（跑腿：早餐时段内去食堂窗口取一份早餐，再回来交给他。过期作废）",
+                         "（跑腿：早餐时段内去食堂窗口取一份早餐，再回来交给她。过期作废）",
                 take.Text);
-            Assert.Equal("他揉了揉眼睛。", take.Narration);
+            Assert.Equal("她揉了揉眼睛。", take.Narration);
 
             DialogueLineData hw = ContentPipeline.FindLine(dlgA, "hw_take")!;
             Assert.Equal("晚自习前把作业补了，自由活动时段去取纸。\n" +
-                         "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给他。过期作废）",
+                         "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给她。过期作废）",
                 hw.Text);
-            Assert.Equal("他递来一支笔。", hw.Narration);
+            Assert.Equal("她递来一支笔。", hw.Narration);
 
             DialogueLineData roster = ContentPipeline.FindLine(
                 library.DialogueById("dlg_roommate_c"), "roster_take")!;
-            Assert.Equal("就说是 203 的，赵磊让取的。\n" +
-                         "（跑腿：清晨时段内去教导处领一沓值日表，交给赵磊。过了晨练作废）",
+            Assert.Equal("就说是 203 的，赵蕾让取的。\n" +
+                         "（跑腿：清晨时段内去教导处领一沓值日表，交给赵蕾。过了晨练作废）",
                 roster.Text);
-            Assert.Equal("他撕了半张纸写上班号塞你手里。", roster.Narration);
+            Assert.Equal("她撕了半张纸写上班号塞你手里。", roster.Narration);
         }
 
         [Fact]
@@ -442,7 +442,7 @@ namespace DormitoryNotesGodot.Tests
 
             Assert.Equal("dlg_roommate_a", library.DialogueById("dlg_roommate_a")!.DialogueId);
             Assert.Null(library.DialogueById("dlg_unknown"));
-            Assert.Equal("周远（上铺）", library.NpcById("roommate_a")!.DisplayName);
+            Assert.Equal("周晚（上铺）", library.NpcById("roommate_a")!.DisplayName);
             Assert.Null(library.NpcById("npc_unknown"));
             Assert.Equal("护身符", library.ItemById("cloth_armulet")!.DisplayName);
             Assert.Null(library.ItemById("item_unknown"));

@@ -63,7 +63,8 @@ namespace DormitoryNotes.Core
         public static int PressureDeltaFor(ExamKind kind, bool rankDropped)
         {
             int delta = 0;
-            if (kind == ExamKind.MonthlyExam || kind == ExamKind.Midterm || kind == ExamKind.FinalExam)
+            if (kind == ExamKind.MonthlyExam || kind == ExamKind.Midterm
+                || kind == ExamKind.FinalExam || kind == ExamKind.Gaokao)
                 delta += GameConstants.PressureExamReveal;
             if (rankDropped)
                 delta += GameConstants.PressureRankDrop;

@@ -64,6 +64,8 @@ namespace DormitoryNotesGodot.Tests
             Assert.Empty(data.MoneyLedger);
             Assert.Empty(data.LearnedInfoIds);
             Assert.Empty(data.DiscoveredClues);
+            Assert.Empty(data.DoneHooks);
+            Assert.Equal(0, data.SocialEventCount);
             Assert.Empty(data.NPCRelations);
         }
 

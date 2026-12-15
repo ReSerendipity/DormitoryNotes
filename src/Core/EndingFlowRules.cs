@@ -19,10 +19,10 @@ namespace DormitoryNotes.Core
         public const string RankKey = "DormitoryNotes.Ending.Rank";
         public const string SocialCountKey = "DormitoryNotes.Ending.SocialCount";
 
-        /// <summary>期末大考出分且本会话尚未达成过结局时开面板；其它考试不触发。</summary>
+        /// <summary>高考估分且本会话尚未达成过结局时开面板；期末/一模只出分，不结局。</summary>
         public static bool ShouldOpen(bool alreadyReached, ExamKind kind)
         {
-            return !alreadyReached && kind == ExamKind.FinalExam;
+            return !alreadyReached && kind == ExamKind.Gaokao;
         }
 
         /// <summary>主菜单「继续」在结局标记存在时重演只读展示，不重新判定。</summary>

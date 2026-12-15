@@ -241,43 +241,45 @@ namespace DormitoryNotes.Quest
             _questsByPeriod.Clear();
             _weekendQuests.Clear();
 
-            AddQuest(TimePeriod.Dawn, "清晨作息", "前往宿舍门口，随后去操场参加早操",
+            // 文案口径：这是「今天该干什么」的一句提示，不是任务系统。
+            // 不写「任务目标/抵达/结算/交互」这类词，也不写没有计数器的 (0/1)。
+            AddQuest(TimePeriod.Dawn, "起床", "先去水房洗漱，再到楼下集合",
                 "宿舍门口", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.MorningExercise, "早操任务", "到达操场跑道，跟随班级方阵跑步",
+            AddQuest(TimePeriod.MorningExercise, "早操", "去操场，跟班里的队伍站好",
                 "操场跑道", _trackCenter, _exerciseRadius);
-            AddQuest(TimePeriod.MorningStudy, "任务目标", "早自习前到达教室门口 (0/1)",
+            AddQuest(TimePeriod.MorningStudy, "早自习", "到教室坐下，把书翻开",
                 "教室门口", _classroomDoor, _reachRadius);
-            // 这些时段任务的真实判据是抵达入口，不声称完成用餐/洗澡/上课；
-            // 具体生活操作由对应的食堂、水房、洗衣与床铺交互结算。
-            AddQuest(TimePeriod.Breakfast, "早餐时段", "到达食堂入口；如需用餐，请在窗口购买",
-                "食堂入口", _canteenDoor, _reachRadius);
-            AddQuest(TimePeriod.Lunch, "午餐时段", "到达食堂入口；如需用餐，请在窗口购买",
-                "食堂入口", _canteenDoor, _reachRadius);
-            AddQuest(TimePeriod.NoonBreak, "午休时段", "返回宿舍入口；午休操作以床位/宿舍交互为准",
+            // 这些时段提示的真实判据是走到入口，不声称已经吃过饭/洗完澡/上完课；
+            // 具体生活操作由食堂、水房、洗衣与床铺各自的交互结算。
+            AddQuest(TimePeriod.Breakfast, "早饭", "到食堂；要打饭就在窗口排队",
+                "食堂门口", _canteenDoor, _reachRadius);
+            AddQuest(TimePeriod.Lunch, "午饭", "到食堂；要打饭就在窗口排队",
+                "食堂门口", _canteenDoor, _reachRadius);
+            AddQuest(TimePeriod.NoonBreak, "午休", "回宿舍躺一会儿；要睡就上床",
                 "宿舍门口", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.MorningClass, "上午课程", "到达教室门口；到课后由学业系统结算",
+            AddQuest(TimePeriod.MorningClass, "上午的课", "到教室；坐下听课就好",
                 "教室门口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.AfternoonClass, "下午课程", "到达教室门口；到课后由学业系统结算",
+            AddQuest(TimePeriod.AfternoonClass, "下午的课", "到教室；坐下听课就好",
                 "教室门口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.EveningStudy, "晚自习", "到达教室门口；晚自习收益由学业系统结算",
+            AddQuest(TimePeriod.EveningStudy, "晚自习", "到教室；坐下做题",
                 "教室门口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.DormitoryDuty, "宿舍内务", "返回宿舍；洗澡、洗漱、洗衣请分别与水房设施交互",
+            AddQuest(TimePeriod.DormitoryDuty, "晚自习以后", "回宿舍；洗澡、洗漱、洗衣各找各的地方",
                 "宿舍门口", _dormitoryDoor, _reachRadius);
 
             Node3D? bed = SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? bedAnchor)
                 ? bedAnchor : null;
-            AddQuest(TimePeriod.DormStudy, "睡前准备", "返回203床边；23:30 熄灯后按 E 上床睡觉",
-                "203床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
-            AddQuest(TimePeriod.LightsOut, "熄灯就寝", "在203床边按 E 上床睡觉",
-                "203床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
+            AddQuest(TimePeriod.DormStudy, "睡前", "回 203；23:30 熄灯后按 E 上床",
+                "203 床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
+            AddQuest(TimePeriod.LightsOut, "熄灯", "在 203 床边按 E 上床睡觉",
+                "203 床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
 
             // 周六全天照常课程，下午课程时段的任务标注为周测（F-0005 AC：周六含周测类任务）
             AddWeekendQuest(Weekday.Saturday, TimePeriod.AfternoonClass, "周测",
-                "前往教室参加周测 (0/1)", "教学楼入口", _classroomDoor, _reachRadius);
+                "去教室；周六下午的周测", "教学楼门口", _classroomDoor, _reachRadius);
 
             // 周日下午为半休日（时段映射为自由活动）：不派课程类任务，改派自由探索目标
-            AddWeekendQuest(Weekday.Sunday, TimePeriod.FreeTime, "周末自由",
-                "周末下午自由活动：去操场转转 (0/1)", "操场跑道", _trackCenter, _exerciseRadius);
+            AddWeekendQuest(Weekday.Sunday, TimePeriod.FreeTime, "周日下午",
+                "半休；去操场走走，或者回宿舍躺着", "操场跑道", _trackCenter, _exerciseRadius);
         }
 
         private void AddQuest(TimePeriod period, string title, string description,

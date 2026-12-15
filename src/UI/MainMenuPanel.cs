@@ -294,7 +294,8 @@ namespace DormitoryNotes.UI
             if (save == null || !save.LoadAutoSlot())
                 return;
 
-            GameManager.Instance?.StartNewGame();
+            // 读档已完成还原，不能再清一次运行期账（P0-04：线索/钩子/社交计数会丢）
+            GameManager.Instance?.StartNewGame(resetSessionState: false);
         }
 
         private void OnLoadClicked()

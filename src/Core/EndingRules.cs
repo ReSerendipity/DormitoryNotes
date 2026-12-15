@@ -22,14 +22,14 @@ namespace DormitoryNotes.Core
     /// </summary>
     public static class EndingRules
     {
-    // ── 判定线（GDD §12 五轨对齐；改这里必须同步测试）──
-    public const float CollapsePressureLine = 90f;      // E1：压抑峰值 ≥90
-    public const float CollapseSanityLine = 10f;        // E1：理智谷值 ≤10
-    public const int CompaniedSocialMin = 60;           // E2：社交事件参与 ≥60
-    public const float CompaniedPressureMax = 60f;      // E2：压抑峰值 ≤60（中压抑上沿）
-    public const float EchoPressureLine = 80f;          // E5：压抑峰值 ≥80
-    public const int EchoTrueClueMin = 3;               // E5：真线索 ≥3（ClueSystem 账本）
-    public const float RankTopPercentLine = 30f;        // E3：成绩前 30%
+    // ── 判定线（v0.2 重设，2026-12-15：21 天日程 + 日常为主）──
+    public const float CollapsePressureLine = 85f;      // E1：压抑峰值 ≥85
+    public const float CollapseSanityLine = 15f;        // E1：理智谷值 ≤15
+    public const int CompaniedSocialMin = 12;           // E2：和同学说过话 ≥12 次（21 天里每天最多 1 条）
+    public const float CompaniedPressureMax = 60f;      // E2：压抑峰值 ≤60
+    public const float EchoPressureLine = 75f;          // E5：压抑峰值 ≥75
+    public const int EchoTrueClueMin = 4;               // E5：真线索 ≥4（共 6 条）
+    public const float RankTopPercentLine = 55f;        // E3：排名不进后 45%（学业分满打满算约 34%，55% 让正常学也进）
 
     // ── E2 旧·逃离判定线（降级保留：P8-5a 拍板，翻墙史并入 E4 麻木收束意象/佐证）──
     public const int EscapeWallClimbMin = 3;            // 期末周翻墙 ≥3 次（账本口径保留）
@@ -48,9 +48,8 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
-        /// 压缩学期"期末周"的日号闭区间：学期最后 FinalWeekDays=3 天（第 6~8 天）。
-        /// 18 周长学期原为第 16 周（第 106~112 天）；8 天试玩按 7 天 × 8/18 ≈ 3 天同比缩，
-        /// 与 DutyRules.WeekIndexOf 的 7 天/周、日号累计口径不冲突（只取学期末尾窗口）。
+        /// 学期末尾的日号闭区间：最后 FinalWeekDays=3 天（21 天口径下是 day19~21，
+        /// 正好是高考三天）。翻墙账本仍按这个窗口统计。
         /// </summary>
         public static void FinalWeekDayRange(out int firstDay, out int lastDay)
         {
@@ -59,15 +58,17 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
-        /// GDD §12 五轨判定（六参数完整版，3e-1 起为运行期主路径）：
-        /// trueClues = ClueSystem 真线索收集数（对话/环境/文档等通道累计）。
-        /// 先中先得：有人陪着 → 崩溃边缘 → 臆想回响 → 正常发挥 → 麻木收束（兜底）。
+        /// 五轨判定（v0.2）：trueClues = 真线索收集数，wallClimbCountInFinalWeek 保留为
+        /// E4 的佐证意象（不参与判定）。先中先得：
+        /// 有人陪着 → 崩溃边缘 → 臆想回响 → 正常发挥 → 麻木收束（兜底）。
+        /// 注：v0.2 设定里 E2 还要求"至少 2 名室友信任 ≥70"。信任账本在 DialogueSystem，
+        /// 纯判定类不反向依赖 NPC 层，这一条留待结局快照接口补齐（见 B 组遗留）。
         /// </summary>
         public static EndingTrack Resolve(float pressureMax, float sanityMin,
             float examRankPercent, int socialEventCount, int wallClimbCountInFinalWeek,
             int trueClues)
         {
-            // E2 有人陪着：社交救赎轨（GDD §12.2「考完有人在校门口等你」）——最优先
+            // E2 有人陪着：这学期确实和人说过话，且没有把自己逼到墙角——最优先
             if (socialEventCount >= CompaniedSocialMin && pressureMax <= CompaniedPressureMax)
                 return EndingTrack.E2_Companied;
 
@@ -79,33 +80,11 @@ namespace DormitoryNotes.Core
             if (pressureMax >= EchoPressureLine && trueClues >= EchoTrueClueMin)
                 return EndingTrack.E5_Echo;
 
-            // E3 正常发挥：成绩靠前 + 心态尚可（平稳过线，夏天照常）
+            // E3 普通学期：名次不靠后、心气还没散
             if (examRankPercent <= RankTopPercentLine && pressureMax <= CompaniedPressureMax)
                 return EndingTrack.E3_Ordinary;
 
             // E4 麻木收束：兜底（交卷离场，好像什么都没发生）
-            return EndingTrack.E4_Numb;
-        }
-
-        /// <summary>
-        /// 降级兜底判定（账本缺口期的运行期口径）：与五轨同序；trueClues 缺省 0
-        /// （E5 在账本缺口期不可达，落 E3/E4）。
-        /// </summary>
-        public static EndingTrack ResolveWithDegradedEscape(float pressureMax, float sanityMin,
-            float examRankPercent, int socialEventCount, int trueClues = 0)
-        {
-            if (socialEventCount >= CompaniedSocialMin && pressureMax <= CompaniedPressureMax)
-                return EndingTrack.E2_Companied;
-
-            if (pressureMax >= CollapsePressureLine || sanityMin <= CollapseSanityLine)
-                return EndingTrack.E1_Collapse;
-
-            if (pressureMax >= EchoPressureLine && trueClues >= EchoTrueClueMin)
-                return EndingTrack.E5_Echo;
-
-            if (examRankPercent <= RankTopPercentLine && pressureMax <= CompaniedPressureMax)
-                return EndingTrack.E3_Ordinary;
-
             return EndingTrack.E4_Numb;
         }
     }

@@ -94,6 +94,10 @@ namespace DormitoryNotesGodot.Tests
             data.CompletedQuests.Add("errand_breakfast");
             data.TakenPickupIds.Add("pickup_battery");
             data.ExamHistory.Add(new ExamRecordSaveData { Day = 20, Kind = 1, Score = 50 });
+            // P0-04：叙事三本账（线索/一次性钩子/社交计数）必须跟着档走
+            data.DiscoveredClues.Add("clue_steps_true");
+            data.DoneHooks.Add("dlg_roommate_a_deep");
+            data.SocialEventCount = 9;
 
             string json = JsonSerializer.Serialize(data, SaveSystem.SaveJsonOptions);
             SaveData back = JsonSerializer.Deserialize<SaveData>(json, SaveSystem.SaveJsonOptions)!;
@@ -114,6 +118,9 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(new[] { "pickup_battery" }, back.TakenPickupIds);
             Assert.Single(back.ExamHistory);
             Assert.Equal(50, back.ExamHistory[0].Score);
+            Assert.Equal(new[] { "clue_steps_true" }, back.DiscoveredClues);
+            Assert.Equal(new[] { "dlg_roommate_a_deep" }, back.DoneHooks);
+            Assert.Equal(9, back.SocialEventCount);
         }
 
         /// <summary>

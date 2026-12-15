@@ -32,8 +32,8 @@ namespace DormitoryNotes.NPC
         public static SocialEventDirector? Instance { get; private set; }
 
         /// <summary>
-        /// 已结算事件数（会话级运行期账本，不入存档；结局 E4 的社交参与计数）。
-        /// 仅 <see cref="Settle"/> 累加——换日取样与强制触发最终都汇到这一处。
+        /// 已结算事件数（自 P0-04 起随档落盘，字段 <see cref="SaveData.SocialEventCount"/>；
+        /// 结局的"和人说过话"读它）。仅 <see cref="Settle"/> 累加——换日取样与强制触发最终都汇到这一处。
         /// </summary>
         public int TriggeredCount { get; private set; }
 
@@ -71,15 +71,36 @@ namespace DormitoryNotes.NPC
         {
             EventBus.Subscribe<DayChangedEvent>(OnDayChanged);
             EventBus.Subscribe<ForceSocialEventRequestedEvent>(OnForceSocialEvent);
+            EventBus.Subscribe<CollectSaveEvent>(OnCollectSave);
+            EventBus.Subscribe<ApplySaveEvent>(OnApplySave);
         }
 
         public override void _ExitTree()
         {
             EventBus.Unsubscribe<DayChangedEvent>(OnDayChanged);
             EventBus.Unsubscribe<ForceSocialEventRequestedEvent>(OnForceSocialEvent);
+            EventBus.Unsubscribe<CollectSaveEvent>(OnCollectSave);
+            EventBus.Unsubscribe<ApplySaveEvent>(OnApplySave);
 
             if (Instance == this)
                 Instance = null;
+        }
+
+        /// <summary>社交计数入档（P0-04）：不存则读档后归零，E2/E3 的社交门槛被洗掉。</summary>
+        private void OnCollectSave(CollectSaveEvent e)
+        {
+            if (e.Data == null)
+                return;
+
+            e.Data.SocialEventCount = TriggeredCount;
+        }
+
+        private void OnApplySave(ApplySaveEvent e)
+        {
+            if (e.Data == null)
+                return;
+
+            TriggeredCount = Mathf.Max(0, e.Data.SocialEventCount);
         }
 
         private void OnDayChanged(DayChangedEvent e)
@@ -105,7 +126,7 @@ namespace DormitoryNotes.NPC
             Settle(gm, dialogue, def!);
         }
 
-        /// <summary>事件归属的室友。原型期全挂周远；多 NPC 化时改按 def.NpcId 分组（D3 后续）。</summary>
+        /// <summary>事件归属的室友。原型期全挂周晚；多 NPC 化时改按 def.NpcId 分组（D3 后续）。</summary>
         private const string NpcFocus = "roommate_a";
 
         /// <summary>
