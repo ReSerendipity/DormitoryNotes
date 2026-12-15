@@ -7010,13 +7010,21 @@ else
                 ($"Dorm{floor}F_Slab_N", new Vector3(19.4f, slabThick, 6.7f), new Vector3(16, slabY, -87.35f)),
                 ($"Dorm{floor}F_Slab_S", new Vector3(19.4f, slabThick, 3.3f), new Vector3(16, slabY, -80.95f)),
                 ($"Dorm{floor}F_Slab_W", new Vector3(3.3f, slabThick, 1.4f), new Vector3(7.95f, slabY, -83.3f)),
-                ($"Dorm{floor}F_Slab_E", new Vector3(13.02f, slabThick, 1.4f), new Vector3(19.19f, slabY, -83.3f)),
+                ($"Dorm{floor}F_Slab_E", new Vector3(12.3f, slabThick, 1.4f), new Vector3(19.55f, slabY, -83.3f)),
             };
             foreach (var (name, size, pos) in slabs)
             {
                 group.AddChild(GeometryKit.Box(name, size, pos, floorMat));
                 group.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
             }
+
+            // 梯顶平台（P0-18 真机复验）：洞口东缘退到 13.4，12.68~13.4 之间铺一块
+            // 1.2×1.4m 的实体平台，面与楼板齐平。斜面在平台西缘结束，人先站上平台再进楼层，
+            // 不再用斜面直接撞楼板边（此前镜头插模的根因）。
+            group.AddChild(GeometryKit.Box($"Dorm{floor}F_StairPlatform",
+                new Vector3(0.72f, slabThick, 1.4f), new Vector3(13.04f, slabY, -83.3f), floorMat));
+            group.AddChild(GeometryKit.StaticBox($"Dorm{floor}F_StairPlatform_Body",
+                new Vector3(0.72f, slabThick, 1.4f), new Vector3(13.04f, slabY, -83.3f)));
 
             // 井口南北护栏（东西向 3.08m，高 0.9）：西侧是上楼梯口、东侧是下楼梯口，都留空
             foreach (float z in new[] { -84.0f, -82.6f })
@@ -7059,8 +7067,8 @@ else
         }
 
         // 斜面碰撞：踏步鼻线 (9.6, baseY+0.25) → (12.68, baseY+3.0)，前接 0.3m 引坡；
-        // 末端多探出 0.27m、抬高 2cm 并加一块过桥板——真机在梯顶有一道坎，镜头会插进楼板。
-        float rampX0 = 9.3f, rampX1 = 12.95f, rampY0 = baseY, rampY1 = baseY + 3.02f;
+        // 梯顶由 12.68~13.4 的实体平台接住，斜面不再直接顶到楼板边。
+        float rampX0 = 9.3f, rampX1 = 12.68f, rampY0 = baseY, rampY1 = baseY + 3.0f;
         float dx = rampX1 - rampX0, dy = rampY1 - rampY0;
         float len = Mathf.Sqrt(dx * dx + dy * dy);
         float angle = Mathf.RadToDeg(Mathf.Atan2(dy, dx));
@@ -7071,11 +7079,6 @@ else
         var ramp = GeometryKit.StaticBox(prefix + "_Ramp", new Vector3(len, 0.2f, stairWidth), center);
         ramp.RotationDegrees = rot;
         flight.AddChild(ramp);
-
-        // 过桥板：梯顶与 3F/4F 楼板之间 0.5m 的接缝，铺一块带碰撞的薄板，消掉那道坎
-        flight.AddChild(GeometryKit.StaticBox(prefix + "_Bridge",
-            new Vector3(0.55f, 0.12f, stairWidth),
-            new Vector3(12.78f, baseY + 3.0f - 0.06f, stairZ)));
 
         // 双侧栏板（碰撞 + 可见薄板，覆盖踏步段）
         float railX0 = stairX0, railX1 = rampX1;
