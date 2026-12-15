@@ -7058,8 +7058,9 @@ else
                 new Vector3(stairX0 + (i - 0.5f) * stepRun, baseY + h / 2f, stairZ), stairMat));
         }
 
-        // 斜面碰撞：踏步鼻线 (9.6, baseY+0.25) → (12.68, baseY+3.0)，前接 0.3m 引坡
-        float rampX0 = 9.3f, rampX1 = 12.68f, rampY0 = baseY, rampY1 = baseY + 3.0f;
+        // 斜面碰撞：踏步鼻线 (9.6, baseY+0.25) → (12.68, baseY+3.0)，前接 0.3m 引坡；
+        // 末端多探出 0.27m、抬高 2cm 并加一块过桥板——真机在梯顶有一道坎，镜头会插进楼板。
+        float rampX0 = 9.3f, rampX1 = 12.95f, rampY0 = baseY, rampY1 = baseY + 3.02f;
         float dx = rampX1 - rampX0, dy = rampY1 - rampY0;
         float len = Mathf.Sqrt(dx * dx + dy * dy);
         float angle = Mathf.RadToDeg(Mathf.Atan2(dy, dx));
@@ -7070,6 +7071,11 @@ else
         var ramp = GeometryKit.StaticBox(prefix + "_Ramp", new Vector3(len, 0.2f, stairWidth), center);
         ramp.RotationDegrees = rot;
         flight.AddChild(ramp);
+
+        // 过桥板：梯顶与 3F/4F 楼板之间 0.5m 的接缝，铺一块带碰撞的薄板，消掉那道坎
+        flight.AddChild(GeometryKit.StaticBox(prefix + "_Bridge",
+            new Vector3(0.55f, 0.12f, stairWidth),
+            new Vector3(12.78f, baseY + 3.0f - 0.06f, stairZ)));
 
         // 双侧栏板（碰撞 + 可见薄板，覆盖踏步段）
         float railX0 = stairX0, railX1 = rampX1;
