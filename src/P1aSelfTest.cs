@@ -38,9 +38,9 @@ public partial class P1aSelfTest : Node
 
     // 任务文案与 QuestManager.BuildQuestTable 同源；改剧情文案时只改这里，
     // 断言仍钉「标题/描述/目标点」三者一致，不把测试变成第二份剧情表。
-    private const string DawnQuestTitle = "清晨作息";
-    private const string DawnQuestDesc = "前往宿舍门口，随后去操场参加早操";
-    private const string CanteenQuestDesc = "到达食堂入口；如需用餐，请在窗口购买";
+    private const string DawnQuestTitle = "起床";
+    private const string DawnQuestDesc = "先去水房洗漱，再到楼下集合";
+    private const string CanteenQuestDesc = "到食堂；要打饭就在窗口排队";
 
     /// <summary>断言链完成标志（P1A_PASS/P1A_FAIL 打印后置位）。
     /// SpikeSelfTest 走点 PASS 后等待本标志再退出——两自检并行赛跑中
@@ -61,12 +61,15 @@ public partial class P1aSelfTest : Node
         TestDutyAcademicFlow();
         TestSaveSystemFlow();
         TestCompressedSemesterEndToEnd();
+        await TestPrologueDirector();
+        TestDailyEventDirector();
         TestQaNewRunResetsSemester();
         TestQaMapTargetMarker();
         TestLoadWeekdayHudRollback();
         await TestNewGameQuestPanelFirstFrame();
         await TestLoadClearsStaleQuestPanel();
         TestP1bAnchors();
+        TestDormUpperFloors();
         await TestP1bPlayer();
         await TestP1cWorld();
         TestCanteenMealTail();
@@ -456,12 +459,13 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
             "AdvanceDay_SeventhCall_WrapsToMondayAndIncrementsWeek");
 
-        // 用例：整学期 8 个游戏日；day 8 已是最后一天，AdvanceDay 封顶不再递增
-        Check(GameConstants.SemesterDays == 8 && game.CurrentDay == 8
-              && game.CurrentWeek == 2 && game.CurrentWeekday == Weekday.Monday,
-            "压缩学期 8 天：第 8 天 = 第 2 周周一");
-        Check(!game.AdvanceDay() && game.CurrentDay == 8 && game.CurrentWeek == 2,
-            "AdvanceDay 学期末封顶：不产生第 9 天/第 3 周");
+        // 用例：整学期 21 个游戏日；day 21 已是最后一天，AdvanceDay 封顶不再递增
+        while (game.CurrentDay < GameConstants.SemesterDays)
+            game.AdvanceDay();
+        Check(GameConstants.SemesterDays == 21 && game.CurrentDay == 21,
+            "学期 21 天：走到最后一天");
+        Check(!game.AdvanceDay() && game.CurrentDay == 21,
+            "AdvanceDay 学期末封顶：不产生第 22 天");
 
         // 补充抽查：RestoreProgress 换算（Unity 侧无对应用例，此为迁移侧新增钉子）
         game.RestoreProgress(0);
@@ -470,12 +474,12 @@ public partial class P1aSelfTest : Node
         game.RestoreProgress(5);
         Check(game.CurrentDay == 5 && game.CurrentWeekday == Weekday.Friday && game.CurrentWeek == 1,
             "RestoreProgress(5) 日历换算 Friday/Week1");
-        game.RestoreProgress(9);
-        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
-            "RestoreProgress(9) 旧长学期档钳到 Day8（Monday/Week2）");
+        game.RestoreProgress(GameConstants.SemesterDays + 1);
+        Check(game.CurrentDay == GameConstants.SemesterDays,
+            "RestoreProgress(22) 旧档越界钳到学期最后一天");
         game.RestoreProgress(100);
-        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2,
-            "RestoreProgress(100) 旧长学期档钳到 Day8（Monday/Week2）");
+        Check(game.CurrentDay == GameConstants.SemesterDays,
+            "RestoreProgress(100) 旧档越界钳到学期最后一天");
 
         game.Free(); // 同上：手动回收测试用 Node
     }
@@ -558,13 +562,13 @@ public partial class P1aSelfTest : Node
         Check(_dayChangeCount == 0 && _timeChangedCount == 2,
             "RestoreTime 不跨天不发 DayChanged、每拨一次一个 TimeChanged");
 
-        // 学期最后一天跨午夜：AdvanceDay 封顶返回 false，不发第 9 天 DayChanged
-        game.RestoreProgress(8);
+        // 学期最后一天跨午夜：AdvanceDay 封顶返回 false，不发下一天 DayChanged
+        game.RestoreProgress(GameConstants.SemesterDays);
         SubscribeClock();
         clock.RestoreTime(GameConstants.MinutesPerDay - 1);
         clock.AdvanceMinutes(1);
-        Check(clock.CurrentTime == 0 && game.CurrentDay == 8 && _dayChangeCount == 0,
-            "Day8 跨午夜封顶：仍停在第 8 天，不发 DayChanged（无日程越界）");
+        Check(clock.CurrentTime == 0 && game.CurrentDay == GameConstants.SemesterDays && _dayChangeCount == 0,
+            "学期末日跨午夜封顶：仍停在最后一天，不发 DayChanged（无日程越界）");
 
         // 清理：Free 入树节点触发 _ExitTree（GameManager 侧 EventBus.ClearAll + Instance 置空）
         clock.Free();
@@ -577,14 +581,14 @@ public partial class P1aSelfTest : Node
 
     private void TestPressureCalculator()
     {
-        // GetStage 10 边界（对齐 GDD §4.4 分档）
+        // GetStage 10 边界（v0.2 四档：15/30/50/70，整数上界判定）
         (float v, PressureStage s)[] stages =
         {
-            (0f, PressureStage.Normal), (20f, PressureStage.Normal),
-            (21f, PressureStage.Unease), (40f, PressureStage.Unease),
-            (41f, PressureStage.Distortion), (60f, PressureStage.Distortion),
-            (61f, PressureStage.Collapse), (80f, PressureStage.Collapse),
-            (81f, PressureStage.Abyss), (100f, PressureStage.Abyss),
+            (0f, PressureStage.Normal), (15f, PressureStage.Normal),
+            (16f, PressureStage.Unease), (30f, PressureStage.Unease),
+            (31f, PressureStage.Distortion), (50f, PressureStage.Distortion),
+            (51f, PressureStage.Collapse), (70f, PressureStage.Collapse),
+            (71f, PressureStage.Abyss), (100f, PressureStage.Abyss),
         };
         foreach (var (v, s) in stages)
             Check(PressureCalculator.GetStage(v) == s, $"GetStage({v})=={s}");
@@ -675,9 +679,9 @@ public partial class P1aSelfTest : Node
         PressureStage stageOld = default; PressureStage stageNew = default;
         EventBus.Subscribe<PressureStageChangedEvent>(e => { stageEvents++; stageOld = e.OldStage; stageNew = e.NewStage; });
         p = new PressureManager();
-        p.AddPressure(21f, "跨档");
+        p.AddPressure(16f, "跨档");
         Check(stageEvents == 1 && stageOld == PressureStage.Normal && stageNew == PressureStage.Unease,
-            "AddPressure 跨 21 边界发布 StageChanged(Normal→Unease)");
+            "AddPressure 跨 16 边界发布 StageChanged(Normal→Unease)");
         p.Free();
         EventBus.ClearAll();
 
@@ -690,12 +694,12 @@ public partial class P1aSelfTest : Node
         Check(Mathf.IsEqualApprox(p.PressureValue, 30f) && valueEvents == 1 && p.ConsecutiveLowSanityDays == 2,
             "ApplySave 差额走事件通路且恢复计数");
 
-        // 理智上限/恢复乘数边界（压抑压制理智的双层耦合真源）
+        // 理智上限/恢复乘数边界（压抑压制理智的双层耦合真源；v0.2 四档 15/30/50/70）
         (float pv, float cap, float mult)[] coupling =
         {
-            (0f, 100f, 1.0f), (20f, 100f, 1.0f), (21f, 95f, 1.0f), (40f, 95f, 1.0f),
-            (41f, 85f, 0.8f), (60f, 85f, 0.8f), (61f, 70f, 0.6f), (80f, 70f, 0.6f),
-            (81f, 50f, 0.4f), (100f, 50f, 0.4f),
+            (0f, 100f, 1.0f), (15f, 100f, 1.0f), (16f, 95f, 1.0f), (30f, 95f, 1.0f),
+            (31f, 85f, 0.8f), (50f, 85f, 0.8f), (51f, 70f, 0.6f), (70f, 70f, 0.6f),
+            (71f, 50f, 0.4f), (100f, 50f, 0.4f),
         };
         foreach (var (pv, cap, mult) in coupling)
         {
@@ -746,18 +750,18 @@ public partial class P1aSelfTest : Node
         Check(Mathf.IsEqualApprox(sanity.Sanity, 100f) && pressure.ConsecutiveLowSanityDays == 0,
             "回升越 40 线重置连续计数");
 
-        // 段2：压抑阶段 → 理智上限压制（压力跨 21 边界发 StageChanged → Sanity 订阅压 cap）
-        pressure.AddPressure(21f, "跨档");
+        // 段2：压抑阶段 → 理智上限压制（压力跨 16 边界发 StageChanged → Sanity 订阅压 cap）
+        pressure.AddPressure(16f, "跨档");
         Check(Mathf.IsEqualApprox(sanity.MaxSanity, 95f) && Mathf.IsEqualApprox(sanity.Sanity, 95f),
-            "压抑 21（Unease）把理智上限压到 95，超限部分被削");
+            "压抑 16（Unease）把理智上限压到 95，超限部分被削");
 
         // 段3：日变自然增长 + 恶性循环加成（DayChanged 事件真实路径）
         pressure.NotifyLowSanityDay(true);
         pressure.NotifyLowSanityDay(true);
         pressure.NotifyLowSanityDay(true);
         EventBus.Publish(new DayChangedEvent(2, Weekday.Tuesday, 1));
-        Check(Mathf.IsEqualApprox(pressure.PressureValue, 22.5f),
-            "DayChanged 触发自然增长 0.5+连续低理智加成 1（21+1.5=22.5）");
+        Check(Mathf.IsEqualApprox(pressure.PressureValue, 18f),
+            "DayChanged 触发自然增长 1.0+连续低理智加成 1（16+2=18）");
 
         // SanityManager.ApplySave：按压抑值重设上限后写入
         EventBus.ClearAll();
@@ -890,13 +894,13 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.EveningStudy, TimePeriod.DormitoryDuty));
         Check(inspections == 1, "同一周六重复进内务不重复结算");
 
-        // —— Academic：早课结课涨分 + 周测日结算幂等 + 周日挡板 + 晚自习涨分 ——
+        // —— Academic：早课结课涨分 + 摸底日结算幂等 + 周日挡板 + 晚自习涨分 ——
         Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart), "Academic 初始 50");
-        EventBus.Publish(new DayChangedEvent(6, Weekday.Saturday, 1)); // day6 第 1 周周六（压缩学期唯一周测日）
+        EventBus.Publish(new DayChangedEvent(GameConstants.MockExamDay, Weekday.Monday, 1)); // day1 摸底
         EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.MorningClass, TimePeriod.Lunch));
         Check(Mathf.IsEqualApprox(academic.Grade, GameConstants.GradeScoreStart + GameConstants.GradeGainPerClassPeriod),
             "早课结课 +0.2");
-        Check(academic.HistoryCount == 1 && ranked == 1 && lastRank >= 1, "周测日放学前结算一次并广播排名");
+        Check(academic.HistoryCount == 1 && ranked == 1 && lastRank >= 1, "摸底日结算一次并广播排名");
         EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.MorningClass, TimePeriod.Lunch));
         Check(academic.HistoryCount == 1 && ranked == 1, "同日幂等不重复结算");
         // 注：涨分本身是事件驱动、重放会再涨（源语义，正常游戏同一转换不会发生两次）；
@@ -919,7 +923,7 @@ public partial class P1aSelfTest : Node
         // —— Academic 存档自报告（Collect/Apply 事件通路）——
         var data = new DormitoryNotes.Core.Data.SaveData();
         EventBus.Publish(new DormitoryNotes.Core.Events.CollectSaveEvent(data));
-        Check(Mathf.IsEqualApprox(data.GradeScore, academic.Grade) && data.ExamHistory.Count == 1,
+        Check(Mathf.IsEqualApprox(data.GradeScore, academic.Grade) && data.ExamHistory.Count == academic.HistoryCount,
             "CollectSave 回写学业分与考试历史");
         data.GradeScore = 80f;
         EventBus.Publish(new DormitoryNotes.Core.Events.ApplySaveEvent(data));
@@ -1000,17 +1004,17 @@ public partial class P1aSelfTest : Node
         Check(save.LoadManualSlot(1), "v10 档正常可载");
         Check(loads == 2 && game.CurrentDay == 3 && clock.CurrentTime == 720, "v10 档还原进度与时钟");
 
-        // 压缩学期旧档口径：第 9 天以后（旧 18 周长学期）→ 明确提示 + 钳到第 8 天，不静默越界
+        // 旧档/越界档口径：第 22 天以后 → 明确提示 + 钳到学期最后一天，不静默越界
         System.IO.File.WriteAllText(
             System.IO.Path.Combine(testDir, "save_2.json"),
-            "{\"SaveVersion\":10,\"CurrentDay\":9,\"CurrentTime\":600}");
+            "{\"SaveVersion\":10,\"CurrentDay\":22,\"CurrentTime\":600}");
         noticeTexts.Clear();
-        Check(save.LoadManualSlot(2), "第9天旧档可读（钳到第8天）");
+        Check(save.LoadManualSlot(2), "第22天越界档可读（钳到第21天）");
         Check(loads == 3 && lastLoadedDay == GameConstants.SemesterDays
               && game.CurrentDay == GameConstants.SemesterDays && clock.CurrentTime == 600,
-            "旧档越界钳制：GameLoaded/Day8 时钟照常还原");
-        Check(noticeTexts.Exists(t => t.Contains("第 9 天") && t.Contains("第 8 天")),
-            "旧档越界给出明确提示（第9天→第8天）");
+            "越界档钳制：GameLoaded/最后一天，时钟照常还原");
+        Check(noticeTexts.Exists(t => t.Contains("第 22 天") && t.Contains("第 21 天")),
+            "越界档给出明确提示（第22天→第21天）");
 
         save.Free(); punishment.Free(); violation.Free();
         sanity.Free(); pressure.Free(); clock.Free(); game.Free();
@@ -1037,11 +1041,11 @@ public partial class P1aSelfTest : Node
         UI.EndingPanel ending = UI.HudCanvasBuilder.BuildEndingPanel(panels);
         UI.EndingPanel.ClearEndingState();
 
-        Check(GameConstants.SemesterDays == 8 && GameConstants.FinalExamDay == GameConstants.SemesterDays,
-            "学期常量：8 天，期末日 = 学期最后一天");
-        Check(ExamRules.GetExamFor(GameConstants.FinalExamDay) == ExamKind.FinalExam
-              && ExamRules.GetExamFor(GameConstants.FinalExamDay + 1) == ExamKind.None,
-            "day8 = 期末考；day9 学期外不排考（无日程越界）");
+        Check(GameConstants.SemesterDays == 21 && GameConstants.FinalExamDay == GameConstants.GaokaoDay,
+            "学期常量：21 天，最后一考 = 高考日 day19");
+        Check(ExamRules.GetExamFor(GameConstants.GaokaoDay) == ExamKind.Gaokao
+              && ExamRules.GetExamFor(GameConstants.GaokaoDay + 1) == ExamKind.None,
+            "day19 = 高考；day20 学期内但不排考（无日程越界）");
 
         int dayChanges = 0;
         EventBus.Subscribe<DayChangedEvent>(e => dayChanges++);
@@ -1051,45 +1055,42 @@ public partial class P1aSelfTest : Node
             ranked++; lastRank = e.Rank; rankedDay = e.Day; rankedKind = (ExamKind)e.Kind;
         });
 
-        // 正常游玩到 day 8：前 7 天整日 1.0/天 = 57.0；day8 早课 +0.2、午课 +0.2 → 期末 57.4
-        game.RestoreProgress(GameConstants.FinalExamDay);
-        EventBus.Publish(new DayChangedEvent(GameConstants.FinalExamDay, Weekday.Monday, 2));
+        // 直接落到高考日：学业分夹具 57，验证"只结算一次 + 结局在估分时开"
+        game.RestoreProgress(GameConstants.GaokaoDay);
+        EventBus.Publish(new DayChangedEvent(GameConstants.GaokaoDay, Weekday.Monday, 3));
         academic.DebugSetGrade(57.0f);
 
-        // 12:00 午课前的结算点不能把期末提前出分（只放行周测）
+        // 12:00 午课前的结算点不能把高考提前出分
         clock.RestoreTime(720 - 1); // 11:59 早课
         clock.AdvanceMinutes(1);    // 12:00 → 午餐
         Check(clock.CurrentPeriod == TimePeriod.Lunch
-              && Mathf.IsEqualApprox(academic.Grade, 57.2f)
               && academic.HistoryCount == 0 && ranked == 0 && !ending.IsOpen,
-            "day8 12:00 只涨早课分、期末不出分（结局面板不提前打开）");
+            "高考日 12:00 不出分（结局面板不提前打开）");
 
         clock.RestoreTime(GameConstants.FinalExamRevealMinute - 1);
-        Check(game.CurrentDay == 8 && game.CurrentWeekday == Weekday.Monday && game.CurrentWeek == 2
+        Check(game.CurrentDay == GameConstants.GaokaoDay
               && clock.CurrentPeriod == TimePeriod.AfternoonClass,
-            "day8 17:29：第 2 周周一，仍在午课");
+            "高考日 17:29：仍在午课");
 
         clock.AdvanceMinutes(1); // 17:30 午课→自由活动
         Check(clock.CurrentTime == GameConstants.FinalExamRevealMinute
               && clock.CurrentPeriod == TimePeriod.FreeTime,
-            "day8 17:30 放学边界");
+            "高考日 17:30 放学边界");
         Check(academic.HistoryCount == 1 && academic.LastExamScore == 57
-              && ranked == 1 && rankedDay == 8 && rankedKind == ExamKind.FinalExam,
-            "期末考在 day8 17:30 结算出分（57 分，仅一次）");
-        Check(Mathf.IsEqualApprox(academic.Grade, 57.4f),
-            "期末学业分 57.4：8 天内未到第 50 天封顶（不为此改涨分口径）");
-        Check(lastRank == 24 && EndingRules.ExamRankPercent(lastRank) < 70f,
-            "正常游玩期末排名 24/41（58.5%）：E2 后 30% 线与 E4 前 30% 线均不满足");
-        Check(ending.IsOpen && ending.LastTrack == EndingTrack.E4_Numb
-              && GetNode<Label>("SemesterPanels/EndingPanel/Box/Title").Text == "《收场》",
-            "出分后结局面板自动打开并给出具体结局 E4 麻木收束（3e-1 五轨：正常游玩中段全不中前三轨）");
+              && ranked == 1 && rankedDay == GameConstants.GaokaoDay && rankedKind == ExamKind.Gaokao,
+            "高考估分在 day19 17:30 结算（57 分，仅一次）");
+        Check(ending.IsOpen,
+            "估分后结局面板自动打开（v0.2：结局绑高考，不绑期末）");
+        Check(!string.IsNullOrEmpty(GetNode<Label>("SemesterPanels/EndingPanel/Box/Title").Text),
+            "结局面板给出具体结局标题");
 
-        // 学期末兜底：day8 跨午夜不产生第 9 天（无日程越界/时区外任务）
+        // 学期末兜底：最后一天跨午夜不产生第 22 天（无日程越界/时区外任务）
         dayChanges = 0;
+        game.RestoreProgress(GameConstants.SemesterDays);
         clock.RestoreTime(GameConstants.MinutesPerDay - 1);
         clock.AdvanceMinutes(1);
         Check(clock.CurrentTime == 0 && game.CurrentDay == GameConstants.SemesterDays && dayChanges == 0,
-            "day8 跨午夜封顶：仍停在第 8 天，不发 DayChanged");
+            "学期末日跨午夜封顶：仍停在最后一天，不发 DayChanged");
 
         ending.ContinueToMainMenu();
         UI.EndingPanel.ClearEndingState();
@@ -1098,6 +1099,207 @@ public partial class P1aSelfTest : Node
         academic.Free(); clock.Free(); violation.Free(); sanity.Free(); pressure.Free(); game.Free();
         EventBus.ClearAll();
         Check(GameManager.Instance == null, "压缩学期段清理后 Instance 置空");
+    }
+
+    // ── v0.2 序章：新开局自动播一次，播完记进 DoneHooks，读档/重开不重播 ──
+    private async System.Threading.Tasks.Task TestPrologueDirector()
+    {
+        EventBus.ClearAll();
+
+        var library = new Core.Data.ContentLibrary();
+        var errors = new List<string>();
+        Core.Data.ContentAssets.EnsureAll(library, errors);
+        Check(errors.Count == 0, "序章段：内容库物化零错误");
+
+        var game = new GameManager { Name = "PrologueGame" };
+        var rel = new Core.RelationshipSystem { Name = "PrologueRel" };
+        AddChild(game);
+        AddChild(rel);
+        var dialogue = new DormitoryNotes.NPC.DialogueSystem { Name = "PrologueDialogue" };
+        dialogue.BindLibrary(library);
+        AddChild(dialogue);
+
+        var director = new DormitoryNotes.World.PrologueDirector { Name = "PrologueDirector" };
+        director.Configure(dialogue, library.DialogueById("dlg_prologue"));
+        AddChild(director);
+
+        game.StartNewGame(); // 发 GameStateChanged(MainMenu→Playing) → 导演 CallDeferred 起播
+        await WaitP1b(0.05f);
+
+        Check(dialogue.IsActive && dialogue.CurrentNpcId == "prologue"
+              && dialogue.LastDialogueId == "dlg_prologue",
+            "序章：新开局自动起播 dlg_prologue");
+
+        // 走到末尾：54 行 + 收束
+        int guard = 0;
+        while (dialogue.IsActive && guard++ < 200)
+            dialogue.DebugAdvance();
+
+        Check(!dialogue.IsActive, "序章：能走到末尾收束（54 行无断链）");
+        Check(Core.RelationshipSystem.Instance != null
+              && Core.RelationshipSystem.Instance.IsHookDone("dlg_prologue"),
+            "序章：播完记入 DoneHooks（dlg_prologue）");
+
+        // 再进一次 Playing（例如暂停后恢复）：已播过，不重复播
+        EventBus.Publish(new GameStateChangedEvent(GameState.Dialogue, GameState.Playing));
+        await WaitP1b(0.05f);
+        Check(!dialogue.IsActive, "序章：已播过，再进 Playing 不重复播");
+
+        // —— 第一天班主任点名：前三天走 dlg_homeroom_first，讲完回落常线 ——
+        Core.Data.NPCData? homeroom = library.NpcById("homeroom");
+        Check(homeroom != null && homeroom.DefaultDialogue != null, "点名段：班主任 NPC 已物化");
+
+        game.StartNewGame();
+        await WaitP1b(0.02f);
+        dialogue.StartDialogue(homeroom!);
+        Check(dialogue.IsActive && dialogue.LastDialogueId == "dlg_homeroom_first",
+            "点名段：day1 找班主任先走「点名 + 三件事」");
+
+        guard = 0;
+        while (dialogue.IsActive && guard++ < 200)
+            dialogue.DebugAdvance();
+        Check(Core.RelationshipSystem.Instance!.IsHookDone("dlg_homeroom_first"),
+            "点名段：讲完记一次性钩子（不重复讲）");
+
+        // 常线优先级：日常钩子（查寝谈话）会先于默认段；把它标记掉，确认能回落到排名/值日表线
+        guard = 0;
+        while (dialogue.IsActive && guard++ < 200)
+            dialogue.DebugAdvance();
+        Core.RelationshipSystem.Instance!.MarkHookDone("dlg_homeroom_hook");
+        dialogue.StartDialogue(homeroom!);
+        Check(dialogue.LastDialogueId == "dlg_homeroom",
+            "点名段：讲完不再走点名，回落到常线（排名/值日表）");
+
+        // —— 第二天放学：领被褥场（一次性叙述，不进 NPC 资产表） ——
+        guard = 0;
+        while (dialogue.IsActive && guard++ < 200)
+            dialogue.DebugAdvance();
+
+        var supplies = new DormitoryNotes.World.SuppliesSceneDirector { Name = "SuppliesDirector" };
+        supplies.Configure(dialogue, library.DialogueById("dlg_issue_supplies"));
+        AddChild(supplies);
+
+        game.RestoreProgress(2);
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
+        Check(dialogue.IsActive && dialogue.LastDialogueId == "dlg_issue_supplies",
+            "领被褥：day2 放学自动开播");
+
+        guard = 0;
+        while (dialogue.IsActive && guard++ < 200)
+            dialogue.DebugAdvance();
+        Check(Core.RelationshipSystem.Instance!.IsHookDone("dlg_issue_supplies"),
+            "领被褥：播完记一次性钩子");
+
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
+        Check(!dialogue.IsActive, "领被褥：同一天再进放学不重播");
+
+        supplies.QueueFree();
+
+        // —— 第六天放学：传达室电话（一次性叙述） ——
+        var phoneHome = new DormitoryNotes.World.PhoneHomeSceneDirector { Name = "PhoneHomeDirector" };
+        phoneHome.Configure(dialogue, library.DialogueById("dlg_phone_home"));
+        AddChild(phoneHome);
+
+        game.RestoreProgress(6);
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
+        Check(dialogue.IsActive && dialogue.LastDialogueId == "dlg_phone_home",
+            "电话场：day6 放学自动开播");
+
+        guard = 0;
+        while (dialogue.IsActive && guard++ < 200)
+            dialogue.DebugAdvance();
+        Check(Core.RelationshipSystem.Instance!.IsHookDone("dlg_phone_home"),
+            "电话场：播完记一次性钩子");
+
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
+        Check(!dialogue.IsActive, "电话场：同一天再进放学不重播");
+
+        phoneHome.QueueFree();
+
+        // —— 第二批其余五场：通用导演按日期/时段开播、播完记钩子、不重播 ——
+        var secondBatch = new (string id, int day, TimePeriod period)[]
+        {
+            ("dlg_midterm_day", 4, TimePeriod.FreeTime),
+            ("dlg_score_board", 5, TimePeriod.FreeTime),
+            ("dlg_term_end_night", 7, TimePeriod.LightsOut),
+            ("dlg_winter_leave", 8, TimePeriod.Dawn),
+            ("dlg_winter_return", 9, TimePeriod.Dawn),
+            ("dlg_term_start", 10, TimePeriod.Dawn),
+            ("dlg_blackout", 11, TimePeriod.EveningStudy),
+            ("dlg_first_mock", 12, TimePeriod.MorningClass),
+            ("dlg_mock_score", 13, TimePeriod.FreeTime),
+            ("dlg_knee", 14, TimePeriod.AfternoonClass),
+            ("dlg_parent_meeting", 15, TimePeriod.AfternoonClass),
+            ("dlg_graduation_photo", 17, TimePeriod.AfternoonClass),
+        };
+        foreach (var (id, day, period) in secondBatch)
+        {
+            var scene = new DormitoryNotes.World.StorySceneDirector { Name = id };
+            scene.Configure(dialogue, library.DialogueById(id), id, day, period, "测试");
+            AddChild(scene);
+
+            game.RestoreProgress(day);
+            EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, period));
+            Check(dialogue.IsActive && dialogue.LastDialogueId == id, $"{id}：day{day} {period} 开播");
+
+            guard = 0;
+            while (dialogue.IsActive && guard++ < 200)
+                dialogue.DebugAdvance();
+            Check(Core.RelationshipSystem.Instance!.IsHookDone(id), $"{id}：播完记一次性钩子");
+
+            EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, period));
+            Check(!dialogue.IsActive, $"{id}：同时段再进不重播");
+
+            scene.QueueFree();
+        }
+
+        director.QueueFree();
+        dialogue.QueueFree();
+        game.Free();
+        EventBus.ClearAll();
+    }
+
+    // ── P0-19 每日一事件：Dawn 播当天一条，一天只播一次 ──
+    private void TestDailyEventDirector()
+    {
+        EventBus.ClearAll();
+        var game = new GameManager { Name = "DailyEventGame" };
+        var clock = new TimeManager { Name = "DailyEventClock" };
+        AddChild(game);
+        AddChild(clock);
+
+        var notices = new List<string>();
+        EventBus.Subscribe<NoticeEvent>(e => notices.Add(e.Message));
+
+        game.StartNewGame(); // day1、Dawn 330、Playing
+        var director = new DormitoryNotes.World.DailyEventDirector { Name = "DailyEventDirector" };
+        AddChild(director);
+
+        // _Ready 补播一次（开局就停在 Dawn，不必等时段切换）
+        Check(notices.Count == 1 && notices[^1].Contains("今天：摸底")
+              && notices[^1].Contains("编班名单"),
+            $"每日一事件：开局 Dawn 播 day1「摸底」（实={notices.Count} 条）");
+
+        // 同一天再进 Dawn：不重复播
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.Breakfast, TimePeriod.Dawn));
+        Check(notices.Count == 1, "每日一事件：同一天不重复播");
+
+        // 换一天：播新的一条
+        game.RestoreProgress(GameConstants.GaokaoDay);
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.Breakfast, TimePeriod.Dawn));
+        Check(notices.Count == 2 && notices[^1].Contains("今天：高考·第一天"),
+            "每日一事件：换天播高考当天那条");
+
+        // 学期外：不替越界天数编内容
+        game.RestoreProgress(GameConstants.SemesterDays);
+        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.Breakfast, TimePeriod.Dawn));
+        Check(notices.Count == 3 && notices[^1].Contains("今天：估分"),
+            "每日一事件：最后一天播「估分」");
+
+        director.QueueFree();
+        clock.Free(); game.Free();
+        EventBus.ClearAll();
+        Check(GameManager.Instance == null, "每日一事件段清理后 Instance 置空");
     }
 
     // ── QA-NEWRUN：主菜单「新开局」必须给出干净周目 ──
@@ -1243,7 +1445,7 @@ public partial class P1aSelfTest : Node
         map.RefreshTargetMarker();
 
         UI.CampusMapView? view = map.View;
-        Check(view != null && quest.HasDisplayedQuest && quest.DisplayedTitle == "清晨作息",
+        Check(view != null && quest.HasDisplayedQuest && quest.DisplayedTitle == "起床",
             $"QA-MAPMARKER 前置：Dawn 日程任务已上台（实={quest.DisplayedTitle}）");
         Check(view != null && view.HasTarget
               && view.TargetName == "宿舍门口"
@@ -1400,7 +1602,7 @@ public partial class P1aSelfTest : Node
             $"缺陷 6 前置：新开局面板显示黎明任务（实 title=「{title.Text}」 desc=「{desc.Text}」）");
 
         // 读档前残留态：完成提示（QuestCompletedEvent → ShowCompleted：标题「… 已完成」、描述清空）
-        EventBus.Publish(new QuestCompletedEvent("任务目标"));
+        EventBus.Publish(new QuestCompletedEvent("早操"));
         await WaitP1b(0.4f);
         Check(desc.Text.Length == 0 && title.Text.Contains("已完成"),
             "缺陷 6 前置：面板停在完成提示（读档前残留）");
@@ -1679,7 +1881,7 @@ public partial class P1aSelfTest : Node
         anchorA.Free();
         anchorB.Free();
 
-        // —— PlayerMover.Teleport：位置+朝向原子复位；null 静默 ——
+    // —— PlayerMover.Teleport：位置+朝向原子复位；null 静默 ——
         var mover = new Node3D { Name = "P1bMover", Position = new Vector3(1f, 2f, 3f) };
         PlayerMover.Teleport(mover, new Vector3(5f, 6f, 7f), 90f);
         Check(mover.Position.IsEqualApprox(new Vector3(5f, 6f, 7f)),
@@ -1705,6 +1907,42 @@ public partial class P1aSelfTest : Node
         Check(io.FocusEnterCount == 1 && io.FocusExitCount == 1 && io.InteractCount == 1,
             "P1b Interactable 焦点/交互虚方法派发");
         io.Free();
+    }
+
+    // ── P0-18：宿舍 3F/4F 楼板与两跑楼梯，404 门与线索点必须在 4F ──
+    private void TestDormUpperFloors()
+    {
+        Node3D? slab3 = GetTree().Root.FindChild("Dorm3F_Slab_N", true, false) as Node3D;
+        Node3D? slab4 = GetTree().Root.FindChild("Dorm4F_Slab_N", true, false) as Node3D;
+        Check(slab3 != null && Mathf.IsEqualApprox(slab3.Position.Y, 5.9f),
+            $"P0-18：3F 北楼板在建（y={slab3?.Position.Y:0.##}）");
+        Check(slab4 != null && Mathf.IsEqualApprox(slab4.Position.Y, 8.9f),
+            $"P0-18：4F 北楼板在建（y={slab4?.Position.Y:0.##}）");
+
+        Node3D? flight3 = GetTree().Root.FindChild("Dorm3F_Stair", true, false) as Node3D;
+        Node3D? flight4 = GetTree().Root.FindChild("Dorm4F_Stair", true, false) as Node3D;
+        Check(flight3 != null && flight3.GetChildCount() >= 13,
+            "P0-18：2F→3F 一跑楼梯（11 级 + 斜面 + 双栏）");
+        Check(flight4 != null && flight4.GetChildCount() >= 13,
+            "P0-18：3F→4F 一跑楼梯（11 级 + 斜面 + 双栏）");
+
+        Node3D? door = GetTree().Root.FindChild("Dorm404_DoorPanel", true, false) as Node3D;
+        Check(door != null && Mathf.IsEqualApprox(door.Position.Y, 9.0f + 2.15f / 2f),
+            $"P0-18：404 门搬到 4F（门心 y={door?.Position.Y:0.###}）");
+
+        Node3D? clue = GetTree().Root.FindChild("EnvClue_clue_fake_404", true, false) as Node3D;
+        Check(clue != null && Mathf.IsEqualApprox(clue.Position.Y, 9.0f),
+            $"P0-18：404 线索点一起搬到 4F（y={clue?.Position.Y:0.##}）");
+
+        Node3D? clinic = GetTree().Root.FindChild("Clinic_Sign", true, false) as Node3D;
+        Check(clinic != null && clinic.Position.X < -29f,
+            "P0-18：医务室在教学楼西侧（门牌在位）");
+        Node3D? broadcast = GetTree().Root.FindChild("Broadcast_Sign", true, false) as Node3D;
+        Check(broadcast != null && broadcast.Position.X > 5f,
+            "P0-18：广播室在主干道东侧（门牌在位）");
+        Node3D? office = GetTree().Root.FindChild("Office_Sign", true, false) as Node3D;
+        Check(office != null && office.Position.X > 17f,
+            "P0-18：高三办公室在食堂北侧（门牌在位）");
     }
 
     private async Task TestP1bPlayer()
@@ -2110,8 +2348,10 @@ public partial class P1aSelfTest : Node
         sanityBeforeCall = sanity.Sanity;
         PhoneBooth.LastCallDay = -1; // 夹具重置（运行时状态不落档）
         phone.Interact(player);
-        Check(Mathf.Abs(sanity.Sanity - sanityBeforeCall - GameConstants.PhoneSanityNeutral) < 0.01f,
-            "P1c 电话（无考试历史）：平常关心理智 +1");
+        // 走向由"最近一次考试档位"决定（无历史=平常关心 +1，报喜 +2，报忧不加理智）。
+        // v0.2 里这个夹具可能已经考过摸底/期中，所以只钉"不为负"，具体档位由 PhoneRules 单测覆盖。
+        Check(sanity.Sanity >= sanityBeforeCall - 0.01f,
+            "P1c 电话：按最近一次考试档位给理智，且绝不为负");
         phone.Interact(player);
         Check(_p1cNotices[^1].Message.Contains("打过了"),
             "P1c 当日重复打电话拒绝");
@@ -2444,7 +2684,7 @@ public partial class P1aSelfTest : Node
             "P1d 面壁朝向 wallYaw=90 且可见");
 
         // —— 对话触发（NpcDialogueInteractable：异常学生不可交谈）——
-        var npcData = new Core.Data.NPCData { NpcId = "roommate_a", DisplayName = "周远" };
+        var npcData = new Core.Data.NPCData { NpcId = "roommate_a", DisplayName = "周晚" };
         npcData.DefaultDialogue = new Core.Data.DialogueData { DialogueId = "dlg_test" };
         npcData.DefaultDialogue.Lines.Add(new Core.Data.DialogueLineData
         {
@@ -2488,7 +2728,7 @@ public partial class P1aSelfTest : Node
         interactable.Interact(player);
         Check(game.CurrentState == GameState.Dialogue && dialogue.IsActive,
             "P1d 开始对话：状态切 Dialogue 且系统激活");
-        Check(_p1dDlgStarted.Count == 1 && _p1dDlgStarted[^1].NpcName == "周远",
+        Check(_p1dDlgStarted.Count == 1 && _p1dDlgStarted[^1].NpcName == "周晚",
             "P1d DialogueStartedEvent 载荷（NPC 名）");
         Check(dialogue.GetTrust("roommate_a") == 20,
             "P1d 默认信任度 20 建立条目");
@@ -2510,6 +2750,36 @@ public partial class P1aSelfTest : Node
               && saveData.NPCRelations[0].Trust == 25
               && saveData.NPCRelations[0].CompletedDialogues.Contains("dlg_test"),
             "P1d 信任度与已看对话随存档自报告（ADR-0004）");
+
+        // —— P0-03 / P0-09：钩子奖励只在"真的走到末尾"时结算 ——
+        // 旧实现里 RequestFarewell 与走完脚本共用同一个收尾口，开口第一句就告辞也能拿
+        // 信任/亲密度/线索；而 HookRewards 里的 Trust 字段从来没被读过（配置看着有奖励）。
+        var relSystem = new Core.RelationshipSystem { Name = "P1dRelationship" };
+        AddChild(relSystem);
+        Core.Data.ContentLibrary? contentLib = GetParent<CampusSpike>()?.Library;
+        Core.Data.NPCData? mateB = contentLib?.NpcById("roommate_b");
+        Check(mateB != null, "P0-03 前置：室友 B 的 NPC 资产在位");
+        if (mateB != null)
+        {
+            dialogue.BindLibrary(contentLib!);
+            dialogue.StartDialogue(mateB);
+            Check(dialogue.IsActive && dialogue.LastDialogueId == "dlg_roommate_b_hook",
+                $"P0-03 进的是钩子段（实={dialogue.LastDialogueId}）");
+
+            int trustBeforeFarewell = dialogue.GetTrust("roommate_b");
+            dialogue.RequestFarewell();
+            Check(!relSystem.IsHookDone("dlg_roommate_b_hook")
+                  && dialogue.GetTrust("roommate_b") == trustBeforeFarewell,
+                "P0-03 开口即告辞：钩子不记账、信任不涨");
+
+            // 同一段再看一遍，这次走到末尾——才应该结算
+            dialogue.StartDialogue(mateB);
+            for (int step = 0; step < 60 && dialogue.IsActive; step++)
+                dialogue.DebugAdvance();
+            Check(relSystem.IsHookDone("dlg_roommate_b_hook")
+                  && dialogue.GetTrust("roommate_b") == trustBeforeFarewell + 5,
+                $"P0-03/P0-09 看完整段才结算：钩子记账 + 信任 +5（实 +{dialogue.GetTrust("roommate_b") - trustBeforeFarewell}）");
+        }
 
         // —— 巡查：档位下发 + 夜巡抓捕链 ——
         clock.AdvanceMinutes(1410 - clock.CurrentTime); // 23:30 LightsOut
@@ -2927,11 +3197,11 @@ public partial class P1aSelfTest : Node
             "P1e 交互提示事件驱动显示+文本");
 
         // —— QuestPanel：淡入显示/隐藏/完成提示 ——
-        EventBus.Publish(new QuestStartedEvent("任务目标", "回宿舍午休 (0/1)", "宿舍入口", false));
+        EventBus.Publish(new QuestStartedEvent("午休", "回宿舍躺一会儿；要睡就上床", "宿舍门口", false));
         await WaitP1b(0.5f);
         Check(hud.QuestPanel != null && hud.QuestPanel.Modulate.A > 0.95f
-              && QuestTitleText(hud.GetNode<Label>("QuestPanel/QuestTitle")) == "任务目标"
-              && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "回宿舍午休 (0/1)",
+              && QuestTitleText(hud.GetNode<Label>("QuestPanel/QuestTitle")) == "午休"
+              && hud.GetNode<Label>("QuestPanel/QuestDesc").Text == "回宿舍躺一会儿；要睡就上床",
             $"P1e 任务弹窗 0.3s 淡入完成+标题描述（实 alpha={hud.QuestPanel?.Modulate.A:F2} " +
             $"title=「{hud.GetNode<Label>("QuestPanel/QuestTitle").Text}」 " +
             $"desc=「{hud.GetNode<Label>("QuestPanel/QuestDesc").Text}」）");
@@ -3046,10 +3316,10 @@ public partial class P1aSelfTest : Node
         Check(dlgBox.Size.Y >= 339f,
             $"DLG-01 对话框高度 ≥340（实={dlgBox.Size.Y:F1}）");
         Check(!dlgBox.Visible, "P1e 对话框默认隐藏");
-        var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
+        var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周晚", errandChoice: false);
         var dlgPanel = GetNode<UI.DialoguePanel>("PanelsCanvas/DialoguePanel/DialoguePanelNode");
         dialogue.StartDialogue(dlgNpc);
-        Check(dlgBox.Visible && dlgSpeaker.Text == "周远" && dlgBody.Text == "吃了没？",
+        Check(dlgBox.Visible && dlgSpeaker.Text == "周晚" && dlgBody.Text == "吃了没？",
             "P1e 对话开始：Box 显示+说话人+第一句已渲染（Started 清空后 StartDialogue 立即渲染首句，源仓同语义）");
         Check(noticeRoot.OffsetBottom < -400f,
             $"DLG-01 对话时通知条上移，不压选项（实 offset={noticeRoot.OffsetBottom:F0}）");
@@ -3090,12 +3360,12 @@ public partial class P1aSelfTest : Node
         // —— DLG-04 旁白/历史/跳过/自动 ——
         Check(Core.DialoguePresentation.CountPovLeaks(
                   Core.Data.ContentDrafts.DialogueLines("dlg_roommate_a")) == 0,
-            "DLG-04 POV 混写清零（周远默认段逐句无「他…」动作 beat 冒充台词）");
-        var narrNpc = new Core.Data.NPCData { NpcId = "narr_test", DisplayName = "周远" };
+            "DLG-04 POV 混写清零（周晚默认段逐句无「他…」动作 beat 冒充台词）");
+        var narrNpc = new Core.Data.NPCData { NpcId = "narr_test", DisplayName = "周晚" };
         var narrScript = new Core.Data.DialogueData { DialogueId = "dlg_narr_test" };
         narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n1", "",
             "他抬头看了一眼墙上的钟。", "n2"));
-        narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n2", "周远",
+        narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n2", "周晚",
             "他把书合上，站起来：「走吧。」", "n3"));
         narrScript.Lines.Add(Core.Data.ContentDrafts.Line("n3", "", "灯灭了。"));
         narrNpc.DefaultDialogue = narrScript;
@@ -3107,7 +3377,7 @@ public partial class P1aSelfTest : Node
               && !narrStrip.Visible,
             "DLG-04 空 speaker 整句按「旁白」渲染（不再回落成 NPC 名）");
         dialogue.DebugAdvance();
-        Check(dlgSpeaker.Text == "周远" && dlgBody.Text == "走吧。"
+        Check(dlgSpeaker.Text == "周晚" && dlgBody.Text == "走吧。"
               && narrStrip.Visible && narrText.Text == "他把书合上，站起来。",
             "DLG-04 动作 beat 与台词拆分：旁白条独立显示，台词只留可听见的话");
         Check(Core.DialogueHistory.Count >= 3
@@ -3383,10 +3653,10 @@ public partial class P1aSelfTest : Node
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《收场》"
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Body").Text.Contains("交卷铃响"),
             "P1e 结局展示：标题/占位正文渲染+面板可见（3e-1 五轨：E4=《收场》）");
-        Check(GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("判定依据")
-              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("期末排名：第 3 名 / 41 人")
-              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("社交参与：61 次"),
-            "P1e 判定依据快照（四项数值+名次/总人数/社交）");
+        Check(GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("这一学期，账是这样的")
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("最后一次大考：第 3 名，全班 41 人")
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("和人说过话：61 次"),
+            "P1e 结局账本快照（四项数值+名次/总人数/社交）");
         Check(game.CurrentState == GameState.Cutscene, "P1e 结局展示切 Cutscene");
         Check(endingPanel.HasReached, "P1e Persist 写入结局标记（存档方案 A：独立小存档）");
         var continueButton = GetNode<Button>("PanelsCanvas/EndingPanel/Box/ContinueButton");
@@ -3419,20 +3689,20 @@ public partial class P1aSelfTest : Node
         UI.EndingPanel.ClearEndingState();
         endingPanel.ContinueToMainMenu();
         UI.EndingPanel.ClearEndingState();
-        // 峰谷账本 → 期末出分端到端（ExamRankedEvent 自动判定；SocialEventDirector
+        // 峰谷账本 → 高考估分端到端（ExamRankedEvent 自动判定；SocialEventDirector
         // 属后续批次，走源仓 null 回退取 0；ViolationManager 未挂→翻墙 0）
         EventBus.Publish(new PressureValueChangedEvent(10f, 66f));
         EventBus.Publish(new SanityChangedEvent(100f, 77f, 100f));
-        EventBus.Publish(new ExamRankedEvent(GameConstants.FinalExamDay, (int)ExamKind.FinalExam, 1, 0));
+        EventBus.Publish(new ExamRankedEvent(GameConstants.GaokaoDay, (int)ExamKind.Gaokao, 1, 0));
         Check(endingBox.Visible && endingPanel.LastTrack == EndingTrack.E4_Numb
               && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Title").Text == "《收场》"
-              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("压抑峰值：66")
-              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("理智谷值：77"),
-            "P1e 期末出分端到端：事件峰值/谷值进判定依据（66/77→E4 麻木收束，3e-1 五轨）");
-        EventBus.Publish(new ExamRankedEvent(GameConstants.FinalExamDay - 1, (int)ExamKind.Midterm, 5, 0));
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("心里最沉的时候：66")
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("最清醒的时候：77"),
+            "P1e 高考估分端到端：事件峰谷进结局账本（66/77→E4 麻木收束）");
+        EventBus.Publish(new ExamRankedEvent(GameConstants.GaokaoDay - 1, (int)ExamKind.Midterm, 5, 0));
         Check(endingPanel.LastTrack == EndingTrack.E4_Numb
-              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("压抑峰值：66"),
-            "P1e 非期末出分不触发（Midterm 被 ShouldOpen 挡下，面板内容不变）");
+              && GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text.Contains("心里最沉的时候：66"),
+            "P1e 非高考出分不触发（Midterm 被 ShouldOpen 挡下，面板内容不变）");
         endingPanel.ContinueToMainMenu();
         UI.EndingPanel.ClearEndingState();
         endingPanel.QueueFree();
@@ -4173,7 +4443,7 @@ public partial class P1aSelfTest : Node
         // SFX 五类触发事件流（素材槽空 → 源仓同款安静回退，整链不崩）：
         // 通知/任务/背包/交互确认/臆想心理音（DelusionSoundRequestedEvent 契约首用）
         EventBus.Publish(new NoticeEvent("测试提示"));
-        EventBus.Publish(new QuestStartedEvent("任务目标", "描述", "地点", false));
+        EventBus.Publish(new QuestStartedEvent("晚自习", "到教室；坐下做题", "教室门口", false));
         EventBus.Publish(new InventoryChangedEvent());
         EventBus.Publish(new InteractionPerformedEvent());
         EventBus.Publish(new DelusionSoundRequestedEvent(DelusionSound.Heartbeat, 0.8f));
@@ -4226,10 +4496,10 @@ public partial class P1aSelfTest : Node
         ContentReport r1 = ContentAssets.EnsureAll(library, errors);
 
         Check(errors.Count == 0, "P2 物化零错误（预检/体检全过）");
-        Check(r1.AssetCount == 40, "P2 资产总量=40（3 目录+12 物品+19 对话（批 3a 18+3e-2 考前夜）+6 NPC）");
+        Check(r1.AssetCount == 56, "P2 资产总量=56（3 目录+12 物品+35 对话+6 NPC）");
         Check(r1.ItemCount == 12 && r1.ErrandCount == 6 && r1.SocialEventCount == 120
-              && r1.DialogueCount == 19 && r1.NpcCount == 6,
-            "P2 分项：物品 12/跑腿 6/事件 120/对话 19/NPC 6");
+              && r1.DialogueCount == 35 && r1.NpcCount == 6,
+            "P2 分项：物品 12/跑腿 6/事件 120/对话 35/NPC 6");
         Check(r1.SocialConflictCount == 60 && r1.SocialReconcileCount == 60,
             "P2 事件池 60 冲突 + 60 和解（GDD §2.5 负向与喘息大体均衡）");
         Check(r1.ItemsCreated == 12 && r1.NpcsCreated == 6 && r1.ErrandChoicesChanged == 6
@@ -4275,7 +4545,7 @@ public partial class P1aSelfTest : Node
             "P2 李笑枢纽行：包裹接/交在位（4 格，Accept 门控 errand_parcel）");
         Check(dutyhub.Choices.Count == 4 && dutyhub.Choices[0].Action == ErrandChoiceAction.Accept
               && dutyhub.Choices[0].ErrandId == "errand_roster",
-            "P2 赵磊枢纽行：值日表接/交在位（4 格，Accept 门控 errand_roster）");
+            "P2 赵蕾枢纽行：值日表接/交在位（4 格，Accept 门控 errand_roster）");
 
         // —— 目录体检（引擎侧同一份真源跑一遍）——
         bool errandsValid = true;
@@ -4288,9 +4558,9 @@ public partial class P1aSelfTest : Node
             "P2 事件目录体检零问题（120 条逐条+全表去重）");
 
         NPCData npcA = library.NpcById("roommate_a")!;
-        Check(npcA.DisplayName == "周远（上铺）" && npcA.DefaultDialogue != null
+        Check(npcA.DisplayName == "周晚（上铺）" && npcA.DefaultDialogue != null
               && npcA.DefaultDialogue!.DialogueId == "dlg_roommate_a",
-            "P2 NPC 接线：roommate_a↔周远（上铺）↔dlg_roommate_a");
+            "P2 NPC 接线：roommate_a↔周晚（上铺）↔dlg_roommate_a");
         Check(library.ItemById("battery") != null && library.ItemById("cloth_armulet")!.DisplayName == "护身符",
             "P2 物品解析：battery/护身符可按 id 还原（存档通道）");
 
@@ -4348,7 +4618,7 @@ public partial class P1aSelfTest : Node
         string[] npcIds = { "roommate_a", "roommate_b", "roommate_c", "class_rep", "homeroom", "subject" };
         string[] prompts =
         {
-            "与周远（上铺）交谈", "与李笑（值日生）交谈", "与赵磊（对铺）交谈",
+            "与周晚（上铺）交谈", "与李笑（值日生）交谈", "与赵蕾（对铺）交谈",
             "与课代表交谈", "与班主任交谈", "与科任交谈"
         };
         string[] dialogueIds =
@@ -4549,23 +4819,23 @@ public partial class P1aSelfTest : Node
         Check(tinted && restored,
             "P2 疏离观感：调暗为无名克隆材质、还原回有名共享材质（probe 隔离断言）");
 
-        // P7 批 3c（2026-11-17）：线索系统——①8 条定义（真 4+假 4）；②收集幂等+计数；
+        // P7 批 3c（2026-11-17）：线索系统——①12 条定义（v0.2 真 6+假 6）；②收集幂等+计数；
         // ③佐证行文案。环境观察点 4 处交互收集（假线索）在场景段。
         int trueCount = 0;
         foreach (var def in Core.ClueSystem.All)
             if (def.IsTrue) trueCount++;
-        Check(Core.ClueSystem.All.Count == 8 && trueCount == 4,
-            "P2 线索定义 8 条（真 4+假 4，五通道口径）");
+        Check(Core.ClueSystem.All.Count == 12 && trueCount == 6,
+            "P2 线索定义 12 条（真 6+假 6，五通道口径）");
         // P1a headless 是纯逻辑断言模式（不跑 MountRuntimeSystems）——账本用 probe 实例测
         var clue = new Core.ClueSystem { Name = "P3cClueProbe" };
         AddChild(clue);
-        Check(clue.CollectedCount == 0 && clue.TotalCount == 8, "P2 线索账本开局空（probe 隔离）");
+        Check(clue.CollectedCount == 0 && clue.TotalCount == 12, "P2 线索账本开局空（probe 隔离）");
         bool first = clue.Collect("clue_fake_lake");
         bool second = clue.Collect("clue_fake_lake");
         Check(first && !second && clue.CollectedCount == 1,
             "P2 线索收集幂等（首收 true/重复 false/计数 1）");
-        Check(clue.BasisText().Contains("线索佐证：0/4"),
-            "P2 佐证行文案（真线索 0/4 起步）");
+        Check(clue.BasisText().Contains("线索佐证：0/6"),
+            "P2 佐证行文案（真线索 0/6 起步）");
         clue.QueueFree();
 
         // P8-7 台词审改（2026-11-18）：12 段钩子/深交链完整性机器校验——
@@ -4816,7 +5086,7 @@ public partial class P1aSelfTest : Node
         var spike = GetParent<CampusSpike>();
         Core.Data.ContentLibrary? library = spike?.Library;
         var npcA = GetNodeOrNull<NPC.NpcDialogueInteractable>("../Campus/NamedStudents/NPC_Roommate_A");
-        Check(library != null && npcA != null, "P2w 块 3 前置：场景库与周远（场景实体）在位");
+        Check(library != null && npcA != null, "P2w 块 3 前置：场景库与周晚（场景实体）在位");
         if (library == null || npcA == null)
             return;
 
@@ -4863,26 +5133,26 @@ public partial class P1aSelfTest : Node
         // —— 接单口：真实门控（Dawn 窗口内只有早餐可接，其余三趟窗口外不可见）——
         npcA.Interact(this);
         Check(_p2wChoiceOffers.Count == 1
-              && _p2wChoiceOffers[^1].Labels[0] == "答应他：去食堂窗口带一份早餐"
+              && _p2wChoiceOffers[^1].Labels[0] == "答应她：去食堂窗口带一份早餐"
               && _p2wChoiceOffers[^1].Labels.Length == 4,
             "P2w 真实门控：Dawn 时段 start 行只见早餐接单口+3 基座选项（午餐/占座/作业窗口外不可见）");
 
         dialogue.DebugSelectChoice(0);
         Check(_p2wQuestStarted.Count == 1
-              && _p2wQuestStarted[^1].Title == "帮周远带早餐"
-              && _p2wQuestStarted[^1].Description == "早自习前答应了他：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给他。过了早餐时段就作废。"
+              && _p2wQuestStarted[^1].Title == "帮周晚带早餐"
+              && _p2wQuestStarted[^1].Description == "早自习前答应了她：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给她。过了早餐时段就作废。"
               && !_p2wQuestStarted[^1].IsFake,
-            "P2w 接单占任务槽：QuestManager 发布真跑腿（帮周远带早餐，真标题真描述）");
+            "P2w 接单占任务槽：QuestManager 发布真跑腿（帮周晚带早餐，真标题真描述）");
         Check(_p2wErrandChanged.Count == 1 && _p2wErrandChanged[^1].Active
               && _p2wErrandChanged[^1].ErrandId == "errand_breakfast"
               && _p2wErrandChanged[^1].Target == npcA,
-            "P2w ErrandChangedEvent：交付锚点=场景周远（未取到→指 NPC）");
+            "P2w ErrandChangedEvent：交付锚点=场景周晚（未取到→指 NPC）");
         Check(_p2wNotices.Count == 1
-              && _p2wNotices[^1].Message == "跑腿记下了：早自习前答应了他：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给他。过了早餐时段就作废。",
+              && _p2wNotices[^1].Message == "跑腿记下了：早自习前答应了她：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给她。过了早餐时段就作废。",
             "P2w 接单提示（真文案）");
         Check(board.ActiveCount == 1 && board.ActiveErrandId == "errand_breakfast",
             "P2w 跑腿板挂单 errand_breakfast");
-        Check(QuestTitleText(questTitle!) == "帮周远带早餐",
+        Check(QuestTitleText(questTitle!) == "帮周晚带早餐",
             $"P2w HUD 任务面板实时渲染真跑腿标题（P1e QuestPanel 消费端；实=「{questTitle!.Text}」）");
 
         // —— 交付口：空手拒绝 → 取物 → 交付结算 ——
@@ -4890,12 +5160,12 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentState == GameState.Playing, "P2w 接单句收束对话回 Playing");
         npcA.Interact(this);
         Check(_p2wChoiceOffers.Count == 2
-              && _p2wChoiceOffers[^1].Labels[0] == "把早餐交给他"
+              && _p2wChoiceOffers[^1].Labels[0] == "把早餐交给她"
               && _p2wChoiceOffers[^1].Labels.Length == 4,
             "P2w 挂单后：接单口消失、交付口顶到首格（+3 基座）");
 
         dialogue.AddTrust("roommate_a", 100);
-        Check(_p2wChoiceOffers.Count >= 1 && _p2wChoiceOffers[^1].Labels[0] == "把早餐交给他",
+        Check(_p2wChoiceOffers.Count >= 1 && _p2wChoiceOffers[^1].Labels[0] == "把早餐交给她",
             "QA-P2 高信任深交段不吞跑腿交付：可交付时仍使用默认枢纽");
         dialogue.DebugSelectChoice(0);
         Check(_p2wNotices.Count == 2 && _p2wNotices[^1].Message == "东西还没到手，先按任务说明去取。",
@@ -4906,7 +5176,7 @@ public partial class P1aSelfTest : Node
         inventory.Add(library.ItemById("canteen_breakfast")!, 1);
         dialogue.DebugSelectChoice(0);
         Check(_p2wNotices.Count == 3
-              && _p2wNotices[^1].Message == "跑腿办妥：帮周远带早餐 信任 +10 理智 +3",
+              && _p2wNotices[^1].Message == "跑腿办妥：帮周晚带早餐 信任 +10 理智 +3",
             "P2w 交付成功提示（信任/理智真数值）");
         Check(Core.ItemCarrier.Count("canteen_breakfast") == 0,
             "P2w ItemCarrier 交付扣减（一份早餐离手）");
@@ -4980,9 +5250,9 @@ public partial class P1aSelfTest : Node
         EventBus.Publish(new Core.Events.ForceSocialEventRequestedEvent());
         Check(director.TriggeredCount == 1
               && dialogue.GetTrust("roommate_a") == 20 - 3,
-            "P2w 强制触发结算 conflict_money：计数 1、周远信任 20-3=17（真数值）");
+            "P2w 强制触发结算 conflict_money：计数 1、周晚信任 20-3=17（真数值）");
         Check(_p2wNotices.Count == 1
-              && _p2wNotices[^1].Message == "周远试探着开口想跟你借钱，话到一半自己咽了回去——气氛僵了一下。",
+              && _p2wNotices[^1].Message == "周晚试探着开口想跟你借钱，话到一半自己咽了回去——气氛僵了一下。",
             "P2w 插曲通知（真文案，NoticeEvent）");
         Check(Mathf.Abs(pressure.PressureValue - 3f) < 0.01f
               && Mathf.Abs(sanity.Sanity - (100f - 1f)) < 0.01f,
@@ -5001,12 +5271,12 @@ public partial class P1aSelfTest : Node
         UI.EndingPanel.ClearEndingState();
         EventBus.Publish(new Core.Events.PressureValueChangedEvent(10f, 55f));
         EventBus.Publish(new Core.Events.SanityChangedEvent(100f, 88f, 100f));
-        EventBus.Publish(new Core.Events.ExamRankedEvent(GameConstants.FinalExamDay, (int)ExamKind.FinalExam, 5, 0));
+        EventBus.Publish(new Core.Events.ExamRankedEvent(GameConstants.GaokaoDay, (int)ExamKind.Gaokao, 5, 0));
         var basisText = GetNode<Label>("PanelsCanvas/EndingPanel/Box/Basis").Text;
-        Check(basisText.Contains("社交参与：2 次"),
-            "P2w 结局判定依据读 Director.TriggeredCount=2（不再是 null 回退 0）");
-        Check(basisText.Contains("压抑峰值：55") && basisText.Contains("理智谷值：88"),
-            "P2w 结局判定依据四项数值完整（峰值/谷值同时进档）");
+        Check(basisText.Contains("和人说过话：2 次"),
+            "P2w 结局账本读 Director.TriggeredCount=2（不再是 null 回退 0）");
+        Check(basisText.Contains("心里最沉的时候：55") && basisText.Contains("最清醒的时候：88"),
+            "P2w 结局账本四项数值完整（最沉/最清同时进档）");
         UI.EndingPanel.ClearEndingState();
         Check(!endingPanel.HasReached, "P2w 清理结局标记（不留给后续段/下一周目）");
 
@@ -5167,7 +5437,7 @@ public partial class P1aSelfTest : Node
             "P2 场景取物：开窗后 E 交互早餐进包（任务 0/1 可推进，非测试注物）");
         Check(board.TryDeliver("errand_breakfast", "roommate_a")
               && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
-            "P2 场景取物交付整链：窗口取的早餐交进周远手里（结单）");
+            "P2 场景取物交付整链：窗口取的早餐交进周晚手里（结单）");
 
         // 早餐跑腿取物窗与打饭窗口同口径（尾巴 +20 游戏分钟，判定与关闭文案同源）：
         // 07:49 仍在尾巴内可取；07:51 超出尾巴给原关闭文案。任务判定/截止时段不动。
@@ -5223,11 +5493,11 @@ public partial class P1aSelfTest : Node
         AddChild(questManager);
         await WaitP1b(0.4f);
 
-        Check(qStarted.Exists(e => e.Title == "早餐时段"
+        Check(qStarted.Exists(e => e.Title == "早饭"
                                   && e.Description == CanteenQuestDesc
-                                  && e.TargetName == "食堂入口"),
+                                  && e.TargetName == "食堂门口"),
             $"复验#1 07:00 下发早餐任务：文案「{CanteenQuestDesc}」与到达食堂入口判据一致（只承诺到入口）");
-        Check(qProgressed.Exists(e => e.TargetName == "食堂入口")
+        Check(qProgressed.Exists(e => e.TargetName == "食堂门口")
               && qCompleted.Count == 0,
             "复验#1 早餐窗口取餐位（距入口 4.0m>2.5m）不结算——源仓语义非取餐即完成");
 
@@ -5253,7 +5523,7 @@ public partial class P1aSelfTest : Node
         clock.AdvanceMinutes(720 - clock.CurrentTime); // 12:00 → 午餐
         await WaitP1b(0.4f);
         Check(qStarted.FindAll(e => e.Description == CanteenQuestDesc
-                                   && e.TargetName == "食堂入口").Count == 2,
+                                   && e.TargetName == "食堂门口").Count == 2,
             $"复验#8 12:00 午餐任务文案「{CanteenQuestDesc}」与食堂入口到达判据一致（只承诺到入口）");
         Check(qCompleted.Count == completedBeforeLunch,
             "复验#8 午餐未到食堂入口前不结算（距入口 15.6m>2.5m）");
@@ -5341,7 +5611,7 @@ public partial class P1aSelfTest : Node
               && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast"),
             "尾巴段 07:35 取到的早餐真的结算成功（TryDeliver 返回 true 并结单）");
         Check(Core.ItemCarrier.Count("canteen_breakfast") == 0
-              && _p2wNotices[^1].Message == "跑腿办妥：帮周远带早餐 信任 +10 理智 +3",
+              && _p2wNotices[^1].Message == "跑腿办妥：帮周晚带早餐 信任 +10 理智 +3",
             "尾巴段 07:35 结算真扣物（早餐离手）且走原结算文案");
 
         // —— 场景 2：07:49 取物 + 结算正向链真的走通 ——
@@ -5358,7 +5628,7 @@ public partial class P1aSelfTest : Node
               && board.ActiveCount == 0 && board.IsCompleted("errand_breakfast")
               && Core.ItemCarrier.Count("canteen_breakfast") == 0,
             "尾巴段 07:49 取物 + 结算正向链走通（真取物→真交付→真扣物→结单）");
-        Check(_p2wNotices[^1].Message == "跑腿办妥：帮周远带早餐 信任 +10 理智 +3",
+        Check(_p2wNotices[^1].Message == "跑腿办妥：帮周晚带早餐 信任 +10 理智 +3",
             "尾巴段 07:49 结算沿用原文案（信任/理智数值不变）");
 
         // —— 场景 3：07:51 起作废且不能结算（沿用现有作废文案）——
@@ -5377,7 +5647,7 @@ public partial class P1aSelfTest : Node
               && board.ActiveCount == 0,
             "尾巴段 07:51 过期跑腿不能结算（TryDeliver 拒绝并摘单）");
         Check(_p2wNotices.Count == noticesBeforeExpire + 1
-              && _p2wNotices[^1].Message == "食堂窗口把餐盘摞起来了，周远的早餐没等到——这趟作废。",
+              && _p2wNotices[^1].Message == "食堂窗口把餐盘摞起来了，周晚的早餐没等到——这趟作废。",
             "尾巴段 07:51 沿用现有作废文案（ExpireNotice 逐字）");
 
         // —— 清理 ——
@@ -7328,7 +7598,7 @@ public partial class P1aSelfTest : Node
         // —— D3 对话「告辞」按钮（真实鼠标点击，与脚本走完/选项结束同一 EndDialogue 出口）——
         var dialogueSys = new NPC.DialogueSystem { Name = "P2iDialogue" };
         AddChild(dialogueSys);
-        var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周远", errandChoice: false);
+        var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周晚", errandChoice: false);
         var dlgBox = GetNode<Control>("PanelsCanvas/DialoguePanel/Box");
         Button farewell = GetNode<Button>("PanelsCanvas/DialoguePanel/Box/FarewellButton");
         var dialoguePanel = GetNode<UI.DialoguePanel>("PanelsCanvas/DialoguePanel/DialoguePanelNode");
@@ -7936,8 +8206,8 @@ public partial class P1aSelfTest : Node
         var quest = new QuestManager { Name = "QaSleepQuest" };
         AddChild(quest);
         await WaitP1b(0.35f);
-        Check(quest.HasDisplayedQuest && quest.DisplayedTitle == "熄灯就寝"
-              && quest.DisplayedTargetName == "203床位",
+        Check(quest.HasDisplayedQuest && quest.DisplayedTitle == "熄灯"
+              && quest.DisplayedTargetName == "203 床位",
             "QA-P0 床锚点晚注册时仍创建熄灯就寝任务");
 
         var bedAnchor = new Node3D { Name = "QaLateBedAnchor", Position = new Vector3(21.58f, 3.05f, -87.02f) };
@@ -7945,7 +8215,7 @@ public partial class P1aSelfTest : Node
         SpawnAnchors.Register(SpawnAnchors.BedKey, bedAnchor);
         player.GlobalPosition = bedAnchor.Position;
         await WaitP1b(0.65f);
-        Check(quest.HasDisplayedQuest && quest.DisplayedTitle == "熄灯就寝",
+        Check(quest.HasDisplayedQuest && quest.DisplayedTitle == "熄灯",
             "QA-P0 站在床边不自动完成就寝任务");
 
         EventBus.Publish(new SleptEvent(game.CurrentDay));

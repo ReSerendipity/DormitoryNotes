@@ -91,7 +91,7 @@ namespace DormitoryNotes.Core
             int trustDelta = DutyRules.TrustDeltaFor(grade);
             float pressureDelta = DutyRules.PressureDeltaFor(grade);
 
-            // 对象先选室友周远（离得最近、人设话最多）；全班连累等 D 块社交玩法再扩
+            // 对象先选室友周晚（离得最近、人设话最多）；全班连累等 D 块社交玩法再扩
             if (trustDelta != 0)
                 EventBus.Publish(new DutyInspectionEvent("roommate_a", trustDelta));
 
@@ -147,7 +147,7 @@ namespace DormitoryNotes.Core
             switch (grade)
             {
                 case DutyGrade.Excellent:
-                    return "周六查寝：宿舍窗明几净，检查的学长点了点头，周远脸上也有光。";
+                    return "周六查寝：宿舍窗明几净，检查的学长点了点头，周晚脸上也有光。";
                 case DutyGrade.Good:
                     return "周六查寝：地扫过、东西也归了位，平平过——没什么可挑的。";
                 default:

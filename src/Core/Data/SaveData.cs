@@ -96,8 +96,16 @@ namespace DormitoryNotes.Core.Data
         // NPC关系
         public List<NPCRelationSaveData> NPCRelations = new();
 
-        // 线索收集
+        // 线索收集（v10 起真正读写；此前是没人读写的死字段——P0-04）
         public List<string> DiscoveredClues = new();
+
+        /// <summary>已完成的一次性钩子/深交段 id（v10 起，P0-04）。
+        /// 不存的话读档后同一段对话能再领一次信任/亲密度，深交线索也会重复弹。</summary>
+        public List<string> DoneHooks = new();
+
+        /// <summary>已结算的日常社交事件数（v10 起，P0-04）。结局的"和人说过话"读它，
+        /// 不存则读档后清零，E2/E3 的社交门槛会被读档洗掉。</summary>
+        public int SocialEventCount;
 
         // 玩家位置
         public string? CurrentScene;

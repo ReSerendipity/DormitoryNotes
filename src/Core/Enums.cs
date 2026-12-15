@@ -68,15 +68,17 @@ namespace DormitoryNotes.Core
 
     /// <summary>
     /// 考试种类（A1 / F-0013-A1，GDD §3.4 考试制度）。
-    /// 8 天压缩学期只排周测（day 6）与期末（day 8）；MonthlyExam/Midterm 仅供旧存档历史解析。
+    /// v0.2 五场：摸底 day1 / 期中 day4 / 期末 day7 / 一模 day13 / 高考 day19。
     /// </summary>
     public enum ExamKind
     {
         None,
-        WeeklyTest,   // 周测：第 1 周周六（day 6），小压力源，计入平时分
-        MonthlyExam,  // 月考：长学期遗留（8 天学期内不排）
-        Midterm,      // 期中：长学期遗留（8 天学期内不排）
-        FinalExam,    // 期末：学期最后一天（day 8 17:30），学期大考
+        WeeklyTest,   // 周测：周六小考（v0.2 二十一 Rip 程里不再排，保留解析旧档）
+        MonthlyExam,  // 月考槽：v0.2 起用作「一模」
+        Midterm,      // 期中：day4
+        FinalExam,    // 期末：上学期末 day7（不再触发结局）
+        MockExam,     // 摸底：day1，只建基线，不压不锁
+        Gaokao,       // 高考：day19 估分，结局在这一场开
     }
 
     /// <summary>

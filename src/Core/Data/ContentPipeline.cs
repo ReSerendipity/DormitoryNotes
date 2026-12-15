@@ -327,7 +327,7 @@ namespace DormitoryNotes.Core.Data
         ///
         /// 存在理由：EnsureDialogueAsset 遵守 ADR-0003「已存在不覆盖」，
         /// 只改上面的字面量会让新选项永远进不到已落库的资产里——
-        /// 实机表现为"跟周远说什么都不提带饭的事"，而代码看起来是对的。
+        /// 实机表现为"跟周晚说什么都不提带饭的事"，而代码看起来是对的。
         /// </summary>
         public static bool EnsureErrandChoices(DialogueData? dialogue, string lineId,
             string errandId, string acceptLineId, string deliverLineId,
@@ -356,7 +356,7 @@ namespace DormitoryNotes.Core.Data
             {
                 line.Choices.Insert(0, new DialogueChoiceData
                 {
-                    Label = acceptLabel ?? "答应他：去取了东西再回来交给他",
+                    Label = acceptLabel ?? "答应她：去取了东西再回来交给她",
                     NextLineId = acceptLineId,
                     Action = ErrandChoiceAction.Accept,
                     ErrandId = errandId
@@ -368,7 +368,7 @@ namespace DormitoryNotes.Core.Data
             {
                 line.Choices.Insert(Math.Min(1, line.Choices.Count), new DialogueChoiceData
                 {
-                    Label = deliverLabel ?? "把东西交给他",
+                    Label = deliverLabel ?? "把东西交给她",
                     NextLineId = deliverLineId,
                     Action = ErrandChoiceAction.Deliver,
                     ErrandId = errandId
@@ -376,15 +376,15 @@ namespace DormitoryNotes.Core.Data
                 changed = true;
             }
 
-            string acceptDefault = "他揉了揉眼睛：「行，那我等着。过了时候我可不收了。」\n" +
-                                   "（跑腿：在对应时段内去取物品，再回来交给他。过期作废）";
-            string deliverDefault = "他接过去，含混地说了句谢了。";
+            string acceptDefault = "她揉了揉眼睛：「行，那我等着。过了时候我可不收了。」\n" +
+                                   "（跑腿：在对应时段内去取物品，再回来交给她。过期作废）";
+            string deliverDefault = "她接过去，含混地说了句谢了。";
 
-            if (EnsureErrandReplyLine(dialogue, acceptLineId, "周远",
+            if (EnsureErrandReplyLine(dialogue, acceptLineId, "周晚",
                     acceptText ?? acceptDefault))
                 changed = true;
 
-            if (EnsureErrandReplyLine(dialogue, deliverLineId, "周远",
+            if (EnsureErrandReplyLine(dialogue, deliverLineId, "周晚",
                     deliverText ?? deliverDefault))
                 changed = true;
 

@@ -72,12 +72,28 @@ namespace DormitoryNotes.Core
                 // nullable 适配：源仓为 Instance?. 后紧跟解引用（Unity 无可空注解不报警）。
                 // 运行时由 _Process 的 Instance/Playing 门禁保证非空，! 为忠实断言。
                 // 学期最后一天封顶：AdvanceDay 返回 false 时不发 DayChangedEvent，
-                // 避免把第 8 天当成"新的一天"重复触发日常结算。
+                // 避免把最后一天当成"新的一天"重复触发日常结算。
                 if (GameManager.Instance!.AdvanceDay())
+                {
                     EventBus.Publish(new DayChangedEvent(
                         GameManager.Instance.CurrentDay,
                         GameManager.Instance.CurrentWeekday,
                         GameManager.Instance.CurrentWeek));
+
+                    // v0.2 章节过场：章首日给一句"上一章怎么收的 + 这一章从哪开始"，
+                    // 章内不跳时间，过场只交代季节与事件节点。
+                    int day = GameManager.Instance.CurrentDay;
+                    if (ChapterRules.IsChapterStart(day))
+                    {
+                        int chapter = ChapterRules.ChapterOf(day);
+                        string lead = chapter > 1
+                            ? ChapterRules.TransitionFor(chapter - 1) + "\n"
+                            : string.Empty;
+                        EventBus.Publish(new NoticeEvent(
+                            $"{lead}第 {chapter} 章 · {ChapterRules.TitleOf(chapter)}\n" +
+                            ChapterRules.OpeningFor(chapter)));
+                    }
+                }
             }
         }
 

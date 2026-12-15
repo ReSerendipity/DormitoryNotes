@@ -157,7 +157,7 @@ namespace DormitoryNotes.UI
 
             // ACCOUNTS-01：两本运行期账本——社交（P2 场景接线·块 4 起接
             // SocialEventDirector.TriggeredCount，Director 缺席走源仓 null 回退取 0）；
-            // 翻墙取压缩学期期末周（最后 3 天，day 6~8）日账。
+            // 翻墙取学期末尾三天（高考日 day19~21）的日账。
             int socialEventCount = NPC.SocialEventDirector.Instance != null
                 ? NPC.SocialEventDirector.Instance.TriggeredCount
                 : 0;
@@ -191,15 +191,14 @@ namespace DormitoryNotes.UI
 
                 int total = GameConstants.ClassSize + 1;
                 int safeRank = Mathf.Clamp(rank, 1, total);
-                float percent = EndingRules.ExamRankPercent(safeRank);
                 view.PressureValue.Text = $"{pressurePeak:0.#}";
-                view.PressureCaption.Text = $"峰值 · 崩溃线 {EndingRules.CollapsePressureLine:0}";
+                view.PressureCaption.Text = $"最沉的时候 · 到 {EndingRules.CollapsePressureLine:0} 就撑不住";
                 view.SanityValue.Text = $"{sanityMin:0.#}";
-                view.SanityCaption.Text = $"谷值 · 崩溃线 {EndingRules.CollapseSanityLine:0}";
+                view.SanityCaption.Text = $"最清醒的时候 · 低到 {EndingRules.CollapseSanityLine:0} 就乱";
                 view.RankValue.Text = $"{safeRank} / {total}";
-                view.RankCaption.Text = $"排名 · 百分位 {percent:0.#}%";
+                view.RankCaption.Text = $"名次 · 全班 {total} 人";
                 view.SocialValue.Text = $"{socialCount}";
-                view.SocialCaption.Text = "社交参与 · 次数";
+                view.SocialCaption.Text = "和人说过话 · 次";
                 view.ClueText.Text = Core.ClueSystem.Instance != null
                     ? Core.ClueSystem.Instance.BasisText()
                     : "线索证据：暂无记录";

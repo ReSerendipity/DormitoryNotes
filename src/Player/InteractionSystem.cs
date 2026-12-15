@@ -15,7 +15,7 @@ namespace DormitoryNotes.Player
     ///   collider（非 trigger），语义体积在 Unity 里是位于楼内的 trigger，不会挡在玩家与目标之间；
     ///   本移植用 Area3D 承担语义体积（AreaVolume/DormitoryZone/GazeArea），压缩布局后体积边界
     ///   会落到目标身前，若让 Area 参与命中会先于目标被取为“最近命中”而整条交互失效
-    ///   （P2 复测 B-2：周远 (12,-75.5) 站在 Area_Dorm1F_Hall 南面 0.5m 内，射线 0.70m 处先命中区盒）。
+    ///   （P2 复测 B-2：周晚 (12,-75.5) 站在 Area_Dorm1F_Hall 南面 0.5m 内，射线 0.70m 处先命中区盒）。
     ///   与 SecurityGuardNPC 的视线复核（QueryTriggerInteraction.Ignore 等价）同一约定。
     /// ② GetComponentInParent&lt;InteractableObject&gt;（沿父链含自身）→ 手写父链上溯
     ///   （Godot 无内建组件查找，节点树父链遍历等价）。

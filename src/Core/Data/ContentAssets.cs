@@ -309,9 +309,9 @@ namespace DormitoryNotes.Core.Data
             {
                 Id = ErrandBreakfastId,
                 RequesterNpcId = "roommate_a",
-                Title = "帮周远带早餐",
-                Description = "早自习前答应了他：早餐时段内去食堂窗口取一份早餐，" +
-                              "再回宿舍楼前广场交给他。过了早餐时段就作废。",
+                Title = "帮周晚带早餐",
+                Description = "早自习前答应了她：早餐时段内去食堂窗口取一份早餐，" +
+                              "再回宿舍楼前广场交给她。过了早餐时段就作废。",
                 ItemId = "canteen_breakfast",
                 ItemCount = 1,
                 AcceptFrom = TimePeriod.Dawn,
@@ -319,7 +319,7 @@ namespace DormitoryNotes.Core.Data
                 DeadlinePeriod = TimePeriod.Breakfast,
                 TrustReward = 10,
                 SanityReward = 3f,
-                ExpireNotice = "食堂窗口把餐盘摞起来了，周远的早餐没等到——这趟作废。",
+                ExpireNotice = "食堂窗口把餐盘摞起来了，周晚的早餐没等到——这趟作废。",
                 Repeatable = true
             });
 
@@ -330,8 +330,8 @@ namespace DormitoryNotes.Core.Data
             {
                 Id = ErrandBringMealId,
                 RequesterNpcId = "roommate_a",
-                Title = "帮周远带午饭",
-                Description = "周远中午被组长留住帮忙，托你午餐时段去食堂窗口取一份便当，再交给他。过了午餐时段就作废。",
+                Title = "帮周晚带午饭",
+                Description = "周晚中午被组长留住帮忙，托你午餐时段去食堂窗口取一份便当，再交给她。过了午餐时段就作废。",
                 ItemId = "lunch_box",
                 ItemCount = 1,
                 AcceptFrom = TimePeriod.Lunch,
@@ -339,7 +339,7 @@ namespace DormitoryNotes.Core.Data
                 DeadlinePeriod = TimePeriod.Lunch,
                 TrustReward = 8,
                 SanityReward = 2f,
-                ExpireNotice = "午餐窗口收了，周远的便当没等到——这趟作废。",
+                ExpireNotice = "午餐窗口收了，周晚的便当没等到——这趟作废。",
                 Repeatable = true
             });
 
@@ -347,8 +347,8 @@ namespace DormitoryNotes.Core.Data
             {
                 Id = ErrandReserveSeatId,
                 RequesterNpcId = "roommate_a",
-                Title = "帮周远占座",
-                Description = "午休时周远要去自习室，托你趁午休去教学楼步道取一张占座条，再交给他。过了午休时段就作废。",
+                Title = "帮周晚占座",
+                Description = "午休时周晚要去自习室，托你趁午休去教学楼步道取一张占座条，再交给她。过了午休时段就作废。",
                 ItemId = "seat_tag",
                 ItemCount = 1,
                 AcceptFrom = TimePeriod.NoonBreak,
@@ -364,8 +364,8 @@ namespace DormitoryNotes.Core.Data
             {
                 Id = ErrandCopyHomeworkId,
                 RequesterNpcId = "roommate_a",
-                Title = "帮周远抄作业",
-                Description = "晚自习后周远要补作业，托你自由活动时段取一叠作业纸，再交给他。过了自由活动时段就作废。",
+                Title = "帮周晚抄作业",
+                Description = "晚自习后周晚要补作业，托你自由活动时段取一叠作业纸，再交给她。过了自由活动时段就作废。",
                 ItemId = "homework_sheet",
                 ItemCount = 1,
                 AcceptFrom = TimePeriod.FreeTime,
@@ -377,13 +377,13 @@ namespace DormitoryNotes.Core.Data
                 Repeatable = true
             });
 
-            // T5b·赵磊「送值日表」：接单窗=清晨（D1 四趟都没占的时段），交付截至晨练。
+            // T5b·赵蕾「送值日表」：接单窗=清晨（D1 四趟都没占的时段），交付截至晨练。
             ContentPipeline.UpsertErrand(library.ErrandCatalog, new ErrandDef
             {
                 Id = ErrandRosterId,
                 RequesterNpcId = "roommate_c",
-                Title = "替赵磊领值日表",
-                Description = "教务重印值日表，赵磊托你清晨去教导处领一沓空白表，晨练前交到他手里。" +
+                Title = "替赵蕾领值日表",
+                Description = "教务重印值日表，赵蕾托你清晨去教导处领一沓空白表，晨练前交到她手里。" +
                               "过了晨练就作废——表头等着填名字。",
                 ItemId = "duty_roster",
                 ItemCount = 1,
@@ -397,14 +397,14 @@ namespace DormitoryNotes.Core.Data
             });
 
             // T5b·李笑「代取包裹」：接单窗=晚自习（与作业纸的自由活动错开一格），
-            // 交付截至熄灯前。他少求人，这趟的 Trust 给足。
+            // 交付截至熄灯前。她少求人，这趟的 Trust 给足。
             ContentPipeline.UpsertErrand(library.ErrandCatalog, new ErrandDef
             {
                 Id = ErrandParcelId,
                 RequesterNpcId = "roommate_b",
                 Title = "替李笑取包裹",
-                Description = "李笑的家里寄了包裹到传达室，扣了两天。他托你下了晚自习顺路捎回来，" +
-                              "熄灯前交给他。过了时段传达室落锁，这趟作废。",
+                Description = "李笑的家里寄了包裹到传达室，扣了两天。她托你下了晚自习顺路捎回来，" +
+                              "熄灯前交给她。过了时段传达室落锁，这趟作废。",
                 ItemId = "mail_parcel",
                 ItemCount = 1,
                 AcceptFrom = TimePeriod.EveningStudy,
@@ -435,7 +435,7 @@ namespace DormitoryNotes.Core.Data
             report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
                 dlgB, ContentDrafts.DialogueLines("dlg_roommate_b"), errors);
 
-            // M4·T2 赵磊（对铺·体育生·宿舍长）从 0 到 1：草稿经同一管线首建落盘。
+            // M4·T2 赵蕾（对铺·体育生·宿舍长）从 0 到 1：草稿经同一管线首建落盘。
             // M5·T5b 起本对话也有跑腿选项（dutyhub 枢纽行，与 dlgB hubL 同款）。
             DialogueData dlgC = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
                 ContentDrafts.DialogueCPath, "dlg_roommate_c", ContentDrafts.DialogueLines("dlg_roommate_c"));
@@ -466,6 +466,49 @@ namespace DormitoryNotes.Core.Data
                 ContentDrafts.DialogueExamEvePath, "dlg_exam_eve", ContentDrafts.DialogueLines("dlg_exam_eve"));
             report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
                 dlgExamEve, ContentDrafts.DialogueLines("dlg_exam_eve"), errors);
+
+            // v0.2 序章：新开局播一次（不是 NPC 交互，由 PrologueDirector 播放）
+            DialogueData dlgPrologue = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueProloguePath, "dlg_prologue", ContentDrafts.DialogueLines("dlg_prologue"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgPrologue, ContentDrafts.DialogueLines("dlg_prologue"), errors);
+
+            // v0.2 第一天：班主任点名（前三天一次性，选择器特判优先）
+            DialogueData dlgHomeroomFirst = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueHomeroomFirstPath, "dlg_homeroom_first",
+                ContentDrafts.DialogueLines("dlg_homeroom_first"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgHomeroomFirst, ContentDrafts.DialogueLines("dlg_homeroom_first"), errors);
+
+            // v0.2 第二天下午：领被褥（一次性叙述场，SuppliesSceneDirector 播）
+            DialogueData dlgIssueSupplies = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialogueIssueSuppliesPath, "dlg_issue_supplies",
+                ContentDrafts.DialogueLines("dlg_issue_supplies"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgIssueSupplies, ContentDrafts.DialogueLines("dlg_issue_supplies"), errors);
+
+            // v0.2 第六天放学：传达室电话（一次性叙述场）
+            DialogueData dlgPhoneHome = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                ContentDrafts.DialoguePhoneHomePath, "dlg_phone_home",
+                ContentDrafts.DialogueLines("dlg_phone_home"));
+            report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                dlgPhoneHome, ContentDrafts.DialogueLines("dlg_phone_home"), errors);
+
+            // v0.2 第二批 day4–9 其余五场
+            string[] secondBatchIds =
+            {
+                "dlg_midterm_day", "dlg_score_board", "dlg_term_end_night",
+                "dlg_winter_leave", "dlg_winter_return", "dlg_term_start",
+                "dlg_blackout", "dlg_first_mock", "dlg_mock_score", "dlg_knee", "dlg_parent_meeting",
+                "dlg_graduation_photo",
+            };
+            foreach (string id in secondBatchIds)
+            {
+                DialogueData dlg = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
+                    ContentDrafts.PathFor(id), id, ContentDrafts.DialogueLines(id));
+                report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
+                    dlg, ContentDrafts.DialogueLines(id), errors);
+            }
 
             // P7 批 3a：钩子/深交段（选择器按一次性标记与信任档位取用）
             DialogueData dlgAHook = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
@@ -528,11 +571,11 @@ namespace DormitoryNotes.Core.Data
             report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
                 dlgSubjectDeep, ContentDrafts.DialogueLines("dlg_subject_deep"), errors);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_RoommateA.asset",
-                "roommate_a", "周远（上铺）", dlgA);
+                "roommate_a", "周晚（上铺）", dlgA);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_RoommateB.asset",
                 "roommate_b", "李笑（值日生）", dlgB);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_RoommateC.asset",
-                "roommate_c", "赵磊（对铺）", dlgC);
+                "roommate_c", "赵蕾（对铺）", dlgC);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_ClassRep.asset",
                 "class_rep", "课代表", dlgRep);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_Homeroom.asset",
@@ -544,56 +587,56 @@ namespace DormitoryNotes.Core.Data
             // 接/交选项与回复句，互不相干。对话面板最多同时显示 4 行，但跑腿接/交选项经
             // IsChoiceAvailable 门控互斥可见——同一时刻最多 1 接 + 1 交在场，不会溢出。
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandBreakfastId, "errand_take", "errand_done",
-                acceptLabel: "答应他：去食堂窗口带一份早餐",
-                deliverLabel: "把早餐交给他",
-                acceptText: "他揉了揉眼睛：「行，那我等着。过了早饭点我可不吃了。」\n" +
-                            "（跑腿：早餐时段内去食堂窗口取一份早餐，再回来交给他。过期作废）",
-                deliverText: "他把餐盘接过去，先喝了口粥，含混地说了句谢了，下回帮你占座。"))
+                acceptLabel: "答应她：去食堂窗口带一份早餐",
+                deliverLabel: "把早餐交给她",
+                acceptText: "她揉了揉眼睛：「行，那我等着。过了早饭点我可不吃了。」\n" +
+                            "（跑腿：早餐时段内去食堂窗口取一份早餐，再回来交给她。过期作废）",
+                deliverText: "她把餐盘接过去，先喝了口粥，含混地说了句谢了，下回帮你占座。"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandBringMealId, "meal_take", "meal_done",
-                acceptLabel: "答应他：中午去食堂带一份便当",
-                deliverLabel: "把便当交给他",
-                acceptText: "他点点头：「中午我走不开，麻烦你了。过了饭点我可不收。」\n" +
-                            "（跑腿：午餐时段内去食堂便当柜取一份便当，再回来交给他。过期作废）",
-                deliverText: "他接过保温桶，揭开盖看了一眼：「还是热的。谢了。」"))
+                acceptLabel: "答应她：中午去食堂带一份便当",
+                deliverLabel: "把便当交给她",
+                acceptText: "她点点头：「中午我走不开，麻烦你了。过了饭点我可不收。」\n" +
+                            "（跑腿：午餐时段内去食堂便当柜取一份便当，再回来交给她。过期作废）",
+                deliverText: "她接过保温桶，揭开盖看了一眼：「还是热的。谢了。」"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandReserveSeatId, "seat_take", "seat_done",
-                acceptLabel: "答应他：午休去教学楼帮他带占座条",
-                deliverLabel: "把占座条交给他",
-                acceptText: "他拍拍你肩：「下午自习室没位子，午休帮我把占座条带回来。」\n" +
-                            "（跑腿：午休时段去教学楼步道取一张占座条，再回来交给他。过期作废）",
-                deliverText: "他把占座条压在桌角，冲你比了个 OK。"))
+                acceptLabel: "答应她：午休去教学楼帮她带占座条",
+                deliverLabel: "把占座条交给她",
+                acceptText: "她拍拍你肩：「下午自习室没位子，午休帮我把占座条带回来。」\n" +
+                            "（跑腿：午休时段去教学楼步道取一张占座条，再回来交给她。过期作废）",
+                deliverText: "她把占座条压在桌角，冲你比了个 OK。"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandCopyHomeworkId, "hw_take", "hw_done",
-                acceptLabel: "答应他：自由活动时段帮他取作业纸",
-                deliverLabel: "把作业纸交给他",
-                acceptText: "他递来一支笔：「晚自习前把作业补了，自由活动时段去取纸。」\n" +
-                            "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给他。过期作废）",
-                deliverText: "他翻了翻你补的作业，挑眉：「字比我的还工整。」"))
+                acceptLabel: "答应她：自由活动时段帮她取作业纸",
+                deliverLabel: "把作业纸交给她",
+                acceptText: "她递来一支笔：「晚自习前把作业补了，自由活动时段去取纸。」\n" +
+                            "（跑腿：自由活动时段去教学楼取一叠作业纸，再回来交给她。过期作废）",
+                deliverText: "她翻了翻你补的作业，挑眉：「字比我的还工整。」"))
                 report.ErrandChoicesChanged++;
 
             // T5b 两趟：接单口=枢纽行（hubL/dutyhub，自带 2 个常驻普通选项保推进——
             // 纯线性行不可直接挂门控选项，全隐会卡在无 next 的行上，见 ContentDrafts 注释）。
             // 接/交由本补丁幂等插补；回复行正文在草稿里，此处同文仅作缺位补入。
             if (ContentPipeline.EnsureErrandChoices(dlgB, "hubL", ErrandParcelId, "parcel_take", "parcel_done",
-                acceptLabel: "答应他：下了晚自习去传达室取包裹",
-                deliverLabel: "把包裹交给他",
-                acceptText: "他把台灯往自己那边拉了拉：「趁人少去。人多眼杂。」\n" +
-                            "（跑腿：晚自习时段内去传达室取包裹，再回来交给他。过了晚自习作废）",
-                deliverText: "他双手接过去，不当面拆，只捏了捏包纸的角：「是家里的东西。」" +
-                             "这就算他今天说得最长的一句。"))
+                acceptLabel: "答应她：下了晚自习去传达室取包裹",
+                deliverLabel: "把包裹交给她",
+                acceptText: "她把台灯往自己那边拉了拉：「趁人少去。人多眼杂。」\n" +
+                            "（跑腿：晚自习时段内去传达室取包裹，再回来交给她。过了晚自习作废）",
+                deliverText: "她双手接过去，不当面拆，只捏了捏包纸的角：「是家里的东西。」" +
+                             "这就算她今天说得最长的一句。"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgC, "dutyhub", ErrandRosterId, "roster_take", "roster_done",
                 acceptLabel: "应下来：清晨去教导处领值日表",
-                deliverLabel: "把值日表交给他",
-                acceptText: "他撕了半张纸写上班号塞你手里：「就说是 203 的，赵磊让取的。」\n" +
-                            "（跑腿：清晨时段内去教导处领一沓值日表，交给赵磊。过了晨练作废）",
-                deliverText: "他数了数张数，点了头，当场在表头写下自己名字。打那以后，" +
-                             "你值日那格他替你扫过两回。"))
+                deliverLabel: "把值日表交给她",
+                acceptText: "她撕了半张纸写上班号塞你手里：「就说是 203 的，赵蕾让取的。」\n" +
+                            "（跑腿：清晨时段内去教导处领一沓值日表，交给赵蕾。过了晨练作废）",
+                deliverText: "她数了数张数，点了头，当场在表头写下自己名字。打那以后，" +
+                             "你值日那格她替你扫过两回。"))
                 report.ErrandChoicesChanged++;
         }
     }

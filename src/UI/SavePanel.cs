@@ -249,7 +249,8 @@ namespace DormitoryNotes.UI
                 return;
 
             Close();
-            GameManager.Instance?.StartNewGame();
+            // 读档已完成还原，不能再清一次运行期账（P0-04）
+            GameManager.Instance?.StartNewGame(resetSessionState: false);
         }
 
         private void OnSaveCompleted(SaveCompletedEvent e)

@@ -93,7 +93,7 @@ namespace DormitoryNotes.Core
 
         /// <summary>
         /// 是否仍是「第三人称动作塞在说话人嘴里」的混写句（P1A 清零判据）。
-        /// 只看句首：台词里提到「他」不算，例如周远说「他比我还睡不成」。
+        /// 只看句首：台词里提到「他」不算，例如周晚说「他比我还睡不成」。
         /// </summary>
         public static bool IsPovLeak(string speaker, string text)
         {

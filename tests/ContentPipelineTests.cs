@@ -29,12 +29,12 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void Upsert_AddsMissingLines_ThenZeroOnSecondRun()
         {
-            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周远", "甲"));
+            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周晚", "甲"));
             var draft = new List<DialogueLineData>
             {
-                ContentDrafts.Line("start", "周远", "甲"),
-                ContentDrafts.Line("b", "周远", "乙"),
-                ContentDrafts.Line("c", "周远", "丙", "b") // 指向同批将新增行：允许
+                ContentDrafts.Line("start", "周晚", "甲"),
+                ContentDrafts.Line("b", "周晚", "乙"),
+                ContentDrafts.Line("c", "周晚", "丙", "b") // 指向同批将新增行：允许
             };
             var errors = new List<string>();
 
@@ -50,8 +50,8 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void Upsert_SyncsScalarFields_WhenDraftDiffers()
         {
-            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周远", "旧文本"));
-            var draft = new List<DialogueLineData> { ContentDrafts.Line("start", "周远", "新文本") };
+            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周晚", "旧文本"));
+            var draft = new List<DialogueLineData> { ContentDrafts.Line("start", "周晚", "新文本") };
             var errors = new List<string>();
 
             Assert.Equal(1, ContentPipeline.UpsertDialogue(dialogue, draft, errors));
@@ -66,11 +66,11 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void Upsert_KeepsChoices_OnExistingLines()
         {
-            DialogueLineData existing = ContentDrafts.Line("start", "周远", "甲");
+            DialogueLineData existing = ContentDrafts.Line("start", "周晚", "甲");
             existing.Choices.Add(new DialogueChoiceData { Label = "运行时插入的跑腿选项", NextLineId = "" });
             DialogueData dialogue = NewDialogue(existing);
 
-            var draftLine = ContentDrafts.Line("start", "周远", "甲",
+            var draftLine = ContentDrafts.Line("start", "周晚", "甲",
                 choices: new List<DialogueChoiceData>
                 {
                     new() { Label = "草稿里的另一组选项" }
@@ -90,7 +90,7 @@ namespace DormitoryNotesGodot.Tests
             var errors = new List<string>();
 
             int changed = ContentPipeline.UpsertDialogue(dialogue,
-                new List<DialogueLineData> { ContentDrafts.Line("b", "周远", "") }, errors);
+                new List<DialogueLineData> { ContentDrafts.Line("b", "周晚", "") }, errors);
 
             Assert.Equal(0, changed);
             Assert.Empty(dialogue.Lines);
@@ -106,7 +106,7 @@ namespace DormitoryNotesGodot.Tests
             var errors = new List<string>();
 
             int changed = ContentPipeline.UpsertDialogue(dialogue,
-                new List<DialogueLineData> { ContentDrafts.Line("b", "周远", "乙", "nope") }, errors);
+                new List<DialogueLineData> { ContentDrafts.Line("b", "周晚", "乙", "nope") }, errors);
 
             Assert.Equal(0, changed);
             // 跳转到不存在目标的行为整行拒绝（悬空链=对话走死路，测试直绑实例揭不出）
@@ -122,8 +122,8 @@ namespace DormitoryNotesGodot.Tests
 
             int changed = ContentPipeline.UpsertDialogue(dialogue, new List<DialogueLineData>
             {
-                ContentDrafts.Line("b", "周远", "乙"),
-                ContentDrafts.Line("b", "周远", "乙二")
+                ContentDrafts.Line("b", "周晚", "乙"),
+                ContentDrafts.Line("b", "周晚", "乙二")
             }, errors);
 
             // 先到者落盘、后到者拒——重复必须红但不崩链
@@ -140,7 +140,7 @@ namespace DormitoryNotesGodot.Tests
 
             int changed = ContentPipeline.UpsertDialogue(dialogue, new List<DialogueLineData>
             {
-                ContentDrafts.Line("b", "周远", "先占个位，回头再写\n（占位文本，待剧情主线定稿替换）")
+                ContentDrafts.Line("b", "周晚", "先占个位，回头再写\n（占位文本，待剧情主线定稿替换）")
             }, errors);
 
             // 新行带"占位"标记即拒——落库占位已清零，不许再引入
@@ -154,11 +154,11 @@ namespace DormitoryNotesGodot.Tests
             DialogueData dialogue = NewDialogue();
             var draft = new List<DialogueLineData>
             {
-                ContentDrafts.Line("start", "周远", "甲", choices: new List<DialogueChoiceData>
+                ContentDrafts.Line("start", "周晚", "甲", choices: new List<DialogueChoiceData>
                 {
                     ContentDrafts.Choice("选乙", "b")
                 }),
-                ContentDrafts.Line("b", "周远", "乙")
+                ContentDrafts.Line("b", "周晚", "乙")
             };
             var errors = new List<string>();
 
@@ -172,11 +172,11 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void RoommateCDraft_UpsertsIntoEmptyAsset_WithNoRejections()
         {
-            // M4·T2 验收口径：赵磊草稿（GDD §13 每人 ≥30 句红线）整批走量产管线
+            // M4·T2 验收口径：赵蕾草稿（GDD §13 每人 ≥30 句红线）整批走量产管线
             // 可全量落入空资产。**本用例兼任草稿体检**——若含空句/悬空跳转/占位标记，
             // UpsertDialogue 的预检会把 errors 判红，不必等无头链。
             var draft = ContentDrafts.DialogueLines("dlg_roommate_c");
-            Assert.True(draft.Count >= 30, "赵磊草稿句数达每人口径线（T2 交付 31 + T5b 枢纽 4 = 35）");
+            Assert.True(draft.Count >= 30, "赵蕾草稿句数达每人口径线（T2 交付 31 + T5b 枢纽 4 = 35）");
 
             DialogueData dialogue = NewDialogue();
             dialogue.DialogueId = "dlg_roommate_c";
@@ -192,7 +192,7 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void RoommateADraft_PersistedShapeIsIdempotent_AndEntryIsFirstLine()
         {
-            // M4·T3：周远 13→30 句（支线纵向加深——start 选项位已被跑腿门控占满，
+            // M4·T3：周晚 13→30 句（支线纵向加深——start 选项位已被跑腿门控占满，
             // 新内容只能挂 press/brush/food 链深处）。本用例模拟**落库态**（资产 Lines=草稿全量）
             // → upsert 必须 0 改动，这是 Setup 第 2 轮起 0 补入的单元级对应。
             // （"新行禁占位"预检刻意只打 Add 分支——落库占位已清零，此条保留防回归。）
@@ -284,17 +284,17 @@ namespace DormitoryNotesGodot.Tests
             oldAsset.DialogueId = "dlg_roommate_a";
             oldAsset.Lines = new List<DialogueLineData>
             {
-                ContentDrafts.Line("start", "周远", "甲",
+                ContentDrafts.Line("start", "周晚", "甲",
                     choices: new List<DialogueChoiceData> { ContentDrafts.Choice("追问", "press") }),
-                ContentDrafts.Line("press", "周远", "乙", "end"),
+                ContentDrafts.Line("press", "周晚", "乙", "end"),
                 ContentDrafts.Line("end", "", "丙")
             };
             var newDraft = new List<DialogueLineData>
             {
-                ContentDrafts.Line("start", "周远", "甲",
+                ContentDrafts.Line("start", "周晚", "甲",
                     choices: new List<DialogueChoiceData> { ContentDrafts.Choice("追问", "press") }),
-                ContentDrafts.Line("press", "周远", "乙", "press2"),
-                ContentDrafts.Line("press2", "周远", "丁", "end"),
+                ContentDrafts.Line("press", "周晚", "乙", "press2"),
+                ContentDrafts.Line("press2", "周晚", "丁", "end"),
                 ContentDrafts.Line("end", "", "丙")
             };
 
@@ -334,8 +334,8 @@ namespace DormitoryNotesGodot.Tests
             var errors = new List<string>();
 
             Assert.Equal(0, ContentPipeline.UpsertAllDraftDialogues(assets, errors));
-            // 登记表 19 份对话资产全缺（批 3a 18 + 3e-2 考前夜 1）——逐条吵，不静默漏量
-            Assert.Equal(19, errors.Count);
+            // 登记表 20 份对话资产全缺（批 3a 18 + 3e-2 考前夜 1 + v0.2 序章 1）——逐条吵，不静默漏量
+            Assert.Equal(35, errors.Count);
             Assert.All(errors, e => Assert.Contains("不存在", e));
         }
 
@@ -443,7 +443,7 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void EnsureErrandChoices_InsertsAcceptThenDeliver_ThenIdempotent()
         {
-            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "赵磊", "甲",
+            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "赵蕾", "甲",
                 choices: new List<DialogueChoiceData>
                 {
                     ContentDrafts.Choice("基座一", "end"),
@@ -455,7 +455,7 @@ namespace DormitoryNotesGodot.Tests
             Assert.True(ContentPipeline.EnsureErrandChoices(dialogue, "start", "errand_test",
                 "take_line", "done_line",
                 acceptText: "接单正文", deliverText: "交付正文",
-                acceptLabel: "接下这趟", deliverLabel: "把东西交给他", errors: errors));
+                acceptLabel: "接下这趟", deliverLabel: "把东西交给她", errors: errors));
 
             var start = ContentPipeline.FindLine(dialogue, "start")!;
             // 同屏 ≤4：接在 0、交在 min(1,count)，基座选项不被挤掉
@@ -464,27 +464,27 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(ErrandChoiceAction.Accept, start.Choices[0].Action);
             Assert.Equal("errand_test", start.Choices[0].ErrandId);
             Assert.Equal("take_line", start.Choices[0].NextLineId);
-            Assert.Equal("把东西交给他", start.Choices[1].Label);
+            Assert.Equal("把东西交给她", start.Choices[1].Label);
             Assert.Equal(ErrandChoiceAction.Deliver, start.Choices[1].Action);
             Assert.Equal("基座一", start.Choices[2].Label);
             Assert.Equal("基座二", start.Choices[3].Label);
             // 回复行缺则补（草稿已有则原样保真）
             Assert.Equal("接单正文", ContentPipeline.FindLine(dialogue, "take_line")!.Text);
             // 回复行 speaker 沿用源仓口径（回复行草稿在库时本字段不生效）
-            Assert.Equal("周远", ContentPipeline.FindLine(dialogue, "take_line")!.Speaker);
+            Assert.Equal("周晚", ContentPipeline.FindLine(dialogue, "take_line")!.Speaker);
 
             // 重跑必须零补入（幂等自证）
             Assert.False(ContentPipeline.EnsureErrandChoices(dialogue, "start", "errand_test",
                 "take_line", "done_line",
                 acceptText: "接单正文", deliverText: "交付正文",
-                acceptLabel: "接下这趟", deliverLabel: "把东西交给他", errors: errors));
+                acceptLabel: "接下这趟", deliverLabel: "把东西交给她", errors: errors));
             Assert.Empty(errors);
         }
 
         [Fact]
         public void EnsureErrandChoices_MissingLine_ReportsAndReturnsFalse()
         {
-            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周远", "甲"));
+            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周晚", "甲"));
             var errors = new List<string>();
 
             Assert.False(ContentPipeline.EnsureErrandChoices(dialogue, "no_such_line",
@@ -499,22 +499,22 @@ namespace DormitoryNotesGodot.Tests
         {
             // 不传文案时的兜底字面量（源仓 SceneSetupTool 同文）：跑腿系统级默认，
             // 与六趟已定稿文案不同——只在"回复行草稿缺位"时才会落进资产
-            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周远", "甲"));
+            DialogueData dialogue = NewDialogue(ContentDrafts.Line("start", "周晚", "甲"));
             ContentPipeline.EnsureErrandChoices(dialogue, "start", "errand_test", "take", "done");
 
             // DLG-04：兜底字面量也走 ContentDrafts.Line 的 beat 拆分口径。
             DialogueLineData take = ContentPipeline.FindLine(dialogue, "take")!;
             Assert.Equal("行，那我等着。过了时候我可不收了。\n" +
-                         "（跑腿：在对应时段内去取物品，再回来交给他。过期作废）",
+                         "（跑腿：在对应时段内去取物品，再回来交给她。过期作废）",
                 take.Text);
-            Assert.Equal("他揉了揉眼睛。", take.Narration);
+            Assert.Equal("她揉了揉眼睛。", take.Narration);
 
             DialogueLineData done = ContentPipeline.FindLine(dialogue, "done")!;
-            Assert.Equal("他接过去，含混地说了句谢了。", done.Text);
+            Assert.Equal("她接过去，含混地说了句谢了。", done.Text);
             Assert.Equal("", done.Speaker);
-            Assert.Equal("答应他：去取了东西再回来交给他",
+            Assert.Equal("答应她：去取了东西再回来交给她",
                 ContentPipeline.FindLine(dialogue, "start")!.Choices[0].Label);
-            Assert.Equal("把东西交给他",
+            Assert.Equal("把东西交给她",
                 ContentPipeline.FindLine(dialogue, "start")!.Choices[1].Label);
         }
 
@@ -525,16 +525,16 @@ namespace DormitoryNotesGodot.Tests
             var dialogue = new DialogueData { DialogueId = "dlg_a" };
 
             NPCData created = ContentPipeline.EnsureNpcAsset(assets, "Assets/Data/NPCs/D_NPC_RoommateA.asset",
-                "roommate_a", "周远（上铺）", dialogue);
+                "roommate_a", "周晚（上铺）", dialogue);
             Assert.Equal("roommate_a", created.NpcId);
-            Assert.Equal("周远（上铺）", created.DisplayName);
+            Assert.Equal("周晚（上铺）", created.DisplayName);
             Assert.Same(dialogue, created.DefaultDialogue);
 
             NPCData existing = ContentPipeline.EnsureNpcAsset(assets, "Assets/Data/NPCs/D_NPC_RoommateA.asset",
                 "roommate_a", "被手改的名字", null);
             Assert.Same(created, existing);
             // 已存在不覆盖
-            Assert.Equal("周远（上铺）", existing.DisplayName);
+            Assert.Equal("周晚（上铺）", existing.DisplayName);
         }
     }
 }

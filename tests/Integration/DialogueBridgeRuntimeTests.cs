@@ -33,7 +33,7 @@ namespace DormitoryNotesGodot.Integration.Tests
                     },
                     new DialogueLineData
                     {
-                        LineId = "l2", Speaker = "周远", Text = "第二句：带选项的提问？",
+                        LineId = "l2", Speaker = "周晚", Text = "第二句：带选项的提问？",
                         Choices =
                         {
                             new DialogueChoiceData
@@ -48,7 +48,7 @@ namespace DormitoryNotesGodot.Integration.Tests
                     },
                     new DialogueLineData
                     {
-                        LineId = "l3", Speaker = "周远", Text = "第三句：A 支收尾。",
+                        LineId = "l3", Speaker = "周晚", Text = "第三句：A 支收尾。",
                         NextLineId = "",
                     },
                 },

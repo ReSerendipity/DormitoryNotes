@@ -88,11 +88,11 @@ namespace DormitoryNotes.Spike
             game.StartNewGame();
             await Wait(0.3f); // HUD 可见性门（Playing）与首帧渲染
 
-            // 对话：周远 start 行——Dawn 窗口只早餐可接（真实门控），选项条在第 1 格
+            // 对话：周晚 start 行——Dawn 窗口只早餐可接（真实门控），选项条在第 1 格
             var npcA = spike.GetNode<DormitoryNotes.NPC.NpcDialogueInteractable>(
                 "Campus/NamedStudents/NPC_Roommate_A");
             camera.Position = new Vector3(12, 1.7f, -72);
-            camera.LookAt(new Vector3(12, 1.1f, -75.5f)); // 取景对准周远（对话条为屏幕空间件）
+            camera.LookAt(new Vector3(12, 1.1f, -75.5f)); // 取景对准周晚（对话条为屏幕空间件）
             npcA.Interact(this);
             await Wait(0.3f);
             SaveShot(DialogueErrandShotPath);

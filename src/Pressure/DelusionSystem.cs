@@ -49,13 +49,13 @@ namespace DormitoryNotes.Pressure
 
         private static readonly string[] FakeQuestTitles =
         {
-            "任务目标", "不要回头", "有人在叫你", "快跑", "你已经迟到了"
+            "回宿舍", "不要回头", "有人在叫你", "快跑", "你已经迟到了"
         };
 
         private static readonly string[] FakeQuestDescriptions =
         {
             "走廊尽头有人在看着你", "回声来自不该有人的地方",
-            "去天台 (0/1)", "熄灯前必须回宿舍", "它知道你在这里"
+            "去天台", "熄灯前必须回宿舍", "它知道你在这里"
         };
 
         /// <summary>揭穿时给玩家的一句"确认反馈"——臆想要能被现实解释掉。</summary>

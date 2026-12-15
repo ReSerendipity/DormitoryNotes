@@ -98,7 +98,7 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal("conflict_money", money.Id);
             Assert.Equal(SocialEventKind.Conflict, money.Kind);
             Assert.Equal("roommate_a", money.NpcId);
-            Assert.Equal("周远试探着开口想跟你借钱，话到一半自己咽了回去——气氛僵了一下。", money.Notice);
+            Assert.Equal("周晚试探着开口想跟你借钱，话到一半自己咽了回去——气氛僵了一下。", money.Notice);
             Assert.Equal(-3, money.TrustDelta);
             Assert.Equal(-1f, money.SanityDelta);
             Assert.Equal(3f, money.PressureDelta);
@@ -107,7 +107,7 @@ namespace DormitoryNotesGodot.Tests
             // 第二批首条（M4 续批，seed 257 起）
             var nightwhisper = events[36];
             Assert.Equal("conflict_nightwhisper", nightwhisper.Id);
-            Assert.Equal("周远拉着你唠过了熄灯点，值日生敲门记了俩名字。你怨他，他嘟囔：记名怕啥——可流动红旗悬了。",
+            Assert.Equal("周晚拉着你唠过了熄灯点，值日生敲门记了俩名字。你怨她，她嘟囔：记名怕啥——可流动红旗悬了。",
                 nightwhisper.Notice);
             Assert.Equal(257, nightwhisper.Seed);
 
@@ -116,7 +116,7 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal("reconcile_redflag", redflag.Id);
             Assert.Equal(SocialEventKind.Reconcile, redflag.Kind);
             Assert.Equal("roommate_c", redflag.NpcId);
-            Assert.Equal("卫生流动红旗回来了，他把旗杆搁柜顶：轮值擦，别碰倒。那宿，全宿舍睡得都瓷实。",
+            Assert.Equal("卫生流动红旗回来了，她把旗杆搁柜顶：轮值擦，别碰倒。那宿，全宿舍睡得都瓷实。",
                 redflag.Notice);
             Assert.Equal(2, redflag.TrustDelta);
             Assert.Equal(1f, redflag.SanityDelta);
@@ -132,7 +132,7 @@ namespace DormitoryNotesGodot.Tests
             var registrations = ContentDrafts.RegisteredDialogues();
 
             // P7 批 3a：6 默认 + 12 钩子/深交段 = 18 份（原 6 份顺序在前，钩子/深交随后）
-            Assert.Equal(19, registrations.Length); // 批 3a 18 + 3e-2 考前夜 1
+            Assert.Equal(35, registrations.Length); // +序章/点名/领被褥/电话+五场
             Assert.Equal(RegisteredIds, registrations.Take(6).Select(r => r.DialogueId).ToArray());
             // 资产路径常量 = Unity 侧稳定登记键（逐字保留；.tres 批次落盘时沿用同一份登记）
             Assert.Equal("Assets/Data/NPCs/D_Dialogue_RoommateA.asset", registrations[0].Path);
@@ -226,7 +226,7 @@ namespace DormitoryNotesGodot.Tests
 
             var offenders = new List<string>();
             ContentDrafts.DialogueRegistration[] regs = ContentDrafts.RegisteredDialogues();
-            Assert.Equal(19, regs.Length);
+            Assert.Equal(35, regs.Length);
 
             foreach (ContentDrafts.DialogueRegistration reg in regs)
             {

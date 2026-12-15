@@ -99,7 +99,7 @@ public partial class Dlg03Shot : Node
 
     private async Task FiveLocations()
     {
-        // 1) 宿舍 203：09:02，玩家站在床脚，周远在床边——小房间里机位夹到 1.55m。
+        // 1) 宿舍 203：09:02，玩家站在床脚，周晚在床边——小房间里机位夹到 1.55m。
         await Shot(542, new Vector3(23.20f, 3.85f, -86.00f), 0f,
             new Vector3(23.20f, 3.85f, -87.60f), 180f, 0, "dlg03-dorm-0902.png");
 
@@ -220,12 +220,12 @@ public partial class Dlg03Shot : Node
 
     private static Core.Data.NPCData MakeNpc()
     {
-        var npc = new Core.Data.NPCData { NpcId = "dlg03_speaker", DisplayName = "周远" };
+        var npc = new Core.Data.NPCData { NpcId = "dlg03_speaker", DisplayName = "周晚" };
         var script = new Core.Data.DialogueData { DialogueId = "dlg_dlg03_speaker" };
-        script.Lines.Add(Core.Data.ContentDrafts.Line("l1", "周远",
+        script.Lines.Add(Core.Data.ContentDrafts.Line("l1", "周晚",
             "他把名单折回袖子里，声音压得很低：「今晚熄灯以后别急着睡。走廊尽头那扇门要是响了三下，你先别应声。」",
             "l2"));
-        var line2 = Core.Data.ContentDrafts.Line("l2", "周远",
+        var line2 = Core.Data.ContentDrafts.Line("l2", "周晚",
             "等我把手电递给你，我们再一起过去看。");
         line2.Choices.Add(new Core.Data.DialogueChoiceData
         {

@@ -144,7 +144,7 @@ namespace DormitoryNotes.UI
             var iconKinds = new[]
             {
                 (HudGlyphKind.Backpack, "背包", "Tab"),
-                (HudGlyphKind.Quest, "任务", "J"),
+                (HudGlyphKind.Quest, "本子", "J"),
                 (HudGlyphKind.Map, "地图", "M"),
                 (HudGlyphKind.Settings, "设置", "O"),
             };
@@ -869,13 +869,13 @@ namespace DormitoryNotes.UI
             Label sanityValue; Label sanityCaption;
             Label rankValue; Label rankCaption;
             Label socialValue; Label socialCaption;
-            AddEndingStatCard(box, "Pressure", "压抑峰值", "峰值 · 崩溃线",
+            AddEndingStatCard(box, "Pressure", "心里最沉", "最沉的时候",
                 -351f, out pressureValue, out pressureCaption);
-            AddEndingStatCard(box, "Sanity", "理智谷值", "谷值 · 崩溃线",
+            AddEndingStatCard(box, "Sanity", "心里最清", "最清醒的时候",
                 -117f, out sanityValue, out sanityCaption);
-            AddEndingStatCard(box, "Rank", "期末排名", "班级排名 · 百分位",
+            AddEndingStatCard(box, "Rank", "最后一次大考", "名次",
                 117f, out rankValue, out rankCaption);
-            AddEndingStatCard(box, "Social", "社交参与", "社交参与 · 次数",
+            AddEndingStatCard(box, "Social", "说过的话", "和人说过话",
                 351f, out socialValue, out socialCaption);
 
             Label clueText = PanelFactory.MakeCenteredLabel(box, "ClueText", "",

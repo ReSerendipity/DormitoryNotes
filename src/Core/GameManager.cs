@@ -90,13 +90,24 @@ namespace DormitoryNotes.Core
         /// <summary>
         /// 新开局/继续：关主菜单进入可玩状态。世界已由 Setup 重建，无需额外初始化；
         /// 读档路径由调用方先 LoadAutoSlot 再调本方法。
+        ///
+        /// P0-04：线索/钩子/社交计数自本版起随档落盘，读档时 ApplySaveEvent 已经把
+        /// 它们恢复好了——这里若照旧无条件 ResetRuntime，会把刚读进来的进度当场清空
+        /// （先读档、再 StartNewGame 是主菜单「继续」与读档面板的既有顺序）。
+        /// 因此读档路径必须传 <c>resetSessionState: false</c>；
+        /// 新周目走 SaveSystem.StartNewRun()（ApplySaveEvent 会把三本账清空）再调用本方法，
+        /// 默认 true 的行为不变。
         /// </summary>
-        public void StartNewGame()
+        public void StartNewGame(bool resetSessionState = true)
         {
-            // P7 批 3a：亲密度/可疑度内存账随开局重置（Trust 既有存档账本不受影响）
-            RelationshipSystem.Instance?.ResetRuntime();
-            ClueSystem.Instance?.ResetRuntime();
-            PressureMilestones.Instance?.ResetRuntime();
+            if (resetSessionState)
+            {
+                // P7 批 3a：亲密度/可疑度内存账随开局重置（Trust 既有存档账本不受影响）
+                RelationshipSystem.Instance?.ResetRuntime();
+                ClueSystem.Instance?.ResetRuntime();
+                PressureMilestones.Instance?.ResetRuntime();
+            }
+
             ChangeState(GameState.Playing);
         }
 
@@ -146,7 +157,7 @@ namespace DormitoryNotes.Core
         /// <summary>
         /// 读档用：按存档天数还原日/星期/周次。
         /// 刻意不发 DayChangedEvent——那会被 PressureManager 当成新的一天而再涨一次压抑值。
-        /// 天数钳 1..SemesterDays：旧长学期档（day &gt; 8）由 SaveSystem 明确提示后落到第 8 天。
+        /// 天数钳 1..SemesterDays：越界档由 SaveSystem 明确提示后落到学期最后一天。
         /// </summary>
         public void RestoreProgress(int day)
         {

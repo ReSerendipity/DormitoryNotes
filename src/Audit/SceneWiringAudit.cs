@@ -3164,8 +3164,8 @@ namespace DormitoryNotes.Audit
             Check(ps == 16 && pn == 16 && pw == 17 && pe == 17, "AUD-620c",
                 $"围墙柱 66（10m 间距，实={ps}/{pn}/{pw}/{pe}）");
             var sign = FindNodeByName(_spike, "SchoolSign") as Label3D;
-            Check(sign != null && sign.Text == "实验中学", "AUD-620d",
-                "围墙校门校名「实验中学」在树（Label3D 面朝门外）");
+            Check(sign != null && sign.Text == GameConstants.SchoolName, "AUD-620d",
+                $"围墙校门校名「{GameConstants.SchoolName}」在树（Label3D 面朝门外）");
             // 段 4b：翻墙交互点 8 个（4 缺口 × 内外双侧）+ 对侧落点 8 个
             int breachPoints = CountByType<World.WallBreachPoint>(_spike);
             Check(breachPoints == 8, "AUD-620e",

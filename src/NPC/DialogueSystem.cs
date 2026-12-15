@@ -24,9 +24,12 @@ namespace DormitoryNotes.NPC
     {
         public static DialogueSystem? Instance { get; private set; }
 
-        /// <summary>面板只预建 4 行选项，超出部分截断。
-        /// 从 3 提到 4：跑腿选项要与原有闲聊选项并存，不能被挤掉一条。</summary>
+        /// <summary>面板预建 6 行选项，超出部分截断。
+        /// 从 3 提到 4（跑腿选项要与闲聊并存），再提到 6（P0-10：注释与常量对不上）。</summary>
         private const int MaxDisplayedChoices = 6;
+
+        /// <summary>考前夜那段独白只属于上铺（周晚，NpcId=roommate_a）——P0-05。</summary>
+        private const string ExamEveNpcId = "roommate_a";
 
         [Export] private int _defaultTrust = GameConstants.NpcTrustStart;
 
@@ -103,14 +106,14 @@ namespace DormitoryNotes.NPC
                 string nextId = _currentLine?.NextLineId ?? "";
                 if (string.IsNullOrEmpty(nextId))
                 {
-                    EndDialogue();
+                    EndDialogue(completed: true);
                     return true;
                 }
 
                 DialogueLineData? next = FindLine(nextId);
                 if (next == null)
                 {
-                    EndDialogue();
+                    EndDialogue(completed: true);
                     return true;
                 }
 
@@ -197,7 +200,7 @@ namespace DormitoryNotes.NPC
         /// <summary>
         /// 排名公布（A2）→ 信任增减（被夸奖/被嘲笑）。档位增量由 AcademicSystem 用 RankRules
         /// 纯函数算好后广播，账本仍在本类。
-        /// 反应对象先选室友周远（同 B3 口径）；"全班反应"等 D 块社交玩法再扩。
+        /// 反应对象先选室友周晚（同 B3 口径）；"全班反应"等 D 块社交玩法再扩。
         /// </summary>
         private void OnExamRanked(ExamRankedEvent e)
         {
@@ -363,13 +366,25 @@ namespace DormitoryNotes.NPC
             bool deepUnlocked = DeepUnlockedTrustBy(npc.NpcId);
 
             // 3e-2：考前夜事件（day7 熄灯后、一次性）——优先级最高（GDD §12.1 考前关键选择）
-            bool examEveNow = GameManager.Instance != null
+            // 只属于上铺那个人：这段文本写的是"（上铺探出头来）"，对班主任/科任播放会把
+            // 周晚的动作安到别人身上（P0-05）。别的 NPC 在考前夜照常走默认对话。
+            bool examEveNow = npc.NpcId == ExamEveNpcId
+                && GameManager.Instance != null
                 && GameManager.Instance.CurrentDay == 7
                 && GameManager.Instance.Time != null
                 && GameManager.Instance.Time.CurrentPeriod == TimePeriod.LightsOut;
             if (examEveNow && rel != null && !rel.IsHookDone("dlg_exam_eve")
                 && TryPick(_contentLibrary, "dlg_exam_eve") is DialogueData examEve)
                 return examEve;
+
+            // v0.2：开学头三天，班主任先讲"这学期五次大考 + 三条规矩"（一次性）。
+            // 放在考前夜之后、跑腿门控之前——第一面比任何跑腿都优先，讲完就回落常线。
+            bool firstHomeroom = npc.NpcId == "homeroom"
+                && GameManager.Instance != null
+                && GameManager.Instance.CurrentDay <= 3
+                && rel != null && !rel.IsHookDone("dlg_homeroom_first");
+            if (firstHomeroom && TryPick(_contentLibrary, "dlg_homeroom_first") is DialogueData firstDay)
+                return firstDay;
 
             // 跑腿接/交选项由 EnsureErrandChoices 挂在 DefaultDialogue 的枢纽行。
             // 若一次性的日常钩子或高信任深交段整体替换脚本，玩家就再也接不到/交不了
@@ -566,7 +581,8 @@ namespace DormitoryNotes.NPC
         {
             if (string.IsNullOrEmpty(lineId))
             {
-                EndDialogue();
+                // 走到脚本末尾 = 这段对话看完了，才允许一次性结算
+                EndDialogue(completed: true);
                 return;
             }
 
@@ -574,8 +590,9 @@ namespace DormitoryNotes.NPC
 
             if (next == null)
             {
+                // 断链是数据错误，不是"看完"，不结算奖励也不算已读
                 GD.PushWarning($"[Dialogue] {_script!.DialogueId} 找不到 LineId={lineId}，提前结束");
-                EndDialogue();
+                EndDialogue(completed: false);
                 return;
             }
 
@@ -587,7 +604,7 @@ namespace DormitoryNotes.NPC
             _currentLine = line;
             _autoTimer = 0f;
 
-            // DLG-04：空 speaker = 旁白，不再回落成 NPC 名（旧口径把「他不说话了」念成周远说话）。
+            // DLG-04：空 speaker = 旁白，不再回落成 NPC 名（旧口径把「他不说话了」念成周晚说话）。
             string speaker = line.Speaker;
 
             _visibleChoices.Clear();
@@ -642,24 +659,35 @@ namespace DormitoryNotes.NPC
             return null;
         }
 
-        /// <summary>对话中主动告辞：与脚本走完/选项结束同一收尾出口。</summary>
+        /// <summary>对话中主动告辞：与脚本走完/选项结束同一收尾出口，但**不结算**一次性奖励。</summary>
         public void RequestFarewell()
         {
             if (!IsActive)
                 return;
 
-            EndDialogue();
+            EndDialogue(completed: false);
         }
 
-        private void EndDialogue()
+        /// <param name="completed">true = 真的走到了脚本末尾（或已读快进到末尾）。
+        /// 只有这一种收尾才登记钩子/深交奖励、才算"看过"；开口即告辞不给任何东西。</param>
+        private void EndDialogue(bool completed)
         {
             // P7 批 3a：钩子/深交段一次性结算登记（RelationshipSystem 内存账，不入档）
-            Core.RelationshipSystem.Instance?.ReportDialogueFinished(LastDialogueId, _npc?.NpcId ?? "");
+            // P0-03：只有真的走到脚本末尾才结算——开口即告辞不给奖励、不算已读。
+            // P0-09：结算表里的 Trust 以前从未落地，这里把它记进既有信任账本。
+            if (completed)
+            {
+                int trustDelta = Core.RelationshipSystem.Instance?
+                    .ReportDialogueFinished(LastDialogueId, _npc?.NpcId ?? "") ?? 0;
+                if (trustDelta != 0 && _npc != null)
+                    AddTrust(_npc.NpcId, trustDelta);
+            }
             string npcId = CurrentNpcId;
             string dialogueId = _script != null ? _script.DialogueId : string.Empty;
 
             // 走到这里 = 这段对话整段看完过（AC5：已完成对话随存档落盘）
-            RecordSeenDialogue(npcId, dialogueId);
+            if (completed)
+                RecordSeenDialogue(npcId, dialogueId);
 
             _currentLine = null;
             _script = null;
