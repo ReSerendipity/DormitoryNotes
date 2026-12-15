@@ -3732,7 +3732,8 @@ public partial class CampusSpike : Node3D
             ("tree_plane_v2", "TreeV2_Plane_04", new Vector3(-11f, 0f, -38f), 45f, 1.00f, true),
             ("tree_plane_v2", "TreeV2_Plane_05", new Vector3(8f, 0f, -60f), 130f, 0.92f, true),
             ("tree_pine_v2", "TreeV2_Pine_00", new Vector3(-16f, 0f, -10f), 0f, 0.95f, true),
-            ("tree_pine_v2", "TreeV2_Pine_01", new Vector3(16f, 0f, -28f), 90f, 1.00f, true),
+            // P0-18：原 (16,−28) 的松树正堵在高三办公室门口（树冠穿门、进不去人），南移到草坪空档
+            ("tree_pine_v2", "TreeV2_Pine_01", new Vector3(12.5f, 0f, -31.5f), 90f, 1.00f, true),
             ("tree_pine_v2", "TreeV2_Pine_02", new Vector3(-17f, 0f, -48f), 180f, 0.90f, true),
             ("bush_v2", "TreeV2_Bush_00", new Vector3(-8f, 0f, 12f), 0f, 1.00f, false),
             ("bush_v2", "TreeV2_Bush_01", new Vector3(8f, 0f, 14f), 70f, 0.90f, false),
