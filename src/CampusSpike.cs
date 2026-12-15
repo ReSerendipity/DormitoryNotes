@@ -198,12 +198,24 @@ public partial class CampusSpike : Node3D
             Name = "Dorm404_Sign",
             Text = "404",
             Position = new Vector3(doorX - 0.1f, floorY + doorH + 0.3f, doorZ),
-            RotationDegrees = new Vector3(0, 90, 0),
+            RotationDegrees = new Vector3(0, -90, 0),
             FontSize = 42,
             PixelSize = 0.004f,
             Modulate = new Color(0.72f, 0.68f, 0.58f),
         };
         campus.AddChild(sign);
+
+        // 4F 东头只有走廊主灯，门口一片黑；补一盏贴着门框的弱光，
+        // 让"走廊尽头那扇门"能被看见，又不至于把恐怖气氛照亮。
+        campus.AddChild(new OmniLight3D
+        {
+            Name = "Dorm404_Light",
+            Position = new Vector3(doorX - 1.2f, floorY + 2.6f, doorZ),
+            LightColor = new Color("ffd9a8"),
+            LightEnergy = 0.55f,
+            OmniRange = 3.6f,
+            ShadowEnabled = false,
+        });
 
         BuiltCount += 4;
     }
