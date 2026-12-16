@@ -1195,9 +1195,10 @@ public partial class P1aSelfTest : Node
 
         supplies.QueueFree();
 
-        // —— 第六天放学：传达室电话（一次性叙述） ——
-        var phoneHome = new DormitoryNotes.World.PhoneHomeSceneDirector { Name = "PhoneHomeDirector" };
-        phoneHome.Configure(dialogue, library.DialogueById("dlg_phone_home"));
+        // —— 第六天放学：传达室电话（一次性叙述；T7 起走通用 StorySceneDirector，断言不变） ——
+        var phoneHome = new DormitoryNotes.World.StorySceneDirector { Name = "PhoneHomeDirector" };
+        phoneHome.Configure(dialogue, library.DialogueById("dlg_phone_home"),
+            "dlg_phone_home", 6, TimePeriod.FreeTime, "老陈");
         AddChild(phoneHome);
 
         game.RestoreProgress(6);
