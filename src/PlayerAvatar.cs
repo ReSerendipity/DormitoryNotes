@@ -236,9 +236,9 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_tex : source_color;
-uniform float hair_roughness = 0.55;
+uniform float hair_roughness = 0.66;
 uniform float skin_roughness = 0.70;
-uniform float hair_tint = 0.22;
+uniform float hair_tint = 0.10;
 
 void fragment() {
     vec3 c = texture(albedo_tex, UV).rgb;
@@ -246,9 +246,9 @@ void fragment() {
     float hair = 1.0 - smoothstep(0.045, 0.20, lum);
     ALBEDO = mix(c, c * vec3(0.88, 0.94, 1.03), hair * hair_tint);
     ROUGHNESS = mix(skin_roughness, hair_roughness, hair);
-    SPECULAR = mix(0.14, 0.18, hair);
+    SPECULAR = mix(0.14, 0.15, hair);
     METALLIC = 0.0;
-    RIM = 0.10 * hair;
+    RIM = 0.07 * hair;
     RIM_TINT = 0.42;
 }
 ";
@@ -2556,6 +2556,10 @@ void fragment() {
 
     }
 }
+
+
+
+
 
 
 
