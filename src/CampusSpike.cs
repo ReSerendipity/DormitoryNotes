@@ -7130,9 +7130,9 @@ else
 
         // 地板 / 屋面
         group.AddChild(GeometryKit.Box("Clinic_Floor", new Vector3(w, 0.12f, d),
-            new Vector3(cx, 0.06f, cz), floorMat));
+            new Vector3(cx, -0.05f, cz), floorMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Floor_Body", new Vector3(w, 0.12f, d),
-            new Vector3(cx, 0.06f, cz)));
+            new Vector3(cx, -0.05f, cz)));
         group.AddChild(GeometryKit.Box("Clinic_Roof", new Vector3(w + 0.4f, 0.16f, d + 0.4f),
             new Vector3(cx, h + 0.08f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Roof_Body", new Vector3(w + 0.4f, 0.16f, d + 0.4f),
@@ -7262,9 +7262,9 @@ else
 
         // 地板 / 屋面
         group.AddChild(GeometryKit.Box("Broadcast_Floor", new Vector3(w, 0.12f, d),
-            new Vector3(cx, 0.06f, cz), floorMat));
+            new Vector3(cx, -0.05f, cz), floorMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Floor_Body", new Vector3(w, 0.12f, d),
-            new Vector3(cx, 0.06f, cz)));
+            new Vector3(cx, -0.05f, cz)));
         group.AddChild(GeometryKit.Box("Broadcast_Roof", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
             new Vector3(cx, h + 0.07f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Roof_Body", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
@@ -7385,9 +7385,9 @@ else
 
         // 地板 / 屋面
         group.AddChild(GeometryKit.Box("Office_Floor", new Vector3(w, 0.12f, d),
-            new Vector3(cx, 0.06f, cz), floorMat));
+            new Vector3(cx, -0.05f, cz), floorMat));
         group.AddChild(GeometryKit.StaticBox("Office_Floor_Body", new Vector3(w, 0.12f, d),
-            new Vector3(cx, 0.06f, cz)));
+            new Vector3(cx, -0.05f, cz)));
         group.AddChild(GeometryKit.Box("Office_Roof", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
             new Vector3(cx, h + 0.07f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Office_Roof_Body", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
