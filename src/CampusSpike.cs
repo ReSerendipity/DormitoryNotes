@@ -718,10 +718,8 @@ public partial class CampusSpike : Node3D
         supplies.Configure(dialogue, Library.DialogueById("dlg_issue_supplies"));
         AddChild(supplies);
 
-        // v0.2 第六天放学：传达室接家里电话（一次性叙述场）
-        var phoneHome = new DormitoryNotes.World.PhoneHomeSceneDirector { Name = "PhoneHomeSceneDirector" };
-        phoneHome.Configure(dialogue, Library.DialogueById("dlg_phone_home"));
-        AddChild(phoneHome);
+        // v0.2 第六天放学：传达室接家里电话（T7 并入通用一次性叙述场导演，原 PhoneHomeSceneDirector 已删）
+        AddStoryScene(this, dialogue, Library, "dlg_phone_home", 6, TimePeriod.FreeTime, "老陈", "PhoneHomeScene");
 
         // v0.2 第二批 day4–9 其余五场（通用一次性叙述场）
         AddStoryScene(this, dialogue, Library, "dlg_midterm_day", 4, TimePeriod.FreeTime, "陈晨", "MidtermScene");

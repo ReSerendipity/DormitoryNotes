@@ -7,8 +7,7 @@ using DormitoryNotes.NPC;
 namespace DormitoryNotes.World
 {
     /// <summary>
-    /// 通用一次性叙述场导演（v0.2，2026-12-15）。
-    /// 取代 Prologue / Supplies / PhoneHome 三个几乎重复的导演：
+    /// 通用一次性叙述场导演（v0.2，2026-12-15；T7 起 phone_home 也由本类承担，原 PhoneHomeSceneDirector 已删）：
     /// 每场配一个对话、一个日期、一个时段、一个显示名，到点自动播一次。
     /// 钩子记在 RelationshipSystem，播过不再播；同一天再进同时段也不重播。
     /// </summary>
