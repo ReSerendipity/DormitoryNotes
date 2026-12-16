@@ -27,6 +27,8 @@ namespace DormitoryNotes.Core
     public const float CollapseSanityLine = 15f;        // E1：理智谷值 ≤15
     public const int CompaniedSocialMin = 12;           // E2：和同学说过话 ≥12 次（21 天里每天最多 1 条）
     public const float CompaniedPressureMax = 60f;      // E2：压抑峰值 ≤60
+    public const int CompaniedTrustMin = 70;            // E2：室友信任线（≥70 记一名，v0.2 设定）
+    public const int CompaniedTrustedRoommatesMin = 2;  // E2：至少 2 名室友过信任线
     public const float EchoPressureLine = 75f;          // E5：压抑峰值 ≥75
     public const int EchoTrueClueMin = 4;               // E5：真线索 ≥4（共 6 条）
     public const float RankTopPercentLine = 55f;        // E3：排名不进后 45%（学业分满打满算约 34%，55% 让正常学也进）
@@ -58,18 +60,35 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
+        /// E2 信任门计数：三名室友（周晚/李笑/赵蕾）里信任 ≥ CompaniedTrustMin 的人数。
+        /// 纯函数，账本由调用方从 DialogueSystem.GetTrust 取好再传（本类不反向依赖 NPC 层）。
+        /// </summary>
+        public static int CountTrustedRoommates(int trustA, int trustB, int trustC)
+        {
+            int count = 0;
+            if (trustA >= CompaniedTrustMin)
+                count++;
+            if (trustB >= CompaniedTrustMin)
+                count++;
+            if (trustC >= CompaniedTrustMin)
+                count++;
+            return count;
+        }
+
+        /// <summary>
         /// 五轨判定（v0.2）：trueClues = 真线索收集数，wallClimbCountInFinalWeek 保留为
-        /// E4 的佐证意象（不参与判定）。先中先得：
+        /// E4 的佐证意象（不参与判定），trustedRoommates = 室友中信任 ≥70 的人数
+        /// （EndingPanel 从 DialogueSystem.GetTrust 现取，用 CountTrustedRoommates 计数）。先中先得：
         /// 有人陪着 → 崩溃边缘 → 臆想回响 → 正常发挥 → 麻木收束（兜底）。
-        /// 注：v0.2 设定里 E2 还要求"至少 2 名室友信任 ≥70"。信任账本在 DialogueSystem，
-        /// 纯判定类不反向依赖 NPC 层，这一条留待结局快照接口补齐（见 B 组遗留）。
+        /// E2 有人陪着 = 社交 ≥12 且 压抑峰值 ≤60 且 至少 2 名室友信任 ≥70（v0.2 设定，T4 补齐）。
         /// </summary>
         public static EndingTrack Resolve(float pressureMax, float sanityMin,
             float examRankPercent, int socialEventCount, int wallClimbCountInFinalWeek,
-            int trueClues)
+            int trueClues, int trustedRoommates)
         {
-            // E2 有人陪着：这学期确实和人说过话，且没有把自己逼到墙角——最优先
-            if (socialEventCount >= CompaniedSocialMin && pressureMax <= CompaniedPressureMax)
+            // E2 有人陪着：这学期确实和人说过话，没有把自己逼到墙角，且至少两个室友愿意陪着
+            if (socialEventCount >= CompaniedSocialMin && pressureMax <= CompaniedPressureMax
+                && trustedRoommates >= CompaniedTrustedRoommatesMin)
                 return EndingTrack.E2_Companied;
 
             // E1 崩溃边缘：心理指标越过临界线
