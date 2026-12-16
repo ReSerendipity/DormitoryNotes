@@ -1170,30 +1170,29 @@ public partial class P1aSelfTest : Node
         Check(dialogue.LastDialogueId == "dlg_homeroom",
             "点名段：讲完不再走点名，回落到常线（排名/值日表）");
 
-        // —— 第二天放学：领被褥场（一次性叙述，不进 NPC 资产表） ——
+        // —— 第二天下午：领被褥场（T7 #2 起走宿舍楼前 NPC_Logistics 后勤老师交互，不再是自动叙述场） ——
         guard = 0;
         while (dialogue.IsActive && guard++ < 200)
             dialogue.DebugAdvance();
 
-        var supplies = new DormitoryNotes.World.SuppliesSceneDirector { Name = "SuppliesDirector" };
-        supplies.Configure(dialogue, library.DialogueById("dlg_issue_supplies"));
-        AddChild(supplies);
+        var logistics = library.NpcById("logistics");
+        Check(logistics != null && logistics.DisplayName == "后勤老师"
+              && logistics.DefaultDialogue?.DialogueId == "dlg_issue_supplies",
+            "领被褥：NPC 资产 logistics（后勤老师）默认对话 = dlg_issue_supplies");
+        Check(library.DialogueById("dlg_issue_supplies") != null
+              && library.DialogueById("dlg_issue_supplies") == logistics?.DefaultDialogue,
+            "领被褥：复用既有对话资产 dlg_issue_supplies（不新增对话，仍 39 份）");
 
         game.RestoreProgress(2);
-        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
+        dialogue.StartDialogue(logistics!);
         Check(dialogue.IsActive && dialogue.LastDialogueId == "dlg_issue_supplies",
-            "领被褥：day2 放学自动开播");
+            "领被褥：找后勤老师开播 dlg_issue_supplies");
 
         guard = 0;
         while (dialogue.IsActive && guard++ < 200)
             dialogue.DebugAdvance();
         Check(Core.RelationshipSystem.Instance!.IsHookDone("dlg_issue_supplies"),
-            "领被褥：播完记一次性钩子");
-
-        EventBus.Publish(new TimePeriodChangedEvent(TimePeriod.AfternoonClass, TimePeriod.FreeTime));
-        Check(!dialogue.IsActive, "领被褥：同一天再进放学不重播");
-
-        supplies.QueueFree();
+            "领被褥：播完记一次性钩子（HookRewards 统一记账）");
 
         // —— 第六天放学：传达室电话（一次性叙述；T7 起走通用 StorySceneDirector，断言不变） ——
         var phoneHome = new DormitoryNotes.World.StorySceneDirector { Name = "PhoneHomeDirector" };
@@ -1931,6 +1930,17 @@ public partial class P1aSelfTest : Node
         Check(flight4 != null && flight4.GetChildCount() >= 13,
             "P0-18：3F→4F 一跑楼梯（11 级 + 斜面 + 双栏）");
 
+        // T7 #1 遗留补齐（2026-12-16）：4F 走廊细节（楼层牌 / 作息告示牌 / 吸顶灯泡 ×2）
+        Check(GetTree().Root.FindChild("Dorm4F_FloorSign", true, false) is Label3D fs
+              && fs.Text == "4F",
+            "T7 #1：4F 楼梯口楼层牌在位");
+        Check(GetTree().Root.FindChild("Dorm4F_Notice_Text", true, false) is Label3D nt
+              && nt.Text.Contains("熄灯"),
+            "T7 #1：4F 走廊作息告示牌在位");
+        Check(GetTree().Root.FindChild("Dorm4F_CorridorBulb_01", true, false) is Node3D bb
+              && bb.GetChildCount() >= 2,
+            "T7 #1：4F 走廊吸顶灯泡 ×2（灯 + 灯泡模型）");
+
         Node3D? door = GetTree().Root.FindChild("Dorm404_DoorPanel", true, false) as Node3D;
         Check(door != null && Mathf.IsEqualApprox(door.Position.Y, 9.0f + 2.15f / 2f),
             $"P0-18：404 门搬到 4F（门心 y={door?.Position.Y:0.###}）");
@@ -1948,6 +1958,14 @@ public partial class P1aSelfTest : Node
         Node3D? office = GetTree().Root.FindChild("Office_Sign", true, false) as Node3D;
         Check(office != null && office.Position.X > 17f,
             "P0-18：高三办公室在食堂北侧（门牌在位）");
+
+        // T7 #2（2026-12-16）：「领东西」场后勤老师实体站位 + 宿舍楼前领被褥摊位
+        var logisticsNpc = GetTree().Root.FindChild("NPC_Logistics", true, false) as NPC.NpcDialogueInteractable;
+        Check(logisticsNpc != null && logisticsNpc.NpcData?.NpcId == "logistics"
+              && logisticsNpc.GlobalPosition.DistanceTo(new Vector3(23.45f, 0.85f, -76.35f)) < 0.01f,
+            "T7 #2：后勤老师 NPC_Logistics 站宿舍楼前摊位（logistics / (23.45,0.85,-76.35)）");
+        Node3D? desk = GetTree().Root.FindChild("DormSupplies_Desk_0_Top", true, false) as Node3D;
+        Check(desk != null, "T7 #2：领被褥长桌 DormSupplies_Desk_0_Top 在位");
     }
 
     private async Task TestP1bPlayer()
@@ -4501,15 +4519,15 @@ public partial class P1aSelfTest : Node
         ContentReport r1 = ContentAssets.EnsureAll(library, errors);
 
         Check(errors.Count == 0, "P2 物化零错误（预检/体检全过）");
-        Check(r1.AssetCount == 60, "P2 资产总量=60（3 目录+12 物品+39 对话+6 NPC）");
+        Check(r1.AssetCount == 61, "P2 资产总量=61（3 目录+12 物品+39 对话+7 NPC）");
         Check(r1.ItemCount == 12 && r1.ErrandCount == 6 && r1.SocialEventCount == 120
-              && r1.DialogueCount == 39 && r1.NpcCount == 6,
-            "P2 分项：物品 12/跑腿 6/事件 120/对话 39/NPC 6");
+              && r1.DialogueCount == 39 && r1.NpcCount == 7,
+            "P2 分项：物品 12/跑腿 6/事件 120/对话 39/NPC 7");
         Check(r1.SocialConflictCount == 60 && r1.SocialReconcileCount == 60,
             "P2 事件池 60 冲突 + 60 和解（GDD §2.5 负向与喘息大体均衡）");
-        Check(r1.ItemsCreated == 12 && r1.NpcsCreated == 6 && r1.ErrandChoicesChanged == 6
+        Check(r1.ItemsCreated == 12 && r1.NpcsCreated == 7 && r1.ErrandChoicesChanged == 6
               && r1.DialogueUpsertChanged == 0,
-            "P2 首跑观测量：物品 12 新建/NPC 6 新建/跑腿选项 6 插补/upsert 0（新建自带草稿行）");
+            "P2 首跑观测量：物品 12 新建/NPC 7 新建/跑腿选项 6 插补/upsert 0（新建自带草稿行）");
 
         // —— 二轮幂等自证 + 实例不重建（ADR-0003）+ 防挤占 ——
         DialogueLineData startLineBefore =

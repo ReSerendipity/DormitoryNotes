@@ -395,18 +395,19 @@ namespace DormitoryNotes.Audit
 
         private void AuditNamedNpc()
         {
+            // T7 #2（2026-12-16）：+ NPC_Logistics（宿舍楼前领被褥摊位的后勤老师，NpcId=logistics）
             string[] expected =
             {
                 "NPC_Roommate_A", "NPC_Roommate_B", "NPC_Roommate_C",
-                "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject",
+                "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject", "NPC_Logistics",
             };
             Check(CountByType<NPC.NpcDialogueInteractable>(_spike) == expected.Length, "AUD-231",
-                "命名 NPC 恰好 6 个");
+                "命名 NPC 恰好 7 个");
             bool allPresent = true;
             foreach (string name in expected)
                 if (FindNodeByName(_spike, name) == null)
                     allPresent = false;
-            Check(allPresent, "AUD-232", "六名命名 NPC 节点名齐备（摆位数据直译）");
+            Check(allPresent, "AUD-232", "七名命名 NPC 节点名齐备（六名摆位数据直译 + 后勤老师 T7 #2）");
         }
 
         /// <summary>
@@ -441,18 +442,18 @@ namespace DormitoryNotes.Audit
             Check(hashesOk, "AUD-255",
                 "Kenney 学生模型 12 款在盘且 SHA256 逐文件一致（源仓只读复制）");
 
-            // AUD-256：轮转确定性——同名两算同款；六名命名 NPC 款名逐字钉死
+            // AUD-256：轮转确定性——同名两算同款；七名命名 NPC 款名逐字钉死
             // （机制单一真源 = CampusSpike.StableNameHash/StudentModelPool，
-            // k/m/o/e/k/f 共 5 款差异化，2026-11-17 FNV-1a 实测）
+            // k/m/o/e/k/f/q 共 6 款差异化，2026-11-17 FNV-1a 实测；T7 #2 加 NPC_Logistics → character-q）
             string[] npcNames =
             {
                 "NPC_Roommate_A", "NPC_Roommate_B", "NPC_Roommate_C",
-                "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject",
+                "NPC_ClassRep", "NPC_Homeroom", "NPC_Subject", "NPC_Logistics",
             };
             Check(CampusSpike.StableNameHash("NPC_Roommate_A")
                       == CampusSpike.StableNameHash("NPC_Roommate_A"),
                 "AUD-256a", "模型轮转确定性（同名两算同款）");
-            string[] expectedModels = { "k", "m", "o", "e", "k", "f" };
+            string[] expectedModels = { "k", "m", "o", "e", "k", "f", "q" };
             bool rotationOk = true;
             for (int i = 0; i < npcNames.Length; i++)
             {
@@ -463,7 +464,7 @@ namespace DormitoryNotes.Audit
                     rotationOk = false;
             }
             Check(rotationOk, "AUD-256",
-                "六名命名 NPC 轮转款名逐字一致（k/m/o/e/k/f，5 款差异化）");
+                "七名命名 NPC 轮转款名逐字一致（k/m/o/e/k/f/q，6 款差异化）");
 
             // AUD-257：真模型挂接——每名 Student 子树有 StudentModel；crowd_v5 是
             // 单网格多表面（≥1），Kenney 仍是 6 网格。ART-01 后两者都算真模型。
@@ -476,7 +477,7 @@ namespace DormitoryNotes.Audit
                     modelOk = false;
             }
             Check(modelOk, "AUD-257",
-                "六名 NPC 真模型挂接（StudentModel 在树、网格 ≥1/名；crowd_v5 单网格）");
+                "七名 NPC 真模型挂接（StudentModel 在树、网格 ≥1/名；crowd_v5 单网格）");
 
             // AUD-258：脚底贴地——StudentModel 世界系 AABB 底部 |y|≤5cm
             // （P0 地面平面 y=0；根系换算落位 Position.y=-BodyY 的结果判据）
@@ -522,7 +523,7 @@ namespace DormitoryNotes.Audit
                     animOk = false;
             }
             Check(animOk, "AUD-259",
-                $"动画库：六名 NPC walk/idle 在位（crowd_v5 静态 fallback {crowdCount}/6）");
+                $"动画库：七名 NPC walk/idle 在位（crowd_v5 静态 fallback {crowdCount}/7）");
 
             // AUD-260（S08）：校服资产挂接——每名 StudentModel 下有 uni_* 宿主节点，内含
             // 恰好 1 张 MeshInstance3D 且 Skeleton 指向学生自身骨架（非空 = 复用 walk/idle）；
@@ -582,9 +583,9 @@ namespace DormitoryNotes.Audit
                     uniformOk = false;
             }
 
-            Check((uniformOk && styleCounts.Count == 3) || crowdMaterialCount == 6 || riggedCount == 6,
+            Check((uniformOk && styleCounts.Count == 3) || crowdMaterialCount == 7 || riggedCount == 7,
                 "AUD-260",
-                $"六名命名 NPC 校服/表面材质（Kenney {styleCounts.Count}/3 款；rigged {riggedCount}/6；crowd_v5 {crowdMaterialCount}/6）");
+                $"七名命名 NPC 校服/表面材质（Kenney {styleCounts.Count}/3 款；rigged {riggedCount}/7；crowd_v5 {crowdMaterialCount}/7）");
         }
 
         /// <summary>ART-01：NPC 是否走主角 v4 HQ 骨架 + NpcRiggedVisual 表面（NpcUniform/NpcHead）。</summary>

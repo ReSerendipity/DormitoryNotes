@@ -480,7 +480,7 @@ namespace DormitoryNotes.Core.Data
             report.DialogueUpsertChanged += ContentPipeline.UpsertDialogue(
                 dlgHomeroomFirst, ContentDrafts.DialogueLines("dlg_homeroom_first"), errors);
 
-            // v0.2 第二天下午：领被褥（一次性叙述场，SuppliesSceneDirector 播）
+            // v0.2 第二天下午：领被褥（T7 #2 起由宿舍楼前 NPC_Logistics 后勤老师的默认对话承载）
             DialogueData dlgIssueSupplies = ContentPipeline.EnsureDialogueAsset(library.DialogueAssets,
                 ContentDrafts.DialogueIssueSuppliesPath, "dlg_issue_supplies",
                 ContentDrafts.DialogueLines("dlg_issue_supplies"));
@@ -583,6 +583,10 @@ namespace DormitoryNotes.Core.Data
                 "homeroom", "班主任", dlgHomeroom);
             ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_Subject.asset",
                 "subject", "科任", dlgSubject);
+            // T7 #2 遗留补齐（2026-12-16）：「领东西」场后勤老师实体化——NpcId=logistics，默认对话复用
+            // dlg_issue_supplies。不新增对话资产（仍 39 份）；NPC 6→7、资产总量 60→61。
+            ContentPipeline.EnsureNpcAsset(library.NpcAssets, NpcFolder + "/D_NPC_Logistics.asset",
+                "logistics", "后勤老师", dlgIssueSupplies);
 
             // 跑腿选项补进已落库的对话（F-0011 + D1）：早餐 + 3 日常帮助，各自带独立的
             // 接/交选项与回复句，互不相干。对话面板最多同时显示 4 行，但跑腿接/交选项经
