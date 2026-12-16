@@ -500,7 +500,8 @@ namespace DormitoryNotes.Core.Data
                 "dlg_midterm_day", "dlg_score_board", "dlg_term_end_night",
                 "dlg_winter_leave", "dlg_winter_return", "dlg_term_start",
                 "dlg_blackout", "dlg_first_mock", "dlg_mock_score", "dlg_knee", "dlg_parent_meeting",
-                "dlg_graduation_photo",
+                "dlg_graduation_photo", "dlg_second_mock",
+                "dlg_gaokao_day1", "dlg_gaokao_day2", "dlg_last_day",
             };
             foreach (string id in secondBatchIds)
             {
