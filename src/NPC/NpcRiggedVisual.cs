@@ -80,7 +80,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_tex : source_color;
-uniform float hair_roughness = 0.55;
+uniform float hair_roughness = 0.66;
 uniform float skin_roughness = 0.70;
 uniform vec3 hair_color : source_color = vec3(0.08, 0.08, 0.10);
 uniform vec3 skin_tint : source_color = vec3(1.0);
@@ -173,3 +173,5 @@ void fragment() {
         }
     }
 }
+
+
