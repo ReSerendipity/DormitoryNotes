@@ -81,6 +81,10 @@ namespace DormitoryNotes.Core.Data
         public const string DialogueKneePath = "Assets/Data/NPCs/D_Dialogue_Knee.asset";
         public const string DialogueParentMeetingPath = "Assets/Data/NPCs/D_Dialogue_Parent_Meeting.asset";
         public const string DialogueGraduationPhotoPath = "Assets/Data/NPCs/D_Dialogue_Graduation_Photo.asset";
+        public const string DialogueSecondMockPath = "Assets/Data/NPCs/D_Dialogue_Second_Mock.asset";
+        public const string DialogueGaokaoDay1Path = "Assets/Data/NPCs/D_Dialogue_Gaokao_Day1.asset";
+        public const string DialogueGaokaoDay2Path = "Assets/Data/NPCs/D_Dialogue_Gaokao_Day2.asset";
+        public const string DialogueLastDayPath = "Assets/Data/NPCs/D_Dialogue_Last_Day.asset";
 
         /// <summary>已登记的对话资产（dlg_roommate_c＝M4·T2 赵蕾 0→1，32 句按 P-1"每人 ≥30 句"口径）。</summary>
         public static DialogueRegistration[] RegisteredDialogues()
@@ -122,6 +126,10 @@ namespace DormitoryNotes.Core.Data
                 new DialogueRegistration { DialogueId = "dlg_knee", Path = DialogueKneePath },
                 new DialogueRegistration { DialogueId = "dlg_parent_meeting", Path = DialogueParentMeetingPath },
                 new DialogueRegistration { DialogueId = "dlg_graduation_photo", Path = DialogueGraduationPhotoPath },
+                new DialogueRegistration { DialogueId = "dlg_second_mock", Path = DialogueSecondMockPath },
+                new DialogueRegistration { DialogueId = "dlg_gaokao_day1", Path = DialogueGaokaoDay1Path },
+                new DialogueRegistration { DialogueId = "dlg_gaokao_day2", Path = DialogueGaokaoDay2Path },
+                new DialogueRegistration { DialogueId = "dlg_last_day", Path = DialogueLastDayPath },
             };
         }
 
@@ -1144,6 +1152,114 @@ namespace DormitoryNotes.Core.Data
             };
         }
 
+        // ── 第十六天放学 · 二模（v0.2）：孙玉梅一句“稳是好事，别让它变成慢” ──
+        private static List<DialogueLineData> SecondMockLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "", "（二模的分数贴在一张白纸上，压在讲台的玻璃板下面。）", "p2"),
+                Line("p2", "", "（林晓从窗外看见自己的名次：第 21 名。数学 74。）", "p3"),
+                Line("p3", "", "（孙玉梅在讲台上收卷子，抬头看见她。）", "p4"),
+                Line("p4", "孙玉梅", "进来。", "p5"),
+                Line("p5", "", "（林晓进去。教室里只有她们两个人。）", "p6"),
+                Line("p6", "孙玉梅", "看见了吧。", "p7"),
+                Line("p7", "林晓", "嗯。", "p8"),
+                Line("p8", "孙玉梅", "比一模高 13 分。你知道为什么吗？", "p9"),
+                Line("p9", "林晓", "……最后一道写满了。", "p10"),
+                Line("p10", "", "（孙玉梅摇头。）", "p11"),
+                Line("p11", "孙玉梅", "因为你前面少算了七分钟。", "p12"),
+                Line("p12", "", "（她把一叠答题卡推到桌角。）", "p13"),
+                Line("p13", "孙玉梅", "你现在的问题不是不会，是“不放心”。每道题做完要回头看三遍。", "p14"),
+                Line("p14", "林晓", "……", "p15"),
+                Line("p15", "孙玉梅", "高考没有三遍。只有一遍。", "p16"),
+                Line("p16", "", "（她说完，把答题卡抱起来，走了。走到门口又停下。）", "p17"),
+                Line("p17", "孙玉梅", "林晓。", "p18"),
+                Line("p18", "林晓", "嗯。", "p19"),
+                Line("p19", "孙玉梅", "你是我这届最稳的一个。稳是好事。别让它变成慢。"),
+            };
+        }
+
+        // ── 第十九天清晨 · 高考第一天（v0.2）：警戒线外，只看人不看题 ──
+        private static List<DialogueLineData> GaokaoDay1Lines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "", "（六月七日，早上七点。校门口拉起了警戒线。）", "p2"),
+                Line("p2", "", "（老陈站在线外面，挨个看准考证。）", "p3"),
+                Line("p3", "老陈", "准考证！都拿出来！别到门口再翻！", "p4"),
+                Line("p4", "", "（孙玉梅穿了一件红色的短袖，站在门内侧，跟每个学生击掌。）", "p5"),
+                Line("p5", "孙玉梅", "稳住。会的都写上。", "p6"),
+                Line("p6", "", "（周晚击掌的时候手是凉的。）", "p7"),
+                Line("p7", "周晚", "我腿软。", "p8"),
+                Line("p8", "林晓", "我也是。", "p9"),
+                Line("p9", "", "（周晚愣了一下，笑了。）", "p10"),
+                Line("p10", "周晚", "你也会腿软？", "p11"),
+                Line("p11", "林晓", "嗯。", "p12"),
+                Line("p12", "", "（赵蕾从后面过来，右腿还是有点拖，但走得很稳。）", "p13"),
+                Line("p13", "赵蕾", "走了。别迟到。", "p14"),
+                Line("p14", "", "（李笑最后到，手里攥着准考证，指节发白。）"),
+            };
+        }
+
+        // ── 第二十天下午 · 高考第二天（v0.2）：考完了，现在可以疼了 ──
+        private static List<DialogueLineData> GaokaoDay2Lines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "", "（最后一门外语。考完的人陆续出来，脸上都差不多。）", "p2"),
+                Line("p2", "", "（林晓出来的时候，周晚已经蹲在树荫下，抱着膝盖。）", "p3"),
+                Line("p3", "周晚", "考完了。", "p4"),
+                Line("p4", "林晓", "嗯。考完了。", "p5"),
+                Line("p5", "", "（两个人坐了一会儿，谁也没说话。）", "p6"),
+                Line("p6", "周晚", "我刚才在考场里想，要是考不上怎么办。", "p7"),
+                Line("p7", "林晓", "……", "p8"),
+                Line("p8", "周晚", "然后我想，考不上就考不上吧。我姐也没考上。", "p9"),
+                Line("p9", "", "（她说完，把头靠在膝盖上。）", "p10"),
+                Line("p10", "", "（赵蕾出来得晚。她走路的时候，右腿明显拖着。）", "p11"),
+                Line("p11", "林晓", "你腿……", "p12"),
+                Line("p12", "赵蕾", "考完了。现在可以疼了。", "p13"),
+                Line("p13", "", "（她说完，坐在台阶上，没再起来。）", "p14"),
+                Line("p14", "", "（李笑最后一个出来，手里拿着一张草稿纸，叠得整整齐齐。）", "p15"),
+                Line("p15", "周晚", "你留那个干什么？", "p16"),
+                Line("p16", "李笑", "……纪念。"),
+            };
+        }
+
+        // ── 第二十一天上午 · 离校（v0.2）：404 门开着，窗台上放着那台旧诺基亚 ──
+        private static List<DialogueLineData> LastDayLines()
+        {
+            return new List<DialogueLineData>
+            {
+                Line("start", "", "（六月九日，回校领答案、估分、填志愿草表。）", "p2"),
+                Line("p2", "", "（教务处门口排着队。每个人领到一本答案册和一张草表。）", "p3"),
+                Line("p3", "", "（孙玉梅在门口支了张桌子，挨个看草表。）", "p4"),
+                Line("p4", "孙玉梅", "第一志愿想好了？", "p5"),
+                Line("p5", "林晓", "省城师范。", "p6"),
+                Line("p6", "", "（孙玉梅点头。）", "p7"),
+                Line("p7", "孙玉梅", "分够了就稳。分不够，第二志愿填个保底的。", "p8"),
+                Line("p8", "林晓", "嗯。", "p9"),
+                Line("p9", "", "（周晚的草表上，第一志愿写着“省城师范”，跟林晓一样。）", "p10"),
+                Line("p10", "林晓", "你也填这个？", "p11"),
+                Line("p11", "周晚", "嗯。我姐说，当老师好。", "p12"),
+                Line("p12", "", "（李笑的草表上，第一志愿是“省城美术”。）", "p13"),
+                Line("p13", "", "（赵蕾看了一眼。）", "p14"),
+                Line("p14", "赵蕾", "你文化分够吗？", "p15"),
+                Line("p15", "李笑", "不知道。先填。", "p16"),
+                Line("p16", "", "（赵蕾自己的草表，第一志愿是“省体院”。）", "p17"),
+                Line("p17", "周晚", "你腿这样，还考？", "p18"),
+                Line("p18", "赵蕾", "考。考完再说。", "p19"),
+                Line("p19", "", "（填完表，四个人往宿舍走。走到楼下，林晓停住了。）", "p20"),
+                Line("p20", "林晓", "我上去一趟。", "p21"),
+                Line("p21", "周晚", "拿什么？我帮你。", "p22"),
+                Line("p22", "林晓", "不用。我自己去。", "p23"),
+                Line("p23", "", "（她一个人上了楼。三楼，四楼。走廊尽头那扇门。）", "p24"),
+                Line("p24", "", "（404 的门开着。门缝下的毛巾不见了，门里是空的——床板、桌子、一只掉了漆的暖水瓶，都没有了。）", "p25"),
+                Line("p25", "", "（只有窗台上放着一个东西。是一台旧诺基亚，直板，外壳磨得发亮。）", "p26"),
+                Line("p26", "", "（林晓站在门口，没有进去。）", "p27"),
+                Line("p27", "", "（走廊尽头，广播室的喇叭响了一下。）"),
+            };
+        }
+
         // ── 第十七天下午 · 毕业照（v0.2）：赵蕾站最后一排最右边，李笑换了新书包带 ──
         private static List<DialogueLineData> GraduationPhotoLines()
         {
@@ -1514,6 +1630,10 @@ namespace DormitoryNotes.Core.Data
                 case "dlg_knee": return KneeLines();
                 case "dlg_parent_meeting": return ParentMeetingLines();
                 case "dlg_graduation_photo": return GraduationPhotoLines();
+                case "dlg_second_mock": return SecondMockLines();
+                case "dlg_gaokao_day1": return GaokaoDay1Lines();
+                case "dlg_gaokao_day2": return GaokaoDay2Lines();
+                case "dlg_last_day": return LastDayLines();
                 default: return new List<DialogueLineData>();
             }
         }
