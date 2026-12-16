@@ -166,10 +166,19 @@ namespace DormitoryNotes.UI
                 ? gm.Violation.CountClimbsInDays(firstDay, lastDay)
                 : 0;
             int trueClues = Core.ClueSystem.Instance?.TrueCollectedCount ?? 0;
+            // T4（v0.2 设定补齐）：E2 还要"至少 2 名室友信任 ≥70"——信任账本在 DialogueSystem，
+            // 这里现取三名室友的信任值传给纯判定类（缺系统时按 0 人过线，E2 自然不中）。
+            NPC.DialogueSystem? dialogue = NPC.DialogueSystem.Instance;
+            int trustedRoommates = dialogue != null
+                ? EndingRules.CountTrustedRoommates(
+                    dialogue.GetTrust("roommate_a"),
+                    dialogue.GetTrust("roommate_b"),
+                    dialogue.GetTrust("roommate_c"))
+                : 0;
             EndingTrack track = EndingRules.Resolve(
                 _pressurePeak, _sanityMin,
                 EndingRules.ExamRankPercent(e.Rank), socialEventCount, wallClimbCount,
-                trueClues);
+                trueClues, trustedRoommates);
 
             ShowEnding(track, _pressurePeak, _sanityMin, e.Rank, socialEventCount);
         }
