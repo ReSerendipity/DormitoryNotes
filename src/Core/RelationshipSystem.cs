@@ -68,6 +68,9 @@ namespace DormitoryNotes.Core
                 ["dlg_exam_eve"] = (new() { Trust = 4, Conf = 0, Susp = 0, Sanity = 2, Pressure = -2 }),
                 // v0.2：开学第一天点名（一次性；只负责"讲清规矩"，不给数值）
                 ["dlg_homeroom_first"] = (new() { Trust = 0, Conf = 0, Susp = 0, Sanity = 0, Pressure = 0 }),
+                // T7 #2（2026-12-16）：「领被褥」场后勤老师 NPC 交互（一次性钩子，不给数值；原先由
+                // SuppliesSceneDirector 进场手动 MarkHookDone，改 NPC 后走 ReportDialogueFinished 统一记账）
+                ["dlg_issue_supplies"] = (new() { Trust = 0, Conf = 0, Susp = 0, Sanity = 0, Pressure = 0 }),
             };
 
         public override void _EnterTree()
