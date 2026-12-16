@@ -26,6 +26,17 @@ public partial class T1CameraProbe : Node
         ("t1-clinic-in-n", new Vector3(-33.0f, 0.85f, -62.6f), 0f),
         ("t1-broadcast-in", new Vector3(6.25f, 0.85f, -24.0f), 90f),
         ("t1-broadcast-in-n", new Vector3(7.0f, 0.85f, -23.6f), 0f),
+        // 遗留后修（3F/4F 梯改薄踏板）：走 2F 梯途中 / 梯顶的平台视角——确认人头不再穿进 3F 踏步
+        ("t1-2f-stairs-mid", new Vector3(11.2f, 2.54f, -83.3f), -90f),
+        ("t1-2f-stairs-top", new Vector3(12.3f, 3.51f, -83.3f), -90f),
+        ("t1-2f-platform-lookw", new Vector3(14.5f, 3.85f, -83.3f), 90f),
+        // 4F 走廊（T7 #1 补细节前后对照）
+        ("t1-4f-corridor", new Vector3(14.5f, 9.85f, -83.3f), -90f),
+        ("t1-4f-404", new Vector3(22.8f, 9.85f, -83.0f), -90f),
+        ("t1-4f-notice", new Vector3(18.6f, 9.85f, -83.55f), 180f),
+        ("t1-4f-firebox", new Vector3(15.5f, 9.85f, -83.55f), 180f),
+        // T7 #2：宿舍楼前「领被褥」摊位 + 后勤老师 NPC_Logistics
+        ("t7-logistics", new Vector3(22.3f, 0.85f, -73.2f), 0f),
     };
 
     public static bool IsRequested()
