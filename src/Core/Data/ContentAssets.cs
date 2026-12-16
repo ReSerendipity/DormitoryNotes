@@ -608,7 +608,7 @@ namespace DormitoryNotes.Core.Data
                 deliverLabel: "把占座条交给她",
                 acceptText: "她拍拍你肩：「下午自习室没位子，午休帮我把占座条带回来。」\n" +
                             "（跑腿：午休时段去教学楼步道取一张占座条，再回来交给她。过期作废）",
-                deliverText: "她把占座条压在桌角，冲你比了个 OK。"))
+                deliverText: "她把占座条压在桌角，冲你比了个「没问题」的手势。"))
                 report.ErrandChoicesChanged++;
 
             if (ContentPipeline.EnsureErrandChoices(dlgA, "start", ErrandCopyHomeworkId, "hw_take", "hw_done",
