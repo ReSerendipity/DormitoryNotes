@@ -223,3 +223,16 @@ POSITION / NORMAL / TANGENT，其余字节（骨骼、7 条 clip、材质、贴�
 - 放宽 skin 规则到 2mm / 全放开（inset 10mm）：细边顶端盖住（变黑），但中段仍露蓝；侧视耳垂旁出一小块黑刺。
 - 结论：**第 6 次失败**。网格不规则（三边形面片 p90 半径噪声大），程序化内盖必然在某处穿出皮肤；
   除非有人工点选轮廓，否则修不掉。已回滚 `bak-sealed`（md5 80BBFD58…），临时脚本已删。
+
+## 10 团结 Cowork 重出 v6 头颈（2026-12-16，收尾成功）
+
+- **2D 参考图**：Cowork「资产生成」Seedream 5.5（3:4 880×1168，1 张参考图 49 积分）→ `reports/hero-head-ref-v6.png`（齐耳短发、发尾收在脸颊两侧，下巴和脖子露出）。
+- **3D 生成**：Tripo H3.1（200 积分，该图作「正面 · 主图」+ 提示词）→ 1,483,174 三角面 bust，下载为 `assets/art/raw/ai_hero_v4_head_bust_v6.fbx`（53,624,124 B）。
+- **换头**：`art/tools/head_swap_v5.py` 同流程（绕 Z 180°、头宽 0.233、颈轴 (−0.016,−0.013)、顶 1.709、切 z<1.368、绑 Head/Neck/UpperChest、导出保留 7 actions、basecolor 存 `assets/art/models/avatar/ai_hero_v4_head_basecolor.png`）。两处参数调整：
+  - `HEAD_TRIS 11000 → 16000`：v6 面部细节更多，减到 16k 时刘海/眼睑明显更平顺（导出 15,646 tris，GLB 5,556,280 B）。
+  - 新增 `V6_SCRAP_CLEAN`：删掉左脸颊（y −0.14~−0.092、z 1.49~1.56）外悬的灰白浮片 154 面（减面残留，3/4 近距会看到"贴脸白块"；按包围盒 + 中性亮色筛，采样用不翻转的 v）。
+- **验证**：`--hero-closeup-shot` 六张重出，3/4 放大复核旧「发壳与颈柱/脸颊之间的楔形细边」已消失（v6 发壳直接包到颈侧，无缝）；正面/侧面/背面/全身/背包近景正常；`--ctl02-frames` 48 帧走/跑正常。
+  - 门禁：`-- --audit` **SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48 unimplemented=0**；`--ctl02-frames` **CTL02_FRAMES_PASS strips=4 frames=48**。
+- **试过但放弃**：删掉 bust 水手领残片（v6d 按 z>1.385 裁、v6e 删全部领面）→ 露出身体网格平切的领口断面，锯齿更难看，已放弃，保留 bust 自带领子（与 v5 领型略有差异，但覆盖正常）。
+- **已知残留（可接受）**：v6 是碎刘海（v5 是齐刘海）；画面右嘴角有一小块减面造成的皮肤小尖（近距可见、常距不可见）；领口正中的白色碎片与 v5 相同（身体自带，未动）。
+- 线上 GLB md5 `731DA084CA11BCDBA5EC0520C9CA9796`；`local/ai_hero_v4_hq.glb.bak-v5live` 为 v5 回滚源。

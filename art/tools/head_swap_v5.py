@@ -29,7 +29,11 @@ TARGET_HEAD_WIDTH = 0.233   # 现役头（收过发量）左右宽
 TARGET_TOP = 1.709          # 头顶高度（当前资产）
 NECK_AXIS = (-0.016, -0.013)  # Blender 空间（glTF x=-0.016, z=0.013）
 CUT_Z = 1.368
-HEAD_TRIS = 11000
+HEAD_TRIS = 16000
+# v6 bust 脸颊左侧（y 负向）外悬着一小块减面残留的浮片（贴图为灰白色，~100 面，3/4 近距可见）。
+# 它在面颊表面之外（该高度面颊在 y≈-0.08，浮片在 y≈-0.10~-0.11），按包围盒+中性亮色删掉。
+V6_SCRAP_BBOX = (-0.13, -0.05, -0.14, -0.092, 1.49, 1.56)
+V6_SCRAP_CLEAN = True
 SKIRT_Z = 1.345
 FILL_HAIR_GAP = False
 HAIR_SKIRT = False          # 发壳下沿向下拉一圈「发裙」贴住颈柱，封掉透出夹克领的缝
@@ -350,6 +354,55 @@ def main():
                 bpy.ops.object.modifier_apply(modifier=mod.name)
                 bust.data.calc_loop_triangles()
                 print(f"SWAP_TRIS_AFTER_SOLID {len(bust.data.loop_triangles)}")
+
+    # v6 脸颊浮片清理（见文件头 V6_SCRAP_BBOX 注释）。注意贴图采样要用不翻转的 v（Blender 图像底行在 v=0）。
+    if V6_SCRAP_CLEAN:
+        img = None
+        for mat in [m for m in bpy.data.materials if m and m.use_nodes]:
+            for n in mat.node_tree.nodes:
+                if n.type == "TEX_IMAGE" and n.image:
+                    img = n.image
+                    break
+            if img:
+                break
+        if img is not None:
+            W, H = img.size
+            px = list(img.pixels)
+            bx0, bx1, by0, by1, bz0, bz1 = V6_SCRAP_BBOX
+
+            def _sample_nf(u, v):
+                x = int((u % 1.0) * W) % W
+                y = int((v % 1.0) * H) % H
+                i = (y * W + x) * 4
+                return px[i], px[i + 1], px[i + 2]
+
+            bm = bmesh.new()
+            bm.from_mesh(bust.data)
+            bm.faces.ensure_lookup_table()
+            uvl = bm.loops.layers.uv.active
+            mw = bust.matrix_world
+            scrap = []
+            for f in bm.faces:
+                c = mw @ f.calc_center_median()
+                if not (bx0 <= c.x <= bx1 and by0 <= c.y <= by1 and bz0 <= c.z <= bz1):
+                    continue
+                cols = [_sample_nf(lp[uvl].uv[0], lp[uvl].uv[1]) for lp in f.loops]
+                r = sum(x[0] for x in cols) / len(cols)
+                g = sum(x[1] for x in cols) / len(cols)
+                b = sum(x[2] for x in cols) / len(cols)
+                lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                if lum > 0.35 and b >= r - 0.03:
+                    scrap.append(f)
+            if scrap:
+                bmesh.ops.delete(bm, geom=scrap, context="FACES")
+                loose = [v for v in bm.verts if not v.link_faces]
+                if loose:
+                    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+            bm.to_mesh(bust.data)
+            bm.free()
+            bust.data.update()
+            bust.data.calc_loop_triangles()
+            print(f"SWAP_SCRAP_CLEAN faces={len(scrap)} tris={len(bust.data.loop_triangles)}")
 
     # bust 自带水手领（白/蓝贴图）。删面会在颈根开口（实测破洞），默认保留；
     # 需要时把 REMOVE_CLOTH 打开。
