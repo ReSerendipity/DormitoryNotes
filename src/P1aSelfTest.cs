@@ -1231,6 +1231,10 @@ public partial class P1aSelfTest : Node
             ("dlg_knee", 14, TimePeriod.AfternoonClass),
             ("dlg_parent_meeting", 15, TimePeriod.AfternoonClass),
             ("dlg_graduation_photo", 17, TimePeriod.AfternoonClass),
+            ("dlg_second_mock", 16, TimePeriod.FreeTime),
+            ("dlg_gaokao_day1", 19, TimePeriod.Dawn),
+            ("dlg_gaokao_day2", 20, TimePeriod.AfternoonClass),
+            ("dlg_last_day", 21, TimePeriod.MorningClass),
         };
         foreach (var (id, day, period) in secondBatch)
         {
@@ -4496,10 +4500,10 @@ public partial class P1aSelfTest : Node
         ContentReport r1 = ContentAssets.EnsureAll(library, errors);
 
         Check(errors.Count == 0, "P2 物化零错误（预检/体检全过）");
-        Check(r1.AssetCount == 56, "P2 资产总量=56（3 目录+12 物品+35 对话+6 NPC）");
+        Check(r1.AssetCount == 60, "P2 资产总量=60（3 目录+12 物品+39 对话+6 NPC）");
         Check(r1.ItemCount == 12 && r1.ErrandCount == 6 && r1.SocialEventCount == 120
-              && r1.DialogueCount == 35 && r1.NpcCount == 6,
-            "P2 分项：物品 12/跑腿 6/事件 120/对话 35/NPC 6");
+              && r1.DialogueCount == 39 && r1.NpcCount == 6,
+            "P2 分项：物品 12/跑腿 6/事件 120/对话 39/NPC 6");
         Check(r1.SocialConflictCount == 60 && r1.SocialReconcileCount == 60,
             "P2 事件池 60 冲突 + 60 和解（GDD §2.5 负向与喘息大体均衡）");
         Check(r1.ItemsCreated == 12 && r1.NpcsCreated == 6 && r1.ErrandChoicesChanged == 6

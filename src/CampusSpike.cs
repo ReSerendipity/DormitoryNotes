@@ -731,6 +731,10 @@ public partial class CampusSpike : Node3D
         AddStoryScene(this, dialogue, Library, "dlg_knee", 14, TimePeriod.AfternoonClass, "赵蕾", "KneeScene");
         AddStoryScene(this, dialogue, Library, "dlg_parent_meeting", 15, TimePeriod.AfternoonClass, "老陈", "ParentMeetingScene");
         AddStoryScene(this, dialogue, Library, "dlg_graduation_photo", 17, TimePeriod.AfternoonClass, "周晚", "GraduationPhotoScene");
+        AddStoryScene(this, dialogue, Library, "dlg_second_mock", 16, TimePeriod.FreeTime, "孙玉梅", "SecondMockScene");
+        AddStoryScene(this, dialogue, Library, "dlg_gaokao_day1", 19, TimePeriod.Dawn, "老陈", "GaokaoDay1Scene");
+        AddStoryScene(this, dialogue, Library, "dlg_gaokao_day2", 20, TimePeriod.AfternoonClass, "周晚", "GaokaoDay2Scene");
+        AddStoryScene(this, dialogue, Library, "dlg_last_day", 21, TimePeriod.MorningClass, "孙玉梅", "LastDayScene");
 
         // P0-19 每日一事件：每天清晨播一条"今天学校里有什么事"（内容见 DailyEventRules）
         AddChild(new DormitoryNotes.World.DailyEventDirector { Name = "DailyEventDirector" });
