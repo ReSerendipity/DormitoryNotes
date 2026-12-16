@@ -524,6 +524,11 @@ public partial class CampusSpike : Node3D
             // CTL-01 静态遮挡取证（--ctl01-pillar 门控，dev-only）
             AddChild(new Ctl01PillarProbe());
         }
+        else if (T1CameraProbe.IsRequested())
+        {
+            // T1 窄空间收臂/收侧偏取证（--t1-cam-probe 门控，dev-only）
+            AddChild(new T1CameraProbe());
+        }
         else if (Ctl02FrameStrip.IsRequested())
         {
             // CTL-02 12 帧步态 contact sheet（--ctl02-frames 门控，dev-only）
@@ -6835,6 +6840,9 @@ else
             TeachTexDir + "teach_normal.png");
     }
 
+    /// <summary>T1：宿舍楼梯踏步碰撞盒顶面比可见踏面低多少（米）。见 BuildDormInterior / BuildDormFlight。</summary>
+    private const float DormStepBodyDrop = 0.12f;
+
     /// <summary>
     /// 宿舍 2F 室内·阶段 1（楼体与通行）：1F 门厅隔墙开门（门洞 x∈[7.4,8.6]，开在楼梯脚以西）
     /// → 1.5m 深楼梯前室 → 11 级直跑楼梯（第 12 级＝2F 楼板边缘，
@@ -6918,6 +6926,13 @@ else
             float h = stepRise * i;
             stair.AddChild(GeometryKit.Box($"Step_{i}", new Vector3(stepRun, h, stairWidth),
                 new Vector3(stairX0 + (i - 0.5f) * stepRun, h / 2f, stairZ), stairMat));
+            // T1（2026-12-16）：可见踏步是实心盒（从楼面砌到踏面）但没有碰撞，相机贴梯段后退会钻进盒里。
+            // 碰撞盒顶比可见踏面低 DormStepBodyDrop：踏步顶面在踏步西缘几乎贴到斜面（差 ~0.01m），
+            // 齐平会卡住走斜面的胶囊（半径 0.35 + 物理余量）；低 0.12 后胶囊净空约 10cm，相机球仍进不了踏步盒。
+            // 命名不带 Step_ 前缀（SceneWiringAudit / P1a 按前缀数 11 级可见踏步）；BuiltCount 口径不变。
+            float bodyH = h - DormStepBodyDrop;
+            stair.AddChild(GeometryKit.StaticBox($"StairStepBody_{i}", new Vector3(stepRun, bodyH, stairWidth),
+                new Vector3(stairX0 + (i - 0.5f) * stepRun, bodyH / 2f, stairZ)));
         }
 
         // 斜面碰撞：踏步鼻线 (9.6,0.25)→(12.68,3.0)，向前接 0.3m 落地引坡
@@ -7068,6 +7083,18 @@ else
             float h = stepRise * i;
             flight.AddChild(GeometryKit.Box($"{prefix}_Step_{i}", new Vector3(stepRun, h, stairWidth),
                 new Vector3(stairX0 + (i - 0.5f) * stepRun, baseY + h / 2f, stairZ), stairMat));
+            // T1（2026-12-16）：可见踏步实心盒补「仅相机」碰撞（物理第 2 层，玩家 mask=1 照旧不受影响）。
+            // 3F/4F 梯段悬在 2F/3F 梯井上方，以前第三人称相机后退出梯口会直接钻进踏步盒
+            // （2F 走廊整屏灰褐、梯顶穿墙的根因）。不能放第 1 层：3F 踏步盒底面 y=3.0 正好压到
+            // 走 2F 斜面的胶囊头顶（P1a 的 DORM2F_WALK 会卡在 x=10.63）；相机球扫掠 mask=MaxValue
+            // 会命中第 2 层，CharacterBody3D（Player / StairWalker）的 mask=1 照旧穿行。
+            float bodyH = h - DormStepBodyDrop;
+            var stepBody = GeometryKit.StaticBox($"{prefix}_StepBody_{i}",
+                new Vector3(stepRun, bodyH, stairWidth),
+                new Vector3(stairX0 + (i - 0.5f) * stepRun, baseY + bodyH / 2f, stairZ));
+            stepBody.CollisionLayer = 2u;
+            stepBody.CollisionMask = 0u;
+            flight.AddChild(stepBody);
         }
 
         // 斜面碰撞：踏步鼻线 (9.6, baseY+0.25) → (12.68, baseY+3.0)，前接 0.3m 引坡；
@@ -7187,6 +7214,9 @@ else
         // 药柜：西墙，两扇玻璃门
         group.AddChild(GeometryKit.Box("Clinic_Cabinet", new Vector3(0.42f, 1.85f, 1.3f),
             new Vector3(x0 + 0.3f, 0.93f, cz - 0.6f), woodMat));
+        // T1（2026-12-16）：药柜补碰撞——原来只有视觉盒，人贴着西墙站时相机球扫掠穿进柜体（整屏深蓝）。
+        group.AddChild(GeometryKit.StaticBox("Clinic_Cabinet_Body", new Vector3(0.42f, 1.85f, 1.3f),
+            new Vector3(x0 + 0.3f, 0.93f, cz - 0.6f)));
         group.AddChild(GeometryKit.Box("Clinic_CabinetGlass", new Vector3(0.04f, 1.3f, 1.1f),
             new Vector3(x0 + 0.53f, 1.25f, cz - 0.6f), GeometryKit.WindowGlass()));
 

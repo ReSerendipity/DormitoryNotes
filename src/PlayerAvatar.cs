@@ -23,6 +23,9 @@ namespace DormitoryNotes.Spike
         private float _camHeight = CamHeight;
         private float _camDist = CamDist;
         private float _currentCamDistance = CamDist;
+        // T1：当前生效的侧偏（窄走廊/小房间被球扫掠收到墙前，见 UpdateCameraCollision）。
+        private float _currentCamSide = CamSide;
+        private SphereShape3D? _camProbeShape;
         private Node3D? _dialogueFocus;
         private bool _dialogueCamera;
 
@@ -1854,6 +1857,11 @@ void fragment() {
         /// <summary>CTL-01 取证：第三人称当前实际相机距离（贴墙拉近后应明显小于 CamDist）。</summary>
         public float DebugCameraDistance => _currentCamDistance;
 
+        /// <summary>T1 取证：当前实际生效的侧偏（米，含收臂时的同比缩放）。</summary>
+        public float DebugCameraSide => _camDist > 0.01f
+            ? _currentCamSide * Mathf.Clamp(_currentCamDistance / _camDist, 0f, 1f)
+            : _currentCamSide;
+
         /// <summary>M7BP 取证：头骨世界坐标（蹲下后整体高度变化）。</summary>
         public bool TryGetHeadWorld(out Vector3 head)
         {
@@ -1919,6 +1927,7 @@ void fragment() {
             _camHeight = CamHeight;
             _camDist = CamDist;
             _currentCamDistance = CamDist;
+            _currentCamSide = CamSide;
             _third = on;
             Visible = on;
             _owner.SetCameraPitchOffset(on ? CamPitch : 0f);
@@ -1947,6 +1956,7 @@ void fragment() {
             _camHeight = height;
             _camDist = dist;
             _currentCamDistance = dist;
+            _currentCamSide = side;
         }
 
         /// <summary>
@@ -1959,6 +1969,7 @@ void fragment() {
             _camHeight = MobileCamHeight;
             _camDist = MobileCamDist;
             _currentCamDistance = MobileCamDist;
+            _currentCamSide = MobileCamSide;
             _third = on;
             Visible = on;
             _owner.SetCameraPitchOffset(0f); // 移动端常规越肩不做固定俯仰偏移
@@ -2146,7 +2157,7 @@ void fragment() {
             if (!restore)
                 return;
 
-            _camera.Position = new Vector3(_camSide, _camHeight, _currentCamDistance);
+            _camera.Position = CameraLocalPosition();
             _camera.Rotation = new Vector3(CamPitch, 0f, 0f);
             _camera.Fov = CamFov;
             if (_third)
@@ -2194,7 +2205,16 @@ void fragment() {
             }
         }
 
-        /// <summary>越肩相机防穿墙：从角色头部朝相机位打一条射线，被挡就缩短距离。</summary>
+        // T1（2026-12-16）：窄走廊/小房间贴墙。旧实现两个口子：
+        // ① 零半径射线擦着墙面就放行，近剪裁面(0.05m)把墙切进画面——2F 走廊整屏灰褐、医务室/广播室右半屏是墙；
+        // ② 射线从头部打到带侧偏的 want，命中后却只缩 _currentCamDistance、侧偏仍钉在 0.5/0.85，
+        //    相机落在平行侧移线上而不是射线上，窄走廊里正好被留在墙那侧。
+        // 现在：先沿侧偏方向球扫掠（撞墙收侧偏），再沿「头→相机」整条偏移球扫掠（按安全比例同时缩距离与侧偏，
+        // 相机始终留在射线上）。球半径 0.28m 大于近剪裁面，贴着墙也是整屏实体墙面而不是切面。
+        private const float CamProbeRadius = 0.28f;
+        private const float CamProbeMargin = 0.03f;
+
+        /// <summary>越肩相机防穿墙：球扫掠收侧偏 + 收臂，相机始终留在「头→机位」射线上。</summary>
         private void UpdateCameraCollision(float delta)
         {
             // 取证机位允许负距离（相机放到角色前方），这种机位不做碰撞/淡出。
@@ -2207,37 +2227,73 @@ void fragment() {
             }
 
             var space = _owner.GetWorld3D().DirectSpaceState;
-            // 起点放头部（不再带肩侧偏移）：带偏移时人贴着柱子站，起点会落进柱子内部，
-            // Godot 默认 hit_from_inside=false 的射线直接穿过去，相机就停在柱子里——
-            // 2026-12-13 真机截图里主角被整根灯柱挡没，就是这个原因。
-            Vector3 from = _owner.GlobalPosition + new Vector3(0f, _camHeight, 0f);
-            Vector3 want = _owner.GlobalPosition + _owner.GlobalTransform.Basis * new Vector3(_camSide, _camHeight, _camDist);
-            var query = PhysicsRayQueryParameters3D.Create(from, want, uint.MaxValue,
-                new Godot.Collections.Array<Rid> { _owner.GetRid() });
-            query.HitFromInside = true;
-            var hit = space.IntersectRay(query);
-            float target = _camDist;
-            if (hit.Count > 0)
+            _camProbeShape ??= new SphereShape3D { Radius = CamProbeRadius };
+            var exclude = new Godot.Collections.Array<Rid> { _owner.GetRid() };
+            // 起点放头部（不再带肩侧偏移）：带偏移时人贴着柱子站，起点会落进柱子内部。
+            Vector3 head = _owner.GlobalPosition + new Vector3(0f, _camHeight, 0f);
+            Basis basis = _owner.GlobalTransform.Basis;
+
+            // 1) 收侧偏：沿肩侧方向球扫掠，撞到墙/门框就把侧偏收到撞点（走廊贴墙时相机收到正后方）。
+            float allowedSide = _camSide;
+            if (Mathf.Abs(_camSide) > 0.001f)
             {
-                var point = (Vector3)hit["position"];
-                // 按「命中点占全长的比例」换算回相机距离：相机轴带肩侧偏移，
-                // 直接减 (want-point) 会把横向分量算成纵深，贴柱时拉得过头。
-                float full = Mathf.Max(0.01f, (want - from).Length());
-                float t = Mathf.Clamp((point - from).Length() / full, 0f, 1f);
-                target = Mathf.Max(0.45f, _camDist * t - 0.20f);
+                float sideSafe = CastSafeFraction(space, head, basis * new Vector3(_camSide, 0f, 0f), exclude);
+                allowedSide = _camSide * sideSafe;
+            }
+            float sideSpeed = Mathf.Abs(allowedSide) < Mathf.Abs(_currentCamSide) ? 24f : 5f;
+            _currentCamSide = Mathf.MoveToward(_currentCamSide, allowedSide, sideSpeed * delta);
+
+            // 2) 收臂：沿整条偏移球扫掠；安全比例同时缩放侧偏与距离（CameraLocalPosition 按同一比例算 X）。
+            Vector3 offset = basis * new Vector3(_currentCamSide, 0f, _camDist);
+            float full = offset.Length();
+            float target = _camDist;
+            if (full > 0.001f)
+            {
+                float safe = CastSafeFraction(space, head, offset, exclude);
+                float allowedLen = Mathf.Max(0f, full * safe - CamProbeMargin);
+                target = Mathf.Max(0.05f, _camDist * (allowedLen / full));
             }
 
             // 收快放慢：贴墙时立刻拉近，离开墙面时缓慢回位，避免镜头“弹”。
             float speed = target < _currentCamDistance ? 24f : 5f;
             _currentCamDistance = Mathf.MoveToward(_currentCamDistance, target, speed * delta);
-            _camera.Position = new Vector3(_camSide, _camHeight, _currentCamDistance);
+            _camera.Position = CameraLocalPosition();
 
-            // 近距：FOV 从 40° 放宽到 52°，角色背/背包不再占满画面；
-            // 小于 0.78m 时隐藏角色，退化成肩后第一人称，避免镜头穿进后脑。
+            // 近距：FOV 从 50/60° 放宽到 58°，角色背/背包不再占满画面；
+            // 小于 1.1m 时隐藏角色，退化成肩后第一人称，避免镜头穿进后脑。
             float close = Mathf.Clamp(
                 (_camDist - _currentCamDistance) / Mathf.Max(0.01f, _camDist - 1.1f), 0f, 1f);
             _camera.Fov = Mathf.Lerp(CamFov, 58f, close);
             Visible = _currentCamDistance > 1.1f;
+        }
+
+        /// <summary>T1：从 from 沿 motion 球扫掠，返回不碰墙的安全比例 [0,1]；起点已重叠时 Godot 返回 0。</summary>
+        private float CastSafeFraction(PhysicsDirectSpaceState3D space, Vector3 from, Vector3 motion,
+            Godot.Collections.Array<Rid> exclude)
+        {
+            var parameters = new PhysicsShapeQueryParameters3D
+            {
+                Shape = _camProbeShape,
+                Transform = new Transform3D(Basis.Identity, from),
+                Motion = motion,
+                CollisionMask = uint.MaxValue,
+                CollideWithBodies = true,
+                CollideWithAreas = false,
+                Exclude = exclude,
+            };
+            float[] cast = space.CastMotion(parameters);
+            if (cast == null || cast.Length == 0)
+                return 1f;
+            return Mathf.Clamp(cast[0], 0f, 1f);
+        }
+
+        /// <summary>T1：相机本地坐标。收臂时侧偏按 _currentCamDistance/_camDist 同比缩，保证相机在射线上。</summary>
+        private Vector3 CameraLocalPosition()
+        {
+            float ratio = _camDist > 0.01f
+                ? Mathf.Clamp(_currentCamDistance / _camDist, 0f, 1f)
+                : 1f;
+            return new Vector3(_currentCamSide * ratio, _camHeight, _currentCamDistance);
         }
 
         public override void _Process(double delta)
