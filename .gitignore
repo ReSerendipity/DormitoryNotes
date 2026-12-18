@@ -42,6 +42,7 @@ reports/scene-props-batch/
 
 # gdUnit4Net adapter 运行时暂存类（每次 dotnet test 自动生成，产物不入库）
 tests/Integration/gdunit4_testadapter_v5/
+tests/Integration/TestResults/
 
 # ── 本地取证产物（M7AU 整理）────────────────────────────────────────────
 # 迭代截图/日志按轮次堆积，当前约 3.3GB（p22 1699 张、char 938 张等），默认不入库。
@@ -51,6 +52,7 @@ reports/**/*.jpg
 reports/**/*.jpeg
 reports/**/*.log
 reports/**/*.import
+reports/project.godot
 reports/char/
 reports/*.txt
 reports/*.py
