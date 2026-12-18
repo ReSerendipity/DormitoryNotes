@@ -33,4 +33,28 @@
     <ProjectReference Include="..\..\DormitoryNotesGodot.csproj" />
   </ItemGroup>
 
+  <!-- gdUnit4 5.1.0-rc7 的 GodotProjectPacker 会扫描引用工程中的普通目录；
+       builds/ 导出产物可达十几 GB，reports/*.log 也可能被外部探针进程独占。
+       Packer 会把含 project.godot 的目录视为嵌套 Godot 工程并跳过（实测 .gdignore
+       与 Windows Hidden 属性均不被 Packer 识别）。测试前幂等生成跳过标记。 -->
+  <PropertyGroup>
+    <MainGodotProjectDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\'))</MainGodotProjectDir>
+  </PropertyGroup>
+
+  <Target Name="EnsureGdUnitPackSkipMarkers" BeforeTargets="Build;VSTest;Test">
+    <MakeDir Directories="$(MainGodotProjectDir)builds;$(MainGodotProjectDir)reports" />
+    <WriteLinesToFile
+      File="$(MainGodotProjectDir)builds\project.godot"
+      Lines="config_version=5"
+      Overwrite="false"
+      Encoding="UTF-8"
+      Condition="!Exists('$(MainGodotProjectDir)builds\project.godot')" />
+    <WriteLinesToFile
+      File="$(MainGodotProjectDir)reports\project.godot"
+      Lines="config_version=5"
+      Overwrite="false"
+      Encoding="UTF-8"
+      Condition="!Exists('$(MainGodotProjectDir)reports\project.godot')" />
+  </Target>
+
 </Project>
