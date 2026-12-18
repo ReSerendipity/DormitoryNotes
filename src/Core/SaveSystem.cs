@@ -132,12 +132,25 @@ namespace DormitoryNotes.Core
         // 对外入口
         // ──────────────────────────────────────────────
 
+        /// <summary>
+        /// 读档还原期间为 true：读档会经 TimeManager.RestoreTime 发布 TimePeriodChangedEvent，
+        /// 若还原后的时段正好是午休/熄灯，未加锁会把半还原状态写回自动槽，覆盖玩家真正的自动档。
+        /// </summary>
+        private bool _restoring;
+
         private void OnPeriodChanged(TimePeriodChangedEvent e)
         {
-            if (!IsAutoSavePeriod(e.NewPeriod, _autoSavePeriods))
+            if (!ShouldAutoSaveOnPeriodChange(e.NewPeriod, _restoring, _autoSavePeriods))
                 return;
 
             SaveToSlot(AutoSlotName, auto: true);
+        }
+
+        /// <summary>时段事件是否应触发自动存档（还原进行中一律不写，防止读档反覆盖自动档）。</summary>
+        public static bool ShouldAutoSaveOnPeriodChange(TimePeriod newPeriod, bool restoring,
+            TimePeriod[] autoSavePeriods)
+        {
+            return !restoring && IsAutoSavePeriod(newPeriod, autoSavePeriods);
         }
 
         /// <summary>
@@ -357,21 +370,40 @@ namespace DormitoryNotes.Core
         private bool LoadFromSlot(string slotName)
         {
             string path = SlotPath(_saveRootDir, slotName);
-            if (!File.Exists(path))
+            string backupPath = BackupPath(path);
+            bool mainExists = File.Exists(path);
+            // 主档缺失但 .bak 完好（如上次恢复失败/被外部删除）同样算有档可救；
+            // 只有两者都不存在才判「该槽位没有存档」。
+            if (!mainExists && !File.Exists(backupPath))
             {
                 EventBus.Publish(new NoticeEvent("该槽位没有存档。"));
                 return false;
             }
 
-            SaveData? data;
-            try
+            SaveData? data = null;
+            if (mainExists)
             {
-                data = Read(path);
+                try
+                {
+                    data = Read(path);
+                }
+                catch (Exception e)
+                {
+                    data = null;
+                    GD.PrintErr($"[Save] 读取 {path} 失败：" + e.Message);
+                }
             }
-            catch (Exception e)
+
+            // 主档损坏/缺失/不可读时先尝试上一份原子写留下的 .bak；仍不可用才另存损坏件并失败。
+            bool recoveredFromBackup = false;
+            if (data == null)
             {
-                data = null;
-                GD.PrintErr($"[Save] 读取 {path} 失败：" + e.Message);
+                SaveData? backup = ReadBackup(backupPath);
+                if (backup != null)
+                {
+                    data = backup;
+                    recoveredFromBackup = true;
+                }
             }
 
             if (data == null)
@@ -397,9 +429,27 @@ namespace DormitoryNotes.Core
                 return false;
             }
 
+            if (recoveredFromBackup)
+            {
+                // 写回成功才宣告「已自动恢复」；失败时数据已在内存里可用，但主档仍未重建，
+                // 必须如实提示，不虚报。RestoreMainFromBackup 会先把坏主档挪走，
+                // 因此写回失败也不会让下一次 TryWriteAtomic 把坏档拷进 .bak 覆盖唯一好档。
+                if (RestoreMainFromBackup(path, backupPath))
+                {
+                    GD.PushWarning("[Save] 主档损坏或缺失，已从 .bak 自动恢复：" + path);
+                    EventBus.Publish(new NoticeEvent("主存档损坏，已从上一份备份自动恢复。"));
+                }
+                else
+                {
+                    GD.PrintErr("[Save] 已从 .bak 读取，但写回主档失败：" + path);
+                    EventBus.Publish(new NoticeEvent(
+                        "主存档损坏，已从上一份备份读取；写回主档失败，下次存档将重新生成主档。"));
+                }
+            }
+
             Migrate(data);
 
-            // 压缩学期（8 天）存档口径：旧长学期档（第 9 天以后）或异常天数不静默越界，
+            // 当前学期（GameConstants.SemesterDays）存档口径：超出当前学期天数或异常天数不静默越界，
             // 明确提示后钳到学期最后一天；后续由 RestoreProgress 按钳后的天数还原日历。
             int rawDay = data.CurrentDay;
             int clampedDay = GameManager.ClampDayToSemester(rawDay);
@@ -494,38 +544,116 @@ namespace DormitoryNotes.Core
                 return;
             }
 
-            gm.RestoreProgress(data.CurrentDay);
+            _restoring = true;
+            try
+            {
+                gm.RestoreProgress(data.CurrentDay);
 
-            if (gm.Time != null)
-                gm.Time.RestoreTime(data.CurrentTime);
+                if (gm.Time != null)
+                    gm.Time.RestoreTime(data.CurrentTime);
 
-            if (gm.Pressure != null)
-                gm.Pressure.ApplySave(data.PressureValue, data.ConsecutiveLowSanityDays);
+                if (gm.Pressure != null)
+                    gm.Pressure.ApplySave(data.PressureValue, data.ConsecutiveLowSanityDays);
 
-            if (gm.Sanity != null)
-                gm.Sanity.ApplySave(data.SanityValue, data.PressureValue);
+                if (gm.Sanity != null)
+                    gm.Sanity.ApplySave(data.SanityValue, data.PressureValue);
 
-            if (gm.Violation != null)
-                gm.Violation.ApplySave(data.ViolationScore);
+                if (gm.Violation != null)
+                    gm.Violation.ApplySave(data.ViolationScore);
 
-            if (gm.Punishment != null)
-                gm.Punishment.ApplySave(data.Punishment);
+                if (gm.Punishment != null)
+                    gm.Punishment.ApplySave(data.Punishment);
 
-            // 业务系统按各自实现还原（背包需要 ItemCatalog 解析 id）
-            EventBus.Publish(new ApplySaveEvent(data));
+                // 业务系统按各自实现还原（背包需要 ItemCatalog 解析 id）
+                EventBus.Publish(new ApplySaveEvent(data));
+            }
+            finally
+            {
+                _restoring = false;
+            }
+        }
+
+        private static string BackupPath(string path) => path + ".bak";
+
+        /// <summary>读取原子写保留的上一份存档（.bak）；缺失或损坏返回 null。</summary>
+        public static SaveData? ReadBackup(string backupPath)
+        {
+            if (!File.Exists(backupPath))
+                return null;
+            try
+            {
+                return DeserializeSaveData(File.ReadAllText(backupPath));
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 用已校验的 .bak 重建主档：先把损坏主档挪成 <c>.corrupt-&lt;时间戳&gt;</c>
+        /// （缺失时无事发生），再把 .bak 拷到 .tmp 后同目录 Move 覆盖。返回是否写回成功。
+        ///
+        /// 关键点：坏主档被「挪走」而不是只拷贝一份——这样即使下面写回失败，
+        /// 主档位是空的，下一次 <see cref="TryWriteAtomic"/> 走「无旧档」分支直接从 .tmp 建主档，
+        /// 不会走到「拷贝旧档→.bak」，把唯一一份好备份覆盖成坏 JSON。
+        /// </summary>
+        private static bool RestoreMainFromBackup(string path, string backupPath)
+        {
+            if (File.Exists(path))
+            {
+                string corrupt = path + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                try
+                {
+                    File.Move(path, corrupt, true);
+                    GD.PushWarning("[Save] 损坏存档已另存到 " + corrupt);
+                }
+                catch (Exception e)
+                {
+                    // 挪不动（如被杀毒/外部进程占用）时退回另存拷贝：主档仍可被覆盖，不阻断恢复。
+                    GD.PrintErr("[Save] 损坏主档挪出失败，退回另存拷贝：" + e.Message);
+                    BackupCorrupt(path);
+                }
+            }
+
+            string tmp = path + ".tmp";
+            try
+            {
+                File.Copy(backupPath, tmp, true);
+                File.Move(tmp, path, true);
+                return true;
+            }
+            catch (Exception e)
+            {
+                GD.PrintErr("[Save] 从备份恢复主档失败：" + e.Message);
+                try
+                {
+                    if (File.Exists(tmp))
+                        File.Delete(tmp);
+                }
+                catch
+                {
+                    // 清理失败不掩盖恢复错误
+                }
+
+                return false;
+            }
         }
 
         private static void BackupCorrupt(string path)
         {
+            if (!File.Exists(path))
+                return; // 主档缺失时没有损坏件可另存（不是错误）
             try
             {
-                string backup = path + ".bak-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                // 与原子写保留的 .bak 区分开：损坏件用 .corrupt-<时间戳>，绝不覆盖可恢复的 .bak。
+                string backup = path + ".corrupt-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 File.Copy(path, backup, true);
-                GD.PushWarning("[Save] 损坏存档已备份到 " + backup);
+                GD.PushWarning("[Save] 损坏存档已另存到 " + backup);
             }
             catch (Exception e)
             {
-                GD.PrintErr("[Save] 损坏存档备份失败：" + e.Message);
+                GD.PrintErr("[Save] 损坏存档另存失败：" + e.Message);
             }
         }
 
