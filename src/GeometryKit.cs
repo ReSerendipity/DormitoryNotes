@@ -505,7 +505,7 @@ public static class GeometryKit
 
     /// <summary>
     /// P9-E 追加：把无 α 的白色底草地贴图 / 带 α 的花卉图集当裁切卡片用
-    /// （FoliageKey shader 丢弃近白与透明像素）。共享 ShaderCache；
+    /// （FoliageKey shader 丢弃近白与透明像素，并处理双面法线/透光）。共享 ShaderCache；
     /// 只用于 MultiMesh 植被，不参与 AUD-541 的 MeshInstance 集。
     /// </summary>
     public static ShaderMaterial Cc0KeyedFoliage(string name, string texturePath, Vector2 uvScale,
