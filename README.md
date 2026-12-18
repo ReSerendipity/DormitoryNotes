@@ -7,9 +7,11 @@
 
 ## 当前读数（2026-12-18 桌面端验收复核）
 
-- 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
-- xUnit：769/769（`tests/DormitoryNotesGodot.Tests.csproj`）。
-- headless：`P1A_PASS checks=1307`；`SPIKE_PASS built=1818 waypoints=5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4`。
+- 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 与 `devtools/` 均 0 条）。
+- xUnit：772/772（`tests/DormitoryNotesGodot.Tests.csproj`；含 addon 双副本哈希一致性与 `.bak` 备份恢复测试）。
+- headless：`P1A_PASS checks=1330`；`SPIKE_PASS built=1818 waypoints=5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4`。
+- **发布边界拆分（2026-12-18）**：自检/审计/截图/QA 工具已拆到独立程序集 `devtools/DormitoryNotesDevTools.csproj`（Debug 构建自动带出；Release/导出不编、不入包），主程序集只留 `src/Core/DevToolLoader.cs` 反射入口。Release 输出无 `DormitoryNotesDevTools.dll`、主 DLL 无工具类型；`tools/verify.ps1` 与 CI 已加同口径门禁。
+- **存档健壮性（2026-12-18）**：原子写 + `.bak` 自动恢复（主档损坏或缺失时用上一份 `.bak` 重建主档；写回失败不虚报成功且不覆盖好 `.bak`）；读档还原期间锁自动存档，时段事件不反写自动槽。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
 - gdUnit4Net 集成轨：4/4（1 纯逻辑 + 3 Godot 运行时冒烟）；测试工程在构建前自动为 `builds/`、`reports/` 生成嵌套 `project.godot` 跳过标记，避免打包扫描大目录与被占用日志。
 - 画质：默认 Medium（HQ-10）；2026-12-13 VIS-01 基准：Arc 核显 1920×1080 High 34.5fps / Medium 41.1fps / Low 65.3fps，详见 `reports/` 与交付报告。
@@ -30,8 +32,8 @@
 ## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口）
 
 - **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；C# 只保留碰撞体、语义区、锚点、合批与灯光。
-- **收口现状（2026-12-12 复核）**：178 件 GLB / 168.6 MB / 30 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 33 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
-- **剩余代码几何 238 处 / 3 个文件**（`CampusSpike.cs` 205、`World/ClassroomPilot.cs` 32、`PlayerAvatar.cs` 1），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `P1aSelfTest.cs`、`P22GateShot.cs`、`World/PropColliders.cs`。
+- **收口现状（2026-12-18 复核）**：193 件 GLB / 177.8 MB / 33 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 33 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
+- **剩余代码几何 44 处 / 2 个文件**（`src/CampusSpike.cs` 43、`src/PlayerAvatar.cs` 1；2026-12-18 P0-18 资产化后重冻基线），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `devtools/P1aSelfTest.cs`、`devtools/P22GateShot.cs`、`src/World/PropColliders.cs`（前两项已随工具拆出到 `devtools/`）。
 - **贴图导入**：`assets/art/models/**` 全部 `compress/mode=2`（VRAM 压缩 / BC7，法线图 `normal_map=1` 走 BC5，mipmap 保持开）；`assets/art/surfaces/AC_*` 6 张 CC0 地面图按 AUD-551 保持**无损**（压缩会在整片路面/广场上出带状）。改口径：`python art\tools\set_tex_import.py --apply` 再 `godot --headless --path . --import`，源图不动、可 `git checkout` 回退。收口实测显存 5535 → **1922 MB**（models 297 张 → 2026，再 `assets/art/textures/**` 33 张图集 → 1922）。
 - 口径总账与风险：[reports/blender-migration/FINAL.md](reports/blender-migration/FINAL.md)。
 - Blender 源文件必须入库 `art/src/<category>/*.blend`（30 个，逐批复现命令见各批 `Sxx-report.md` §可重跑命令）。
@@ -234,8 +236,8 @@ dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 dotnet test tests/DormitoryNotesGodot.Tests.csproj
 ```
 
-四条基线一键复跑（Rebuild + xUnit + headless 自检 + 场景审计，约 2.5 分钟；
-`-SkipHeadless` 只跑前两条）：
+四条基线 + 代码几何/发布边界/import 一键复跑（Rebuild + xUnit + 代码几何门控 + Release 发布边界门禁 +
+`--import` + headless 自检 + 场景审计，约 3–4.5 分钟；`-SkipHeadless` 只跑 Rebuild/xUnit/代码几何/发布边界并确认 DevTools 程序集已产出）：
 
 ```powershell
 powershell -File tools/verify.ps1
@@ -267,12 +269,16 @@ dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
   `tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj` 在 Build/VSTest 前自动确保 `builds/project.godot`
   与 `reports/project.godot` 存在，两个标记均已 .gitignore，`tests/Integration/TestResults/` 亦不入库。
 
-### CI（GitHub Actions，候拍板启用）
+### CI（GitHub Actions，已启用）
 
-`.github/workflows/ci.yml`（工程四件套 1/4·setup-godot）：windows-latest 上 Rebuild + xUnit +
-`--import` + `--audit` 四步稳定判据；**不含** 30000 帧走点全量自检（P1a 等待上限/Deadline 为本机
-墙钟标定，且 P2 贴地断言存在动画相位时序敏感抖动——见 2026-11-18 诊断），走点全量仍走本机链。
-文件头含治理 §20 对齐注记，候拍板后删注记。
+`.github/workflows/ci.yml`：
+- `dco` job：对 push/PR 新提交逐条校验 `Signed-off-by`（`tools/check_dco.py`；只约束新提交、
+  不回溯改写历史，merge commit 自动跳过）。
+- `verify` job（windows-latest）：Rebuild（Debug 下自动构建 `devtools/DormitoryNotesDevTools.csproj`）+
+  xUnit（含 addon 双副本哈希一致性）+ 代码几何门控（`art/tools/check_no_code_geom.py`）+
+  Release 发布边界门禁（`-c Release` 输出无 DevTools.dll、主 DLL 无工具类型）+ `--import` + `--audit`。**不含** 30000 帧走点全量自检（P1a 等待上限/Deadline 为本机
+  墙钟标定，且 P2 贴地断言存在动画相位时序敏感抖动——见 2026-11-18 诊断），走点全量仍走本机链
+  （`tools/verify.ps1`）。
 
 备选路径（原 Godot 驱动构建，保留为「需 SDK 8 环境」的兼容备选，不作为本机验证口径）：
 
@@ -389,7 +395,7 @@ builds/windows/
 
 ### 交付前验收（2026-11-07）
 
-- 试玩：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md`（首轮）与
+- 试玩：本地留档 `playtest-2026-11-07/report.md`（首轮，不入库）与
   `report-retest.md`（复测），截图目录 `shots/`、`shots-retest/`（本机产物不入库）。
 - 基线（HEAD `e120c99`）：Rebuild 0 警 0 错；`dotnet test` 538/538；headless
   `SPIKE_PASS built=933 waypoints=5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4` + `P1A_PASS checks=1042`；

@@ -403,7 +403,7 @@ AUD-451 口径（用户 2026-11-04 拍板确认）：原判据为「主路长度
   （按钮默认 `Stop`），保证 z 序可点击、不穿透。
 - **headless 断言**：`P1aSelfTest` P2i 真实鼠标链路新增 7 条（开始态、可命中、文案、退出+面板隐藏+
   回 Playing+输入恢复、`CurrentNpcId` 复位、可再次开启、二次告辞）；`P1A_PASS checks` 891 → 898。
-- **GUI 证据**：`C:\Users\user\TODO\reports\scene-props-batch\d3-dialogue-farewell-2026-11-06.png`（不入库）。
+- **GUI 证据**：`reports/scene-props-batch/d3-dialogue-farewell-2026-11-06.png`（本地留档，不入库）。
 
 ## 按钮 selected 第五态（D2，2026-11-06）
 
@@ -430,7 +430,7 @@ AUD-451 口径（用户 2026-11-04 拍板确认）：原判据为「主路长度
   HDR 阈值 1.2 高于普通受光表面，只让自发光进光晕（窗光 `WindowGlow` energy 3、灯头 `LampGlow` energy 2）。
 - **未动**：路灯灯位数量/位置、雾密度/雾色、`EnvironmentManager` 插值、`DayNightLighting` 曲线；
   AUD-411 `WGlow` 计数仍 4、AUD-541 应合批集合仍 830 件零违规、材质共享实例不变。
-- **证据**（不入库）：`C:\Users\user\TODO\reports\scene-props-batch\d6-bloom-on-day-2026-11-06.png`、
+- **证据**（本地留档，不入库）：`reports/scene-props-batch/d6-bloom-on-day-2026-11-06.png`、
   `d6-bloom-on-night-2026-11-06.png`，同日同机 Bloom 关闭对照 `d6-bloom-off-day-2026-11-06.png`、
   `d6-bloom-off-night-2026-11-06.png`（夜间灯头/窗光出现柔和光晕；白天窗面与夜间灯头均未过曝，
   路面/门洞可读性与关闭时一致）。
