@@ -13,7 +13,7 @@ namespace DormitoryNotes.Core
     /// </summary>
     public partial class TimeManager : Node
     {
-        // 当前游戏内时间（分钟，起始 06:00 = 360）
+        // 当前游戏内时间（分钟，起始 05:30 = 330，见 GameConstants.DayStartTime）
         public int CurrentTime { get; private set; } = GameConstants.DayStartTime;
         public TimePeriod CurrentPeriod { get; private set; }
 

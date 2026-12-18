@@ -1,9 +1,9 @@
 # 架构 — DormitoryNotes-Godot
 
 > 治理定位：`delivery=service`、`lifecycle=active`（`governance/desired-state.json`）。
-> 本文按 2026-11-03 的目录结构生成；2026-12-12 复核并重算了 §2 文件计数（含 `.uid` 侧车）。
+> 本文按 2026-11-03 的目录结构生成；2026-12-12 / 2026-12-18 复核并重算了 §2 文件计数（含 `.uid` 侧车）。
 > 数据流与边界须由维护者在实现变更时同步复核。
-> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策）。
+> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策）；2026-12-18 增补 §8 发布边界拆分（`devtools/` 独立程序集）。
 
 ## 1. 定位
 
@@ -12,20 +12,24 @@
 ## 2. 组件与依赖方向
 
 ```text
-应用层：src/ (432；其中 .cs 204)
-测试层：tests/ (274；其中 .cs 49)
-支撑层：.github/ (2)、docs/ (8)
-根级层：根级文件 (10)
+应用层：src/ (417；其中 .cs 195)
+开发工具层：devtools/ (79；其中 .cs 39) — 独立程序集，仅 Debug/编辑器构建产出
+测试层：tests/ (300；其中 .cs 62)
+支撑层：.github/ (3)、docs/ (8)
+根级层：根级文件 (13)
 ```
 
 | 组件 | 目录 | 文件数 | 代表文件 |
 |---|---|---|---|
-| `src` | `src/` | 432 | `src/CampusSpike.cs`, `src/PlayerFactory.cs`, `src/Core/InputActions.cs` |
-| `tests` | `tests/` | 274 | `tests/SaveRulesTests.cs`, `tests/Integration/` |
-| 根级文件 | `/` | 10 | `.editorconfig`, `.gitattributes`, `.gitignore`, `DormitoryNotesGodot.csproj` |
+| `src` | `src/` | 417 | `src/CampusSpike.cs`, `src/PlayerFactory.cs`, `src/Core/InputActions.cs` |
+| `devtools` | `devtools/` | 79 | `devtools/DevToolsEntry.cs`, `devtools/P1aSelfTest.cs`, `devtools/Audit/SceneWiringAudit.cs` |
+| `tests` | `tests/` | 300 | `tests/SaveRulesTests.cs`, `tests/Integration/` |
+| 根级文件 | `/` | 13 | `.editorconfig`, `.gitattributes`, `.gitignore`, `DormitoryNotesGodot.csproj` |
 | `docs` | `docs/` | 8 | `docs/agent-contract.md`, `docs/scene-wiring-audit.md` |
 
 依赖方向：入口层（应用 / 页面）调用领域层（业务模块），领域层依赖基础设施层（脚本、配置、模型资产）；反向引用不允许。
+开发工具层 `devtools/` 只做单向依赖：它编译期引用主程序集并可见其 `internal`（`InternalsVisibleTo`），主程序集不引用它——
+运行时仅由 `src/Core/DevToolLoader.cs` 在 dev 入口按名反射加载，Release/导出不产出也不包含该程序集。
 
 ## 3. 数据流
 
@@ -69,7 +73,7 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
   `docs/tuanjie-cowork-ai-asset-guide.md`；现行主角资产 `assets/art/ai_avatar_v2_*.glb`
   即该链路产物（绑骨/动作/贴图迁移细节见指南 §4/§7）。
 
-## 8. 开发态与发布边界（2026-12-12 增补）
+## 8. 开发态与发布边界（2026-12-12 增补；2026-12-18 拆分收口）
 
 - 玩家装配唯一真源 `src/PlayerFactory.cs`：生产 `CampusSpike.SpawnPlayer` 与 P1a 自检共用
   相机高 0.6 / 胶囊 0.35×1.7 / 手电 / 体力，不再各搭一套。
@@ -77,6 +81,14 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
 - 输入动作 `src/Core/InputActions.cs`：移动/跳跃/蹲/交互走 InputMap 动作名，物理键仅作默认绑定；
   改键面板与手柄只需改绑定，不动业务代码。
 - 开发态门控 `src/Core/DevMode.cs`：自检、审计、截图、QA 全旅程入口在 release 构建不可达。
-  注意代码仍在同一程序集内（C# 整程序集编译）；要真正剔除需拆独立 csproj，见
-  `reports/review-2026-12-12.md` 待办。
-- 仓库卫生：`.gitattributes` 统一 LF；`tools/verify.ps1` 一键复跑四条基线。
+- **开发工具独立程序集（2026-12-18）**：自检/审计/截图/QA 全部工具源码在 `devtools/`
+  （独立工程 `devtools/DormitoryNotesDevTools.csproj`，输出到 `.godot/mono/temp/bin/Debug/`）；
+  主工程 `DormitoryNotesGodot.csproj` 只在 `Configuration=Debug` 的 Build 后自动构建它，
+  Release/导出不编、不复制。主程序集唯一入口是 `src/Core/DevToolLoader.cs`：
+  `DevMode.Enabled` 为 true 且带 dev 参数时按名加载 `DormitoryNotesDevTools.dll`、
+  反射调用 `DevToolsEntry.DispatchHeadless / DispatchGui`；加载失败则 headless 以退出码 2 失败，
+  不再静默跑空。`export_presets.cfg` 三个预设均排除 `devtools/*`。
+  门禁：`tools/verify.ps1` 与 CI 的 Release 发布边界步骤断言 Release 输出无 DevTools.dll、
+  主 DLL 不含工具类型名。
+- 仓库卫生：`.gitattributes` 统一 LF；`tools/verify.ps1` 一键复跑（Rebuild + xUnit + 代码几何 +
+  Release 发布边界 + `--import` + headless 自检 + 场景审计）。

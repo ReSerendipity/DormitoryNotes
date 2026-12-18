@@ -1,7 +1,7 @@
 # CC0 磁盘贴图来源与使用边界（D16）
 
 本目录 `assets/art/surfaces/` 的 6 张 JPG 不是外部下载，而是**从自家 Unity 源仓
-`C:\Users\user\TODO\Unity\DormitoryNotes\Assets\Art\Textures\Surfaces\` 原样复制**。
+（本地只读参考仓，不入库；目录结构 `TODO/Unity/DormitoryNotes/Assets/Art/Textures/Surfaces/`）原样复制**。
 复制时逐文件核对「字节数 + SHA256」一致（见下表）；Godot 侧由 `--import` 生成
 `.import` 配置，运行期 `GD.Load` 只读导入结果，不落盘、不改源仓。
 
@@ -10,7 +10,7 @@
 项目纪律是「不引外部美术/音频资源」。D16 放行的是**自家源仓里已经合法入库的 CC0
 资产**，不是允许以后随便从网上找图：
 
-- 允许：从 `C:\Users\user\TODO\Unity`（只读参考源）复制已存在的 CC0 文件，保留许可留痕。
+- 允许：从本地只读参考仓的 `TODO/Unity` 目录（不入库）复制已存在的 CC0 文件，保留许可留痕。
 - 不允许：下载新图、从第三方站点/素材包引入未入库文件、修改源仓原图。
 - 新资产仍需单独拍板；本文件只覆盖下列 6 张，AUD-402 的哈希清单是硬边界。
 
@@ -65,7 +65,7 @@
 
 本目录 `assets/art/models/students/` 的 12 款 FBX 同样**不是外部下载**，而是从自家 Unity 源仓
 `Assets/Kenney/BlockyCharacters/` 原样复制（P7-1 拍板放行，D16 口径：只读复制、不下载、不改源仓）。
-复制时逐文件核对 SHA256 一致（清单硬编码在 `src/Audit/SceneWiringAudit.cs` AUD-255，缺一款/改一字节即 FAIL）。
+复制时逐文件核对 SHA256 一致（清单硬编码在 `devtools/Audit/SceneWiringAudit.cs` AUD-255，缺一款/改一字节即 FAIL）。
 许可全文见同目录 `LICENSE-kenney-blocky.txt`（CC0，Kenney）。
 
 - 范围：模型池 12 款（a/b/e/g/j/k/m/o/q/r/d/f，源仓 `NpcBuilder.BuildStudent:147` 逐款一致）；

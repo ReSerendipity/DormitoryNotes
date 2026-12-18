@@ -203,7 +203,7 @@ namespace DormitoryNotes.Core
         // ── F-0013-C2 生活费（GDD §3.6-C 按月发 / §2.5 周日补给日 / §10.909 数值锁定口径）──
         // 2026-10-08 拍板：月 600 元，早 2 / 午 6 / 晚 5（日均≈13，月餐费≈390，结余≈210 留补给）。
         public const int MoneyAllowancePerMonth = 600;              // 月发基准额（每月第一天发）
-        public const int DaysPerMonth = 30;                         // 游戏历一个月的天数（8 天试玩学期只在第 1 天发一次月钱）
+        public const int DaysPerMonth = 30;                         // 游戏历一个月的天数（每学期第 1 天发一次月钱）
         public const int MealPriceBreakfast = 2;                    // 早餐单价（元）
         public const int MealPriceLunch = 6;                        // 午餐单价（元）
         public const int MealPriceDinner = 5;                        // 晚餐单价（元）
