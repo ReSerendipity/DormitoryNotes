@@ -47,6 +47,42 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
+        public void ShouldAutoSaveOnPeriodChange_OnlyOutsideRestore()
+        {
+            var periods = new[] { TimePeriod.NoonBreak, TimePeriod.LightsOut };
+            Assert.True(SaveSystem.ShouldAutoSaveOnPeriodChange(TimePeriod.NoonBreak, false, periods));
+            Assert.True(SaveSystem.ShouldAutoSaveOnPeriodChange(TimePeriod.LightsOut, false, periods));
+            Assert.False(SaveSystem.ShouldAutoSaveOnPeriodChange(TimePeriod.NoonBreak, true, periods));
+            Assert.False(SaveSystem.ShouldAutoSaveOnPeriodChange(TimePeriod.LightsOut, true, periods));
+            Assert.False(SaveSystem.ShouldAutoSaveOnPeriodChange(TimePeriod.FreeTime, false, periods));
+        }
+
+        [Fact]
+        public void ReadBackup_ValidBakIsLoadable_MissingOrCorruptIsNull()
+        {
+            string dir = NewTempDir();
+            try
+            {
+                string main = Path.Combine(dir, "save_auto.json");
+                string bak = main + ".bak";
+                Assert.Null(SaveSystem.ReadBackup(bak));
+
+                File.WriteAllText(bak, GoldenV10Save);
+                SaveData? data = SaveSystem.ReadBackup(bak);
+                Assert.NotNull(data);
+                Assert.Equal(3, data!.CurrentDay);
+                Assert.Equal(400, data.CurrentTime);
+
+                File.WriteAllText(bak, "{ not json");
+                Assert.Null(SaveSystem.ReadBackup(bak));
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
         public void IsWithinSaveRadius_UnresolvedDistanceIsNever()
         {
             Assert.False(SaveSystem.IsWithinSaveRadius(-1f, GameConstants.ManualSaveRadius));
