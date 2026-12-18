@@ -1016,6 +1016,81 @@ public partial class P1aSelfTest : Node
         Check(noticeTexts.Exists(t => t.Contains("第 22 天") && t.Contains("第 21 天")),
             "越界档给出明确提示（第22天→第21天）");
 
+        // ── 回归（2026-12-18 审查）：读档过程中 RestoreTime 发布的时段事件不得反写自动槽 ──
+        // 自动槽存 Day2/NoonBreak 状态；另造一份 Day4/NoonBreak 手动档，读它时会从原时段
+        // 切到 NoonBreak（Triggering TimePeriodChangedEvent）。未加还原锁时 OnPeriodChanged
+        // 会把半还原状态写进 save_auto.json，覆盖刚存好的自动档。
+        clock.RestoreTime(780); // NoonBreak
+        game.RestoreProgress(2);
+        pressure.ApplySave(33f, 0);
+        Check(save.SaveAuto(), "回归前置：自动槽写入 Day2/NoonBreak 基准");
+        string autoPath = System.IO.Path.Combine(testDir, "save_auto.json");
+        string autoBefore = System.IO.File.ReadAllText(autoPath);
+        clock.RestoreTime(450); // MorningClass：非自动存档时段
+        int savesBeforeLoad = saves;
+
+        System.IO.File.WriteAllText(
+            System.IO.Path.Combine(testDir, "save_3.json"),
+            "{\"SaveVersion\":10,\"CurrentDay\":4,\"CurrentTime\":780,\"PressureValue\":50}");
+        Check(clock.CurrentPeriod == TimePeriod.MorningClass,
+            "回归前置：当前时段 MorningClass（与手动档 NoonBreak 不同）");
+        Check(save.LoadManualSlot(3), "读 Day4/NoonBreak 手动档成功");
+        Check(clock.CurrentPeriod == TimePeriod.NoonBreak && game.CurrentDay == 4,
+            "读档切到 NoonBreak：时段事件已发布");
+        Check(saves == savesBeforeLoad, "读档触发的 TimePeriodChangedEvent 不写自动槽");
+        Check(System.IO.File.ReadAllText(autoPath) == autoBefore,
+            "save_auto.json 内容未被读档反写（自动档未被半还原状态覆盖）");
+
+        // ── .bak 兜底：主档损坏时优先从原子写留下的 .bak 恢复 ──
+        // 写两次：第二次把第一份（Day5/450）原子留作 save_3.json.bak。
+        string slotPath = System.IO.Path.Combine(testDir, "save_3.json");
+        string bakSource = "{\"SaveVersion\":10,\"CurrentDay\":5,\"CurrentTime\":450}";
+        Check(SaveSystem.TryWriteAtomic(slotPath, bakSource, out string bakErr), bakErr);
+        Check(SaveSystem.TryWriteAtomic(slotPath,
+                "{\"SaveVersion\":10,\"CurrentDay\":6,\"CurrentTime\":450}", out bakErr), bakErr);
+        // 此时 save_3.json.bak = Day5 v1；把主档写坏
+        System.IO.File.WriteAllText(slotPath, "{ broken json");
+        int noticesBefore = noticeTexts.Count;
+        Check(save.LoadManualSlot(3), "主档损坏时从 .bak 自动恢复并读取成功");
+        Check(game.CurrentDay == 5 && clock.CurrentTime == 450,
+            ".bak 兜底还原到上一份完整存档（Day5/450）");
+        Check(System.IO.File.ReadAllText(slotPath) == bakSource,
+            "损坏主档被 .bak 原子替换，槽位恢复可读");
+        Check(!System.IO.File.Exists(slotPath + ".tmp"),
+            ".bak 恢复后不残留 .tmp");
+        Check(System.IO.Directory.GetFiles(testDir, "save_3.json.corrupt-*").Length == 1,
+            "损坏主档另存为 .corrupt-<时间戳>（不覆盖 .bak）");
+        Check(System.IO.File.Exists(slotPath + ".bak"),
+            ".bak 仍在（损坏件没有占用 .bak 命名）");
+        Check(noticeTexts.Count > noticesBefore
+              && noticeTexts.Exists(t => t.Contains("已从上一份备份自动恢复")),
+            "从 .bak 恢复时给出明确提示");
+
+        // ── .bak 兜底（续）：主档被删/丢失、.bak 完好 → 同样重建主档，而不是误报「该槽位没有存档」──
+        System.IO.File.Delete(slotPath);
+        Check(!System.IO.File.Exists(slotPath) && System.IO.File.Exists(slotPath + ".bak"),
+            "前置：主档已删除，.bak 仍在");
+        int missNoticesBefore = noticeTexts.Count;
+        Check(save.LoadManualSlot(3), "主档缺失时从 .bak 恢复并读取成功");
+        Check(System.IO.File.Exists(slotPath) && System.IO.File.ReadAllText(slotPath) == bakSource,
+            "缺失主档已由 .bak 重建（内容一致）");
+        Check(game.CurrentDay == 5 && clock.CurrentTime == 450,
+            "缺失主档恢复后进度还原为 Day5/450");
+        Check(noticeTexts.Count > missNoticesBefore
+              && noticeTexts.Exists(t => t.Contains("已从上一份备份自动恢复")),
+            "缺失主档恢复同样给出明确提示（未误报没有存档）");
+        Check(!noticeTexts.Exists(t => t.Contains("该槽位没有存档")),
+            "缺失主档但 .bak 完好时不提示「该槽位没有存档」");
+
+        // ── .bak 也救不回（主档缺失 + .bak 损坏）才判「没有存档」──
+        System.IO.File.Delete(slotPath);
+        System.IO.File.WriteAllText(slotPath + ".bak", "{ broken backup");
+        int deadBefore = noticeTexts.Count;
+        Check(!save.LoadManualSlot(3), "主档与 .bak 都不可用时读档失败");
+        Check(noticeTexts.Count > deadBefore
+              && noticeTexts.Exists(t => t.Contains("该槽位没有存档") || t.Contains("已损坏")),
+            "双档不可用时给出明确失败提示");
+
         save.Free(); punishment.Free(); violation.Free();
         sanity.Free(); pressure.Free(); clock.Free(); game.Free();
         EventBus.ClearAll();
