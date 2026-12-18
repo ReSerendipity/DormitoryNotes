@@ -5,12 +5,13 @@
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
 
-## 当前读数（2026-12-13 CTL-02/CTL-04/DLG-04 收口后复核）
+## 当前读数（2026-12-18 桌面端验收复核）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 0 条）。
-- xUnit：724/724（`tests/DormitoryNotesGodot.Tests.csproj`）。
-- headless：`P1A_PASS checks=1201`（2026-12-13 四批后：CTL-04 +13、DLG-04 +11、CTL-02 +3、ART-01 +3）；`SPIKE_PASS built=1700 waypoints=5 walked=101.3m on_floor=True` + `DORM2F_WALK 4/4`。
+- xUnit：769/769（`tests/DormitoryNotesGodot.Tests.csproj`）。
+- headless：`P1A_PASS checks=1307`；`SPIKE_PASS built=1818 waypoints=5 walked=101.4m on_floor=True` + `DORM2F_WALK 4/4`。
 - 场景审计：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`。
+- gdUnit4Net 集成轨：4/4（1 纯逻辑 + 3 Godot 运行时冒烟）；测试工程在构建前自动为 `builds/`、`reports/` 生成嵌套 `project.godot` 跳过标记，避免打包扫描大目录与被占用日志。
 - 画质：默认 Medium（HQ-10）；2026-12-13 VIS-01 基准：Arc 核显 1920×1080 High 34.5fps / Medium 41.1fps / Low 65.3fps，详见 `reports/` 与交付报告。
 - VIS-02：Medium/High 均挂 PostGrade，Low 不挂；Medium 阴影改 2 splits / 20m。ART-01 后（六个减面 NPC）两次热跑 `--p22-perf --quality=Medium` 17.96/18.26ms（55.7/54.8fps、dc 557、prim 1,134,034、VRAM 1797MB）；全量 HQ NPC 版本曾 23.9–24.4ms（41fps），已用 25% 减面 + 28m 可见距离压回。High 保持 4 splits / 70m。
 - **CTL-04 改键面板（`63edf7a`）**：前进/后退/左移/右移/冲刺/跳跃/蹲/交互/对话推进/切视角 10 个动作可改键盘主键；Esc 保留、同键冲突整条拒绝并提示占用者；`ui_settings.cfg` 新增 `keybindings` 段，启动在建场景前读入。手柄按钮/摇杆轴保持默认。xUnit +14、P1A +13。
@@ -259,9 +260,12 @@ dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
   / `gdUnit4.analyzers 1.1.0`——master 线为唯一官方同时支持 Godot v4.7.2 mono + .NET 8/10 的版本线；
   升 stable 候上游发版。依赖依据 [wheels-survey](reports/wheels-survey-2026-11-18.md) §6 第 2 项。
 - 未设 `GODOT_BIN` 时 `[RequireGodotRuntime]` 用例被适配器跳过，LogicOnly 用例仍可跑（官方降级语义）。
-- 判据铁律：本轨只证「框架 × 引擎」链路可用（当前 3 个冒烟），不新增域判据——域判据归属仍在
+- 判据铁律：本轨只证「框架 × 引擎」链路可用（当前 4 个用例：1 纯逻辑 + 3 Godot 运行时冒烟），不新增域判据——域判据归属仍在
   xUnit 双轨与 P1a（判据只增不减）。
 - `tests/Integration/gdunit4_testadapter_v5/` 为 adapter 运行时暂存类（每次自动生成），已 .gitignore。
+- gdUnit Packer 会跳过 `.godot`/`bin`/`obj`/含 `project.godot` 的嵌套工程，但不认 `.gdignore` 或 Windows Hidden；因此
+  `tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj` 在 Build/VSTest 前自动确保 `builds/project.godot`
+  与 `reports/project.godot` 存在，两个标记均已 .gitignore，`tests/Integration/TestResults/` 亦不入库。
 
 ### CI（GitHub Actions，候拍板启用）
 
