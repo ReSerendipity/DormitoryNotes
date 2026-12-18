@@ -2,7 +2,7 @@
 // Grass.png 没有 alpha 通道，白底是图集背景；本 shader 丢弃近白像素，
 // 并按 uv_scale 取左/局部条带。只用于 MultiMesh 卡片，不写回贴图。
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, depth_draw_opaque, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 uv_offset = vec2(0.0);
@@ -18,13 +18,24 @@ void fragment() {
     vec2 uv = uv_offset + UV * uv_scale;
     vec4 tex = texture(albedo_tex, uv);
     float min_channel = min(min(tex.r, tex.g), tex.b);
-    if (min_channel > key_threshold || tex.a < alpha_cutoff) {
+
+    // Grass.png 没有 Alpha，靠白底亮度键；Flowers.png 有 Alpha，低阈值裁切可保留
+    // ETC2/mipmap 缩小后的花瓣轮廓。橙底色键只清理边缘半透明混色，避免误伤暖色花瓣。
+    bool white_keyed = min_channel > key_threshold;
+    bool alpha_keyed = tex.a < alpha_cutoff;
+    bool edge_color_keyed = key_tolerance > 0.0
+            && tex.a < 0.98
+            && distance(tex.rgb, key_color) < key_tolerance;
+    if (white_keyed || alpha_keyed || edge_color_keyed) {
         discard;
     }
-    if (key_tolerance > 0.0 && distance(tex.rgb, key_color) < key_tolerance) {
-        discard;
-    }
+
     ALBEDO = tex.rgb;
+    ALPHA = tex.a;
+    ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
+    // 交叉卡片随机朝向，背面法线必须翻转并补少量透光；否则门柱阴影里的花会读成黑红块。
+    NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+    BACKLIGHT = tex.rgb * 0.16;
     ROUGHNESS = 0.92;
     SPECULAR = 0.1;
 }

@@ -3827,8 +3827,11 @@ public partial class CampusSpike : Node3D
             Cc0NatureDir + "Leaves_NormalTree_C.png", new Color(0.42f, 0.50f, 0.32f));
         ShaderMaterial leafPine = GeometryKit.TreeLeaf("TreeV2LeafPine",
             Cc0NatureDir + "Leaf_Pine_C.png", new Color(0.30f, 0.40f, 0.27f));
+        // Leaves_TwistedTree_C.png 是纯红叶片剪影（RGB 167/23/23），TreeLeaf 再乘绿色 tint
+        // 只会得到近黑/暗红块（校门 TreeV2_Bush_02/03 贴地即呈黑紫椭圆碎片）。
+        // 灌木改用正常绿叶图集 + 轻微提亮 tint，与 tree_plane_v2 同一绿色族。
         ShaderMaterial leafBush = GeometryKit.TreeLeaf("TreeV2LeafBush",
-            Cc0NatureDir + "Leaves_TwistedTree_C.png", new Color(0.38f, 0.46f, 0.31f));
+            Cc0NatureDir + "Leaves_NormalTree_C.png", new Color(0.44f, 0.54f, 0.33f));
 
         (string Model, string Name, Vector3 Pos, float Yaw, float Scale, bool Collider)[] specs =
         {
@@ -4177,26 +4180,28 @@ public partial class CampusSpike : Node3D
             Place(new Vector3(x, 0.02f, -51.8f), 0.90f + 0.14f * (i % 3));
         }
 
-        // S14：卡片几何换 veg_flower_card.glb（3 张高低错落的交叉面），材质仍是
-        // Cc0KeyedFoliage 的三档 uv_offset/uv_scale（AUD-722 按贴图族与批次数判）。
+        // S14：卡片几何换 veg_flower_card.glb（3 张高低错落的交叉面）。
+        // Flowers.png 原图集里五朵花矩形包围盒互相重叠，直接按 UV 裁框会把邻花碎片带进来；
+        // 这里改用逐朵提取的独立透明贴图（名字仍以 Flowers.png 结尾，AUD-722 贴图族判据不变）。
         var mesh = LoadVegMesh("veg_flower_card");
         if (mesh == null)
             return;
-        (string Name, Vector2 Offset, Vector2 Scale)[] variants =
+        (string Name, string TextureFile)[] variants =
         {
-            ("Cc0_FlowersCream", new Vector2(0.02f, 0.02f), new Vector2(0.46f, 0.42f)),
-            ("Cc0_FlowersPink", new Vector2(0.34f, 0.32f), new Vector2(0.32f, 0.36f)),
-            ("Cc0_FlowersYellow", new Vector2(0.64f, 0.55f), new Vector2(0.33f, 0.43f)),
+            ("Cc0_FlowersCream", "CreamFlowers.png"),
+            ("Cc0_FlowersPink", "PinkFlowers.png"),
+            ("Cc0_FlowersYellow", "YellowFlowers.png"),
         };
         for (int i = 0; i < variants.Length; i++)
         {
-            var (name, offset, uvScale) = variants[i];
+            var (name, textureFile) = variants[i];
             ShaderMaterial mat = GeometryKit.Cc0KeyedFoliage(name,
-                Cc0NatureDir + "Flowers.png", uvScale, offset, 0.99f);
+                Cc0NatureDir + textureFile, Vector2.One, Vector2.Zero, 0.99f);
             mat.SetShaderParameter("key_color", new Color(1.0f, 0.376f, 0.145f));
             mat.SetShaderParameter("key_tolerance", 0.10f);
-            mat.SetShaderParameter("alpha_cutoff", 0.80f);
-            AddFoliageBatch(group, name + "Batch", mesh, mat, transforms[i]);
+            mat.SetShaderParameter("alpha_cutoff", 0.42f);
+            // 小型交叉花卡不投影：alpha 裁切阴影在低机位容易形成碎黑块，且草丛也已关投影。
+            AddFoliageBatch(group, name + "Batch", mesh, mat, transforms[i], false);
         }
     }
 
