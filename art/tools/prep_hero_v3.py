@@ -11,7 +11,7 @@ import os
 import bpy
 from mathutils import Vector
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "assets", "art", "raw", "ai_hero_v3_tripo.fbx")
 OUT = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v3.glb")
 TARGET_TRIS = 120_000

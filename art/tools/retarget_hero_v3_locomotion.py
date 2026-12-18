@@ -19,7 +19,7 @@ import sys
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC_WALK = os.path.join(ROOT, "assets", "art", "ai_avatar_v2_walk.glb")
 RIG = os.path.join(ROOT, "assets", "art", "raw", "ai_hero_v3_rigged.fbx")
 OUT = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v3_all.glb")

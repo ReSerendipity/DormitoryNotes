@@ -3,7 +3,8 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-p = Path(r"C:\Users\user\repo\DormitoryNotes\assets\art\models\avatar\ai_hero_v4_hq.glb")
+ROOT = Path(__file__).resolve().parents[2]
+p = ROOT / "assets" / "art" / "models" / "avatar" / "ai_hero_v4_hq.glb"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.render.fps = 60
 bpy.ops.import_scene.gltf(filepath=str(p))

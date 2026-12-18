@@ -1,6 +1,9 @@
-$adb = 'C:\Users\HONOR\AppData\Local\Android\Sdk\platform-tools\adb.exe'
-$repo = 'C:\Users\HONOR\repo\DormitoryNotes'
-$dev = 'dc57ebe3'
+$adb = if ($env:ADB) { $env:ADB } else {
+    $cmd = Get-Command adb -ErrorAction SilentlyContinue
+    if ($cmd) { $cmd.Source } else { 'adb' }
+}
+$repo = Split-Path -Parent $PSScriptRoot
+$dev = if ($env:ANDROID_SERIAL) { $env:ANDROID_SERIAL } else { 'dc57ebe3' }
 $log = Join-Path $repo 'reports\_val04c-run.log'
 "VAL04 start $(Get-Date -Format 'HH:mm:ss')" | Out-File -FilePath $log -Encoding utf8
 
