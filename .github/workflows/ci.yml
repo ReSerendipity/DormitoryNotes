@@ -5,12 +5,14 @@
 # 引入依据：reports/wheels-survey-2026-11-18.md §6 第 1 项
 #    （工程外围四件套·不碰运行时语义；用户 2026-11-18「开始动工」授权）。
 #
-# 范围（首轮，全部为机器可判定的稳定判据）：
-#   1. Rebuild（D11 口径：csproj 直构，非 slnx）
-#   2. dotnet test（xUnit 双轨纯逻辑，迁移计划 §8-6）
-#   3. godot --headless --import（FBX 等导入产物重建——2026-11-18 实测：缓存缺失时
+# 范围（全部为机器可判定的稳定判据）：
+#   0. DCO 门控：push/PR 新提交必须带 Signed-off-by（tools/check_dco.py；不回溯改写历史）
+#   1. Rebuild（D11 口径：csproj 直构，非 slnx；Debug 下同时构建 devtools/DevTools 工程）
+#   2. dotnet test（xUnit 双轨纯逻辑，迁移计划 §8-6；含 addon 双副本哈希一致性）
+#   3. 代码几何门控：art/tools/check_no_code_geom.py（只许降不许升）
+#   4. godot --headless --import（FBX 等导入产物重建——2026-11-18 实测：缓存缺失时
 #      headless 运行时模型加载失败走胶囊兜底，CI 全新 runner 必须先 import）
-#   4. godot --headless -- --audit（SceneWiringAudit 结构审计，退出码 0/1 门控）
+#   5. godot --headless -- --audit（SceneWiringAudit 结构审计，退出码 0/1 门控）
 #
 # 明确不含 30000 帧走点全量自检（P1a/SPIKE/DORM2F）：
 #   - P1aWaitLimitSec=120s 与 DeadlineSec=45s 是按本机实测标定的墙钟保险，CI runner
@@ -29,6 +31,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  dco:
+    name: dco (Signed-off-by)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        name: Checkout (full history)
+        with:
+          fetch-depth: 0
+
+      - name: Verify DCO sign-off on new commits
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            merge_base="$(git merge-base "$PR_BASE" "$PR_HEAD")"
+            python3 tools/check_dco.py --range "$merge_base..$PR_HEAD"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            python3 tools/check_dco.py --range "$PUSH_BEFORE..$PUSH_AFTER"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            python3 tools/check_dco.py --commit "$PUSH_AFTER"
+          else
+            python3 tools/check_dco.py --commit "$GITHUB_SHA"
+          fi
+
   verify:
     name: build-test-audit (windows)
     runs-on: windows-latest
@@ -62,11 +95,29 @@ jobs:
 
       # Windows runner 上 `godot` 解析到 GUI 版 exe（stdout 不入终端）；
       # 官方 mono zip 同目录自带 *_console.exe，headless 步骤统一走 console 版取证。
-      - name: Rebuild（D11 口径；基线 1 条既有 CS0219 警告，0 错误为门控）
+      - name: Rebuild（D11 口径；0 错误为门控，30 条警告全在第三方 addons/dialogue_manager，src/ 与 devtools/ 均 0 警告）
         run: dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 
       - name: Unit tests（xUnit 双轨）
         run: dotnet test tests/DormitoryNotesGodot.Tests.csproj
+
+      - name: Code geometry gate（代码盒只许降不许升）
+        run: python art/tools/check_no_code_geom.py
+
+      # 发布边界门禁（2026-12-18 审查）：Release 输出不得出现 DevTools 程序集，主 DLL 不得含工具类型。
+      - name: Release boundary gate（发布程序集不含 DevTools）
+        run: |
+          set -euo pipefail
+          dotnet build DormitoryNotesGodot.csproj -c Release --nologo
+          if [ -f .godot/mono/temp/bin/Release/DormitoryNotesDevTools.dll ]; then
+            echo "RELEASE_BOUNDARY_FAIL: Release 输出包含 DormitoryNotesDevTools.dll"; exit 1
+          fi
+          for needle in SceneWiringAudit P1aSelfTest SpikeSelfTest HeroQualityShot QaFullJourney; do
+            if grep -aq "$needle" .godot/mono/temp/bin/Release/DormitoryNotesGodot.dll; then
+              echo "RELEASE_BOUNDARY_FAIL: Release 主程序集仍含工具类型 $needle"; exit 1
+            fi
+          done
+          echo "RELEASE_BOUNDARY_PASS"
 
       - name: Import assets（全新 runner 必须先重建导入缓存）
         run: |

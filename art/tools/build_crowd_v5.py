@@ -14,7 +14,7 @@ import os
 import bpy
 from mathutils import Matrix, Vector
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_all.glb")
 TEX_BODY = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_basecolor.jpg")
 TEX_HEAD = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_head_basecolor.png")

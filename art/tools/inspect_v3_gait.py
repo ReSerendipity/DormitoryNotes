@@ -3,7 +3,8 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-p = Path(r"C:\Users\user\repo\DormitoryNotes\assets\art\models\avatar\ai_hero_v3_all.glb")
+ROOT = Path(__file__).resolve().parents[2]
+p = ROOT / "assets" / "art" / "models" / "avatar" / "ai_hero_v3_all.glb"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(p))
 arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")

@@ -9,7 +9,7 @@ import os
 
 import bpy
 
-ROOT = r"C:\Users\HONOR\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_hq.glb")
 OUT = os.path.join(ROOT, "assets", "art", "models", "npc", "npc_lod_v1.glb")
 

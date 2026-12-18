@@ -13,7 +13,7 @@ import random
 import bpy
 from mathutils import Euler, Vector
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_DIR = os.path.join(ROOT, "assets", "art", "models", "nature")
 
 

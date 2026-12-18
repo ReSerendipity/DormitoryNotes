@@ -5,7 +5,7 @@ blender -b -P tools/blender/mainblock.py
 """
 import bpy, os, math
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "assets", "art", "mainblock_campus.glb")
 
 W, D, H = 64.0, 14.0, 28.8
