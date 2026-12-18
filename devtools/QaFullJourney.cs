@@ -163,7 +163,14 @@ public partial class QaFullJourney : Node
 
     private DateTime _startedUtc;
 
-    public override async void _Ready()
+    public override void _Ready()
+    {
+        // 2026-12-18 审查：Godot 回调不能是 async void——异常会吞掉或崩进程；
+        // 改成显式 Task 入口，内部全量 try/catch，并保证最终 Quit 永远执行。
+        _ = RunJourneyAsync();
+    }
+
+    private async Task RunJourneyAsync()
     {
         _startedUtc = DateTime.UtcNow;
         GD.Print($"QAJ_START engine-assisted automation; NOT a human playthrough; arg={RequestArg}");
@@ -205,16 +212,34 @@ public partial class QaFullJourney : Node
             RestoreEndingMarker();
         }
 
-        string reportPath = TryWriteReport();
-        int dialogues = _dialogueScriptsSeen.Count;
-        int lines = _lineCatalog.Count;
+        int exitCode = _failures == 0 ? 0 : 1;
+        try
+        {
+            string reportPath = TryWriteReport();
+            int dialogues = _dialogueScriptsSeen.Count;
+            int lines = _lineCatalog.Count;
 
-        if (_failures == 0)
-            GD.Print($"QAJ_PASS days={_days.Count} dialogues={dialogues} lines={lines} failures=0 report={reportPath}");
-        else
-            GD.Print($"QAJ_FAIL days={_days.Count} dialogues={dialogues} lines={lines} failures={_failures} report={reportPath}");
-
-        GetTree().Quit(_failures == 0 ? 0 : 1);
+            if (_failures == 0)
+                GD.Print($"QAJ_PASS days={_days.Count} dialogues={dialogues} lines={lines} failures=0 report={reportPath}");
+            else
+                GD.Print($"QAJ_FAIL days={_days.Count} dialogues={dialogues} lines={lines} failures={_failures} report={reportPath}");
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"QAJ_EXCEPTION report: {ex}");
+            exitCode = 1;
+        }
+        finally
+        {
+            try
+            {
+                GetTree().Quit(exitCode);
+            }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"QAJ_EXCEPTION quit: {ex}");
+            }
+        }
     }
 
     // ─────────────────────────────────────────────────────────────

@@ -43,30 +43,14 @@ public partial class CampusSpike : Node3D
         // 门卫室壳体（世界坐标）：x 10~14、z -4.5~-1.5、高 2.6
         var woodMat = GeometryKit.Solid("GatehouseWood", new Color(0.42f, 0.32f, 0.22f));
 
-        // 柜台：贴北墙内侧，老陈坐里头
-        group.AddChild(GeometryKit.Box("Gatehouse_Counter", new Vector3(3.2f, 0.9f, 0.5f),
-            new Vector3(12f, 0.45f, -4.2f), woodMat));
+        // 柜台：贴北墙内侧，老陈坐里头；柜台/9 格信箱/窗台/灯泡在
+        // site_gatehouse_furniture.glb（P0-18 资产化，节点名按原名），碰撞照旧在代码里。
         group.AddChild(GeometryKit.StaticBox("Gatehouse_Counter_Body", new Vector3(3.2f, 0.9f, 0.5f),
             new Vector3(12f, 0.45f, -4.2f)));
-
-        // 信箱格：东墙内侧 3×3（纯视觉，凸出 0.12m）
-        for (int i = 0; i < 3; i++)
-        {
-            for (int j = 0; j < 3; j++)
-            {
-                group.AddChild(GeometryKit.Box($"Gatehouse_Mailbox_{i}_{j}",
-                    new Vector3(0.12f, 0.32f, 0.34f),
-                    new Vector3(13.84f, 1.1f + i * 0.36f, -3.3f + j * 0.4f), woodMat));
-            }
-        }
-
-        // 窗台：家书在传达室外墙北侧的窗台上（z -4.9），给它一块 46cm 的板
-        group.AddChild(GeometryKit.Box("Gatehouse_Sill", new Vector3(0.46f, 0.05f, 0.34f),
-            new Vector3(12.4f, 0.98f, -4.9f), woodMat));
-
-        // 灯泡：2006 县中门卫室就是一盏白炽灯
-        group.AddChild(GeometryKit.Box("Gatehouse_Bulb", new Vector3(0.08f, 0.1f, 0.08f),
-            new Vector3(12f, 2.45f, -3f), GeometryKit.Glow("GatehouseBulbGlow", new Color("ffe7bd"), 1.4f)));
+        InstantiateNamedAsset(SiteAssetDir, "site_gatehouse_furniture", group,
+            "GatehouseFurnitureKit", Vector3.Zero,
+            ("Gatehouse_Bulb", GeometryKit.Glow("GatehouseBulbGlow", new Color("ffe7bd"), 1.4f)),
+            ("*", woodMat));
         group.AddChild(new OmniLight3D
         {
             Name = "Gatehouse_Light",
@@ -166,32 +150,17 @@ public partial class CampusSpike : Node3D
         const float floorY = 9.0f;
         const float doorX = 25.62f;
         const float doorZ = -83.0f;
-        const float doorW = 1.1f;
         const float doorH = 2.15f;
 
         var doorMat = GeometryKit.Solid("Dorm404Door", new Color(0.35f, 0.28f, 0.22f));
         var keeperMat = GeometryKit.Solid("Dorm404Keeper", new Color(0.26f, 0.22f, 0.18f));
 
-        // 门板：贴着东墙，面朝走廊（-X 方向）
-        var panel = GeometryKit.Box("Dorm404_DoorPanel",
-            new Vector3(0.12f, doorH, doorW),
-            new Vector3(doorX, floorY + doorH / 2f, doorZ), doorMat);
-        campus.AddChild(panel);
-        // 门框（上槛 + 两侧竖框，纯视觉，不给碰撞——门本来就进不去）
-        campus.AddChild(GeometryKit.Box("Dorm404_Lintel",
-            new Vector3(0.16f, 0.12f, doorW + 0.18f),
-            new Vector3(doorX, floorY + doorH + 0.06f, doorZ), keeperMat));
-        campus.AddChild(GeometryKit.Box("Dorm404_JambN",
-            new Vector3(0.16f, doorH, 0.09f),
-            new Vector3(doorX, floorY + doorH / 2f, doorZ - doorW / 2f - 0.045f), keeperMat));
-        campus.AddChild(GeometryKit.Box("Dorm404_JambS",
-            new Vector3(0.16f, doorH, 0.09f),
-            new Vector3(doorX, floorY + doorH / 2f, doorZ + doorW / 2f + 0.045f), keeperMat));
-
-        // 门缝下塞着的一条旧毛巾（"门缝里明明晾着毛巾"）
-        campus.AddChild(GeometryKit.Box("Dorm404_Towel",
-            new Vector3(0.1f, 0.05f, 0.42f),
-            new Vector3(doorX - 0.09f, floorY + 0.03f, doorZ + 0.18f), keeperMat));
+        // 门板/门框/旧毛巾在 dorm_404_door.glb（节点名与局部坐标照旧：门板 y=10.075
+        // 供 P1a 反查 4F 落位）；门框纯视觉，不给碰撞——门本来就进不去。
+        InstantiateNamedAsset(DormAssetDir, "dorm_404_door", campus, "Dorm404DoorKit",
+            Vector3.Zero,
+            ("Dorm404_DoorPanel", doorMat),
+            ("*", keeperMat));
 
         var sign = new Label3D
         {
@@ -232,24 +201,24 @@ public partial class CampusSpike : Node3D
         campus.AddChild(group);
 
         (string ItemId, string NodeName, string Prompt, string Notice,
-            Vector3 Pos, Color Tint, Vector3 Size)[] items =
+            Vector3 Pos, Color Tint, string Asset)[] items =
         {
             ("childhood_photo", "Comfort_ChildhoodPhoto", "翻开抽屉里的相片",
                 "一张旧照片，背面写着“七岁生日”。照片里的人笑得毫无防备。",
                 new Vector3(22.35f, 3.75f, -86.15f), new Color(0.86f, 0.82f, 0.70f),
-                new Vector3(0.22f, 0.02f, 0.16f)),
+                "prop_comfort_photo"),
             ("family_letter", "Comfort_FamilyLetter", "取走窗台上的信",
                 "母亲的字迹。末尾“家里都好，不用惦记”——那一处的墨洇开了。",
                 new Vector3(12.4f, 1.05f, -4.9f), new Color(0.88f, 0.86f, 0.78f),
-                new Vector3(0.20f, 0.02f, 0.14f)),
+                "prop_comfort_letter"),
             ("old_ticket", "Comfort_OldTicket", "捡起夹在旧刊里的票根",
                 "一张电影票根，场次早就散场了。座位号被指甲掐进了纸里。",
                 new Vector3(-44.1f, 0.45f, -55.8f), new Color(0.80f, 0.74f, 0.62f),
-                new Vector3(0.12f, 0.02f, 0.06f)),
+                "prop_comfort_ticket"),
             ("cloth_armulet", "Comfort_ClothAmulet", "捡起地上的护身符",
                 "庙里求来的红布护身符，边角磨得发白。握在手里有点温度。",
                 new Vector3(2.6f, 0.35f, 47.5f), new Color(0.62f, 0.20f, 0.18f),
-                new Vector3(0.10f, 0.06f, 0.14f)),
+                "prop_comfort_amulet"),
         };
 
         foreach (var item in items)
@@ -265,8 +234,13 @@ public partial class CampusSpike : Node3D
             });
             node.AddChild(body);
 
-            node.AddChild(GeometryKit.Box(item.NodeName + "_Mesh", item.Size, Vector3.Zero,
-                GeometryKit.Solid(item.NodeName + "_Mat", item.Tint)));
+            Node3D? itemRoot = InstantiateSiteAsset(PropAssetDir, item.Asset, node,
+                item.NodeName + "_Mesh", Vector3.Zero);
+            if (itemRoot != null)
+            {
+                OverrideAllSiteAssetMaterials(itemRoot,
+                    GeometryKit.Solid(item.NodeName + "_Mat", item.Tint));
+            }
             BuiltCount += 2;
         }
     }
@@ -440,28 +414,11 @@ public partial class CampusSpike : Node3D
             System.IO.Directory.CreateDirectory(selftestSaves);
             SaveSystem.DebugRootOverride = selftestSaves;
 
-            if (OS.GetCmdlineUserArgs().Contains(QaFullJourney.RequestArg))
+            if (!DevToolLoader.TryDispatchHeadless(this, MountRuntimeSystems,
+                    OS.GetCmdlineUserArgs()))
             {
-                // 临时 QA 全旅程：真实运行栈 + 引擎辅助传送/推钟/对话直驱。
-                // 与 SpikeSelfTest/P1aSelfTest/Audit 互斥，避免共用 EventBus 和单例。
-                MountRuntimeSystems();
-                AddChild(new QaFullJourney { Name = "QaFullJourney" });
-            }
-            else if (Audit.SceneWiringAudit.IsRequested())
-            {
-                // P3 审计链（批 1）：独立入口，不跑 P1a/SPIKE 自检，避免共用单例互扰；
-                // 装运行栈（与 GUI 同一 MountRuntimeSystems），审计对真接线判真伪
-                MountRuntimeSystems();
-                AddChild(new Audit.SceneWiringAudit { Name = "SceneWiringAudit" });
-            }
-            else if (S11Probe.IsRequested())
-            {
-                AddChild(new S11Probe { Name = "S11Probe" });
-            }
-            else
-            {
-                AddChild(new SpikeSelfTest());
-                AddChild(new P1aSelfTest()); // P1a 纯逻辑断言（EventBus/TimeRules），全过打 P1A_PASS
+                GD.PrintErr("[Dev] DevTools 入口不可用；headless 自检/审计退出。");
+                GetTree().Quit(2);
             }
         }
         else if (!Core.DevMode.Enabled)
@@ -469,169 +426,11 @@ public partial class CampusSpike : Node3D
             // 发布构建：只装正式运行栈，不认任何取证/自检参数
             MountRuntimeSystems();
         }
-        else if (UiPanelsShot.IsRequested())
+        else if (!DevToolLoader.TryDispatchGui(this, MountRuntimeSystems,
+                     OS.GetCmdlineUserArgs()))
         {
-            AddChild(new UiPanelsShot());
-        }
-        else if (HeroQualityShot.IsRequested())
-        {
-            // HQ-11 主角近景/背包/全身固定机位证据（--hero-closeup-shot 门控，dev-only）
-            AddChild(new HeroQualityShot());
-        }
-        else if (P1eHudScreenshot.IsRequested())
-        {
-            // P1e 第 12 批：HUD 渲染验证模式（--p1e-shot 用户参数门控；
-            // 默认路径零变化，spike 既有行为不动）
-            AddChild(new P1eHudScreenshot());
-        }
-        else if (P1fLightingScreenshot.IsRequested())
-        {
-            // P1f 第 20 批：昼夜光照渲染写回四时段实拍（--p1f-shot 门控，同款先例）
-            AddChild(new P1fLightingScreenshot());
-        }
-        else if (P9VisualScreenshot.IsRequested())
-        {
-            // P9-A 视觉验收固定机位 V1–V5（--p9-shot 门控，dev-only）
-            AddChild(new P9VisualScreenshot());
-        }
-        else if (P1gClassroomShot.IsRequested())
-        {
-            // M7CG 教室样板间五机位（--p1g-shot 门控，dev-only；同 --p9-shot 自装最小运行栈）
-            AddChild(new P1gClassroomShot());
-        }
-        else if (P1tTeachShot.IsRequested())
-        {
-            // S10 教学楼外壳 B + 集成取证三机位（--p1t-teach 门控，dev-only；同款最小运行栈）
-            AddChild(new P1tTeachShot());
-        }
-        else if (P1tTeachS11Shot.IsRequested())
-        {
-            // S11 立面窗阵 + 装饰验收四机位（--p1t-teach-s11 门控，dev-only）
-            AddChild(new P1tTeachS11Shot());
-        }
-        else if (P1dDormShot.IsRequested())
-        {
-            // S06 宿舍 203 集成取证四机位（--p1d-dorm 门控，dev-only；同 --p1g-shot 自装最小运行栈）
-            AddChild(new P1dDormShot());
-        }
-        else if (Art01Shot.IsRequested())
-        {
-            // ART-01 六套外观 / idle+walk 取证（--art01-shot，dev-only）
-            AddChild(new Art01Shot());
-        }
-        else if (Ctl01PillarProbe.IsRequested())
-        {
-            // CTL-01 静态遮挡取证（--ctl01-pillar 门控，dev-only）
-            AddChild(new Ctl01PillarProbe());
-        }
-        else if (T1CameraProbe.IsRequested())
-        {
-            // T1 窄空间收臂/收侧偏取证（--t1-cam-probe 门控，dev-only）
-            AddChild(new T1CameraProbe());
-        }
-        else if (StairWalkProbe.IsRequested())
-        {
-            // 楼梯通行探针（--stair-walk-probe 门控，dev-only）
-            AddChild(new StairWalkProbe());
-        }
-        else if (Ctl02FrameStrip.IsRequested())
-        {
-            // CTL-02 12 帧步态 contact sheet（--ctl02-frames 门控，dev-only）
-            AddChild(new Ctl02FrameStrip());
-        }
-        else if (Dlg03Shot.IsRequested())
-        {
-            // DLG-03 对话双人机位实拍（--dlg03-shot 门控，dev-only；走真实 FocusNode 路径）
-            AddChild(new Dlg03Shot());
-        }
-        else if (P1hHallShot.IsRequested())
-        {
-            // S07 水房 + 门厅走廊集成取证四机位（--p1h-hall 门控，dev-only；同款先例）
-            AddChild(new P1hHallShot());
-        }
-        else if (P1iUniformShot.IsRequested())
-        {
-            // S08 学生校服近景 + 三姿态穿插检查（--p1i-uniform 门控，dev-only；同款先例）
-            AddChild(new P1iUniformShot());
-        }
-        else if (P1LibShot.IsRequested())
-        {
-            // S12 图书馆集成三机位（--p1lib-shot 门控，dev-only；同款最小运行栈）
-            AddChild(new P1LibShot());
-        }
-        else if (P1SiteShot.IsRequested())
-        {
-            // S13 食堂/门卫室/校门集成六机位（--p1site-shot 门控，dev-only；同款最小运行栈）
-            AddChild(new P1SiteShot());
-        }
-        else if (S21PropShot.IsRequested())
-        {
-            // S21 操场/校园道具六机位（--s21-shot 门控，dev-only；同款最小运行栈）
-            AddChild(new S21PropShot());
-        }
-        else if (S22DormShot.IsRequested())
-        {
-            // S22 宿舍 2F 生活件四机位（--s22-shot 门控，dev-only；同款最小运行栈）
-            AddChild(new S22DormShot());
-        }
-        else if (ParityBaselineShot.IsRequested())
-        {
-            // WO-00 视觉对标基线：全校 10 机位（--parity-shot 门控，dev-only）
-            MountRuntimeSystems();
-            AddChild(new ParityBaselineShot());
-        }
-        else if (P22GateShot.IsRequested())
-        {
-            // P22 校门样板取证：门外四时段/机位（--p22-shot + --p22-tag= 门控，dev-only）
-            // 参考图需要真实 HUD/NPC/昼夜，先把运行栈装齐，再进取证脚本。
-            MountRuntimeSystems();
-            AddChild(new P22GateShot());
-        }
-        else if (P10LightingShot.IsRequested())
-        {
-            // P10 组 1 色彩分级小样：5 张固定机位 A/B（--p10-shot + --p10-tag= 门控，dev-only）
-            AddChild(new P10LightingShot());
-        }
-        else if (P11HudFadeShot.IsRequested())
-        {
-            // P11-2 HUD 按需显示取证：唤醒/空闲/再唤醒三连拍（--p11-shot 门控，dev-only）
-            AddChild(new P11HudFadeShot());
-        }
-        else if (P11NightShot.IsRequested())
-        {
-            // P11-3 夜间主视觉取证：21:30 五机位（--p11-night 门控，dev-only）
-            AddChild(new P11NightShot());
-        }
-        else if (P11TimeMatrixShot.IsRequested())
-        {
-            // P11-9 主时段矩阵：3 机位 × 4 时段（--p11-time 门控，dev-only）
-            AddChild(new P11TimeMatrixShot());
-        }
-        else if (P2SceneScreenshot.IsRequested())
-        {
-            // P2 场景接线批：命名 NPC 摆位实拍（--p2w-shot 门控，同款先例）
-            AddChild(new P2SceneScreenshot());
-        }
-        else if (P2GeometryScreenshot.IsRequested())
-        {
-            // 场景几何复刻批：新构件逐件实拍（--p2g-shot 门控，同款先例）
-            AddChild(new P2GeometryScreenshot());
-        }
-        else if (P2ScenePropsScreenshot.IsRequested())
-        {
-            // 场景件摆位批：摆件逐件实拍（--p2p-shot 门控，同款先例）
-            AddChild(new P2ScenePropsScreenshot());
-        }
-        else if (P3GuiEvidence.IsRequested())
-        {
-            // 第三轮 GUI 证据链：完整运行栈 + 真实输入路径（--p3-evidence 门控）
-            MountRuntimeSystems();
-            AddChild(new P3GuiEvidence { Name = "P3GuiEvidence" });
-        }
-        else
-        {
-            // P2 场景接线批（块 2 起）：纯 GUI 运行态装配（Unity CreateSystems/CreateUI
-            // 的 spike 子集，逐块生长——本块：GameManager/Time/压力/理智 + 背包/交互 + HUD）
+            // 无 dev 参数或 DevTools 未构建：纯 GUI 运行态装配（Unity CreateSystems/CreateUI
+            // 的 spike 子集；GameManager/Time/压力/理智 + 背包/交互 + HUD）
             MountRuntimeSystems();
         }
 
@@ -1871,22 +1670,20 @@ public partial class CampusSpike : Node3D
         var ropeMat = GeometryKit.Solid("DormSuppliesRope", new Color(0.42f, 0.33f, 0.22f));
         var paperMat = GeometryKit.Solid("DormSuppliesPaper", new Color(0.88f, 0.86f, 0.80f));
 
-        // 两张长桌并排（桌心 x=21.0 / 22.6，z=-75.6；桌面 1.6×0.7、高 0.76）
+        // 两张长桌并排（桌心 x=21.0 / 22.6，z=-75.6；桌面 1.6×0.7、高 0.76）。
+        // 桌面/8 条桌腿/签字本视觉在 dorm_supplies_station.glb（11 mesh，节点名与
+        // world 坐标同旧代码盒，DormSupplies_Desk_0_Top 等名供 P1a 查在位）；桌面碰撞照旧在下面。
+        InstantiateNamedAsset(DormAssetDir, "dorm_supplies_station", group,
+            "DormSuppliesStationKit", Vector3.Zero,
+            ("DormSupplies_Desk_*_Top", woodMat),
+            ("DormSupplies_Desk_*_Leg_*", steelMat),
+            ("DormSupplies_SignSheet", paperMat));
         for (int t = 0; t < 2; t++)
         {
             float tx = 21.0f + t * 1.6f;
             const float tz = -75.6f;
-            group.AddChild(GeometryKit.Box($"DormSupplies_Desk_{t}_Top",
-                new Vector3(1.6f, 0.06f, 0.7f), new Vector3(tx, 0.73f, tz), woodMat));
             group.AddChild(GeometryKit.StaticBox($"DormSupplies_Desk_{t}_TopBody",
                 new Vector3(1.6f, 0.06f, 0.7f), new Vector3(tx, 0.73f, tz)));
-            for (int l = 0; l < 4; l++)
-            {
-                float lx = tx + (l < 2 ? -0.7f : 0.7f);
-                float lz = tz + (l % 2 == 0 ? -0.28f : 0.28f);
-                group.AddChild(GeometryKit.Box($"DormSupplies_Desk_{t}_Leg_{l}",
-                    new Vector3(0.05f, 0.70f, 0.05f), new Vector3(lx, 0.35f, lz), steelMat));
-            }
         }
 
         // 被褥卷：桌上 4 卷 + 叠 1 卷（圆筒卷铺盖，两道麻绳箍；卷轴沿 X）
@@ -1934,10 +1731,6 @@ public partial class CampusSpike : Node3D
                 group.AddChild(ring);
             }
         }
-
-        // 签字本（摊在桌东头）
-        group.AddChild(GeometryKit.Box("DormSupplies_SignSheet",
-            new Vector3(0.22f, 0.012f, 0.30f), new Vector3(23.18f, 0.766f, -75.48f), paperMat));
 
         BuiltCount += 28;
     }
@@ -7124,6 +6917,12 @@ else
         var floorMat = GeometryKit.Solid("DormUpperFloor", new Color("8f8a82"));
         var stairMat = GeometryKit.Solid("DormUpperStair", new Color("8d8781"));
 
+        // 3F/4F 楼板（各 4 块）与梯顶平台在 dorm_upper_floors.glb（10 mesh，world 坐标，
+        // 节点名/坐标同旧代码盒：Dorm3F/4F_Slab_N 的 Position.Y=5.9/8.9 供 P1a 查落位）；
+        // 碰撞 *_Body 仍由下面循环里的 StaticBox 提供。
+        InstantiateNamedAsset(DormAssetDir, "dorm_upper_floors", group,
+            "DormUpperFloorsKit", Vector3.Zero, ("*", floorMat));
+
         const float slabThick = 0.2f;
         foreach (float top in new[] { 6.0f, 9.0f })
         {
@@ -7139,15 +6938,12 @@ else
             };
             foreach (var (name, size, pos) in slabs)
             {
-                group.AddChild(GeometryKit.Box(name, size, pos, floorMat));
                 group.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
             }
 
             // 梯顶平台（P0-18 真机复验）：洞口东缘退到 13.4，12.68~13.4 之间铺一块
             // 1.2×1.4m 的实体平台，面与楼板齐平。斜面在平台西缘结束，人先站上平台再进楼层，
             // 不再用斜面直接撞楼板边（此前镜头插模的根因）。
-            group.AddChild(GeometryKit.Box($"Dorm{floor}F_StairPlatform",
-                new Vector3(0.72f, slabThick, 1.4f), new Vector3(13.04f, slabY, -83.3f), floorMat));
             group.AddChild(GeometryKit.StaticBox($"Dorm{floor}F_StairPlatform_Body",
                 new Vector3(0.72f, slabThick, 1.4f), new Vector3(13.04f, slabY, -83.3f)));
 
@@ -7220,10 +7016,6 @@ else
         // ② 南墙木框告示牌：「宿舍楼作息时间」（2006 县中宿舍楼楼道里必有的一块板）
         const float nbX = 18.6f;
         float nbY = top + 1.55f;
-        details.AddChild(GeometryKit.Box("Dorm4F_Notice_Frame",
-            new Vector3(0.94f, 0.66f, 0.04f), new Vector3(nbX, nbY, southWallZ - 0.03f), woodMat));
-        details.AddChild(GeometryKit.Box("Dorm4F_Notice_Paper",
-            new Vector3(0.80f, 0.52f, 0.012f), new Vector3(nbX, nbY, southWallZ - 0.056f), paperMat));
         details.AddChild(new Label3D
         {
             Name = "Dorm4F_Notice_Text",
@@ -7238,8 +7030,6 @@ else
         // ③ 消火栓箱：楼梯口南墙（红箱 + 白字）
         const float fbX = 15.5f;
         var redMat = GeometryKit.Solid("Dorm4F_FireBoxRed", new Color(0.52f, 0.13f, 0.11f));
-        details.AddChild(GeometryKit.Box("Dorm4F_FireBox",
-            new Vector3(0.56f, 0.72f, 0.16f), new Vector3(fbX, top + 1.1f, southWallZ - 0.09f), redMat));
         details.AddChild(new Label3D
         {
             Name = "Dorm4F_FireBox_Label",
@@ -7251,36 +7041,26 @@ else
             Modulate = new Color(0.86f, 0.84f, 0.78f),
         });
 
-        // ④ 走廊杂物：贴南墙（占走廊南侧 ≤0.5m，北侧留 ≥1.0m 通道；纯视觉无碰撞）
+        // 告示牌框/纸、消火栓箱、纸箱堆×3（含胶带）、脸盆、水桶、拖把杆/头视觉在
+        // dorm_4f_corridor_details.glb（11 mesh，world 坐标，节点名同旧代码盒；纯视觉无碰撞）。
         var cardMat = GeometryKit.Solid("Dorm4F_Carton", new Color(0.50f, 0.40f, 0.29f));
         var tapeMat = GeometryKit.Solid("Dorm4F_CartonTape", new Color(0.36f, 0.30f, 0.22f));
         var basinMat = GeometryKit.Solid("Dorm4F_Basin", new Color(0.58f, 0.62f, 0.63f));
         var bucketMat = GeometryKit.Solid("Dorm4F_Bucket", new Color(0.30f, 0.33f, 0.36f));
         var mopMat = GeometryKit.Solid("Dorm4F_Mop", new Color(0.42f, 0.44f, 0.46f));
-
-        // 纸箱堆（两摞，靠墙；堆在 404 门外西侧，像搬剩的空箱）
-        details.AddChild(GeometryKit.Box("Dorm4F_Carton_0",
-            new Vector3(0.52f, 0.42f, 0.46f), new Vector3(22.62f, top + 0.21f, -82.86f), cardMat));
-        var carton1 = GeometryKit.Box("Dorm4F_Carton_1",
-            new Vector3(0.44f, 0.34f, 0.40f), new Vector3(22.60f, top + 0.59f, -82.88f), cardMat);
-        carton1.RotationDegrees = new Vector3(0, 9f, 0);
-        details.AddChild(carton1);
-        details.AddChild(GeometryKit.Box("Dorm4F_Carton_1_Tape",
-            new Vector3(0.05f, 0.006f, 0.41f), new Vector3(22.60f, top + 0.763f, -82.88f), tapeMat));
-        details.AddChild(GeometryKit.Box("Dorm4F_Carton_2",
-            new Vector3(0.38f, 0.30f, 0.34f), new Vector3(21.95f, top + 0.15f, -82.90f), cardMat));
-        // 脸盆（扣在纸箱旁地上）
-        details.AddChild(GeometryKit.Box("Dorm4F_Basin",
-            new Vector3(0.34f, 0.10f, 0.34f), new Vector3(22.22f, top + 0.05f, -82.80f), basinMat));
-        // 水桶 + 靠墙拖把（走廊中段）
-        details.AddChild(GeometryKit.Box("Dorm4F_Bucket",
-            new Vector3(0.30f, 0.28f, 0.30f), new Vector3(19.62f, top + 0.14f, -82.86f), bucketMat));
-        var mopRod = GeometryKit.Box("Dorm4F_MopRod",
-            new Vector3(0.035f, 1.28f, 0.035f), new Vector3(19.26f, top + 0.64f, -82.68f), woodMat);
-        mopRod.RotationDegrees = new Vector3(0, 0, 7f);
-        details.AddChild(mopRod);
-        details.AddChild(GeometryKit.Box("Dorm4F_MopHead",
-            new Vector3(0.10f, 0.22f, 0.26f), new Vector3(19.34f, top + 0.11f, -82.72f), mopMat));
+        InstantiateNamedAsset(DormAssetDir, "dorm_4f_corridor_details", details,
+            "Dorm4FCorridorDetailsKit", Vector3.Zero,
+            ("Dorm4F_Notice_Frame", woodMat),
+            ("Dorm4F_Notice_Paper", paperMat),
+            ("Dorm4F_FireBox", redMat),
+            ("Dorm4F_Carton_0", cardMat),
+            ("Dorm4F_Carton_1", cardMat),
+            ("Dorm4F_Carton_1_Tape", tapeMat),
+            ("Dorm4F_Carton_2", cardMat),
+            ("Dorm4F_Basin", basinMat),
+            ("Dorm4F_Bucket", bucketMat),
+            ("Dorm4F_MopRod", woodMat),
+            ("Dorm4F_MopHead", mopMat));
 
         BuiltCount += 14;
     }
@@ -7294,18 +7074,19 @@ else
 
         var flight = new Node3D { Name = prefix };
         parent.AddChild(flight);
+        // 11 级薄踏板（DormTreadThickness 厚，顶面=踏面）+ 双侧栏板视觉在
+        // dorm_stair_flight.glb：局部 y 相对层底，实例根放到 baseY，子节点改名回
+        // {prefix}_Step_i / {prefix}_Rail_s（碰撞/相机扫掠体仍由下面代码建）。
+        Node3D? flightKit = InstantiateNamedAsset(DormAssetDir, "dorm_stair_flight",
+            flight, prefix + "Visual", new Vector3(0f, baseY, 0f), ("*", stairMat));
+        if (flightKit != null)
+            PrefixMeshChildren(flightKit, prefix);
         for (int i = 1; i <= 11; i++)
         {
             float h = stepRise * i;
             float treadTop = baseY + h;
             // 遗留（2026-12-16 后修）：3F/4F 梯与下层梯同向叠放（同一 x 区间、同一坡度），
-            // 踏步不能再从 baseY 做成实心盒——否则走 2F 梯的人头/第三人称相机会穿过 3F 踏步实体。
-            // 改薄踏板（DormTreadThickness 厚，顶面 = 踏面）：踏板底面离斜面 ≥3.0−0.28，
-            // 下层净空 ≥1.0m（层高 3.0 − 人高 1.7 − 板厚 0.28），层间不再互相遮挡。
-            flight.AddChild(GeometryKit.Box($"{prefix}_Step_{i}",
-                new Vector3(stepRun, DormTreadThickness, stairWidth),
-                new Vector3(stairX0 + (i - 0.5f) * stepRun, treadTop - DormTreadThickness / 2f, stairZ),
-                stairMat));
+            // 踏板做薄板（顶面 = 踏面），下层净空 ≥1.0m（层高 3.0 − 人高 1.7 − 板厚 0.28）。
             // 相机扫掠体（物理第 2 层，仅相机 mask=MaxValue 命中，玩家 mask=1 照旧不受影响）：
             // 同为薄踏板。以前相机后退出梯口/在 2F 走廊后退会直接钻进上层踏步盒（整屏灰褐的根因）。
             var stepBody = GeometryKit.StaticBox($"{prefix}_StepBody_{i}",
@@ -7330,7 +7111,7 @@ else
         ramp.RotationDegrees = rot;
         flight.AddChild(ramp);
 
-        // 双侧栏板（碰撞 + 可见薄板，覆盖踏步段）
+        // 双侧栏板碰撞盒（视觉栏板在 dorm_stair_flight.glb）
         float railX0 = stairX0, railX1 = rampX1;
         float railY0 = baseY + stepRise, railY1 = rampY1;
         float rdx = railX1 - railX0, rdy = railY1 - railY0;
@@ -7339,11 +7120,6 @@ else
         for (int side = 0; side < 2; side++)
         {
             float z = stairZ + (side == 0 ? -0.6f : 0.6f);
-            var rail = GeometryKit.Box($"{prefix}_Rail_{side}",
-                new Vector3(rlen, 0.9f, 0.06f),
-                new Vector3((railX0 + railX1) / 2f, (railY0 + railY1) / 2f + 0.45f, z), stairMat);
-            rail.RotationDegrees = new Vector3(0, 0, rangle);
-            flight.AddChild(rail);
             var body = GeometryKit.StaticBox($"{prefix}_Rail_{side}_Body",
                 new Vector3(rlen, 0.9f, 0.06f),
                 new Vector3((railX0 + railX1) / 2f, (railY0 + railY1) / 2f + 0.45f, z));
@@ -7374,94 +7150,65 @@ else
         var woodMat = GeometryKit.Solid("ClinicWood", new Color(0.46f, 0.36f, 0.26f));
         var whiteMat = GeometryKit.Solid("ClinicWhite", new Color(0.90f, 0.90f, 0.88f));
 
-        // 地板 / 屋面
-        group.AddChild(GeometryKit.Box("Clinic_Floor", new Vector3(w, 0.12f, d),
-            new Vector3(cx, -0.05f, cz), floorMat));
+        var glassMat = GeometryKit.WindowGlass();
+        var bulbMat = GeometryKit.Glow("ClinicBulbGlow", new Color("f5f2e6"), 1.2f);
+        // 壳体/屋面/门窗/家具/白大褂/灯泡视觉在 site_clinic.glb（21 mesh，节点名与 world
+        // 坐标同旧代码盒）；碰撞 *_Body 仍由下面 StaticBox 提供。
+        InstantiateNamedAsset(SiteAssetDir, "site_clinic", group, "ClinicKit", Vector3.Zero,
+            ("Clinic_Floor", floorMat),
+            ("Clinic_Roof", wallMat),
+            ("Clinic_Wall_*", wallMat),
+            ("Clinic_Lintel", wallMat),
+            ("Clinic_WindowSill", woodMat),
+            ("Clinic_WindowGlass", glassMat),
+            ("Clinic_BedFrame", woodMat),
+            ("Clinic_BedSheet", whiteMat),
+            ("Clinic_Cabinet", woodMat),
+            ("Clinic_CabinetGlass", glassMat),
+            ("Clinic_Desk", woodMat),
+            ("Clinic_Chair", woodMat),
+            ("Clinic_ChairBack", woodMat),
+            ("Clinic_ScaleBase", whiteMat),
+            ("Clinic_ScalePost", whiteMat),
+            ("Clinic_Coat", whiteMat),
+            ("Clinic_Bulb", bulbMat));
+
         group.AddChild(GeometryKit.StaticBox("Clinic_Floor_Body", new Vector3(w, 0.12f, d),
             new Vector3(cx, -0.05f, cz)));
-        group.AddChild(GeometryKit.Box("Clinic_Roof", new Vector3(w + 0.4f, 0.16f, d + 0.4f),
-            new Vector3(cx, h + 0.08f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Roof_Body", new Vector3(w + 0.4f, 0.16f, d + 0.4f),
             new Vector3(cx, h + 0.08f, cz)));
 
-        // 北墙 / 南墙（整面；南墙另加窗洞的窗台与窗框）
+        // 北墙 / 南墙碰撞盒（整面；南墙窗是纯视觉不开洞）
         foreach (float z in new[] { z0 + t / 2f, z1 - t / 2f })
         {
             string tag = z < cz ? "N" : "S";
-            group.AddChild(GeometryKit.Box($"Clinic_Wall_{tag}", new Vector3(w, h, t),
-                new Vector3(cx, h / 2f, z), wallMat));
             group.AddChild(GeometryKit.StaticBox($"Clinic_Wall_{tag}_Body", new Vector3(w, h, t),
                 new Vector3(cx, h / 2f, z)));
         }
 
-        // 西墙（整面）
-        group.AddChild(GeometryKit.Box("Clinic_Wall_W", new Vector3(t, h, d),
-            new Vector3(x0 + t / 2f, h / 2f, cz), wallMat));
+        // 西墙碰撞盒（整面）
         group.AddChild(GeometryKit.StaticBox("Clinic_Wall_W_Body", new Vector3(t, h, d),
             new Vector3(x0 + t / 2f, h / 2f, cz)));
 
-        // 东墙留门洞（z 62.5~61.5 → 局部 -0.5~0.5，门高 2.1），两段 + 上槛
+        // 东墙留门洞（z 62.5~61.5 → 局部 -0.5~0.5，门高 2.1），两段 + 上槛碰撞盒
         const float doorL = cz - 0.5f, doorR = cz + 0.5f, doorH = 2.1f;
         float segN = doorL - z0, segS = z1 - doorR;
-        group.AddChild(GeometryKit.Box("Clinic_Wall_E_N", new Vector3(t, h, segN),
-            new Vector3(x1 - t / 2f, h / 2f, z0 + segN / 2f), wallMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Wall_E_N_Body", new Vector3(t, h, segN),
             new Vector3(x1 - t / 2f, h / 2f, z0 + segN / 2f)));
-        group.AddChild(GeometryKit.Box("Clinic_Wall_E_S", new Vector3(t, h, segS),
-            new Vector3(x1 - t / 2f, h / 2f, doorR + segS / 2f), wallMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Wall_E_S_Body", new Vector3(t, h, segS),
             new Vector3(x1 - t / 2f, h / 2f, doorR + segS / 2f)));
-        group.AddChild(GeometryKit.Box("Clinic_Lintel", new Vector3(t, h - doorH, 1.0f),
-            new Vector3(x1 - t / 2f, doorH + (h - doorH) / 2f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Lintel_Body", new Vector3(t, h - doorH, 1.0f),
             new Vector3(x1 - t / 2f, doorH + (h - doorH) / 2f, cz)));
 
-        // 南墙窗：窗台 + 窗框 + 一扇玻璃（纯视觉，不开洞——2006 校医室窗常关着）
-        group.AddChild(GeometryKit.Box("Clinic_WindowSill", new Vector3(1.6f, 0.06f, 0.3f),
-            new Vector3(cx + 1.2f, 1.0f, z1 - 0.18f), woodMat));
-        group.AddChild(GeometryKit.Box("Clinic_WindowGlass", new Vector3(1.5f, 1.0f, 0.04f),
-            new Vector3(cx + 1.2f, 1.55f, z1 - 0.12f), GeometryKit.WindowGlass()));
-
-        // 诊床：床架 + 白床单
-        group.AddChild(GeometryKit.Box("Clinic_BedFrame", new Vector3(1.9f, 0.45f, 0.62f),
-            new Vector3(cx - 1.7f, 0.28f, cz + 1.0f), woodMat));
-        group.AddChild(GeometryKit.Box("Clinic_BedSheet", new Vector3(1.86f, 0.08f, 0.58f),
-            new Vector3(cx - 1.7f, 0.54f, cz + 1.0f), whiteMat));
+        // 诊床 / 药柜 / 桌子碰撞盒（T1 药柜补碰撞保留）
         group.AddChild(GeometryKit.StaticBox("Clinic_Bed_Body", new Vector3(1.9f, 0.6f, 0.62f),
             new Vector3(cx - 1.7f, 0.3f, cz + 1.0f)));
-
-        // 药柜：西墙，两扇玻璃门
-        group.AddChild(GeometryKit.Box("Clinic_Cabinet", new Vector3(0.42f, 1.85f, 1.3f),
-            new Vector3(x0 + 0.3f, 0.93f, cz - 0.6f), woodMat));
-        // T1（2026-12-16）：药柜补碰撞——原来只有视觉盒，人贴着西墙站时相机球扫掠穿进柜体（整屏深蓝）。
         group.AddChild(GeometryKit.StaticBox("Clinic_Cabinet_Body", new Vector3(0.42f, 1.85f, 1.3f),
             new Vector3(x0 + 0.3f, 0.93f, cz - 0.6f)));
-        group.AddChild(GeometryKit.Box("Clinic_CabinetGlass", new Vector3(0.04f, 1.3f, 1.1f),
-            new Vector3(x0 + 0.53f, 1.25f, cz - 0.6f), GeometryKit.WindowGlass()));
-
-        // 桌子 + 椅子
-        group.AddChild(GeometryKit.Box("Clinic_Desk", new Vector3(1.2f, 0.75f, 0.6f),
-            new Vector3(cx + 1.3f, 0.38f, cz - 1.2f), woodMat));
         group.AddChild(GeometryKit.StaticBox("Clinic_Desk_Body", new Vector3(1.2f, 0.75f, 0.6f),
             new Vector3(cx + 1.3f, 0.38f, cz - 1.2f)));
-        group.AddChild(GeometryKit.Box("Clinic_Chair", new Vector3(0.4f, 0.45f, 0.4f),
-            new Vector3(cx + 1.3f, 0.23f, cz - 0.4f), woodMat));
-        group.AddChild(GeometryKit.Box("Clinic_ChairBack", new Vector3(0.4f, 0.5f, 0.06f),
-            new Vector3(cx + 1.3f, 0.68f, cz - 0.2f), woodMat));
 
-        // 体重秤：立柱 + 圆盘（用方块代替铸铁秤砣）
-        group.AddChild(GeometryKit.Box("Clinic_ScaleBase", new Vector3(0.4f, 0.08f, 0.5f),
-            new Vector3(cx - 0.2f, 0.04f, cz - 1.4f), whiteMat));
-        group.AddChild(GeometryKit.Box("Clinic_ScalePost", new Vector3(0.12f, 1.1f, 0.12f),
-            new Vector3(cx - 0.2f, 0.6f, cz - 1.6f), whiteMat));
-
-        // 白大褂：挂在门后墙上（一块白布 + 衣钩）
-        group.AddChild(GeometryKit.Box("Clinic_Coat", new Vector3(0.06f, 0.95f, 0.5f),
-            new Vector3(x1 - 0.35f, 1.55f, cz - 0.9f), whiteMat));
-
-        // 灯
-        group.AddChild(GeometryKit.Box("Clinic_Bulb", new Vector3(0.08f, 0.1f, 0.08f),
-            new Vector3(cx, h - 0.35f, cz), GeometryKit.Glow("ClinicBulbGlow", new Color("f5f2e6"), 1.2f)));
+        // 灯（灯泡视觉在 GLB，照明仍由引擎 OmniLight 提供）
         group.AddChild(new OmniLight3D
         {
             Name = "Clinic_Light",
@@ -7509,17 +7256,33 @@ else
         var metalMat = GeometryKit.Solid("BroadcastMetal", new Color(0.34f, 0.35f, 0.36f));
         var woodMat = GeometryKit.Solid("BroadcastWood", new Color(0.45f, 0.34f, 0.24f));
 
-        // 地板 / 屋面
-        group.AddChild(GeometryKit.Box("Broadcast_Floor", new Vector3(w, 0.12f, d),
-            new Vector3(cx, -0.05f, cz), floorMat));
+        var glassMat = GeometryKit.WindowGlass();
+        var vinylMat = GeometryKit.Solid("BroadcastVinyl", new Color(0.10f, 0.10f, 0.11f));
+        var bulbMat = GeometryKit.Glow("BroadcastBulbGlow", new Color("f2f0e4"), 1.1f);
+        // 壳体/屋面/门窗/家具/话筒/功放/唱片机/屋顶喇叭/灯泡视觉在 site_broadcast_room.glb
+        // （22 mesh，节点名与 world 坐标同旧代码盒；喇叭节点名把旧 "±0.7" 改为 m07/p07）。
+        InstantiateNamedAsset(SiteAssetDir, "site_broadcast_room", group, "BroadcastKit",
+            Vector3.Zero,
+            ("Broadcast_Floor", floorMat),
+            ("Broadcast_Roof", wallMat),
+            ("Broadcast_Wall_*", wallMat),
+            ("Broadcast_Lintel", wallMat),
+            ("Broadcast_WindowGlass", glassMat),
+            ("Broadcast_WindowSill", woodMat),
+            ("Broadcast_Desk", woodMat),
+            ("Broadcast_Mic*", metalMat),
+            ("Broadcast_AmpRack", metalMat),
+            ("Broadcast_Turntable", metalMat),
+            ("Broadcast_Record", vinylMat),
+            ("Broadcast_Horn*", metalMat),
+            ("Broadcast_Bulb", bulbMat));
+
         group.AddChild(GeometryKit.StaticBox("Broadcast_Floor_Body", new Vector3(w, 0.12f, d),
             new Vector3(cx, -0.05f, cz)));
-        group.AddChild(GeometryKit.Box("Broadcast_Roof", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
-            new Vector3(cx, h + 0.07f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Roof_Body", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
             new Vector3(cx, h + 0.07f, cz)));
 
-        // 北 / 南 / 东三面整墙
+        // 北 / 南 / 东三面整墙碰撞盒
         foreach (var (tag, size, pos) in new (string, Vector3, Vector3)[]
                  {
                      ("N", new Vector3(w, h, t), new Vector3(cx, h / 2f, z0 + t / 2f)),
@@ -7527,63 +7290,23 @@ else
                      ("E", new Vector3(t, h, d), new Vector3(x1 - t / 2f, h / 2f, cz)),
                  })
         {
-            group.AddChild(GeometryKit.Box($"Broadcast_Wall_{tag}", size, pos, wallMat));
             group.AddChild(GeometryKit.StaticBox($"Broadcast_Wall_{tag}_Body", size, pos));
         }
 
-        // 西墙留门洞（z -24.5~-23.5，门高 2.0）
+        // 西墙留门洞（z -24.5~-23.5，门高 2.0）碰撞盒
         const float doorL = cz - 0.5f, doorR = cz + 0.5f, doorH = 2.0f;
         float segN = doorL - z0, segS = z1 - doorR;
-        group.AddChild(GeometryKit.Box("Broadcast_Wall_W_N", new Vector3(t, h, segN),
-            new Vector3(x0 + t / 2f, h / 2f, z0 + segN / 2f), wallMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Wall_W_N_Body", new Vector3(t, h, segN),
             new Vector3(x0 + t / 2f, h / 2f, z0 + segN / 2f)));
-        group.AddChild(GeometryKit.Box("Broadcast_Wall_W_S", new Vector3(t, h, segS),
-            new Vector3(x0 + t / 2f, h / 2f, doorR + segS / 2f), wallMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Wall_W_S_Body", new Vector3(t, h, segS),
             new Vector3(x0 + t / 2f, h / 2f, doorR + segS / 2f)));
-        group.AddChild(GeometryKit.Box("Broadcast_Lintel", new Vector3(t, h - doorH, 1.0f),
-            new Vector3(x0 + t / 2f, doorH + (h - doorH) / 2f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Lintel_Body", new Vector3(t, h - doorH, 1.0f),
             new Vector3(x0 + t / 2f, doorH + (h - doorH) / 2f, cz)));
 
-        // 东墙窗（朝着操场）
-        group.AddChild(GeometryKit.Box("Broadcast_WindowGlass", new Vector3(0.04f, 1.0f, 1.4f),
-            new Vector3(x1 - 0.10f, 1.55f, cz), GeometryKit.WindowGlass()));
-        group.AddChild(GeometryKit.Box("Broadcast_WindowSill", new Vector3(0.26f, 0.06f, 1.5f),
-            new Vector3(x1 - 0.20f, 1.0f, cz), woodMat));
-
-        // 桌子 + 话筒 + 功放 + 唱片机
-        group.AddChild(GeometryKit.Box("Broadcast_Desk", new Vector3(1.6f, 0.75f, 0.7f),
-            new Vector3(cx, 0.38f, cz + 0.5f), woodMat));
         group.AddChild(GeometryKit.StaticBox("Broadcast_Desk_Body", new Vector3(1.6f, 0.75f, 0.7f),
             new Vector3(cx, 0.38f, cz + 0.5f)));
-        group.AddChild(GeometryKit.Box("Broadcast_MicBase", new Vector3(0.16f, 0.04f, 0.16f),
-            new Vector3(cx - 0.3f, 0.77f, cz + 0.4f), metalMat));
-        group.AddChild(GeometryKit.Box("Broadcast_MicArm", new Vector3(0.03f, 0.5f, 0.03f),
-            new Vector3(cx - 0.3f, 1.0f, cz + 0.4f), metalMat));
-        group.AddChild(GeometryKit.Box("Broadcast_MicHead", new Vector3(0.09f, 0.12f, 0.09f),
-            new Vector3(cx - 0.3f, 1.28f, cz + 0.4f), metalMat));
 
-        group.AddChild(GeometryKit.Box("Broadcast_AmpRack", new Vector3(0.5f, 1.0f, 0.5f),
-            new Vector3(x1 - 0.5f, 0.5f, z0 + 0.6f), metalMat));
-        group.AddChild(GeometryKit.Box("Broadcast_Turntable", new Vector3(0.5f, 0.18f, 0.42f),
-            new Vector3(cx + 0.5f, 0.84f, cz + 0.5f), metalMat));
-        group.AddChild(GeometryKit.Box("Broadcast_Record", new Vector3(0.34f, 0.02f, 0.34f),
-            new Vector3(cx + 0.5f, 0.95f, cz + 0.5f), GeometryKit.Solid("BroadcastVinyl", new Color(0.10f, 0.10f, 0.11f))));
-
-        // 屋顶喇叭 ×2（朝操场）
-        foreach (float dz in new[] { -0.7f, 0.7f })
-        {
-            group.AddChild(GeometryKit.Box("Broadcast_Horn_" + dz,
-                new Vector3(0.5f, 0.32f, 0.32f), new Vector3(x1 + 0.15f, h + 0.55f, cz + dz), metalMat));
-            group.AddChild(GeometryKit.Box("Broadcast_HornPole_" + dz,
-                new Vector3(0.06f, 0.5f, 0.06f), new Vector3(x1 + 0.15f, h + 0.25f, cz + dz), metalMat));
-        }
-
-        // 灯
-        group.AddChild(GeometryKit.Box("Broadcast_Bulb", new Vector3(0.08f, 0.1f, 0.08f),
-            new Vector3(cx, h - 0.35f, cz), GeometryKit.Glow("BroadcastBulbGlow", new Color("f2f0e4"), 1.1f)));
+        // 灯（灯泡视觉在 GLB，照明仍由引擎 OmniLight 提供）
         group.AddChild(new OmniLight3D
         {
             Name = "Broadcast_Light",
@@ -7632,17 +7355,37 @@ else
         var woodMat = GeometryKit.Solid("OfficeWood", new Color(0.44f, 0.33f, 0.23f));
         var paperMat = GeometryKit.Solid("OfficePaper", new Color(0.92f, 0.90f, 0.82f));
 
-        // 地板 / 屋面
-        group.AddChild(GeometryKit.Box("Office_Floor", new Vector3(w, 0.12f, d),
-            new Vector3(cx, -0.05f, cz), floorMat));
+        var glassMat = GeometryKit.WindowGlass();
+        var thermosMat = GeometryKit.Solid("OfficeThermos", new Color(0.62f, 0.20f, 0.18f));
+        var bulbMat = GeometryKit.Glow("OfficeBulbGlow", new Color("f4eeda"), 1.15f);
+        // 壳体/屋面/门窗/办公桌/椅子/作业本/热水瓶/搪瓷缸/文件柜/挂钟/日历/灯泡视觉在
+        // site_teachers_office.glb（21 mesh，节点名与 world 坐标同旧代码盒）。
+        InstantiateNamedAsset(SiteAssetDir, "site_teachers_office", group, "TeachersOfficeKit",
+            Vector3.Zero,
+            ("Office_Floor", floorMat),
+            ("Office_Roof", wallMat),
+            ("Office_Wall_*", wallMat),
+            ("Office_Lintel", wallMat),
+            ("Office_WindowGlass", glassMat),
+            ("Office_WindowSill", woodMat),
+            ("Office_Desk", woodMat),
+            ("Office_Chair", woodMat),
+            ("Office_ChairBack", woodMat),
+            ("Office_HomeworkA", paperMat),
+            ("Office_HomeworkB", paperMat),
+            ("Office_Thermos", thermosMat),
+            ("Office_Mug", paperMat),
+            ("Office_Cabinet", woodMat),
+            ("Office_Clock", paperMat),
+            ("Office_Calendar", paperMat),
+            ("Office_Bulb", bulbMat));
+
         group.AddChild(GeometryKit.StaticBox("Office_Floor_Body", new Vector3(w, 0.12f, d),
             new Vector3(cx, -0.05f, cz)));
-        group.AddChild(GeometryKit.Box("Office_Roof", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
-            new Vector3(cx, h + 0.07f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Office_Roof_Body", new Vector3(w + 0.3f, 0.14f, d + 0.3f),
             new Vector3(cx, h + 0.07f, cz)));
 
-        // 北 / 南 / 东三面整墙
+        // 北 / 南 / 东三面整墙碰撞盒
         foreach (var (tag, size, pos) in new (string, Vector3, Vector3)[]
                  {
                      ("N", new Vector3(w, h, t), new Vector3(cx, h / 2f, z0 + t / 2f)),
@@ -7650,67 +7393,26 @@ else
                      ("E", new Vector3(t, h, d), new Vector3(x1 - t / 2f, h / 2f, cz)),
                  })
         {
-            group.AddChild(GeometryKit.Box($"Office_Wall_{tag}", size, pos, wallMat));
             group.AddChild(GeometryKit.StaticBox($"Office_Wall_{tag}_Body", size, pos));
         }
 
-        // 西墙留门洞（z −28.0~−27.0，门高 2.05）
+        // 西墙留门洞（z −28.0~−27.0，门高 2.05）碰撞盒
         const float doorL = cz - 0.5f, doorR = cz + 0.5f, doorH = 2.05f;
         float segN = doorL - z0, segS = z1 - doorR;
-        group.AddChild(GeometryKit.Box("Office_Wall_W_N", new Vector3(t, h, segN),
-            new Vector3(x0 + t / 2f, h / 2f, z0 + segN / 2f), wallMat));
         group.AddChild(GeometryKit.StaticBox("Office_Wall_W_N_Body", new Vector3(t, h, segN),
             new Vector3(x0 + t / 2f, h / 2f, z0 + segN / 2f)));
-        group.AddChild(GeometryKit.Box("Office_Wall_W_S", new Vector3(t, h, segS),
-            new Vector3(x0 + t / 2f, h / 2f, doorR + segS / 2f), wallMat));
         group.AddChild(GeometryKit.StaticBox("Office_Wall_W_S_Body", new Vector3(t, h, segS),
             new Vector3(x0 + t / 2f, h / 2f, doorR + segS / 2f)));
-        group.AddChild(GeometryKit.Box("Office_Lintel", new Vector3(t, h - doorH, 1.0f),
-            new Vector3(x0 + t / 2f, doorH + (h - doorH) / 2f, cz), wallMat));
         group.AddChild(GeometryKit.StaticBox("Office_Lintel_Body", new Vector3(t, h - doorH, 1.0f),
             new Vector3(x0 + t / 2f, doorH + (h - doorH) / 2f, cz)));
 
-        // 南墙窗（朝着食堂方向）
-        group.AddChild(GeometryKit.Box("Office_WindowGlass", new Vector3(1.5f, 1.0f, 0.04f),
-            new Vector3(cx - 0.6f, 1.55f, z1 - 0.10f), GeometryKit.WindowGlass()));
-        group.AddChild(GeometryKit.Box("Office_WindowSill", new Vector3(1.6f, 0.06f, 0.28f),
-            new Vector3(cx - 0.6f, 1.0f, z1 - 0.18f), woodMat));
-
-        // 办公桌 + 椅子（桌朝门，班主任坐着能看见谁进来）
-        group.AddChild(GeometryKit.Box("Office_Desk", new Vector3(1.8f, 0.76f, 0.9f),
-            new Vector3(cx + 1.0f, 0.38f, cz), woodMat));
+        // 办公桌（桌朝门）与文件柜碰撞盒
         group.AddChild(GeometryKit.StaticBox("Office_Desk_Body", new Vector3(1.8f, 0.76f, 0.9f),
             new Vector3(cx + 1.0f, 0.38f, cz)));
-        group.AddChild(GeometryKit.Box("Office_Chair", new Vector3(0.44f, 0.46f, 0.44f),
-            new Vector3(cx + 1.6f, 0.23f, cz), woodMat));
-        group.AddChild(GeometryKit.Box("Office_ChairBack", new Vector3(0.44f, 0.55f, 0.06f),
-            new Vector3(cx + 1.85f, 0.73f, cz), woodMat));
-
-        // 作业本两摞 + 热水瓶 + 搪瓷缸
-        group.AddChild(GeometryKit.Box("Office_HomeworkA", new Vector3(0.36f, 0.22f, 0.26f),
-            new Vector3(cx + 0.55f, 0.87f, cz - 0.22f), paperMat));
-        group.AddChild(GeometryKit.Box("Office_HomeworkB", new Vector3(0.36f, 0.30f, 0.26f),
-            new Vector3(cx + 0.55f, 0.91f, cz + 0.10f), paperMat));
-        group.AddChild(GeometryKit.Box("Office_Thermos", new Vector3(0.16f, 0.34f, 0.16f),
-            new Vector3(cx + 1.55f, 0.93f, cz + 0.32f), GeometryKit.Solid("OfficeThermos", new Color(0.62f, 0.20f, 0.18f))));
-        group.AddChild(GeometryKit.Box("Office_Mug", new Vector3(0.11f, 0.12f, 0.11f),
-            new Vector3(cx + 0.25f, 0.82f, cz - 0.30f), paperMat));
-
-        // 文件柜（东墙）
-        group.AddChild(GeometryKit.Box("Office_Cabinet", new Vector3(0.45f, 1.75f, 1.1f),
-            new Vector3(x1 - 0.35f, 0.88f, cz + 0.7f), woodMat));
         group.AddChild(GeometryKit.StaticBox("Office_Cabinet_Body", new Vector3(0.45f, 1.75f, 1.1f),
             new Vector3(x1 - 0.35f, 0.88f, cz + 0.7f)));
 
-        // 挂钟（门内墙上）+ 日历（北墙）
-        group.AddChild(GeometryKit.Box("Office_Clock", new Vector3(0.30f, 0.30f, 0.05f),
-            new Vector3(x0 + 0.12f, 2.10f, cz + 0.9f), paperMat));
-        group.AddChild(GeometryKit.Box("Office_Calendar", new Vector3(0.28f, 0.38f, 0.02f),
-            new Vector3(cx - 1.2f, 1.75f, z0 + 0.10f), paperMat));
-
-        // 灯
-        group.AddChild(GeometryKit.Box("Office_Bulb", new Vector3(0.08f, 0.1f, 0.08f),
-            new Vector3(cx, h - 0.35f, cz), GeometryKit.Glow("OfficeBulbGlow", new Color("f4eeda"), 1.15f)));
+        // 灯（灯泡视觉在 GLB，照明仍由引擎 OmniLight 提供）
         group.AddChild(new OmniLight3D
         {
             Name = "Office_Light",

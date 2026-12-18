@@ -3,12 +3,12 @@ using Godot;
 namespace DormitoryNotes.Core;
 
 /// <summary>
-/// 开发态判定（2026-12-12 审查收口）：自检、审计、截图取证、QA 全旅程这些入口
-/// 只允许在编辑器/调试构建里跑。此前 <c>--p1e-shot</c> 等分支没有 debug 门控，
-/// release 包只要带对参数就会进 dev 分支，把"发布包=游戏"这条边界破坏掉。
+/// 开发态判定（2026-12-12 审查收口；2026-12-18 拆分收口）：自检、审计、截图取证、
+/// QA 全旅程这些入口只允许在编辑器/调试构建里跑，release 包不认任何 dev 参数。
 ///
-/// 注意边界：本类只保证"不可达"，不把代码移出程序集——C# 是整程序集编译，
-/// 真正剔除需要独立 csproj/程序集（见 reports/review-2026-12-12.md 待办）。
+/// 发布边界：dev 工具代码本身已拆到独立 DevTools 程序集（devtools/），
+/// 不编进主游戏 DLL、不进导出包；主程序集只留 <see cref="DevToolLoader"/> 反射入口，
+/// 且只在 <see cref="Enabled"/> 为 true 时才尝试加载。
 /// </summary>
 public static class DevMode
 {

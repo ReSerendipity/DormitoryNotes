@@ -5,6 +5,16 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <!-- tests/ 为独立测试项目（P1a 第 4 批，dotnet test 双轨），不属于游戏程序集 -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;devtools\**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <!-- 2026-12-18 发布边界：devtools/ 是独立 DevTools 程序集（自检/审计/截图/QA），
+       不进主游戏 DLL。Debug 构建后自动构建它，保持既有 headless/截图 dev 流程一键可跑；
+       Release/导出构建不构建、不复制该程序集。 -->
+  <Target Name="BuildDevTools" AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Debug' and '$(DesignTimeBuild)' != 'true' and Exists('$(MSBuildProjectDirectory)\devtools\DormitoryNotesDevTools.csproj')">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\devtools\DormitoryNotesDevTools.csproj"
+             Targets="Restore;Build"
+             Properties="Configuration=$(Configuration)" />
+  </Target>
 </Project>
