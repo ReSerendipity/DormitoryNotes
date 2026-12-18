@@ -11,7 +11,7 @@ import os
 import bpy
 from mathutils import Vector
 
-ROOT = r"C:\Users\user\repo\DormitoryNotes"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "assets", "art", "raw", "ai_hero_v4_rigged.fbx")
 TEX = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_basecolor.jpg")
 OUT = os.path.join(ROOT, "assets", "art", "models", "nature", "crowd_v4.glb")

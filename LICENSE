@@ -1,0 +1,19 @@
+Copyright (c) 2026 ReSerendipity. All rights reserved.
+
+This repository and its contents (including source code, game assets, art,
+documentation, tests, tools, and build scripts) are proprietary and
+confidential. No part of this repository may be copied, modified, distributed,
+published, sublicensed, or used in any form without the prior written
+permission of the copyright holder.
+
+Third-party components included in this repository are not covered by the
+above notice and remain under their own licenses, as stated in their
+respective license files:
+
+- addons/dialogue_manager/ and tests/Integration/addons/dialogue_manager/
+  are licensed under the MIT License (see addons/dialogue_manager/LICENSE).
+- CC0 surface and nature textures are covered by the license notes under
+  assets/art/surfaces/LICENSE-*.txt.
+- Kenney and Quaternius model assets are covered by
+  assets/art/models/students/LICENSE-kenney-blocky.txt and
+  assets/art/models/nature/LICENSE-quaternius.txt.

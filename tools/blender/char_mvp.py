@@ -3,7 +3,7 @@ import numpy as np
 from mathutils import Vector, Euler, Matrix, Quaternion
 from mathutils.bvhtree import BVHTree
 
-REPO = r"C:\Users\user\repo\DormitoryNotes"
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT_GLB = os.path.join(REPO, "assets", "art", "avatar_mvp.glb")
 PREVIEW_DIR = os.path.join(REPO, "reports", "char")
 TEX_DIR = os.path.join(REPO, "assets", "art", "avatar")
