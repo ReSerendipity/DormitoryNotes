@@ -1,0 +1,37 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <!-- 2026-12-18 发布边界：QA/自检/截图/审计工具从主游戏程序集拆出。
+       本工程只编译 devtools/ 下的开发工具，输出到主工程同一个 .godot/mono/temp/bin/<Configuration>/
+       （GodotProjectDir 指回仓库根），运行期由主程序集 DevToolLoader 反射加载。
+       发布导出不包含本程序集：export_presets 的 exclude_filter 已排除 devtools/*。 -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>DormitoryNotesDevTools</AssemblyName>
+    <RootNamespace>DormitoryNotes</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GodotProjectDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..'))\</GodotProjectDir>
+    <GodotProjectDirBase64>$([MSBuild]::ConvertToBase64('$(GodotProjectDir)'))</GodotProjectDirBase64>
+    <!-- 工具程序集不是 Godot 入口工程：不生成 GodotPlugins.Game/Main（否则与主程序集的 Main 冲突）。 -->
+    <IsGodotToolsProject>true</IsGodotToolsProject>
+    <!-- Sdk.props 在项目体之前就算好了默认输出路径；这里显式覆盖到主工程同一个 bin。 -->
+    <BaseOutputPath>$(MSBuildProjectDirectory)\..\.godot\mono\temp\bin\</BaseOutputPath>
+    <OutputPath>$(MSBuildProjectDirectory)\..\.godot\mono\temp\bin\$(Configuration)\</OutputPath>
+    <!-- 默认中间目录留在 devtools/.godot/mono/temp/obj（Windows 上带点目录不影响 MSBuild/NuGet）；
+         输出目录覆盖到主工程同一个 bin，使 DevTools.dll 与主 DLL 同目录可由反射加载。 -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude=".godot\**;bin\**;obj\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 编译期引用主游戏程序集；不用 ProjectReference，避免主工程 AfterBuild 触发 DevTools 时形成环。 -->
+    <Reference Include="DormitoryNotesGodot">
+      <HintPath>$(MSBuildProjectDirectory)\..\.godot\mono\temp\bin\$(Configuration)\DormitoryNotesGodot.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

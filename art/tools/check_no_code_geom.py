@@ -15,6 +15,8 @@
     python art\\tools\\check_no_code_geom.py --update  # 重写基线（涨了要在 PR 里写理由）
 
 白名单文件（纯碰撞/自检/截图工具，允许任意数量）：见 ALLOW_FILES。
+2026-12-18 起自检/截图/审计等工具已拆到 `devtools/` 独立工程（不在本脚本扫描的 `src/` 内），
+`ALLOW_FILES` 仍登记其路径以保持名册一致。
 """
 
 from __future__ import annotations
@@ -35,8 +37,8 @@ NAME_PATTERN = re.compile(r'GeometryKit\.Box\(\s*\$?"([^"]*)"')
 
 # 纯碰撞 / 自检 / 取证工具：不产出可见几何，或只在测试树里产出，允许任意数量。
 ALLOW_FILES = {
-    "src/P1aSelfTest.cs",
-    "src/P22GateShot.cs",
+    "devtools/P1aSelfTest.cs",
+    "devtools/P22GateShot.cs",
     "src/World/PropColliders.cs",
 }
 
