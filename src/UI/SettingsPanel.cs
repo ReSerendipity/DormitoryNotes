@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using Godot;
 using DormitoryNotes.Core;
 using DormitoryNotes.Core.Events;
@@ -324,22 +326,43 @@ namespace DormitoryNotes.UI
             _keyBindPanel?.Open();
         }
 
-        private async void OnFullscreenClicked()
+        private void OnFullscreenClicked()
         {
-            // Screen.fullScreen 是引擎自带 API，不新建设置系统（DisplayServer 等价）
-            bool toFullscreen = DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen;
-            DisplayServer.WindowSetMode(toFullscreen
-                ? DisplayServer.WindowMode.Fullscreen
-                : DisplayServer.WindowMode.Windowed);
-            Refresh();
+            // 2026-12-18 审查：事件回调不再用 async void（异常会逃逸成未观察任务/崩进程）；
+            // 异步续段整体 try/catch，节点在等待期间被释放也不摸失效实例。
+            _ = FinishFullscreenToggleAsync();
+        }
 
-            // 交付前验收缺陷 2：首次切全屏时 WindowSetMode 与 Viewport 尺寸同步跨帧，
-            // 引擎窗口已放大而画面仍按旧尺寸（1280×720）画在左上角，再切一次才恢复。
-            // 等一帧后把引擎实际窗口尺寸回写，强制 Viewport/content scale 重算；
-            // 两次切换走同一路径（切回窗口同样同步），不再依赖“再切一次”的副作用。
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            SyncWindowSizeToEngine(GetWindow(), DisplayServer.WindowGetSize());
-            Refresh();
+        private async Task FinishFullscreenToggleAsync()
+        {
+            try
+            {
+                // Screen.fullScreen 是引擎自带 API，不新建设置系统（DisplayServer 等价）
+                bool toFullscreen = DisplayServer.WindowGetMode() != DisplayServer.WindowMode.Fullscreen;
+                DisplayServer.WindowSetMode(toFullscreen
+                    ? DisplayServer.WindowMode.Fullscreen
+                    : DisplayServer.WindowMode.Windowed);
+                Refresh();
+
+                // 交付前验收缺陷 2：首次切全屏时 WindowSetMode 与 Viewport 尺寸同步跨帧，
+                // 引擎窗口已放大而画面仍按旧尺寸（1280×720）画在左上角，再切一次才恢复。
+                // 等一帧后把引擎实际窗口尺寸回写，强制 Viewport/content scale 重算；
+                // 两次切换走同一路径（切回窗口同样同步），不再依赖“再切一次”的副作用。
+                SceneTree? tree = IsInsideTree() ? GetTree() : null;
+                if (tree == null)
+                    return;
+                await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                if (!GodotObject.IsInstanceValid(this) || !IsInsideTree())
+                    return;
+                Window? window = GetWindow();
+                if (window != null)
+                    SyncWindowSizeToEngine(window, DisplayServer.WindowGetSize());
+                Refresh();
+            }
+            catch (Exception e)
+            {
+                GD.PushError("[SettingsPanel] 全屏切换后同步窗口尺寸失败：" + e.Message);
+            }
         }
 
         /// <summary>
