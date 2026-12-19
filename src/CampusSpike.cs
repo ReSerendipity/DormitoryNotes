@@ -2996,6 +2996,38 @@ public partial class CampusSpike : Node3D
                 teachPlaque.GlobalTransform = global;
             }
         }
+
+        // C 近景细作（2026-12-20）：宿舍正立面外露线槽/接线盒/电表箱、入口台阶、入口扶手栏杆
+        BuildDormDressing(campus);
+    }
+
+    /// <summary>
+    /// C 近景细作（2026-12-20）：宿舍正立面（z=-79）外露线槽/接线盒/电表箱、入口台阶、
+    /// 入口两侧扶手栏杆。全部纯视觉零碰撞（dorm_dressing.glb，19 mesh 世界坐标，Blender 建模）；
+    /// 按名前缀换回 GeometryKit 共享材质；不动 BuiltCount、不参与既有立面计数口径。
+    /// </summary>
+    private void BuildDormDressing(Node3D campus)
+    {
+        var kit = InstantiateSiteAsset(SiteAssetDir, "dorm_dressing", campus, "Vis_DormDressing", Vector3.Zero);
+        if (kit == null)
+            return;
+        StandardMaterial3D concrete = GeometryKit.Solid("DormDressStep", new Color(0.62f, 0.60f, 0.56f));
+        StandardMaterial3D rail = GeometryKit.Solid("DormDressRail", new Color(0.52f, 0.55f, 0.57f));
+        rail.MetallicSpecular = 0.45f;
+        StandardMaterial3D trunk = GeometryKit.Solid("DormDressTrunk", new Color(0.33f, 0.34f, 0.35f));
+        StandardMaterial3D boxMat = GeometryKit.Solid("DormDressBox", new Color(0.50f, 0.52f, 0.52f));
+        foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mesh)
+                continue;
+            string n = mesh.Name.ToString();
+            Material m = n.StartsWith("DormDress_Step") ? concrete
+                : n.StartsWith("DormDress_Rail") ? rail
+                : n.StartsWith("DormDress_Trunk") ? trunk
+                : boxMat;
+            mesh.MaterialOverride = m;
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+        }
     }
 
     private void BuildFacadeTrim(Node3D parent, string tag, Vector3 basePos, Vector3 size,
