@@ -100,7 +100,11 @@ namespace DormitoryNotes.World
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
         private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 0.94f, 1.15f, 1.25f, 1.32f };
-        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.10f, 1.18f, 1.18f, 1.26f, 1.24f, 1.12f, 1.08f };
+        // 2026-12-19 外观审查「全局昼间背光面偏黑」：白昼段对比 1.18–1.26 在 AgX 下把只有环境光
+        // 的背光面压成近黑（实测阴影白墙 13/255）。探针（13:00 V6 机位、冻结 EnvironmentManager）
+        // 对比 1.198→1.06 后 5% 分位 67→74、亮部 95% 分位 185→178：阴影抬头、高光不炸。
+        // 白昼段（420..1080）统一下调约 0.10，仍 >1.0（AUD-702）。
+        private static readonly float[] _gradingContrast = { 1.08f, 1.08f, 1.08f, 1.10f, 1.06f, 1.12f, 1.10f, 1.08f, 1.08f };
 
         // M5·B3 A案-1 夜间点光距离分层（纯观感/性能，零玩法语义——光照强度从来不是判定输入）：
         // 户外可亮点光是最大点光池；近距离圈满强度、圈外平滑熄灭，中间 SmoothStep 防跳变。

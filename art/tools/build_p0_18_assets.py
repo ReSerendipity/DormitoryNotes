@@ -81,6 +81,29 @@ def add_box(name: str, size, center, mat, coll, *,
     return ob
 
 
+def add_band(prefix, mat, coll, *, cx, cz, w, d, x0, x1, z0, z1, y0, y1, prot, thick,
+             door_side, door_l, door_r):
+    """2026-12-19 细作：沿外墙外侧贴一圈水平带（勒脚/墙裙压顶）——带门洞的墙面在门洞两侧断开。"""
+    yc, hh = (y0 + y1) / 2.0, (y1 - y0)
+    add_box(prefix + "_N", (w + 2 * prot, hh, thick), (cx, yc, z0 - prot + thick / 2.0), mat, coll)
+    add_box(prefix + "_S", (w + 2 * prot, hh, thick), (cx, yc, z1 + prot - thick / 2.0), mat, coll)
+    seg_a, seg_b = door_l - z0, z1 - door_r
+    if door_side == "E":
+        add_box(prefix + "_W", (thick, hh, d + 2 * prot),
+                (x0 - prot + thick / 2.0, yc, cz), mat, coll)
+        add_box(prefix + "_E_N", (thick, hh, seg_a),
+                (x1 + prot - thick / 2.0, yc, z0 + seg_a / 2.0), mat, coll)
+        add_box(prefix + "_E_S", (thick, hh, seg_b),
+                (x1 + prot - thick / 2.0, yc, door_r + seg_b / 2.0), mat, coll)
+    else:
+        add_box(prefix + "_E", (thick, hh, d + 2 * prot),
+                (x1 + prot - thick / 2.0, yc, cz), mat, coll)
+        add_box(prefix + "_W_N", (thick, hh, seg_a),
+                (x0 - prot + thick / 2.0, yc, z0 + seg_a / 2.0), mat, coll)
+        add_box(prefix + "_W_S", (thick, hh, seg_b),
+                (x0 - prot + thick / 2.0, yc, door_r + seg_b / 2.0), mat, coll)
+
+
 def build_gatehouse(scene, mat):
     coll = new_collection(scene, "site_gatehouse_furniture")
     add_box("Gatehouse_Counter", (3.2, 0.9, 0.5), (12.0, 0.45, -4.2), mat, coll)
@@ -147,6 +170,24 @@ def build_clinic(scene, mat):
     add_box("Clinic_Bulb", (0.08, 0.1, 0.08),
             (cx, h - 0.35, cz), mat, coll)
 
+    # ── 2026-12-19 外观审查「P0-18 单色灰模细作」：勒脚/墙裙 + 压顶线 + 门套 + 窗框/窗棂（全线脚盒）
+    add_band("Clinic_Skirt", mat, coll, cx=cx, cz=cz, w=w, d=d, x0=x0, x1=x1, z0=z0, z1=z1,
+             y0=0.0, y1=1.05, prot=0.05, thick=0.07, door_side="E", door_l=door_l, door_r=door_r)
+    add_band("Clinic_Dado", mat, coll, cx=cx, cz=cz, w=w, d=d, x0=x0, x1=x1, z0=z0, z1=z1,
+             y0=1.05, y1=1.12, prot=0.08, thick=0.06, door_side="E", door_l=door_l, door_r=door_r)
+    fdx = x1 + 0.01
+    add_box("Clinic_DoorFrame_N", (0.12, door_h + 0.10, 0.10),
+            (fdx, (door_h + 0.10) / 2.0, door_l - 0.05), mat, coll)
+    add_box("Clinic_DoorFrame_S", (0.12, door_h + 0.10, 0.10),
+            (fdx, (door_h + 0.10) / 2.0, door_r + 0.05), mat, coll)
+    add_box("Clinic_DoorFrame_Top", (0.12, 0.10, 1.20), (fdx, door_h + 0.05, cz), mat, coll)
+    xw, fz = cx + 1.2, z1 - 0.01
+    add_box("Clinic_WindowFrame_Top", (1.62, 0.07, 0.10), (xw, 2.085, fz), mat, coll)
+    add_box("Clinic_WindowFrame_L", (0.07, 1.07, 0.10), (xw - 0.785, 1.55, fz), mat, coll)
+    add_box("Clinic_WindowFrame_R", (0.07, 1.07, 0.10), (xw + 0.785, 1.55, fz), mat, coll)
+    add_box("Clinic_WindowMullion_V", (0.05, 1.0, 0.06), (xw, 1.55, fz - 0.03), mat, coll)
+    add_box("Clinic_WindowMullion_H", (1.5, 0.05, 0.06), (xw, 1.55, fz - 0.03), mat, coll)
+
 
 def build_broadcast(scene, mat):
     coll = new_collection(scene, "site_broadcast_room")
@@ -205,6 +246,24 @@ def build_broadcast(scene, mat):
     add_box("Broadcast_Bulb", (0.08, 0.1, 0.08),
             (cx, h - 0.35, cz), mat, coll)
 
+    # ── 2026-12-19 细作：勒脚/墙裙 + 压顶线 + 门套 + 窗框/窗棂（门在西墙、窗在东墙）
+    add_band("Broadcast_Skirt", mat, coll, cx=cx, cz=cz, w=w, d=d, x0=x0, x1=x1, z0=z0, z1=z1,
+             y0=0.0, y1=1.0, prot=0.05, thick=0.07, door_side="W", door_l=door_l, door_r=door_r)
+    add_band("Broadcast_Dado", mat, coll, cx=cx, cz=cz, w=w, d=d, x0=x0, x1=x1, z0=z0, z1=z1,
+             y0=1.0, y1=1.07, prot=0.08, thick=0.06, door_side="W", door_l=door_l, door_r=door_r)
+    fdx = x0 - 0.01
+    add_box("Broadcast_DoorFrame_N", (0.12, door_h + 0.10, 0.10),
+            (fdx, (door_h + 0.10) / 2.0, door_l - 0.05), mat, coll)
+    add_box("Broadcast_DoorFrame_S", (0.12, door_h + 0.10, 0.10),
+            (fdx, (door_h + 0.10) / 2.0, door_r + 0.05), mat, coll)
+    add_box("Broadcast_DoorFrame_Top", (0.12, 0.10, 1.20), (fdx, door_h + 0.05, cz), mat, coll)
+    fwx = x1 - 0.01
+    add_box("Broadcast_WindowFrame_Top", (0.10, 0.07, 1.52), (fwx, 2.085, cz), mat, coll)
+    add_box("Broadcast_WindowFrame_N", (0.10, 1.07, 0.07), (fwx, 1.55, cz - 0.735), mat, coll)
+    add_box("Broadcast_WindowFrame_S", (0.10, 1.07, 0.07), (fwx, 1.55, cz + 0.735), mat, coll)
+    add_box("Broadcast_WindowMullion_V", (0.06, 1.0, 0.05), (fwx - 0.03, 1.55, cz), mat, coll)
+    add_box("Broadcast_WindowMullion_H", (0.06, 0.05, 1.4), (fwx - 0.03, 1.55, cz), mat, coll)
+
 
 def build_office(scene, mat):
     coll = new_collection(scene, "site_teachers_office")
@@ -261,6 +320,24 @@ def build_office(scene, mat):
             (cx - 1.2, 1.75, z0 + 0.10), mat, coll)
     add_box("Office_Bulb", (0.08, 0.1, 0.08),
             (cx, h - 0.35, cz), mat, coll)
+
+    # ── 2026-12-19 细作：勒脚/墙裙 + 压顶线 + 门套 + 窗框/窗棂（门在西墙、窗在南墙）
+    add_band("Office_Skirt", mat, coll, cx=cx, cz=cz, w=w, d=d, x0=x0, x1=x1, z0=z0, z1=z1,
+             y0=0.0, y1=1.0, prot=0.05, thick=0.07, door_side="W", door_l=door_l, door_r=door_r)
+    add_band("Office_Dado", mat, coll, cx=cx, cz=cz, w=w, d=d, x0=x0, x1=x1, z0=z0, z1=z1,
+             y0=1.0, y1=1.07, prot=0.08, thick=0.06, door_side="W", door_l=door_l, door_r=door_r)
+    fdx = x0 - 0.01
+    add_box("Office_DoorFrame_N", (0.12, door_h + 0.10, 0.10),
+            (fdx, (door_h + 0.10) / 2.0, door_l - 0.05), mat, coll)
+    add_box("Office_DoorFrame_S", (0.12, door_h + 0.10, 0.10),
+            (fdx, (door_h + 0.10) / 2.0, door_r + 0.05), mat, coll)
+    add_box("Office_DoorFrame_Top", (0.12, 0.10, 1.20), (fdx, door_h + 0.05, cz), mat, coll)
+    xw, fz = cx - 0.6, z1 - 0.01
+    add_box("Office_WindowFrame_Top", (1.62, 0.07, 0.10), (xw, 2.085, fz), mat, coll)
+    add_box("Office_WindowFrame_L", (0.07, 1.07, 0.10), (xw - 0.785, 1.55, fz), mat, coll)
+    add_box("Office_WindowFrame_R", (0.07, 1.07, 0.10), (xw + 0.785, 1.55, fz), mat, coll)
+    add_box("Office_WindowMullion_V", (0.05, 1.0, 0.06), (xw, 1.55, fz - 0.03), mat, coll)
+    add_box("Office_WindowMullion_H", (1.5, 0.05, 0.06), (xw, 1.55, fz - 0.03), mat, coll)
 
 
 def build_dorm_404_door(scene, mat):

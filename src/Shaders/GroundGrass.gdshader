@@ -19,6 +19,9 @@ uniform float road_half_width = 3.0;
 uniform float road_wear_width = 4.5;
 uniform float road_z_min = -87.0;
 uniform float road_z_max = 2.0;
+// 2026-12-19 外观审查「草地过饱和」：着色后整体向亮度灰混一点（0.20），
+// 把实测 HSV 饱和度 0.48–0.49 压回 ~0.39，明度不变（混的是同亮度灰）。
+uniform float desat : hint_range(0.0, 0.6) = 0.20;
 
 varying vec3 world_pos;
 
@@ -33,6 +36,8 @@ void fragment() {
     vec3 macro = texture(macro_noise, wp * macro_scale + vec2(0.31, 0.67)).rgb;
     float dry = smoothstep(0.38, 0.72, macro.r * 0.7 + macro.b * 0.3) * 0.85;
     vec3 albedo = detail * mix(tint_dark, tint_dry, dry);
+    float grass_luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+    albedo = mix(albedo, vec3(grass_luma), desat);
 
     // 主路两侧踩踏带：边界用噪声图中频打碎，避免一条直线。
     float edge = 1.0 - smoothstep(road_half_width, road_half_width + road_wear_width,

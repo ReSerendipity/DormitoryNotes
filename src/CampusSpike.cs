@@ -61,15 +61,16 @@ public partial class CampusSpike : Node3D
             ShadowEnabled = false,
         });
 
-        // 门牌：挂在南墙门外（朝校门）
+        // 门牌：挂在南墙门外（朝校门）——与小房门牌（医务室/广播室/高三办公室）统一口径：
+        // FontSize 40 / PixelSize 0.004 / 同一种墨色（2026-12-19 外观审查「三套标识风格」）。
         var sign = new Label3D
         {
             Name = "Gatehouse_Sign",
             Text = "传达室",
             Position = new Vector3(12f, 2.25f, -1.44f),
-            FontSize = 38,
+            FontSize = 40,
             PixelSize = 0.004f,
-            Modulate = new Color(0.30f, 0.28f, 0.24f),
+            Modulate = new Color(0.26f, 0.30f, 0.28f),
         };
         group.AddChild(sign);
 
@@ -105,6 +106,10 @@ public partial class CampusSpike : Node3D
     private bool _crowdV2Tried;
     private int _crowdVisualIndex;
     private CrowdLod? _crowdLod;
+
+    // WO-10d（2026-12-19）：人群 26m 外远档低模 crowd_far.glb（与 v5 同源同槽名的 1,620 面）。
+    private PackedScene? _crowdFarScene;
+    private bool _crowdFarTried;
 
     // WO-10：人群 v3（主角 v3 半身 + 程序化裤腿/球鞋，16k tris / 顶点色烘焙 / 无骨骼）。
     private PackedScene? _crowdV3Scene;
@@ -1357,7 +1362,12 @@ public partial class CampusSpike : Node3D
         booth.Position = new Vector3(17, 0, -73.1f);
         booth.SetPromptText("给家里打个电话");
 
-        var shellMat = GeometryKit.Solid("PhoneBoothShell", new Color(0.3f, 0.42f, 0.38f));
+        var shellMat = GeometryKit.Solid("PhoneBoothShell", new Color(0.36f, 0.50f, 0.44f));
+        // 2026-12-19：23:00 的 p9-v5 里壳体是纯黑剪影（只吃环境光）。给一点自发光把
+        // 2006 县中那种「墨绿铁皮电话亭」的色相留在夜色里；量级与窗框自发光同档。
+        shellMat.EmissionEnabled = true;
+        shellMat.Emission = new Color(0.30f, 0.42f, 0.37f);
+        shellMat.EmissionEnergyMultiplier = 0.16f;
         var shell = new StaticBody3D { Name = "Shell" }; // 壳体即碰撞体（源仓唯一碰撞）
         shell.Position = new Vector3(0, 1.1f, 0);
         shell.AddChild(new CollisionShape3D
@@ -1374,14 +1384,19 @@ public partial class CampusSpike : Node3D
         booth.AddChild(shell);
 
         // 招牌（无碰撞）：源仓 fontSize 1.0 / characterSize 0.16 → 世界字高 0.16m
-        // （FontSize×PixelSize=32×0.005），4 字总宽 0.64m < 亭宽 0.9m
+        // （FontSize×PixelSize=32×0.005），4 字总宽 0.64m < 亭宽 0.9m。
+        // 2026-12-19：源仓坐标 (0,2.5,0.46) 比壳体顶 (y=2.2) 还高 0.3m，夜里读成
+        // 「空中飘着一行字」（p9-v5-dorm-2300）。压回正面上沿：贴 y=2.02（字顶 2.10
+        // < 壳体顶 2.20），z=0.47 仍在正面 2cm 外；加描边让浅字在深绿铁皮上立得住。
         var sign = new Label3D
         {
             Name = "PhoneSign",
             Text = "公共电话",
-            Position = new Vector3(0, 2.5f, 0.46f),
+            Position = new Vector3(0, 2.02f, 0.47f),
             FontSize = 32,
             PixelSize = 0.005f,
+            OutlineSize = 10,
+            OutlineModulate = new Color(0.08f, 0.14f, 0.12f),
             Modulate = new Color(0.94f, 0.92f, 0.86f),
         };
         booth.AddChild(sign);
@@ -1957,24 +1972,29 @@ public partial class CampusSpike : Node3D
         var pack = GeometryKit.Solid("CrowdPack", new Color(0.2f, 0.22f, 0.26f));
 
         var simple = new Node3D { Name = "Simple", Visible = false };
-        // 远档胶囊要按「脚在地面」摆：胶囊网格是中心锚点，抬 0.85 才不让下半身埋进操场
-        // （旧版人群就是埋了 0.75m，30m 外读成一根根矮桩，也是这轮换 v2 时才发现）。
-        simple.Position = new Vector3(0f, 0.85f, 0f);
         root.AddChild(simple);
-        var body = new MeshInstance3D { Name = "Body" };
-        body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
-        body.MaterialOverride = uniform;
-        simple.AddChild(body);
-        var head = new MeshInstance3D { Name = "Head" };
-        head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
-        head.Position = new Vector3(0, 0.95f, 0);
-        head.MaterialOverride = skin;
-        simple.AddChild(head);
-        var backpack = new MeshInstance3D { Name = "Backpack" };
-        backpack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
-        backpack.Position = new Vector3(0, 0.28f, 0.24f);
-        backpack.MaterialOverride = pack;
-        simple.AddChild(backpack);
+        // WO-10d（2026-12-19）：远档先用 crowd_far.glb（与近档同源的 1,620 面低模）；
+        // 资产缺失才退回胶囊 + 球头 + 方块背包三件套（旧远档，26m 外读成「蓝胶囊+肉球+黑盒」）。
+        if (!TryAddCrowdFarVisual(simple, _crowdVisualIndex))
+        {
+            // 远档胶囊要按「脚在地面」摆：胶囊网格是中心锚点，抬 0.85 才不让下半身埋进操场
+            // （旧版人群就是埋了 0.75m，30m 外读成一根根矮桩，也是这轮换 v2 时才发现）。
+            simple.Position = new Vector3(0f, 0.85f, 0f);
+            var body = new MeshInstance3D { Name = "Body" };
+            body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
+            body.MaterialOverride = uniform;
+            simple.AddChild(body);
+            var head = new MeshInstance3D { Name = "Head" };
+            head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
+            head.Position = new Vector3(0, 0.95f, 0);
+            head.MaterialOverride = skin;
+            simple.AddChild(head);
+            var backpack = new MeshInstance3D { Name = "Backpack" };
+            backpack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
+            backpack.Position = new Vector3(0, 0.28f, 0.24f);
+            backpack.MaterialOverride = pack;
+            simple.AddChild(backpack);
+        }
 
         Node3D? detail = TryBuildCrowdVisual(_crowdVisualIndex)
                       ?? TryBuildCrowdV2Visual(_crowdVisualIndex);
@@ -2001,6 +2021,45 @@ public partial class CampusSpike : Node3D
     /// v3 = 半身 + 程序化裤腿的过渡版。资产缺失时退回 v2。
     /// 朝向/身高/色调按序号错开，避免整队同向。
     /// </summary>
+    /// <summary>
+    /// WO-10d（2026-12-19 外观审查）：远档从「胶囊 + 球头 + 方块背包」换成 crowd_far.glb
+    /// —— 与近档 crowd_v5 同源（ai_hero_v4_all 的 idle 帧、同双色图顶点色、同两个材质槽名
+    /// CrowdV5Clothes / CrowdV5Skin），body 1,200 + head 420 = 1,620 面（v5 的 1/10）。
+    /// 旋转/身高抖动/6 套衣物变体与近档同一套规则，切档只是掉面数，不是换人。
+    /// 资产缺失返回 false，调用方回退原胶囊三件套。
+    /// </summary>
+    private bool TryAddCrowdFarVisual(Node3D simple, int index)
+    {
+        if (!_crowdFarTried)
+        {
+            _crowdFarTried = true;
+            const string path = "res://assets/art/models/nature/crowd_far.glb";
+            if (ResourceLoader.Exists(path))
+                _crowdFarScene = ResourceLoader.Load<PackedScene>(path);
+            if (_crowdFarScene == null)
+                GD.PushWarning($"WO-10d: 人群远档资产缺失（{path}），退回胶囊三件套");
+        }
+        if (_crowdFarScene?.Instantiate() is not Node3D model)
+            return false;
+
+        model.Name = "FarModel";
+        model.RotationDegrees = new Vector3(0f, 270f + (index % 7) * 3f, 0f);
+        model.Scale = Vector3.One * (0.94f + (index % 5) * 0.022f);
+        StandardMaterial3D clothes = CrowdV3Material(index % 6);
+        StandardMaterial3D skin = CrowdSkinMaterial();
+        foreach (Node node in model.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D mesh)
+                continue;
+            mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            mesh.Layers = 3;
+            if (!TryApplyCrowdSurfaces(mesh, clothes, skin))
+                mesh.MaterialOverride = clothes;
+        }
+        simple.AddChild(model);
+        return true;
+    }
+
     private Node3D? TryBuildCrowdVisual(int index)
     {
         if (!_crowdV3Tried)
@@ -2217,15 +2276,30 @@ public partial class CampusSpike : Node3D
 
             // 自适应缩放：渲染包围盒高度 → 目标身高 1.45m（对齐原胶囊系，源仓同款门限）
             Aabb aabb = ComputeSubtreeAabb(model);
-            float rawHeight = aabb.Size.Y;
-            if (rawHeight > 0.01f)
+            if (crowdModel)
             {
-                float s = 1.45f / rawHeight;
-                model.Scale = new Vector3(s, s, s);
-                // ART-01：碰撞胶囊按视觉体宽/身高重算（不再固定 0.18×1.7）。
-                bodyHeight = rawHeight * s;
-                bodyRadius = Mathf.Clamp(Mathf.Max(aabb.Size.X, aabb.Size.Z) * s * 0.5f,
-                    0.22f, 0.34f);
+                // ART-01（2026-12-19 修）：rigged 资产（npc_lod_v1.glb = ai_hero_v4_hq 减面版）
+                // 蒙皮网格顶点已是米制 0..1.70m，而 Skeleton3D 节点自带 1.70× 骨架缩放；
+                // ComputeSubtreeAabb 会把两者相乘量出 2.89m → 1.45/2.89 = 0.50× →
+                // 实渲染只有 0.85m（半身高），碰撞胶囊却按 1.45m 生成（比人高 0.6m）。
+                // rigged 路径按原生 1.70m 立人（与主角同高），胶囊同步 1.70m / r0.29。
+                model.Scale = Vector3.One;
+                bodyHeight = RiggedNpcHeight;
+                float riggedWidth = Mathf.Max(aabb.Size.X, aabb.Size.Z) / 1.700085f;
+                bodyRadius = Mathf.Clamp(riggedWidth * 0.5f, 0.22f, 0.34f);
+            }
+            else
+            {
+                float rawHeight = aabb.Size.Y;
+                if (rawHeight > 0.01f)
+                {
+                    float s = 1.45f / rawHeight;
+                    model.Scale = new Vector3(s, s, s);
+                    // ART-01：碰撞胶囊按视觉体宽/身高重算（不再固定 0.18×1.7）。
+                    bodyHeight = rawHeight * s;
+                    bodyRadius = Mathf.Clamp(Mathf.Max(aabb.Size.X, aabb.Size.Z) * s * 0.5f,
+                        0.22f, 0.34f);
+                }
             }
 
             // 落位：ufbx 实测 FBX 原点=脚底（vmin_y=0、身高 2.7，探针 2026-11-17）→
@@ -2339,6 +2413,14 @@ public partial class CampusSpike : Node3D
         "character-j", "character-k", "character-m", "character-o",
         "character-q", "character-r", "character-d", "character-f",
     };
+
+    /// <summary>
+    /// ART-01 rigged 具名 NPC（npc_lod_v1.glb）的原生渲染身高：蒙皮顶点 0..1.70m ×
+    /// 骨架单位 1.0 → 1.70m；BuildNamedStudent 不再对 rigged 资产做 AABB 自适应缩放
+    /// （会重复计入 Skeleton3D 的 1.70× 得到 2.89m → 0.50× 半身，2026-12-19 修）。
+    /// AUD-261 按此值校验骨架全局缩放与碰撞胶囊。
+    /// </summary>
+    internal const float RiggedNpcHeight = 1.70f;
 
     internal static int StableNameHash(string s)
     {
@@ -3385,8 +3467,12 @@ public partial class CampusSpike : Node3D
         campus.AddChild(lake);
 
         // 水面：派工单红线——shader 与水位都不动（旧 TexturedTiled(LakeWater, 7 tiles) 直译）。
+        // 2026-12-19 外观审查「湖面像黑沥青」：默认 Roughness=1/无高光，低角度阳光全无反射；
+        // 只调材质镜面项（不改贴图/水位/shader）：roughness 0.22 + specular 0.6，留一点水光。
         StandardMaterial3D water = GeometryKit.Textured("LakeWater", SurfaceTextures.Water,
             new Vector3(7, 7, 1), new Color(0.95f, 0.98f, 1f));
+        water.Roughness = 0.22f;
+        water.MetallicSpecular = 0.60f;
         lake.AddChild(GeometryKit.Cylinder("WaterSurface", 0.1f, (lakeR + 1f) * 2f,
             new Vector3(0, 0.3f, 0), water));
 
@@ -3617,14 +3703,14 @@ public partial class CampusSpike : Node3D
         barkNormal.AlbedoColor = new Color(0.38f, 0.33f, 0.28f);
         barkDead.AlbedoColor = new Color(0.32f, 0.28f, 0.24f);
         ShaderMaterial leafPlane = GeometryKit.TreeLeaf("TreeV2LeafPlane",
-            Cc0NatureDir + "Leaves_NormalTree_C.png", new Color(0.42f, 0.50f, 0.32f));
+            Cc0NatureDir + "Leaves_NormalTree_C.png", new Color(0.36f, 0.50f, 0.24f));
         ShaderMaterial leafPine = GeometryKit.TreeLeaf("TreeV2LeafPine",
-            Cc0NatureDir + "Leaf_Pine_C.png", new Color(0.30f, 0.40f, 0.27f));
+            Cc0NatureDir + "Leaf_Pine_C.png", new Color(0.26f, 0.40f, 0.23f));
         // Leaves_TwistedTree_C.png 是纯红叶片剪影（RGB 167/23/23），TreeLeaf 再乘绿色 tint
         // 只会得到近黑/暗红块（校门 TreeV2_Bush_02/03 贴地即呈黑紫椭圆碎片）。
         // 灌木改用正常绿叶图集 + 轻微提亮 tint，与 tree_plane_v2 同一绿色族。
         ShaderMaterial leafBush = GeometryKit.TreeLeaf("TreeV2LeafBush",
-            Cc0NatureDir + "Leaves_NormalTree_C.png", new Color(0.44f, 0.54f, 0.33f));
+            Cc0NatureDir + "Leaves_NormalTree_C.png", new Color(0.38f, 0.54f, 0.25f));
 
         (string Model, string Name, Vector3 Pos, float Yaw, float Scale, bool Collider)[] specs =
         {
@@ -3741,9 +3827,9 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D barkNormal = VegBark();
         StandardMaterial3D barkDead = VegBark(dead: true);
         StandardMaterial3D leafNormal = VegLeaves("VegLeavesCamphor",
-            new Color(0.33f, 0.41f, 0.27f));
+            new Color(0.94f, 0.92f, 1.0f));
         StandardMaterial3D leafTwisted = VegLeaves("VegLeavesPlane",
-            new Color(0.44f, 0.50f, 0.33f));
+            new Color(1.35f, 1.27f, 1.0f));
 
         foreach (var item in items)
         {
@@ -3948,11 +4034,16 @@ public partial class CampusSpike : Node3D
         }
 
         // 主路两侧草带：避开 x=±4.33 的路灯基座，落在 5.35~5.6m。
+        // 2026-12-19：i=12 的西侧落点 (-5.35,-60.5) 在 1 号教学楼 footprint（x[-26,-2]·
+        // z[-66,-54]）里 —— 从 s10-corridor-interior-0900 拍到的「走廊地上长花」就是它。
+        // 同 z 翻到东侧草带，总数仍 18（AUD-722 花 36 不破坏）。
         for (int i = 0; i < 18; i++)
         {
             float side = i % 2 == 0 ? -1f : 1f;
             float x = side * (5.35f + 0.25f * ((i * 5) % 3));
             float z = -6.5f - i * 4.5f;
+            if (i == 12)
+                x = 5.35f;
             Place(new Vector3(x, 0.02f, z), 0.88f + 0.22f * ((i * 7) % 5) / 4f);
         }
 
@@ -3967,15 +4058,18 @@ public partial class CampusSpike : Node3D
         }
 
         // 图书馆南侧草坪：6 丛，离开东门廊与教学区步道。
+        // 2026-12-19：原 x=-45+i*2 的前两丛（-45/-43）落在图书馆 footprint
+        // （x[-56.97,-42.5]·z[-61.97,-46.03]）里，整排东移到东墙外草坪 -40..-30。
         for (int i = 0; i < 6; i++)
         {
-            float x = -45f + i * 2f;
+            float x = -40f + i * 2f;
             Place(new Vector3(x, 0.02f, -51.8f), 0.90f + 0.14f * (i % 3));
         }
 
         // S14：卡片几何换 veg_flower_card.glb（3 张高低错落的交叉面）。
-        // Flowers.png 原图集里五朵花矩形包围盒互相重叠，直接按 UV 裁框会把邻花碎片带进来；
-        // 这里改用逐朵提取的独立透明贴图（名字仍以 Flowers.png 结尾，AUD-722 贴图族判据不变）。
+        // 2026-12-19 外观审查「花卡无茎偏大」：三张 512² 贴图重出 —— Cowork 2D
+        //（Seedream 5.5）白底带茎叶小野花 → PIL 去白底成 RGBA 覆盖
+        // Cream/Pink/YellowFlowers.png（名字仍以 Flowers.png 结尾，AUD-722 判据不变）。
         var mesh = LoadVegMesh("veg_flower_card");
         if (mesh == null)
             return;
@@ -3990,9 +4084,11 @@ public partial class CampusSpike : Node3D
             var (name, textureFile) = variants[i];
             ShaderMaterial mat = GeometryKit.Cc0KeyedFoliage(name,
                 Cc0NatureDir + textureFile, Vector2.One, Vector2.Zero, 0.99f);
-            mat.SetShaderParameter("key_color", new Color(1.0f, 0.376f, 0.145f));
-            mat.SetShaderParameter("key_tolerance", 0.10f);
-            mat.SetShaderParameter("alpha_cutoff", 0.42f);
+            // 2026-12-19：原花贴图是橙底五瓣大花（无茎、占满卡片，读作大花球）；
+            // 换成 Cowork 2D 出的白底带茎叶小野花（RGBA 512²，真 alpha）后不再需要
+            // 橙底色键（key_tolerance=0），只按 alpha 裁切。
+            mat.SetShaderParameter("key_tolerance", 0.0f);
+            mat.SetShaderParameter("alpha_cutoff", 0.38f);
             // 小型交叉花卡不投影：alpha 裁切阴影在低机位容易形成碎黑块，且草丛也已关投影。
             AddFoliageBatch(group, name + "Batch", mesh, mat, transforms[i], false);
         }
@@ -4110,8 +4206,8 @@ public partial class CampusSpike : Node3D
     {
         bool plane = leafMaterial == "TreeLeafMid";
         Material leaf = plane
-            ? VegLeaves("VegLeavesPlane", new Color(0.50f, 0.58f, 0.37f))
-            : VegLeaves("VegLeavesCamphor", new Color(0.40f, 0.50f, 0.31f));
+            ? VegLeaves("VegLeavesPlane", new Color(1.35f, 1.27f, 1.0f))
+            : VegLeaves("VegLeavesCamphor", new Color(0.94f, 0.92f, 1.0f));
         float yaw = position.X * 7.3f + position.Z * 3.1f;
         var tree = InstantiateVegAsset(plane ? "veg_tree_campus_b" : "veg_tree_campus_a",
             parent, name, position, yaw, scale, VegBark(), leaf);
@@ -4305,7 +4401,10 @@ public partial class CampusSpike : Node3D
         var area = new Node3D { Name = "Playground", Position = new Vector3(-36f, 0f, -28f) };
         campus.AddChild(area);
 
-        var trackRed = GeometryKit.Solid("TrackRed", new Color(0.55f, 0.12f, 0.1f));
+        // 2026-12-19 外观审查「跑道太艳」：原 (0.55,0.12,0.10) 正红在 AgX+对比下冲成荧光红；
+        // 改成砖土红（降饱和、提一点明度）并压粗糙度，像煤渣/塑胶旧跑道。
+        var trackRed = GeometryKit.Solid("TrackRed", new Color(0.40f, 0.17f, 0.14f));
+        trackRed.Roughness = 0.94f;
         var fieldGreen = GeometryKit.Textured("FieldGreen", SurfaceTextures.Grass,
             new Vector3(1, 1, 1), new Color(1.0f, 1.2f, 0.95f));
 
@@ -4713,7 +4812,10 @@ public partial class CampusSpike : Node3D
 
     /// <summary>
     /// 叶片材质：材质名必须含 "Leaves"（AUD-719/721 按名判叶面 + AlphaScissor）。
-    /// 同一张莲座叶图靠 AlbedoColor 分深浅（香樟墨绿 / 梧桐偏亮 / 松针冷绿）。
+    /// tint 是 AlbedoTexture（CC0 单色叶剪影，线性≈0.10/0.20/0）的「补偿倍率」：
+    /// 2026-12-19 外观审查「树冠发黑」——原来的 0.3–0.5  tints 把本就暗的叶剪影再乘暗
+    /// （线性 →0.02），树冠读成黑绿块；现改为以乘后落到自然叶绿为准（香樟≈0.8×、
+    /// 梧桐≈2×）。Godot 的 AlbedoColor 按 sRGB 传再转线性，所以数值看起来 >1 或 ~1。
     /// </summary>
     private static StandardMaterial3D VegLeaves(string name, Color tint)
     {
@@ -4731,7 +4833,8 @@ public partial class CampusSpike : Node3D
     {
         var mat = GeometryKit.Cc0Nature("VegPineLeaves", Cc0NatureDir + "Leaf_Pine_C.png",
             cutout: true);
-        mat.AlbedoColor = new Color(0.36f, 0.46f, 0.30f);
+        // 松针图集更暗（线性≈0.03/0.10/0）：倍率 ≈1.4×/1.2× 才回到冷绿叶色。
+        mat.AlbedoColor = new Color(1.17f, 1.10f, 1.0f);
         mat.BacklightEnabled = true;
         mat.Backlight = new Color(0.26f, 0.32f, 0.20f);
         return mat;
@@ -5675,6 +5778,22 @@ public partial class CampusSpike : Node3D
             (1.6f, -46f, 1.8f, 1.2f, -12f),
             (-0.4f, -71f, 2.6f, 1.6f, 4f),
         };
+        // 2026-12-19：修补块原走 site kit 的 civic 图集 asphalt 区（RGB≈37,37,39 冷黑），
+        // 叠在 P9-B2 提亮过的世界空间路面（AC_Asphalt009）上就是一块死黑，被读成
+        // 「路面破洞」。改为与主路同源的 CC0 Asphalt009 贴图（MetresPerTile 3m，与
+        // GroundAsphalt.detail_scale=0.334 同周期），亮度压到 0.84 作「稍深的修补沥青」。
+        // GLB 顶点 UV 落在图集 asphalt 区：u = 0.83 + 0.072·x、v = 0.83 + 0.072·z
+        // （0.072×3m=0.216 一个贴图周期），故 Uv1Scale/Offset 把 UV 反算回以 0.83 为心。
+        const float patchUvPerTile = 0.216f;
+        var patchSrc = new StandardMaterial3D
+        {
+            AlbedoTexture = Cc0SurfaceTextures.Get(Cc0SurfaceTextures.Asphalt009),
+            AlbedoColor = new Color(0.84f, 0.84f, 0.86f),
+            Roughness = 0.94f,
+            Uv1Scale = new Vector3(1f / patchUvPerTile, 1f / patchUvPerTile, 1f),
+            Uv1Offset = new Vector3(-0.83f / patchUvPerTile, -0.83f / patchUvPerTile, 0f),
+        };
+        Material patchMat = GeometryKit.SharedClone("Vis_RoadPatchAsphalt", patchSrc);
         for (int i = 0; i < patches.Length; i++)
         {
             var (x, z, w, d, rot) = patches[i];
@@ -5685,7 +5804,7 @@ public partial class CampusSpike : Node3D
             if (patch != null)
             {
                 patch.Scale = new Vector3(w / 2.0f, 1f, d / 1.2f);
-                ApplySharedKitMaterial(patch, "road_patch");
+                patch.MaterialOverride = patchMat;
             }
         }
 
@@ -7128,6 +7247,24 @@ else
         }
     }
 
+    // ── P0-18 小平房共用：背光面补光
+    /// <summary>
+    /// P0-18 小平房外墙的背光补光（2026-12-19 审查：「广播室朝街墙整面发黑」）。
+    /// 实查结论：不是广播室独有——同一时刻教学楼背光立面、中景小楼背光侧一样黑，
+    /// 根因是昼间调色（AgX + 对比 1.18–1.26）把「纯环境光面」（day ambient 0.42/0.50/0.62）
+    /// 压到近黑。三栋主楼靠 BuildingWall 的 grime/图案撑着，P0-18 这三间小平房是 Solid
+    /// 纯色材质，没有窗框那种低自发光兜底，所以先给它们补一档极低自发光（与
+    /// Vis_WindowFrame 的 0.22 同量级；实测背光墙 16→91，受光面 136→139 几乎不动）。
+    /// 全局昼间环境光/对比曲线不在本批改（牵动 P1a 的白昼环境光 0.42 重钉与全景观感）。
+    /// </summary>
+    private static StandardMaterial3D WallFill(StandardMaterial3D mat, float k = 0.18f)
+    {
+        mat.EmissionEnabled = true;
+        mat.Emission = mat.AlbedoColor;
+        mat.EmissionEnergyMultiplier = k;
+        return mat;
+    }
+
     // ── P0-18：医务室
     /// <summary>
     /// 医务室（P0-18，2026-12-15）：教学楼西侧一间 6×4.2 的独立小平房。
@@ -7144,7 +7281,7 @@ else
         const float x0 = cx - w / 2f, x1 = cx + w / 2f;
         const float z0 = cz - d / 2f, z1 = cz + d / 2f;
 
-        var wallMat = GeometryKit.Solid("ClinicWall", new Color(0.84f, 0.84f, 0.80f));
+        var wallMat = WallFill(GeometryKit.Solid("ClinicWall", new Color(0.84f, 0.84f, 0.80f)));
         var floorMat = GeometryKit.Textured("ClinicFloor", SurfaceTextures.Terrazzo,
             new Vector3(w / 2f, d / 2f, 1), new Color(0.90f, 0.90f, 0.87f));
         var woodMat = GeometryKit.Solid("ClinicWood", new Color(0.46f, 0.36f, 0.26f));
@@ -7152,6 +7289,8 @@ else
 
         var glassMat = GeometryKit.WindowGlass();
         var bulbMat = GeometryKit.Glow("ClinicBulbGlow", new Color("f5f2e6"), 1.2f);
+        // 2026-12-19 细作：勒脚/墙裙/压顶线（灰石）+ 门套/窗框/窗棂（木）——盒体在 site_clinic.glb。
+        var trimMat = WallFill(GeometryKit.Solid("P018TrimStone", new Color(0.66f, 0.65f, 0.62f)), 0.12f);
         // 壳体/屋面/门窗/家具/白大褂/灯泡视觉在 site_clinic.glb（21 mesh，节点名与 world
         // 坐标同旧代码盒）；碰撞 *_Body 仍由下面 StaticBox 提供。
         InstantiateNamedAsset(SiteAssetDir, "site_clinic", group, "ClinicKit", Vector3.Zero,
@@ -7159,6 +7298,11 @@ else
             ("Clinic_Roof", wallMat),
             ("Clinic_Wall_*", wallMat),
             ("Clinic_Lintel", wallMat),
+            ("Clinic_Skirt_*", trimMat),
+            ("Clinic_Dado_*", trimMat),
+            ("Clinic_DoorFrame_*", woodMat),
+            ("Clinic_WindowFrame_*", woodMat),
+            ("Clinic_WindowMullion_*", woodMat),
             ("Clinic_WindowSill", woodMat),
             ("Clinic_WindowGlass", glassMat),
             ("Clinic_BedFrame", woodMat),
@@ -7226,9 +7370,9 @@ else
             Text = "医务室",
             Position = new Vector3(x1 + 0.02f, 2.45f, cz),
             RotationDegrees = new Vector3(0, 90, 0),
-            FontSize = 42,
+            FontSize = 40,
             PixelSize = 0.004f,
-            Modulate = new Color(0.24f, 0.32f, 0.30f),
+            Modulate = new Color(0.26f, 0.30f, 0.28f),
         });
 
         BuiltCount += 12;
@@ -7250,7 +7394,7 @@ else
         const float x0 = cx - w / 2f, x1 = cx + w / 2f;
         const float z0 = cz - d / 2f, z1 = cz + d / 2f;
 
-        var wallMat = GeometryKit.Solid("BroadcastWall", new Color(0.80f, 0.78f, 0.72f));
+        var wallMat = WallFill(GeometryKit.Solid("BroadcastWall", new Color(0.80f, 0.78f, 0.72f)));
         var floorMat = GeometryKit.Textured("BroadcastFloor", SurfaceTextures.Terrazzo,
             new Vector3(w / 2f, d / 2f, 1), new Color(0.86f, 0.85f, 0.82f));
         var metalMat = GeometryKit.Solid("BroadcastMetal", new Color(0.34f, 0.35f, 0.36f));
@@ -7259,6 +7403,8 @@ else
         var glassMat = GeometryKit.WindowGlass();
         var vinylMat = GeometryKit.Solid("BroadcastVinyl", new Color(0.10f, 0.10f, 0.11f));
         var bulbMat = GeometryKit.Glow("BroadcastBulbGlow", new Color("f2f0e4"), 1.1f);
+        // 2026-12-19 细作：勒脚/墙裙/压顶线（灰石）+ 门套/窗框/窗棂（木）——盒体在 site_broadcast_room.glb。
+        var trimMat = WallFill(GeometryKit.Solid("P018TrimStone", new Color(0.66f, 0.65f, 0.62f)), 0.12f);
         // 壳体/屋面/门窗/家具/话筒/功放/唱片机/屋顶喇叭/灯泡视觉在 site_broadcast_room.glb
         // （22 mesh，节点名与 world 坐标同旧代码盒；喇叭节点名把旧 "±0.7" 改为 m07/p07）。
         InstantiateNamedAsset(SiteAssetDir, "site_broadcast_room", group, "BroadcastKit",
@@ -7267,6 +7413,11 @@ else
             ("Broadcast_Roof", wallMat),
             ("Broadcast_Wall_*", wallMat),
             ("Broadcast_Lintel", wallMat),
+            ("Broadcast_Skirt_*", trimMat),
+            ("Broadcast_Dado_*", trimMat),
+            ("Broadcast_DoorFrame_*", woodMat),
+            ("Broadcast_WindowFrame_*", woodMat),
+            ("Broadcast_WindowMullion_*", woodMat),
             ("Broadcast_WindowGlass", glassMat),
             ("Broadcast_WindowSill", woodMat),
             ("Broadcast_Desk", woodMat),
@@ -7324,9 +7475,9 @@ else
             Text = "广播室",
             Position = new Vector3(x0 - 0.02f, 2.35f, cz),
             RotationDegrees = new Vector3(0, -90, 0),
-            FontSize = 38,
+            FontSize = 40,
             PixelSize = 0.004f,
-            Modulate = new Color(0.30f, 0.26f, 0.20f),
+            Modulate = new Color(0.26f, 0.30f, 0.28f),
         });
 
         BuiltCount += 11;
@@ -7349,7 +7500,7 @@ else
         const float x0 = cx - w / 2f, x1 = cx + w / 2f;
         const float z0 = cz - d / 2f, z1 = cz + d / 2f;
 
-        var wallMat = GeometryKit.Solid("OfficeWall", new Color(0.82f, 0.81f, 0.77f));
+        var wallMat = WallFill(GeometryKit.Solid("OfficeWall", new Color(0.82f, 0.81f, 0.77f)));
         var floorMat = GeometryKit.Textured("OfficeFloor", SurfaceTextures.Terrazzo,
             new Vector3(w / 2f, d / 2f, 1), new Color(0.89f, 0.88f, 0.85f));
         var woodMat = GeometryKit.Solid("OfficeWood", new Color(0.44f, 0.33f, 0.23f));
@@ -7358,6 +7509,8 @@ else
         var glassMat = GeometryKit.WindowGlass();
         var thermosMat = GeometryKit.Solid("OfficeThermos", new Color(0.62f, 0.20f, 0.18f));
         var bulbMat = GeometryKit.Glow("OfficeBulbGlow", new Color("f4eeda"), 1.15f);
+        // 2026-12-19 细作：勒脚/墙裙/压顶线（灰石）+ 门套/窗框/窗棂（木）——盒体在 site_teachers_office.glb。
+        var trimMat = WallFill(GeometryKit.Solid("P018TrimStone", new Color(0.66f, 0.65f, 0.62f)), 0.12f);
         // 壳体/屋面/门窗/办公桌/椅子/作业本/热水瓶/搪瓷缸/文件柜/挂钟/日历/灯泡视觉在
         // site_teachers_office.glb（21 mesh，节点名与 world 坐标同旧代码盒）。
         InstantiateNamedAsset(SiteAssetDir, "site_teachers_office", group, "TeachersOfficeKit",
@@ -7366,6 +7519,11 @@ else
             ("Office_Roof", wallMat),
             ("Office_Wall_*", wallMat),
             ("Office_Lintel", wallMat),
+            ("Office_Skirt_*", trimMat),
+            ("Office_Dado_*", trimMat),
+            ("Office_DoorFrame_*", woodMat),
+            ("Office_WindowFrame_*", woodMat),
+            ("Office_WindowMullion_*", woodMat),
             ("Office_WindowGlass", glassMat),
             ("Office_WindowSill", woodMat),
             ("Office_Desk", woodMat),
@@ -7430,9 +7588,9 @@ else
             Text = "高三办公室",
             Position = new Vector3(x0 - 0.02f, 2.40f, cz),
             RotationDegrees = new Vector3(0, -90, 0),
-            FontSize = 34,
+            FontSize = 40,
             PixelSize = 0.004f,
-            Modulate = new Color(0.28f, 0.26f, 0.22f),
+            Modulate = new Color(0.26f, 0.30f, 0.28f),
         });
 
         BuiltCount += 12;
@@ -7661,11 +7819,14 @@ else
 
         // Cowork 2D：203 北墙旧校园海报（1024²，褪色/胶带痕），贴在床与书桌之间。
         // 北墙内表面 z=zN=-88.1；QuadMesh 默认 +Z 朝向室内。
+        // 2026-12-19：原 x=24.2（幅宽 0.62 → 23.89..24.51）被北墙东段衣柜
+        // （x 24.10..25.00，y 3.0..5.0）压掉右半 —— 西移到床尾与衣柜之间的实墙带
+        // x=23.1（22.79..23.41，床到 ~21.9、衣柜从 24.10 起，两边都留 0.7m 以上）。
         var poster = new MeshInstance3D
         {
             Name = "WallPoster203",
             Mesh = new QuadMesh { Size = new Vector2(0.62f, 0.82f) },
-            Position = new Vector3(24.2f, 4.35f, -88.045f),
+            Position = new Vector3(23.1f, 4.35f, -88.045f),
             RotationDegrees = Vector3.Zero,
             MaterialOverride = GeometryKit.PngAsset("DormWallPoster",
                 "res://assets/art/textures/dorm/dorm_wall_poster.png",

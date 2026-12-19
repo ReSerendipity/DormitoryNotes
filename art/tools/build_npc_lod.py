@@ -3,8 +3,15 @@
     blender -b --factory-startup -P art/tools/build_npc_lod.py
 
 原 HQ 资产 60k+8k 顶点 ×6 名 NPC 同屏会把 Medium 拖到 41fps；
-减到 25% 面数（约 15k）后仍保留脸/手指轮廓，运行时材质由 NpcRiggedVisual 覆写。
+减面后仍保留脸/手指轮廓，运行时材质由 NpcRiggedVisual 覆写。
+
+**换头后必须重跑**（2026-12-19 教训）：本文件是 `ai_hero_v4_hq.glb` 的快照，
+主角头在 12-15（v5）/12-16（v6）两次换头后没有重导，导致 NPC 的旧头 UV
+去采样新头贴图 → 满脸迷彩。脚本开头会打印源 GLB 的 md5，换头后请对照重跑。
+
+面数配比：身体 25%，头 45%（v6 头 15.6k tris → ~7k，保住五官；全 25% 只剩 3.9k 太糊）。
 """
+import hashlib
 import os
 
 import bpy
@@ -12,6 +19,12 @@ import bpy
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_hq.glb")
 OUT = os.path.join(ROOT, "assets", "art", "models", "npc", "npc_lod_v1.glb")
+
+BODY_RATIO = 0.25
+HEAD_RATIO = 0.45
+
+src_md5 = hashlib.md5(open(SRC, "rb").read()).hexdigest().upper()
+print(f"LOD_SRC {SRC} md5={src_md5} bytes={os.path.getsize(SRC)}")
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
@@ -22,13 +35,15 @@ print(f"LOD_IMPORT bones={len(arm.data.bones)} meshes={len(meshes)} actions={len
 
 for obj in meshes:
     before = len(obj.data.polygons)
+    is_head = "head" in obj.name.lower()
     mod = obj.modifiers.new("NpcLodDecimate", "DECIMATE")
     mod.decimate_type = "COLLAPSE"
-    mod.ratio = 0.25
+    mod.ratio = HEAD_RATIO if is_head else BODY_RATIO
     mod.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier=mod.name)
-    print(f"LOD_MESH {obj.name} faces {before} -> {len(obj.data.polygons)} "
+    print(f"LOD_MESH {obj.name} ratio={HEAD_RATIO if is_head else BODY_RATIO} "
+          f"faces {before} -> {len(obj.data.polygons)} "
           f"groups={len(obj.vertex_groups)}")
 
 bpy.ops.object.select_all(action="DESELECT")

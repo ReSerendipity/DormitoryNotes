@@ -496,6 +496,55 @@ namespace DormitoryNotes.Audit
             }
             Check(grounded, "AUD-258", "模型脚底贴地（世界 AABB 底部 |y|≤5cm）");
 
+            // AUD-261（2026-12-19）：rigged 具名 NPC 身高不得再被重复缩放——骨架单位高 1.0，
+            // Skeleton3D 全局缩放须 ≈ 1.70（渲染 1.70m）；此前 1.45/2.89=0.50× → 半身高 0.85m。
+            // 碰撞胶囊同步 1.70m（原 1.45 比 0.85 的视觉高 0.6m）。Kenney fallback 无 Skeleton3D 跳过。
+            bool heightOk = true;
+            int riggedSized = 0;
+            foreach (string name in npcNames)
+            {
+                var npc = FindNodeByName(_spike, name) as NPC.NpcDialogueInteractable;
+                var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+                if (model == null)
+                {
+                    heightOk = false;
+                    continue;
+                }
+                Skeleton3D? skel = null;
+                foreach (Node n in model.FindChildren("*", "Skeleton3D", true, false))
+                {
+                    if (n is Skeleton3D s)
+                    {
+                        skel = s;
+                        break;
+                    }
+                }
+                if (skel == null)
+                    continue; // Kenney fallback（AUD-255/256 管）
+                riggedSized++;
+                float sy = skel.GlobalTransform.Basis.Scale.Y;
+                if (Mathf.Abs(sy - CampusSpike.RiggedNpcHeight) > 0.03f)
+                    heightOk = false;
+                bool capsuleOk = false;
+                var body = npc?.GetNodeOrNull<StaticBody3D>("BodyCollider");
+                if (body != null)
+                {
+                    foreach (Node c in body.GetChildren())
+                    {
+                        if (c is CollisionShape3D cs && cs.Shape is CapsuleShape3D cap
+                            && Mathf.Abs(cap.Height - CampusSpike.RiggedNpcHeight) <= 0.06f)
+                        {
+                            capsuleOk = true;
+                            break;
+                        }
+                    }
+                }
+                if (!capsuleOk)
+                    heightOk = false;
+            }
+            Check(heightOk && riggedSized == npcNames.Length, "AUD-261",
+                $"具名 NPC rigged 身高/碰撞胶囊={CampusSpike.RiggedNpcHeight:0.00}m（骨架全局缩放 1.70，实={riggedSized}/{npcNames.Length}）");
+
             // AUD-259：ART-01 起六名 NPC 统一走主角 v4 HQ 骨架（idle/walk 7 动作）；
             // Kenney 仍作 fallback。空模型/缺动作仍判红。
             bool animOk = true;

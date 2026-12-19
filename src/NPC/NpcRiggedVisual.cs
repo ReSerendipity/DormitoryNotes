@@ -55,8 +55,11 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_tex : source_color;
 uniform vec3 tint : source_color = vec3(1.0);
-uniform float cloth_low = 0.72;
-uniform float cloth_high = 1.40;
+// 2026-12-19：vertex() 里的 VERTEX 是蒙皮后的骨架单位（头顶=1.0 ≈ 1.70m），不是米。
+// 旧阈值 0.72–1.40 只覆盖 1.22m 以上 → 成品只染了肩领一圈（胸腹仍白）。
+// 新带：鞋(≤0.05)排除，长裤 0.05–0.50、外套 0.50–0.82（领口 0.82 内收边）。
+uniform float cloth_low = 0.06;
+uniform float cloth_high = 0.825;
 
 varying vec3 model_pos;
 
@@ -66,8 +69,8 @@ void vertex() {
 
 void fragment() {
     vec3 c = texture(albedo_tex, UV).rgb;
-    float m = smoothstep(cloth_low, cloth_low + 0.06, model_pos.y)
-            * (1.0 - smoothstep(cloth_high - 0.05, cloth_high, model_pos.y));
+    float m = smoothstep(cloth_low, cloth_low + 0.03, model_pos.y)
+            * (1.0 - smoothstep(cloth_high - 0.025, cloth_high, model_pos.y));
     ALBEDO = mix(c, c * tint, m);
     ROUGHNESS = 0.66;
     METALLIC = 0.0;

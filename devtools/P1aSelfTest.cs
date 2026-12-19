@@ -2723,7 +2723,9 @@ public partial class P1aSelfTest : Node
             $"ART-01 六名 NPC 全部挂 67 骨骨架且 idle/walk 可播（实 rigged={rigged} animated={animated}）");
         Check(tints.Count == 6,
             $"ART-01 六套制服乘色互异（实 {tints.Count} 套）");
-        Check(capsuleHeight > 1.3f && capsuleHeight < 1.6f && capsuleRadius >= 0.22f,
+        // 2026-12-19：P0 修具名 NPC 半身缩放后，视觉高=骨架 1.70m（AUD-261 同口径），
+        // 胶囊按视觉体宽重算 → h=1.70±0.06、r∈[0.22,0.34]（旧判据 h<1.6 是半身期的）。
+        Check(Mathf.Abs(capsuleHeight - 1.70f) < 0.06f && capsuleRadius >= 0.22f && capsuleRadius <= 0.34f,
             $"ART-01 碰撞胶囊按视觉体宽重算（实 h={capsuleHeight:F2} r={capsuleRadius:F2}）");
     }
 
@@ -4781,6 +4783,32 @@ public partial class P1aSelfTest : Node
         }
         Check(modelOkCount == 6,
             $"P2 六名命名 NPC 真模型挂接+贴地+碰撞在树（实={modelOkCount}/6）");
+
+        // ART-01（2026-12-19 修）：rigged 模型身高——Skeleton3D 全局缩放须 ≈1.70（骨架单位 1.0 →
+        // 渲染 1.70m）；旧 AABB 重复计缩放会落到 0.50×（0.85m 半身），此断言钉死回归。
+        int riggedHeightOk = 0;
+        foreach (string name in p7Names)
+        {
+            var npc = GetNodeOrNull<NPC.NpcDialogueInteractable>($"../Campus/NamedStudents/{name}");
+            var model = npc?.GetNodeOrNull<Node3D>("Student/StudentModel");
+            if (model == null)
+                continue;
+            Skeleton3D? skel = null;
+            foreach (Node n in model.FindChildren("*", "Skeleton3D", true, false))
+            {
+                if (n is Skeleton3D s)
+                {
+                    skel = s;
+                    break;
+                }
+            }
+            if (skel != null
+                && Mathf.Abs(skel.GlobalTransform.Basis.Scale.Y - CampusSpike.RiggedNpcHeight) <= 0.03f
+                && Mathf.Abs(model.Scale.Y - 1f) <= 0.01f)
+                riggedHeightOk++;
+        }
+        Check(riggedHeightOk == 6,
+            $"ART-01 六名命名 NPC rigged 身高 1.70m（骨架全局缩放≈1.70、模型缩放=1；实={riggedHeightOk}/6）");
 
         // S08：校服三套挂接——每名 StudentModel 下有 uni_* 节点，内含 1 张 MeshInstance3D
         // 且 Skeleton 非空（指向学生现有骨架才能复用 walk/idle）；三款在六人内齐全。

@@ -60,24 +60,31 @@ def smooth_noise(h: int, w: int, cells: int, rng: np.random.Generator) -> np.nda
 
 
 def wood_layer(h: int, w: int, rng: np.random.Generator, dark: bool):
-    """木纹沿 U 方向：颜色只随 V 变化（平行于 U 的纹线）。"""
+    """木纹沿 U 方向：颜色只随 V 变化（平行于 U 的纹线）。
+
+    2026-12-19 外观审查「衣柜木纹斑马」：原来是 12/34 道等高对比正弦带 + 21 道窄 streak，
+    衣柜门 UV 一铺开就是一条条竖直亮暗条纹（像斑马/灯芯绒）。改成低对比 + 长波 +
+    横向摆动（wobble）+ 低频斑驳，读成木纹而不是条纹；色相/base 不变。
+    """
     u = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
     v = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    wobble = smooth_noise(h, w, 4, rng) - 0.5
     grain = (
-        0.055 * np.sin(2.0 * np.pi * (v * 12.0 + 0.18 * np.sin(u * 7.0)))
-        + 0.025 * np.sin(2.0 * np.pi * (v * 34.0 + 0.12 * np.sin(u * 15.0)))
-        + 0.015 * (smooth_noise(h, w, 12, rng) - 0.5)
+        0.022 * np.sin(2.0 * np.pi * (v * 3.0 + 0.30 * np.sin(u * 3.3) + 0.60 * wobble))
+        + 0.010 * np.sin(2.0 * np.pi * (v * 9.0 + 0.20 * np.sin(u * 6.0)))
+        + 0.006 * np.sin(2.0 * np.pi * (v * 26.0 + 0.12 * np.sin(u * 13.0)))
+        + 0.020 * (smooth_noise(h, w, 8, rng) - 0.5)
     )
-    streak = np.clip(np.sin(2.0 * np.pi * (v * 21.0 + 0.30 * np.sin(u * 5.0))), 0.0, 1.0) ** 10
+    streak = np.clip(np.sin(2.0 * np.pi * (v * 4.0 + 0.30 * np.sin(u * 2.7) + 0.4 * wobble)), 0.0, 1.0) ** 4
     base = np.array([0.36, 0.27, 0.20] if dark else [0.78, 0.65, 0.48], dtype=np.float32)
-    color = np.clip(base[None, None, :] * (1.0 + grain[..., None]) - 0.055 * streak[..., None], 0.0, 1.0)
+    color = np.clip(base[None, None, :] * (1.0 + grain[..., None]) - 0.028 * streak[..., None], 0.0, 1.0)
 
     rough = (0.52 if dark else 0.56) + 0.035 * (smooth_noise(h, w, 18, rng) - 0.5)
     metal = np.zeros_like(rough)
-    height = 0.6 * np.sin(2.0 * np.pi * (v * 12.0 + 0.18 * np.sin(u * 7.0)))
-    height += 0.3 * np.sin(2.0 * np.pi * (v * 34.0 + 0.12 * np.sin(u * 15.0)))
-    height += 0.2 * (smooth_noise(h, w, 10, rng) - 0.5)
-    return color, rough, metal, height, 8.0
+    height = 0.35 * np.sin(2.0 * np.pi * (v * 3.0 + 0.30 * np.sin(u * 3.3) + 0.60 * wobble))
+    height += 0.16 * np.sin(2.0 * np.pi * (v * 9.0 + 0.20 * np.sin(u * 6.0)))
+    height += 0.25 * (smooth_noise(h, w, 8, rng) - 0.5)
+    return color, rough, metal, height, 5.0
 
 
 def iron_layer(h: int, w: int, rng: np.random.Generator):

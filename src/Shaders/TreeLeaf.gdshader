@@ -18,12 +18,15 @@ void vertex() {
 
 void fragment() {
     vec4 tex = texture(albedo_tex, UV);
-    ALBEDO = tex.rgb * tint;
+    // 2026-12-19 外观审查「树冠发黑」：CC0 叶图集是单色剪影（Leaves_NormalTree_C 线性≈
+    // 0.10/0.20/0.00、Leaf_Pine_C≈0.03/0.10/0.00，B 通道为 0），再乘 tint 等于二次压暗
+    // （平面树 ≈0.015/0.042/0，读成黑绿块）。叶面形状由 alpha 给，基色直接用 tint（已经是叶子绿）。
+    ALBEDO = tint;
     ALPHA = tex.a;
     ALPHA_SCISSOR_THRESHOLD = alpha_threshold;
     // 叶卡双面：背面法线翻转，避免整棵树在背光面读成黑块。
     NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
     ROUGHNESS = 0.82;
     SPECULAR = 0.20;
-    BACKLIGHT = tex.rgb * tint * 0.22;
+    BACKLIGHT = tint * 0.22;
 }

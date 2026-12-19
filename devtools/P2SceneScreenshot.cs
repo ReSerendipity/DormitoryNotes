@@ -55,8 +55,11 @@ namespace DormitoryNotes.Spike
             SaveShot(TeachingFrontShotPath);
 
             // 食堂东侧同线一对（同线错开 16m，各拍近景一张）：班主任 (20,-31.5)
-            camera.Position = new Vector3(20, 1.7f, -25);
-            camera.LookAt(new Vector3(20, 1.1f, -31.5f));
+            // 2026-12-19：旧机位 (20,1.7,-25) 正对高三办公室（x[17.5,22.5]·z[-29.3,-25.7]）
+            // 的北墙，镜头被墙糊死（只拍到墙）。改从西南侧 4.3m 斜拍：班主任居中、
+            // 身后是办公室南墙 + 西墙门牌「高三办公室」。
+            camera.Position = new Vector3(16.2f, 1.7f, -34.9f);
+            camera.LookAt(new Vector3(20.0f, 1.15f, -31.3f));
             await Wait(0.5f);
             SaveShot(HomeroomShotPath);
 
