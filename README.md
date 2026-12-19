@@ -4,8 +4,9 @@
 
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
 - docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
+- 许可：[LICENSE](LICENSE)（专有，All rights reserved；第三方组件按各自许可文件独立授权）。
 
-## 当前读数（2026-12-18 桌面端验收复核）
+## 当前读数（2026-12-19 桌面端复核）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 与 `devtools/` 均 0 条）。
 - xUnit：772/772（`tests/DormitoryNotesGodot.Tests.csproj`；含 addon 双副本哈希一致性与 `.bak` 备份恢复测试）。
@@ -32,11 +33,11 @@
 ## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口）
 
 - **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；C# 只保留碰撞体、语义区、锚点、合批与灯光。
-- **收口现状（2026-12-18 复核）**：193 件 GLB / 177.8 MB / 33 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 33 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
+- **收口现状（2026-12-19 复核）**：194 件 GLB / 185.1 MB / 33 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 38 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
 - **剩余代码几何 44 处 / 2 个文件**（`src/CampusSpike.cs` 43、`src/PlayerAvatar.cs` 1；2026-12-18 P0-18 资产化后重冻基线），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `devtools/P1aSelfTest.cs`、`devtools/P22GateShot.cs`、`src/World/PropColliders.cs`（前两项已随工具拆出到 `devtools/`）。
 - **贴图导入**：`assets/art/models/**` 全部 `compress/mode=2`（VRAM 压缩 / BC7，法线图 `normal_map=1` 走 BC5，mipmap 保持开）；`assets/art/surfaces/AC_*` 6 张 CC0 地面图按 AUD-551 保持**无损**（压缩会在整片路面/广场上出带状）。改口径：`python art\tools\set_tex_import.py --apply` 再 `godot --headless --path . --import`，源图不动、可 `git checkout` 回退。收口实测显存 5535 → **1922 MB**（models 297 张 → 2026，再 `assets/art/textures/**` 33 张图集 → 1922）。
 - 口径总账与风险：[reports/blender-migration/FINAL.md](reports/blender-migration/FINAL.md)。
-- Blender 源文件必须入库 `art/src/<category>/*.blend`（30 个，逐批复现命令见各批 `Sxx-report.md` §可重跑命令）。
+- Blender 源文件必须入库 `art/src/<category>/*.blend`（33 个，逐批复现命令见各批 `Sxx-report.md` §可重跑命令）。
 - 单位 1 unit = 1 m、pivot 在底面中心、正面朝 -Z、**禁止非均匀缩放**（教学楼 `_teachingScaleRoot` 1.25× 在资产化时撤掉）。
 - 材质走 glTF PBR（albedo/normal/roughness/metallic/AO），单件 ≤2 槽、实例共享（AUD-541）；重复件须"单 mesh 单材质"以便 MultiMesh。
 - 碰撞不用 trimesh：由代码包围盒/凸包表驱动 `StaticBody3D`；AUD 计数判据随批次按实测改口径。

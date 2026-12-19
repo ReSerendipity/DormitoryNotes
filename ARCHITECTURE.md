@@ -1,7 +1,7 @@
 # 架构 — DormitoryNotes-Godot
 
 > 治理定位：`delivery=service`、`lifecycle=active`（`governance/desired-state.json`）。
-> 本文按 2026-11-03 的目录结构生成；2026-12-12 / 2026-12-18 复核并重算了 §2 文件计数（含 `.uid` 侧车）。
+> 本文按 2026-11-03 的目录结构生成；2026-12-12 / 2026-12-18 / 2026-12-19 复核并重算了 §2 文件计数（含 `.uid` 侧车）。
 > 数据流与边界须由维护者在实现变更时同步复核。
 > 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策）；2026-12-18 增补 §8 发布边界拆分（`devtools/` 独立程序集）。
 
@@ -14,8 +14,8 @@
 ```text
 应用层：src/ (417；其中 .cs 195)
 开发工具层：devtools/ (79；其中 .cs 39) — 独立程序集，仅 Debug/编辑器构建产出
-测试层：tests/ (300；其中 .cs 62)
-支撑层：.github/ (3)、docs/ (8)
+测试层：tests/ (298；其中 .cs 61)
+支撑层：.github/ (3)、docs/ (9)
 根级层：根级文件 (13)
 ```
 
@@ -23,9 +23,9 @@
 |---|---|---|---|
 | `src` | `src/` | 417 | `src/CampusSpike.cs`, `src/PlayerFactory.cs`, `src/Core/InputActions.cs` |
 | `devtools` | `devtools/` | 79 | `devtools/DevToolsEntry.cs`, `devtools/P1aSelfTest.cs`, `devtools/Audit/SceneWiringAudit.cs` |
-| `tests` | `tests/` | 300 | `tests/SaveRulesTests.cs`, `tests/Integration/` |
+| `tests` | `tests/` | 298 | `tests/SaveRulesTests.cs`, `tests/Integration/` |
 | 根级文件 | `/` | 13 | `.editorconfig`, `.gitattributes`, `.gitignore`, `DormitoryNotesGodot.csproj` |
-| `docs` | `docs/` | 8 | `docs/agent-contract.md`, `docs/scene-wiring-audit.md` |
+| `docs` | `docs/` | 9 | `docs/agent-contract.md`, `docs/scene-wiring-audit.md` |
 
 依赖方向：入口层（应用 / 页面）调用领域层（业务模块），领域层依赖基础设施层（脚本、配置、模型资产）；反向引用不允许。
 开发工具层 `devtools/` 只做单向依赖：它编译期引用主程序集并可见其 `internal`（`InternalsVisibleTo`），主程序集不引用它——
