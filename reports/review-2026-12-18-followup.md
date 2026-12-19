@@ -35,7 +35,7 @@
 - Godot import：`--headless --path . --import` 退出码 0。
 - headless 自检：`SPIKE_PASS built=1818 waypoints=5 walked=101.4m on_floor=True`；`DORM2F_WALK 4/4`；`P1A_PASS checks=1331`。
 - 场景审计：`SCENE_AUDIT_PASS checks=221 na=1 failures=0 groups=48/48`（na=1 为已判永久 NA 的 AUD-582）。
-- gdUnit4Net 集成轨本轮未重跑（测试工程未改）。
+- gdUnit4Net 集成轨（2026-12-19 补跑）：`dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj` → 4/4 通过（1 纯逻辑 + 3 Godot 运行时冒烟）。
 
 红线复核：未改碰撞三角面（碰撞仍为代码盒/胶囊）；未动教室家具与灯位；未恢复 1.25× 缩放；P1A/audit 射线断言未放宽（P1a 仅随 NPC 身高修复收紧胶囊断言，audit 新增 AUD-261）；未 push。
 
