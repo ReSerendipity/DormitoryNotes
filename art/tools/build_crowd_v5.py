@@ -3,7 +3,7 @@
     blender -b --factory-startup -P art/tools/build_crowd_v5.py
 
 与 v4 的差别（v4 的问题：用的是无脸的 ai_hero_v4_rigged.fbx，人群全是一色光脸）：
-- 源改成 ai_hero_v4_all.glb（已含头颈，body 107,700 + head 11,800）
+- 源改成 ai_hero_v4_hq.glb（已含头颈，body 107,700 + head 11,800）
 - 双色图烘焙：身体用 ai_hero_v4_basecolor.jpg，头颈用 ai_hero_v4_head_basecolor.png
 - 减面按部位给预算，头 3,800 不被全局比例压扁
 - 网格拆成两个材质槽：CrowdV5Skin（头/手/颈）与 CrowdV5Clothes（其余）
@@ -12,10 +12,10 @@
 import os
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, kdtree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_all.glb")
+SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_hq.glb")
 TEX_BODY = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_basecolor.jpg")
 TEX_HEAD = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_head_basecolor.png")
 OUT = os.path.join(ROOT, "assets", "art", "models", "nature", "crowd_v5.glb")
@@ -148,6 +148,34 @@ def rebake_by_slot(obj, ib, ih):
             attr.data[li].color = (src[base], src[base + 1], src[base + 2], 1.0)
 
 
+def snapshot_colors(obj):
+    """减面破坏 UV 缝 → 不能再按 UV 重烘。减面前把每个 loop 的颜色和 3D 位置存成 KD 快照，
+    减面后按最近点投影回来（颜色只跟 3D 位置走，不受折叠/UV 拉伸影响）。"""
+    me = obj.data
+    attr = ensure_color_layer(obj)
+    pts = []
+    for li in range(len(me.loops)):
+        v = me.vertices[me.loops[li].vertex_index]
+        c = attr.data[li].color
+        pts.append((v.co.copy(), (c[0], c[1], c[2])))
+    kd = kdtree.KDTree(len(pts))
+    for i, (co, _) in enumerate(pts):
+        kd.insert(co, i)
+    kd.balance()
+    return kd, pts
+
+
+def project_colors(obj, snap):
+    kd, pts = snap
+    me = obj.data
+    attr = ensure_color_layer(obj)
+    for li in range(len(me.loops)):
+        co = me.vertices[me.loops[li].vertex_index].co
+        _, idx, _ = kd.find(co)
+        c = pts[idx][1]
+        attr.data[li].color = (c[0], c[1], c[2], 1.0)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=SRC)
@@ -159,7 +187,7 @@ def main():
     head = named.get("hero_head")
     if body is None or head is None:
         raise SystemExit("CROWD5_FAIL hero_body/hero_head missing")
-    # 静止帧必须显式取 idle：ai_hero_v4_all.glb 现在带 6 条 clip，
+    # 静止帧必须显式取 idle：ai_hero_v4_hq.glb 现在带 6 条 clip，
     # 而 glTF 的「默认动画」由导出器决定（实测是 crouch_idle），
     # 直接 frame_set(1) 会烘出一群蹲着的人群。
     arm0 = next((o for o in scene.objects if o.type == "ARMATURE"), None)
@@ -214,13 +242,17 @@ def main():
     set_single_material(body, vcol_material("CrowdV5Clothes"))
     set_single_material(head, vcol_material("CrowdV5Skin"))
 
+    # 减面前快照（UV 还完好）：减面会折叠 UV 缝，之后按 UV 重烘会把岛外白底采进来（白毛/花衣）
+    snap_body = snapshot_colors(body)
+    snap_head = snapshot_colors(head)
+
     body_tris = decimate(body, TARGET_TRIS - HEAD_TRIS)
     head_tris = decimate(head, HEAD_TRIS)
     print(f"CROWD5_DEC body={body_tris} head={head_tris} total={body_tris + head_tris}")
 
-    # 减面后按槽重烘一次：UV 未动，颜色不会被折叠平均糊掉
-    rebake_by_slot(body, ib, ih)
-    bake(head, ih[1], ih[2], ih[3])
+    # 减面后按 3D 最近点投影回顶点色（2026-12-19 修白毛/花衣）
+    project_colors(body, snap_body)
+    project_colors(head, snap_head)
 
     # 两侧 UV 层名必须一致，否则 join 会分出第二个 UV 层、采样拿错层
     for o in (body, head):

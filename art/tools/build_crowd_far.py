@@ -6,7 +6,7 @@
 - 玩法里 22 名人群学生近档 = crowd_v5.glb（16,000 面，静态 idle 帧），
   26m 外由 CrowdLod 切到「胶囊 + 球头 + 方块背包」三件套；
 - 26m 左右三件套读成「蓝胶囊 + 肉球 + 黑盒」，是审查里最跳的占位体。
-- 这里用与 v5 完全相同的源（ai_hero_v4_all.glb 的 idle 帧、双色图烘焙顶点色、
+- 这里用与 v5 完全相同的源（ai_hero_v4_hq.glb 的 idle 帧、双色图烘焙顶点色、
   同两个材质槽名 CrowdV5Clothes / CrowdV5Skin）做一版 1,600 面量级的远档：
   轮廓、配色、衣物变体都与近档同源，26m 外读得出是同一个学生，不再像占位体。
 
@@ -16,10 +16,10 @@
 import os
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, kdtree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_all.glb")
+SRC = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_hq.glb")
 TEX_BODY = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_basecolor.jpg")
 TEX_HEAD = os.path.join(ROOT, "assets", "art", "models", "avatar", "ai_hero_v4_head_basecolor.png")
 OUT = os.path.join(ROOT, "assets", "art", "models", "nature", "crowd_far.glb")
@@ -140,6 +140,33 @@ def rebake_by_slot(obj, ib, ih):
             attr.data[li].color = (src[base], src[base + 1], src[base + 2], 1.0)
 
 
+def snapshot_colors(obj):
+    """减面会折叠 UV 缝 → 减面前把 loop 颜色按 3D 位置做 KD 快照，减面后最近点投影回来。"""
+    me = obj.data
+    attr = ensure_color_layer(obj)
+    pts = []
+    for li in range(len(me.loops)):
+        v = me.vertices[me.loops[li].vertex_index]
+        c = attr.data[li].color
+        pts.append((v.co.copy(), (c[0], c[1], c[2])))
+    kd = kdtree.KDTree(len(pts))
+    for i, (co, _) in enumerate(pts):
+        kd.insert(co, i)
+    kd.balance()
+    return kd, pts
+
+
+def project_colors(obj, snap):
+    kd, pts = snap
+    me = obj.data
+    attr = ensure_color_layer(obj)
+    for li in range(len(me.loops)):
+        co = me.vertices[me.loops[li].vertex_index].co
+        _, idx, _ = kd.find(co)
+        c = pts[idx][1]
+        attr.data[li].color = (c[0], c[1], c[2], 1.0)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=SRC)
@@ -199,12 +226,16 @@ def main():
     set_single_material(body, vcol_material("CrowdV5Clothes"))
     set_single_material(head, vcol_material("CrowdV5Skin"))
 
+    # 减面前快照（UV 完好）；减面后按 3D 最近点投影，不再按 UV 重烘（白毛/花衣修法）
+    snap_body = snapshot_colors(body)
+    snap_head = snapshot_colors(head)
+
     body_tris = decimate(body, BODY_TRIS)
     head_tris = decimate(head, HEAD_TRIS)
     print(f"CROWDFAR_DEC body={body_tris} head={head_tris} total={body_tris + head_tris}")
 
-    rebake_by_slot(body, ib, ih)
-    bake(head, ih[1], ih[2], ih[3])
+    project_colors(body, snap_body)
+    project_colors(head, snap_head)
 
     for o in (body, head):
         if o.data.uv_layers.active is not None:
