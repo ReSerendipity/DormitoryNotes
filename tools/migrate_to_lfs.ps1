@@ -13,8 +13,8 @@
 #
 #   powershell -File tools/migrate_to_lfs.ps1 -Execute
 #       显式执行历史重写：先创建 backup/pre-lfs-<时间戳> 备份分支，
-#       再用 `git lfs migrate import --everything` 把所有历史中的资产二进制迁入 LFS，
-#       最后 reflog expire + gc 收缩本地 .git。不可逆；不会 push。
+#       再用 `git lfs migrate import --include-ref=refs/heads/main` 把 main 历史中的资产二进制迁入 LFS，
+#       最后 reflog expire + gc 收缩本地 .git。不可逆；不会 push，也不改写 backup/m7as 等旁支。
 #
 #   powershell -File tools/migrate_to_lfs.ps1 -Execute -StripBigBlobsMB 20
 #       先额外用 git filter-repo 删除历史中大于 20MB 且不在 LFS 规则内的对象，再迁移 LFS。
@@ -76,7 +76,7 @@ if ($Analyze) {
 if (-not $Execute) {
     Write-Host '[migrate-lfs] dry-run（未执行任何修改）。参数：'
     Write-Host '  -Analyze               只读分析历史大对象（python -m git_filter_repo --analyze）'
-    Write-Host '  -Execute               备份分支 + git lfs migrate import --everything + 本地 gc（不改远端）'
+    Write-Host '  -Execute               备份分支 + git lfs migrate import --include-ref=refs/heads/main + 本地 gc（不改远端）'
     Write-Host "  -StripBigBlobsMB <N>   先经 git filter-repo 删除历史 > N MB 的非 LFS 对象（需与 -Execute 同用）"
     Write-Host "[migrate-lfs] LFS 范围：$includeArg"
     Write-Host '[migrate-lfs] 详情见本脚本头注释。'
@@ -91,6 +91,10 @@ $dirty = & git status --porcelain 2>$null
 if ($LASTEXITCODE -ne 0) { throw 'git status 失败' }
 if ($dirty) { throw '工作树不干净，拒绝重写历史；请先提交或清理本地改动' }
 
+$targetRef = 'refs/heads/main'
+$branch = (& git rev-parse --abbrev-ref HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $branch -ne 'main') { throw "当前分支是 $branch；仅允许在 main 上执行 LFS 历史迁移" }
+
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $backup = "backup/pre-lfs-$stamp"
 $startHead = (& git rev-parse HEAD).Trim()
@@ -99,12 +103,12 @@ if ($LASTEXITCODE -ne 0) { throw '创建备份分支失败' }
 Write-Host "[migrate-lfs] 备份分支：$backup -> $startHead"
 
 if ($StripBigBlobsMB -gt 0) {
-    Write-Host "[migrate-lfs] git filter-repo 删除历史 > ${StripBigBlobsMB}MB 对象 …"
-    Invoke-FilterRepo @('--force', '--prune-empty', 'never', '--strip-blobs-bigger-than', "${StripBigBlobsMB}M")
+    Write-Host "[migrate-lfs] git filter-repo 删除 main 历史 > ${StripBigBlobsMB}MB 对象 …"
+    Invoke-FilterRepo @('--force', '--refs', $targetRef, '--strip-blobs-bigger-than', "${StripBigBlobsMB}M")
 }
 
-Write-Host "[migrate-lfs] git lfs migrate import --everything --include=$includeArg …"
-& git lfs migrate import --everything "--include=$includeArg"
+Write-Host "[migrate-lfs] git lfs migrate import --include-ref=$targetRef --include=$includeArg …"
+& git lfs migrate import "--include-ref=$targetRef" "--include=$includeArg"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[migrate-lfs] 失败；可用 git reset --hard $backup 回退" -ForegroundColor Red
     exit 1
