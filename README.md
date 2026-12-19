@@ -237,8 +237,8 @@ dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 dotnet test tests/DormitoryNotesGodot.Tests.csproj
 ```
 
-四条基线 + 代码几何/发布边界/import 一键复跑（Rebuild + xUnit + 代码几何门控 + Release 发布边界门禁 +
-`--import` + headless 自检 + 场景审计，约 3–4.5 分钟；`-SkipHeadless` 只跑 Rebuild/xUnit/代码几何/发布边界并确认 DevTools 程序集已产出）：
+四条基线 + 代码几何/本地路径/发布边界/import 一键复跑（Rebuild + xUnit + 代码几何门控 + 本机路径门控 + Release 发布边界门禁 +
+`--import` + headless 自检 + 场景审计，约 3–4.5 分钟；`-SkipHeadless` 只跑 Rebuild/xUnit/代码几何/本机路径/发布边界并确认 DevTools 程序集已产出）：
 
 ```powershell
 powershell -File tools/verify.ps1
@@ -277,6 +277,7 @@ dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
   不回溯改写历史，merge commit 自动跳过）。
 - `verify` job（windows-latest）：Rebuild（Debug 下自动构建 `devtools/DormitoryNotesDevTools.csproj`）+
   xUnit（含 addon 双副本哈希一致性）+ 代码几何门控（`art/tools/check_no_code_geom.py`）+
+  本机路径门控（`tools/check_local_paths.py`）+
   Release 发布边界门禁（`-c Release` 输出无 DevTools.dll、主 DLL 无工具类型）+ `--import` + `--audit`。**不含** 30000 帧走点全量自检（P1a 等待上限/Deadline 为本机
   墙钟标定，且 P2 贴地断言存在动画相位时序敏感抖动——见 2026-11-18 诊断），走点全量仍走本机链
   （`tools/verify.ps1`）。
@@ -417,3 +418,5 @@ builds/windows/
 
 - 只搬语义不改设计（计划 §2 非目标 3）；命名/注释沿用 Unity 仓 `docs/Conventions.md`
 - 每收口 = headless 自检绿 + 用户 Play 对照；不做静默取舍，改动回写 Unity 仓计划 §10
+- 已跟踪文本不得写本机用户目录路径（`tools/check_local_paths.py` 门控；历史 `reports/` 当前树已脱敏为 `C:\Users\<user>`）
+- 大二进制（png/jpg/glb/fbx/blend/wav/ogg/mp3/ttf/otf）新增/改动走 Git LFS（`.gitattributes`）；既有历史未迁移，迁移预案见 `tools/migrate_to_lfs.ps1`（默认 dry-run，显式 `-Execute` 才执行）

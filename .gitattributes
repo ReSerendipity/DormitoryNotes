@@ -20,17 +20,8 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.txt text eol=lf
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.glb binary
-*.fbx binary
-*.blend binary
-*.pck binary
-*.apk binary
-*.zip binary
-*.so binary
-*.dll binary
+# Git LFS（2026-12-19）：新增/后续改动的资产大二进制走 LFS；既有历史未迁移，
+# 迁移预案见 tools/migrate_to_lfs.ps1（默认只读，需显式 -Execute）。
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
 *.jpeg filter=lfs diff=lfs merge=lfs -text
@@ -42,3 +33,8 @@
 *.mp3 filter=lfs diff=lfs merge=lfs -text
 *.ttf filter=lfs diff=lfs merge=lfs -text
 *.otf filter=lfs diff=lfs merge=lfs -text
+*.pck binary
+*.apk binary
+*.zip binary
+*.so binary
+*.dll binary

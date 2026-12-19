@@ -9,7 +9,7 @@
 #   0. DCO 门控：push/PR 新提交必须带 Signed-off-by（tools/check_dco.py；不回溯改写历史）
 #   1. Rebuild（D11 口径：csproj 直构，非 slnx；Debug 下同时构建 devtools/DevTools 工程）
 #   2. dotnet test（xUnit 双轨纯逻辑，迁移计划 §8-6；含 addon 双副本哈希一致性）
-#   3. 代码几何门控：art/tools/check_no_code_geom.py（只许降不许升）
+#   3. 代码几何/本地路径门控：art/tools/check_no_code_geom.py + tools/check_local_paths.py
 #   4. godot --headless --import（FBX 等导入产物重建——2026-11-18 实测：缓存缺失时
 #      headless 运行时模型加载失败走胶囊兜底，CI 全新 runner 必须先 import）
 #   5. godot --headless -- --audit（SceneWiringAudit 结构审计，退出码 0/1 门控）
@@ -103,6 +103,9 @@ jobs:
 
       - name: Code geometry gate（代码盒只许降不许升）
         run: python art/tools/check_no_code_geom.py
+
+      - name: Local path gate（已跟踪文本不得含本机用户目录）
+        run: python tools/check_local_paths.py
 
       # 发布边界门禁（2026-12-18 审查）：Release 输出不得出现 DevTools 程序集，主 DLL 不得含工具类型。
       - name: Release boundary gate（发布程序集不含 DevTools）

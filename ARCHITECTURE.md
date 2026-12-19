@@ -90,5 +90,7 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
   不再静默跑空。`export_presets.cfg` 三个预设均排除 `devtools/*`。
   门禁：`tools/verify.ps1` 与 CI 的 Release 发布边界步骤断言 Release 输出无 DevTools.dll、
   主 DLL 不含工具类型名。
-- 仓库卫生：`.gitattributes` 统一 LF；`tools/verify.ps1` 一键复跑（Rebuild + xUnit + 代码几何 +
+- 仓库卫生：`.gitattributes` 统一 LF，并对资产大二进制配置 Git LFS（既有历史未迁移，预案见
+  `tools/migrate_to_lfs.ps1`）；`tools/check_local_paths.py` 拦截已跟踪文本里的本机用户目录路径；
+  `tools/verify.ps1` 一键复跑（Rebuild + xUnit + 代码几何/本地路径门控 +
   Release 发布边界 + `--import` + headless 自检 + 场景审计）。

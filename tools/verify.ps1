@@ -62,6 +62,10 @@ Invoke-Step '代码几何门控' {
     & $python art\tools\check_no_code_geom.py
 }
 
+Invoke-Step '本地路径门控' {
+    & $python tools\check_local_paths.py
+}
+
 # 发布边界门禁（2026-12-18 审查）：Release 输出不得出现 DevTools 程序集，主 DLL 也不得含工具类型。
 # 防的是有人改坏 BuildDevTools 条件或把 devtools/ 又编回主程序集。
 Invoke-Step '发布边界门禁（Release 不含 DevTools）' {
