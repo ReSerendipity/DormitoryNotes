@@ -572,7 +572,7 @@ namespace DormitoryNotes.UI
             panels.AddChild(host);
 
             Control box = MakeWindowBox(host, "Box", 900f, 620f,
-                new Color(0.035f, 0.035f, 0.045f, 1f), 16);
+                new Color(0.050f, 0.070f, 0.098f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "对话记录", 34, 0f, 255f, 600f, 50f);
             Label count = PanelFactory.MakeCenteredLabel(box, "CountLabel", "最近 0 / 50 条",
@@ -614,7 +614,7 @@ namespace DormitoryNotes.UI
             // 「暂停」大字透出成重影（试玩 60/61/64、36/93）。模态底板改为不透明以遮住下层；
             // z 序仍由 EnsureSourcePanelOrder 归位（Pause 在下、模态在上），不另建层级。
             Control box = MakeWindowBox(host, "Box", 760f, 700f,
-                new Color(0.04f, 0.04f, 0.05f, 1f), 16);
+                new Color(0.050f, 0.070f, 0.098f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "设置", 40, 0f, 240f, 600f, 60f);
 
@@ -703,7 +703,7 @@ namespace DormitoryNotes.UI
             panels.AddChild(host);
 
             Control box = MakeWindowBox(host, "Box", 760f, 640f,
-                new Color(0.04f, 0.04f, 0.05f, 1f), 16);
+                new Color(0.050f, 0.070f, 0.098f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "改键", 40, 0f, 250f, 600f, 60f);
             PanelFactory.MakeCenteredLabel(box, "Hint", "点一行，再按新键；手柄键位保持默认",
@@ -750,7 +750,7 @@ namespace DormitoryNotes.UI
 
             // 缺陷 5：同 SettingsPanel——模态底板不透明，遮住下层暂停菜单文字。
             Control box = MakeWindowBox(host, "Box", 1200f, 760f,
-                new Color(0.04f, 0.04f, 0.05f, 1f), 16);
+                new Color(0.050f, 0.070f, 0.098f, 1f), 16);
 
             PanelFactory.MakeCenteredLabel(box, "Title", "存读档", 40, 0f, 300f, 600f, 60f);
 
@@ -1082,7 +1082,7 @@ namespace DormitoryNotes.UI
             panels.AddChild(host);
 
             Control box = MakeWindowBox(host, "Box", 880f, 580f,
-                new Color(0.050f, 0.070f, 0.098f, 0.94f), 16, legacyBackground: false);
+                new Color(0.050f, 0.070f, 0.098f, 0.94f), 16, legacyBackground: false, topAccent: false);
 
             // 2026-12-19 UI 主题化：暖橙竖条 + 标题 24px + 头部分隔线 + 左右分栏线
             HudTheme.MakeAccentBar(box, "AccentBar", 24f, 20f, 4f, 24f);
@@ -1260,7 +1260,7 @@ namespace DormitoryNotes.UI
             // 按钮栈底衬：封面是亮窗教学楼，浅色按钮直接压上去文字发灰。
             // 加一块半透明深色圆角卡，把五个按钮从背景里“托”出来。
             Panel menuCard = HudTheme.MakeRoundedPanel("MenuCard",
-                new Vector2(360f, 380f), 20, new Color(0.015f, 0.02f, 0.03f, 0.58f));
+                new Vector2(360f, 380f), 20, new Color(0.028f, 0.040f, 0.060f, 0.62f), borderAlpha: 0.38f);
             HudTheme.PlaceCenter(menuCard, 56f, 360f, 380f);
             box.AddChild(menuCard);
 
@@ -1430,7 +1430,7 @@ namespace DormitoryNotes.UI
         /// Inventory 等无该断言的窗口传 legacyBackground:false，避免 0.92 底色叠两次变深。
         /// </summary>
         private static Control MakeWindowBox(Control parent, string name, float width, float height,
-            Color bg, int radius, bool legacyBackground = true)
+            Color bg, int radius, bool legacyBackground = true, bool topAccent = true)
         {
             var box = new Control { Name = name };
             box.AnchorLeft = 0.5f; box.AnchorTop = 0.5f;
@@ -1440,6 +1440,10 @@ namespace DormitoryNotes.UI
             parent.AddChild(box);
 
             box.AddChild(HudTheme.MakeRoundedPanel("Window", new Vector2(width, height), radius, bg));
+
+            // 2026-12-19 UI 主题化：窗口顶缘居中暖橙小拉条（背包有自己的标题竖条，传 topAccent:false）
+            if (topAccent)
+                HudTheme.MakeAccentBar(box, "WindowAccent", width / 2f - 28f, 0f, 56f, 3f);
 
             if (legacyBackground)
             {
