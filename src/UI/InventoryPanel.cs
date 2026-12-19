@@ -32,8 +32,8 @@ namespace DormitoryNotes.UI
         private Button? _closeButton;
 
         // 源仓 Serialized 颜色三态（[SerializeField] 默认值照搬）
-        private static readonly Color SlotNormalColor = new(1f, 1f, 1f, 0.07f);
-        private static readonly Color SlotSelectedColor = new(0.29f, 0.62f, 1f, 0.28f);
+        private static readonly Color SlotNormalColor = new(0.11f, 0.145f, 0.19f, 0.95f);
+        private static readonly Color SlotSelectedColor = new(0.91f, 0.64f, 0.29f, 0.22f);
         private static readonly Color SlotEmptyColor = new(1f, 1f, 1f, 0.03f);
 
         private bool _isOpen;
@@ -231,7 +231,7 @@ namespace DormitoryNotes.UI
                     Color color = i == _selected
                         ? SlotSelectedColor
                         : filled ? SlotNormalColor : SlotEmptyColor;
-                    ApplySlotStyle(_slotButtons[i], color);
+                    ApplySlotStyle(_slotButtons[i], color, i == _selected);
                     _slotButtons[i].Disabled = !filled;
                 }
 
@@ -264,12 +264,19 @@ namespace DormitoryNotes.UI
             RefreshDetail();
         }
 
-        /// <summary>格位三态底色：源仓 Image.color → Button 的 StyleBoxFlat 四态同色覆写。</summary>
-        private static void ApplySlotStyle(Button slot, Color color)
+        /// <summary>格位三态底色 + 圆角描边（2026-12-19 UI 主题化：深海军蓝格 + 选中暖橙描边）。</summary>
+        private static void ApplySlotStyle(Button slot, Color color, bool selected)
         {
+            Color border = selected
+                ? HudTheme.Accent
+                : new Color(HudTheme.PanelBorder.R, HudTheme.PanelBorder.G, HudTheme.PanelBorder.B, 0.26f);
             var style = new StyleBoxFlat
             {
                 BgColor = color,
+                BorderColor = border,
+                BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10,
+                CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
                 ContentMarginLeft = 0f, ContentMarginRight = 0f,
                 ContentMarginTop = 0f, ContentMarginBottom = 0f,
             };

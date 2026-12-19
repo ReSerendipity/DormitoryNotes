@@ -32,7 +32,8 @@ namespace DormitoryNotes.UI
         private DialogueHistoryPanel? _historyPanel;
         private bool _historyWasOpen;
 
-        private static readonly Color SpeakerColor = new Color(0.85f, 0.3f, 0.3f, 1f);
+        // 2026-12-19 UI 主题化：说话人改暖橙强调字（原源仓暗红 0.85,0.3,0.3 在深蓝玻璃底上偏闷）
+        private static readonly Color SpeakerColor = new Color(0.96f, 0.70f, 0.36f, 1f);
         private static readonly Color NarratorColor = new Color(0.72f, 0.75f, 0.80f, 1f);
         private static readonly Color BodyColor = new Color(0.93f, 0.93f, 0.93f, 1f);
         private static readonly Color NarratorBodyColor = new Color(0.78f, 0.81f, 0.86f, 1f);
@@ -316,7 +317,7 @@ namespace DormitoryNotes.UI
                 if (i < e.Labels.Length)
                 {
                     choice.Visible = true;
-                    choice.Text = $"[color=#8B0000]{i + 1}.[/color] {e.Labels[i]}";
+                    choice.Text = $"[color=#F5B041]{i + 1}.[/color] {e.Labels[i]}";
                     SetChoiceButtonVisible(i, true);
                 }
                 else

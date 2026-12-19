@@ -460,17 +460,20 @@ namespace DormitoryNotes.UI
             host.AddChild(box);
 
             // P9-D2：圆角面板；DLG-01 把高度从 270 提到 340（150% 档 510）。
-            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, boxHeight), 14,
-                new Color(0f, 0f, 0f, 0.78f));
+            // 2026-12-19 UI 主题化：深海军蓝玻璃窗（原纯黑 78%）+ 暖橙强调条 + 头部细分隔线。
+            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, boxHeight), 16,
+                new Color(0.050f, 0.070f, 0.098f, 0.88f), borderAlpha: 0.42f);
             bg.MouseFilter = Control.MouseFilterEnum.Ignore;
             box.AddChild(bg);
+            HudTheme.MakeAccentBar(box, "AccentBar", 22f, 18f * s, 4f, 26f * s);
+            HudTheme.MakeDivider(box, "HeaderDivider", 24f, 50f * s, 1072f, 1f);
 
             Label speaker = HudTheme.MakeLabel("Speaker", 24, HorizontalAlignment.Left);
             speaker.VerticalAlignment = VerticalAlignment.Top;
-            speaker.Position = new Vector2(24f, 16f * s);
+            speaker.Position = new Vector2(36f, 16f * s);
             speaker.Size = new Vector2(500f, 32f * s);
             speaker.MouseFilter = Control.MouseFilterEnum.Ignore;
-            speaker.AddThemeColorOverride("font_color", new Color(0.85f, 0.3f, 0.3f, 1f));
+            speaker.AddThemeColorOverride("font_color", HudTheme.AccentText);
             box.AddChild(speaker);
 
             Label body = HudTheme.MakeLabel("Body", 22, HorizontalAlignment.Left);
@@ -503,6 +506,7 @@ namespace DormitoryNotes.UI
             hint.OffsetTop = -(10f + 24f) * s; hint.OffsetBottom = -10f * s;
             hint.MouseFilter = Control.MouseFilterEnum.Ignore;
             hint.Text = "点击 / [E] 继续";
+            hint.AddThemeColorOverride("font_color", HudTheme.HintColor);
             box.AddChild(hint);
 
             // D3 告辞：右上角，不压正文/选项；点击走 DialogueSystem.RequestFarewell → EndDialogue
@@ -516,6 +520,11 @@ namespace DormitoryNotes.UI
                 776f, 10f * s, 76f, 30f * s);
             Button skipButton = PanelFactory.MakeTopLeftButton(box, "SkipButton", "跳过",
                 860f, 10f * s, 68f, 30f * s);
+            // 2026-12-19 UI 主题化：四键改幽灵按钮（透明底 + 细边，悬停暖橙描边）
+            HudTheme.ApplyGhostButton(farewell, 15);
+            HudTheme.ApplyGhostButton(historyButton, 15);
+            HudTheme.ApplyGhostButton(autoButton, 15);
+            HudTheme.ApplyGhostButton(skipButton, 15);
             skipButton.Disabled = true;
 
             // DLG-04 旁白条：贴在对话框上缘之上，只在有动作 beat 时出现。
@@ -526,7 +535,7 @@ namespace DormitoryNotes.UI
             host.AddChild(narrationRoot);
 
             Panel narrationBg = HudTheme.MakeRoundedPanel("Background",
-                new Vector2(1120f, 56f), 12, new Color(0f, 0f, 0f, 0.62f));
+                new Vector2(1120f, 56f), 12, new Color(0.050f, 0.070f, 0.098f, 0.78f));
             narrationBg.MouseFilter = Control.MouseFilterEnum.Ignore;
             narrationRoot.AddChild(narrationBg);
 
@@ -1073,12 +1082,16 @@ namespace DormitoryNotes.UI
             panels.AddChild(host);
 
             Control box = MakeWindowBox(host, "Box", 880f, 580f,
-                new Color(0.04f, 0.04f, 0.05f, 0.92f), 14, legacyBackground: false);
+                new Color(0.050f, 0.070f, 0.098f, 0.94f), 16, legacyBackground: false);
 
-            Label title = HudTheme.MakeLabel("Title", 22, HorizontalAlignment.Left);
-            HudTheme.PlaceTopLeft(title, 24f, 16f, 200f, 30f);
+            // 2026-12-19 UI 主题化：暖橙竖条 + 标题 24px + 头部分隔线 + 左右分栏线
+            HudTheme.MakeAccentBar(box, "AccentBar", 24f, 20f, 4f, 24f);
+            Label title = HudTheme.MakeLabel("Title", 24, HorizontalAlignment.Left);
+            HudTheme.PlaceTopLeft(title, 38f, 14f, 200f, 34f);
             title.Text = "背包";
             box.AddChild(title);
+            HudTheme.MakeDivider(box, "HeaderDivider", 24f, 56f, 832f, 1f);
+            HudTheme.MakeDivider(box, "ColumnDivider", 516f, 68f, 1f, 318f);
 
             var slotsRoot = new Control { Name = "Slots" };
             HudTheme.PlaceTopLeft(slotsRoot, 24f, 64f, 470f, 320f);
@@ -1134,11 +1147,14 @@ namespace DormitoryNotes.UI
             Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Left);
             HudTheme.PlaceBottomLeft(hint, 24f, 10f, 470f, 24f);
             hint.Text = "Tab 关闭 | 点击物品格选中 | Q 使用选中物品";
+            hint.AddThemeColorOverride("font_color", HudTheme.HintColor);
             box.AddChild(hint);
 
+            HudTheme.MakeAccentBar(box, "DetailAccent", 528f, 70f, 3f, 15f);
             Label detailTitle = HudTheme.MakeLabel("DetailTitle", 16, HorizontalAlignment.Left);
             HudTheme.PlaceTopLeft(detailTitle, 540f, 64f, 300f, 24f);
             detailTitle.Text = "物品说明";
+            detailTitle.AddThemeColorOverride("font_color", HudTheme.AccentText);
             box.AddChild(detailTitle);
 
             // F-0010 AC1：选中格详情区同步图标（右上角 64×64，缺图禁用）
@@ -1153,8 +1169,10 @@ namespace DormitoryNotes.UI
             Label desc = HudTheme.MakeLabel("Description", 15, HorizontalAlignment.Left);
             HudTheme.PlaceTopLeft(desc, 540f, 94f, 316f, 300f);
             desc.AutowrapMode = TextServer.AutowrapMode.WordSmart; // 源仓 enableWordWrapping 直译
+            desc.AddThemeColorOverride("font_color", new Color(0.88f, 0.90f, 0.94f, 1f));
             box.AddChild(desc);
 
+            // 2026-12-19 UI 主题化：主操作「使用」= 暖橙实底主按钮；「丢弃/关闭」= 幽灵按钮
             Button useButton = PanelFactory.MakeTopLeftButton(box, "UseButton", "使用",
                 540f, 430f, 146f, 44f);
             Button dropButton = PanelFactory.MakeTopLeftButton(box, "DropButton", "丢弃",
@@ -1162,6 +1180,9 @@ namespace DormitoryNotes.UI
 
             Button closeButton = PanelFactory.MakeTopLeftButton(box, "CloseButton", "关闭",
                 706f, 500f, 146f, 44f);
+            HudTheme.ApplyPrimaryButton(useButton, 20);
+            HudTheme.ApplyGhostButton(dropButton, 20);
+            HudTheme.ApplyGhostButton(closeButton, 20);
 
             var panel = new InventoryPanel { Name = "InventoryPanelNode" };
             host.AddChild(panel);

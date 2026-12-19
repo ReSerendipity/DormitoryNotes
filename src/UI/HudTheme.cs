@@ -169,6 +169,113 @@ namespace DormitoryNotes.UI
         public static readonly Color PanelBorder = new(0.62f, 0.70f, 0.78f);
         public static readonly Color Accent = new(0.91f, 0.64f, 0.29f);
 
+        // ── 2026-12-19 UI 主题化：深海军蓝玻璃窗 + 暖橙强调 + 幽灵/主按钮 ──
+        /// <summary>窗口底色（比 HUD 玻璃更沉的深海军蓝，配合 0.88–0.94 α）。</summary>
+        public static readonly Color WindowBg = new(0.050f, 0.070f, 0.098f);
+        /// <summary>面板内分隔线 / 次要描边（冷灰 22%）。</summary>
+        public static readonly Color DividerColor = new(0.62f, 0.70f, 0.78f, 0.22f);
+        /// <summary>操作提示字色（比正文暗一档，不抢正文）。</summary>
+        public static readonly Color HintColor = new(0.78f, 0.82f, 0.88f, 0.85f);
+        /// <summary>暖橙强调字色（说话人名 / 选项序号 / 当前焦点，亮底可读）。</summary>
+        public static readonly Color AccentText = new(0.96f, 0.70f, 0.36f);
+
+        /// <summary>暖橙强调竖条（面板标题 / 说话人左侧装饰条）。</summary>
+        public static ColorRect MakeAccentBar(Control parent, string name, float x, float y,
+            float width, float height)
+        {
+            var bar = new ColorRect
+            {
+                Name = name,
+                Color = Accent,
+                Position = new Vector2(x, y),
+                Size = new Vector2(width, height),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            parent.AddChild(bar);
+            return bar;
+        }
+
+        /// <summary>面板内分隔线（冷灰 22%；横向传 width×1，纵向传 1×height）。</summary>
+        public static ColorRect MakeDivider(Control parent, string name, float x, float y,
+            float width, float height = 1f)
+        {
+            var line = new ColorRect
+            {
+                Name = name,
+                Color = DividerColor,
+                Position = new Vector2(x, y),
+                Size = new Vector2(width, height),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            parent.AddChild(line);
+            return line;
+        }
+
+        /// <summary>幽灵按钮（次要操作）：透明玻璃底 + 1px 冷灰边；悬停/聚焦暖橙描边。</summary>
+        public static void ApplyGhostButton(Button button, int fontSize = 16)
+        {
+            StyleBoxFlat Make(Color bg, Color border) => new()
+            {
+                BgColor = bg,
+                BorderColor = border,
+                BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8,
+                CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+                ContentMarginLeft = 6f, ContentMarginRight = 6f,
+                ContentMarginTop = 2f, ContentMarginBottom = 2f,
+            };
+            Color borderSoft = new(PanelBorder.R, PanelBorder.G, PanelBorder.B, 0.30f);
+            Color accentSoft = new(Accent.R, Accent.G, Accent.B, 0.85f);
+            StyleBoxFlat normal = Make(new Color(1f, 1f, 1f, 0.05f), borderSoft);
+            StyleBoxFlat hover = Make(new Color(Accent.R, Accent.G, Accent.B, 0.16f), accentSoft);
+            StyleBoxFlat pressed = Make(new Color(Accent.R, Accent.G, Accent.B, 0.30f), Accent);
+            StyleBoxFlat disabled = Make(new Color(1f, 1f, 1f, 0.02f),
+                new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B, 0.14f));
+            button.AddThemeStyleboxOverride("normal", normal);
+            button.AddThemeStyleboxOverride("hover", hover);
+            button.AddThemeStyleboxOverride("pressed", pressed);
+            button.AddThemeStyleboxOverride("focus", hover);
+            button.AddThemeStyleboxOverride("disabled", disabled);
+            button.AddThemeColorOverride("font_color", new Color(0.90f, 0.92f, 0.95f));
+            button.AddThemeColorOverride("font_hover_color", new Color(1f, 0.93f, 0.82f));
+            button.AddThemeColorOverride("font_pressed_color", Accent);
+            button.AddThemeColorOverride("font_focus_color", new Color(1f, 0.93f, 0.82f));
+            button.AddThemeColorOverride("font_disabled_color", new Color(0.62f, 0.66f, 0.72f, 0.55f));
+            button.AddThemeFontOverride("font", CreateUiFont());
+            button.AddThemeFontSizeOverride("font_size", ScaledFontSize(fontSize));
+            button.SetMeta("p9_base_font", fontSize);
+        }
+
+        /// <summary>主按钮（主操作）：暖橙实底 + 深色字；悬停提亮、禁用退成冷灰。</summary>
+        public static void ApplyPrimaryButton(Button button, int fontSize = 20)
+        {
+            StyleBoxFlat Make(Color bg) => new()
+            {
+                BgColor = bg,
+                CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8,
+                CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+                ContentMarginLeft = 6f, ContentMarginRight = 6f,
+                ContentMarginTop = 2f, ContentMarginBottom = 2f,
+            };
+            StyleBoxFlat normal = Make(new Color(Accent.R, Accent.G, Accent.B, 0.95f));
+            StyleBoxFlat hover = Make(new Color(1f, 0.74f, 0.40f, 1f));
+            StyleBoxFlat pressed = Make(new Color(Accent.R * 0.86f, Accent.G * 0.86f, Accent.B * 0.86f, 1f));
+            button.AddThemeStyleboxOverride("normal", normal);
+            button.AddThemeStyleboxOverride("hover", hover);
+            button.AddThemeStyleboxOverride("pressed", pressed);
+            button.AddThemeStyleboxOverride("focus", hover);
+            button.AddThemeStyleboxOverride("disabled", Make(new Color(0.62f, 0.70f, 0.78f, 0.18f)));
+            Color dark = new(0.06f, 0.07f, 0.09f);
+            button.AddThemeColorOverride("font_color", dark);
+            button.AddThemeColorOverride("font_hover_color", dark);
+            button.AddThemeColorOverride("font_pressed_color", dark);
+            button.AddThemeColorOverride("font_focus_color", dark);
+            button.AddThemeColorOverride("font_disabled_color", new Color(0.62f, 0.66f, 0.72f, 0.60f));
+            button.AddThemeFontOverride("font", CreateUiFont());
+            button.AddThemeFontSizeOverride("font_size", ScaledFontSize(fontSize));
+            button.SetMeta("p9_base_font", fontSize);
+        }
+
         /// <summary>
         /// P9-D1 暗玻璃底板：圆角 Panel + 1px 冷灰边；MouseFilter 恒 Ignore，
         /// 不改变既有 HUD 的命中/布局，只做可读性底衬。

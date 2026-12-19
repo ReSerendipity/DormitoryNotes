@@ -3436,8 +3436,8 @@ public partial class P1aSelfTest : Node
         var choice5 = GetNode<RichTextLabel>("PanelsCanvas/DialoguePanel/Box/Choice_5");
         Check(choice0.Visible && choice1.Visible && choice2.Visible && !choice3.Visible
               && !choice5.Visible
-              && choice0.Text.Contains("[color=#8B0000]1.[/color] 没什么事"),
-            "P1e 三普通选项全显示+第 4/6 行空置+序号红标 BBCode");
+              && choice0.Text.Contains("[color=#F5B041]1.[/color] 没什么事"),
+            "P1e 三普通选项全显示+第 4/6 行空置+序号暖橙标 BBCode（2026-12-19 UI 主题化改色）");
         Check(choice5.Position.Y + choice5.Size.Y < dlgBox.Size.Y,
             "DLG-05 第 6 行选项不越出对话框下缘");
         Check(GetNode<Button>("PanelsCanvas/DialoguePanel/Box/ChoiceButton_0").Visible,
