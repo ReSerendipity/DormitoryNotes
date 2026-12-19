@@ -419,4 +419,4 @@ builds/windows/
 - 只搬语义不改设计（计划 §2 非目标 3）；命名/注释沿用 Unity 仓 `docs/Conventions.md`
 - 每收口 = headless 自检绿 + 用户 Play 对照；不做静默取舍，改动回写 Unity 仓计划 §10
 - 已跟踪文本不得写本机用户目录路径（`tools/check_local_paths.py` 门控；历史 `reports/` 当前树已脱敏为 `C:\Users\<user>`）
-- 大二进制（png/jpg/glb/fbx/blend/wav/ogg/mp3/ttf/otf）新增/改动走 Git LFS（`.gitattributes`）；既有历史未迁移，迁移预案见 `tools/migrate_to_lfs.ps1`（默认 dry-run，显式 `-Execute` 才执行）
+- 大二进制（png/jpg/glb/fbx/blend/wav/ogg/mp3/ttf/otf）走 Git LFS（`.gitattributes`）；2026-12-19 本地 `main` 历史已迁移（重写时 617 个提交中的 1302 个文件转 LFS 指针，工作树用 `git lfs checkout` 还原），远端 `origin/main` 仍是旧历史、未 push；迁移/回退见 `tools/migrate_to_lfs.ps1`（默认 dry-run，`-Execute` 先建 `.git/pre-lfs-backup-*.bundle` 完整备份）
