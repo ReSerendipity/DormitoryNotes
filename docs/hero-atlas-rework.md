@@ -12,7 +12,7 @@
 
 ```bash
 # 原始图集可从 git 历史取回：
-git show 9204c70:assets/art/models/avatar/ai_hero_v4_basecolor.jpg > orig.jpg
+git show 9ca5136:assets/art/models/avatar/ai_hero_v4_basecolor.jpg > orig.jpg
 python art/tools/rework_hero_blouse_atlas.py --src orig.jpg          # 默认 --out 覆盖仓库图集
 ```
 
