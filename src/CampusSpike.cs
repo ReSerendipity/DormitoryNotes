@@ -6220,6 +6220,13 @@ public partial class CampusSpike : Node3D
         Ac("C_W", new Vector3(10.80f, 4.00f, -44.0f), -90f);
         Ac("D_E", new Vector3(26.20f, 4.60f, -86.5f), 90f);
         Ac("D_W", new Vector3(5.80f, 4.60f, -86.5f), -90f);
+        // 2026-12-20 近景细作（C）：宿舍南立面（正立面 z=-79 朝 +Z）窗侧再挂 4 台外机——
+        // 上层 x=12.1/20.1（1F 窗侧 y≈5.0），下层 x=16.1/24.1（y≈0.95，避开 x=8 门洞与雨棚）；
+        // 支架/机身/风扇复用 ac_unit.glb（零新代码几何），AUD-711 计数同步 6→10。
+        Ac("D_S1", new Vector3(12.1f, 5.0f, -78.86f), 0f);
+        Ac("D_S2", new Vector3(20.1f, 5.0f, -78.86f), 0f);
+        Ac("D_S3", new Vector3(16.1f, 0.95f, -78.86f), 0f);
+        Ac("D_S4", new Vector3(24.1f, 0.95f, -78.86f), 0f);
 
         StandardMaterial3D hydrant = GeometryKit.Solid("Vis_HydrantBody",
             new Color(0.58f, 0.11f, 0.08f));

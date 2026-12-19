@@ -1655,9 +1655,10 @@ namespace DormitoryNotes.Audit
                 $"P9 校园树 10 棵（实={CountByPrefix(_spike, "Vis_Tree_")}）");
 
             // P9-C3（2026-11-18）：6 台空调外机 + 2 个消防栓，纯视觉零碰撞。
-            Check(CountByPrefix(_spike, "Vis_AC_") == 6
+            // 2026-12-20（C 近景细作）：宿舍南立面窗侧再加 4 台（Vis_AC_D_S1..S4）→ 10 台。
+            Check(CountByPrefix(_spike, "Vis_AC_") == 10
                   && CountCollidersUnderPrefixes(_spike, "Vis_AC") == 0,
-                "AUD-711", $"P9 空调外机 6 台零碰撞（实={CountByPrefix(_spike, "Vis_AC_")}）");
+                "AUD-711", $"P9 空调外机 10 台零碰撞（实={CountByPrefix(_spike, "Vis_AC_")}）");
             Check(CountByPrefix(_spike, "Vis_Hydrant_") == 2
                   && CountCollidersUnderPrefixes(_spike, "Vis_Hydrant") == 0,
                 "AUD-712", $"P9 消防栓 2 个零碰撞（实={CountByPrefix(_spike, "Vis_Hydrant_")}）");
