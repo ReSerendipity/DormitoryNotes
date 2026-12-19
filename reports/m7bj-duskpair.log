@@ -14,8 +14,8 @@ P22_DUSK pane DuskPane_9 vis=True pos=(-7.25, 3, -53.99) aabb=(-0.87, -0.72, -0.
 P22_DUSK pane DuskPane_12 vis=True pos=(-4, 18.5, -53.99) aabb=(-0.87, -0.72, -0.006), (1.74, 1.44, 0.012) mat=
 P22_REF WGlowT_0 vis=False pos=(-27.25, 6.875, -53.99) aabb=(-0.87, -0.72, -0.006), (1.74, 1.44, 0.012) mat=
 P22_DUSK shot1 minute=1079
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bj-dusk-1759.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bj-dusk-1759.png
 P22_DUSK shot2 minute=1080
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bj-dusk-1800.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bj-dusk-1800.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

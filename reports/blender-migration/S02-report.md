@@ -2,7 +2,7 @@
 
 > 范围：只做 S02（6 个 collection + glb/colliders + 预览 + 本报告）。
 > 未改 Godot 场景、未改 `src/World/ClassroomPilot.cs`、未跑 Godot、未做 S03/S04。
-> 仓库根：`C:\Users\user\repo\DormitoryNotes`。
+> 仓库根：`C:\Users\<user>\repo\DormitoryNotes`。
 
 ## 一、结论
 

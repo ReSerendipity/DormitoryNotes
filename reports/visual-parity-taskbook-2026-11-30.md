@@ -1,7 +1,7 @@
 # 视觉对标任务书：从「方块校园」到参考图（全校园 / PC）
 
 日期：2026-11-30　状态：**已拍板；WO-00～WO-03 零积分批开工**
-参考图：`C:\Users\user\Pictures\Screenshots\屏幕截图 2026-11-21 103103.png`（本地裁切 `reports/ref-c1-character.png` / `ref-c2-building.png` / `ref-c3-gate-hud.png`）
+参考图：`C:\Users\<user>\Pictures\Screenshots\屏幕截图 2026-11-21 103103.png`（本地裁切 `reports/ref-c1-character.png` / `ref-c2-building.png` / `ref-c3-gate-hud.png`）
 
 关联文档：
 - 旧五维目标：[GOAL-reference-parity-2026-11-22.md](GOAL-reference-parity-2026-11-22.md)（2026-11-27 自评 4.28/5 达标；本文不改旧结论，只重定「达到参考图」的执行口径）

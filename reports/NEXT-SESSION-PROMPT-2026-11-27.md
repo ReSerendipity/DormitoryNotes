@@ -69,7 +69,7 @@
 
 ## 0. 你的角色
 
-你是《住校手记》（DormitoryNotes）的接手工程师。仓库在 `C:\Users\user\repo\DormitoryNotes`，
+你是《住校手记》（DormitoryNotes）的接手工程师。仓库在 `C:\Users\<user>\repo\DormitoryNotes`，
 Godot 4.7.2 mono（C# / net9.0）。你在**用户本人的 Windows 11 笔记本**上工作，
 当前执行模式是「完全访问」（命令直接在真实系统上跑，不需要申请提权）。
 
@@ -101,7 +101,7 @@ Godot 4.7.2 mono（C# / net9.0）。你在**用户本人的 Windows 11 笔记本
 把一个程序化生成的「方块校园」做到参考图那种**电影感写实 + 第三人称 + 手游 HUD**：
 黄昏压城云、真实比例教学楼、可辨认的学生背影与背包、可用 HUD，以及夜景窗光。
 
-- 参考图：`C:\Users\user\Pictures\Screenshots\屏幕截图 2026-11-21 103103.png`
+- 参考图：`C:\Users\<user>\Pictures\Screenshots\屏幕截图 2026-11-21 103103.png`
   （压缩版 `reports/ref-target-1600.jpg`，局部 `ref-c1-character.png` / `ref-c2-building.png` / `ref-c3-gate-hud.png`）
 - 五个验收维度：构图/机位、人物、建筑、天空光照、HUD（人物与建筑权重最高），
   口径是「同构关系」打分，**4/5 是门槛自评，不等于像素级还原**。
@@ -193,12 +193,12 @@ Godot 4.7.2 mono（C# / net9.0）。你在**用户本人的 Windows 11 笔记本
 ## 7. 常用命令（PowerShell，绝对路径）
 
 ```powershell
-cd C:\Users\user\repo\DormitoryNotes
+cd C:\Users\<user>\repo\DormitoryNotes
 $env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"
 $env:PATH = "$env:DOTNET_ROOT;" + $env:PATH
 $git    = "C:\Program Files\Git\cmd\git.exe"
-$godot  = "C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
-$dotnet = "C:\Users\user\.dotnet\dotnet.exe"
+$godot  = "C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+$dotnet = "C:\Users\<user>\.dotnet\dotnet.exe"
 
 # 编译（门禁 1）
 & $dotnet build DormitoryNotesGodot.csproj -t:Rebuild *> reports\<tag>-build.log

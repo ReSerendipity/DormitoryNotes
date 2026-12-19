@@ -60,7 +60,7 @@
     `DialoguePanel` 保持 `MouseFilter=Ignore`，面板 `Box` 改为 `Stop`，按钮默认 `Stop`，保证点击可命中且不穿透。
   - 断言：`P1aSelfTest` P2i 真实鼠标链路新增 7 条——对话开始态、按钮可命中（`GuiGetHoveredControl`）、
     按钮文案、点击后退出+面板隐藏+回 Playing+玩家操作恢复、`CurrentNpcId` 复位、可再次开启、二次告辞。
-  - GUI 证据：`C:\Users\user\TODO\reports\scene-props-batch\d3-dialogue-farewell-2026-11-06.png`（不入库）。
+  - GUI 证据：`C:\Users\<user>\TODO\reports\scene-props-batch\d3-dialogue-farewell-2026-11-06.png`（不入库）。
 
 ## D4 早餐时段 30 秒（真实时间）是否仍嫌短 / 是否调时间倍率
 
@@ -93,7 +93,7 @@
   `GlowEnabled=true`、`GlowNormalized=true`、`GlowIntensity=0.5`、`GlowStrength=1.0`、`GlowBloom=0.03`、
   `GlowHdrThreshold=1.2`、`GlowHdrScale=2.0`、`GlowHdrLuminanceCap=8.0`，mip 层级只开 2..5（normalized 均分）。
   阈值卡在普通受光表面之上，只让自发光（窗光 energy 3、灯头 energy 2）进光晕；白天窗面/夜间灯头均未过曝。
-- **证据**：`C:\Users\user\TODO\reports\scene-props-batch\d6-bloom-on-{day,night}-2026-11-06.png` 与
+- **证据**：`C:\Users\<user>\TODO\reports\scene-props-batch\d6-bloom-on-{day,night}-2026-11-06.png` 与
   `d6-bloom-off-{day,night}-2026-11-06.png`（同日同机对照，不入库）。
 - **未动**：路灯灯位/数量、雾密度/雾色、`EnvironmentManager` 的雾与环境光插值、`project.godot`。
 
@@ -148,7 +148,7 @@
 - **现状（2026-11-07，已实施 `76cc55b`）**：开发会话复核后按「只改晨间曲线、不动 D6 Bloom」处理：
   `DayNightLighting` 的 05:00–07:00 太阳强度由线性改为 `t²` 缓升，07:00 仍连续到白天 1.0；
   正午/夜间曲线与 D6 Bloom 参数原样保留。06:00 实拍立面均亮 58.6→52.4（-11%）。
-- **证据**：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` 缺陷 6 与 `shots/74-dawn-npc-prompt.png`。
+- **证据**：`C:\Users\<user>\TODO\reports\playtest-2026-11-07\report.md` 缺陷 6 与 `shots/74-dawn-npc-prompt.png`。
 - **若仍需继续压过曝**：改 `src/Core/EnvironmentManager.cs`（环境光/tonemap）或 `project.godot` 的 glow 强度；
   需同日同机 before/after 截图对照（D6 同口径），并重新走 P1F 截图脚本。
 
@@ -162,7 +162,7 @@
   相机近裁剪 / FOV 三者语义一致，属正常贴墙观感，**不改相机与碰撞**；本轮无代码改动。
 - **若日后仍要改善观感**：优先加踢脚线/墙面色带（视觉件，需用户批布点），或调整近裁剪/半径（手感项）；
   无论哪种都先补受控复测断言：固定俯仰为 0、脚本推进到碰撞稳态，记录相机到墙面距离。
-- **证据**：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` 缺陷 7 与 `shots/43–46/55/68–71`。
+- **证据**：`C:\Users\<user>\TODO\reports\playtest-2026-11-07\report.md` 缺陷 7 与 `shots/43–46/55/68–71`。
 
 ## D14 P5 视觉批四项的启动前置（2026-11-07，已实施，保留观察项）
 

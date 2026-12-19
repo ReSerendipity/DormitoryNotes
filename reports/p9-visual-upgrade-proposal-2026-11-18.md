@@ -152,7 +152,7 @@ P9-E2 后高档 probe 49.4–55.0 fps、正常启动 auto 48.4–51.3（3/3 保�
 | 项 | 值 |
 |---|---|
 | 仓库 | `ReSerendipity/Saltline-plus`（原作为 Claude Artifact 上的 Saltline，非官方改版） |
-| 本地路径 | `C:\Users\user\repo\Saltline-plus` |
+| 本地路径 | `C:\Users\<user>\repo\Saltline-plus` |
 | HEAD | `e918711` |
 | 主逻辑 | `src/game.js`（997,351 B） |
 | 渲染库 | `src/vendor/three.min.js`（705,651 B） |

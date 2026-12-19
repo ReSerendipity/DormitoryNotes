@@ -5,7 +5,7 @@
 > `reports/M7AN-p1a-baseline-repair-2026-11-24.md`。
 
 - 日期：2026-11-24
-- 仓库：`C:\Users\user\repo\DormitoryNotes`
+- 仓库：`C:\Users\<user>\repo\DormitoryNotes`
 - 分支：`main`
 - 本轮基准：`25adc79`（M7AL）
 - 代码与首批证据提交：**`5fe7527`**（`M7AM: 结局面板 UI 重设计与第三人称相机收口`）
@@ -166,15 +166,15 @@
 ### 5.1 环境
 
 ```powershell
-$env:DOTNET_ROOT='C:\Users\user\.dotnet9'
-$env:PATH="C:\Users\user\.dotnet9;$env:PATH"
-Set-Location 'C:\Users\user\repo\DormitoryNotes'
+$env:DOTNET_ROOT='C:\Users\<user>\.dotnet9'
+$env:PATH="C:\Users\<user>\.dotnet9;$env:PATH"
+Set-Location 'C:\Users\<user>\repo\DormitoryNotes'
 ```
 
 Godot：
 
 ```text
-C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe
+C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe
 ```
 
 ### 5.2 构建 / 单测 / 审计
@@ -224,8 +224,8 @@ P1E_MAINMENU_CLICK_OK
 
 ### 5.6 结局存档与自动档
 
-- 自动档：`C:\Users\user\AppData\Roaming\Godot\app_userdata\DormitoryNotes\save_auto.json`，第 8 天 05:30。
-- 结局持久化：`C:\Users\user\AppData\Roaming\Godot\app_userdata\DormitoryNotes\ending_state.cfg`：
+- 自动档：`C:\Users\<user>\AppData\Roaming\Godot\app_userdata\DormitoryNotes\save_auto.json`，第 8 天 05:30。
+- 结局持久化：`C:\Users\<user>\AppData\Roaming\Godot\app_userdata\DormitoryNotes\ending_state.cfg`：
   - `Reached=1`
   - `Track=3`（E4 麻木收束）
   - `PressurePeak=51.5`

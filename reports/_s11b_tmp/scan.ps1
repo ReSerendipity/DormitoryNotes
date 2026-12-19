@@ -32,5 +32,5 @@ function Scan($path, $label) {
   foreach ($k in $buckets.Keys) { $arr += [pscustomobject]@{ x = $k; c = $buckets[$k] } }
   $arr | Sort-Object x | ForEach-Object { "{0,4} : {1}" -f $_.x, $_.c }
 }
-Scan "C:\Users\user\repo\DormitoryNotes\reports\_before\s10-south-facade-0900.png" "S10"
-Scan "C:\Users\user\repo\DormitoryNotes\reports\s11-south-facade-0900.png" "S11"
+Scan "C:\Users\<user>\repo\DormitoryNotes\reports\_before\s10-south-facade-0900.png" "S10"
+Scan "C:\Users\<user>\repo\DormitoryNotes\reports\s11-south-facade-0900.png" "S11"

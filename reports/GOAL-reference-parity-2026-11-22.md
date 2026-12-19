@@ -1,6 +1,6 @@
 # 目标：让《住校手记》的画面达到参考图水准（长期目标，未达成不停止）
 
-用户指定的参考图：`C:\Users\user\Pictures\Screenshots\屏幕截图 2026-11-21 103103.png`
+用户指定的参考图：`C:\Users\<user>\Pictures\Screenshots\屏幕截图 2026-11-21 103103.png`
 （本地压缩版 `reports/ref-target-1600.jpg`，局部裁切 `ref-c1-character.png` / `ref-c2-building.png` / `ref-c3-gate-hud.png`）
 
 ## 目标陈述
@@ -372,7 +372,7 @@ M7AA 的 `66ab359` 已提交。M7AB 从“右翼在越肩帧里根本不出现�
 ### 风险与未完成
 
 - **Release 包仍未生成**：`--export-release` 因无 release keystore 失败；当前只能出 debug 签名 APK。是否配置本地 release keystore 未拍板。
-- **首次导出踩坑**：不设 `DOTNET_ROOT/PATH` 时 Godot headless 找不到 .NET 9 SDK，APK 只 105MB、无程序集，启动即 `ERROR: .NET: Assemblies not found` 并在 VkThread SIGSEGV；重设环境后 182MB、含程序集，正常。以后 Android 导出必须带 `DOTNET_ROOT=C:\Users\user\.dotnet9` 与 PATH。
+- **首次导出踩坑**：不设 `DOTNET_ROOT/PATH` 时 Godot headless 找不到 .NET 9 SDK，APK 只 105MB、无程序集，启动即 `ERROR: .NET: Assemblies not found` 并在 VkThread SIGSEGV；重设环境后 182MB、含程序集，正常。以后 Android 导出必须带 `DOTNET_ROOT=C:\Users\<user>\.dotnet9` 与 PATH。
 - **蹲姿**：`ToggleCrouchMobile()` 只改碰撞/镜头高度，人物无蹲下骨骼姿势；观感上角色高度变化不明显。
 - **相机手感**：4m/60° 只做了静态与短推拉验证；长走廊、贴墙、上下台阶的碰撞回缩未系统走测。
 - **控件遮挡**：右上 `Ⅱ` 与 HUD 右上图标暂未重叠；小屏/挖孔屏未验证。
@@ -759,7 +759,7 @@ M7AH 真机黄昏的“大块面片云/条带”不是普通云层风格，而�
 
 ### 工程注意
 
-- P22 截图前必须设置 `DOTNET_ROOT=C:\Users\user\.dotnet9` 并把该目录放到 `PATH` 最前；否则 Godot 只找到系统 .NET 8，日志出现 `Failed to load project assembly` / `Cannot instantiate C# script`，进程会停在空场景且不产出截图。
+- P22 截图前必须设置 `DOTNET_ROOT=C:\Users\<user>\.dotnet9` 并把该目录放到 `PATH` 最前；否则 Godot 只找到系统 .NET 8，日志出现 `Failed to load project assembly` / `Cannot instantiate C# script`，进程会停在空场景且不产出截图。
 
 ## M7AL（2026-11-24）：主角横向剪影 + 头部簇缩放
 

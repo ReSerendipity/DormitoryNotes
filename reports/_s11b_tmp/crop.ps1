@@ -1,6 +1,6 @@
 Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile("C:\Users\user\repo\DormitoryNotes\reports\s11-window-closeup-0900.png")
-$dir = "C:\Users\user\repo\DormitoryNotes\reports\_s11b_tmp"
+$src = [System.Drawing.Image]::FromFile("C:\Users\<user>\repo\DormitoryNotes\reports\s11-window-closeup-0900.png")
+$dir = "C:\Users\<user>\repo\DormitoryNotes\reports\_s11b_tmp"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $regions = @(
   @{ n = "A_left_grid"; x = 0;   y = 60;  w = 780;  h = 940 },

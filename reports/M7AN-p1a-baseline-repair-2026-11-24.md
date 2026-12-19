@@ -1,6 +1,6 @@
 # M7AN：P1a 基线对照 + 修绿（2026-11-24）
 
-- 仓库：`C:\Users\user\repo\DormitoryNotes`
+- 仓库：`C:\Users\<user>\repo\DormitoryNotes`
 - 分支：`main`，本轮基准：`e909b80`（M7AM 文档提交）
 - 对照基准：`25adc79`（M7AL，M7AM 的父提交）
 - 收尾时间：2026-11-25 凌晨（跨日；文件名沿用开工日 11-24）

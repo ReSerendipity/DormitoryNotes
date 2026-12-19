@@ -1,6 +1,6 @@
 Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile("C:\Users\user\repo\DormitoryNotes\reports\s11-south-facade-0900.png")
-$dir = "C:\Users\user\repo\DormitoryNotes\reports\_s11b_tmp"
+$src = [System.Drawing.Image]::FromFile("C:\Users\<user>\repo\DormitoryNotes\reports\s11-south-facade-0900.png")
+$dir = "C:\Users\<user>\repo\DormitoryNotes\reports\_s11b_tmp"
 $r = @{ n = "K_center_col_full"; x = 905; y = 60; w = 130; h = 640; scale = 3 }
 $bmp = New-Object System.Drawing.Bitmap ([int]($r.w*$r.scale), [int]($r.h*$r.scale))
 $g = [System.Drawing.Graphics]::FromImage($bmp)

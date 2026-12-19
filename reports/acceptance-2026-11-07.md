@@ -9,9 +9,9 @@
 - **二轮复核后 HEAD**：`e120c99`（见 §十八；审计 `checks=159 na=2 failures=0 groups=43/43`、P1a `1042`、单测 `538`）
 - **构建口径**：`DOTNET_ROOT=%USERPROFILE%\.dotnet`，`dotnet build DormitoryNotesGodot.csproj -t:Rebuild`（D11）
 - **试玩证据**：
-  - 首轮：`C:\Users\user\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
-  - 复测：`C:\Users\user\TODO\reports\playtest-2026-11-07\report-retest.md` + `shots-retest/`
-- **P5 视觉批证据**：`C:\Users\user\TODO\reports\scene-props-batch\p5-*-2026-11-07.png`（不入库）
+  - 首轮：`C:\Users\<user>\TODO\reports\playtest-2026-11-07\report.md` + `shots/`
+  - 复测：`C:\Users\<user>\TODO\reports\playtest-2026-11-07\report-retest.md` + `shots-retest/`
+- **P5 视觉批证据**：`C:\Users\<user>\TODO\reports\scene-props-batch\p5-*-2026-11-07.png`（不入库）
 
 ## 一、迁移完成度
 
@@ -53,7 +53,7 @@ P5 视觉批（本次收口）：
 ### 1. 全量重建
 
 ```text
-DormitoryNotesGodot -> C:\Users\user\TODO\DormitoryNotes-Godot\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
+DormitoryNotesGodot -> C:\Users\<user>\TODO\DormitoryNotes-Godot\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
 
 已成功生成。
     0 个警告
@@ -187,7 +187,7 @@ godot --headless --path . --quit-after 30000 -- --audit
 godot --path .
 ```
 
-Godot 可执行文件：`C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`。
+Godot 可执行文件：`C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`。
 
 ## 八、当前已知限制
 
@@ -340,7 +340,7 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 
 `godot --path . -- --p2g-shot`（窗口真实渲染 1920×1080，本机产物不入库）：
 
-- 门厅低头（主证据）：`C:\Users\user\TODO\reports\scene-geometry-batch\dorm1f-hall-floor.png`
+- 门厅低头（主证据）：`C:\Users\<user>\TODO\reports\scene-geometry-batch\dorm1f-hall-floor.png`
 - 楼梯前室：`...\dorm1f-vestibule-floor.png`
 - 2F 走廊 / 203 / 水房：`...\dorm2f-corridor-floor.png`、`...\dorm2f-room203-floor.png`、`...\dorm2f-waterroom-floor.png`
 - 教学楼门厅：`...\teach1f-hall-floor.png`
@@ -397,7 +397,7 @@ SCENE_AUDIT_PASS checks=151 na=6 failures=0 groups=43/43 unimplemented=0
 
 `godot --path . -- --p2g-shot`（窗口真实渲染 1920×1080，本机产物不入库）：
 
-- 并置图（左 1F 门厅 / 右 2F 走廊，同视高 1.65m、同俯角）：`C:\Users\user\TODO\reports\scene-geometry-batch\floor-1f-vs-2f.png`
+- 并置图（左 1F 门厅 / 右 2F 走廊，同视高 1.65m、同俯角）：`C:\Users\<user>\TODO\reports\scene-geometry-batch\floor-1f-vs-2f.png`
 - 单张：`...\dorm1f-hall-floor.png`、`...\dorm2f-corridor-floor.png`
 
 ### 十二-4、跳过项与剩余风险
@@ -504,7 +504,7 @@ P1a 保持 981；走点 `SPIKE 5/5`、`DORM2F_WALK 4/4`、`ROOM_WALK 2/2`、`WAT
 
 ## 十五、D16 落地与 D17/D18 归档（2026-11-07 第八轮）
 
-> 起始 HEAD `36625c3`。D16 放行：从只读源仓 `C:\Users\user\TODO\Unity` **只复制** 6 张 CC0 贴图，
+> 起始 HEAD `36625c3`。D16 放行：从只读源仓 `C:\Users\<user>\TODO\Unity` **只复制** 6 张 CC0 贴图，
 > 不下载、不改源仓；复制后逐文件核对字节数与 SHA256。D17/D18 按拍板决定不做并归档。
 
 ### 十五-1、6 张贴图落地清单
@@ -568,8 +568,8 @@ SCENE_AUDIT_PASS checks=154 na=3 failures=0 groups=43/43 unimplemented=0
 
 ### 十五-5、GUI 证据
 
-- [cc0-road-gate.png](file:///C:/Users/user/TODO/reports/scene-geometry-batch/cc0-road-gate.png)：南门 + 主干道，可见 Asphalt009 与 Concrete030 实贴。
-- [cc0-washroom-tile.png](file:///C:/Users/user/TODO/reports/scene-geometry-batch/cc0-washroom-tile.png)：2F 水房墙裙 Tiles038。
+- [cc0-road-gate.png](file:///C:/Users/<user>/TODO/reports/scene-geometry-batch/cc0-road-gate.png)：南门 + 主干道，可见 Asphalt009 与 Concrete030 实贴。
+- [cc0-washroom-tile.png](file:///C:/Users/<user>/TODO/reports/scene-geometry-batch/cc0-washroom-tile.png)：2F 水房墙裙 Tiles038。
 - 生成方式：`godot --path . -- --p2g-shot`（真实 GUI 渲染，非 headless）。
 
 ## 十六、AUD-551 转真与导入规格冻结（2026-11-07 第九轮）

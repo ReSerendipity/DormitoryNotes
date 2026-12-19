@@ -1,6 +1,6 @@
 Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile("C:\Users\user\repo\DormitoryNotes\reports\s11-south-facade-0900.png")
-$dir = "C:\Users\user\repo\DormitoryNotes\reports\_s11b_tmp"
+$src = [System.Drawing.Image]::FromFile("C:\Users\<user>\repo\DormitoryNotes\reports\s11-south-facade-0900.png")
+$dir = "C:\Users\<user>\repo\DormitoryNotes\reports\_s11b_tmp"
 $r = @{ n = "J_center_zoom"; x = 880; y = 150; w = 180; h = 380; scale = 4 }
 $bmp = New-Object System.Drawing.Bitmap ([int]($r.w*$r.scale), [int]($r.h*$r.scale))
 $g = [System.Drawing.Graphics]::FromImage($bmp)

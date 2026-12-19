@@ -137,22 +137,22 @@
 19:58:17 | INFO: Blender create Mesh node Zip
 19:58:17 | INFO: Blender create Mesh node Cube
 19:58:17 | INFO: glTF import finished in 0.12s
-00:05.969  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-front.png'
-00:06.875  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-side.png'
-00:07.891  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-back.png'
-00:09.016  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-head.png'
-00:10.234  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-front.png'
-00:11.344  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-side.png'
-00:12.562  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-back.png'
-00:13.984  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-import-head.png'
-PREVIEW front 2.181 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-front.png
-PREVIEW side 0.901 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-side.png
-PREVIEW back 1.017 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-back.png
-PREVIEW head 1.122 C:\Users\user\repo\DormitoryNotes\reports\char\round-swing-head.png
-PREVIEW front 1.212 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-front.png
-PREVIEW side 1.112 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-side.png
-PREVIEW back 1.209 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-back.png
-PREVIEW head 1.43 C:\Users\user\repo\DormitoryNotes\reports\char\round-import-head.png
+00:05.969  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-front.png'
+00:06.875  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-side.png'
+00:07.891  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-back.png'
+00:09.016  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-head.png'
+00:10.234  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-front.png'
+00:11.344  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-side.png'
+00:12.562  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-back.png'
+00:13.984  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-head.png'
+PREVIEW front 2.181 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-front.png
+PREVIEW side 0.901 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-side.png
+PREVIEW back 1.017 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-back.png
+PREVIEW head 1.122 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-swing-head.png
+PREVIEW front 1.212 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-front.png
+PREVIEW side 1.112 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-side.png
+PREVIEW back 1.209 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-back.png
+PREVIEW head 1.43 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-import-head.png
 PARAMETERS_AND_GLB_ROUNDTRIP_OK [{"height": 1.6, "head_width": 0.21, "bag_size": [0.34, 0.18, 0.4], "fixed_pivots": true, "ear_and_lid_overlap": true}, {"height": 1.64, "head_width": 0.25, "bag_size": [0.4, 0.24, 0.5], "fixed_pivots": true, "ear_and_lid_overlap": true}]
 Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
 Error: Shadow buffer full, may result in missing shadows and lower performance. (10551456 / 2048)

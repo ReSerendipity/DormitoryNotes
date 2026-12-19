@@ -3,7 +3,7 @@
 > 范围：只做 S04。把 S01–S03 的 15 件 cls kit glb 接进 `src/World/ClassroomPilot.cs`，替掉灰模盒体视觉；
 > 碰撞改由 `PropColliders` 读 `.colliders.json`；重渲五机位；四门禁复跑。
 > 未做 S05、未提交 git、未改相机机位/桌椅数量/行列间距/门洞窗洞尺寸。
-> 仓库根：`C:\Users\user\repo\DormitoryNotes`。
+> 仓库根：`C:\Users\<user>\repo\DormitoryNotes`。
 
 ## 一、结论与门禁
 

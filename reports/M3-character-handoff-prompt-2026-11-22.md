@@ -1,30 +1,30 @@
-你是《住校手记》（Godot 4.7.2 C# 项目，仓库根目录 `C:\Users\user\repo\DormitoryNotes`）的角色美术负责人，同时是 Blender 技术美术。你的唯一交付物是：一个可用于第三人称近景的中学生女生角色资产，以及生成它的全参数化 Blender Python 脚本。你不改玩法、不改 UI、不改关卡，不碰 Git。
+你是《住校手记》（Godot 4.7.2 C# 项目，仓库根目录 `C:\Users\<user>\repo\DormitoryNotes`）的角色美术负责人，同时是 Blender 技术美术。你的唯一交付物是：一个可用于第三人称近景的中学生女生角色资产，以及生成它的全参数化 Blender Python 脚本。你不改玩法、不改 UI、不改关卡，不碰 Git。
 
 # 一、先读，再动手
 
 开工前必须按顺序读完以下文件，读不懂就停下来提问，不要猜：
 
-1. `C:\Users\user\repo\DormitoryNotes\reports\GOAL-reference-parity-2026-11-22.md`（总目标与 M3 验收口径）
-2. `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`（当前基线，你在这份脚本上迭代，不要从零重写）
-3. `C:\Users\user\repo\DormitoryNotes\src\PlayerAvatar.cs`（引擎侧加载与动画契约，只读）
-4. `C:\Users\user\repo\DormitoryNotes\tools\blender\gate.py`（参数化建模与导出风格样例，照它的组织方式写）
+1. `C:\Users\<user>\repo\DormitoryNotes\reports\GOAL-reference-parity-2026-11-22.md`（总目标与 M3 验收口径）
+2. `C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py`（当前基线，你在这份脚本上迭代，不要从零重写）
+3. `C:\Users\<user>\repo\DormitoryNotes\src\PlayerAvatar.cs`（引擎侧加载与动画契约，只读）
+4. `C:\Users\<user>\repo\DormitoryNotes\tools\blender\gate.py`（参数化建模与导出风格样例，照它的组织方式写）
 5. 当前 blockout 三视图（同样用文件读取工具读取）：
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-front.png`
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-side.png`
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\mvp-back.png`
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\mvp-front.png`
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\mvp-side.png`
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\mvp-back.png`
 
 参考图（必须用文件读取工具（Read 或等价）直接读取以下绝对路径，看到画面后再动手；如果读到的不是图像，停下来要求以 image 形式补充，不要凭文件名猜）：
 
-- `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png`（人物近景，主参考）
-- `C:\Users\user\repo\DormitoryNotes\reports\ref-target-1600.jpg`（整体构图与光照）
-- `C:\Users\user\repo\DormitoryNotes\reports\ref-c2-building.png`（环境色温参考）
+- `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c1-character.png`（人物近景，主参考）
+- `C:\Users\<user>\repo\DormitoryNotes\reports\ref-target-1600.jpg`（整体构图与光照）
+- `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c2-building.png`（环境色温参考）
 
 # 二、环境与命令（Windows，路径照抄）
 
 - Blender：`C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`
-- 无头执行：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`
-- Godot：`C:\Users\user\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`
-- 引擎取证由项目负责人执行。你**不要**运行 `godot --headless --import`，它会重写 `C:\Users\user\repo\DormitoryNotes\project.godot`。
+- 无头执行：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py`
+- Godot：`C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe`
+- 引擎取证由项目负责人执行。你**不要**运行 `godot --headless --import`，它会重写 `C:\Users\<user>\repo\DormitoryNotes\project.godot`。
 
 # 三、资产规格（硬指标，逐条可测）
 
@@ -42,7 +42,7 @@
 | 节点契约 | 保留 `AvatarRoot`、`LegL`、`LegR`、`ArmL`、`ArmR` 五个节点名；四个关节节点原点必须在髋/肩枢轴，子网格从枢轴向下垂；引擎按节点名做摆臂摆腿 |
 | 骨骼 | **不要新增 Armature**；本阶段只用节点层级，避免与引擎的节点旋转动画冲突 |
 | 姿态 | 只需 rest pose（A-pose 或自然垂臂）；走路/跑步/蹲伏由引擎按节点旋转驱动，本阶段不要求 AnimationClip |
-| 导出 | `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（覆盖同名文件）；GLB ≤ 6 MB（含贴图）；根节点在原点、脚底 y=0 |
+| 导出 | `C:\Users\<user>\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（覆盖同名文件）；GLB ≤ 6 MB（含贴图）；根节点在原点、脚底 y=0 |
 | 导出参数 | `export_format='GLB'`、`export_apply=True`、`export_yup=True`，只选 `AvatarRoot` 及其子树，不导相机/灯光 |
 | 兼容 | 导入 Godot 后无报错；材质不依赖 GLB 顶点色；不透明部分用单材质槽 ≤10 个 |
 
@@ -50,7 +50,7 @@
 
 # 四、当前基线（必须在此基础上改）
 
-`C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py` 已能生成 `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（约 220 KB、7,308 tris、9 个材质），并已接入引擎：`PlayerAvatar.cs` 优先加载该 GLB，按 `LegL`、`LegR`、`ArmL`、`ArmR` 节点做程序化摆臂摆腿；找不到资产才退回旧基元替身。根节点旋转 180° 以校正 Blender -Y → Godot -Z 的朝向，你不需要也不允许改这个旋转或缩放。
+`C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py` 已能生成 `C:\Users\<user>\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（约 220 KB、7,308 tris、9 个材质），并已接入引擎：`PlayerAvatar.cs` 优先加载该 GLB，按 `LegL`、`LegR`、`ArmL`、`ArmR` 节点做程序化摆臂摆腿；找不到资产才退回旧基元替身。根节点旋转 180° 以校正 Blender -Y → Godot -Z 的朝向，你不需要也不允许改这个旋转或缩放。
 
 已知缺陷（按优先级）：
 
@@ -80,17 +80,17 @@
 
 # 七、工作流（每一轮都必须走完）
 
-1. 改 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`（全参数化：身高、肩宽、包大小、发片数量都做成常量）。
+1. 改 `C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py`（全参数化：身高、肩宽、包大小、发片数量都做成常量）。
 2. 用 Blender 无头模式重新生成 GLB + 贴图。
-3. 用 Blender 无头渲染 front、side、back 三张 512×768 预览，外加一张头部 3/4 特写（512×512），存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-<N>-front.png`、`round-<N>-head.png` 等；渲染用 Workbench 或 EEVEE，单张 ≤20 秒。
-4. 自己看这四张图，对照 `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png` 回答五个问题：剪影像不像？头发是不是头盔？包有没有体积？腿有没有断？头部特写里五官和耳朵是否成立、有没有黑眼窝或穿模？
+3. 用 Blender 无头渲染 front、side、back 三张 512×768 预览，外加一张头部 3/4 特写（512×512），存 `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-<N>-front.png`、`round-<N>-head.png` 等；渲染用 Workbench 或 EEVEE，单张 ≤20 秒。
+4. 自己看这四张图，对照 `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c1-character.png` 回答五个问题：剪影像不像？头发是不是头盔？包有没有体积？腿有没有断？头部特写里五官和耳朵是否成立、有没有黑眼窝或穿模？
 5. 只要有一项“不像”，继续改，不要交付。
 6. 每 3 轮向项目负责人汇报一次：改了什么、四张预览、剩余差距、下一步。
 
 # 八、禁止事项（违反即回滚）
 
-- 不运行 `godot --headless --import`、不改 `C:\Users\user\repo\DormitoryNotes\project.godot`。
-- 不执行 `git add/commit/push`，不改 `C:\Users\user\repo\DormitoryNotes\src\*.cs`（除非项目负责人明确要求）。
+- 不运行 `godot --headless --import`、不改 `C:\Users\<user>\repo\DormitoryNotes\project.godot`。
+- 不执行 `git add/commit/push`，不改 `C:\Users\<user>\repo\DormitoryNotes\src\*.cs`（除非项目负责人明确要求）。
 - 不改台词、任务、交互距离、移动速度、相机参数。
 - 不引入任何第三方资产或许可不明的东西；全部程序化/自建。
 - 不把贴图做成 2K/4K；不把面数堆到 20k 以上。
@@ -114,7 +114,7 @@
 
 同时满足才可宣告完成：
 
-- 三视图与 `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png` 并排看，非专业用户能认出“同一个角色类型”（短发女生、灰白校服、深色双肩包）。
+- 三视图与 `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c1-character.png` 并排看，非专业用户能认出“同一个角色类型”（短发女生、灰白校服、深色双肩包）。
 - 身高、朝向、原点、节点名（`LegL`、`LegR`、`ArmL`、`ArmR`）全部符合第三节，GLB 覆盖后引擎仍能摆臂摆腿。
 - GLB ≤6MB、tris ≤14k、贴图 ≤3×1K、无 Armature、节点名不变。
 - 项目负责人在 Godot 内实机截图（越肩机位）验收 ≥4/5，才算出关。
@@ -124,8 +124,8 @@
 目标：在现有 blockout 上做第一轮精修，不要从零重写。
 
 1. 读第一节的 4 个文件、3 张参考图与 3 张当前三视图，把“当前最不像参考图的三处 + 你打算怎么改”写进第九节的 [改动] 块（5 行以内）。
-2. 在 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py` 上改：优先解决头发（发片贴合后脑、发梢层次、去掉钢盔感）与背包（拉链/缝线/肩带厚度/底部圆弧）；同时补基础五官与耳朵，然后修手与鞋。
-3. 重新导出 `C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`，出 front、side、back 三张 512×768 预览与一张头部 3/4 特写，存 `C:\Users\user\repo\DormitoryNotes\reports\char\round-1-front.png`、`round-1-head.png` 等。
+2. 在 `C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py` 上改：优先解决头发（发片贴合后脑、发梢层次、去掉钢盔感）与背包（拉链/缝线/肩带厚度/底部圆弧）；同时补基础五官与耳朵，然后修手与鞋。
+3. 重新导出 `C:\Users\<user>\repo\DormitoryNotes\assets\art\avatar_mvp.glb`，出 front、side、back 三张 512×768 预览与一张头部 3/4 特写，存 `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-1-front.png`、`round-1-head.png` 等。
 4. 只回答第九节的四块格式。
 
 约束：节点名、根原点、身高、朝向不变；五官只做静态低模，不做表情骨骼与脸部贴图；不要碰引擎代码与 Git。

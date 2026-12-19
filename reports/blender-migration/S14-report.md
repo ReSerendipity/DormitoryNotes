@@ -130,10 +130,10 @@ Godot --path . --headless -- --audit          → SCENE_AUDIT_PASS checks=211 na
 $env:DOTNET_ROOT="$env:USERPROFILE\.dotnet"; $env:PATH="$env:DOTNET_ROOT;$env:PATH"
 $blender = "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 & $blender -b --factory-startup -P art/tools/build_veg.py -- `
-    --out "C:\Users\user\repo\DormitoryNotes\art\src\veg\veg.blend" `
-    --textures "C:\Users\user\repo\DormitoryNotes\assets\art\models\nature"
-& $blender -b "C:\Users\user\repo\DormitoryNotes\art\src\veg\veg.blend" -P art/tools/export_veg.py -- `
-    --out "C:\Users\user\repo\DormitoryNotes\assets\art\models\veg" --tex-max 512
+    --out "C:\Users\<user>\repo\DormitoryNotes\art\src\veg\veg.blend" `
+    --textures "C:\Users\<user>\repo\DormitoryNotes\assets\art\models\nature"
+& $blender -b "C:\Users\<user>\repo\DormitoryNotes\art\src\veg\veg.blend" -P art/tools/export_veg.py -- `
+    --out "C:\Users\<user>\repo\DormitoryNotes\assets\art\models\veg" --tex-max 512
 dotnet build DormitoryNotesGodot.csproj
 & $godot --path . --headless --import
 & $godot --path . -- --p1veg-shot

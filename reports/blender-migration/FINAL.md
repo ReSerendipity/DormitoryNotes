@@ -46,7 +46,7 @@
 
 **怎么量出来的**（两个都不能凭记忆）：
 
-- 「迁移前」= `git worktree add C:\Users\user\repo\_baseline_head 33ea017` 单独检出并 `dotnet build`，在同一台机器、同一 Vulkan 设备（Intel Arc）上跑同一个探针脚本 `tools/_s18_perf_probe.gd`（GDScript 版，逻辑与 `--p1perf` 逐行对应）。
+- 「迁移前」= `git worktree add C:\Users\<user>\repo\_baseline_head 33ea017` 单独检出并 `dotnet build`，在同一台机器、同一 Vulkan 设备（Intel Arc）上跑同一个探针脚本 `tools/_s18_perf_probe.gd`（GDScript 版，逻辑与 `--p1perf` 逐行对应）。
 - 「迁移后」= 当前工作区 `--p1perf`（`src/P1SiteShot.cs` 的 `PerfMode()`），同机位、同预热、同采样。
 - 两侧都是 **3 次取中位数**，测完即删工作树（`git worktree remove`）。
 
@@ -859,9 +859,9 @@ python art\tools\set_tex_import.py --apply            # 落盘并删旧 ctex
 # 回退：git checkout -- 'assets/art/models/**/*.import' 之后再 --import
 
 # 迁移前基线（另开工作树，测完删）
-git worktree add C:\Users\user\repo\_baseline_head 33ea017
+git worktree add C:\Users\<user>\repo\_baseline_head 33ea017
 #   把 tools/_s18_perf_probe.gd 拷进去 → dotnet build → godot -s res://tools/_s18_perf_probe.gd
-git worktree remove --force C:\Users\user\repo\_baseline_head
+git worktree remove --force C:\Users\<user>\repo\_baseline_head
 
 # —— 真机（RMX5010 / dc57ebe3）——
 adb shell monkey -p com.reserendipity.dormitorynotes -c android.intent.category.LAUNCHER 1  # 启动（am start 报 not exported）

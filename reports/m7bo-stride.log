@@ -13,8 +13,8 @@ M7BO stride run-legacy speed=6.50 crouch=False legacy=True body=6.50 strideL=0.6
 M7BO stride run-new speed=6.50 crouch=False legacy=False body=6.46 strideL=0.67 strideR=0.71 stride=0.69 ground=2.20 slip=4.26 ratio=0.66 scale=3.20 frames=90 took=1.76s
 M7BO stride crouch-legacy speed=4.00 crouch=True legacy=True body=1.50 strideL=0.67 strideR=0.71 stride=0.69 ground=0.71 slip=0.79 ratio=0.53 scale=1.03 frames=90 took=1.72s
 M7BO stride crouch-new speed=4.00 crouch=True legacy=False body=1.50 strideL=0.66 strideR=0.71 stride=0.69 ground=1.41 slip=0.09 ratio=0.06 scale=2.05 frames=90 took=1.75s
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bo-gait-walk-1.png
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bo-gait-walk-2.png
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bo-gait-crouch.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bo-gait-walk-1.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bo-gait-walk-2.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bo-gait-crouch.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

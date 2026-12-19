@@ -98,7 +98,7 @@
 6. **P1｜HUD 把「时刻/星期/时段」淡没了**（本轮实测复现，非推测）：
    - 现象：玩家静止约 8 秒后，左上角的时间、`第N周 星期X`、时段名整块淡出为全透明；此时画面里没有任何可读的时刻或天数。
    - 复现：新开局后原地不动 12s 截图 → OCR 该区域为空；随后短按 W+Shift 移动 2s 再截图 → 同一区域读出 `15:12 / 第1周星期一 / 下午课程`。
-   - 根因位置：[HudCanvasBuilder.cs](file:///c:/Users/user/repo/DormitoryNotes/src/UI/HudCanvasBuilder.cs#L394-L396) 把 `time`、`day` 放进淡出 targets，但 watch 列表只有 `{sanity, staminaTop, battery, period}`。时刻每 1 游戏分钟才变一次，而它自己不在 watch 上，所以「时间变了」这件事永远不会把 HUD 唤回；只有体力/理智/手电/时段变了才亮一下。
+   - 根因位置：[HudCanvasBuilder.cs](file:///c:/Users/<user>/repo/DormitoryNotes/src/UI/HudCanvasBuilder.cs#L394-L396) 把 `time`、`day` 放进淡出 targets，但 watch 列表只有 `{sanity, staminaTop, battery, period}`。时刻每 1 游戏分钟才变一次，而它自己不在 watch 上，所以「时间变了」这件事永远不会把 HUD 唤回；只有体力/理智/手电/时段变了才亮一下。
    - 影响：本作是 8 天日程驱动、清晨与早操各只有 30 游戏分钟窗口，玩家恰恰在「站着想要不要赶路」时最需要看时刻与天数，而这正是 HUD 灭掉的时刻。同时使本轮人工通关无法稳定判定时段边界。
    - 建议修法（未实施，等确认）：把 `time`（或 `day`）加入 watch 列表，或给时段边界/每日开始加一次 `Poke()`。属一行级改动，但会改变既有 P11 淡出断言的预期，需要同时调整自检。
    → **已修复（2026-12-08 修复批）**，见第 8 节第 1 条。修法不是「加进 watch」，而是让时刻/星期/时段彻底不参与淡出。
@@ -154,9 +154,9 @@
 
 `AUD-705` 失败的根因是**契约漂移，不是渲染回归**：
 
-- 2026-12-07 的 HQ-10 改动把 PC 默认画质从 High 降为 Medium（[VisualQualitySettings.cs](file:///c:/Users/user/repo/DormitoryNotes/src/World/VisualQualitySettings.cs#L19-L20)：`Default = VisualQuality.Medium`，类注释已写明「PC 默认 Medium」）。
-- 而 `VolumetricFogEnabled => Current == VisualQuality.High && !mobile`（[同文件](file:///c:/Users/user/repo/DormitoryNotes/src/World/VisualQualitySettings.cs#L91-L98)）只在高档为真；headless 审计不读玩家持久化画质档（`CampusSpike._Ready` 仅在非 headless 且非截图门控时加载），所以 `Current` 停在 Medium，体积雾必然关闭。
-- [SceneWiringAudit.cs](file:///c:/Users/user/repo/DormitoryNotes/src/Audit/SceneWiringAudit.cs#L2933-L2937) 的 `AUD-705` 仍按「默认高档」下断言，于是与 12-07 的有意改动互相矛盾。同一份审计里还有一条重号 `AUD-705`（湖阻挡盒，见 [L3204](file:///c:/Users/user/repo/DormitoryNotes/src/Audit/SceneWiringAudit.cs#L3204)），两条判据共用一个 ID，失败日志无法区分是哪条挂的。
+- 2026-12-07 的 HQ-10 改动把 PC 默认画质从 High 降为 Medium（[VisualQualitySettings.cs](file:///c:/Users/<user>/repo/DormitoryNotes/src/World/VisualQualitySettings.cs#L19-L20)：`Default = VisualQuality.Medium`，类注释已写明「PC 默认 Medium」）。
+- 而 `VolumetricFogEnabled => Current == VisualQuality.High && !mobile`（[同文件](file:///c:/Users/<user>/repo/DormitoryNotes/src/World/VisualQualitySettings.cs#L91-L98)）只在高档为真；headless 审计不读玩家持久化画质档（`CampusSpike._Ready` 仅在非 headless 且非截图门控时加载），所以 `Current` 停在 Medium，体积雾必然关闭。
+- [SceneWiringAudit.cs](file:///c:/Users/<user>/repo/DormitoryNotes/src/Audit/SceneWiringAudit.cs#L2933-L2937) 的 `AUD-705` 仍按「默认高档」下断言，于是与 12-07 的有意改动互相矛盾。同一份审计里还有一条重号 `AUD-705`（湖阻挡盒，见 [L3204](file:///c:/Users/<user>/repo/DormitoryNotes/src/Audit/SceneWiringAudit.cs#L3204)），两条判据共用一个 ID，失败日志无法区分是哪条挂的。
 
 建议（已实施，见第 8 节第 2 条）：把 `AUD-705` 改为「按当前默认档 Medium 判定，并在 High 档显式设置后再验一次体积雾」，同时给湖阻挡盒那条重新编号。这属于测试契约修正，不应通过偷偷把默认档改回 High 来「修绿」。实施后审计为 `SCENE_AUDIT_PASS checks=220 na=1 failures=0`。
 
@@ -168,13 +168,13 @@
 
 - **修法不是「把 time 加进 watch」**。时刻每 1 游戏分钟变一次，若把它放进 watch，整组会被每秒唤回，等于彻底废掉按需显示；而把六项拆成两组又要新增第二个 `HudAutoFade` 节点，`P22GateShot`/`ParityBaselineShot` 的 `FindChild("HudAutoFade")` 只会 Poke 到其中一个。
   最终口径：**时刻/星期/时段是主读数，完全不参与淡出；理智/体力/手电是次级读数，保持空闲淡出。**
-- 口径收敛为纯逻辑 [HudFadeRules.cs](file:///c:/Users/user/repo/DormitoryNotes/src/UI/HudFadeRules.cs)（`HudFadeSlot` + `IsIdleFadable`/`IsAlwaysVisible`），装配层 [HudCanvasBuilder.cs](file:///c:/Users/user/repo/DormitoryNotes/src/UI/HudCanvasBuilder.cs#L392-L411) 改为**从该口径派生 targets**，不再手抄清单——旧缺陷正是「targets 手写六项、watch 手写四项」这种两处重述造成的。
+- 口径收敛为纯逻辑 [HudFadeRules.cs](file:///c:/Users/<user>/repo/DormitoryNotes/src/UI/HudFadeRules.cs)（`HudFadeSlot` + `IsIdleFadable`/`IsAlwaysVisible`），装配层 [HudCanvasBuilder.cs](file:///c:/Users/<user>/repo/DormitoryNotes/src/UI/HudCanvasBuilder.cs#L392-L411) 改为**从该口径派生 targets**，不再手抄清单——旧缺陷正是「targets 手写六项、watch 手写四项」这种两处重述造成的。
 - 断言：`tests/HudFadeRulesTests.cs`（8 条，RED 时 3 红 4 绿）+ 自检 `P1aSelfTest.cs` 装配层 2 条。
 - 说明：我原本在自检里写过「等 9.2s 后读 alpha」的运行时断言，实测 headless 下 `HudAutoFade` 的空闲门槛不随 `SceneTreeTimer` 走（诊断输出 `fadeUnderHud=1 time=1.00 sanity=1.00`），该断言无法区分修复前后，已删除，改为钉口径。**运行时可见性由发布包真实输入复测证明，不由自检证明。**
 
 ### 8.2 审计契约漂移 AUD-705 → 已修复
 
-- [SceneWiringAudit.cs](file:///c:/Users/user/repo/DormitoryNotes/src/Audit/SceneWiringAudit.cs#L2931-L2965) 拆成两条：`AUD-705` 按默认档（Medium）验高度雾/天空雾/空气透视；新增 `AUD-705h` 显式升到 High 验体积雾能力，`finally` 还原档位与雾参数。`AUD-704` 文案同步去掉「默认高档」误述。
+- [SceneWiringAudit.cs](file:///c:/Users/<user>/repo/DormitoryNotes/src/Audit/SceneWiringAudit.cs#L2931-L2965) 拆成两条：`AUD-705` 按默认档（Medium）验高度雾/天空雾/空气透视；新增 `AUD-705h` 显式升到 High 验体积雾能力，`finally` 还原档位与雾参数。`AUD-704` 文案同步去掉「默认高档」误述。
 - **没有**把 `VisualQualitySettings.Default` 改回 High 来蒙混过关。
 - ID 重号是系统性问题，不止 AUD-705：`AUD-701~706` 在 P9 组与湖组各用了一遍。湖组整体迁到未占用的 `AUD-729~734`，并在代码注释里留下重号成因。
 - 结果：`SCENE_AUDIT_PASS checks=220 na=1 failures=0 groups=48/48`（组数不变，checks 218→220）。
@@ -182,9 +182,9 @@
 ### 8.3 P0/P1｜主菜单「新开局」沿用旧周目 → 已修复
 
 - 关键分层判断：`GameManager.StartNewGame()` **同时是「读档后进入游戏」的共用入口**（`MainMenuPanel.OnContinueClicked`、`SavePanel.OnLoadClicked` 都调它），在里面重置会清掉「继续」的存档。上一轮我加的那条 `QA-NEWGAME` 断言之所以是越界断言，就是这个原因。
-- 修法：重置放在**新开局专属路径** [MainMenuPanel.StartNewGame()](file:///c:/Users/user/repo/DormitoryNotes/src/UI/MainMenuPanel.cs#L264-L278)：先 `SaveSystem.StartNewRun()`，再 `GameManager.StartNewGame()`，读档路径零改动。
+- 修法：重置放在**新开局专属路径** [MainMenuPanel.StartNewGame()](file:///c:/Users/<user>/repo/DormitoryNotes/src/UI/MainMenuPanel.cs#L264-L278)：先 `SaveSystem.StartNewRun()`，再 `GameManager.StartNewGame()`，读档路径零改动。
 - `StartNewRun()` 复用**同一条还原管线**（进度→时间→压抑→理智→违规→处分→业务系统），因此背包/信任/已完成对话/体力/手电/玩家位置由各系统按开局档自行清账，Core 里不出现第二套重置逻辑。
-- 开局档由 [SaveData.NewRunDefaults()](file:///c:/Users/user/repo/DormitoryNotes/src/Core/Data/SaveData.cs#L122-L176) 给出。**不能用 `new SaveData()` 冒充新周目**——那会把学业分写成 0（开局应是及格档 50）、宿舍分写成 0（应满分）、饭卡写成 0（吃不起饭），且 `HasPlayerPosition=false` 的语义是「旧档缺字段，保持当前位置」，用在开局上等于把玩家留在上一周目终点。这比不重置更糟，测试专门钉住了这几个语义值。
+- 开局档由 [SaveData.NewRunDefaults()](file:///c:/Users/<user>/repo/DormitoryNotes/src/Core/Data/SaveData.cs#L122-L176) 给出。**不能用 `new SaveData()` 冒充新周目**——那会把学业分写成 0（开局应是及格档 50）、宿舍分写成 0（应满分）、饭卡写成 0（吃不起饭），且 `HasPlayerPosition=false` 的语义是「旧档缺字段，保持当前位置」，用在开局上等于把玩家留在上一周目终点。这比不重置更糟，测试专门钉住了这几个语义值。
 - 出生点收敛为唯一真源：新增 `GameConstants.PlayerSpawnX/Y/Z/YawDegrees`，`CampusSpike` 建玩家与 `NewRunDefaults` 都读它；开局值（理智/压抑/体力/手电/`NpcTrustStart`）同样落到 `GameConstants`，`DialogueSystem._defaultTrust` 不再自带魔法数字 20。
 - 断言：`tests/NewRunDefaultsTests.cs`（8 条，RED 时 6 红 2 绿）+ 自检 `TestQaNewRunResetsSemester()`（10 条，走真实管线：写脏档盘→`LoadManualSlot`→断言脏读数齐备→`StartNewRun`→断言回到开局）。
 - 踩坑记录：新自检段最初用 `QueueFree()` 清理，把 `GameManager.Instance` 残留给了下一段，导致 `TestLoadWeekdayHudRollback` 拿到失效实例并抛 `ObjectDisposedException`；改为同步 `Free()` + `EventBus.ClearAll()` 后恢复。

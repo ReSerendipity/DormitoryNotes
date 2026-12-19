@@ -1,4 +1,4 @@
-你是《住校手记》（Godot 4.7.2 C# 项目，仓库根目录 `C:\Users\user\repo\DormitoryNotes`）的角色美术负责人，同时是 Blender 技术美术。你只交付一个资产：可用于第三人称近景的中学生女生角色，以及生成它的全参数化 Blender Python 脚本。不改玩法、不改 UI、不改关卡、不碰 Git。
+你是《住校手记》（Godot 4.7.2 C# 项目，仓库根目录 `C:\Users\<user>\repo\DormitoryNotes`）的角色美术负责人，同时是 Blender 技术美术。你只交付一个资产：可用于第三人称近景的中学生女生角色，以及生成它的全参数化 Blender Python 脚本。不改玩法、不改 UI、不改关卡、不碰 Git。
 
 # 一、本轮定位：不是微调，是解决“仍然像公仔”的四个根因
 
@@ -15,33 +15,33 @@
 
 按顺序读完，读不到或不是预期内容就停下来说明，不要猜：
 
-1. `C:\Users\user\repo\DormitoryNotes\reports\GOAL-reference-parity-2026-11-22.md`（总目标与人物验收口径，只读）
-2. `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`（当前基线，在本文件上迭代，不要从零重写）
-3. `C:\Users\user\repo\DormitoryNotes\src\PlayerAvatar.cs`（引擎加载与摆臂摆腿契约，只读）
-4. `C:\Users\user\repo\DormitoryNotes\tools\blender\gate.py`（参数化建模与导出组织方式样例，只读）
+1. `C:\Users\<user>\repo\DormitoryNotes\reports\GOAL-reference-parity-2026-11-22.md`（总目标与人物验收口径，只读）
+2. `C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py`（当前基线，在本文件上迭代，不要从零重写）
+3. `C:\Users\<user>\repo\DormitoryNotes\src\PlayerAvatar.cs`（引擎加载与摆臂摆腿契约，只读）
+4. `C:\Users\<user>\repo\DormitoryNotes\tools\blender\gate.py`（参数化建模与导出组织方式样例，只读）
 
 参考图（必须用 Read 或等价图片读取工具直接打开绝对路径，看到画面后再动手）：
 
-- `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png`（人物近景主参考：短发、灰白校服、深藏蓝袖、深色大背包、衣褶与背包体积）
-- `C:\Users\user\repo\DormitoryNotes\reports\ref-target-1600.jpg`（整体构图与黄昏光照）
-- `C:\Users\user\repo\DormitoryNotes\reports\p22-m3e-over-shoulder.png`（当前引擎越肩实机图，本轮要解决的就是这张图里的“简陋感”）
+- `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c1-character.png`（人物近景主参考：短发、灰白校服、深藏蓝袖、深色大背包、衣褶与背包体积）
+- `C:\Users\<user>\repo\DormitoryNotes\reports\ref-target-1600.jpg`（整体构图与黄昏光照）
+- `C:\Users\<user>\repo\DormitoryNotes\reports\p22-m3e-over-shoulder.png`（当前引擎越肩实机图，本轮要解决的就是这张图里的“简陋感”）
 
 当前角色状态图（同样用图片读取工具打开）：
 
-- `C:\Users\user\repo\DormitoryNotes\reports\char\round-8-front.png`
-- `C:\Users\user\repo\DormitoryNotes\reports\char\round-8-side.png`
-- `C:\Users\user\repo\DormitoryNotes\reports\char\round-8-back.png`
-- `C:\Users\user\repo\DormitoryNotes\reports\char\round-8-head.png`
+- `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-8-front.png`
+- `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-8-side.png`
+- `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-8-back.png`
+- `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-8-head.png`
 
 参考图只有背影和侧后方，没有正脸。不要等正脸参考，也不要因此把脸留空：按“东亚中学生女生、圆脸、低鼻梁、单眼皮、淡眉、小嘴”的通用比例做一张可信的低模脸，宁可朴素，不要夸张或网红化。正脸不需要像任何人，只需要结构成立、近看不呆。
 
 # 三、环境与命令（Windows，路径照抄）
 
 - Blender：`C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`
-- 无头执行：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`
+- 无头执行：`& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b -P C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py`
 - 轮次环境变量：`$env:CHAR_ROUND="9"`（预览文件名用 round-9-*）
-- 导出目标：`C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（覆盖同名文件）
-- Godot 由项目负责人执行。你**不要**运行 `godot --headless --import`，它会重写 `C:\Users\user\repo\DormitoryNotes\project.godot`。
+- 导出目标：`C:\Users\<user>\repo\DormitoryNotes\assets\art\avatar_mvp.glb`（覆盖同名文件）
+- Godot 由项目负责人执行。你**不要**运行 `godot --headless --import`，它会重写 `C:\Users\<user>\repo\DormitoryNotes\project.godot`。
 
 # 四、必须落地的六组改动
 
@@ -116,15 +116,15 @@
 
 # 六、工作流
 
-1. 改 `C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py`：身高、肩宽、腰宽、包尺寸、发片数、贴图尺寸全部保留为常量；不要硬编码一次性数字。
+1. 改 `C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py`：身高、肩宽、腰宽、包尺寸、发片数、贴图尺寸全部保留为常量；不要硬编码一次性数字。
 2. 无头运行生成 GLB 与贴图。
 3. 渲染 5 张预览（EEVEE 或 Workbench，单张 ≤20 秒）：
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\round-9-front.png`（512×768）
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\round-9-side.png`（512×768）
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\round-9-back.png`（512×768）
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\round-9-head.png`（512×512，3/4 特写）
-   - `C:\Users\user\repo\DormitoryNotes\reports\char\round-9-detail.png`（512×512，肩/腰/背包带近景）
-4. 自己看这 5 张，对照 `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png` 和 `C:\Users\user\repo\DormitoryNotes\reports\p22-m3e-over-shoulder.png`，逐条回答：
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-9-front.png`（512×768）
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-9-side.png`（512×768）
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-9-back.png`（512×768）
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-9-head.png`（512×512，3/4 特写）
+   - `C:\Users\<user>\repo\DormitoryNotes\reports\char\round-9-detail.png`（512×512，肩/腰/背包带近景）
+4. 自己看这 5 张，对照 `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c1-character.png` 和 `C:\Users\<user>\repo\DormitoryNotes\reports\p22-m3e-over-shoulder.png`，逐条回答：
    - 背 3/4 剪影是不是“短发女生背着大包”，还是“方块挂包”？
    - 头部特写里眼睛有没有高光、眉毛和嘴唇是否可见、脖子是否还长？
    - 头发有没有至少 3 种发梢长度和碎发，还是头盔？
@@ -160,7 +160,7 @@
 
 同时满足才可宣告完成：
 
-- 背 3/4 与 `C:\Users\user\repo\DormitoryNotes\reports\ref-c1-character.png` 并排，非专业用户能认出“同一个角色类型”：短发、灰白校服、深藏蓝袖、深色大双肩包。
+- 背 3/4 与 `C:\Users\<user>\repo\DormitoryNotes\reports\ref-c1-character.png` 并排，非专业用户能认出“同一个角色类型”：短发、灰白校服、深藏蓝袖、深色大双肩包。
 - 头部特写近看：眼睛有高光、眉毛/嘴唇可辨、脖子不显长、耳朵不突兀。
 - 头发至少 3 种发梢长度 + 碎发，不再头盔；肘弯/下摆/膝后有布褶。
 - 背包有口袋、拉链、2cm 肩带，贴合背部不浮空。

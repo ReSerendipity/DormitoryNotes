@@ -1,4 +1,4 @@
-C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:40: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py:40: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
   m.use_nodes = True
 INFO Draco is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_draco_bridge.dll
 INFO MeshOptimizer is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_meshopt_bridge.dll
@@ -284,19 +284,19 @@ INFO MeshOptimizer is available, use library at C:\Program Files\Blender Foundat
 19:52:55 | INFO: Extracting primitive: Cube
 19:52:55 | INFO: Primitives created: 1
 19:52:55 | INFO: Finished glTF 2.0 export in 0.24400687217712402 s
-C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:698: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py:698: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
   world.use_nodes = True
-00:03.969  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-4-front.png'
-00:04.907  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-4-side.png'
-00:05.922  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-4-back.png'
-00:06.954  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-4-head.png'
+00:03.969  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-front.png'
+00:04.907  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-side.png'
+00:05.922  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-back.png'
+00:06.954  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-head.png'
 
 ASSET_AUDIT {"round": 4, "bytes": 1565788, "triangles": 13792, "opaque_materials": 10, "masked_materials": ["MvpHairCards"], "alpha_cutoff": 0.5, "embedded_images": 2, "image_sizes": [["cloth_orm", 1024, 1024], ["hair_atlas", 1024, 1024]], "bounds_blender_xyz": [[-0.30337686836719513, 0.30337686836719513], [-0.15700000524520874, 0.367000013589859], [0.0, 1.6200000047683716]], "pivots_gltf_y_up": {"AvatarRoot": [0, 0, 0], "LegL": [-0.105, 0.8, 0], "LegR": [0.105, 0.8, 0], "ArmL": [-0.245, 1.215, 0], "ArmR": [0.245, 1.215, 0]}, "hair_cards": 42, "armature_count": 0, "forward_blender": "-Y", "shoulder_width_exception": "Fixed shoulder pivots retained by user approval", "engine_acceptance": "Pending project owner; Godot was not run"}
-PREVIEW front 1.077 C:\Users\user\repo\DormitoryNotes\reports\char\round-4-front.png
-PREVIEW side 0.938 C:\Users\user\repo\DormitoryNotes\reports\char\round-4-side.png
-PREVIEW back 1.014 C:\Users\user\repo\DormitoryNotes\reports\char\round-4-back.png
-PREVIEW head 1.039 C:\Users\user\repo\DormitoryNotes\reports\char\round-4-head.png
-MVP_CHAR_EXPORTED C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb
+PREVIEW front 1.077 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-front.png
+PREVIEW side 0.938 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-side.png
+PREVIEW back 1.014 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-back.png
+PREVIEW head 1.039 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-4-head.png
+MVP_CHAR_EXPORTED C:\Users\<user>\repo\DormitoryNotes\assets\art\avatar_mvp.glb
 Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
 
 Blender quit

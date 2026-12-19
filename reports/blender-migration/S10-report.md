@@ -1,7 +1,7 @@
 # S10 教学楼外壳 B + 集成报告
 
 工单：`prompts/S10-teach-shell-b.md`（教学楼外壳 B + 集成，高风险，按顺序做）。
-仓库根：`C:\Users\user\repo\DormitoryNotes`。本报告只写实测；证据不足处标「未证」。
+仓库根：`C:\Users\<user>\repo\DormitoryNotes`。本报告只写实测；证据不足处标「未证」。
 
 ---
 
@@ -176,9 +176,9 @@ python art/tools/verify_teach.py --models assets/art/models/teach --openings art
 
 | 图 | 机位（真实坐标） | draw calls（整帧） |
 | --- | --- | --- |
-| [s10-south-facade-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s10-south-facade-0900.png) | 楼前 20m 正中略仰 (-14,0.85,-34) yaw 0 | 1958 |
-| [s10-hall-interior-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s10-hall-interior-0900.png) | 门厅东南角地面看西 (-3.5,0.95,-54.9) yaw 90 pitch 0.10 | 1372 |
-| [s10-corridor-interior-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s10-corridor-interior-0900.png) | 隔墙后走廊中段看西 (-6,0.85,-58.8) yaw 90 | 1244 |
+| [s10-south-facade-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s10-south-facade-0900.png) | 楼前 20m 正中略仰 (-14,0.85,-34) yaw 0 | 1958 |
+| [s10-hall-interior-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s10-hall-interior-0900.png) | 门厅东南角地面看西 (-3.5,0.95,-54.9) yaw 90 pitch 0.10 | 1372 |
+| [s10-corridor-interior-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s10-corridor-interior-0900.png) | 隔墙后走廊中段看西 (-6,0.85,-58.8) yaw 90 | 1244 |
 
 旧图备份（`reports/_before/`）：`s10-south-facade-0900.png`、`s10-hall-interior-0900.png`、
 `s10-corridor-interior-0900.png`（均为首轮机位版，便于对照；此后备份不再覆盖）。

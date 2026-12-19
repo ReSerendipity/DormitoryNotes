@@ -1,7 +1,7 @@
 # 桌面试玩：能否通关（2026-11-24）
 
 ## 运行基线
-- 源码：`C:\Users\user\repo\DormitoryNotes`，分支 `main`，HEAD `25adc79`（M7AL 已提交）。
+- 源码：`C:\Users\<user>\repo\DormitoryNotes`，分支 `main`，HEAD `25adc79`（M7AL 已提交）。
 - 引擎：Godot 4.7.2 Mono，`--windowed --resolution 1600x900`，debug 构建，进程 PID 26056。
 - 不是 11-22 的 `builds/windows/DormitoryNotes.exe` 旧包，而是当前源码。
 - 为让远程虚拟键进入同一套移动/交互逻辑，工作区临时改了 3 个未提交文件：

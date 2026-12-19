@@ -63,7 +63,7 @@
 $env:DOTNET_ROOT="$env:USERPROFILE\.dotnet9"
 $env:PATH="$env:DOTNET_ROOT;$env:PATH"
 $env:DOTNET_ROLL_FORWARD="LatestMajor"
-Set-Location "C:\Users\user\repo\DormitoryNotes"
+Set-Location "C:\Users\<user>\repo\DormitoryNotes"
 
 dotnet build DormitoryNotesGodot.csproj --nologo
 dotnet test tests\DormitoryNotesGodot.Tests.csproj --nologo

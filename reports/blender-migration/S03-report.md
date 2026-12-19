@@ -3,7 +3,7 @@
 > 范围：只做 S03（4 个 collection + glb/colliders + 预览 + 本报告）。
 > 在既有 `art/src/cls/cls.blend` 内追加 collection；未新建 blend、未新建第二张 atlas。
 > 未改 Godot 场景、未改 C#、未跑 Godot、未做 S04。
-> 仓库根：`C:\Users\user\repo\DormitoryNotes`。
+> 仓库根：`C:\Users\<user>\repo\DormitoryNotes`。
 
 ## 一、结论
 

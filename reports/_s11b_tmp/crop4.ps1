@@ -1,8 +1,8 @@
 Add-Type -AssemblyName System.Drawing
-$dir = "C:\Users\user\repo\DormitoryNotes\reports\_s11b_tmp"
+$dir = "C:\Users\<user>\repo\DormitoryNotes\reports\_s11b_tmp"
 $pairs = @(
-  @{ n = "H_s10_central"; f = "C:\Users\user\repo\DormitoryNotes\reports\_before\s10-south-facade-0900.png"; x = 800; y = 60; w = 320; h = 660 },
-  @{ n = "I_s11_central"; f = "C:\Users\user\repo\DormitoryNotes\reports\s11-south-facade-0900.png"; x = 800; y = 60; w = 320; h = 660 }
+  @{ n = "H_s10_central"; f = "C:\Users\<user>\repo\DormitoryNotes\reports\_before\s10-south-facade-0900.png"; x = 800; y = 60; w = 320; h = 660 },
+  @{ n = "I_s11_central"; f = "C:\Users\<user>\repo\DormitoryNotes\reports\s11-south-facade-0900.png"; x = 800; y = 60; w = 320; h = 660 }
 )
 foreach ($r in $pairs) {
   $src = [System.Drawing.Image]::FromFile($r.f)

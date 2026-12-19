@@ -128,7 +128,7 @@
 ### 8.4 其余收尾结论
 
 - `reports/save_auto_before_m7ak.json`、`reports/save_auto_after_restore.json`：按确认**入库**。
-- `C:\Users\user\repo\_m7an_verify2`（空目录）：第二次删除仍失败，报 `being used by another process`；目录为空、无 git 注册，暂留，等占用进程退出后再删。
+- `C:\Users\<user>\repo\_m7an_verify2`（空目录）：第二次删除仍失败，报 `being used by another process`；目录为空、无 git 注册，暂留，等占用进程退出后再删。
 - `assets/art/gate/granite_rough.png` 异常查证：
   - 与 `granite_normal.png` **字节完全相同**（MD5 `8459…`、20,726 B、8-bit RGBA）。
   - 用 Godot `Image.load_from_file` 解码后取样 (0,0)、(512,512)、(1023,1023) 三点均为 `(0,0,0,1)` 纯黑 —— 这对文件不具备可用的贴图内容（GDI+ 读出来也是全黑）。

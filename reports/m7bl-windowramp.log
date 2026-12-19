@@ -32,14 +32,14 @@ P22_RAMP_PIECE WGlowT_W7 vis=False
 P22_RAMP_PIECE WGlowT_W8 vis=False
 P22_RAMP_PIECE WGlowD_0 vis=True
 P22_RAMP_PIECE WGlowD_1 vis=False
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1080.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1080.png
 P22_RAMP minute=1086 lit=15
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1086.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1086.png
 P22_RAMP minute=1092 lit=20
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1092.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1092.png
 P22_RAMP minute=1098 lit=25
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1098.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1098.png
 P22_RAMP minute=1110 lit=25
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1110.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bl-windowramp-1110.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

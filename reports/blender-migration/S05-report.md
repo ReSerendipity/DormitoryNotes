@@ -2,7 +2,7 @@
 
 > 范围：只做 S05 收尾（尺寸复核、碰撞命名归一、逐件 `check_glb.py`、本报告）。
 > 未改场景、未改 `src/CampusSpike.cs`、未跑 Godot、未做 S06。
-> 仓库根：`C:\Users\user\repo\DormitoryNotes`。
+> 仓库根：`C:\Users\<user>\repo\DormitoryNotes`。
 
 ## 一、结论
 

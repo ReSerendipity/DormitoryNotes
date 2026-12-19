@@ -12,6 +12,6 @@ M7BS variant 1 藏青 rewritten=6784 tint=(0.38,0.45,0.78)
 M7BS variant 2 深灰 rewritten=6784 tint=(0.62,0.62,0.62)
 M7BS variant 3 墨绿 rewritten=6784 tint=(0.55,0.86,0.62)
 M7BS variant 4 酒红 rewritten=6784 tint=(0.62,0.26,0.25)
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bs-crowd-variants.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bs-crowd-variants.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

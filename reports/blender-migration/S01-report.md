@@ -2,7 +2,7 @@
 
 > 范围：只做 S01 收尾（碰撞命名归一、5 件全量校验、本报告）。
 > 未改 Godot 场景、未改 `src/World/ClassroomPilot.cs`、未做 S02/S03、未跑 Godot（避免抢导入锁）。
-> 仓库根：`C:\Users\user\repo\DormitoryNotes`。
+> 仓库根：`C:\Users\<user>\repo\DormitoryNotes`。
 
 ## 一、结论
 

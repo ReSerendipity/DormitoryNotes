@@ -7,8 +7,8 @@ M7BM stripe surf=3 verts=112 tris=108 rings R/L=28/28 min=(-0.160,0.150,-0.033) 
 M7AU: AI 主角动画剥离 1 条 Hips 位移轨（root motion），改回原地循环
 M7AX: 主角使用 AI v2 校服配色 + 双肩包资产
 SPIKE_BUILT nodes=1873
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bm-stripe-walk-noon.png
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bm-stripe-stand-noon.png
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bm-stripe-stand-night.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bm-stripe-walk-noon.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bm-stripe-stand-noon.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bm-stripe-stand-night.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

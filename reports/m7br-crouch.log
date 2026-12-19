@@ -8,11 +8,11 @@ M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐�
 M7AX: 主角使用 AI v2 校服配色 + 双肩包资产
 SPIKE_BUILT nodes=1873
 M7BP crouch stand blend=0.00 offset=-0.046 ankleL=0.108 ankleR=0.108 kneeL=158.3 kneeR=151.2 head=1.374 headZ=0.101 crouch=False handL=0.827 handLZ=0.156 lowestLocal=0.108 restAnkle=0.108 playing=True idleHold=False gait=0.00
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7br-crouch-stand.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7br-crouch-stand.png
 M7BP crouch idle blend=1.00 offset=-0.305 ankleL=0.108 ankleR=0.141 kneeL=78.3 kneeR=73.1 head=1.103 headZ=-0.001 crouch=True handL=0.698 handLZ=-0.069 lowestLocal=0.108 restAnkle=0.108 playing=True idleHold=False gait=0.00
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7br-crouch-idle.png
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7br-crouch-side.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7br-crouch-idle.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7br-crouch-side.png
 M7BP crouch walk blend=1.00 offset=-0.337 ankleL=0.127 ankleR=0.187 kneeL=66.9 kneeR=61.5 head=1.075 headZ=-0.030 crouch=True handL=0.684 handLZ=-0.105 lowestLocal=0.127 restAnkle=0.108 playing=True idleHold=False gait=2.05
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7br-crouch-walk.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7br-crouch-walk.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

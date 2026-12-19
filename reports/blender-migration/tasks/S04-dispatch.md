@@ -4,7 +4,7 @@
 
 ## 0. 进场
 
-- 仓库根：`C:\Users\user\repo\DormitoryNotes`（当前目录不是它就 `cd` 过去）。
+- 仓库根：`C:\Users\<user>\repo\DormitoryNotes`（当前目录不是它就 `cd` 过去）。
 - 先读：`reports/blender-migration/PIPELINE.md`、`S01-report.md`、`S02-report.md`、`S03-report.md`、`prompts/S04-classroom-integration.md`。
 - 动手前跑一次基线门禁，记下数字：`dotnet build`、`dotnet test`、`--headless --quit-after 30000`（P1A）、`-- --audit`。
 - 工具链每个新 PowerShell 进程都要重设：

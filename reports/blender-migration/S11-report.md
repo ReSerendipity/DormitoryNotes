@@ -1,6 +1,6 @@
 # S11 · 教学楼立面窗阵 + 装饰（2026-11-29）
 
-工单：`prompts/S11-facade-windows-trim.md`。仓库根 `C:\Users\user\repo\DormitoryNotes`。
+工单：`prompts/S11-facade-windows-trim.md`。仓库根 `C:\Users\<user>\repo\DormitoryNotes`。
 本报告只写实测；证据不足处标「未证」。单位 m，坐标为**真实坐标**（S10 已撤 1.25×，局部＝世界）。
 
 ---
@@ -164,10 +164,10 @@ python art/tools/check_glb.py .../teach_roof_equip.glb  --size 0.800,2.200,0.060
 
 | 图 | 机位（真实坐标） | draw calls（整帧） |
 |---|---|---|
-| [s11-south-facade-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-south-facade-0900.png) | 楼前 20m 正中略仰 (-14,0.85,-34) yaw 0 pitch 0.12 | **1877**（S10 同机位 1958，Δ-81） |
-| [s11-south-east-45-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-south-east-45-0900.png) | 东南 45° (3,2,-43) yaw 45 pitch 0.06 | 1592 |
-| [s11-low-angle-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-low-angle-0900.png) | 地面仰视 (-14,0.5,-42) yaw 0 pitch 0.30 | 1769 |
-| [s11-window-closeup-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-window-closeup-0900.png) | 一层西南角窗近景 (-24.6,0.85,-50.2) yaw 0 pitch 0.38 | 1343 |
+| [s11-south-facade-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-south-facade-0900.png) | 楼前 20m 正中略仰 (-14,0.85,-34) yaw 0 pitch 0.12 | **1877**（S10 同机位 1958，Δ-81） |
+| [s11-south-east-45-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-south-east-45-0900.png) | 东南 45° (3,2,-43) yaw 45 pitch 0.06 | 1592 |
+| [s11-low-angle-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-low-angle-0900.png) | 地面仰视 (-14,0.5,-42) yaw 0 pitch 0.30 | 1769 |
+| [s11-window-closeup-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-window-closeup-0900.png) | 一层西南角窗近景 (-24.6,0.85,-50.2) yaw 0 pitch 0.38 | 1343 |
 
 旧图备份（`reports/_before/`）：`s11-south-facade-0900.png`、`s11-south-east-45-0900.png`、
 `s11-low-angle-0900.png`、`s11-window-closeup-0900.png`（首轮版本，便于对照；此后备份不再覆盖）。
@@ -285,10 +285,10 @@ teach_pilaster          --size 0.300,15.700,0.300   --max-tris  1200   PASS（32
 
 | 图 | draw calls（S11 原） | 目检 |
 |---|---|---|
-| [s11-south-facade-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-south-facade-0900.png) | **1884**（1877） | 左右各一道深色大柱消失，窗框不再被切 |
-| [s11-south-east-45-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-south-east-45-0900.png) | 1599（1592） | 东南 45° 同 |
-| [s11-low-angle-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-low-angle-0900.png) | 1776（1769） | 仰视无黑柱 |
-| [s11-window-closeup-0900.png](C:/Users/user/repo/DormitoryNotes/reports/s11-window-closeup-0900.png) | 1350（1343） | 同坐标 6× 放大：框缘「拉链状」锯齿消失，仅余贴图颗粒 |
+| [s11-south-facade-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-south-facade-0900.png) | **1884**（1877） | 左右各一道深色大柱消失，窗框不再被切 |
+| [s11-south-east-45-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-south-east-45-0900.png) | 1599（1592） | 东南 45° 同 |
+| [s11-low-angle-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-low-angle-0900.png) | 1776（1769） | 仰视无黑柱 |
+| [s11-window-closeup-0900.png](C:/Users/<user>/repo/DormitoryNotes/reports/s11-window-closeup-0900.png) | 1350（1343） | 同坐标 6× 放大：框缘「拉链状」锯齿消失，仅余贴图颗粒 |
 
 ### 7.5 环境偏差（非本批引入，如实记录）
 

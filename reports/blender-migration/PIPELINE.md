@@ -5,7 +5,7 @@
 
 ## 0. 适用
 
-DormitoryNotes（`C:\Users\user\repo\DormitoryNotes`）所有**视觉几何**。C# 从此只负责：碰撞体、语义区、锚点、合批、灯光、交互逻辑。
+DormitoryNotes（`C:\Users\<user>\repo\DormitoryNotes`）所有**视觉几何**。C# 从此只负责：碰撞体、语义区、锚点、合批、灯光、交互逻辑。
 
 ## 1. 环境
 

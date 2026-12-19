@@ -1,5 +1,5 @@
 Add-Type -AssemblyName System.Drawing
-$path = "C:\Users\user\repo\DormitoryNotes\reports\s11-south-facade-0900.png"
+$path = "C:\Users\<user>\repo\DormitoryNotes\reports\s11-south-facade-0900.png"
 $bmp = New-Object System.Drawing.Bitmap($path)
 $w = $bmp.Width; $h = $bmp.Height
 $rect = New-Object System.Drawing.Rectangle(0,0,$w,$h)

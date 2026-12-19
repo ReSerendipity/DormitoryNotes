@@ -1,6 +1,6 @@
 Add-Type -AssemblyName System.Drawing
-$src = [System.Drawing.Image]::FromFile("C:\Users\user\repo\DormitoryNotes\reports\s11-south-facade-0900.png")
-$dir = "C:\Users\user\repo\DormitoryNotes\reports\_s11b_tmp"
+$src = [System.Drawing.Image]::FromFile("C:\Users\<user>\repo\DormitoryNotes\reports\s11-south-facade-0900.png")
+$dir = "C:\Users\<user>\repo\DormitoryNotes\reports\_s11b_tmp"
 $regions = @(
   @{ n = "D_center_wide"; x = 760; y = 60;  w = 420;  h = 640 },
   @{ n = "E_left_pilaster_wide"; x = 480; y = 60; w = 320; h = 640 },

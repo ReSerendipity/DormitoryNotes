@@ -6,30 +6,30 @@ DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) co
 SPIKE_BUILT nodes=1875
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-campus-approach.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-campus-approach.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-mainblock-view.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-mainblock-view.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-over-shoulder.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-over-shoulder.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-teach-facade.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-teach-facade.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-in-noon.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-in-noon.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-in-dusk.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-in-dusk.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-over-shoulder-dusk.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-over-shoulder-dusk.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-dusk-campus.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-dusk-campus.png size=1600x900
 P22_HUD found vis=True layer=1 children=13
 P22_HUD topLeft vis=True pos=(120, 28) size=(420, 300) mod=(1, 1, 1, 1)
-P22_SHOT_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7am-final-in-night.png size=1600x900
+P22_SHOT_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7am-final-in-night.png size=1600x900
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

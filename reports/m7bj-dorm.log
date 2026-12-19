@@ -6,6 +6,6 @@ DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) co
 M7AU: AI 主角动画剥离 1 条 Hips 位移轨（root motion），改回原地循环
 M7AX: 主角使用 AI v2 校服配色 + 双肩包资产
 SPIKE_BUILT nodes=1873
-P22_BROW_SAVED C:/Users/user/repo/DormitoryNotes/reports\p22-m7bj-dorm-night.png
+P22_BROW_SAVED C:/Users/<user>/repo/DormitoryNotes/reports\p22-m7bj-dorm-night.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

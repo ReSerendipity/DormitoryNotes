@@ -1,4 +1,4 @@
-C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:50: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py:50: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
   m.use_nodes = True
 INFO Draco is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_draco_bridge.dll
 INFO MeshOptimizer is available, use library at C:\Program Files\Blender Foundation\Blender 5.3\blender.shared\bf_intern_meshopt_bridge.dll
@@ -653,27 +653,27 @@ ASSET_AUDIT {"round": 12, "iteration": 17, "bytes": 2690940, "triangles": 19870,
 23:39:18 | INFO: Blender create Mesh node Zip
 23:39:18 | INFO: Blender create Mesh node Cube
 23:39:18 | INFO: glTF import finished in 0.36s
-C:\Users\user\repo\DormitoryNotes\tools\blender\char_mvp.py:1191: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+C:\Users\<user>\repo\DormitoryNotes\tools\blender\char_mvp.py:1191: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
   world.use_nodes = True
-00:12.578  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-front.png'
-00:15.094  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-side.png'
-00:17.687  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back.png'
-00:20.828  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-head.png'
-00:23.375  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-detail.png'
-00:25.984  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back-three-quarter.png'
-00:28.750  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-minus-front.png'
-00:31.031  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-minus-side.png'
-00:33.453  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-minus-back.png'
-00:35.844  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-plus-front.png'
-00:38.172  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-plus-side.png'
-00:40.797  render           | Saved: 'C:\Users\user\repo\DormitoryNotes\reports\char\round-12-swing-plus-back.png'
-PREVIEW front 2.535 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-front.png
-PREVIEW side 2.505 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-side.png
-PREVIEW back 2.604 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back.png
-PREVIEW head 3.137 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-head.png
-PREVIEW detail 2.541 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-detail.png
-PREVIEW back-three-quarter 2.613 C:\Users\user\repo\DormitoryNotes\reports\char\round-12-back-three-quarter.png
-MVP_CHAR_EXPORTED C:\Users\user\repo\DormitoryNotes\assets\art\avatar_mvp.glb
+00:12.578  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-front.png'
+00:15.094  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-side.png'
+00:17.687  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-back.png'
+00:20.828  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-head.png'
+00:23.375  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-detail.png'
+00:25.984  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-back-three-quarter.png'
+00:28.750  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-swing-minus-front.png'
+00:31.031  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-swing-minus-side.png'
+00:33.453  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-swing-minus-back.png'
+00:35.844  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-swing-plus-front.png'
+00:38.172  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-swing-plus-side.png'
+00:40.797  render           | Saved: 'C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-swing-plus-back.png'
+PREVIEW front 2.535 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-front.png
+PREVIEW side 2.505 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-side.png
+PREVIEW back 2.604 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-back.png
+PREVIEW head 3.137 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-head.png
+PREVIEW detail 2.541 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-detail.png
+PREVIEW back-three-quarter 2.613 C:\Users\<user>\repo\DormitoryNotes\reports\char\round-12-back-three-quarter.png
+MVP_CHAR_EXPORTED C:\Users\<user>\repo\DormitoryNotes\assets\art\avatar_mvp.glb
 Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
 
 Blender quit

@@ -1,6 +1,6 @@
 {
-  "input": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured.fbx",
-  "output": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured.glb",
+  "input": "C:\\Users\\<user>\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured.fbx",
+  "output": "C:\\Users\\<user>\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured.glb",
   "objects": [
     {
       "name": "Armature",
@@ -64,7 +64,7 @@
         2048
       ],
       "has_data": true,
-      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_basecolor.jpg"
+      "saved": "C:\\Users\\<user>\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_basecolor.jpg"
     },
     {
       "name": "tripo_model_metallic",
@@ -73,7 +73,7 @@
         2048
       ],
       "has_data": true,
-      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_metallic.jpg"
+      "saved": "C:\\Users\\<user>\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_metallic.jpg"
     },
     {
       "name": "tripo_model_normal",
@@ -82,7 +82,7 @@
         2048
       ],
       "has_data": true,
-      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_normal.jpg"
+      "saved": "C:\\Users\\<user>\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_normal.jpg"
     },
     {
       "name": "tripo_model_roughness",
@@ -91,7 +91,7 @@
         2048
       ],
       "has_data": true,
-      "saved": "C:\\Users\\user\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_roughness.jpg"
+      "saved": "C:\\Users\\<user>\\repo\\DormitoryNotes\\assets\\art\\tuanjie_avatar_v2_textured_tex\\tripo_model_roughness.jpg"
     }
   ],
   "animations": [

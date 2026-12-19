@@ -82,7 +82,7 @@ $env:DOTNET_ROOT="$env:USERPROFILE\.dotnet9"
 $env:PATH="$env:DOTNET_ROOT;$env:PATH"
 $env:DOTNET_ROLL_FORWARD="LatestMajor"
 & "$env:USERPROFILE\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe" `
-  --path "C:\Users\user\repo\DormitoryNotes" -- --hero-closeup-shot
+  --path "C:\Users\<user>\repo\DormitoryNotes" -- --hero-closeup-shot
 ```
 
 ## 5. 门禁

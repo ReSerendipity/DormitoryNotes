@@ -1,6 +1,6 @@
-  DormitoryNotesGodot -> C:\Users\user\repo\DormitoryNotes\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
-  DormitoryNotesGodot.Tests -> C:\Users\user\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll
-C:\Users\user\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
+  DormitoryNotesGodot -> C:\Users\<user>\repo\DormitoryNotes\.godot\mono\temp\bin\Debug\DormitoryNotesGodot.dll
+  DormitoryNotesGodot.Tests -> C:\Users\<user>\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll
+C:\Users\<user>\repo\DormitoryNotes\tests\bin\Debug\net9.0\DormitoryNotesGodot.Tests.dll (.NETCoreApp,Version=v9.0)的测试运行
 VSTest 版本 17.14.2 (x64)
 
 正在启动测试执行，请稍候...

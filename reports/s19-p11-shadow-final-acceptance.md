@@ -2,7 +2,7 @@
 
 日期：2026-12-04 19:40（CST）
 设备：RMX5010 / Android 16 / Adreno 830
-仓库：`C:\Users\user\repo\DormitoryNotes`，HEAD `dea6ae2`（S38 后，codegeom 74）
+仓库：`C:\Users\<user>\repo\DormitoryNotes`，HEAD `dea6ae2`（S38 后，codegeom 74）
 
 ## 1. 结论
 
@@ -110,8 +110,8 @@ E godot: ERROR: Can't add child 'NamePlaque_Teach' to 'FacadeDetailsTeach',
 ## 7. 复现
 
 ```powershell
-$env:DOTNET_ROOT='C:\Users\user\.dotnet9'
-$env:PATH='C:\Users\user\.dotnet9;'+$env:PATH
+$env:DOTNET_ROOT='C:\Users\<user>\.dotnet9'
+$env:PATH='C:\Users\<user>\.dotnet9;'+$env:PATH
 $env:DOTNET_ROLL_FORWARD='LatestMajor'
 dotnet build DormitoryNotesGodot.csproj -v q --nologo
 & $godot --headless --path . --export-debug Android builds/android/DormitoryNotes-debug.apk
