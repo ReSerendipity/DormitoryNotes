@@ -41,6 +41,8 @@ ZONES = {
 LAYOUT = {
     "cant": ["plaster", "tile", "steel", "wood", "paint", "roofdark"],
     "gate": ["stone", "plaster", "steel", "asphalt", "tactile", "roofdark"],
+    # 小平房（医务室/广播室/高三办公室）：外墙抹灰 · 金属件 · 木门窗/家具 · 勒脚石面 · 屋面
+    "house": ["plaster", "steel", "wood", "stone", "roofdark"],
 }
 
 

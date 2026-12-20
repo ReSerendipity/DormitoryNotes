@@ -6915,6 +6915,9 @@ else
     /// <summary>S24：teach kit 共用图集目录（19 件 glb 已 --no-tex，贴图只在运行期挂这一套）。</summary>
     private const string TeachTexDir = "res://assets/art/textures/teach/";
 
+    /// <summary>P0-18：三间小平房共用图集目录（clinic/broadcast/office glb 已 --no-tex，贴图只在运行期挂这一套）。</summary>
+    private const string HouseTexDir = "res://assets/art/textures/house/";
+
     /// <summary>采样 teach 图集的四种材质名；玻璃/背板/窗套是纯色材质，不参与覆盖。</summary>
     private static readonly string[] TeachAtlasMaterialNames =
     {
@@ -7015,6 +7018,17 @@ else
             TeachTexDir + "teach_trim.png",
             TeachTexDir + "teach_orm.png",
             TeachTexDir + "teach_normal.png");
+    }
+
+    /// <summary>P0-18：三间小平房共享图集材质（house_trim/orm/normal 一套 2048²，SolidCache 身份）。
+    /// 图集面（外墙抹灰/勒脚石面/屋面/木门窗家具/金属件）按名覆写为该共享材质；
+    /// 玻璃/被褥白/纸/乙烯/热水瓶/发光/地砖仍用纯色或 Terrazzo 材质。</summary>
+    private static StandardMaterial3D HouseAtlas()
+    {
+        return GeometryKit.AtlasAsset("HouseAtlas",
+            HouseTexDir + "house_trim.png",
+            HouseTexDir + "house_orm.png",
+            HouseTexDir + "house_normal.png");
     }
 
     /// <summary>T1：宿舍 2F 梯踏步碰撞盒顶面比可见踏面低多少（米）。见 BuildDormInterior。</summary>
@@ -7443,37 +7457,35 @@ else
         const float x0 = cx - w / 2f, x1 = cx + w / 2f;
         const float z0 = cz - d / 2f, z1 = cz + d / 2f;
 
-        var wallMat = WallFill(GeometryKit.Solid("ClinicWall", new Color(0.84f, 0.84f, 0.80f)));
         var floorMat = GeometryKit.Textured("ClinicFloor", SurfaceTextures.Terrazzo,
             new Vector3(w / 2f, d / 2f, 1), new Color(0.90f, 0.90f, 0.87f));
-        var woodMat = GeometryKit.Solid("ClinicWood", new Color(0.46f, 0.36f, 0.26f));
         var whiteMat = GeometryKit.Solid("ClinicWhite", new Color(0.90f, 0.90f, 0.88f));
+        // 外墙抹灰/勒脚石面/屋面/木门窗家具统一覆写为 house 共享图集（UV 分区定纹理）。
+        var houseMat = HouseAtlas();
 
         var glassMat = GeometryKit.WindowGlass();
         var bulbMat = GeometryKit.Glow("ClinicBulbGlow", new Color("f5f2e6"), 1.2f);
-        // 2026-12-19 细作：勒脚/墙裙/压顶线（灰石）+ 门套/窗框/窗棂（木）——盒体在 site_clinic.glb。
-        var trimMat = WallFill(GeometryKit.Solid("P018TrimStone", new Color(0.66f, 0.65f, 0.62f)), 0.12f);
         // 壳体/屋面/门窗/家具/白大褂/灯泡视觉在 site_clinic.glb（21 mesh，节点名与 world
         // 坐标同旧代码盒）；碰撞 *_Body 仍由下面 StaticBox 提供。
         InstantiateNamedAsset(SiteAssetDir, "site_clinic", group, "ClinicKit", Vector3.Zero,
             ("Clinic_Floor", floorMat),
-            ("Clinic_Roof", wallMat),
-            ("Clinic_Wall_*", wallMat),
-            ("Clinic_Lintel", wallMat),
-            ("Clinic_Skirt_*", trimMat),
-            ("Clinic_Dado_*", trimMat),
-            ("Clinic_DoorFrame_*", woodMat),
-            ("Clinic_WindowFrame_*", woodMat),
-            ("Clinic_WindowMullion_*", woodMat),
-            ("Clinic_WindowSill", woodMat),
+            ("Clinic_Roof", houseMat),
+            ("Clinic_Wall_*", houseMat),
+            ("Clinic_Lintel", houseMat),
+            ("Clinic_Skirt_*", houseMat),
+            ("Clinic_Dado_*", houseMat),
+            ("Clinic_DoorFrame_*", houseMat),
+            ("Clinic_WindowFrame_*", houseMat),
+            ("Clinic_WindowMullion_*", houseMat),
+            ("Clinic_WindowSill", houseMat),
             ("Clinic_WindowGlass", glassMat),
-            ("Clinic_BedFrame", woodMat),
+            ("Clinic_BedFrame", houseMat),
             ("Clinic_BedSheet", whiteMat),
-            ("Clinic_Cabinet", woodMat),
+            ("Clinic_Cabinet", houseMat),
             ("Clinic_CabinetGlass", glassMat),
-            ("Clinic_Desk", woodMat),
-            ("Clinic_Chair", woodMat),
-            ("Clinic_ChairBack", woodMat),
+            ("Clinic_Desk", houseMat),
+            ("Clinic_Chair", houseMat),
+            ("Clinic_ChairBack", houseMat),
             ("Clinic_ScaleBase", whiteMat),
             ("Clinic_ScalePost", whiteMat),
             ("Clinic_Coat", whiteMat),
@@ -7556,38 +7568,35 @@ else
         const float x0 = cx - w / 2f, x1 = cx + w / 2f;
         const float z0 = cz - d / 2f, z1 = cz + d / 2f;
 
-        var wallMat = WallFill(GeometryKit.Solid("BroadcastWall", new Color(0.80f, 0.78f, 0.72f)));
         var floorMat = GeometryKit.Textured("BroadcastFloor", SurfaceTextures.Terrazzo,
             new Vector3(w / 2f, d / 2f, 1), new Color(0.86f, 0.85f, 0.82f));
-        var metalMat = GeometryKit.Solid("BroadcastMetal", new Color(0.34f, 0.35f, 0.36f));
-        var woodMat = GeometryKit.Solid("BroadcastWood", new Color(0.45f, 0.34f, 0.24f));
+        // 外墙抹灰/勒脚石面/屋面/木门窗家具/金属件统一覆写为 house 共享图集（UV 分区定纹理）。
+        var houseMat = HouseAtlas();
 
         var glassMat = GeometryKit.WindowGlass();
         var vinylMat = GeometryKit.Solid("BroadcastVinyl", new Color(0.10f, 0.10f, 0.11f));
         var bulbMat = GeometryKit.Glow("BroadcastBulbGlow", new Color("f2f0e4"), 1.1f);
-        // 2026-12-19 细作：勒脚/墙裙/压顶线（灰石）+ 门套/窗框/窗棂（木）——盒体在 site_broadcast_room.glb。
-        var trimMat = WallFill(GeometryKit.Solid("P018TrimStone", new Color(0.66f, 0.65f, 0.62f)), 0.12f);
         // 壳体/屋面/门窗/家具/话筒/功放/唱片机/屋顶喇叭/灯泡视觉在 site_broadcast_room.glb
         // （22 mesh，节点名与 world 坐标同旧代码盒；喇叭节点名把旧 "±0.7" 改为 m07/p07）。
         InstantiateNamedAsset(SiteAssetDir, "site_broadcast_room", group, "BroadcastKit",
             Vector3.Zero,
             ("Broadcast_Floor", floorMat),
-            ("Broadcast_Roof", wallMat),
-            ("Broadcast_Wall_*", wallMat),
-            ("Broadcast_Lintel", wallMat),
-            ("Broadcast_Skirt_*", trimMat),
-            ("Broadcast_Dado_*", trimMat),
-            ("Broadcast_DoorFrame_*", woodMat),
-            ("Broadcast_WindowFrame_*", woodMat),
-            ("Broadcast_WindowMullion_*", woodMat),
+            ("Broadcast_Roof", houseMat),
+            ("Broadcast_Wall_*", houseMat),
+            ("Broadcast_Lintel", houseMat),
+            ("Broadcast_Skirt_*", houseMat),
+            ("Broadcast_Dado_*", houseMat),
+            ("Broadcast_DoorFrame_*", houseMat),
+            ("Broadcast_WindowFrame_*", houseMat),
+            ("Broadcast_WindowMullion_*", houseMat),
             ("Broadcast_WindowGlass", glassMat),
-            ("Broadcast_WindowSill", woodMat),
-            ("Broadcast_Desk", woodMat),
-            ("Broadcast_Mic*", metalMat),
-            ("Broadcast_AmpRack", metalMat),
-            ("Broadcast_Turntable", metalMat),
+            ("Broadcast_WindowSill", houseMat),
+            ("Broadcast_Desk", houseMat),
+            ("Broadcast_Mic*", houseMat),
+            ("Broadcast_AmpRack", houseMat),
+            ("Broadcast_Turntable", houseMat),
             ("Broadcast_Record", vinylMat),
-            ("Broadcast_Horn*", metalMat),
+            ("Broadcast_Horn*", houseMat),
             ("Broadcast_Bulb", bulbMat));
 
         group.AddChild(GeometryKit.StaticBox("Broadcast_Floor_Body", new Vector3(w, 0.12f, d),
@@ -7662,40 +7671,38 @@ else
         const float x0 = cx - w / 2f, x1 = cx + w / 2f;
         const float z0 = cz - d / 2f, z1 = cz + d / 2f;
 
-        var wallMat = WallFill(GeometryKit.Solid("OfficeWall", new Color(0.82f, 0.81f, 0.77f)));
         var floorMat = GeometryKit.Textured("OfficeFloor", SurfaceTextures.Terrazzo,
             new Vector3(w / 2f, d / 2f, 1), new Color(0.89f, 0.88f, 0.85f));
-        var woodMat = GeometryKit.Solid("OfficeWood", new Color(0.44f, 0.33f, 0.23f));
         var paperMat = GeometryKit.Solid("OfficePaper", new Color(0.92f, 0.90f, 0.82f));
+        // 外墙抹灰/勒脚石面/屋面/木门窗家具统一覆写为 house 共享图集（UV 分区定纹理）。
+        var houseMat = HouseAtlas();
 
         var glassMat = GeometryKit.WindowGlass();
         var thermosMat = GeometryKit.Solid("OfficeThermos", new Color(0.62f, 0.20f, 0.18f));
         var bulbMat = GeometryKit.Glow("OfficeBulbGlow", new Color("f4eeda"), 1.15f);
-        // 2026-12-19 细作：勒脚/墙裙/压顶线（灰石）+ 门套/窗框/窗棂（木）——盒体在 site_teachers_office.glb。
-        var trimMat = WallFill(GeometryKit.Solid("P018TrimStone", new Color(0.66f, 0.65f, 0.62f)), 0.12f);
         // 壳体/屋面/门窗/办公桌/椅子/作业本/热水瓶/搪瓷缸/文件柜/挂钟/日历/灯泡视觉在
         // site_teachers_office.glb（21 mesh，节点名与 world 坐标同旧代码盒）。
         InstantiateNamedAsset(SiteAssetDir, "site_teachers_office", group, "TeachersOfficeKit",
             Vector3.Zero,
             ("Office_Floor", floorMat),
-            ("Office_Roof", wallMat),
-            ("Office_Wall_*", wallMat),
-            ("Office_Lintel", wallMat),
-            ("Office_Skirt_*", trimMat),
-            ("Office_Dado_*", trimMat),
-            ("Office_DoorFrame_*", woodMat),
-            ("Office_WindowFrame_*", woodMat),
-            ("Office_WindowMullion_*", woodMat),
+            ("Office_Roof", houseMat),
+            ("Office_Wall_*", houseMat),
+            ("Office_Lintel", houseMat),
+            ("Office_Skirt_*", houseMat),
+            ("Office_Dado_*", houseMat),
+            ("Office_DoorFrame_*", houseMat),
+            ("Office_WindowFrame_*", houseMat),
+            ("Office_WindowMullion_*", houseMat),
             ("Office_WindowGlass", glassMat),
-            ("Office_WindowSill", woodMat),
-            ("Office_Desk", woodMat),
-            ("Office_Chair", woodMat),
-            ("Office_ChairBack", woodMat),
+            ("Office_WindowSill", houseMat),
+            ("Office_Desk", houseMat),
+            ("Office_Chair", houseMat),
+            ("Office_ChairBack", houseMat),
             ("Office_HomeworkA", paperMat),
             ("Office_HomeworkB", paperMat),
             ("Office_Thermos", thermosMat),
             ("Office_Mug", paperMat),
-            ("Office_Cabinet", woodMat),
+            ("Office_Cabinet", houseMat),
             ("Office_Clock", paperMat),
             ("Office_Calendar", paperMat),
             ("Office_Bulb", bulbMat));

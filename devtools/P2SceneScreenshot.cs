@@ -22,6 +22,9 @@ namespace DormitoryNotes.Spike
         private static string PillarRowShotPath => ReportPaths.ShotFile("p2w-itemsource-pillarrow-screenshot.png");
         private static string InfoNoticeShotPath => ReportPaths.ShotFile("info-learn-notice-screenshot.png");
         private static string PorchTrimShotPath => ReportPaths.ShotFile("p2w-teach-porch-trim-closeup-screenshot.png");
+        private static string SiteClinicShotPath => ReportPaths.ShotFile("p2w-site-clinic-screenshot.png");
+        private static string SiteBroadcastShotPath => ReportPaths.ShotFile("p2w-site-broadcast-screenshot.png");
+        private static string SiteOfficeShotPath => ReportPaths.ShotFile("p2w-site-office-screenshot.png");
 
         public static bool IsRequested()
         {
@@ -102,6 +105,26 @@ namespace DormitoryNotes.Spike
             camera.LookAt(new Vector3(4, 1.1f, -31.5f));
             await Wait(0.5f);
             SaveShot(SubjectShotPath);
+
+            // S54（2026-12-20）P0-18 三间小平房真模近景。
+            // 诊所：E 墙对教学楼（4m 缝，门朝楼），西/南/北均被教学长翼贴死——唯一能完整
+            // 看到本体的机位在东侧缝内，朝西拍 E 墙：门扇 + 山墙抹灰 + 勒脚石面 + 挑檐/屋面。
+            camera.Position = new Vector3(-27.0f, 1.7f, -62.0f);
+            camera.LookAt(new Vector3(-30.8f, 1.3f, -62.0f));
+            await Wait(0.5f);
+            SaveShot(SiteClinicShotPath);
+
+            // 广播室：门朝 W、窗朝 E，南/东南有树（9.5,-20）遮挡；取西北侧 3/4，
+            // 露西门 + 北山墙 + 屋面，避开树冠。
+            camera.Position = new Vector3(4.3f, 1.8f, -21.2f);
+            camera.LookAt(new Vector3(7.2f, 1.25f, -24.0f));
+            await Wait(0.5f);
+            SaveShot(SiteBroadcastShotPath);
+
+            camera.Position = new Vector3(15.2f, 1.8f, -23.9f);
+            camera.LookAt(new Vector3(20.0f, 1.2f, -27.5f));
+            await Wait(0.5f);
+            SaveShot(SiteOfficeShotPath);
 
             // —— 块 3 实拍：真系统栈驱动（对话跑腿选项门控 + 任务槽真跑腿）——
             // 与 CampusSpike.MountRuntimeSystems 同一套接线（GUI 分支的 headless 等价物）
