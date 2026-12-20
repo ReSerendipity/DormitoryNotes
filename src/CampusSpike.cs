@@ -3002,18 +3002,20 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
-    /// C 近景细作（2026-12-20）：宿舍正立面（z=-79）外露线槽/接线盒/电表箱、入口台阶、
-    /// 入口两侧扶手栏杆。全部纯视觉零碰撞（dorm_dressing.glb，19 mesh 世界坐标，Blender 建模）；
-    /// 按名前缀换回 GeometryKit 共享材质；不动 BuiltCount、不参与既有立面计数口径。
+    /// C 近景细作（2026-12-20）→ D 真模重做：宿舍正立面（z=-79）入口石材门套（门柱/柱础/柱头/
+    /// 门楣/檐口/拱心石）、倒角台阶、圆管弯头扶手、圆管线槽（横/竖/弯头/管卡）、倒角接线盒与电表箱。
+    /// 全部纯视觉零碰撞（dorm_dressing.glb，7 个 mesh，世界坐标，Blender 真模：bmesh 倒角 +
+    /// 剖面挤出 + 圆管扫掠）；按名前缀换回 GeometryKit 共享材质；不动 BuiltCount。
     /// </summary>
     private void BuildDormDressing(Node3D campus)
     {
         var kit = InstantiateSiteAsset(SiteAssetDir, "dorm_dressing", campus, "Vis_DormDressing", Vector3.Zero);
         if (kit == null)
             return;
-        StandardMaterial3D concrete = GeometryKit.Solid("DormDressStep", new Color(0.62f, 0.60f, 0.56f));
-        StandardMaterial3D rail = GeometryKit.Solid("DormDressRail", new Color(0.52f, 0.55f, 0.57f));
-        rail.MetallicSpecular = 0.45f;
+        StandardMaterial3D concrete = GeometryKit.Solid("DormDressStep", new Color(0.64f, 0.62f, 0.58f));
+        StandardMaterial3D rail = GeometryKit.Solid("DormDressRail", new Color(0.58f, 0.61f, 0.63f));
+        rail.MetallicSpecular = 0.55f;
+        rail.Roughness = 0.34f;
         StandardMaterial3D trunk = GeometryKit.Solid("DormDressTrunk", new Color(0.33f, 0.34f, 0.35f));
         StandardMaterial3D boxMat = GeometryKit.Solid("DormDressBox", new Color(0.50f, 0.52f, 0.52f));
         foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
@@ -3115,6 +3117,16 @@ public partial class CampusSpike : Node3D
                     OverrideSiteAssetMaterial(dormTrim, node, plinthMat);
                 }
                 OverrideSiteAssetMaterial(dormTrim, "PorchLintel_Dorm", parapetMat);
+                // D（2026-12-20）真模门套：门楣/檐口/拱心石由 dorm_dressing.glb 承担；
+                // 原 12.4m 通长门头压梁（y 2.40..2.68）会横穿 1F 真模窗中上部，改只隐藏视觉、
+                // 节点保留（AUD-427 仍按前缀计 2、AUD-429 零碰撞）。
+                if (dormTrim is VisualInstance3D rootVi && rootVi.Name.ToString() == "PorchLintel_Dorm")
+                    rootVi.Visible = false;
+                foreach (Node n in dormTrim.FindChildren("*", "VisualInstance3D", true, false))
+                {
+                    if (n is VisualInstance3D vi && vi.Name.ToString() == "PorchLintel_Dorm")
+                        vi.Visible = false;
+                }
             }
         }
         if (!visualFromAsset)
@@ -6040,22 +6052,48 @@ public partial class CampusSpike : Node3D
 
         // 宿舍楼（20×12×12）：南面 4 开间 × 2 层（避开 x=8 门洞）+ 东西山墙各 3 × 2；
         // 顶层两扇与既有 WGlowD_0/1（x=11/21）对齐。
-        foreach (float x in new[] { 11f, 15f, 19f, 23f })
+        // D（2026-12-20）真模窗：宿舍 20 樘不再走代码 Box 旧三批，改 Blender 真模窗模块
+        // dorm_window_real.glb（窗套线脚+框+扇+十字梃+剖面窗台+牛腿+叠级窗楣，局部原点=窗洞中心、+Z 朝外）。
+        var dormWinXs = new List<Transform3D>();
+        void DormWindow(Vector3 center, float yaw)
         {
-            Window(new Vector3(x, 2.3f, -79.01f), 0f, 1.6f, 1.4f);
-            Window(new Vector3(x, 6.4f, -79.01f), 0f, 1.6f, 1.4f);
+            Basis rot = Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(yaw), 0f));
+            dormWinXs.Add(new Transform3D(rot, center));
         }
+        // D：1F 南窗 x=15 原与正面真门洞 x∈[15.4,16.6] 重叠 0.4m（BuildingWithDoor 正面门洞恒在
+        // 楼体中心 x=16；hallDoorCenterX=8 只是 1F 室内隔墙门洞），改到西侧空白墙 x=8。
+        foreach (float x in new[] { 8f, 11f, 19f, 23f })
+            DormWindow(new Vector3(x, 2.3f, -79.01f), 0f);
+        foreach (float x in new[] { 11f, 15f, 19f, 23f })
+            DormWindow(new Vector3(x, 6.4f, -79.01f), 0f);
         foreach (float z in new[] { -88f, -85f, -82f })
         {
-            Window(new Vector3(26.01f, 2.3f, z), 90f, 1.6f, 1.4f);
-            Window(new Vector3(26.01f, 6.4f, z), 90f, 1.6f, 1.4f);
-            Window(new Vector3(5.99f, 2.3f, z), -90f, 1.6f, 1.4f);
-            Window(new Vector3(5.99f, 6.4f, z), -90f, 1.6f, 1.4f);
+            DormWindow(new Vector3(26.01f, 2.3f, z), 90f);
+            DormWindow(new Vector3(26.01f, 6.4f, z), 90f);
+            DormWindow(new Vector3(5.99f, 2.3f, z), -90f);
+            DormWindow(new Vector3(5.99f, 6.4f, z), -90f);
         }
 
+        // 旧三批只余食堂 7 樘（玻璃 7 / 框 42 / 台 7）。
         AddWindowBatch(group, "Vis_WinGlassBatch", glassParts, glass);
         AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
         AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill, castShadow: false);
+
+        // 宿舍 20 樘真模窗模块（框+玻璃两档 MultiMesh；玻璃不投影）。
+        Mesh? dormFrameMesh = LoadSiteSubMesh("dorm_window_real", "DormWin_Frame");
+        Mesh? dormGlassMesh = LoadSiteSubMesh("dorm_window_real", "DormWin_Glass");
+        if (dormFrameMesh != null)
+        {
+            StandardMaterial3D dormFrameMat = GeometryKit.Solid("DormRealWindowFrame",
+                new Color(0.88f, 0.86f, 0.80f));
+            dormFrameMat.Roughness = 0.58f;
+            dormFrameMat.MetallicSpecular = 0.35f;
+            group.AddChild(BuildTeachWindowBatch("Vis_DormWinFrameBatch", dormFrameMesh,
+                dormFrameMat, dormWinXs));
+        }
+        if (dormGlassMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_DormWinGlassBatch", dormGlassMesh,
+                glass, dormWinXs, castShadow: false));
 
         // 黄昏亮窗（M7BJ）：原先 6 块手写坐标的覆盖片（1.24×1.16，比窗洞小一圈、位置也偏），
         // 17:50 会在窗格里露出一块偏小偏歪的米色矩形，18:00 又被 WGlow 的 25 块真亮窗替换，
@@ -6152,6 +6190,36 @@ public partial class CampusSpike : Node3D
         inst.Free();
         if (found == null)
             GD.PushError($"S11 在 {asset}.glb 里找不到 mesh「{nameToken}」");
+        return found;
+    }
+
+    /// <summary>D（2026-12-20）：从 site glb 里取出名字含 token 的子 mesh（复制一份，实例随后即弃）。</summary>
+    private static Mesh? LoadSiteSubMesh(string asset, string nameToken)
+    {
+        var packed = GD.Load<PackedScene>(SiteAssetDir + asset + ".glb");
+        if (packed == null)
+        {
+            GD.PushError($"D site glb 未导入：{asset}");
+            return null;
+        }
+        var inst = packed.Instantiate();
+        Mesh? found = null;
+        if (inst is MeshInstance3D rootMi && inst.Name.ToString().Contains(nameToken))
+            found = (rootMi.Mesh as Mesh)?.Duplicate() as Mesh;
+        else
+        {
+            foreach (Node node in inst.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is MeshInstance3D mi && node.Name.ToString().Contains(nameToken))
+                {
+                    found = (mi.Mesh as Mesh)?.Duplicate() as Mesh;
+                    break;
+                }
+            }
+        }
+        inst.Free();
+        if (found == null)
+            GD.PushError($"D 在 {asset}.glb 里找不到 mesh「{nameToken}」");
         return found;
     }
 
@@ -6252,13 +6320,15 @@ public partial class CampusSpike : Node3D
         Ac("C_W", new Vector3(10.80f, 4.00f, -44.0f), -90f);
         Ac("D_E", new Vector3(26.20f, 4.60f, -86.5f), 90f);
         Ac("D_W", new Vector3(5.80f, 4.60f, -86.5f), -90f);
-        // 2026-12-20 近景细作（C）：宿舍南立面（正立面 z=-79 朝 +Z）窗侧再挂 4 台外机——
-        // 上层 x=12.1/20.1（1F 窗侧 y≈5.0），下层 x=16.1/24.1（y≈0.95，避开 x=8 门洞与雨棚）；
+        // 2026-12-20 近景细作（C → D 真模校正）：宿舍南立面（正立面 z=-79 朝 +Z）挂 4 台外机——
+        // 真门洞在楼体中心 x∈[15.4,16.6]（不是 x=8；x=8 是室内隔墙门洞）。外机改挂在
+        // 1F/2F 窗楣间空档与 1F 窗 19/23 正下方：2F (13.0,5.0)/(21.0,5.0)，1F (19.0,0.86)/(23.0,0.86)，
+        // 避开真模窗套（外沿 ±0.99m）、门套檐口（x 15.0..17.0）与外露线槽（y=1.20）。
         // 支架/机身/风扇复用 ac_unit.glb（零新代码几何），AUD-711 计数同步 6→10。
-        Ac("D_S1", new Vector3(12.1f, 5.0f, -78.86f), 0f);
-        Ac("D_S2", new Vector3(20.1f, 5.0f, -78.86f), 0f);
-        Ac("D_S3", new Vector3(16.1f, 0.95f, -78.86f), 0f);
-        Ac("D_S4", new Vector3(24.1f, 0.95f, -78.86f), 0f);
+        Ac("D_S1", new Vector3(13.0f, 5.0f, -78.86f), 0f);
+        Ac("D_S2", new Vector3(21.0f, 5.0f, -78.86f), 0f);
+        Ac("D_S3", new Vector3(19.0f, 0.86f, -78.86f), 0f);
+        Ac("D_S4", new Vector3(23.0f, 0.86f, -78.86f), 0f);
 
         StandardMaterial3D hydrant = GeometryKit.Solid("Vis_HydrantBody",
             new Color(0.58f, 0.11f, 0.08f));

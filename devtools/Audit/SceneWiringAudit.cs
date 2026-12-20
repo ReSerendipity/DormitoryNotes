@@ -1628,8 +1628,8 @@ namespace DormitoryNotes.Audit
 
             // P9-C1（2026-11-18）→ S11 口径重写：教学楼 84 樘改为窗模块资产
             // （teach_window_module.glb / _open.glb）：框 84 一档 + 玻璃关闭 76 / 内倒 8 两档；
-            // 食堂 7 + 宿舍 20 仍走旧三批（玻璃 27 / 框 162=6×27 / 台 27）。
-            // 旧口径「玻璃 109 / 框 666 / 台 111」已作废（不是放宽，是几何来源换了）。
+            // D（2026-12-20）真模窗：宿舍 20 樘改 Blender 真模窗模块 dorm_window_real.glb
+            // （框 20 + 玻璃 20 两档）；旧三批只余食堂 7 樘（玻璃 7 / 框 42=6×7 / 台 7）。
             var glassBatch = FindNodeByName(_spike, "Vis_WinGlassBatch") as MultiMeshInstance3D;
             var frameBatch = FindNodeByName(_spike, "Vis_WinFrameBatch") as MultiMeshInstance3D;
             var sillBatch = FindNodeByName(_spike, "Vis_WinSillBatch") as MultiMeshInstance3D;
@@ -1642,10 +1642,16 @@ namespace DormitoryNotes.Audit
                 ?.Multimesh?.InstanceCount ?? -1;
             int teachOpenN = (FindNodeByName(_spike, "Vis_TeachWinOpenGlassBatch") as MultiMeshInstance3D)
                 ?.Multimesh?.InstanceCount ?? -1;
+            int dormFrameN = (FindNodeByName(_spike, "Vis_DormWinFrameBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int dormGlassN = (FindNodeByName(_spike, "Vis_DormWinGlassBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
             Check(teachFrameN == 84 && teachGlassN == 76 && teachOpenN == 8
-                  && glassN == 27 && frameN == 162 && sillN == 27,
-                "AUD-707", $"S11 立面开窗：教学楼窗模块 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
-                $"食堂+宿舍 27 樘（玻璃{glassN}/框{frameN}/台{sillN}）");
+                  && glassN == 7 && frameN == 42 && sillN == 7
+                  && dormFrameN == 20 && dormGlassN == 20,
+                "AUD-707", $"S11/D 立面开窗：教学楼窗模块 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
+                $"食堂 7 樘旧三批（玻璃{glassN}/框{frameN}/台{sillN}），" +
+                $"宿舍 20 樘真模窗模块（框{dormFrameN}/玻璃{dormGlassN}）");
             Check(CountCollidersUnderPrefixes(_spike, "Vis_Win", "Vis_TeachWin") == 0, "AUD-708",
                 "P9/S11 立面开窗零碰撞（纯视觉件）");
 

@@ -12,6 +12,7 @@ namespace DormitoryNotes.Spike
     public partial class P2SceneScreenshot : Node
     {
         private static string DormFrontShotPath => ReportPaths.ShotFile("p2w-npc-dormfront-screenshot.png");
+        private static string DormEntryShotPath => ReportPaths.ShotFile("p2w-dorm-entry-closeup-screenshot.png");
         private static string TeachingFrontShotPath => ReportPaths.ShotFile("p2w-npc-teachingfront-screenshot.png");
         private static string HomeroomShotPath => ReportPaths.ShotFile("p2w-npc-homeroom-screenshot.png");
         private static string SubjectShotPath => ReportPaths.ShotFile("p2w-npc-subject-screenshot.png");
@@ -47,6 +48,13 @@ namespace DormitoryNotes.Spike
             camera.LookAt(new Vector3(16, 1.2f, -78));
             await Wait(0.5f);
             SaveShot(DormFrontShotPath);
+
+            // D（2026-12-20）宿舍真模近景：入口门套（中心 x=16）/台阶/圆管扶手 + 真模窗（x=19）+ 外露圆管线槽；
+            // 电话亭在 (17,-73.1)，机位从西南斜拍避开遮挡。
+            camera.Position = new Vector3(18.9f, 1.6f, -75.6f);
+            camera.LookAt(new Vector3(16.1f, 1.45f, -79.0f));
+            await Wait(0.5f);
+            SaveShot(DormEntryShotPath);
 
             // 教学楼门前：课代表（(-14,-44.5)，朝东=面向主干道；教学楼在其北侧背景）
             camera.Position = new Vector3(-21.5f, 1.7f, -41.5f);
