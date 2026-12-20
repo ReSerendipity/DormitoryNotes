@@ -67,20 +67,29 @@ ZONE = {
     "plinth": (0.02, 0.02, 0.48, 0.48),
     "metal": (0.52, 0.02, 0.98, 0.48),
 }
+# house 图集分区（gen_site_textures.LAYOUT["house"] 实际填充：plaster/steel/wood/stone/roofdark）
+HOUSE_ZONE = {
+    "plaster": (0.02, 0.66, 0.33, 0.98),
+    "steel": (0.68, 0.66, 0.98, 0.98),
+    "wood": (0.02, 0.35, 0.33, 0.65),
+    "stone": (0.68, 0.35, 0.98, 0.65),
+    "roofdark": (0.68, 0.02, 0.98, 0.32),
+}
 UV_MARGIN = 0.02
-TILE = {"wall": 3.0, "concrete": 1.5, "plinth": 1.5, "metal": 0.6}
+TILE = {"wall": 3.0, "concrete": 1.5, "plinth": 1.5, "metal": 0.6,
+        "wood": 1.2, "stone": 1.4}
 ZONE_OF_MAT = {
     "teach_concrete": "concrete",
     "teach_plinth": "plinth",
 }
 
 
-def map_zone(u: float, v: float, zone: str) -> tuple[float, float]:
+def map_zone(u: float, v: float, zone: str, table: dict) -> tuple[float, float]:
     """世界尺度平铺进图集分区：fu/fv 按 TILE 取模，2% 边距内不跨区（沿用旧口径）。"""
-    u0, v0, u1, v1 = ZONE[zone]
+    u0, v0, u1, v1 = table[zone]
     m = UV_MARGIN
-    fu = (u / TILE[zone]) % 1.0
-    fv = (v / TILE[zone]) % 1.0
+    fu = (u / TILE.get(zone, 1.5)) % 1.0
+    fv = (v / TILE.get(zone, 1.5)) % 1.0
     return (u0 + m + fu * (u1 - u0 - 2 * m), v0 + m + fv * (v1 - v0 - 2 * m))
 
 
@@ -89,25 +98,21 @@ def local_coord(co: Vector) -> tuple[float, float, float]:
     return (co.x + PIVOT[0], co.z + PIVOT[1], -co.y + PIVOT[2])
 
 
-def assign_uv(me: bpy.types.Mesh, mat_names: list[str]) -> None:
-    """按面法向做盒投影，UV 用世界局部坐标映射进图集分区；纯色材质不建 UV 层。"""
-    atlas = [n in ZONE_OF_MAT for n in mat_names]
-    if not any(atlas):
+def assign_uv(me: bpy.types.Mesh, zone: str | None, table: dict) -> None:
+    """按面法向做盒投影，UV 用世界局部坐标映射进图集分区；zone 为空不建 UV 层。"""
+    if zone is None:
         return
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
     uv = me.uv_layers.active
     for poly in me.polygons:
-        if not atlas[poly.material_index]:
-            continue
-        zone = ZONE_OF_MAT[mat_names[poly.material_index]]
         n = poly.normal
         axis = max(range(3), key=lambda i: abs(n[i]))
         a, b = [i for i in range(3) if i != axis]
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             lc = local_coord(co)
-            uv.data[li].uv = map_zone(lc[a], lc[b], zone)
+            uv.data[li].uv = map_zone(lc[a], lc[b], zone, table)
 
 
 def mesh_from_bm(bm, smooth=True, sharp_deg=38.0):
@@ -218,7 +223,7 @@ def cyl_mesh(center, radius, depth, axis='z', sides=16):
     return tube_mesh([a, b], radius, sides=sides)
 
 
-def assemble(name, meshes, mat, coll):
+def assemble(name, meshes, mat, coll, zone=None, table=None):
     bm = bmesh.new()
     for me in meshes:
         bm.from_mesh(me)
@@ -239,11 +244,31 @@ def assemble(name, meshes, mat, coll):
             e.smooth = False
     b2.to_mesh(out)
     b2.free()
+    assign_uv(out, zone, table if table is not None else ZONE)
     out.materials.append(mat)
-    assign_uv(out, [mat.name])
     ob = bpy.data.objects.new(name, out)
     coll.objects.link(ob)
     return ob
+
+
+def _assign_two_mats(me: bpy.types.Mesh, mat_names: list[str]) -> None:
+    zones = [ZONE_OF_MAT.get(n) for n in mat_names]
+    if not any(zones):
+        return
+    if not me.uv_layers:
+        me.uv_layers.new(name="UVMap")
+    uv = me.uv_layers.active
+    for poly in me.polygons:
+        zone = zones[poly.material_index]
+        if zone is None:
+            continue
+        n = poly.normal
+        axis = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [i for i in range(3) if i != axis]
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            lc = local_coord(co)
+            uv.data[li].uv = map_zone(lc[a], lc[b], zone, ZONE)
 
 
 def assemble_two_mats(name, meshes_a, meshes_b, mat_a, mat_b, coll):
@@ -272,7 +297,7 @@ def assemble_two_mats(name, meshes_a, meshes_b, mat_a, mat_b, coll):
         bpy.data.meshes.remove(me)
     out.materials.append(mat_a)
     out.materials.append(mat_b)
-    assign_uv(out, [mat_a.name, mat_b.name])
+    _assign_two_mats(out, [mat_a.name, mat_b.name])
     ob = bpy.data.objects.new(name, out)
     coll.objects.link(ob)
     return ob
@@ -359,7 +384,7 @@ def build_col_base(name, px, mat, coll):
                  taper_top=0.84),                                                  # 鼓身收分
         box_mesh((0.58, 0.06, 0.58), (px, 0.31, PORCH_Z), bevel=0.006, segs=1),  # 顶环
     ]
-    assemble(name, parts, mat, coll)
+    assemble(name, parts, mat, coll, zone="plinth", table=ZONE)
 
 
 def build_col_cap(name, px, mat, coll):
@@ -367,7 +392,7 @@ def build_col_cap(name, px, mat, coll):
         box_mesh((0.42, 0.08, 0.42), (px, 4.08, PORCH_Z), bevel=0.006, segs=1),  # 颈环
         box_mesh((0.65, 0.12, 0.65), (px, 4.16, PORCH_Z), bevel=0.010, segs=2),  # 挑出块
     ]
-    assemble(name, parts, mat, coll)
+    assemble(name, parts, mat, coll, zone="plinth", table=ZONE)
 
 
 def build_porch_roof(name, cx, width, purlin_xs, mat, coll):
@@ -404,7 +429,7 @@ def build_plaque(name, cx, mat, coll):
         box_mesh((2.10, 0.07, 0.06), (cx, 5.99, -68.10), bevel=0.006, segs=1),
         box_mesh((2.10, 0.07, 0.06), (cx, 5.21, -68.10), bevel=0.006, segs=1),
     ]
-    assemble(name, parts, mat, coll)
+    assemble(name, parts, mat, coll, zone="wood", table=HOUSE_ZONE)
 
 
 def build_porch_trim(coll, mat_dark, mat_board, mat_roof2, mat_roof3):

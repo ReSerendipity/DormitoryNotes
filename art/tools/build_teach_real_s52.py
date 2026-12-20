@@ -197,7 +197,35 @@ def smooth_merged(bm):
             e.smooth = False
 
 
-def assemble(name, meshes, mat, coll):
+# teach 图集分区（与 gen_teach_textures.ZONES 逐值一致；2% 边距在 add_zone_uv 内缩）。
+TEACH_ZONE = {
+    "wall": (0.02, 0.52, 0.48, 0.98),
+    "concrete": (0.52, 0.52, 0.98, 0.98),
+    "plinth": (0.02, 0.02, 0.48, 0.48),
+    "metal": (0.52, 0.02, 0.98, 0.48),
+}
+
+
+def add_zone_uv(mesh, zone, scale=1.5):
+    """按世界尺度平铺 UV，落在图集 zone 内并留 2% 边距（避开分区黑边）。
+
+    Blender (x,y,z) → Godot (x, z, -y)；UV 用 gx / gy 两个水平+竖直轴投影。
+    """
+    u0, v0, u1, v1 = zone
+    mu = 0.02 * (u1 - u0)
+    mv = 0.02 * (v1 - v0)
+    layer = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            gx, gy = co.x, co.z
+            fu = (gx / scale) % 1.0
+            fv = (gy / scale) % 1.0
+            layer.data[li].uv = (u0 + mu + fu * (u1 - u0 - 2 * mu),
+                                 v0 + mv + fv * (v1 - v0 - 2 * mv))
+
+
+def assemble(name, meshes, mat, coll, zone=None, scale=1.5):
     bm = bmesh.new()
     for me in meshes:
         bm.from_mesh(me)
@@ -211,6 +239,8 @@ def assemble(name, meshes, mat, coll):
     smooth_merged(b2)
     b2.to_mesh(out)
     b2.free()
+    if zone is not None:
+        add_zone_uv(out, TEACH_ZONE[zone], scale)
     out.materials.append(mat)
     ob = bpy.data.objects.new(name, out)
     coll.objects.link(ob)
@@ -260,7 +290,7 @@ def build_window_module(coll, mat, open_variant=False):
     sill_prof = [(-0.10, 0.0), (0.10, 0.0), (0.10, -0.014), (0.088, -0.029),
                  (0.058, -0.038), (0.040, -0.050), (-0.10, -0.050)]
     frame.append(profile_mesh(sill_prof, -1.02, 1.02, bevel=0.006, segs=2))
-    frame_ob = assemble(stem + "_frame", frame, mat, coll)
+    frame_ob = assemble(stem + "_frame", frame, mat, coll, zone="concrete", scale=1.2)
 
     glass_meshes = []
     rot = 15.0 if open_variant else 0.0
@@ -307,7 +337,7 @@ def build_surround(coll, mat):
         parts.append(box_mesh((0.10, 0.17, 0.15), (sx, -0.155, 0.135),
                               bevel=0.010, segs=3, taper_bot=0.55))
         parts.append(cyl_mesh((sx, -0.222, 0.168), 0.035, 0.10, axis='x', sides=14))
-    assemble("teach_window_surround", parts, mat, coll)
+    assemble("teach_window_surround", parts, mat, coll, zone="concrete", scale=1.2)
 
 
 # ────────────────────────── 3. 真模空调外机（单 mesh，包围盒口径不变） ──────────────────────────
@@ -340,7 +370,7 @@ def build_ac_unit(coll, mat):
         parts.append(profile_mesh(prof, bx - 0.035, bx + 0.035, bevel=0.008, segs=2))
     # 冷凝水管（保持原包围盒下界 y=-0.66）
     parts.append(cyl_mesh((0.30, -0.48, -0.04), 0.010, 0.36, axis='y', sides=10))
-    ob = assemble("teach_ac_unit", parts, mat, coll)
+    ob = assemble("teach_ac_unit", parts, mat, coll, zone="concrete", scale=1.0)
     normalize_and_shift([ob], "teach_ac_unit")
 
 

@@ -213,7 +213,44 @@ def loop_ring(center, radius, tube_r, axis='z', sides=8, seg=22):
     return tube_mesh(pts, tube_r, sides=sides, caps=False)
 
 
-def assemble(name, meshes, mat, coll):
+# house 图集分区（gen_site_textures.LAYOUT["house"] 实际填充：plaster/steel/wood/stone/roofdark）
+HOUSE_ZONE = {
+    "plaster": (0.02, 0.66, 0.33, 0.98),
+    "steel": (0.68, 0.66, 0.98, 0.98),
+    "wood": (0.02, 0.35, 0.33, 0.65),
+    "stone": (0.68, 0.35, 0.98, 0.65),
+    "roofdark": (0.68, 0.02, 0.98, 0.32),
+}
+# dorm 图集分区（gen_dorm_textures.ZONES）
+DORM_ZONE = {
+    "wood": (0.02, 0.52, 0.48, 0.98),
+    "iron": (0.52, 0.52, 0.98, 0.98),
+    "linen": (0.02, 0.02, 0.34, 0.48),
+    "quilt": (0.35, 0.02, 0.66, 0.48),
+    "darkwood": (0.67, 0.02, 0.98, 0.48),
+}
+
+
+def add_zone_uv(mesh, zone, scale=1.5):
+    """按世界尺度平铺 UV，落在图集 zone 内并留 2% 边距（避开分区黑边）。
+
+    Blender (x,y,z) → Godot (x, z, -y)；UV 用 gx / gy 两个水平+竖直轴投影。
+    """
+    u0, v0, u1, v1 = zone
+    mu = 0.02 * (u1 - u0)
+    mv = 0.02 * (v1 - v0)
+    layer = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            gx, gy = co.x, co.z
+            fu = (gx / scale) % 1.0
+            fv = (gy / scale) % 1.0
+            layer.data[li].uv = (u0 + mu + fu * (u1 - u0 - 2 * mu),
+                                 v0 + mv + fv * (v1 - v0 - 2 * mv))
+
+
+def assemble(name, meshes, mat, coll, atlas=None, zone=None, scale=1.5):
     bm = bmesh.new()
     for me in meshes:
         bm.from_mesh(me)
@@ -235,6 +272,9 @@ def assemble(name, meshes, mat, coll):
             e.smooth = False
     b2.to_mesh(out)
     b2.free()
+    if zone is not None:
+        table = HOUSE_ZONE if atlas == "house" else DORM_ZONE
+        add_zone_uv(out, table[zone], scale)
     out.materials.append(mat)
     ob = bpy.data.objects.new(name, out)
     coll.objects.link(ob)
@@ -277,7 +317,7 @@ def build_window(coll, mat):
         frame.append(box_mesh((0.075, 0.052, 0.038), (dx, 0.815, 0.066), bevel=0.006, segs=2))
     frame.append(box_mesh((0.20, 0.24, 0.12), (0.0, 0.905, 0.065),
                           bevel=0.010, segs=3, taper_bot=0.74))
-    assemble("DormWin_Frame", frame, mat, coll)
+    assemble("DormWin_Frame", frame, mat, coll, atlas="dorm", zone="wood", scale=1.2)
     glass = box_mesh((W - 0.19, H - 0.19, 0.004), (0.0, 0.0, 0.066))
     assemble("DormWin_Glass", [glass], mat, coll)
 
@@ -317,12 +357,12 @@ def build_dressing(coll, mat):
     steps.append(profile_mesh(band_prof, 6.0, 26.0, bevel=0.006, segs=2))
     for bx, sgn in ((6.0, -1.0), (26.0, 1.0)):
         steps.append(box_mesh((0.075, 0.16, 12.0), (bx + sgn * 0.0375, 3.60, -85.0), bevel=0.010, segs=2))
-    assemble("DormDress_Step", steps, mat, coll)
+    assemble("DormDress_Step", steps, mat, coll, atlas="house", zone="stone", scale=1.4)
 
     # 门槛（深色金属压条）
     assemble("DormDress_DoorThreshold",
              [box_mesh((1.12, 0.030, 0.16), (cx, 0.108, zw + 0.16), bevel=0.008, segs=2)],
-             mat, coll)
+             mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # 敞开的双扇格栅门（90° 内开，沿 Z 轴向室内；左右镜像）
     door_leaves = []
@@ -356,7 +396,7 @@ def build_dressing(coll, mat):
             hx = cxl + s * 0.052
             door_handle.append(cyl_mesh((hx - s * 0.012, 1.02, z1 + 0.075), 0.026, 0.024, axis='x', sides=14))
             door_handle.append(box_mesh((0.018, 0.026, 0.115), (hx, 1.02, z1 + 0.125), bevel=0.006, segs=2))
-    assemble("DormDress_Door", door_leaves, mat, coll)
+    assemble("DormDress_Door", door_leaves, mat, coll, atlas="house", zone="wood", scale=1.1)
     assemble("DormDress_DoorGlass", door_glass, mat, coll)
     assemble("DormDress_DoorHandle", door_handle, mat, coll)
 
@@ -373,7 +413,7 @@ def build_dressing(coll, mat):
         parts.append(cyl_mesh((x, 0.56, zw + 0.012), 0.048, 0.024, axis='z', sides=16))
         parts.append(cyl_mesh((x, 0.035, -76.86), 0.055, 0.032, axis='y', sides=18))
         parts.append(cyl_mesh((x, 0.035, -77.86), 0.055, 0.032, axis='y', sides=18))
-        assemble(f"DormDress_Rail_{side}", parts, mat, coll)
+        assemble(f"DormDress_Rail_{side}", parts, mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # 外露圆管线槽：主横管 y=1.20 绕门分左右两段；细管进电表箱顶；左端竖管上行 + 阀门手轮；管卡
     zp = zw + 0.075
@@ -403,7 +443,7 @@ def build_dressing(coll, mat):
         pipes.append(cyl_mesh((9.05, cyp, zp), 0.044, 0.032, axis='y', sides=14))
         pipes.append(box_mesh((0.085, 0.036, 0.030), (9.05, cyp, zw + 0.02), bevel=0.006, segs=2))
     pipes.append(tube_mesh([(17.4, 1.15, zp), (17.4, 0.04, zp)], 0.018, sides=12))
-    assemble("DormDress_Trunk", pipes, mat, coll)
+    assemble("DormDress_Trunk", pipes, mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # E：正面两角真模镀锌落水管（立管 + 顶部雨水斗 + 底弯出水口 + 管卡）
     rain = []
@@ -416,7 +456,7 @@ def build_dressing(coll, mat):
         for cy in (2.45, 4.85, 7.25, 9.65):
             rain.append(cyl_mesh((rx, cy, rz), 0.070, 0.036, axis='y', sides=16))
             rain.append(box_mesh((0.045, 0.045, 0.12), (rx, cy, zw + 0.035), bevel=0.008, segs=2))
-    assemble("DormDress_Rain", rain, mat, coll)
+    assemble("DormDress_Rain", rain, mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # 接线盒 ×2（倒角箱 + 盖板 + 四角螺钉）
     for tag, jx in (("A", 13.4), ("B", 21.0)):
@@ -427,7 +467,7 @@ def build_dressing(coll, mat):
         for dx in (-0.085, 0.085):
             for dy in (-0.12, 0.12):
                 parts.append(cyl_mesh((jx + dx, 1.20 + dy, zw + 0.122), 0.010, 0.012, axis='z', sides=8))
-        assemble(f"DormDress_Junc_{tag}", parts, mat, coll)
+        assemble(f"DormDress_Junc_{tag}", parts, mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # 电表箱：倒角箱 + 表门 + 表盘窗框 + 表盘 + 表镜 + 旋钮 + 合页
     mx, my = 17.4, 1.42
@@ -442,7 +482,7 @@ def build_dressing(coll, mat):
     for sx in (-0.15, 0.15):
         for sy in (-0.20, 0.20):
             meter.append(cyl_mesh((mx + sx, my + sy, zw + 0.138), 0.009, 0.01, axis='z', sides=8))
-    assemble("DormDress_Meter", meter, mat, coll)
+    assemble("DormDress_Meter", meter, mat, coll, atlas="house", zone="steel", scale=1.0)
     assemble("DormDress_MeterGlass",
              [cyl_mesh((mx, my + 0.08, zw + 0.150), 0.060, 0.006, axis='z', sides=18)], mat, coll)
     assemble("DormDress_MeterKnob",
@@ -462,7 +502,7 @@ def build_canopy(coll, mat):
     ]
     for px in (-0.95, 0.0, 0.95):   # 底部檩条
         slab.append(box_mesh((0.045, 0.035, 1.02), (px, -0.080, -0.02), bevel=0.008, segs=2))
-    assemble("DoorCanopy_Slab", slab, mat, coll)
+    assemble("DoorCanopy_Slab", slab, mat, coll, atlas="house", zone="plaster", scale=1.2)
     for side, x in (("L", -1.30), ("R", 1.30)):
         brace = [
             tube_mesh([(x, -0.70, -0.56), (x, -0.075, 0.40)], 0.022, sides=12),
@@ -470,7 +510,7 @@ def build_canopy(coll, mat):
             cyl_mesh((x, -0.075, 0.40), 0.040, 0.024, axis='z', sides=16),
             box_mesh((0.075, 0.24, 0.028), (x, -0.60, -0.535), bevel=0.008, segs=2, taper_bot=0.55),
         ]
-        assemble(f"DoorCanopy_Brace_{side}", brace, mat, coll)
+        assemble(f"DoorCanopy_Brace_{side}", brace, mat, coll, atlas="house", zone="steel", scale=1.0)
 
 
 # ────────────────────────── 4. 真模空调外机（局部坐标，3 节点名不变） ──────────────────────────
@@ -487,7 +527,7 @@ def build_ac_unit(coll, mat):
     body.append(box_mesh((0.10, 0.042, 0.012), (-0.10, -0.255, 0.150), bevel=0.005, segs=2))
     for fx in (-0.33, 0.33):
         body.append(box_mesh((0.07, 0.045, 0.06), (fx, -0.335, 0.02), bevel=0.010, segs=2))
-    assemble("AcBody", body, mat, coll)
+    assemble("AcBody", body, mat, coll, atlas="house", zone="plaster", scale=1.0)
 
     # AcFan：风扇背板 + 同心格栅环 ×3 + 十字辐条 + 轮毂
     fan = [
@@ -499,7 +539,7 @@ def build_ac_unit(coll, mat):
         box_mesh((0.016, 0.436, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2),
         cyl_mesh((fan_c[0], fan_c[1], 0.172), 0.050, 0.026, axis='z', sides=18),
     ]
-    assemble("AcFan", fan, mat, coll)
+    assemble("AcFan", fan, mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # AcBracket：两片三角牛腿支架（剖面三角形沿 X 挤出）
     bracket = []
@@ -508,7 +548,7 @@ def build_ac_unit(coll, mat):
         bracket.append(profile_mesh(prof, bx - 0.028, bx + 0.028, bevel=0.008, segs=2))
         bracket.append(box_mesh((0.062, 0.022, 0.50), (bx, -0.372, 0.062), bevel=0.008, segs=2))
         bracket.append(box_mesh((0.070, 0.30, 0.022), (bx, -0.245, -0.160), bevel=0.008, segs=2))
-    assemble("AcBracket", bracket, mat, coll)
+    assemble("AcBracket", bracket, mat, coll, atlas="house", zone="steel", scale=1.0)
 
 
 # ────────────────────────── 5. 真模公共电话亭（局部坐标：原点=亭底中心，+Z 为正面） ──────────────────────────

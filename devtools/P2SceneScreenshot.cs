@@ -263,6 +263,8 @@ namespace DormitoryNotes.Spike
             SaveShot(InfoNoticeShotPath);
 
             // ── S56 宿舍室内真模近景（机位贴楼层标高：2F 楼板 y=3.0，4F 楼板 y=9.0）──
+            // 游戏栈启动后玩家相机抢占 Current；室内机位需重新抢回取景相机，否则整组拍到玩家出生位。
+            camera.Current = true;
             // 楼梯间：2F 平台上望上 3F 梯段（踏步圆鼻/防滑条/栏板扶手圆管）
             camera.Position = new Vector3(8.8f, 3.9f, -83.3f);
             camera.LookAt(new Vector3(11.6f, 5.4f, -83.3f));

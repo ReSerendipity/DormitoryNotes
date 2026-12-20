@@ -273,7 +273,7 @@ def _fallback_uv(me):
             uv.data[li].uv = (u, v)
 
 
-def assemble(name, parts, mat, coll, zone=None):
+def assemble(name, parts, mat, coll, zone=None, table=None):
     bm = bmesh.new()
     for me in parts:
         bm.from_mesh(me)
@@ -288,7 +288,7 @@ def assemble(name, parts, mat, coll, zone=None):
     finalize_bm(b2)
     out.materials.append(mat)
     if zone:
-        _assign_zone_uv_box(out, zone)
+        _assign_zone_uv_box(out, zone, table if table is not None else ZONE)
     else:
         _fallback_uv(out)
     ob = bpy.data.objects.new(name, out)
@@ -296,7 +296,21 @@ def assemble(name, parts, mat, coll, zone=None):
     return ob
 
 
-def _assign_zone_uv_box(me, zone: str):
+# site_props 图集九区（gen_props_textures.ZONES，与 site_props_trim.png 逐值一致）
+SP_ZONE = {
+    "wall": (0.02, 0.66, 0.33, 0.98),
+    "cap": (0.35, 0.66, 0.66, 0.98),
+    "brick": (0.68, 0.66, 0.98, 0.98),
+    "granite": (0.02, 0.35, 0.33, 0.65),
+    "steel": (0.35, 0.35, 0.66, 0.65),
+    "board": (0.68, 0.35, 0.98, 0.65),
+    "paint": (0.02, 0.02, 0.33, 0.32),
+    "rubber": (0.35, 0.02, 0.66, 0.32),
+    "stone": (0.68, 0.02, 0.98, 0.32),
+}
+
+
+def _assign_zone_uv_box(me, zone: str, table: dict):
     coords = [_world(v.co) for v in me.vertices]
     mn = [min(c[i] for c in coords) for i in range(3)]
     mx = [max(c[i] for c in coords) for i in range(3)]
@@ -304,7 +318,7 @@ def _assign_zone_uv_box(me, zone: str):
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
     uv = me.uv_layers.active
-    u0, v0, u1, v1 = ZONE[zone]
+    u0, v0, u1, v1 = table[zone]
     m = UV_MARGIN
     for poly in me.polygons:
         n = poly.normal
@@ -481,23 +495,23 @@ def build_board(coll, mat):
         box_mesh((0.10, 0.22, 0.10), (-1.86, 2.78, 0), bevel=0.005, segs=1),
         box_mesh((0.10, 0.22, 0.10), (1.86, 2.78, 0), bevel=0.005, segs=1),
     ]
-    assemble("BoardFrame", frame, mat, coll)
+    assemble("BoardFrame", frame, mat, coll, "steel", SP_ZONE)
 
     face = [
         box_mesh((4.30, 2.06, 0.05), (0, 1.86, 0.04), bevel=0.006, segs=1),
     ]
-    assemble("BoardFace", face, mat, coll)
+    assemble("BoardFace", face, mat, coll, "board", SP_ZONE)
 
     white = [
         box_mesh((0.62, 0.82, 0.012), (-1.15, 1.86, 0.085), bevel=0.003, segs=1),
         box_mesh((0.62, 0.82, 0.012), (1.15, 1.86, 0.085), bevel=0.003, segs=1),
     ]
-    assemble("BoardPaperWhite", white, mat, coll)
+    assemble("BoardPaperWhite", white, mat, coll, "board", SP_ZONE)
 
     aged = [
         box_mesh((0.62, 0.82, 0.012), (0, 1.86, 0.085), bevel=0.003, segs=1),
     ]
-    assemble("BoardPaperAged", aged, mat, coll)
+    assemble("BoardPaperAged", aged, mat, coll, "board", SP_ZONE)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -522,7 +536,7 @@ def build_bars(coll, mat):
     # 柱帽
     parts.append(cyl_mesh((-0.42, 1.52, 0), 0.050, 0.04, axis='y', sides=14))
     parts.append(cyl_mesh((0.42, 1.52, 0), 0.050, 0.04, axis='y', sides=14))
-    assemble("BarsMetal", parts, mat, coll)
+    assemble("BarsMetal", parts, mat, coll, "steel", SP_ZONE)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -536,7 +550,7 @@ def build_car(coll, mat):
         box_mesh((1.58, 0.52, 2.05), (0, 1.17, -0.18), bevel=0.100, segs=3),
         box_mesh((1.50, 0.08, 1.70), (0, 1.46, -0.18), bevel=0.030, segs=2),
     ]
-    assemble("CarBody", body, mat, coll)
+    assemble("CarBody", body, mat, coll, "paint", SP_ZONE)
 
     glass = [
         box_mesh((1.40, 0.50, 0.05), (0, 1.17, 0.86), bevel=0.010, segs=1),
@@ -569,7 +583,7 @@ def build_car(coll, mat):
         box_mesh((0.55, 0.16, 0.03), (0, 0.50, 2.10), bevel=0.004, segs=1),
         box_mesh((0.55, 0.16, 0.03), (0, 0.50, -2.10), bevel=0.004, segs=1),
     ]
-    assemble("CarPlate", plate, mat, coll)
+    assemble("CarPlate", plate, mat, coll, "board", SP_ZONE)
 
 
 def main() -> int:

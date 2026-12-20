@@ -1851,10 +1851,12 @@ public partial class CampusSpike : Node3D
             "BoardKit", Vector3.Zero);
         if (boardKit != null)
         {
-            OverrideSiteAssetMaterial(boardKit, "BoardFace", faceMat);
-            OverrideSiteAssetMaterial(boardKit, "BoardFrame", frameMat);
-            OverrideSiteAssetMaterial(boardKit, "BoardPaperWhite", paperW);
-            OverrideSiteAssetMaterial(boardKit, "BoardPaperAged", paperY);
+            // S55：板框接 site_props steel 分区，板面/两张纸接 board 分区；同一 SitePropsAtlas 实例。
+            StandardMaterial3D boardAtlas = SitePropsAtlas();
+            OverrideSiteAssetMaterial(boardKit, "BoardFace", boardAtlas);
+            OverrideSiteAssetMaterial(boardKit, "BoardFrame", boardAtlas);
+            OverrideSiteAssetMaterial(boardKit, "BoardPaperWhite", boardAtlas);
+            OverrideSiteAssetMaterial(boardKit, "BoardPaperAged", boardAtlas);
         }
         BuiltCount += 4;
 
@@ -1866,7 +1868,8 @@ public partial class CampusSpike : Node3D
         Node3D? barsKit = InstantiateSiteAsset(SiteAssetDir, "site_bars", barsRack,
             "BarsKit", Vector3.Zero);
         if (barsKit != null)
-            OverrideAllSiteAssetMaterials(barsKit, steel);
+            // S55：单杠接 site_props steel 分区（共享 SitePropsAtlas 实例）。
+            OverrideAllSiteAssetMaterials(barsKit, SitePropsAtlas());
         BuiltCount += 1;
 
         // 体育器材·篮球架（批 3 续件，2026-11-20）：源仓逐值不在本机——按篮球活动点
@@ -3044,42 +3047,26 @@ public partial class CampusSpike : Node3D
         var kit = InstantiateSiteAsset(SiteAssetDir, "dorm_dressing", campus, "Vis_DormDressing", Vector3.Zero);
         if (kit == null)
             return;
-        StandardMaterial3D concrete = GeometryKit.Solid("DormDressStep", new Color(0.64f, 0.62f, 0.58f));
-        StandardMaterial3D rail = GeometryKit.Solid("DormDressRail", new Color(0.58f, 0.61f, 0.63f));
-        rail.MetallicSpecular = 0.55f;
-        rail.Roughness = 0.34f;
-        StandardMaterial3D trunk = GeometryKit.Solid("DormDressTrunk", new Color(0.33f, 0.34f, 0.35f));
-        trunk.MetallicSpecular = 0.30f;
-        trunk.Roughness = 0.55f;
-        StandardMaterial3D boxMat = GeometryKit.Solid("DormDressBox", new Color(0.50f, 0.52f, 0.52f));
-        StandardMaterial3D doorPaint = GeometryKit.Solid("DormDressDoor", new Color(0.13f, 0.27f, 0.20f));
-        doorPaint.Roughness = 0.42f;
-        doorPaint.MetallicSpecular = 0.38f;
+        // S51：石材/木门/金属件接 house 共享图集（同一 HouseAtlas 实例，UV 分区取材质）；
+        // 黄铜把手/电表旋钮、门玻璃/表玻璃仍用纯色或玻璃材质。
+        StandardMaterial3D houseAtlas = HouseAtlas();
         StandardMaterial3D brass = GeometryKit.Solid("DormDressBrass", new Color(0.69f, 0.55f, 0.27f));
         brass.MetallicSpecular = 0.78f;
         brass.Roughness = 0.30f;
         StandardMaterial3D meterGlass = GeometryKit.Solid("DormDressMeterGlass", new Color(0.08f, 0.11f, 0.14f));
         meterGlass.MetallicSpecular = 0.65f;
         meterGlass.Roughness = 0.12f;
-        StandardMaterial3D rainMat = GeometryKit.Solid("DormDressRain", new Color(0.47f, 0.50f, 0.52f));
-        rainMat.MetallicSpecular = 0.48f;
-        rainMat.Roughness = 0.42f;
         Material doorGlass = BuildWindowGlass();
         foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
         {
             if (node is not MeshInstance3D mesh)
                 continue;
             string n = mesh.Name.ToString();
-            Material m = n.StartsWith("DormDress_Step") ? concrete
-                : n.StartsWith("DormDress_Rail") ? rail
-                : n.StartsWith("DormDress_Trunk") ? trunk
-                : n.StartsWith("DormDress_Rain") ? rainMat
-                : n.StartsWith("DormDress_DoorHandle") ? brass
+            Material m = n.StartsWith("DormDress_DoorHandle") ? brass
                 : n.StartsWith("DormDress_MeterKnob") ? brass
                 : n.StartsWith("DormDress_DoorGlass") ? doorGlass
                 : n.StartsWith("DormDress_MeterGlass") ? meterGlass
-                : n.StartsWith("DormDress_Door") ? doorPaint
-                : boxMat;
+                : houseAtlas;
             mesh.MaterialOverride = m;
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
         }
@@ -3218,7 +3205,8 @@ public partial class CampusSpike : Node3D
             var canopy = InstantiateSiteAsset(SiteAssetDir, "site_dorm_door_canopy", parent,
                 "Vis_DoorCanopy_Dorm", new Vector3(cx, 2.78f, z1 + 0.55f));
             if (canopy != null)
-                OverrideAllSiteAssetMaterials(canopy, parapetMat);
+                // S51：雨棚板接 house 图集抹灰分区，斜撑接 steel 分区；同一 HouseAtlas 共享实例。
+                OverrideAllSiteAssetMaterials(canopy, HouseAtlas());
             BuiltCount += 3;
         }
 
@@ -4708,10 +4696,11 @@ public partial class CampusSpike : Node3D
             }
             Material? mat = mesh.Name.ToString() switch
             {
-                "CarBody" => GeometryKit.Solid("CarBody" + index, bodyColor),
+                // S55：车身接 site_props paint 分区，车牌接 board 分区；同一 SitePropsAtlas 共享实例。
+                "CarBody" => SitePropsAtlas(),
                 "CarGlass" => glass,
                 "CarTrim" => tire,
-                "CarPlate" => plate,
+                "CarPlate" => SitePropsAtlas(),
                 _ => null,
             };
             if (mat != null)
@@ -5681,12 +5670,14 @@ public partial class CampusSpike : Node3D
                         : GeometryKit.Solid("TBRoof3", new Color(0.34f, 0.17f, 0.12f));
                     for (int p = -1; p <= 1; p++)
                     {
-                        OverrideSiteAssetMaterial(porchTrim, $"ColBase_{building}_{p}", dark);
-                        OverrideSiteAssetMaterial(porchTrim, $"ColCap_{building}_{p}", dark);
+                        // S53：柱础/挑出块接 teach 图集 plinth 分区（共享 TeachAtlas 实例）。
+                        OverrideSiteAssetMaterial(porchTrim, $"ColBase_{building}_{p}", TeachAtlas());
+                        OverrideSiteAssetMaterial(porchTrim, $"ColCap_{building}_{p}", TeachAtlas());
                     }
                     OverrideSiteAssetMaterial(porchTrim, $"PorchRoof_{building}", roofMaterial);
+                    // S53：楼名匾木框接 house 图集 wood 分区（共享 HouseAtlas 实例）。
                     OverrideSiteAssetMaterial(porchTrim, $"NamePlaque_TB{building}",
-                        GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f)));
+                        HouseAtlas());
                 }
             }
         }
@@ -6040,12 +6031,8 @@ public partial class CampusSpike : Node3D
         Mesh? teachOpenGlassMesh = LoadTeachSubMesh("teach_window_module_open", "glass_open");
         Mesh? teachBackdropMesh = LoadTeachSubMesh("teach_window_backdrop", "teach_window_backdrop");
         Mesh? teachSurroundMesh = LoadTeachSubMesh("teach_window_surround", "teach_window_surround");
-        StandardMaterial3D teachFrameMat = GeometryKit.Solid("TeachWindowFrame",
-            new Color(0.78f, 0.775f, 0.75f));
-        teachFrameMat.Roughness = 0.78f;
-        StandardMaterial3D teachSurroundMat = GeometryKit.Solid("TeachWindowSurround",
-            new Color(0.66f, 0.64f, 0.60f));
-        teachSurroundMat.Roughness = 0.90f;
+        StandardMaterial3D teachFrameMat = TeachAtlas();
+        StandardMaterial3D teachSurroundMat = TeachAtlas();
         StandardMaterial3D teachBackdropMat = GeometryKit.Solid("TeachWindowBackdrop",
             new Color(0.045f, 0.052f, 0.070f));
         teachBackdropMat.Roughness = 0.95f;
@@ -6137,10 +6124,7 @@ public partial class CampusSpike : Node3D
         Mesh? dormGlassMesh = LoadSiteSubMesh("dorm_window_real", "DormWin_Glass");
         if (dormFrameMesh != null)
         {
-            StandardMaterial3D dormFrameMat = GeometryKit.Solid("DormRealWindowFrame",
-                new Color(0.88f, 0.86f, 0.80f));
-            dormFrameMat.Roughness = 0.58f;
-            dormFrameMat.MetallicSpecular = 0.35f;
+            StandardMaterial3D dormFrameMat = DormAtlas();
             group.AddChild(BuildTeachWindowBatch("Vis_DormWinFrameBatch", dormFrameMesh,
                 dormFrameMat, dormWinXs));
         }
@@ -6338,12 +6322,8 @@ public partial class CampusSpike : Node3D
         var group = new Node3D { Name = "Vis_FacadeEquipment" };
         parent.AddChild(group);
 
-        StandardMaterial3D body = GeometryKit.Solid("Vis_AcBody",
-            new Color(0.70f, 0.71f, 0.70f));
-        StandardMaterial3D grille = GeometryKit.Solid("Vis_AcGrille",
-            new Color(0.16f, 0.17f, 0.18f));
-        StandardMaterial3D bracket = GeometryKit.Solid("Vis_AcBracket",
-            new Color(0.28f, 0.29f, 0.30f));
+        // S51：机身/风扇栅格/支架接 house 共享图集（机身 plaster、栅格与支架 steel；同一 HouseAtlas 实例）。
+        StandardMaterial3D acAtlas = HouseAtlas();
 
         void Ac(string tag, Vector3 wallPoint, float yaw)
         {
@@ -6360,9 +6340,9 @@ public partial class CampusSpike : Node3D
                 Vector3.Zero);
             if (kit == null)
                 return;
-            OverrideSiteAssetMaterial(kit, "AcBody", body);
-            OverrideSiteAssetMaterial(kit, "AcFan", grille);
-            OverrideSiteAssetMaterial(kit, "AcBracket", bracket);
+            OverrideSiteAssetMaterial(kit, "AcBody", acAtlas);
+            OverrideSiteAssetMaterial(kit, "AcFan", acAtlas);
+            OverrideSiteAssetMaterial(kit, "AcBracket", acAtlas);
         }
 
         // M7X：教学楼 X 放大 1.25× 后，东西山墙从 x=-2/-26 推到 x=+1/-29；
@@ -6918,6 +6898,12 @@ else
     /// <summary>P0-18：三间小平房共用图集目录（clinic/broadcast/office glb 已 --no-tex，贴图只在运行期挂这一套）。</summary>
     private const string HouseTexDir = "res://assets/art/textures/house/";
 
+    /// <summary>S51：宿舍真模共用图集目录（dorm_trim/orm/normal 一套 2048²，--no-tex，运行期挂）。</summary>
+    private const string DormTexDir = "res://assets/art/textures/dorm/";
+
+    /// <summary>S55：室外道具共用图集目录（site_props_trim/orm/normal 一套 2048²，--no-tex，运行期挂）。</summary>
+    private const string SitePropsTexDir = "res://assets/art/textures/site/";
+
     /// <summary>采样 teach 图集的四种材质名；玻璃/背板/窗套是纯色材质，不参与覆盖。</summary>
     private static readonly string[] TeachAtlasMaterialNames =
     {
@@ -7029,6 +7015,24 @@ else
             HouseTexDir + "house_trim.png",
             HouseTexDir + "house_orm.png",
             HouseTexDir + "house_normal.png");
+    }
+
+    /// <summary>S51：宿舍真模共享图集材质（dorm_trim/orm/normal 一套 2048²，SolidCache 身份）。</summary>
+    private static StandardMaterial3D DormAtlas()
+    {
+        return GeometryKit.AtlasAsset("DormAtlas",
+            DormTexDir + "dorm_trim.png",
+            DormTexDir + "dorm_orm.png",
+            DormTexDir + "dorm_normal.png");
+    }
+
+    /// <summary>S55：室外道具共享图集材质（site_props_trim/orm/normal 一套 2048²，SolidCache 身份）。</summary>
+    private static StandardMaterial3D SitePropsAtlas()
+    {
+        return GeometryKit.AtlasAsset("SitePropsAtlas",
+            SitePropsTexDir + "site_props_trim.png",
+            SitePropsTexDir + "site_props_orm.png",
+            SitePropsTexDir + "site_props_normal.png");
     }
 
     /// <summary>T1：宿舍 2F 梯踏步碰撞盒顶面比可见踏面低多少（米）。见 BuildDormInterior。</summary>
