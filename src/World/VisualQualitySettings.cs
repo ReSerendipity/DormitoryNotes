@@ -169,7 +169,14 @@ namespace DormitoryNotes.World
                 ? DirectionalLight3D.ShadowMode.Parallel2Splits
                 : DirectionalLight3D.ShadowMode.Parallel4Splits;
             sun.DirectionalShadowBlendSplits = true;
-            sun.LightAngularDistance = 1.5f;
+            // P0-1（2026-12-20）：LightAngularDistance > 0 会切到 PCSS 软阴影路径；
+            // 05:30 低仰角太阳（仰角 ~10°）照到竖直山墙属掠射，PCSS 的遮挡体搜索在
+            // 这种角度下逐 texel 抖动——山墙檐口阴影带出现白色点阵 + 锯齿状缺口
+            // （site_office / site_broadcast_room 实拍；bias 0.05→2.0、normal bias
+            // 0.3→3.0、atlas 4096→8192 均无改善，angular 0.3~0.5 仍留锯齿）。
+            // 置 0 回退到 PCF（ShadowBlur=1.2 保留边缘柔和），点阵与锯齿消失；
+            // 阴影仍由 2/4 splits 出，既有宿舍/教学楼/食堂机位无回退。
+            sun.LightAngularDistance = 0f;
             sun.ShadowBias = 0.05f;
             sun.ShadowNormalBias = 1.5f;
             sun.ShadowBlur = 1.2f;
