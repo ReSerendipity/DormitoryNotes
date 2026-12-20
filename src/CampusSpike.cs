@@ -157,15 +157,12 @@ public partial class CampusSpike : Node3D
         const float doorZ = -83.0f;
         const float doorH = 2.15f;
 
-        var doorMat = GeometryKit.Solid("Dorm404Door", new Color(0.35f, 0.28f, 0.22f));
-        var keeperMat = GeometryKit.Solid("Dorm404Keeper", new Color(0.26f, 0.22f, 0.18f));
-
+        // P0-2：门板暗木、门楣/门套暗木、旧毛巾布料——同走 DormAtlas 共享实例
+        // （分区已烘进 dorm_404_door.glb UV：darkwood / linen）。
         // 门板/门框/旧毛巾在 dorm_404_door.glb（节点名与局部坐标照旧：门板 y=10.075
         // 供 P1a 反查 4F 落位）；门框纯视觉，不给碰撞——门本来就进不去。
         InstantiateNamedAsset(DormAssetDir, "dorm_404_door", campus, "Dorm404DoorKit",
-            Vector3.Zero,
-            ("Dorm404_DoorPanel", doorMat),
-            ("*", keeperMat));
+            Vector3.Zero, ("*", DormAtlas()));
 
         var sign = new Label3D
         {
@@ -1718,12 +1715,14 @@ public partial class CampusSpike : Node3D
 
         // 两张长桌并排（桌心 x=21.0 / 22.6，z=-75.6；桌面 1.6×0.7、高 0.76）。
         // 桌面/8 条桌腿/签字本视觉在 dorm_supplies_station.glb（11 mesh，节点名与
-        // world 坐标同旧代码盒，DormSupplies_Desk_0_Top 等名供 P1a 查在位）；桌面碰撞照旧在下面。
+        // world 坐标同旧代码盒，DormSupplies_Desk_0_Top 等名供 P1a 查在位）；
+        // 桌面碰撞照旧在下面。P0-2：桌面接 HouseAtlas wood 分区、桌腿接 DormAtlas iron 分区、
+        // 签字本接 DormAtlas linen 分区（UV 分区已烘进 glb）。
         InstantiateNamedAsset(DormAssetDir, "dorm_supplies_station", group,
             "DormSuppliesStationKit", Vector3.Zero,
-            ("DormSupplies_Desk_*_Top", woodMat),
-            ("DormSupplies_Desk_*_Leg_*", steelMat),
-            ("DormSupplies_SignSheet", paperMat));
+            ("DormSupplies_Desk_*_Top", HouseAtlas()),
+            ("DormSupplies_Desk_*_Leg_*", DormAtlas()),
+            ("DormSupplies_SignSheet", DormAtlas()));
         for (int t = 0; t < 2; t++)
         {
             float tx = 21.0f + t * 1.6f;
@@ -7058,8 +7057,9 @@ else
     {
         var floorMat = GeometryKit.Solid("DormFloor", new Color("9a948c"));
         var stairMat = GeometryKit.Solid("DormStair", new Color("8d8781"));
-        // P12-2 走廊内景：踢脚线与西端公告板，纯视觉件（无碰撞、不计入 BuiltCount）
-        var skirtMat = GeometryKit.Solid("DormSkirting", new Color(0.30f, 0.27f, 0.24f));
+        // P12-2 走廊内景：踢脚线与西端公告板，纯视觉件（无碰撞、不计入 BuiltCount）。
+        // P0-2：走廊踢脚（dorm_hall_trim.glb 的 CorridorSkirt_N/S）已改走 DormAtlas，
+        // 原 DormSkirting 纯色 Solid 退场。
 
         var interior = new Node3D { Name = "Dorm2F_Interior" };
         parent.AddChild(interior);
@@ -7098,10 +7098,12 @@ else
             Vector3.Zero);
         if (hallTrim != null)
         {
-            OverrideSiteAssetMaterial(hallTrim, "Dorm1F_Vestibule_N", floorMat);
-            OverrideSiteAssetMaterial(hallTrim, "Dorm1F_Vestibule_E", floorMat);
-            OverrideSiteAssetMaterial(hallTrim, "CorridorSkirt_N", skirtMat);
-            OverrideSiteAssetMaterial(hallTrim, "CorridorSkirt_S", skirtMat);
+            // P0-2：门厅隔墙接 HouseAtlas plaster 分区，走廊踢脚接 DormAtlas darkwood 分区；
+            // 各自共享实例，分区 UV 已烘进 dorm_hall_trim.glb。
+            OverrideSiteAssetMaterial(hallTrim, "Dorm1F_Vestibule_N", HouseAtlas());
+            OverrideSiteAssetMaterial(hallTrim, "Dorm1F_Vestibule_E", HouseAtlas());
+            OverrideSiteAssetMaterial(hallTrim, "CorridorSkirt_N", DormAtlas());
+            OverrideSiteAssetMaterial(hallTrim, "CorridorSkirt_S", DormAtlas());
         }
         interior.AddChild(GeometryKit.StaticBox("Dorm1F_Vestibule_N_Body",
             new Vector3(6.9f, 2.8f, 0.2f), new Vector3(9.75f, 1.4f, -84.1f)));
@@ -7213,14 +7215,12 @@ else
         var group = new Node3D { Name = "DormUpperFloors" };
         interior.AddChild(group);
 
-        var floorMat = GeometryKit.Solid("DormUpperFloor", new Color("8f8a82"));
-        var stairMat = GeometryKit.Solid("DormUpperStair", new Color("8d8781"));
-
         // 3F/4F 楼板（各 4 块）与梯顶平台在 dorm_upper_floors.glb（10 mesh，world 坐标，
         // 节点名/坐标同旧代码盒：Dorm3F/4F_Slab_N 的 Position.Y=5.9/8.9 供 P1a 查落位）；
         // 碰撞 *_Body 仍由下面循环里的 StaticBox 提供。
+        // P0-2：楼板/平台接 HouseAtlas stone 分区（水磨石质感，世界尺度 UV 已烘进 glb）。
         InstantiateNamedAsset(DormAssetDir, "dorm_upper_floors", group,
-            "DormUpperFloorsKit", Vector3.Zero, ("*", floorMat));
+            "DormUpperFloorsKit", Vector3.Zero, ("*", HouseAtlas()));
 
         const float slabThick = 0.2f;
         foreach (float top in new[] { 6.0f, 9.0f })
@@ -7275,7 +7275,7 @@ else
                 BuiltCount++;
             }
 
-            BuildDormFlight(group, top - 3f, $"Dorm{floor}F_Stair", stairMat);
+            BuildDormFlight(group, top - 3f, $"Dorm{floor}F_Stair");
 
             if (floor == 4)
                 BuildDorm4FCorridorDetails(group, top);
@@ -7295,8 +7295,6 @@ else
         var details = new Node3D { Name = "Dorm4F_CorridorDetails" };
         parent.AddChild(details);
 
-        var woodMat = GeometryKit.Solid("Dorm4F_NoticeWood", new Color(0.36f, 0.27f, 0.19f));
-        var paperMat = GeometryKit.Solid("Dorm4F_NoticePaper", new Color(0.82f, 0.79f, 0.70f));
         var ink = new Color(0.16f, 0.15f, 0.14f);
         const float southWallZ = -82.5f;
 
@@ -7328,7 +7326,6 @@ else
 
         // ③ 消火栓箱：楼梯口南墙（红箱 + 白字）
         const float fbX = 15.5f;
-        var redMat = GeometryKit.Solid("Dorm4F_FireBoxRed", new Color(0.52f, 0.13f, 0.11f));
         details.AddChild(new Label3D
         {
             Name = "Dorm4F_FireBox_Label",
@@ -7342,31 +7339,22 @@ else
 
         // 告示牌框/纸、消火栓箱、纸箱堆×3（含胶带）、脸盆、水桶、拖把杆/头视觉在
         // dorm_4f_corridor_details.glb（11 mesh，world 坐标，节点名同旧代码盒；纯视觉无碰撞）。
-        var cardMat = GeometryKit.Solid("Dorm4F_Carton", new Color(0.50f, 0.40f, 0.29f));
-        var tapeMat = GeometryKit.Solid("Dorm4F_CartonTape", new Color(0.36f, 0.30f, 0.22f));
-        var basinMat = GeometryKit.Solid("Dorm4F_Basin", new Color(0.58f, 0.62f, 0.63f));
-        var bucketMat = GeometryKit.Solid("Dorm4F_Bucket", new Color(0.30f, 0.33f, 0.36f));
-        var mopMat = GeometryKit.Solid("Dorm4F_Mop", new Color(0.42f, 0.44f, 0.46f));
+        // P0-2：按件接图集共享实例（分区 UV 已烘进 glb，不再用纯色 Solid）——
+        // 木框/纸/胶带/水桶/拖把/拖把头 → DormAtlas；纸箱/脸盆 → HouseAtlas；
+        // 消火栓箱红 → SitePropsAtlas red 分区（先列 Tape 再列 Carton_* 通配，先匹配者生效）。
         InstantiateNamedAsset(DormAssetDir, "dorm_4f_corridor_details", details,
             "Dorm4FCorridorDetailsKit", Vector3.Zero,
-            ("Dorm4F_Notice_Frame", woodMat),
-            ("Dorm4F_Notice_Paper", paperMat),
-            ("Dorm4F_FireBox", redMat),
-            ("Dorm4F_Carton_0", cardMat),
-            ("Dorm4F_Carton_1", cardMat),
-            ("Dorm4F_Carton_1_Tape", tapeMat),
-            ("Dorm4F_Carton_2", cardMat),
-            ("Dorm4F_Basin", basinMat),
-            ("Dorm4F_Bucket", bucketMat),
-            ("Dorm4F_MopRod", woodMat),
-            ("Dorm4F_MopHead", mopMat));
+            ("Dorm4F_Carton_1_Tape", DormAtlas()),
+            ("Dorm4F_Carton_*", HouseAtlas()),
+            ("Dorm4F_Basin", HouseAtlas()),
+            ("Dorm4F_FireBox", SitePropsAtlas()),
+            ("*", DormAtlas()));
 
         BuiltCount += 14;
     }
 
     /// <summary>一跑直楼梯：11 级踏步 + 斜面碰撞 + 双侧栏板（与 2F 同一坡度 X 轴向东）。</summary>
-    private void BuildDormFlight(Node3D parent, float baseY, string prefix,
-        StandardMaterial3D stairMat)
+    private void BuildDormFlight(Node3D parent, float baseY, string prefix)
     {
         const float stepRun = 0.28f, stepRise = 0.25f, stairX0 = 9.6f, stairZ = -83.3f,
             stairWidth = 1.2f;
@@ -7376,8 +7364,10 @@ else
         // 11 级薄踏板（DormTreadThickness 厚，顶面=踏面）+ 双侧栏板视觉在
         // dorm_stair_flight.glb：局部 y 相对层底，实例根放到 baseY，子节点改名回
         // {prefix}_Step_i / {prefix}_Rail_s（碰撞/相机扫掠体仍由下面代码建）。
+        // P0-2：踏步走 HouseAtlas stone 分区、栏板/扶手走 HouseAtlas steel 分区（同一共享实例，
+        // 分区 UV 已烘进 glb：Step_* / Rail_*）。
         Node3D? flightKit = InstantiateNamedAsset(DormAssetDir, "dorm_stair_flight",
-            flight, prefix + "Visual", new Vector3(0f, baseY, 0f), ("*", stairMat));
+            flight, prefix + "Visual", new Vector3(0f, baseY, 0f), ("*", HouseAtlas()));
         if (flightKit != null)
             PrefixMeshChildren(flightKit, prefix);
         for (int i = 1; i <= 11; i++)
@@ -7827,7 +7817,9 @@ else
     /// </summary>
     private void BuildDormRoom203(Node3D interior)
     {
-        var wallMat = GeometryKit.Textured("DormWall2F", SurfaceTextures.Plaster, new Vector3(2, 2, 1));
+        // P0-2：203 房壳（dorm_room203_shell.glb）接 HouseAtlas plaster 分区（墙体抹灰），
+        // 原 DormWall2F 纯色采样退场；墙壳世界尺度 UV 已烘进 glb（2m 一铺、2% 边距）。
+        StandardMaterial3D wallMat = HouseAtlas();
         var trimMat = GeometryKit.Solid("DormDoorTrim", new Color("8a6a4e"));
         var linenMat = GeometryKit.Solid("BedLinen", new Color("eae4d6"));
         var woodMat = GeometryKit.Solid("ExtBedWood", new Color("7a5a3c"));
@@ -7888,9 +7880,12 @@ else
 
         // 踢脚线（源仓 `_SkirtA` 一件/间：三面墙贴地 0.08 高、0.02 厚）
         // S31：三段进 dorm_room203_skirt.glb，仍挂在 SkirtA 根下；AUD-521 数 3 个 mesh。
+        // P0-2：三段踢脚接 DormAtlas darkwood 分区（原 GLB 纯色共享克隆退场）。
         var skirt = new Node3D { Name = "Dorm2F_RoomL0_SkirtA" };
         room.AddChild(skirt);
-        InstantiateDormAsset("dorm_room203_skirt", skirt, "SkirtTrim", Vector3.Zero);
+        Node3D? skirtKit = InstantiateDormAsset("dorm_room203_skirt", skirt, "SkirtTrim", Vector3.Zero);
+        if (skirtKit != null)
+            OverrideAllSiteAssetMaterials(skirtKit, DormAtlas());
 
         // ── 玩家床（交互体）：床心 (21.30,3.41,-87.02)，床边站位 (22.58,3.05,-87.02) yaw90
         // S06：视觉换 dorm_bed_single / dorm_bed_mattress / dorm_bed_quilt 三个 glb；
@@ -8048,11 +8043,13 @@ else
     /// </summary>
     private void BuildDormWaterRoom(Node3D interior)
     {
-        var wallMat = GeometryKit.Textured("DormWall2F", SurfaceTextures.Plaster, new Vector3(2, 2, 1));
-        // D16：源仓水房墙裙＝ambientCG Tiles038（2048×1024，2m×1m 一铺，横纵分开换算）。
-        // 五个 Box 墙裙共用同一共享材质；Uv1Scale 按背墙 5.1×1.5 的代表尺寸取 2.55×1.5。
-        var tileMat = GeometryKit.TexturedAsset("WashTile", Cc0SurfaceTextures.Tiles038,
-            new Vector3(2.55f, 1.5f, 1f), Colors.White);
+        // P0-2：水房墙壳（dorm_water_shell.glb）接 HouseAtlas plaster 分区（原 DormWall2F 退场）；
+        // 瓷砖带（dorm_water_finish.glb）保留 CC0 Tiles038（WashTile，2m×1m 一铺，D16 源仓口径，
+        // glb 已带 2m×1m 世界尺度 UV，故 Uv1Scale 从 2.55×1.5 收到 1×1，不再放大）；
+        // 门套 0..2 接 HouseAtlas wood 分区，执手 3 保留黄铜 Solid。世界尺度 UV 已烘进 glb。
+        StandardMaterial3D wallMat = HouseAtlas();
+        StandardMaterial3D tileMat = GeometryKit.TexturedAsset("WashTile", Cc0SurfaceTextures.Tiles038,
+            Vector3.One, Colors.White);
 
         var room = new Node3D { Name = "宿舍楼_F2_WaterRoom" };
         interior.AddChild(room);
@@ -8094,12 +8091,10 @@ else
             new Vector3(x1 - (x0 - wallT), lintelH, wallT),
             new Vector3((x0 - wallT + x1) / 2f, floorY + doorH + lintelH / 2f, zN - wallT / 2f)));
 
-        // 瓷砖与门套共用的门套材质（S31：材质覆盖在下面的实例化里使用）。
-        var trimMat = GeometryKit.Solid("DormDoorTrim", new Color("8a6a4e"));
-
         // 三段瓷砖墙裙（源仓 `_TileBand_` 口径：背墙 + 左右各一）
         // S31：5 段墙裙 + 4 件门套/把手进 dorm_water_finish.glb，节点 translation 保留，
         // AUD-301 用门套 0/1/2 的 GlobalPosition 反算净宽/净高。
+        // P0-2 起门套/瓷砖均走图集共享实例（见上 wallMat/tileMat），原 DormDoorTrim 纯色退场。
         var waterFinish = InstantiateDormAsset("dorm_water_finish", room, "WaterFinish",
             Vector3.Zero);
         if (waterFinish != null)
@@ -8128,7 +8123,7 @@ else
                 OverrideSiteAssetMaterial(room, band, tileMat);
             for (int i = 0; i < 4; i++)
                 OverrideSiteAssetMaterial(room, $"Dorm2F_Water_DoorTrim_{i}",
-                    i == 3 ? GeometryKit.Solid("DoorHandle", new Color("b8a06a")) : trimMat);
+                    i == 3 ? GeometryKit.Solid("DoorHandle", new Color("b8a06a")) : HouseAtlas());
         }
 
         // 门套 4 件已随 S31 的 dorm_water_finish.glb 一起实例化（见上）。

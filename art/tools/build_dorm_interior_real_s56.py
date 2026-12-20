@@ -61,6 +61,77 @@ def make_material(name: str, rgb) -> bpy.types.Material:
     return mat
 
 
+# ── 图集分区（与 gen_*_textures.py 的 ZONES 逐值一致；UV 原点左下）──────────────
+HOUSE_ZONE = {
+    "plaster": (0.02, 0.66, 0.33, 0.98),
+    "steel": (0.68, 0.66, 0.98, 0.98),
+    "wood": (0.02, 0.35, 0.33, 0.65),
+    "stone": (0.68, 0.35, 0.98, 0.65),
+    "roofdark": (0.68, 0.02, 0.98, 0.32),
+}
+DORM_ZONE = {
+    "wood": (0.02, 0.52, 0.48, 0.98),
+    "iron": (0.52, 0.52, 0.98, 0.98),
+    "linen": (0.02, 0.02, 0.34, 0.48),
+    "quilt": (0.35, 0.02, 0.66, 0.48),
+    "darkwood": (0.67, 0.02, 0.98, 0.48),
+}
+SITE_PROPS_ZONE = {
+    "rubber": (0.35, 0.02, 0.66, 0.32),
+}
+ZONE_TABLES = {
+    "house": HOUSE_ZONE,
+    "dorm": DORM_ZONE,
+    "site_props": SITE_PROPS_ZONE,
+}
+
+
+def _box_uv(mesh, func):
+    """盒投影 UV 公共核：按 Godot 轴法线主轴选投影面后调 func(a, b, poly, li)。
+
+    Blender 局部 (x, y, z) → Godot 局部 (x, z, -y)。Godot 轴法线：x = Blender x，
+    y(上) = Blender z，z = -Blender y。
+    """
+    mesh.update()
+    layer = mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        n = poly.normal
+        nx, ny_up, nz = abs(n.x), abs(n.z), abs(n.y)
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            gx, gy, gz = co.x, co.z, -co.y
+            if ny_up >= nx and ny_up >= nz:       # 水平面（Godot ±Y）：楼板/踏面/桌面
+                a, b = gx, gz
+            elif nx >= ny_up and nx >= nz:        # 朝 ±X 立面：沿 Z 的墙、门套侧
+                a, b = gz, gy
+            else:                                 # 朝 ±Z 立面：沿 X 的墙、门板正面
+                a, b = gx, gy
+            layer.data[li].uv = func(a, b)
+    return layer
+
+
+def add_zone_uv(mesh, atlas, zone, scale=1.5):
+    """P0-2：按世界尺度平铺的盒投影 UV，落进图集分区并留 2% 边距（参照 s51/s52）。
+
+    scale = 一个图集周期对应的米数；三向墙面/楼板/踏面等比例平铺、不拉伸。
+    """
+    u0, v0, u1, v1 = ZONE_TABLES[atlas][zone]
+    mu = 0.02 * (u1 - u0)
+    mv = 0.02 * (v1 - v0)
+    wu = u1 - u0 - 2 * mu
+    wv = v1 - v0 - 2 * mv
+    return _box_uv(mesh, lambda a, b: (u0 + mu + ((a / scale) % 1.0) * wu,
+                                       v0 + mv + ((b / scale) % 1.0) * wv))
+
+
+def add_world_tile_uv(mesh, tile_u, tile_v):
+    """P0-2：独立贴图（CC0 Tiles038，2m×1m 一铺）用的世界尺度平铺 UV（0..1 周期重复）。
+
+    水房瓷砖带保留原 TexturedAsset 贴图（不落图集分区），UV 按 tile_u×tile_v 米一铺。
+    """
+    return _box_uv(mesh, lambda a, b: ((a / tile_u) % 1.0, (b / tile_v) % 1.0))
+
+
 # ── bmesh 基础件（局部 Godot 坐标；object 位置由 assemble 写入）───────────────
 AREA_HARD = 0.006
 
@@ -246,7 +317,8 @@ def yaw_mesh(me, yaw_deg: float):
     bm.free()
 
 
-def assemble(name, meshes, mat, coll, loc_godot):
+def assemble(name, meshes, mat, coll, loc_godot, atlas=None, zone=None, scale=1.5,
+             tile_uv=None):
     bm = bmesh.new()
     for me in meshes:
         bm.from_mesh(me)
@@ -268,6 +340,10 @@ def assemble(name, meshes, mat, coll, loc_godot):
             e.smooth = False
     b2.to_mesh(out)
     b2.free()
+    if zone is not None:
+        add_zone_uv(out, atlas, zone, scale)
+    elif tile_uv is not None:
+        add_world_tile_uv(out, *tile_uv)
     out.materials.append(mat)
     ob = bpy.data.objects.new(name, out)
     ob.location = (loc_godot[0], -loc_godot[2], loc_godot[1])
@@ -320,7 +396,8 @@ def build_upper_floors(scene, mat):
             for fx in (-sx / 3.0, sx / 3.0):
                 parts.append(box_mesh((0.03, 0.012, sz - 0.10), (fx, sy / 2.0 - 0.006, 0),
                                       bevel=0.003, segs=1))
-        assemble(name, parts, mat, coll, center)
+        # 高层楼板/平台：house 图集 stone 分区（水磨石质感，1.5m 一铺）
+        assemble(name, parts, mat, coll, center, atlas="house", zone="stone", scale=1.5)
 
 
 # ══════════════════════════ B. dorm_stair_flight（13 mesh）═════════════════════════
@@ -346,7 +423,9 @@ def build_stair_flight(scene, mat):
         # 踢面侧板（后部立面压线，收在板厚内）
         parts.append(box_mesh((0.03, tread_t - 0.04, stair_w - 0.06),
                               (step_run / 2.0 - 0.015, 0, 0), bevel=0.004, segs=1))
-        assemble(f"Step_{i}", parts, mat, coll, (cx, cy, stair_z))
+        # 踏步：house 图集 stone 分区（与楼板同石材/水泥口径）
+        assemble(f"Step_{i}", parts, mat, coll, (cx, cy, stair_z),
+                 atlas="house", zone="stone", scale=1.3)
 
     # 双侧栏板（旧盒：rlen×0.9×0.06，坡角 rangle；局部先按水平/竖直建模再烘 roll）
     rail_x0, rail_x1 = stair_x0, 12.68
@@ -372,7 +451,9 @@ def build_stair_flight(scene, mat):
         parts.append(box_mesh((rlen, 0.05, 0.06), (0, 0.30, 0), bevel=0.006, segs=2))
         for me in parts:
             roll_mesh(me, rangle)
-        assemble(f"Rail_{side}", parts, mat, coll, (rcx, rcy, z))
+        # 栏板/扶手：house 图集 steel 分区（刷漆钢件）
+        assemble(f"Rail_{side}", parts, mat, coll, (rcx, rcy, z),
+                 atlas="house", zone="steel", scale=1.0)
 
 
 # ══════════════════════════ C. dorm_4f_corridor_details（11 mesh）═════════════════════════
@@ -390,12 +471,14 @@ def build_4f_details(scene, mat):
         box_mesh((0.09, 0.48, 0.03), (-0.425, 0, -0.028), bevel=0.005, segs=1),  # 左框
         box_mesh((0.09, 0.48, 0.03), (0.425, 0, -0.028), bevel=0.005, segs=1),   # 右框
     ]
-    assemble("Dorm4F_Notice_Frame", frame_parts, mat, coll, (nb_x, nb_y, south_wall_z - 0.03))
+    assemble("Dorm4F_Notice_Frame", frame_parts, mat, coll, (nb_x, nb_y, south_wall_z - 0.03),
+             atlas="dorm", zone="darkwood", scale=0.8)
     paper_parts = [
         box_mesh((0.80, 0.52, 0.012), bevel=0.004, segs=1),
         box_mesh((0.72, 0.012, 0.014), (0, 0.20, -0.004), bevel=0.002, segs=1),
     ]
-    assemble("Dorm4F_Notice_Paper", paper_parts, mat, coll, (nb_x, nb_y, south_wall_z - 0.056))
+    assemble("Dorm4F_Notice_Paper", paper_parts, mat, coll, (nb_x, nb_y, south_wall_z - 0.056),
+             atlas="dorm", zone="linen", scale=0.6)
 
     # ② 消火栓箱
     fb_x = 15.5
@@ -404,51 +487,60 @@ def build_4f_details(scene, mat):
         box_mesh((0.46, 0.60, 0.02), (0, 0, -0.075), bevel=0.005, segs=1),       # 箱门
         box_mesh((0.03, 0.12, 0.03), (0.19, 0, -0.09), bevel=0.004, segs=1),      # 门把手
     ]
-    assemble("Dorm4F_FireBox", fb_parts, mat, coll, (fb_x, top + 1.1, south_wall_z - 0.09))
+    assemble("Dorm4F_FireBox", fb_parts, mat, coll, (fb_x, top + 1.1, south_wall_z - 0.09),
+             atlas="site_props", zone="rubber", scale=1.0)
 
     # ③ 纸箱 ×3（含胶带）
     carton0 = [box_mesh((0.52, 0.42, 0.46), bevel=0.012, segs=2),
                box_mesh((0.24, 0.02, 0.44), (-0.13, 0.215, 0), bevel=0.004, segs=1),
                box_mesh((0.24, 0.02, 0.44), (0.13, 0.215, 0), bevel=0.004, segs=1)]
-    assemble("Dorm4F_Carton_0", carton0, mat, coll, (22.62, top + 0.21, -82.86))
+    assemble("Dorm4F_Carton_0", carton0, mat, coll, (22.62, top + 0.21, -82.86),
+             atlas="house", zone="wood", scale=1.0)
 
     carton1 = [box_mesh((0.44, 0.34, 0.40), bevel=0.012, segs=2),
                box_mesh((0.20, 0.02, 0.38), (-0.11, 0.175, 0), bevel=0.004, segs=1),
                box_mesh((0.20, 0.02, 0.38), (0.11, 0.175, 0), bevel=0.004, segs=1)]
     for me in carton1:
         yaw_mesh(me, 9.0)
-    assemble("Dorm4F_Carton_1", carton1, mat, coll, (22.60, top + 0.59, -82.88))
+    assemble("Dorm4F_Carton_1", carton1, mat, coll, (22.60, top + 0.59, -82.88),
+             atlas="house", zone="wood", scale=1.0)
     tape = [box_mesh((0.05, 0.006, 0.41), bevel=0.002, segs=1)]
     for me in tape:
         yaw_mesh(me, 9.0)
-    assemble("Dorm4F_Carton_1_Tape", tape, mat, coll, (22.60, top + 0.763, -82.88))
+    assemble("Dorm4F_Carton_1_Tape", tape, mat, coll, (22.60, top + 0.763, -82.88),
+             atlas="dorm", zone="darkwood", scale=0.5)
 
     carton2 = [box_mesh((0.38, 0.30, 0.34), bevel=0.010, segs=2),
                box_mesh((0.17, 0.02, 0.32), (-0.09, 0.155, 0), bevel=0.004, segs=1),
                box_mesh((0.17, 0.02, 0.32), (0.09, 0.155, 0), bevel=0.004, segs=1)]
-    assemble("Dorm4F_Carton_2", carton2, mat, coll, (21.95, top + 0.15, -82.90))
+    assemble("Dorm4F_Carton_2", carton2, mat, coll, (21.95, top + 0.15, -82.90),
+             atlas="house", zone="wood", scale=1.0)
 
     # ④ 脸盆（回转盆壳 + 翻边）
     basin_prof = [(0.10, -0.05), (0.16, -0.02), (0.17, 0.03), (0.165, 0.05)]
     basin = [lathe_mesh(basin_prof, 16, round=True),
              cyl_mesh((0, 0.05, 0), 0.172, 0.02, axis='y', sides=16)]
-    assemble("Dorm4F_Basin", basin, mat, coll, (22.22, top + 0.05, -82.80))
+    assemble("Dorm4F_Basin", basin, mat, coll, (22.22, top + 0.05, -82.80),
+             atlas="house", zone="steel", scale=0.6)
 
     # ⑤ 水桶（锥形桶身 + 翻边 + 提手弧管）
     bucket_prof = [(0.11, -0.14), (0.13, -0.10), (0.145, 0.10), (0.15, 0.13)]
     bucket = [lathe_mesh(bucket_prof, 16, round=True),
               cyl_mesh((0, 0.13, 0), 0.152, 0.02, axis='y', sides=16),
               tube_mesh([(-0.14, 0.10, 0), (0, 0.24, 0), (0.14, 0.10, 0)], 0.012, sides=10)]
-    assemble("Dorm4F_Bucket", bucket, mat, coll, (19.62, top + 0.14, -82.86))
+    assemble("Dorm4F_Bucket", bucket, mat, coll, (19.62, top + 0.14, -82.86),
+             atlas="dorm", zone="iron", scale=0.6)
 
     # ⑥ 拖把杆 + 拖把头
     rod = [tube_mesh([(0, -0.64, 0), (0, 0.64, 0)], 0.0175, sides=12)]
     for me in rod:
         roll_mesh(me, 7.0)
-    assemble("Dorm4F_MopRod", rod, mat, coll, (19.26, top + 0.64, -82.68))
+    assemble("Dorm4F_MopRod", rod, mat, coll, (19.26, top + 0.64, -82.68),
+             atlas="dorm", zone="darkwood", scale=0.8)
     head = [cyl_mesh((0, -0.05, 0), 0.05, 0.18, axis='y', sides=12, r_top=0.07),
             box_mesh((0.10, 0.10, 0.26), (0, -0.14, 0), bevel=0.008, segs=2)]
-    assemble("Dorm4F_MopHead", head, mat, coll, (19.34, top + 0.11, -82.72))
+    assemble("Dorm4F_MopHead", head, mat, coll, (19.34, top + 0.11, -82.72),
+             atlas="dorm", zone="linen", scale=0.4)
 
 
 # ══════════════════════════ D. dorm_hall_trim（4 mesh）═════════════════════════
@@ -465,7 +557,8 @@ def build_hall_trim(scene, mat_wall, mat_skirt):
         box_mesh((6.82, 0.12, 0.04), (0, -1.34, 0.08), bevel=0.006, segs=2),
         box_mesh((6.82, 0.10, 0.04), (0, 1.32, 0.08), bevel=0.006, segs=2),
     ]
-    assemble("Dorm1F_Vestibule_N", n_parts, mat_wall, coll, (9.75, 1.4, -84.1))
+    assemble("Dorm1F_Vestibule_N", n_parts, mat_wall, coll, (9.75, 1.4, -84.1),
+             atlas="house", zone="plaster", scale=2.0)
 
     # 门厅隔墙 E（旧盒 0.2×2.8×1.5 @ (13.3,1.4,-83.25)）
     e_parts = [
@@ -475,7 +568,8 @@ def build_hall_trim(scene, mat_wall, mat_skirt):
         box_mesh((0.04, 0.12, 1.42), (0.08, -1.34, 0), bevel=0.006, segs=2),
         box_mesh((0.04, 0.10, 1.42), (0.08, 1.32, 0), bevel=0.006, segs=2),
     ]
-    assemble("Dorm1F_Vestibule_E", e_parts, mat_wall, coll, (13.3, 1.4, -83.25))
+    assemble("Dorm1F_Vestibule_E", e_parts, mat_wall, coll, (13.3, 1.4, -83.25),
+             atlas="house", zone="plaster", scale=2.0)
 
     # 2F 走廊踢脚 N/S（旧盒 13.7×0.12×0.03；叠级剖面：下脚条 + 主板 + 上压条）
     for tag, z in (("N", -83.985), ("S", -82.015)):
@@ -484,7 +578,8 @@ def build_hall_trim(scene, mat_wall, mat_skirt):
             box_mesh((13.7, 0.055, 0.026), (0, 0.012, 0), bevel=0.004, segs=1),  # 主板
             box_mesh((13.7, 0.025, 0.032), (0, 0.050, 0), bevel=0.004, segs=1),   # 上压条
         ]
-        assemble(f"CorridorSkirt_{tag}", skirt_parts, mat_skirt, coll, (13.45, 3.06, z))
+        assemble(f"CorridorSkirt_{tag}", skirt_parts, mat_skirt, coll, (13.45, 3.06, z),
+                 atlas="dorm", zone="darkwood", scale=1.0)
 
 
 # ══════════════════════════ E/F. 墙壳 + 墙裙/门套 ══════════════════════════
@@ -519,7 +614,8 @@ def build_water_shell(scene, mat):
     # WA 西墙（厚沿 X）
     assemble("Dorm2F_Water_WA",
              shell_wall_parts((wall_t, room_h, wz_s - wz_n), 'x'),
-             mat, coll, (wx0 - wall_t / 2.0, wall_y, wcz))
+             mat, coll, (wx0 - wall_t / 2.0, wall_y, wcz),
+             atlas="house", zone="plaster", scale=2.0)
 
     # 门洞两侧墙垛 + 门楣（厚沿 Z）
     p0_w = (wcx - w_door_w / 2.0) - (wx0 - wall_t)
@@ -529,17 +625,20 @@ def build_water_shell(scene, mat):
     pier_y = floor_y + w_door_h / 2.0
     assemble("Dorm2F_Water_WS_P0",
              shell_wall_parts((p0_w, w_door_h, wall_t), 'z'),
-             mat, coll, (p0_x, pier_y, wz_n - wall_t / 2.0))
+             mat, coll, (p0_x, pier_y, wz_n - wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
     assemble("Dorm2F_Water_WS_P1",
              shell_wall_parts((p1_w, w_door_h, wall_t), 'z'),
-             mat, coll, (p1_x, pier_y, wz_n - wall_t / 2.0))
+             mat, coll, (p1_x, pier_y, wz_n - wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
 
     lintel_h = room_h - w_door_h
     assemble("Dorm2F_Water_WS_Lintel",
              shell_wall_parts((wx1 - (wx0 - wall_t), lintel_h, wall_t), 'z'),
              mat, coll, ((wx0 - wall_t + wx1) / 2.0,
                          floor_y + w_door_h + lintel_h / 2.0,
-                         wz_n - wall_t / 2.0))
+                         wz_n - wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
 
 
 def build_water_finish(scene, mat_tile, mat_trim):
@@ -557,7 +656,9 @@ def build_water_finish(scene, mat_tile, mat_trim):
             box_mesh((sx, 0.07, sz), (0, sy / 2.0 - 0.035, 0), bevel=0.004, segs=1),
             box_mesh((sx, 0.06, sz), (0, -sy / 2.0 + 0.03, 0), bevel=0.004, segs=1),
         ]
-        assemble(name, parts, mat_tile, coll, center)
+        # 瓷砖带：保留 CC0 Tiles038（WashTile，2048×1024＝2m×1m 一铺，D16 源仓口径），
+        # 不落图集分区；UV 按 2m×1m 世界尺度平铺（原先无 UV 采样恒为 (0,0) 退成纯色）。
+        assemble(name, parts, mat_tile, coll, center, tile_uv=(2.0, 1.0))
 
     band((5.1, 1.5, 0.04), (cx, 3.75, zS + 0.02), "Dorm2F_Water_TileBand_Back")
     band((0.04, 1.5, 3.1), (x0 + 0.02, 3.75, -81.0), "Dorm2F_Water_TileBand_L")
@@ -574,21 +675,24 @@ def build_water_finish(scene, mat_tile, mat_trim):
         box_mesh((1.96, 0.08, 0.12), bevel=0.006, segs=2),
         box_mesh((1.80, 0.05, 0.03), (0, 0, -0.035), bevel=0.004, segs=1),
     ]
-    assemble("Dorm2F_Water_DoorTrim_0", head_parts, mat_trim, coll, (cx, 5.44, trim_z))
+    assemble("Dorm2F_Water_DoorTrim_0", head_parts, mat_trim, coll, (cx, 5.44, trim_z),
+             atlas="house", zone="wood", scale=0.8)
     # 左右门垛套线
     for tag, tx in (("1", cx - 0.9 - 0.04), ("2", cx + 0.9 + 0.04)):
         jamb_parts = [
             box_mesh((0.08, 2.4, 0.12), bevel=0.006, segs=2),
             box_mesh((0.05, 2.28, 0.03), (0, 0, -0.035), bevel=0.004, segs=1),
         ]
-        assemble(f"Dorm2F_Water_DoorTrim_{tag}", jamb_parts, mat_trim, coll, (tx, 4.2, trim_z))
+        assemble(f"Dorm2F_Water_DoorTrim_{tag}", jamb_parts, mat_trim, coll, (tx, 4.2, trim_z),
+                 atlas="house", zone="wood", scale=0.8)
     # 把手（门扇侧小执手 + 背板，收在旧盒 0.05 深内）
     handle_parts = [
         box_mesh((0.05, 0.08, 0.04), bevel=0.006, segs=2),
         cyl_mesh((0, 0, -0.012), 0.014, 0.03, axis='z', sides=12),
     ]
     assemble("Dorm2F_Water_DoorTrim_3", handle_parts, mat_trim, coll,
-             (cx + 0.9 - 0.1, 4.0, trim_z - 0.07))
+             (cx + 0.9 - 0.1, 4.0, trim_z - 0.07),
+             atlas="house", zone="wood", scale=0.8)
 
 
 def build_room203_shell(scene, mat):
@@ -603,13 +707,16 @@ def build_room203_shell(scene, mat):
 
     assemble("Dorm2F_RoomL0_WA",
              shell_wall_parts((wall_t, room_h, room_d), 'x'),
-             mat, coll, (x0 - wall_t / 2.0, wall_y, cz))
+             mat, coll, (x0 - wall_t / 2.0, wall_y, cz),
+             atlas="house", zone="plaster", scale=2.0)
     assemble("Dorm2F_RoomL0_WB",
              shell_wall_parts((wall_t, room_h, room_d), 'x'),
-             mat, coll, (x1 + wall_t / 2.0, wall_y, cz))
+             mat, coll, (x1 + wall_t / 2.0, wall_y, cz),
+             atlas="house", zone="plaster", scale=2.0)
     assemble("Dorm2F_RoomL0_WN",
              shell_wall_parts((room_w + wall_t * 2.0, room_h, wall_t), 'z'),
-             mat, coll, (cx, wall_y, z_n - wall_t / 2.0))
+             mat, coll, (cx, wall_y, z_n - wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
 
     pier_y = floor_y + door_h / 2.0
     p0_w = (cx - door_w / 2.0) - (x0 - wall_t)
@@ -618,15 +725,18 @@ def build_room203_shell(scene, mat):
     p1_x = ((cx + door_w / 2.0) + x1 + wall_t) / 2.0
     assemble("Dorm2F_RoomL0_WS_P0",
              shell_wall_parts((p0_w, door_h, wall_t), 'z'),
-             mat, coll, (p0_x, pier_y, z_s + wall_t / 2.0))
+             mat, coll, (p0_x, pier_y, z_s + wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
     assemble("Dorm2F_RoomL0_WS_P1",
              shell_wall_parts((p1_w, door_h, wall_t), 'z'),
-             mat, coll, (p1_x, pier_y, z_s + wall_t / 2.0))
+             mat, coll, (p1_x, pier_y, z_s + wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
 
     lintel_h = room_h - door_h
     assemble("Dorm2F_RoomL0_WS_Lintel",
              shell_wall_parts((room_w + wall_t * 2.0, lintel_h, wall_t), 'z'),
-             mat, coll, (cx, floor_y + door_h + lintel_h / 2.0, z_s + wall_t / 2.0))
+             mat, coll, (cx, floor_y + door_h + lintel_h / 2.0, z_s + wall_t / 2.0),
+             atlas="house", zone="plaster", scale=2.0)
 
 
 def build_room203_skirt(scene, mat):
@@ -639,7 +749,8 @@ def build_room203_skirt(scene, mat):
         box_mesh((5.26, 0.03, 0.018), (0, 0.018, 0), bevel=0.003, segs=1),
         box_mesh((5.26, 0.018, 0.022), (0, 0.036, 0), bevel=0.003, segs=1),
     ]
-    assemble("SkirtN", n_parts, mat, coll, (23.2, 3.04, zN + 0.01))
+    assemble("SkirtN", n_parts, mat, coll, (23.2, 3.04, zN + 0.01),
+             atlas="dorm", zone="darkwood", scale=1.0)
     # SkirtW / SkirtE（沿 Z）
     for tag, tx in (("W", x0 + 0.01), ("E", x1 - 0.01)):
         parts = [
@@ -647,7 +758,8 @@ def build_room203_skirt(scene, mat):
             box_mesh((0.018, 0.03, 3.36), (0, 0.018, 0), bevel=0.003, segs=1),
             box_mesh((0.022, 0.018, 3.36), (0, 0.036, 0), bevel=0.003, segs=1),
         ]
-        assemble(f"Skirt{tag}", parts, mat, coll, (tx, 3.04, -86.4))
+        assemble(f"Skirt{tag}", parts, mat, coll, (tx, 3.04, -86.4),
+                 atlas="dorm", zone="darkwood", scale=1.0)
 
 
 # ══════════════════════════ G. dorm_supplies_station（11 mesh）═════════════════════════
@@ -664,7 +776,8 @@ def build_supplies(scene, mat):
             box_mesh((0.10, 0.10, 0.62), (-0.72, -0.05, 0), bevel=0.005, segs=1),
             box_mesh((0.10, 0.10, 0.62), (0.72, -0.05, 0), bevel=0.005, segs=1),
         ]
-        assemble(f"DormSupplies_Desk_{t}_Top", top_parts, mat, coll, (tx, 0.73, tz))
+        assemble(f"DormSupplies_Desk_{t}_Top", top_parts, mat, coll, (tx, 0.73, tz),
+                 atlas="house", zone="wood", scale=0.9)
         # 桌腿：方腿微收分（单腿 mesh，AABB 即旧腿盒口径）
         for l in range(4):
             lx = tx + (-0.7 if l < 2 else 0.7)
@@ -673,14 +786,16 @@ def build_supplies(scene, mat):
                 box_mesh((0.05, 0.70, 0.05), bevel=0.006, segs=2,
                          taper_bot=0.8, taper_top=1.0),
             ]
-            assemble(f"DormSupplies_Desk_{t}_Leg_{l}", leg_parts, mat, coll, (lx, 0.35, lz))
+            assemble(f"DormSupplies_Desk_{t}_Leg_{l}", leg_parts, mat, coll, (lx, 0.35, lz),
+                         atlas="dorm", zone="iron", scale=0.6)
 
     # 签字本（薄板 + 折边）
     sheet_parts = [
         box_mesh((0.22, 0.012, 0.30), bevel=0.004, segs=1),
         box_mesh((0.20, 0.008, 0.03), (0, 0.006, -0.13), bevel=0.002, segs=1),
     ]
-    assemble("DormSupplies_SignSheet", sheet_parts, mat, coll, (23.18, 0.766, -75.48))
+    assemble("DormSupplies_SignSheet", sheet_parts, mat, coll, (23.18, 0.766, -75.48),
+             atlas="dorm", zone="linen", scale=0.5)
 
 
 # ══════════════════════════ H. dorm_404_door（5 mesh）═════════════════════════
@@ -700,7 +815,8 @@ def build_404_door(scene, mat):
         box_mesh((0.03, 0.56, 0.82), (-0.045, -0.55, 0), bevel=0.006, segs=1),
         box_mesh((0.03, 0.56, 0.82), (0.045, -0.55, 0), bevel=0.006, segs=1),
     ]
-    assemble("Dorm404_DoorPanel", panel_parts, mat, coll, (door_x, center_y, door_z))
+    assemble("Dorm404_DoorPanel", panel_parts, mat, coll, (door_x, center_y, door_z),
+             atlas="dorm", zone="darkwood", scale=0.9)
 
     # 门楣（旧盒 0.16×0.12×1.28）
     lintel_parts = [
@@ -708,7 +824,8 @@ def build_404_door(scene, mat):
         box_mesh((0.05, 0.05, door_w + 0.06), (0, 0, 0), bevel=0.004, segs=1),
     ]
     assemble("Dorm404_Lintel", lintel_parts, mat, coll,
-             (door_x, floor_y + door_h + 0.06, door_z))
+             (door_x, floor_y + door_h + 0.06, door_z),
+             atlas="dorm", zone="darkwood", scale=0.9)
 
     # 双门套（N/S）
     for tag, z in (("N", door_z - door_w / 2.0 - 0.045), ("S", door_z + door_w / 2.0 + 0.045)):
@@ -716,7 +833,8 @@ def build_404_door(scene, mat):
             box_mesh((0.16, door_h, 0.09), bevel=0.008, segs=2),
             box_mesh((0.05, door_h - 0.12, 0.05), (0, 0, 0), bevel=0.004, segs=1),
         ]
-        assemble(f"Dorm404_Jamb{tag}", jamb_parts, mat, coll, (door_x, center_y, z))
+        assemble(f"Dorm404_Jamb{tag}", jamb_parts, mat, coll, (door_x, center_y, z),
+                 atlas="dorm", zone="darkwood", scale=0.9)
 
     # 旧毛巾：折叠布片 + 褶皱棱（收在旧盒 0.10×0.05×0.42 内）
     towel_parts = [
@@ -729,7 +847,8 @@ def build_404_door(scene, mat):
         towel_parts.append(box_mesh((0.102, 0.018, 0.03), (0, 0.018, fz),
                                     bevel=0.006, segs=2))
     assemble("Dorm404_Towel", towel_parts, mat, coll,
-             (door_x - 0.09, floor_y + 0.03, door_z + 0.18))
+             (door_x - 0.09, floor_y + 0.03, door_z + 0.18),
+             atlas="dorm", zone="linen", scale=0.5)
 
 
 def main() -> int:
