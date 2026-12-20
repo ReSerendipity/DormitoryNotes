@@ -21,6 +21,7 @@ namespace DormitoryNotes.Spike
         private static string WindowPickupShotPath => ReportPaths.ShotFile("p2w-itemsource-window-pickup-screenshot.png");
         private static string PillarRowShotPath => ReportPaths.ShotFile("p2w-itemsource-pillarrow-screenshot.png");
         private static string InfoNoticeShotPath => ReportPaths.ShotFile("info-learn-notice-screenshot.png");
+        private static string PorchTrimShotPath => ReportPaths.ShotFile("p2w-teach-porch-trim-closeup-screenshot.png");
 
         public static bool IsRequested()
         {
@@ -67,6 +68,25 @@ namespace DormitoryNotes.Spike
             camera.LookAt(new Vector3(-15.6f, 3.1f, -54.0f));
             await Wait(0.5f);
             SaveShot(ReportPaths.ShotFile("p2w-teach-window-closeup-screenshot.png"));
+
+            // S53（2026-12-20）二/三号教学楼门廊真模近景：柱础/柱帽/门廊檐口线脚/匾额边框。
+            // 门廊正面被一号楼体量挡住（与 S29 探针同法），本帧临时隐藏 TeachingBuilding* 楼体，
+            // Vis_TeachPorchTrim 门廊饰件为独立兄弟节点，隐藏楼体不影响其可见性；拍后恢复。
+            var hiddenBuildings = new System.Collections.Generic.List<Node3D>();
+            foreach (Node n in GetTree().Root.FindChildren("TeachingBuilding", "Node3D", true, false))
+            {
+                if (n is Node3D t)
+                {
+                    hiddenBuildings.Add(t);
+                    t.Visible = false;
+                }
+            }
+            camera.Position = new Vector3(-14.0f, 1.5f, -49.0f);
+            camera.LookAt(new Vector3(-14.0f, 3.0f, -67.1f));
+            await Wait(0.5f);
+            SaveShot(PorchTrimShotPath);
+            foreach (Node3D t in hiddenBuildings)
+                t.Visible = true;
 
             // 食堂东侧同线一对（同线错开 16m，各拍近景一张）：班主任 (20,-31.5)
             // 2026-12-19：旧机位 (20,1.7,-25) 正对高三办公室（x[17.5,22.5]·z[-29.3,-25.7]）
