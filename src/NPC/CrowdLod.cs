@@ -46,13 +46,13 @@ public partial class CrowdLod : Node3D
         }
 
         _timer = PollSeconds;
-        Node3D? player = SpawnAnchors.ResolvePlayerTransform();
-        if (player == null)
+        // P1-1：视点取当前主相机（游玩=玩家第一人称相机；实拍=取景相机），
+        // 无相机退回玩家锚——与 NpcRiggedLod 同一口径（LodViewEye）。
+        if (!LodViewEye.TryResolve(out Vector3 eye))
         {
             return;
         }
 
-        Vector3 eye = player.GlobalPosition;
         foreach ((Node3D root, Node3D detail, Node3D simple) in _items)
         {
             if (!IsInstanceValid(root) || !IsInstanceValid(detail))

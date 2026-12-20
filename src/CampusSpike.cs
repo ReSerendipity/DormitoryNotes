@@ -117,6 +117,9 @@ public partial class CampusSpike : Node3D
     private readonly Dictionary<int, StandardMaterial3D> _crowdV3Mats = new();
     private StandardMaterial3D? _crowdSkinMat;
 
+    // P1-1：具名 rigged NPC 的近档 HQ（ai_hero_v4_hq）切换器；远档仍是 StudentModel=npc_lod_v1。
+    private NpcRiggedLod? _npcRiggedLod;
+
     // M7X：参考图的教学楼在画面里占高约 35%，当前 16.2m 楼体在 54m 前庭后只有 24%。
     // 不搬楼、不缩前庭（会连带碰撞/室内/任务），只把教学楼视觉簇绕自身中线做
     // S10：1.25× 缩放根已撤销（红线「禁止保留 1.25×」）。教学楼外壳/内隔墙/
@@ -2098,8 +2101,11 @@ public partial class CampusSpike : Node3D
         if (!_crowdV3Tried)
         {
             _crowdV3Tried = true;
+            // P1-1：近档优先 crowd_near.glb（36.5k 面，减面携带 COLOR_0 插值、无 KD 投影碎斑）；
+            // 缺失时退回 crowd_v5/v4/v3（既有 16k 低模链路）。
             string[] paths =
             {
+                "res://assets/art/models/nature/crowd_near.glb",
                 "res://assets/art/models/nature/crowd_v5.glb",
                 "res://assets/art/models/nature/crowd_v4.glb",
                 "res://assets/art/models/nature/crowd_v3.glb",
@@ -2368,6 +2374,30 @@ public partial class CampusSpike : Node3D
                     GD.Print($"[ART-01] {nodeName} rigged npc variant={variant} clips=" +
                              $"{crowdAnim.GetAnimationList().Length} skeleton=" +
                              $"{model.FindChildren("*", "Skeleton3D", true, false).Count}");
+                }
+
+                // P1-1 近档：10.5m 内换全量 HQ 模型（ai_hero_v4_hq，与主角同源同贴图），
+                // 11.5m 外仍用 StudentModel=npc_lod_v1（AUD-257..261 / P1a 的路径口径不变）。
+                // 两档同变换（Position/Rotation 与 model 一致）、同材质、同 idle 循环（同一时刻起播）→ 切换无跳变。
+                var nearScene = ResourceLoader.Exists(NPC.NpcRiggedVisual.NearModelPath)
+                    ? ResourceLoader.Load<PackedScene>(NPC.NpcRiggedVisual.NearModelPath)
+                    : null;
+                if (nearScene?.Instantiate() is Node3D nearModel)
+                {
+                    nearModel.Name = "StudentModelNear";
+                    nearModel.RotationDegrees = model.RotationDegrees;
+                    nearModel.Position = model.Position;
+                    student.AddChild(nearModel);
+                    NPC.NpcRiggedVisual.Apply(nearModel, variant);
+                    var nearAnim = nearModel.FindChild("AnimationPlayer", true, false) as AnimationPlayer;
+                    if (nearAnim != null && nearAnim.HasAnimation("idle"))
+                        nearAnim.Play("idle");
+                    if (_npcRiggedLod == null)
+                    {
+                        _npcRiggedLod = new NpcRiggedLod { Name = "NpcRiggedLod" };
+                        group.AddChild(_npcRiggedLod);
+                    }
+                    _npcRiggedLod.Register(root, nearModel, model);
                 }
             }
             else

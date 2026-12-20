@@ -18,6 +18,11 @@ namespace DormitoryNotes.NPC
         private const string HeadTexturePath =
             "res://assets/art/models/avatar/ai_hero_v4_head_basecolor.png";
 
+        /// <summary>P1-1：具名 NPC 近档（&lt; 10.5m）使用的全量 HQ 模型——就是主角本体资产
+        /// （body 92k + head 15.6k 面，67 骨 / 7 动作），远档仍是 npc_lod_v1（StudentModel）。</summary>
+        public const string NearModelPath =
+            "res://assets/art/models/avatar/ai_hero_v4_hq.glb";
+
         /// <summary>六套校服乘色（白底图集上做低饱和染色，避免把脸/手带色）。</summary>
         private static readonly Color[] UniformTints =
         {
