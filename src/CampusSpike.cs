@@ -1375,13 +1375,34 @@ public partial class CampusSpike : Node3D
             Name = "ShellCollider",
             Shape = new BoxShape3D { Size = new Vector3(0.9f, 2.2f, 0.9f) },
         });
-        shell.AddChild(new MeshInstance3D
-        {
-            Name = "ShellMesh",
-            Mesh = new BoxMesh { Size = new Vector3(0.9f, 2.2f, 0.9f) },
-            MaterialOverride = shellMat,
-        });
         booth.AddChild(shell);
+
+        // D2（2026-12-20）真模电话亭：原 ShellMesh 0.9×2.2×0.9 方盒换成 Blender 真模
+        // phone_booth.glb（四角立柱/侧围板+上亮子玻璃/额枋挑檐/招牌板/话机+听筒+按键+螺旋线/
+        // 写字台/踢脚板）。碰撞仍由 Shell/ShellCollider（0.9×2.2×0.9）承担，PhoneSign 不动。
+        var boothKit = InstantiateSiteAsset(SiteAssetDir, "phone_booth", booth, "PhoneBoothKit",
+            Vector3.Zero);
+        if (boothKit != null)
+        {
+            StandardMaterial3D signMat = GeometryKit.Solid("PhoneBoothSignMat",
+                new Color(0.20f, 0.32f, 0.28f));
+            StandardMaterial3D phoneMat = GeometryKit.Solid("PhoneBoothPhoneMat",
+                new Color(0.23f, 0.25f, 0.26f));
+            phoneMat.MetallicSpecular = 0.35f;
+            phoneMat.Roughness = 0.55f;
+            Material boothGlass = BuildWindowGlass();
+            foreach (Node bn in boothKit.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (bn is not MeshInstance3D boothMesh)
+                    continue;
+                string bname = boothMesh.Name.ToString();
+                boothMesh.MaterialOverride = bname.StartsWith("PhoneBooth_Glass") ? boothGlass
+                    : bname.StartsWith("PhoneBooth_Sign") ? signMat
+                    : bname.StartsWith("PhoneBooth_Phone") ? phoneMat
+                    : shellMat;
+                boothMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
+            }
+        }
 
         // 招牌（无碰撞）：源仓 fontSize 1.0 / characterSize 0.16 → 世界字高 0.16m
         // （FontSize×PixelSize=32×0.005），4 字总宽 0.64m < 亭宽 0.9m。
@@ -3017,7 +3038,19 @@ public partial class CampusSpike : Node3D
         rail.MetallicSpecular = 0.55f;
         rail.Roughness = 0.34f;
         StandardMaterial3D trunk = GeometryKit.Solid("DormDressTrunk", new Color(0.33f, 0.34f, 0.35f));
+        trunk.MetallicSpecular = 0.30f;
+        trunk.Roughness = 0.55f;
         StandardMaterial3D boxMat = GeometryKit.Solid("DormDressBox", new Color(0.50f, 0.52f, 0.52f));
+        StandardMaterial3D doorPaint = GeometryKit.Solid("DormDressDoor", new Color(0.13f, 0.27f, 0.20f));
+        doorPaint.Roughness = 0.42f;
+        doorPaint.MetallicSpecular = 0.38f;
+        StandardMaterial3D brass = GeometryKit.Solid("DormDressBrass", new Color(0.69f, 0.55f, 0.27f));
+        brass.MetallicSpecular = 0.78f;
+        brass.Roughness = 0.30f;
+        StandardMaterial3D meterGlass = GeometryKit.Solid("DormDressMeterGlass", new Color(0.08f, 0.11f, 0.14f));
+        meterGlass.MetallicSpecular = 0.65f;
+        meterGlass.Roughness = 0.12f;
+        Material doorGlass = BuildWindowGlass();
         foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
         {
             if (node is not MeshInstance3D mesh)
@@ -3026,6 +3059,11 @@ public partial class CampusSpike : Node3D
             Material m = n.StartsWith("DormDress_Step") ? concrete
                 : n.StartsWith("DormDress_Rail") ? rail
                 : n.StartsWith("DormDress_Trunk") ? trunk
+                : n.StartsWith("DormDress_DoorHandle") ? brass
+                : n.StartsWith("DormDress_MeterKnob") ? brass
+                : n.StartsWith("DormDress_DoorGlass") ? doorGlass
+                : n.StartsWith("DormDress_MeterGlass") ? meterGlass
+                : n.StartsWith("DormDress_Door") ? doorPaint
                 : boxMat;
             mesh.MaterialOverride = m;
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;

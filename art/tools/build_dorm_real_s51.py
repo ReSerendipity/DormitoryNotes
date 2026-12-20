@@ -1,18 +1,26 @@
-"""D（2026-12-20）宿舍近景样板：Blender 真模（非拼方盒）。
-- dorm_window_real：真窗模块（窗套线脚 + 框 + 扇 + 十字梃 + 剖面窗台 + 牛腿 + 叠级窗楣 + 拱心石 + 玻璃）
-  局部原点=窗洞中心墙面，+Z 朝外，按 1.6×1.4 尺寸建；两个 mesh：DormWin_Frame / DormWin_Glass。
-- dorm_dressing：入口石材门套（门柱/柱础/柱头/门楣/檐口/拱心石）+ 倒角台阶 +
-  圆管弯头扶手（顶管/中管/立柱/墙面法兰）+ 圆管线槽（横管/竖管/弯头/管卡）+ 倒角接线盒/电表箱。
-  入口中心 x=16.0（楼体中心，正面真门洞 x∈[15.4,16.6]）；线槽绕开门洞分左右两段。
-- site_dorm_door_canopy：真模雨棚（斜挑板+檐口滴水条 + 两侧圆钢拉杆+墙面法兰），3 个节点 DoorCanopy_*。
+"""D2（2026-12-20）宿舍近景样板 v2：Blender 真模细化（倒角 3 段 + 锐边平滑着色 +
+剖面线脚 + 圆管扫掠 + 圆环扫掠 + 敞开门扇/格栅/管阀细节）。
 
-建模手段：bmesh 倒角（bevel segments 2~3）、闭合剖面沿 X 挤出（线脚/窗台/挑板）、
-圆截面沿圆角折线扫掠（圆管/扶手/拉杆）。全部烘焙世界/局部坐标，导出 --no-tex，运行期换共享材质。
+产物（4 个集合，一次导出）：
+- dorm_window_real：真窗模块（外窗套+珠线环+主框+内扇+十字梃+窗执手+曲线剖面窗台/滴水条/
+  卷涡牛腿+牙饰+叠级窗楣+拱心石+玻璃）；DormWin_Frame / DormWin_Glass。
+- dorm_dressing：入口真模 v2——石材门套（门柱/柱础/柱头/门楣/檐口/拱心石）+ 带侧颊/圆鼻台阶 +
+  圆管弯头扶手（带接头箍）+ 圆管线槽（绕门分段/管卡/阀门手轮/竖管）+ 接线盒 + 电表箱（表门/表镜/旋钮/合页）+
+  敞开的双扇格栅门（门框/门槛/四段门板/玻璃/中梃/球形执手）。
+  节点：DormDress_Step / Rail_L,R / Trunk / Junc_A,B / Meter / MeterGlass / MeterKnob /
+        Door / DoorGlass / DoorHandle。
+- site_dorm_door_canopy：斜挑雨棚板 + 檐口滴水条 + 檐沟圆管 + 底部檩条 + 圆钢拉杆（墙座/端座/垫圈）。
+- ac_unit：真模空调外机（圆角机壳/风扇罩环/百叶/铭牌 + 风扇背板/同心格栅环/辐条/轮毂 +
+  两片三角形牛腿支架）——节点名保持 AcBody / AcFan / AcBracket。
+
+建模手段：bmesh 倒角（segments 3）、闭合剖面沿 X 挤出（线脚/窗台/挑板/支架）、
+圆截面沿折线/圆环扫掠（圆管/扶手/拉杆/格栅环）、锐边角阈值平滑着色（面 smooth + 边 sharp）。
+坐标：Godot (x,y,z) → Blender (x,-z,y)；导出 --no-tex，运行期换共享材质。
 
 用法：
     blender -b --factory-startup -P art/tools/build_dorm_real_s51.py -- --out art/src/site/dorm_real_s51.blend
     blender -b art/src/site/dorm_real_s51.blend -P art/tools/export_kit.py -- \
-        --out assets/art/models/site --only dorm_window_real,dorm_dressing,site_dorm_door_canopy --no-tex
+        --out assets/art/models/site --only dorm_window_real,dorm_dressing,site_dorm_door_canopy,ac_unit --no-tex
 """
 from __future__ import annotations
 
@@ -33,20 +41,29 @@ def parse_args() -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-# Godot (x, y, z) -> Blender (x, -z, y)
 def G(p):
+    """Godot (x, y, z) -> Blender (x, -z, y)."""
     return (p[0], -p[2], p[1])
 
 
-def mesh_from_bm(bm):
+def mesh_from_bm(bm, smooth=True, sharp_deg=38.0):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if smooth:
+        lim = math.radians(sharp_deg)
+        for f in bm.faces:
+            f.smooth = True
+        for e in bm.edges:
+            if len(e.link_faces) == 2:
+                e.smooth = e.calc_face_angle(0.0) < lim
+            else:
+                e.smooth = False
     me = bpy.data.meshes.new("tmp")
     bm.to_mesh(me)
     bm.free()
     return me
 
 
-def bevel_bm(bm, width, segs=2):
+def bevel_bm(bm, width, segs=3):
     if width <= 0:
         return
     bmesh.ops.bevel(bm, geom=list(bm.verts) + list(bm.edges), offset=width,
@@ -54,8 +71,7 @@ def bevel_bm(bm, width, segs=2):
                     affect='EDGES', clamp_overlap=True)
 
 
-def box_mesh(size, center, bevel=0.0, segs=2, taper_bot=1.0, taper_top=1.0):
-    """Godot size/center；taper_bot/top 对顶/底 XZ 截面等比收缩（牛腿/拱心石）。"""
+def box_mesh(size, center, bevel=0.0, segs=3, taper_bot=1.0, taper_top=1.0):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     sx, sy, sz = size
@@ -75,8 +91,7 @@ def box_mesh(size, center, bevel=0.0, segs=2, taper_bot=1.0, taper_top=1.0):
     return mesh_from_bm(bm)
 
 
-def ring_mesh(ow, oh, iw, ih, z0, z1, cx=0.0, cy=0.0, bevel=0.0, segs=2):
-    """Godot XY 平面矩形环（外 ow×oh、内 iw×ih）沿 Z 从 z0 挤到 z1。"""
+def ring_mesh(ow, oh, iw, ih, z0, z1, cx=0.0, cy=0.0, bevel=0.0, segs=3):
     bm = bmesh.new()
 
     def rect(w, h, z):
@@ -97,8 +112,8 @@ def ring_mesh(ow, oh, iw, ih, z0, z1, cx=0.0, cy=0.0, bevel=0.0, segs=2):
     return mesh_from_bm(bm)
 
 
-def profile_mesh(profile_zy, x0, x1, bevel=0.0, segs=2):
-    """Godot (z,y) 闭合剖面沿 X 从 x0 挤到 x1（线脚/窗台/挑板）。"""
+def profile_mesh(profile_zy, x0, x1, bevel=0.0, segs=3):
+    """Godot (z,y) 闭合剖面沿 X 从 x0 挤到 x1。"""
     bm = bmesh.new()
     vs = [bm.verts.new((x0, -p[0], p[1])) for p in profile_zy]
     f = bm.faces.new(vs)
@@ -110,8 +125,7 @@ def profile_mesh(profile_zy, x0, x1, bevel=0.0, segs=2):
     return mesh_from_bm(bm)
 
 
-def fillet_path(pts, radius, steps=6):
-    """Godot 折线 -> 内角圆角路径（逐点采样二次贝塞尔）。"""
+def fillet_path(pts, radius, steps=7):
     if len(pts) < 3:
         return [tuple(p) for p in pts]
     out = [tuple(pts[0])]
@@ -132,7 +146,7 @@ def fillet_path(pts, radius, steps=6):
     return out
 
 
-def tube_mesh(points_godot, radius, sides=10, caps=True):
+def tube_mesh(points_godot, radius, sides=12, caps=True):
     """圆截面沿折线扫掠（平行输运标架）。"""
     pts = []
     for p in points_godot:
@@ -172,7 +186,7 @@ def tube_mesh(points_godot, radius, sides=10, caps=True):
     return mesh_from_bm(bm)
 
 
-def cyl_mesh(center, radius, depth, axis='z', sides=14):
+def cyl_mesh(center, radius, depth, axis='z', sides=16):
     cx, cy, cz = center
     h = depth / 2
     if axis == 'x':
@@ -184,6 +198,21 @@ def cyl_mesh(center, radius, depth, axis='z', sides=14):
     return tube_mesh([a, b], radius, sides=sides)
 
 
+def loop_ring(center, radius, tube_r, axis='z', sides=8, seg=22):
+    """闭合圆环管（格栅环/手轮）。"""
+    cx, cy, cz = center
+    pts = []
+    for i in range(seg + 1):
+        a = 2 * math.pi * i / seg
+        if axis == 'z':
+            pts.append((cx + radius * math.cos(a), cy + radius * math.sin(a), cz))
+        elif axis == 'y':
+            pts.append((cx + radius * math.cos(a), cy, cz + radius * math.sin(a)))
+        else:
+            pts.append((cx, cy + radius * math.cos(a), cz + radius * math.sin(a)))
+    return tube_mesh(pts, tube_r, sides=sides, caps=False)
+
+
 def assemble(name, meshes, mat, coll):
     bm = bmesh.new()
     for me in meshes:
@@ -193,135 +222,330 @@ def assemble(name, meshes, mat, coll):
     bm.free()
     for me in meshes:
         bpy.data.meshes.remove(me)
+    # 合并后重新按角度标记锐边（子网格原有锐边已转成顶点法线；这里统一重算）
+    b2 = bmesh.new()
+    b2.from_mesh(out)
+    for f in b2.faces:
+        f.smooth = True
+    lim = math.radians(38.0)
+    for e in b2.edges:
+        if len(e.link_faces) == 2:
+            e.smooth = e.calc_face_angle(0.0) < lim
+        else:
+            e.smooth = False
+    b2.to_mesh(out)
+    b2.free()
     out.materials.append(mat)
     ob = bpy.data.objects.new(name, out)
     coll.objects.link(ob)
     return ob
 
 
-# ────────────────────────── 1. 真窗模块 ──────────────────────────
+# ────────────────────────── 1. 真窗模块 v2 ──────────────────────────
 def build_window(coll, mat):
     W, H = 1.6, 1.4
     frame = []
-    frame.append(ring_mesh(W + 0.26, H + 0.26, W, H, -0.02, 0.045, bevel=0.010, segs=2))
-    frame.append(ring_mesh(W, H, W - 0.24, H - 0.24, -0.02, 0.085, bevel=0.010, segs=2))
-    frame.append(ring_mesh(W - 0.24, H - 0.24, W - 0.34, H - 0.34, 0.05, 0.11, bevel=0.007, segs=2))
-    frame.append(box_mesh((0.055, H - 0.34, 0.055), (0.0, 0.0, 0.082), bevel=0.007))
-    frame.append(box_mesh((W - 0.34, 0.046, 0.055), (0.0, 0.0, 0.082), bevel=0.007))
-    sill_prof = [(-0.02, -0.84), (0.24, -0.84), (0.24, -0.878), (0.20, -0.925), (-0.02, -0.925)]
-    frame.append(profile_mesh(sill_prof, -(W / 2 + 0.17), W / 2 + 0.17, bevel=0.008, segs=2))
-    frame.append(box_mesh((W + 0.30, 0.035, 0.03), (0.0, -0.947, 0.165), bevel=0.006))
+    # 外窗套线脚（宽 0.13 环带）+ 珠线压边环
+    frame.append(ring_mesh(W + 0.26, H + 0.26, W, H, -0.02, 0.048, bevel=0.012, segs=3))
+    frame.append(ring_mesh(W + 0.03, H + 0.03, W, H, 0.018, 0.072, bevel=0.008, segs=2))
+    # 主框 + 内扇
+    frame.append(ring_mesh(W, H, W - 0.24, H - 0.24, -0.02, 0.085, bevel=0.012, segs=3))
+    frame.append(ring_mesh(W - 0.24, H - 0.24, W - 0.34, H - 0.34, 0.05, 0.112, bevel=0.008, segs=3))
+    # 十字中梃（圆鼓边）
+    frame.append(box_mesh((0.055, H - 0.34, 0.058), (0.0, 0.0, 0.083), bevel=0.010, segs=3))
+    frame.append(box_mesh((W - 0.34, 0.046, 0.058), (0.0, 0.0, 0.083), bevel=0.010, segs=3))
+    # 窗执手（右扇竖梃上，小圆座 + 拨杆）
+    frame.append(cyl_mesh((0.60, 0.02, 0.118), 0.024, 0.016, axis='z', sides=14))
+    frame.append(box_mesh((0.020, 0.095, 0.022), (0.60, -0.022, 0.136), bevel=0.006, segs=2))
+    # 曲线剖面窗台（鼻口卷边 + 底收凹）+ 滴水条
+    sill_prof = [(-0.02, -0.84), (0.245, -0.84), (0.245, -0.855), (0.232, -0.868),
+                 (0.175, -0.878), (0.15, -0.888), (-0.02, -0.888)]
+    frame.append(profile_mesh(sill_prof, -(W / 2 + 0.17), W / 2 + 0.17, bevel=0.007, segs=2))
+    frame.append(box_mesh((W + 0.30, 0.030, 0.028), (0.0, -0.905, 0.165), bevel=0.006, segs=2))
+    # 卷涡牛腿 ×2（收底块 + 底部卷涡柱）
     for sx in (-0.64, 0.64):
-        frame.append(box_mesh((0.085, 0.13, 0.145), (sx, -0.985, 0.075),
-                              bevel=0.008, taper_bot=0.6))
-    lintel_prof = [(-0.015, 0.835), (0.115, 0.835), (0.115, 0.875), (0.085, 0.905),
-                   (0.085, 0.93), (0.05, 0.955), (-0.015, 0.955)]
-    frame.append(profile_mesh(lintel_prof, -(W / 2 + 0.19), W / 2 + 0.19, bevel=0.005, segs=2))
+        frame.append(box_mesh((0.09, 0.135, 0.15), (sx, -0.972, 0.075),
+                              bevel=0.010, taper_bot=0.55))
+        frame.append(cyl_mesh((sx, -1.030, 0.130), 0.032, 0.092, axis='x', sides=14))
+    # 叠级窗楣（曲线剖面）+ 牙饰 9 枚 + 拱心石
+    lintel_prof = [(-0.015, 0.835), (0.118, 0.835), (0.118, 0.862), (0.104, 0.878),
+                   (0.104, 0.902), (0.082, 0.915), (0.082, 0.94), (0.048, 0.962),
+                   (-0.015, 0.962)]
+    frame.append(profile_mesh(lintel_prof, -(W / 2 + 0.19), W / 2 + 0.19, bevel=0.006, segs=3))
+    for i in range(9):
+        dx = -0.60 + 0.15 * i
+        frame.append(box_mesh((0.075, 0.052, 0.038), (dx, 0.815, 0.066), bevel=0.006, segs=2))
     frame.append(box_mesh((0.20, 0.24, 0.12), (0.0, 0.905, 0.065),
-                          bevel=0.008, taper_bot=0.74))
+                          bevel=0.010, segs=3, taper_bot=0.74))
     assemble("DormWin_Frame", frame, mat, coll)
     glass = box_mesh((W - 0.19, H - 0.19, 0.004), (0.0, 0.0, 0.066))
     assemble("DormWin_Glass", [glass], mat, coll)
 
 
-# ────────────────────────── 2. 入口真模（世界坐标，入口中心 x=16.0） ──────────────────────────
+# ────────────────────────── 2. 入口真模 v2（入口中心 x=16） ──────────────────────────
 def build_dressing(coll, mat):
     zw = -79.0
     cx = 16.0
 
-    # 台阶：平台 + 下级踏步（倒角 3 段）
+    # 台阶：平台 + 下级踏步（倒角 3 段）+ 圆鼻 + 两侧颊墙
     steps = [
-        box_mesh((1.86, 0.10, 0.62), (cx, 0.075, -78.68), bevel=0.018, segs=3),
-        box_mesh((2.10, 0.06, 0.34), (cx, 0.045, -78.20), bevel=0.016, segs=3),
+        box_mesh((1.86, 0.10, 0.62), (cx, 0.075, -78.68), bevel=0.022, segs=3),
+        box_mesh((2.10, 0.06, 0.34), (cx, 0.045, -78.20), bevel=0.018, segs=3),
+        cyl_mesh((cx, 0.104, -78.372), 0.019, 1.86, axis='x', sides=14),
+        cyl_mesh((cx, 0.066, -78.032), 0.016, 2.10, axis='x', sides=14),
     ]
+    for sx in (-0.98, 0.98):
+        steps.append(box_mesh((0.10, 0.135, 0.62), (cx + sx, 0.0675, -78.68), bevel=0.016, segs=3))
+    for sx in (-1.10, 1.10):
+        steps.append(box_mesh((0.10, 0.085, 0.34), (cx + sx, 0.0425, -78.20), bevel=0.014, segs=3))
     # 石材门套：门柱 / 柱础 / 柱头 / 门楣 / 檐口 / 拱心石（门洞 x∈[15.4,16.6]）
     for x in (cx - 0.67, cx + 0.67):
-        steps.append(box_mesh((0.14, 2.40, 0.11), (x, 1.30, zw + 0.055), bevel=0.012))
-        steps.append(box_mesh((0.19, 0.34, 0.15), (x, 0.17, zw + 0.075), bevel=0.012))
-        steps.append(box_mesh((0.19, 0.10, 0.15), (x, 2.47, zw + 0.075), bevel=0.010))
-    steps.append(box_mesh((1.86, 0.15, 0.16), (cx, 2.525, zw + 0.08), bevel=0.012))
-    steps.append(box_mesh((1.98, 0.055, 0.22), (cx, 2.635, zw + 0.11), bevel=0.010))
-    steps.append(box_mesh((0.20, 0.26, 0.14), (cx, 2.56, zw + 0.10), bevel=0.008, taper_bot=0.74))
+        steps.append(box_mesh((0.14, 2.34, 0.11), (x, 1.29, zw + 0.055), bevel=0.014, segs=3))
+        steps.append(box_mesh((0.19, 0.34, 0.15), (x, 0.17, zw + 0.075), bevel=0.014, segs=3))
+        steps.append(box_mesh((0.175, 0.07, 0.14), (x, 2.36, zw + 0.07), bevel=0.010, segs=2))
+        steps.append(box_mesh((0.20, 0.10, 0.15), (x, 2.47, zw + 0.075), bevel=0.012, segs=3))
+    steps.append(box_mesh((1.86, 0.15, 0.16), (cx, 2.525, zw + 0.08), bevel=0.014, segs=3))
+    steps.append(box_mesh((1.98, 0.055, 0.22), (cx, 2.635, zw + 0.11), bevel=0.012, segs=3))
+    steps.append(box_mesh((0.20, 0.26, 0.14), (cx, 2.56, zw + 0.10), bevel=0.010, segs=3, taper_bot=0.74))
+    # 门框：两竖框 + 上槛 + 门槛（门扇敞开后的框体）
+    steps.append(box_mesh((0.06, 2.30, 0.15), (15.43, 1.28, zw + 0.15), bevel=0.010, segs=2))
+    steps.append(box_mesh((0.06, 2.30, 0.15), (16.57, 1.28, zw + 0.15), bevel=0.010, segs=2))
+    steps.append(box_mesh((1.20, 0.06, 0.15), (cx, 2.40, zw + 0.15), bevel=0.010, segs=2))
     assemble("DormDress_Step", steps, mat, coll)
 
-    # 扶手栏杆（两侧）：圆管顶扶手（弯头下地）+ 中横管 + 立柱 + 墙/地法兰
+    # 门槛（深色金属压条）
+    assemble("DormDress_DoorThreshold",
+             [box_mesh((1.12, 0.030, 0.16), (cx, 0.108, zw + 0.16), bevel=0.008, segs=2)],
+             mat, coll)
+
+    # 敞开的双扇格栅门（90° 内开，沿 Z 轴向室内；左右镜像）
+    door_leaves = []
+    door_glass = []
+    door_handle = []
+    for side, xhinge, sgn in (("L", 15.46, 1.0), ("R", 16.54, -1.0)):
+        cxl = xhinge + sgn * 0.0225         # 门扇厚度中心平面
+        z0 = -78.84                         # 铰链端
+        z1 = z0 - 0.575                     # 门扇末端
+        # 门扇厚板按玻璃开洞拆成 4 块：下/上/铰链侧/锁侧
+        gz0, gz1 = z0 - 0.10, z0 - 0.475    # 玻璃洞口（沿 z）
+        gy0, gy1 = 1.16, 1.76               # 玻璃洞口（沿 y）
+        door_leaves.append(box_mesh((0.045, gy0 - 0.13, 0.575), (cxl, (0.13 + gy0) / 2, (z0 + z1) / 2), bevel=0.008, segs=2))
+        door_leaves.append(box_mesh((0.045, 2.43 - gy1, 0.575), (cxl, (gy1 + 2.43) / 2, (z0 + z1) / 2), bevel=0.008, segs=2))
+        door_leaves.append(box_mesh((0.045, gy1 - gy0, z0 - gz0), (cxl, (gy0 + gy1) / 2, (z0 + gz0) / 2), bevel=0.008, segs=2))
+        door_leaves.append(box_mesh((0.045, gy1 - gy0, gz1 - z1), (cxl, (gy0 + gy1) / 2, (gz1 + z1) / 2), bevel=0.008, segs=2))
+        # 双面凸起门梃/冒头（厚 0.018）
+        for s in (-1.0, 1.0):
+            fx = cxl + s * 0.0315
+            door_leaves.append(box_mesh((0.018, 2.30, 0.075), (fx, 1.28, z0 - 0.0375), bevel=0.006, segs=2))
+            door_leaves.append(box_mesh((0.018, 2.30, 0.065), (fx, 1.28, z1 + 0.0325), bevel=0.006, segs=2))
+            door_leaves.append(box_mesh((0.018, 0.22, 0.435), (fx, 0.24, (z0 + z1) / 2), bevel=0.006, segs=2))
+            door_leaves.append(box_mesh((0.018, 0.10, 0.435), (fx, 1.11, (z0 + z1) / 2), bevel=0.006, segs=2))
+            door_leaves.append(box_mesh((0.018, 0.14, 0.435), (fx, 2.36, (z0 + z1) / 2), bevel=0.006, segs=2))
+            door_leaves.append(box_mesh((0.016, 0.60, 0.030), (fx, (gy0 + gy1) / 2, (gz0 + gz1) / 2), bevel=0.005, segs=2))
+            door_leaves.append(box_mesh((0.016, 0.030, 0.375), (fx, (gy0 + gy1) / 2, (gz0 + gz1) / 2), bevel=0.005, segs=2))
+        # 玻璃
+        door_glass.append(box_mesh((0.012, gy1 - gy0, gz0 - gz1), (cxl, (gy0 + gy1) / 2, (gz0 + gz1) / 2)))
+        # 执手（双面：圆座 + 长拨杆）
+        for s in (-1.0, 1.0):
+            hx = cxl + s * 0.052
+            door_handle.append(cyl_mesh((hx - s * 0.012, 1.02, z1 + 0.075), 0.026, 0.024, axis='x', sides=14))
+            door_handle.append(box_mesh((0.018, 0.026, 0.115), (hx, 1.02, z1 + 0.125), bevel=0.006, segs=2))
+    assemble("DormDress_Door", door_leaves, mat, coll)
+    assemble("DormDress_DoorGlass", door_glass, mat, coll)
+    assemble("DormDress_DoorHandle", door_handle, mat, coll)
+
+    # 扶手栏杆（两侧）：圆管顶扶手（弯头下地）+ 中横管 + 立柱 + 接头箍 + 墙/地法兰
     for side, x in (("L", cx - 0.83), ("R", cx + 0.83)):
         parts = []
-        top_path = fillet_path([(x, 0.95, zw + 0.03), (x, 0.95, -76.86), (x, 0.045, -76.86)], 0.09)
-        parts.append(tube_mesh(top_path, 0.028, sides=12))
-        parts.append(tube_mesh([(x, 0.56, zw + 0.03), (x, 0.56, -76.86)], 0.017, sides=10))
-        parts.append(tube_mesh([(x, 0.04, -77.86), (x, 0.935, -77.86)], 0.024, sides=12))
-        parts.append(cyl_mesh((x, 0.95, zw + 0.012), 0.050, 0.024, axis='z'))
-        parts.append(cyl_mesh((x, 0.56, zw + 0.012), 0.044, 0.024, axis='z'))
-        parts.append(cyl_mesh((x, 0.035, -76.86), 0.050, 0.03, axis='y'))
-        parts.append(cyl_mesh((x, 0.035, -77.86), 0.050, 0.03, axis='y'))
+        top_path = fillet_path([(x, 0.95, zw + 0.03), (x, 0.95, -76.86), (x, 0.045, -76.86)], 0.10)
+        parts.append(tube_mesh(top_path, 0.032, sides=14))
+        parts.append(tube_mesh([(x, 0.56, zw + 0.03), (x, 0.56, -76.86)], 0.018, sides=12))
+        parts.append(tube_mesh([(x, 0.04, -77.86), (x, 0.935, -77.86)], 0.025, sides=14))
+        parts.append(cyl_mesh((x, 0.93, -77.86), 0.036, 0.045, axis='y', sides=16))
+        parts.append(cyl_mesh((x, 0.56, -77.86), 0.034, 0.040, axis='y', sides=16))
+        parts.append(cyl_mesh((x, 0.95, zw + 0.012), 0.060, 0.026, axis='z', sides=18))
+        parts.append(cyl_mesh((x, 0.56, zw + 0.012), 0.048, 0.024, axis='z', sides=16))
+        parts.append(cyl_mesh((x, 0.035, -76.86), 0.055, 0.032, axis='y', sides=18))
+        parts.append(cyl_mesh((x, 0.035, -77.86), 0.055, 0.032, axis='y', sides=18))
         assemble(f"DormDress_Rail_{side}", parts, mat, coll)
 
-    # 外露圆管线槽（世界）：主横管 y=1.20 绕开门洞分左右两段（左 9.05..15.18，右 17.05..25.53 弯头下地）；
-    # 细管 y=1.42 进电表箱顶；左端竖管上行；管卡若干
+    # 外露圆管线槽：主横管 y=1.20 绕门分左右两段；细管进电表箱顶；左端竖管上行 + 阀门手轮；管卡
     zp = zw + 0.075
     pipes = []
-    pipes.append(tube_mesh([(9.05, 1.20, zp), (15.18, 1.20, zp)], 0.030, sides=12))
+    pipes.append(tube_mesh([(9.05, 1.20, zp), (15.16, 1.20, zp)], 0.030, sides=14))
     pipes.append(tube_mesh(fillet_path([(17.05, 1.20, zp), (25.53, 1.20, zp), (25.53, 0.04, zp)], 0.12),
-                           0.030, sides=12))
-    pipes.append(cyl_mesh((9.05, 1.20, zw + 0.025), 0.052, 0.05, axis='z'))
-    pipes.append(cyl_mesh((15.18, 1.20, zw + 0.025), 0.052, 0.05, axis='z'))
-    pipes.append(cyl_mesh((17.05, 1.20, zw + 0.025), 0.052, 0.05, axis='z'))
-    pipes.append(cyl_mesh((25.53, 0.03, zp), 0.050, 0.035, axis='y'))
+                           0.030, sides=14))
+    pipes.append(cyl_mesh((9.05, 1.20, zw + 0.025), 0.056, 0.05, axis='z', sides=16))
+    pipes.append(cyl_mesh((15.16, 1.20, zw + 0.025), 0.056, 0.05, axis='z', sides=16))
+    pipes.append(cyl_mesh((17.05, 1.20, zw + 0.025), 0.056, 0.05, axis='z', sides=16))
+    pipes.append(cyl_mesh((25.53, 0.03, zp), 0.052, 0.036, axis='y', sides=16))
     thin_path = fillet_path([(9.05, 1.42, zp - 0.01), (17.4, 1.42, zp - 0.01), (17.4, 1.74, zp - 0.01)], 0.08)
-    pipes.append(tube_mesh(thin_path, 0.019, sides=10))
-    pipes.append(cyl_mesh((9.05, 1.42, zw + 0.025), 0.038, 0.05, axis='z'))
-    pipes.append(tube_mesh([(9.05, 1.18, zp), (9.05, 3.62, zp)], 0.030, sides=12))
-    pipes.append(cyl_mesh((9.05, 3.62, zw + 0.02), 0.050, 0.05, axis='z'))
-    pipes.append(cyl_mesh((9.05, 1.20, zp), 0.042, 0.05, axis='y'))
+    pipes.append(tube_mesh(thin_path, 0.019, sides=12))
+    pipes.append(cyl_mesh((9.05, 1.42, zw + 0.025), 0.040, 0.05, axis='z', sides=14))
+    pipes.append(tube_mesh([(9.05, 1.18, zp), (9.05, 3.62, zp)], 0.030, sides=14))
+    pipes.append(cyl_mesh((9.05, 3.62, zw + 0.02), 0.054, 0.05, axis='z', sides=16))
+    pipes.append(cyl_mesh((9.05, 1.20, zp), 0.045, 0.055, axis='y', sides=16))
+    # 竖管闸阀手轮（y=2.20）
+    pipes.append(cyl_mesh((9.05, 2.20, zp), 0.042, 0.075, axis='y', sides=16))
+    pipes.append(cyl_mesh((9.05, 2.20, zp + 0.068), 0.016, 0.09, axis='z', sides=10))
+    pipes.append(loop_ring((9.05, 2.20, zp + 0.118), 0.080, 0.011, axis='z', sides=8, seg=20))
+    # 管卡（鞍座 + 箍环）
     for cxp in (11.3, 14.2, 18.3, 20.0, 23.0):
-        pipes.append(cyl_mesh((cxp, 1.20, zp), 0.043, 0.03, axis='x'))
+        pipes.append(cyl_mesh((cxp, 1.20, zp), 0.044, 0.032, axis='x', sides=14))
+        pipes.append(box_mesh((0.036, 0.085, 0.030), (cxp, 1.20, zw + 0.02), bevel=0.006, segs=2))
     for cyp in (2.45, 3.20):
-        pipes.append(cyl_mesh((9.05, cyp, zp), 0.043, 0.03, axis='y'))
-    pipes.append(tube_mesh([(17.4, 1.15, zp), (17.4, 0.04, zp)], 0.018, sides=10))
+        pipes.append(cyl_mesh((9.05, cyp, zp), 0.044, 0.032, axis='y', sides=14))
+        pipes.append(box_mesh((0.085, 0.036, 0.030), (9.05, cyp, zw + 0.02), bevel=0.006, segs=2))
+    pipes.append(tube_mesh([(17.4, 1.15, zp), (17.4, 0.04, zp)], 0.018, sides=12))
     assemble("DormDress_Trunk", pipes, mat, coll)
 
-    # 接线盒 ×2（倒角箱体 + 盖板 + 四角螺钉；位于窗间空白墙 x=13.4 / 21.0）
+    # 接线盒 ×2（倒角箱 + 盖板 + 四角螺钉）
     for tag, jx in (("A", 13.4), ("B", 21.0)):
         parts = [
-            box_mesh((0.28, 0.36, 0.09), (jx, 1.20, zw + 0.055), bevel=0.012),
-            box_mesh((0.23, 0.31, 0.025), (jx, 1.20, zw + 0.108), bevel=0.008),
+            box_mesh((0.28, 0.36, 0.09), (jx, 1.20, zw + 0.055), bevel=0.014, segs=3),
+            box_mesh((0.23, 0.31, 0.025), (jx, 1.20, zw + 0.108), bevel=0.010, segs=2),
         ]
         for dx in (-0.085, 0.085):
             for dy in (-0.12, 0.12):
                 parts.append(cyl_mesh((jx + dx, 1.20 + dy, zw + 0.122), 0.010, 0.012, axis='z', sides=8))
         assemble(f"DormDress_Junc_{tag}", parts, mat, coll)
 
-    # 电表箱（倒角箱 + 表门 + 表盘窗框 + 表盘 + 旋钮 + 合页；门楣与窗 19 之间 x=17.4）
+    # 电表箱：倒角箱 + 表门 + 表盘窗框 + 表盘 + 表镜 + 旋钮 + 合页
     mx, my = 17.4, 1.42
     meter = [
-        box_mesh((0.42, 0.54, 0.10), (mx, my, zw + 0.06), bevel=0.014),
-        box_mesh((0.34, 0.44, 0.03), (mx, my, zw + 0.122), bevel=0.010),
-        ring_mesh(0.20, 0.16, 0.16, 0.12, zw + 0.135, zw + 0.155, cx=mx, cy=my + 0.08, bevel=0.004),
-        cyl_mesh((mx, my + 0.08, zw + 0.142), 0.052, 0.012, axis='z', sides=16),
-        cyl_mesh((mx + 0.16, my - 0.12, zw + 0.126), 0.014, 0.04, axis='z', sides=10),
+        box_mesh((0.42, 0.54, 0.10), (mx, my, zw + 0.06), bevel=0.016, segs=3),
+        box_mesh((0.34, 0.44, 0.03), (mx, my, zw + 0.122), bevel=0.012, segs=2),
+        ring_mesh(0.20, 0.16, 0.16, 0.12, zw + 0.135, zw + 0.157, cx=mx, cy=my + 0.08, bevel=0.005, segs=2),
+        cyl_mesh((mx, my + 0.08, zw + 0.140), 0.052, 0.010, axis='z', sides=18),
     ]
     for hy in (my - 0.14, my + 0.14):
-        meter.append(cyl_mesh((mx - 0.175, hy, zw + 0.118), 0.012, 0.06, axis='y', sides=8))
+        meter.append(cyl_mesh((mx - 0.175, hy, zw + 0.118), 0.013, 0.06, axis='y', sides=10))
+    for sx in (-0.15, 0.15):
+        for sy in (-0.20, 0.20):
+            meter.append(cyl_mesh((mx + sx, my + sy, zw + 0.138), 0.009, 0.01, axis='z', sides=8))
     assemble("DormDress_Meter", meter, mat, coll)
+    assemble("DormDress_MeterGlass",
+             [cyl_mesh((mx, my + 0.08, zw + 0.150), 0.060, 0.006, axis='z', sides=18)], mat, coll)
+    assemble("DormDress_MeterKnob",
+             [cyl_mesh((mx + 0.16, my - 0.12, zw + 0.132), 0.016, 0.035, axis='z', sides=12),
+              box_mesh((0.016, 0.065, 0.014), (mx + 0.16, my - 0.145, zw + 0.148), bevel=0.004, segs=2)],
+             mat, coll)
 
 
-# ────────────────────────── 3. 门头雨棚真模（局部坐标） ──────────────────────────
+# ────────────────────────── 3. 门头雨棚真模 v2（局部坐标） ──────────────────────────
 def build_canopy(coll, mat):
     slab = [
         profile_mesh([(-0.56, -0.065), (0.55, -0.065), (0.55, 0.025), (-0.56, 0.075)],
-                     -1.50, 1.50, bevel=0.012, segs=2),
+                     -1.50, 1.50, bevel=0.014, segs=3),
         profile_mesh([(0.50, -0.095), (0.575, -0.095), (0.575, 0.012), (0.55, 0.03), (0.50, 0.02)],
-                     -1.52, 1.52, bevel=0.006),
+                     -1.52, 1.52, bevel=0.008, segs=2),
+        tube_mesh([(-1.54, 0.032, 0.585), (1.54, 0.032, 0.585)], 0.042, sides=14),  # 檐沟
     ]
+    for px in (-0.95, 0.0, 0.95):   # 底部檩条
+        slab.append(box_mesh((0.045, 0.035, 1.02), (px, -0.080, -0.02), bevel=0.008, segs=2))
     assemble("DoorCanopy_Slab", slab, mat, coll)
     for side, x in (("L", -1.30), ("R", 1.30)):
         brace = [
-            tube_mesh([(x, -0.70, -0.56), (x, -0.075, 0.40)], 0.022, sides=10),
-            cyl_mesh((x, -0.70, -0.555), 0.050, 0.03, axis='z'),
-            cyl_mesh((x, -0.075, 0.40), 0.034, 0.02, axis='z'),
+            tube_mesh([(x, -0.70, -0.56), (x, -0.075, 0.40)], 0.022, sides=12),
+            cyl_mesh((x, -0.70, -0.555), 0.060, 0.032, axis='z', sides=18),
+            cyl_mesh((x, -0.075, 0.40), 0.040, 0.024, axis='z', sides=16),
+            box_mesh((0.075, 0.24, 0.028), (x, -0.60, -0.535), bevel=0.008, segs=2, taper_bot=0.55),
         ]
         assemble(f"DoorCanopy_Brace_{side}", brace, mat, coll)
+
+
+# ────────────────────────── 4. 真模空调外机（局部坐标，3 节点名不变） ──────────────────────────
+def build_ac_unit(coll, mat):
+    fan_c = (-0.125, 0.0)
+    # AcBody：圆角机壳 + 风扇罩环 + 右侧百叶 + 铭牌 + 底脚
+    body = [
+        box_mesh((0.86, 0.62, 0.315), (0.0, 0.0, -0.0125), bevel=0.032, segs=3),
+        loop_ring((fan_c[0], fan_c[1], 0.148), 0.232, 0.016, axis='z', sides=10, seg=26),
+    ]
+    for i in range(7):
+        body.append(box_mesh((0.235, 0.016, 0.016), (0.30, -0.21 + 0.07 * i, 0.150),
+                             bevel=0.005, segs=2))
+    body.append(box_mesh((0.10, 0.042, 0.012), (-0.10, -0.255, 0.150), bevel=0.005, segs=2))
+    for fx in (-0.33, 0.33):
+        body.append(box_mesh((0.07, 0.045, 0.06), (fx, -0.335, 0.02), bevel=0.010, segs=2))
+    assemble("AcBody", body, mat, coll)
+
+    # AcFan：风扇背板 + 同心格栅环 ×3 + 十字辐条 + 轮毂
+    fan = [
+        cyl_mesh((fan_c[0], fan_c[1], 0.150), 0.218, 0.012, axis='z', sides=26),
+        loop_ring((fan_c[0], fan_c[1], 0.168), 0.222, 0.009, axis='z', sides=8, seg=26),
+        loop_ring((fan_c[0], fan_c[1], 0.168), 0.150, 0.008, axis='z', sides=8, seg=24),
+        loop_ring((fan_c[0], fan_c[1], 0.168), 0.078, 0.008, axis='z', sides=8, seg=20),
+        box_mesh((0.436, 0.016, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2),
+        box_mesh((0.016, 0.436, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2),
+        cyl_mesh((fan_c[0], fan_c[1], 0.172), 0.050, 0.026, axis='z', sides=18),
+    ]
+    assemble("AcFan", fan, mat, coll)
+
+    # AcBracket：两片三角牛腿支架（剖面三角形沿 X 挤出）
+    bracket = []
+    prof = [(-0.165, -0.385), (0.14, -0.385), (-0.165, -0.13)]
+    for bx in (-0.335, 0.335):
+        bracket.append(profile_mesh(prof, bx - 0.028, bx + 0.028, bevel=0.008, segs=2))
+        bracket.append(box_mesh((0.062, 0.022, 0.50), (bx, -0.372, 0.062), bevel=0.008, segs=2))
+        bracket.append(box_mesh((0.070, 0.30, 0.022), (bx, -0.245, -0.160), bevel=0.008, segs=2))
+    assemble("AcBracket", bracket, mat, coll)
+
+
+# ────────────────────────── 5. 真模公共电话亭（局部坐标：原点=亭底中心，+Z 为正面） ──────────────────────────
+def build_phone_booth(coll, mat):
+    frame = []
+    # 四角立柱 / 底座 / 后板 / 侧面下围板
+    for sx in (-0.41, 0.41):
+        for sz in (-0.41, 0.41):
+            frame.append(box_mesh((0.075, 2.06, 0.075), (sx, 1.08, sz), bevel=0.012, segs=3))
+    frame.append(box_mesh((0.88, 0.10, 0.88), (0.0, 0.05, 0.0), bevel=0.016, segs=3))
+    frame.append(box_mesh((0.82, 0.03, 0.82), (0.0, 0.11, 0.0), bevel=0.008, segs=2))
+    frame.append(box_mesh((0.76, 1.86, 0.045), (0.0, 1.08, -0.41), bevel=0.010, segs=3))
+    frame.append(box_mesh((0.70, 0.56, 0.022), (0.0, 0.48, -0.382), bevel=0.008, segs=2))
+    for sx in (-0.41, 0.41):
+        frame.append(box_mesh((0.045, 1.24, 0.76), (sx, 0.74, 0.0), bevel=0.010, segs=3))
+        frame.append(box_mesh((0.020, 1.04, 0.56), (sx * 1.085, 0.74, 0.0), bevel=0.008, segs=2))
+    # 侧面上亮子（框条 + 中梃 + 玻璃）
+    for sx in (-0.41, 0.41):
+        frame.append(box_mesh((0.045, 0.05, 0.76), (sx, 2.00, 0.0), bevel=0.008, segs=2))
+        frame.append(box_mesh((0.045, 0.05, 0.76), (sx, 1.385, 0.0), bevel=0.008, segs=2))
+        frame.append(box_mesh((0.040, 0.60, 0.04), (sx, 1.69, 0.0), bevel=0.006, segs=2))
+    glass = []
+    for sx in (-0.41, 0.41):
+        glass.append(box_mesh((0.008, 0.58, 0.70), (sx, 1.69, 0.0)))
+    # 顶檐：额枋 + 挑檐 + 顶盖
+    frame.append(box_mesh((0.94, 0.10, 0.94), (0.0, 2.14, 0.0), bevel=0.016, segs=3))
+    frame.append(box_mesh((1.02, 0.04, 1.02), (0.0, 2.205, 0.0), bevel=0.012, segs=3))
+    frame.append(box_mesh((0.90, 0.055, 0.90), (0.0, 2.245, 0.0), bevel=0.014, segs=3, taper_top=0.82))
+    # 正面：门楣横档 / 踢脚板 / 写字台板 + 托架
+    frame.append(box_mesh((0.82, 0.06, 0.06), (0.0, 1.90, 0.415), bevel=0.010, segs=2))
+    frame.append(box_mesh((0.78, 0.10, 0.035), (0.0, 0.17, 0.42), bevel=0.008, segs=2))
+    frame.append(box_mesh((0.72, 0.03, 0.22), (0.0, 1.00, -0.29), bevel=0.008, segs=2))
+    for bx in (-0.30, 0.30):
+        frame.append(box_mesh((0.03, 0.12, 0.05), (bx, 0.955, -0.365), bevel=0.006, segs=2))
+    # 招牌底板（深绿）
+    sign = [box_mesh((0.74, 0.20, 0.045), (0.0, 1.98, 0.425), bevel=0.012, segs=3)]
+    # 话机：机身/键盘板/按键/投币口/显示屏/听筒/听筒叉簧/螺旋线
+    phone = [
+        box_mesh((0.28, 0.36, 0.09), (-0.10, 1.36, -0.36), bevel=0.014, segs=3),
+        box_mesh((0.15, 0.17, 0.022), (-0.04, 1.29, -0.303), bevel=0.006, segs=2),
+        box_mesh((0.12, 0.035, 0.014), (-0.04, 1.42, -0.305), bevel=0.005, segs=2),
+        box_mesh((0.05, 0.020, 0.012), (-0.10, 1.495, -0.308), bevel=0.004, segs=2),
+        box_mesh((0.07, 0.24, 0.06), (-0.27, 1.34, -0.305), bevel=0.022, segs=3),
+    ]
+    for ix in (-0.09, -0.04, 0.01):
+        for iy in (1.24, 1.29, 1.34):
+            phone.append(cyl_mesh((-0.04 + ix + 0.04, iy, -0.286), 0.014, 0.012, axis='z', sides=10))
+    for hy in (1.44, 1.26):
+        phone.append(cyl_mesh((-0.27, hy, -0.352), 0.012, 0.035, axis='z', sides=10))
+    phone.append(tube_mesh(fillet_path([(-0.27, 1.215, -0.295), (-0.25, 1.12, -0.33),
+                                        (-0.16, 1.16, -0.34), (-0.135, 1.24, -0.325)], 0.03, steps=5),
+                           0.009, sides=8))
+    assemble("PhoneBooth_Frame", frame, mat, coll)
+    assemble("PhoneBooth_Glass", glass, mat, coll)
+    assemble("PhoneBooth_Sign", sign, mat, coll)
+    assemble("PhoneBooth_Phone", phone, mat, coll)
 
 
 def main() -> int:
@@ -334,17 +558,14 @@ def main() -> int:
     mat.use_nodes = True
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.62, 0.60, 0.56, 1.0)
 
-    c_win = bpy.data.collections.new("dorm_window_real")
-    scene.collection.children.link(c_win)
-    build_window(c_win, mat)
-
-    c_dress = bpy.data.collections.new("dorm_dressing")
-    scene.collection.children.link(c_dress)
-    build_dressing(c_dress, mat)
-
-    c_canopy = bpy.data.collections.new("site_dorm_door_canopy")
-    scene.collection.children.link(c_canopy)
-    build_canopy(c_canopy, mat)
+    for cname, builder in (("dorm_window_real", build_window),
+                           ("dorm_dressing", build_dressing),
+                           ("site_dorm_door_canopy", build_canopy),
+                           ("ac_unit", build_ac_unit),
+                           ("phone_booth", build_phone_booth)):
+        c = bpy.data.collections.new(cname)
+        scene.collection.children.link(c)
+        builder(c, mat)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.out))
