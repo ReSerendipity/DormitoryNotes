@@ -945,8 +945,18 @@ public partial class CampusSpike : Node3D
             canteenWall, visualFromAsset: true);
         MountCanteenShell(campus, canteenWall);
         BuildCanteenDining(campus);
+        // E（2026-12-20）外墙观感：宿舍楼开 3m 预制板分缝（panel_scale/strength，
+        // 原 WO-05 默认关）并抬高灰泥细节/雨痕权重，打破 20×12m 纯粉平墙。
+        var dormWall = GeometryKit.BuildingWall("BuildingDormitory", new Color("bfa99e"), 1.7f,
+            panelScale: 3.0f, panelStrength: 0.45f);
+        if (dormWall is ShaderMaterial dormWallShader)
+        {
+            dormWallShader.SetShaderParameter("detail_strength", 0.26f);
+            dormWallShader.SetShaderParameter("streak_strength", 0.24f);
+            dormWallShader.SetShaderParameter("grain_strength", 0.09f);
+        }
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
-            GeometryKit.BuildingWall("BuildingDormitory", new Color("bfa99e"), 1.6f), hallDoorCenterX: 8.0f,
+            dormWall, hallDoorCenterX: 8.0f,
             hallUpperOpenX: new Vector2(20.3f, 25.8f));
         BuildDormInterior(campus);
         BuildGroundFloorInterior(campus);
@@ -3025,8 +3035,9 @@ public partial class CampusSpike : Node3D
     /// <summary>
     /// C 近景细作（2026-12-20）→ D 真模重做：宿舍正立面（z=-79）入口石材门套（门柱/柱础/柱头/
     /// 门楣/檐口/拱心石）、倒角台阶、圆管弯头扶手、圆管线槽（横/竖/弯头/管卡）、倒角接线盒与电表箱。
-    /// 全部纯视觉零碰撞（dorm_dressing.glb，7 个 mesh，世界坐标，Blender 真模：bmesh 倒角 +
-    /// 剖面挤出 + 圆管扫掠）；按名前缀换回 GeometryKit 共享材质；不动 BuiltCount。
+    /// 全部纯视觉零碰撞（dorm_dressing.glb，14 个 mesh，世界坐标，Blender 真模：bmesh 倒角 +
+    /// 剖面挤出 + 圆管扫掠；E 追加层间腰线 3.52..3.68 与正面两角镀锌落水管+雨水斗+管卡）；
+    /// 按名前缀换回 GeometryKit 共享材质；不动 BuiltCount。
     /// </summary>
     private void BuildDormDressing(Node3D campus)
     {
@@ -3050,6 +3061,9 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D meterGlass = GeometryKit.Solid("DormDressMeterGlass", new Color(0.08f, 0.11f, 0.14f));
         meterGlass.MetallicSpecular = 0.65f;
         meterGlass.Roughness = 0.12f;
+        StandardMaterial3D rainMat = GeometryKit.Solid("DormDressRain", new Color(0.47f, 0.50f, 0.52f));
+        rainMat.MetallicSpecular = 0.48f;
+        rainMat.Roughness = 0.42f;
         Material doorGlass = BuildWindowGlass();
         foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
         {
@@ -3059,6 +3073,7 @@ public partial class CampusSpike : Node3D
             Material m = n.StartsWith("DormDress_Step") ? concrete
                 : n.StartsWith("DormDress_Rail") ? rail
                 : n.StartsWith("DormDress_Trunk") ? trunk
+                : n.StartsWith("DormDress_Rain") ? rainMat
                 : n.StartsWith("DormDress_DoorHandle") ? brass
                 : n.StartsWith("DormDress_MeterKnob") ? brass
                 : n.StartsWith("DormDress_DoorGlass") ? doorGlass

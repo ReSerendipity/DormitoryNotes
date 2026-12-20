@@ -311,6 +311,12 @@ def build_dressing(coll, mat):
     steps.append(box_mesh((0.06, 2.30, 0.15), (15.43, 1.28, zw + 0.15), bevel=0.010, segs=2))
     steps.append(box_mesh((0.06, 2.30, 0.15), (16.57, 1.28, zw + 0.15), bevel=0.010, segs=2))
     steps.append(box_mesh((1.20, 0.06, 0.15), (cx, 2.40, zw + 0.15), bevel=0.010, segs=2))
+    # E：层间腰线（y 3.52..3.68，正面曲线剖面通长 + 两侧山墙压边包角）
+    band_prof = [(-0.01, 3.52), (0.075, 3.52), (0.075, 3.57), (0.055, 3.60),
+                 (0.055, 3.63), (0.02, 3.68), (-0.01, 3.68)]
+    steps.append(profile_mesh(band_prof, 6.0, 26.0, bevel=0.006, segs=2))
+    for bx, sgn in ((6.0, -1.0), (26.0, 1.0)):
+        steps.append(box_mesh((0.075, 0.16, 12.0), (bx + sgn * 0.0375, 3.60, -85.0), bevel=0.010, segs=2))
     assemble("DormDress_Step", steps, mat, coll)
 
     # 门槛（深色金属压条）
@@ -398,6 +404,19 @@ def build_dressing(coll, mat):
         pipes.append(box_mesh((0.085, 0.036, 0.030), (9.05, cyp, zw + 0.02), bevel=0.006, segs=2))
     pipes.append(tube_mesh([(17.4, 1.15, zp), (17.4, 0.04, zp)], 0.018, sides=12))
     assemble("DormDress_Trunk", pipes, mat, coll)
+
+    # E：正面两角真模镀锌落水管（立管 + 顶部雨水斗 + 底弯出水口 + 管卡）
+    rain = []
+    for rx in (6.28, 25.72):
+        rz = zw + 0.095
+        rain.append(tube_mesh([(rx, 0.06, rz), (rx, 11.66, rz)], 0.055, sides=16))
+        rain.append(box_mesh((0.26, 0.30, 0.17), (rx, 11.80, rz - 0.01), bevel=0.018, segs=3, taper_bot=0.42))
+        rain.append(tube_mesh(fillet_path([(rx, 0.30, rz), (rx, 0.075, rz), (rx, 0.060, rz + 0.18)], 0.07),
+                              0.055, sides=16))
+        for cy in (2.45, 4.85, 7.25, 9.65):
+            rain.append(cyl_mesh((rx, cy, rz), 0.070, 0.036, axis='y', sides=16))
+            rain.append(box_mesh((0.045, 0.045, 0.12), (rx, cy, zw + 0.035), bevel=0.008, segs=2))
+    assemble("DormDress_Rain", rain, mat, coll)
 
     # 接线盒 ×2（倒角箱 + 盖板 + 四角螺钉）
     for tag, jx in (("A", 13.4), ("B", 21.0)):
