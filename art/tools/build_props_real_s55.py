@@ -12,8 +12,10 @@ prop/ 目录（PropAtlas 图集分区 UV，运行期 PropAtlas 覆盖）：
 - prop_clothesline：立柱/斜撑/顶横杆/绳/绳扣 + 搭布（LineRig / LineCloth）。
 - prop_laundry_tub：回转盆壳/翻边/提耳/盆塞/盆内底（单 mesh TubBody）。
 
-site/ 目录（纯色/共享 Solid 覆盖，UV 保底 0..1）：
+site/ 目录（共享 Solid / MetalWear / CC0 覆盖；P1-3 起灯头壳接 site_props 图集 board 分区）：
 - site_street_lamp：柱础/收分杆身/装饰环/弯臂/接线盒/灯头壳/灯帽/灯罩（Post/Arm/Head/Cap/Glass）。
+  Head 走 SP_ZONE board（SitePropsAtlas）；Post/Arm=MetalWear（AUD-716）、Cap=PaintedMetal003
+  （AUD-402/552）、Glass=LampEnamel 发光（P1a）各自由审计钉住，不动。
 - site_board：立柱/柱脚/背板/边框压条/雨檐/角饰/三张纸（BoardFace/BoardFrame/BoardPaperWhite/BoardPaperAged）。
 - site_bars：立柱/法兰盘/螺栓/横杆/接头套箍/柱帽（单 mesh）。
 - site_car：车身轮廓/车顶/车窗/车轮/轮毂/保险杠/车灯/后视镜/车牌/门缝（CarBody/CarGlass/CarTrim/CarPlate）。
@@ -464,7 +466,10 @@ def build_street_lamp(coll, mat):
         box_mesh((0.50, 0.26, 0.44), (0.40, 4.34, 0), bevel=0.020, segs=2),
         box_mesh((0.46, 0.05, 0.40), (0.40, 4.215, 0), bevel=0.010, segs=1),
     ]
-    assemble("Head", head, mat, coll)
+    # P1-3：灯头壳由纯色 Solid(LampShell) 改走 site_props 图集 board 分区（亮白漆面）——
+    # 与 BoardFace/Paper 同一分区；Post/Arm（MetalWear shader，AUD-716）、
+    # Cap（CC0 PaintedMetal003，AUD-402/552）、Glass（LampEnamel 发光，P1a）保持原样。
+    assemble("Head", head, mat, coll, "board", SP_ZONE)
 
     cap = [
         box_mesh((0.56, 0.06, 0.36), (0.40, 4.53, 0), bevel=0.012, segs=2),

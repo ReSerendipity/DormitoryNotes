@@ -8376,10 +8376,11 @@ else
         }
         if (head != null)
         {
-            // 灯头壳：中性白瓷（D16 贴图 0.5m 灯头上会放大成蓝白大理石，见 P9-A1 记录）
+            // P1-3：灯头壳原为纯色 Solid(LampShell) —— 改走 site_props 共享图集 board 分区
+            // （亮白漆面 + ORM/normal；glb 内 Head 的 UV 已落在 SP board 区 2% 边距内）。
+            // 几何/节点名不变；AUD-716/402/552 钉住的 Post/Arm/Cap/Glass 四件不动。
             head.Name = name + "_Head";
-            head.MaterialOverride = GeometryKit.Solid("LampShell",
-                new Color(0.90f, 0.89f, 0.86f));
+            head.MaterialOverride = SitePropsAtlas();
         }
         if (glass != null)
         {

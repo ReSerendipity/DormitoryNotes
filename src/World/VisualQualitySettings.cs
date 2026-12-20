@@ -180,6 +180,19 @@ namespace DormitoryNotes.World
             sun.ShadowBias = 0.05f;
             sun.ShadowNormalBias = 1.5f;
             sun.ShadowBlur = 1.2f;
+            // P1-3（2026-12-21）：PCF 软阴影滤波质量（渲染服务器全局档，等价 project setting
+            // rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality）。
+            // 默认 Soft Low(2) 的旋转采样在「掠射角阴影边界压亮面」处落成十字点阵——
+            // 宣传栏雨檐 → 白板面的阴影过渡带（--board-probe 逐档实测：Hard 阶梯锯齿、
+            // SoftLow 点阵、SoftMedium 残余、SoftHigh 平滑无点阵；q5 同观感但采样更多；
+            // 关阴影/改 bias/normal bias/atlas 8192/收 ShadowBlur 0.5 均无效）。
+            // 桌面 Medium/High 提到 SoftHigh（全局只此一处赋值，ApplyRuntime 启动与切档都会走到）；
+            // 移动端保持 SoftLow —— --p22-perf A/B（核显）SoftHigh 约 +4~8ms/帧
+            // （lows avg 18.7~24.4 → 27.6~27.8ms），手机端不为这条桌面验收带代价。
+            RenderingServer.DirectionalSoftShadowFilterSetQuality(
+                mobile || Current == VisualQuality.Low
+                    ? RenderingServer.ShadowQuality.SoftLow
+                    : RenderingServer.ShadowQuality.SoftHigh);
             // P9 性能：校园纵深约 100m，但玩家视野内 80m 足够；把 4 splits 的
             // 覆盖从默认 100m 收到 80/55/35，省阴影光栅与采样。
             sun.DirectionalShadowMaxDistance = mobile
