@@ -34,6 +34,17 @@ namespace DormitoryNotes.Spike
         private static string TubShotPath => ReportPaths.ShotFile("p2w-prop-tub-closeup.png");
         private static string ClotheslineShotPath => ReportPaths.ShotFile("p2w-prop-clothesline-closeup.png");
 
+        // S56（2026-12-20）宿舍室内真模近景机位：楼梯间 / 2F 走廊 / 203 房 / 水房 /
+        // 门厅隔墙 / 供应站长桌 / 4F 404 门 / 4F 走廊杂物。
+        private static string DormStairShotPath => ReportPaths.ShotFile("p2w-dorm-stair-flight.png");
+        private static string DormCorridorShotPath => ReportPaths.ShotFile("p2w-dorm-2f-corridor.png");
+        private static string DormRoom203ShotPath => ReportPaths.ShotFile("p2w-dorm-room203.png");
+        private static string DormWaterShotPath => ReportPaths.ShotFile("p2w-dorm-water-room.png");
+        private static string DormVestibuleShotPath => ReportPaths.ShotFile("p2w-dorm-vestibule.png");
+        private static string DormSuppliesShotPath => ReportPaths.ShotFile("p2w-dorm-supplies-station.png");
+        private static string Dorm404ShotPath => ReportPaths.ShotFile("p2w-dorm-404-door.png");
+        private static string Dorm4FDetailShotPath => ReportPaths.ShotFile("p2w-dorm-4f-details.png");
+
         public static bool IsRequested()
         {
             foreach (string arg in OS.GetCmdlineUserArgs())
@@ -250,6 +261,57 @@ namespace DormitoryNotes.Spike
             await WaitForNoticeText("记下了一件事：主楼前那口铜钟", 15f);
             await Wait(0.4f); // 淡入完成
             SaveShot(InfoNoticeShotPath);
+
+            // ── S56 宿舍室内真模近景（机位贴楼层标高：2F 楼板 y=3.0，4F 楼板 y=9.0）──
+            // 楼梯间：2F 平台上望上 3F 梯段（踏步圆鼻/防滑条/栏板扶手圆管）
+            camera.Position = new Vector3(8.8f, 3.9f, -83.3f);
+            camera.LookAt(new Vector3(11.6f, 5.4f, -83.3f));
+            await Wait(0.5f);
+            SaveShot(DormStairShotPath);
+
+            // 2F 走廊：南墙踢脚叠级 + 水房/203 门洞门套线
+            camera.Position = new Vector3(13.2f, 3.9f, -82.5f);
+            camera.LookAt(new Vector3(23.5f, 3.5f, -83.3f));
+            await Wait(0.5f);
+            SaveShot(DormCorridorShotPath);
+
+            // 203 房内：北/西/东墙裙 + 南墙壳与门洞线脚（机位在房内靠门）
+            camera.Position = new Vector3(23.2f, 3.9f, -85.3f);
+            camera.LookAt(new Vector3(23.2f, 3.5f, -87.9f));
+            await Wait(0.5f);
+            SaveShot(DormRoom203ShotPath);
+
+            // 水房内：瓷砖带压顶/下脚线 + 门套叠级线与执手
+            camera.Position = new Vector3(23.0f, 3.9f, -80.3f);
+            camera.LookAt(new Vector3(23.0f, 3.5f, -82.5f));
+            await Wait(0.5f);
+            SaveShot(DormWaterShotPath);
+
+            // 门厅（1F）：隔墙 E 墙（x=13.3，z -84.0..-82.5）转角收边 + 墙脚/压条线脚；
+            // 机位站楼梯东侧 x=12.7 朝东望墙，避开 1F 楼梯扶手与栏板遮挡。
+            camera.Position = new Vector3(12.7f, 1.7f, -83.25f);
+            camera.LookAt(new Vector3(13.3f, 1.3f, -83.25f));
+            await Wait(0.5f);
+            SaveShot(DormVestibuleShotPath);
+
+            // 供应站：长桌面板厚/裙板/桌腿 + 签字本
+            camera.Position = new Vector3(22.0f, 1.6f, -74.7f);
+            camera.LookAt(new Vector3(22.0f, 0.8f, -75.6f));
+            await Wait(0.5f);
+            SaveShot(DormSuppliesShotPath);
+
+            // 4F 走廊东端：404 门板格心/门框/旧毛巾（机位略偏南，包住门扇南挂毛巾）
+            camera.Position = new Vector3(24.3f, 10.0f, -82.6f);
+            camera.LookAt(new Vector3(25.62f, 10.0f, -83.0f));
+            await Wait(0.5f);
+            SaveShot(Dorm404ShotPath);
+
+            // 4F 走廊杂物：告示框/纸、消火栓箱、纸箱、脸盆、水桶、拖把（贴南墙 z≈-82.6，
+            // 机位站走廊北侧 z=-83.8 朝南拍，避免被墙糊死）
+            camera.Position = new Vector3(18.5f, 10.0f, -83.8f);
+            camera.LookAt(new Vector3(18.5f, 9.6f, -82.6f));
+            await Wait(0.5f);
+            SaveShot(Dorm4FDetailShotPath);
 
             camera.QueueFree();
             GetTree().Quit(0);
