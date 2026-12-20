@@ -62,6 +62,12 @@ namespace DormitoryNotes.Spike
             await Wait(0.5f);
             SaveShot(TeachingFrontShotPath);
 
+            // F（2026-12-20）教学楼真模近景：1F 门廊立柱/雨棚边 + 真模窗模块/石质窗套 + 2F 真模空调外机
+            camera.Position = new Vector3(-18.2f, 1.7f, -48.6f);
+            camera.LookAt(new Vector3(-15.6f, 3.1f, -54.0f));
+            await Wait(0.5f);
+            SaveShot(ReportPaths.ShotFile("p2w-teach-window-closeup-screenshot.png"));
+
             // 食堂东侧同线一对（同线错开 16m，各拍近景一张）：班主任 (20,-31.5)
             // 2026-12-19：旧机位 (20,1.7,-25) 正对高三办公室（x[17.5,22.5]·z[-29.3,-25.7]）
             // 的北墙，镜头被墙糊死（只拍到墙）。改从西南侧 4.3m 斜拍：班主任居中、

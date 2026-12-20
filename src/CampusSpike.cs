@@ -134,7 +134,7 @@ public partial class CampusSpike : Node3D
     // 锚点 G0 = 模块局部原点（洞口下沿中心）在 glb 里的坐标，由 build_teach.py 打印
     // （S11_ANCHOR 行）。落位：instance = Translation(target - R*G0) * R。
     private static readonly Vector3 TeachWindowAnchor = new(0f, 0.05f, 0f);
-    private static readonly Vector3 TeachWindowOpenAnchor = new(0f, 0.05f, 0.139144f);
+    private static readonly Vector3 TeachWindowOpenAnchor = new(0f, 0.05f, 0.139247f);
 
     // M7BH：夜景抽亮的散列 salt（WindowLightRules 的「楼号×3」口径：教学楼=3，
     // 左翼/右翼各 4/5，让三段立面不至于亮出同一列形状）。
