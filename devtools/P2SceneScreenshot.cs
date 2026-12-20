@@ -25,6 +25,14 @@ namespace DormitoryNotes.Spike
         private static string SiteClinicShotPath => ReportPaths.ShotFile("p2w-site-clinic-screenshot.png");
         private static string SiteBroadcastShotPath => ReportPaths.ShotFile("p2w-site-broadcast-screenshot.png");
         private static string SiteOfficeShotPath => ReportPaths.ShotFile("p2w-site-office-screenshot.png");
+        private static string TrashcanShotPath => ReportPaths.ShotFile("p2w-prop-trashcan-closeup.png");
+        private static string LampShotPath => ReportPaths.ShotFile("p2w-site-lamp-closeup.png");
+        private static string BoardShotPath => ReportPaths.ShotFile("p2w-site-board-closeup.png");
+        private static string BarsShotPath => ReportPaths.ShotFile("p2w-site-bars-closeup.png");
+        private static string FlagBaseShotPath => ReportPaths.ShotFile("p2w-prop-flagbase-closeup.png");
+        private static string CarShotPath => ReportPaths.ShotFile("p2w-site-car-closeup.png");
+        private static string TubShotPath => ReportPaths.ShotFile("p2w-prop-tub-closeup.png");
+        private static string ClotheslineShotPath => ReportPaths.ShotFile("p2w-prop-clothesline-closeup.png");
 
         public static bool IsRequested()
         {
@@ -125,6 +133,56 @@ namespace DormitoryNotes.Spike
             camera.LookAt(new Vector3(20.0f, 1.2f, -27.5f));
             await Wait(0.5f);
             SaveShot(SiteOfficeShotPath);
+
+            // S55（2026-12-20）室外道具组 8 件真模近景：垃圾桶 / 路灯 / 宣传栏 / 单杠 /
+            // 旗台底座 / 小汽车 / 洗衣盆 / 晾衣绳。机位参考既有 p2w 取景，避开楼体与树冠遮挡。
+            // 垃圾桶 TrashCan_0 @ (3.5,0,-2)（投口/踏杆在 -z 侧，机位取北侧）
+            camera.Position = new Vector3(4.6f, 1.15f, -3.2f);
+            camera.LookAt(new Vector3(3.5f, 0.45f, -2.0f));
+            await Wait(0.5f);
+            SaveShot(TrashcanShotPath);
+
+            // 路灯 Lamp_18 @ (6,0,-76.5)：杆身收分/柱础/装饰环/弯臂/灯头壳/灯帽/灯罩
+            camera.Position = new Vector3(8.6f, 2.1f, -73.8f);
+            camera.LookAt(new Vector3(6.0f, 2.2f, -76.5f));
+            await Wait(0.5f);
+            SaveShot(LampShotPath);
+
+            // 宣传栏 AnnouncementBoard @ (9,0,-46)：纸面朝 +z（南），机位取西南侧墙外空地
+            camera.Position = new Vector3(5.0f, 1.8f, -42.8f);
+            camera.LookAt(new Vector3(9.0f, 1.7f, -46.0f));
+            await Wait(0.5f);
+            SaveShot(BoardShotPath);
+
+            // 单杠 Bars_Rack @ (-25,0,-36.5)：横杆沿 x，机位取西南侧斜拍避开队列 NPC
+            camera.Position = new Vector3(-28.2f, 1.8f, -39.3f);
+            camera.LookAt(new Vector3(-25.0f, 1.1f, -36.5f));
+            await Wait(0.5f);
+            SaveShot(BarsShotPath);
+
+            // 旗台底座 @ (-17.5,0,-30)（旗杆本体为代码圆柱，不在本件）
+            camera.Position = new Vector3(-14.2f, 1.9f, -26.8f);
+            camera.LookAt(new Vector3(-17.5f, 0.5f, -30.0f));
+            await Wait(0.5f);
+            SaveShot(FlagBaseShotPath);
+
+            // 小汽车 Car_0 @ (25.6,0,-15.5)（停车场北排首位，车头朝 +z）
+            camera.Position = new Vector3(27.8f, 1.75f, -12.6f);
+            camera.LookAt(new Vector3(25.6f, 0.9f, -15.5f));
+            await Wait(0.5f);
+            SaveShot(CarShotPath);
+
+            // 洗衣盆 Dorm2F_Water_LaundryTub @ (25.15,3.0,-80.65)（2F 水房内）
+            camera.Position = new Vector3(24.4f, 4.35f, -82.0f);
+            camera.LookAt(new Vector3(25.15f, 3.3f, -80.65f));
+            await Wait(0.5f);
+            SaveShot(TubShotPath);
+
+            // 晾衣绳 Dorm2F_Water_LineRig @ (20.95,3.0,-80.45)（2F 水房内；绳架沿 z，机位取东北侧斜拍避开立柱）
+            camera.Position = new Vector3(22.6f, 3.9f, -82.0f);
+            camera.LookAt(new Vector3(20.95f, 3.75f, -80.45f));
+            await Wait(0.5f);
+            SaveShot(ClotheslineShotPath);
 
             // —— 块 3 实拍：真系统栈驱动（对话跑腿选项门控 + 任务槽真跑腿）——
             // 与 CampusSpike.MountRuntimeSystems 同一套接线（GUI 分支的 headless 等价物）
