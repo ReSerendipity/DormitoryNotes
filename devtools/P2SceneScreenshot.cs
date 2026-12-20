@@ -36,14 +36,16 @@ namespace DormitoryNotes.Spike
 
         // S56（2026-12-20）宿舍室内真模近景机位：楼梯间 / 2F 走廊 / 203 房 / 水房 /
         // 门厅隔墙 / 供应站长桌 / 4F 404 门 / 4F 走廊杂物。
-        private static string DormStairShotPath => ReportPaths.ShotFile("p2w-dorm-stair-flight.png");
-        private static string DormCorridorShotPath => ReportPaths.ShotFile("p2w-dorm-2f-corridor.png");
-        private static string DormRoom203ShotPath => ReportPaths.ShotFile("p2w-dorm-room203.png");
-        private static string DormWaterShotPath => ReportPaths.ShotFile("p2w-dorm-water-room.png");
-        private static string DormVestibuleShotPath => ReportPaths.ShotFile("p2w-dorm-vestibule.png");
-        private static string DormSuppliesShotPath => ReportPaths.ShotFile("p2w-dorm-supplies-station.png");
-        private static string Dorm404ShotPath => ReportPaths.ShotFile("p2w-dorm-404-door.png");
-        private static string Dorm4FDetailShotPath => ReportPaths.ShotFile("p2w-dorm-4f-details.png");
+        // P2-1：8 张统一加 `-closeup` 后缀，与 site/prop 近景（p2w-site-*-closeup /
+        // p2w-prop-*-closeup）同一命名口径。
+        private static string DormStairShotPath => ReportPaths.ShotFile("p2w-dorm-stair-flight-closeup.png");
+        private static string DormCorridorShotPath => ReportPaths.ShotFile("p2w-dorm-2f-corridor-closeup.png");
+        private static string DormRoom203ShotPath => ReportPaths.ShotFile("p2w-dorm-room203-closeup.png");
+        private static string DormWaterShotPath => ReportPaths.ShotFile("p2w-dorm-water-room-closeup.png");
+        private static string DormVestibuleShotPath => ReportPaths.ShotFile("p2w-dorm-vestibule-closeup.png");
+        private static string DormSuppliesShotPath => ReportPaths.ShotFile("p2w-dorm-supplies-station-closeup.png");
+        private static string Dorm404ShotPath => ReportPaths.ShotFile("p2w-dorm-404-door-closeup.png");
+        private static string Dorm4FDetailShotPath => ReportPaths.ShotFile("p2w-dorm-4f-details-closeup.png");
 
         public static bool IsRequested()
         {
@@ -289,12 +291,15 @@ namespace DormitoryNotes.Spike
             await Wait(0.5f);
             SaveShot(DormWaterShotPath);
 
-            // 门厅（1F）：隔墙 E 墙（x=13.3，z -84.0..-82.5）转角收边 + 墙脚/压条线脚；
-            // 机位站楼梯东侧 x=12.7 朝东望墙，避开 1F 楼梯扶手与栏板遮挡。
-            camera.Position = new Vector3(12.7f, 1.7f, -83.25f);
-            camera.LookAt(new Vector3(13.3f, 1.3f, -83.25f));
-            await Wait(0.5f);
-            SaveShot(DormVestibuleShotPath);
+            // 门厅（1F 楼梯前室）：北墙（Dorm1F_Vestibule_N，x 6.3..13.2 / 墙脚到顶压条）+
+        // 直跑楼梯（踏步/栏板扶手）+ 隔墙门洞（x 7.4..8.6）三件同框。
+        // P2-1：旧机位 (12.7,1.7,-83.25)→(13.3,1.3,-83.25) 贴在隔墙 E 墙面上仅 0.6m，
+        // 整帧只剩一片墙面（E 墙的墙脚/压条做在东面 x=13.38，室内侧看不到）。
+        // 改站前室西北角（x≈6.7）朝东南看：左北墙、中梯段、右隔墙与门洞（通往门厅）。
+        camera.Position = new Vector3(6.75f, 1.5f, -83.55f);
+        camera.LookAt(new Vector3(10.9f, 1.2f, -82.85f));
+        await Wait(0.5f);
+        SaveShot(DormVestibuleShotPath);
 
             // 供应站：长桌面板厚/裙板/桌腿 + 签字本
             camera.Position = new Vector3(22.0f, 1.6f, -74.7f);
