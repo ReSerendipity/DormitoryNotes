@@ -3242,8 +3242,9 @@ public partial class P1aSelfTest : Node
         Check(timeLabel.Text == TimeRules.FormatTime(clock.CurrentTime),
             "P1e TimeChanged 刷新时刻");
         EventBus.Publish(new ConfinementStateChangedEvent(true, "禁足"));
-        Check(periodLabel.Text.Contains("[color=#8B0000](禁足)[/color]"),
-            "P1e 禁足覆盖时段行（BBCode 红标直译）");
+        // P1-2：禁足标色改取主题警戒色 token（HudTheme.DangerText / ToHex），不再直译源仓暗红 #8B0000
+        Check(periodLabel.Text.Contains($"[color={UI.HudTheme.ToHex(UI.HudTheme.DangerText)}](禁足)[/color]"),
+            "P1e 禁足覆盖时段行（BBCode 主题警戒色 token）");
 
         // —— QA-NIGHTLABEL：跨午夜凌晨改标「深夜（未就寝）」，时段枚举不动 ——
         // RestoreTime(1415→5) 期间 CurrentPeriod 一直是 LightsOut，不会发 TimePeriodChanged；
@@ -3308,15 +3309,20 @@ public partial class P1aSelfTest : Node
         // 试玩缺陷 4：底板 α 与源仓同值 0.62 时，夜间贴墙的世界亮暗分界线会透过底板
         // 落成一块斜四边形压住描述行（A/B 实测透射后仍保留 0.38× 世界对比度）。
         // 面板层修法=底板提到 ≥0.9，世界贡献 ≤8% 不再成块；断言防止回退到低不透明度。
-        Check(hud.GetNode<ColorRect>("QuestPanel/Background").Color.A >= 0.9f,
-            "P1e 任务面板底板不透明度 ≥0.9（世界明暗分界线不透进面板，试玩缺陷 4）");
+        // P1-2：底板由纯黑直角 ColorRect 换深海军蓝圆角 Panel（Background，WindowBg@0.92）——
+        // 判据不变（面板风格底色的 α ≥0.9），改读 StyleBoxFlat.BgColor。
+        Panel questBackPanel = hud.GetNode<Panel>("QuestPanel/Background");
+        StyleBoxFlat questBackStyle = questBackPanel.GetThemeStylebox("panel") as StyleBoxFlat
+                                      ?? new StyleBoxFlat();
+        Check(questBackStyle.BgColor.A >= 0.9f,
+            "P1e 任务面板底板不透明度 ≥0.9（深海军蓝圆角窗 WindowBg@0.92，世界明暗分界线不透进面板，试玩缺陷 4）");
         EventBus.Publish(new QuestClearedEvent(false));
         await WaitP1b(0.4f);
         // 时段切换（如 AfternoonClass→FreeTime 无任务）走的就是这条 QuestClearedEvent：
         // 断言必须落在文案/底框所在层的有效透明度上，否则旧结构里「只淡出空驱动节点、
         // 兄弟 Label/背景仍可见」会假通过（试玩缺陷 2）。
         Check(EffectiveAlpha(hud.QuestPanel!) < 0.05f
-              && EffectiveAlpha(hud.GetNode<ColorRect>("QuestPanel/Background")) < 0.05f
+              && EffectiveAlpha(hud.GetNode<Panel>("QuestPanel/Background")) < 0.05f
               && EffectiveAlpha(hud.GetNode<Label>("QuestPanel/QuestTitle")) < 0.05f
               && EffectiveAlpha(hud.GetNode<Label>("QuestPanel/QuestDesc")) < 0.05f,
             "P1e 任务清除：底框+标题+描述整块不可见（无任务时段不残留上一段文案）");

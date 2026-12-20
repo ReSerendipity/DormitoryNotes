@@ -47,9 +47,13 @@ namespace DormitoryNotes.UI
             if (u <= 0f) return;
             Vector2 c = Size * 0.5f;
             float radius = u * 0.45f;
-            Color ring = new(0.84f, 0.88f, 0.90f, 0.64f);
-            Color faint = new(0.84f, 0.88f, 0.90f, 0.24f);
-            Color warm = new(0.96f, 0.72f, 0.34f, 0.92f);
+            // P1-2：罗盘配色收进 HudTheme token（冷灰边 PanelBorder / 暖橙指针 AccentText / 主线 TextColor），
+// 与任务卡、玻璃窗同一色系（原自行取色 0.84/0.88/0.90 与 0.96/0.72/0.34）。
+            Color ring = new(HudTheme.PanelBorder.R, HudTheme.PanelBorder.G, HudTheme.PanelBorder.B, 0.64f);
+            Color faint = new(HudTheme.PanelBorder.R, HudTheme.PanelBorder.G, HudTheme.PanelBorder.B, 0.24f);
+            Color warm = new(HudTheme.AccentText.R, HudTheme.AccentText.G, HudTheme.AccentText.B, 0.92f);
+            Color tipColor = new(HudTheme.TextColor.R, HudTheme.TextColor.G, HudTheme.TextColor.B, 0.94f);
+            Color dotColor = new(HudTheme.TextColor.R, HudTheme.TextColor.G, HudTheme.TextColor.B, 0.92f);
 
             // 罗盘内部：远处教学楼剪影 + 回校路线，给圆盘一点“地图感”。
             DrawRect(new Rect2(c.X - radius * 0.38f, c.Y + radius * 0.12f,
@@ -63,7 +67,8 @@ namespace DormitoryNotes.UI
             DrawCircle(new Vector2(c.X + radius * 0.04f, c.Y + radius * 0.18f), 3.2f, warm);
 
             DrawArc(c, radius, 0f, Mathf.Tau, 64, ring, 1.6f, true);
-            DrawArc(c, radius * 0.86f, 0f, Mathf.Tau, 48, new Color(0.84f, 0.88f, 0.90f, 0.18f), 1f, true);
+            DrawArc(c, radius * 0.86f, 0f, Mathf.Tau, 48,
+                new Color(HudTheme.PanelBorder.R, HudTheme.PanelBorder.G, HudTheme.PanelBorder.B, 0.18f), 1f, true);
 
             for (int i = 0; i < 24; i++)
             {
@@ -82,8 +87,8 @@ namespace DormitoryNotes.UI
             Vector2 tip = c + dir * radius * 0.58f;
             Vector2 base0 = c + dir * radius * 0.16f + side * radius * 0.10f;
             Vector2 base1 = c + dir * radius * 0.16f - side * radius * 0.10f;
-            DrawColoredPolygon(new[] { tip, base0, base1 }, new Color(0.98f, 0.98f, 0.96f, 0.94f));
-            DrawCircle(c, radius * 0.045f, new Color(0.98f, 0.98f, 0.96f, 0.92f));
+            DrawColoredPolygon(new[] { tip, base0, base1 }, tipColor);
+            DrawCircle(c, radius * 0.045f, dotColor);
         }
     }
 }

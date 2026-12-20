@@ -48,7 +48,8 @@ namespace DormitoryNotes.UI
                 Label cardinal = HudTheme.MakeLabel("Compass" + text, 13, HorizontalAlignment.Center);
                 cardinal.Position = pos;
                 cardinal.Size = new Vector2(18f, 18f);
-                cardinal.AddThemeColorOverride("font_color", new Color(0.90f, 0.92f, 0.93f, 0.82f));
+                // P1-2：罗盘方位字与提示字同 token（次要读数降一档）
+                cardinal.AddThemeColorOverride("font_color", HudTheme.HintColor);
                 topLeft.AddChild(cardinal);
             }
 
@@ -92,6 +93,10 @@ namespace DormitoryNotes.UI
             sanity.Text = "理智: 100%";
             staminaTop.Text = "体力: 100%";
             battery.Text = "手电 100%";
+            // P1-2：三行次级读数统一降一档为 HintColor（原默认 TextColor，与时刻主读数抢视线）
+            sanity.AddThemeColorOverride("font_color", HudTheme.HintColor);
+            staminaTop.AddThemeColorOverride("font_color", HudTheme.HintColor);
+            battery.AddThemeColorOverride("font_color", HudTheme.HintColor);
 
             // ── 底部左侧体力条（保持 220×8 的可断言 Fill 宽度，锚点改左下）──
             // 桌面按参考图内缩 132px；移动端摇杆占左下，体力条让到摇杆右侧 330px，避免压住「移动」标签。
@@ -238,7 +243,8 @@ namespace DormitoryNotes.UI
                 Label keyHints = HudTheme.MakeLabel("KeyHints", 14, HorizontalAlignment.Right);
                 keyHints.Text = "Shift 冲刺    C 蹲伏    V 视角";
                 HudTheme.PlaceBottomRight(keyHints, 18f, 26f, 300f, 22f);
-                keyHints.AddThemeColorOverride("font_color", new Color(1f, 1f, 1f, 0.84f));
+                // P1-2：键位提示统一走 HintColor token（原纯白 84%，与前景正文同亮度）
+                keyHints.AddThemeColorOverride("font_color", HudTheme.HintColor);
                 keyHints.AddThemeConstantOverride("outline_size", 4);
                 keyHints.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.65f));
                 hud.AddChild(keyHints);
@@ -260,9 +266,11 @@ namespace DormitoryNotes.UI
             // 试玩缺陷 4：底板 α 与源仓同值 0.62，但夜间贴墙时世界的亮暗分界线会透过
             // 底板落成一块斜四边形压住描述行（A/B 实测：透射后仍保留 0.38× 世界对比度）。
             // 面板层修法——提高到 0.92（世界贡献 ≤8%，不再成块），不动世界光照与玩法。
-            var questBack = HudTheme.MakeColorRect("Background", new Color(0f, 0f, 0f, 0.92f));
-            questBack.Position = Vector2.Zero;
-            questBack.Size = new Vector2(380f, 78f);
+            // P1-2：纯黑直角 ColorRect 换深海军蓝圆角玻璃窗（WindowBg@0.92 + 1px 冷灰描边，
+            // 随高对比档自动提亮边/底）；节点名 Background 与 α≥0.9 口径不变。
+            Panel questBack = HudTheme.MakeRoundedPanel("Background", new Vector2(380f, 78f), 10,
+                new Color(HudTheme.WindowBg.R, HudTheme.WindowBg.G, HudTheme.WindowBg.B, 0.92f),
+                borderAlpha: 0.36f);
             questBack.Visible = false;
             questRoot.AddChild(questBack);
 
@@ -277,7 +285,8 @@ namespace DormitoryNotes.UI
             Label questTitle = HudTheme.MakeLabel("QuestTitle", 19, HorizontalAlignment.Left);
             questTitle.Position = new Vector2(2f, 4f);
             questTitle.Size = new Vector2(366f, 28f);
-            questTitle.AddThemeColorOverride("font_color", new Color(1f, 0.78f, 0.34f, 1f));
+            // P1-2：标题取暖橙强调字 token（原 (1,0.78,0.34)，与 AccentText 同系但偏黄一档）
+            questTitle.AddThemeColorOverride("font_color", HudTheme.AccentText);
             // 任务卡没有常驻底板（参考图是直接压在天上），深色建筑前靠细描边
             // 保住文字边缘；只加 4px 半透明黑边，不改字号/位置。
             questTitle.AddThemeConstantOverride("outline_size", 4);
@@ -288,7 +297,8 @@ namespace DormitoryNotes.UI
             Label questDesc = HudTheme.MakeLabel("QuestDesc", 14, HorizontalAlignment.Left);
             questDesc.Position = new Vector2(4f, 35f);
             questDesc.Size = new Vector2(360f, 38f);
-            questDesc.AddThemeColorOverride("font_color", new Color(0.84f, 0.86f, 0.88f, 1f));
+            // P1-2：描述行取次级正文 token（原 (0.84,0.86,0.88) 直译色）
+            questDesc.AddThemeColorOverride("font_color", HudTheme.BodyText);
             questDesc.AddThemeConstantOverride("outline_size", 3);
             questDesc.AddThemeColorOverride("font_outline_color",
                 new Color(0f, 0f, 0f, 0.50f));
@@ -354,9 +364,11 @@ namespace DormitoryNotes.UI
             noticeRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(noticeRoot);
 
-            // P9-D2：提示条从直角黑条改为胶囊（620×40，半径 20），黑 62% 不变。
+            // P9-D2：提示条从直角黑条改为胶囊（620×40，半径 20）。
+            // P1-2：底色由纯黑 62% 改深海军蓝玻璃 WindowBg@0.78 + 1px 冷灰描边，与任务卡/窗口同色系。
             Panel noticeBack = HudTheme.MakeRoundedPanel("Background", new Vector2(620f, 40f), 20,
-                new Color(0f, 0f, 0f, 0.62f));
+                new Color(HudTheme.WindowBg.R, HudTheme.WindowBg.G, HudTheme.WindowBg.B, 0.78f),
+                borderAlpha: 0.34f);
             noticeRoot.AddChild(noticeBack);
 
             Label noticeText = HudTheme.MakeLabel("NoticeText", 16, HorizontalAlignment.Center);
@@ -378,6 +390,8 @@ namespace DormitoryNotes.UI
             Label distText = HudTheme.MakeLabel("DistanceText", 14, HorizontalAlignment.Left);
             distText.Position = Vector2.Zero;
             distText.Size = new Vector2(300f, 24f);
+            // P1-2：距离指示为次级读数，统一 HintColor token
+            distText.AddThemeColorOverride("font_color", HudTheme.HintColor);
             distText.AddThemeConstantOverride("outline_size", 3);
             distText.AddThemeColorOverride("font_outline_color",
                 new Color(0f, 0f, 0f, 0.50f));

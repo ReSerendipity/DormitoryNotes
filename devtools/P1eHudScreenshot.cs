@@ -55,6 +55,8 @@ namespace DormitoryNotes.Spike
             EventBus.Publish(new NoticeEvent("巡考老师从前门进来了，别东张西望。"));
             EventBus.Publish(new StaminaChangedEvent(86f, 62f));
             EventBus.Publish(new BatteryChangedEvent(70f, 55f, true));
+            // P1-2：时段行演示「(禁足)」警戒标色（主题 token HudTheme.DangerText 的 BBCode）
+            EventBus.Publish(new ConfinementStateChangedEvent(true, "禁足"));
 
             // 等布局/字体/Tween 首帧稳定
             await ToSignal(GetTree().CreateTimer(1.6), SceneTreeTimer.SignalName.Timeout);

@@ -178,6 +178,14 @@ namespace DormitoryNotes.UI
         public static readonly Color HintColor = new(0.78f, 0.82f, 0.88f, 0.85f);
         /// <summary>暖橙强调字色（说话人名 / 选项序号 / 当前焦点，亮底可读）。</summary>
         public static readonly Color AccentText = new(0.96f, 0.70f, 0.36f);
+        /// <summary>警戒/惩罚字色（P1-2：时段行「(禁足)」等状态标记）——暖红，比源仓 #8B0000
+        /// 在深海军蓝玻璃底上亮一档，与 Accent 同属暖色系。</summary>
+        public static readonly Color DangerText = new(0.95f, 0.44f, 0.38f);
+        /// <summary>次级正文（P1-2：任务卡描述等说明行）——比 TextColor 暗一档的冷灰白。</summary>
+        public static readonly Color BodyText = new(0.86f, 0.89f, 0.93f);
+
+        /// <summary>Color → RichText/BBcode 的十六进制色串（#RRGGBB），供 BBCode 内联色标统一取 token。</summary>
+        public static string ToHex(Color color) => $"#{color.R8:X2}{color.G8:X2}{color.B8:X2}";
 
         /// <summary>暖橙强调竖条（面板标题 / 说话人左侧装饰条）。</summary>
         public static ColorRect MakeAccentBar(Control parent, string name, float x, float y,

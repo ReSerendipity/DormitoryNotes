@@ -7,7 +7,8 @@ namespace DormitoryNotes.UI
     /// <summary>
     /// 左上角时间/日程显示。
     /// Godot 迁移注记（P1e 第 12 批）：MonoBehaviour→Control；TMP 富文本
-    /// &lt;color=#8B0000&gt; → Label BBCode [color=#8B0000]（语法差异，色值直译）；
+    /// &lt;color=#8B0000&gt; → Label BBCode [color=...]（语法差异）；P1-2 起禁足标色
+    /// 不再直译旧暗红，改取主题 token <see cref="HudTheme.DangerText"/>/<see cref="HudTheme.ToHex"/>；
     /// Start 的主动拉取 → _Ready 等价；TimeManager.FormatTime→TimeRules.FormatTime（P1a 归位）。
     /// 布局（建造段直译）：容器 465×90 顶左 (15,15)；时刻 26pt (0,0) 200×34；
     /// 周星期 16pt 下移 36 240×24；时段 16pt 下移 62 240×24。
@@ -93,9 +94,10 @@ namespace DormitoryNotes.UI
                 return;
 
             string baseText = GetPeriodDisplayName(_lastPeriod, _lastMinute);
+            // P1-2：禁足标记取主题警戒色 token（原源仓暗红 #8B0000 在深蓝玻璃底上发闷）。
             _periodText.Text = string.IsNullOrEmpty(_confinementLabel)
                 ? baseText
-                : $"{baseText} [color=#8B0000]({_confinementLabel})[/color]";
+                : $"{baseText} [color={HudTheme.ToHex(HudTheme.DangerText)}]({_confinementLabel})[/color]";
         }
 
         private void OnDayChanged(DayChangedEvent e)
