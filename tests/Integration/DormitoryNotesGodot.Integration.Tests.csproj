@@ -33,6 +33,22 @@
     <ProjectReference Include="..\..\DormitoryNotesGodot.csproj" />
   </ItemGroup>
 
+  <!-- P2-2（2026-12-21）重复注册根因与修法：
+       本测试工程是独立 Godot 工程（res:// = tests/Integration），为跑 DialogueManager 的
+       GDScript autoload，目录里带了一份 addons/dialogue_manager 完整副本；默认 Compile 通配会把
+       副本里的 *.cs 也编进测试程序集，而 ProjectReference 的游戏主程序集（DormitoryNotesGodot）里
+       同样编着 addons/dialogue_manager/*.cs —— 两个程序集注册同一批 res:// 脚本路径，Godot host
+       报「An item with the same key has already been added. Key: res://addons/dialogue_manager/DialogueManager.cs」
+       （主程序集脚本注册不全 → RequireGodotRuntime 测试时跑时挂）。
+       修法：测试工程不再编译这些 C# 副本（Remove），类型与 [ScriptPath] 全由主程序集提供；
+       .cs 文件仍留在盘上——autoload dialogue_manager.gd 第 703 行按
+       res://addons/dialogue_manager/DialogueManager.cs 路径 load() 时需要文件在 res:// 内，
+       路径查表会命中主程序集注册的同名脚本类。
+       同步性仍由 gdUnit 冒烟判据对账（副本与主仓 addons/dialogue_manager 逐文件一致）。 -->
+  <ItemGroup>
+    <Compile Remove="addons\**\*.cs" />
+  </ItemGroup>
+
   <!-- gdUnit4 5.1.0-rc7 的 GodotProjectPacker 会扫描引用工程中的普通目录；
        builds/ 导出产物可达十几 GB，reports/*.log 也可能被外部探针进程独占。
        Packer 会把含 project.godot 的目录视为嵌套 Godot 工程并跳过（实测 .gdignore
