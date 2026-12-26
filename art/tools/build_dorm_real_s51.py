@@ -812,10 +812,13 @@ def build_phone_booth(coll, mat):
     v5d_carve_glyphs(sign_obj, "公共电话", size=0.15, spacing=0.165,
                      cx=0.0, cz=1.98, front_y=-0.4475, depth=0.030, tag="phone")
     # V5d 对比度修复：凹刻字面写浅色墨（板色 0.20/0.32/0.28，墨 0.94/0.92/0.86）。
+    # V5e 校准：Godot 顶点色按线性解释，需写入 sRGB 设计色的线性化值
+    # （实测：线性化后与非 VC 同 albedo 参考逐值一致，见 v5e/calib）。
     v5d_paint_glyph_ink(sign_obj, cx=0.0, cz=1.98,
                         half_w=0.2475 + 0.075, half_h=0.075,
                         front_y=-0.4475, depth=0.030,
-                        base_rgb=(0.20, 0.32, 0.28), ink_rgb=(0.94, 0.92, 0.86),
+                        base_rgb=(0.0331, 0.0840, 0.0649),
+                        ink_rgb=(0.8705, 0.8290, 0.7154),
                         tag="phone")
     # 话机：机身/键盘板/按键/投币口/显示屏/听筒/听筒叉簧/螺旋线
     phone = [

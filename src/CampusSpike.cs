@@ -849,7 +849,7 @@ public partial class CampusSpike : Node3D
         {
             AdoptKitMesh(gateKit, "SouthGate_PostL", campus, postStone,
                 new Vector3(-8.0f, 1.65f, 1.5f));
-            AdoptKitMesh(gateKit, "SouthGate_NamePylon", campus, granite,
+            AdoptKitMesh(gateKit, "SouthGate_NamePylon", campus, GeometryKit.Solid("SouthGatePylonBoard", new Color(1f, 1f, 1f)),
                 new Vector3(6.20f, 2.45f, 0f));
             MeshInstance3D? lampHead = AdoptKitMesh(gateKit, "SouthGate_PostL_Lamp", campus,
                 GeometryKit.Glow("GatePostLampGlow", new Color("ffe2ae"), 1.7f),
@@ -935,7 +935,7 @@ public partial class CampusSpike : Node3D
             FontSize = 76,
             PixelSize = 0.0054f,
             Modulate = new Color(0.19f, 0.18f, 0.17f),
-            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Disabled, Visible = false, // V5e：「第一中学」竖排字形由名碑 +Z 面凹刻承担；节点/文案保留（无 AUD/P1a 锁）
         };
         campus.AddChild(pylonSign);
 
@@ -1226,7 +1226,7 @@ public partial class CampusSpike : Node3D
             AdoptKitMesh(windowKit, "SvcWin_Open_A", window, dark);
             AdoptKitMesh(windowKit, "SvcWin_Jamb_A_L", window, frame);
             AdoptKitMesh(windowKit, "SvcWin_Jamb_A_R", window, frame);
-            AdoptKitMesh(windowKit, "SvcWin_Menu_Board", window, board);
+            AdoptKitMesh(windowKit, "SvcWin_Menu_Board", window, GeometryKit.Solid("CanteenWindowBoard", new Color(1f, 1f, 1f)));
             AdoptKitMesh(windowKit, "SvcWin_Menu_Paper1", window, tray);
             AdoptKitMesh(windowKit, "SvcWin_Menu_Paper2", window, tray);
             AdoptKitMesh(windowKit, "SvcWin_Menu_Clips", window, board);
@@ -1243,7 +1243,7 @@ public partial class CampusSpike : Node3D
         sign.RotationDegrees = new Vector3(0, -90, 0); // 面向 -x=朝主干道（Unity 同向）
         sign.FontSize = 96;
         sign.PixelSize = 0.005f; // ≈0.48m 字高，远处可辨
-        sign.Modulate = new Color(0.94f, 0.92f, 0.86f);
+        sign.Modulate = new Color(0.94f, 0.92f, 0.86f); sign.Visible = false; // V5e：字形由 errand_breakfast_window_s60.glb 内「早餐窗口」字牌承担；节点/文案保留
         window.AddChild(sign);
 
         BuiltCount++;

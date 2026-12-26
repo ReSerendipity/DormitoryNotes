@@ -185,10 +185,12 @@ def main() -> int:
     v5d_carve_glyphs(dorm, "宿舍楼", size=0.44, spacing=0.50,
                      cx=16.0, cz=5.1, front_y=78.93, depth=0.030, tag="dormplaque")
     # V5d 对比度修复：凹刻字面写浅色墨（板色 0.30/0.25/0.18，墨 0.94/0.92/0.86）。
+    # V5e 校准：顶点色按线性解释，写 sRGB 设计色的线性化值（见 v5e/calib）。
     v5d_paint_glyph_ink(dorm, cx=16.0, cz=5.1,
                         half_w=0.50 + 0.22, half_h=0.22,
                         front_y=78.93, depth=0.030,
-                        base_rgb=(0.30, 0.25, 0.18), ink_rgb=(0.94, 0.92, 0.86),
+                        base_rgb=(0.0732, 0.0508, 0.0279),
+                        ink_rgb=(0.8705, 0.8290, 0.7154),
                         tag="dormplaque")
 
     lib = bpy.data.collections.new("lib_name_plaque")

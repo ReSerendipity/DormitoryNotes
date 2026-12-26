@@ -4652,7 +4652,7 @@ namespace DormitoryNotes.Audit
             var gate = ScanHeroGlb("res://assets/art/models/site/south_gate_real_s66.glb");
             ok &= HeroMeshCount(gate, 3, "south_gate_real_s66", ref detail);
             ok &= HeroCheck(gate, "south_gate_real_s66", "SouthGate_NamePylon",
-                1300, 1600, new Vector3(1.70f, 4.90f, 1.70f), 0.005f, ref detail);
+                1300, 2600, new Vector3(1.70f, 4.90f, 1.70f), 0.005f, ref detail); // V5e：上限经批准 1600->2600，下限不变
             ok &= HeroCheck(gate, "south_gate_real_s66", "SouthGate_PostL",
                 1200, 1500, new Vector3(0.82f, 3.30f, 0.82f), 0.005f, ref detail);
             ok &= HeroCheck(gate, "south_gate_real_s66", "SouthGate_PostL_Lamp",
@@ -4681,7 +4681,7 @@ namespace DormitoryNotes.Audit
                 $"V5b 英雄资产：6 个 GLB 关键 mesh 名齐备·单 surface·tris 区间·AABB 旧包络 ±5mm；" +
                 $"总 tris={totalTris}（下限 7000）" +
                 (ok ? "（cup 320 / shaft 224 / notebook 376 / podium 1132 / board 792 / " +
-                      "pylon 1472 / post 1404 / lamp 628 / 石作 324×4）" : $"｜异常：{detail}"));
+                      "pylon 2426 / post 1404 / lamp 628 / 石作 324×4）" : $"｜异常：{detail}"));
         }
 
         private System.Collections.Generic.Dictionary<string, (int surf, int tris, Vector3 size)>

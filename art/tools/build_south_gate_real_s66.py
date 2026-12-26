@@ -41,9 +41,122 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 UV_WORLD_SCALE = 1.0 / 0.55
+
+# V5e：名碑竖排「第一中学」凹刻字体（黑体优先，与 Label3D 读感一致）
+V5E_GLYPH_FONTS = [r"C:\Windows\Fonts\simhei.ttf",
+                   r"C:\Windows\Fonts\simkai.ttf",
+                   r"C:\Windows\Fonts\STZHONGS.TTF"]
+
+
+def _v5e_glyph_obj(ch, size, loc, font, extrude, name, res_u=6):
+    """中文单字 FONT curve -> mesh（法线朝 -Y，字面 X 右 / Z 上）。"""
+    cu = bpy.data.curves.new(name, 'FONT')
+    cu.body = ch
+    cu.size = size
+    cu.align_x = 'CENTER'
+    cu.align_y = 'CENTER'
+    cu.extrude = extrude
+    cu.resolution_u = res_u
+    cu.font = bpy.data.fonts.load(font, check_existing=True)
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.collection.objects.link(ob)
+    ob.location = loc
+    ob.rotation_euler = Euler((math.radians(90.0), 0.0, 0.0), 'XYZ')
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.convert(target='MESH')
+    ob = bpy.context.active_object
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def v5e_carve_vertical_glyphs(obj, text, size, spacing, cx, cz, front_y,
+                               depth, tag="v5e", res_u=6):
+    """在 obj 的 -Y 前面上竖排凹刻中文（自上而下），只减材料。"""
+    font = next(f for f in V5E_GLYPH_FONTS if os.path.exists(f))
+    ext = 0.05 + depth / 2.0
+    cy = front_y + depth / 2.0 - 0.05
+    n = len(text)
+    before = len(obj.data.polygons)
+    cutters = []
+    for i, ch in enumerate(text):
+        z = cz + ((n - 1) / 2.0 - i) * spacing
+        cutters.append(_v5e_glyph_obj(ch, size, (cx, cy, z), font, ext,
+                                      f"{tag}_g{i}", res_u))
+    for g in cutters:
+        m = obj.modifiers.new("carve", 'BOOLEAN')
+        m.object, m.operation, m.solver = g, 'DIFFERENCE', 'EXACT'
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    for g in cutters:
+        bpy.data.objects.remove(g, do_unlink=True)
+    for p in obj.data.polygons:
+        p.use_smooth = False
+    obj.data.calc_loop_triangles()
+    print(f"V5E_CARVE {obj.name} polys {before}->{len(obj.data.polygons)} "
+          f"tris {len(obj.data.loop_triangles)}")
+
+
+def v5e_paint_vc(obj, cx, cz, half_w, half_h, front_y, depth,
+                 base_rgb, ink_rgb, tag="v5e"):
+    """整件写板色顶点色，凹刻槽底/槽壁写浅墨（运行期白底 VC 材质）。
+
+    顶点色按线性解释：base_rgb/ink_rgb 需为 sRGB 设计色的线性化值。
+    先按面分类拆分异色边界边，避免墨色在大三角面上插值扩散。
+    """
+    me = obj.data
+    lo_x, hi_x = cx - half_w, cx + half_w
+    lo_z, hi_z = cz - half_h, cz + half_h
+    y_lo, y_hi = front_y + 0.0015, front_y + depth + 0.004
+    flags = []
+    for poly in me.polygons:
+        c = poly.center
+        flags.append(lo_x <= c.x <= hi_x and lo_z <= c.z <= hi_z
+                     and y_lo < c.y < y_hi)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    fset = [bool(f) for f in flags]
+    edges = [e for e in bm.edges
+             if len(e.link_faces) == 2
+             and fset[e.link_faces[0].index] != fset[e.link_faces[1].index]]
+    if edges:
+        bmesh.ops.split_edges(bm, edges=edges)
+    bm.to_mesh(me)
+    bm.free()
+
+    me = obj.data
+    ca = me.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='CORNER')
+    flags = []
+    for poly in me.polygons:
+        c = poly.center
+        flags.append(lo_x <= c.x <= hi_x and lo_z <= c.z <= hi_z
+                     and y_lo < c.y < y_hi)
+    ink_faces = 0
+    for poly, ink in zip(me.polygons, flags):
+        if ink:
+            ink_faces += 1
+        col = ink_rgb if ink else base_rgb
+        for li in poly.loop_indices:
+            ca.data[li].color = (col[0], col[1], col[2], 1.0)
+    try:
+        me.color_attributes.active_color = ca
+        me.color_attributes.render_color_index = 0
+    except Exception:
+        pass
+    print(f"V5E_VC {obj.name} ink_faces={ink_faces} total={len(me.polygons)} "
+          f"verts={len(me.vertices)}")
 
 
 def parse_args() -> argparse.Namespace:
@@ -214,8 +327,11 @@ def build_name_pylon(coll, mat):
     mt = 0.006         # 内沿凸起厚（与外框之间形成凹槽）
     inset = 0.10       # 内沿相对外框内缩
     inner_blocks = {1}  # 仅中段（碑名所在的主视面）做内凹双线脚，控总面数
+    main_boxes = []
     for bi, (y0, y1, hx, hz) in enumerate(blocks):
-        parts.append(box_bounds(-hx, hx, y0, y1, -hz, hz, bevel=0.020, segs=2))
+        mb = box_bounds(-hx, hx, y0, y1, -hz, hz, bevel=0.020, segs=2)
+        parts.append(mb)
+        main_boxes.append(mb)
         for sgn in (1.0, -1.0):
             z0 = hz if sgn > 0 else -hz - ft
             z1 = hz + ft if sgn > 0 else -hz
@@ -242,6 +358,17 @@ def build_name_pylon(coll, mat):
                                     bevel=0.0004, segs=1))
             parts.append(box_bounds(ix1 - mw, ix1, iy0 + mw, iy1 - mw, iz0, iz1,
                                     bevel=0.0004, segs=1))
+    # V5e：竖排「第一中学」只凹刻进中段主块（单一封闭盒），避免在互相重叠的
+    # 组合体上跑布尔；装配后仍并入同一 mesh / 表面 / 材质槽。
+    mid = main_boxes[1]
+    tmp = bpy.data.objects.new("pylon_mid_carve", mid)
+    coll.objects.link(tmp)
+    v5e_carve_vertical_glyphs(tmp, "第一中学", size=0.23, spacing=0.275,
+                               cx=0.0, cz=0.09, front_y=-0.83, depth=0.030,
+                               tag="pylon", res_u=2)
+    idx = parts.index(mid)
+    parts[idx] = tmp.data
+    bpy.data.objects.remove(tmp, do_unlink=True)
     return assemble("SouthGate_NamePylon", parts, mat, coll, 38.0)
 
 
@@ -300,7 +427,13 @@ def main() -> int:
 
     total = 0
     total += report(build_post_l(coll, mat_post), "S66_SOUTHGATE_TRIS")
-    total += report(build_name_pylon(coll, mat_pylon), "S66_SOUTHGATE_TRIS")
+    pylon = build_name_pylon(coll, mat_pylon)
+    # V5e 顶点色：整件写花岗岩底色（凹刻已在build_name_pylon内完成），槽底/槽壁写浅墨。
+    v5e_paint_vc(pylon, cx=0.0, cz=0.09, half_w=0.20, half_h=0.55,
+                 front_y=-0.83, depth=0.030,
+                 base_rgb=(0.1873, 0.1960, 0.2049),
+                 ink_rgb=(0.8705, 0.8290, 0.7154), tag="pylon")
+    total += report(pylon, "S66_SOUTHGATE_TRIS")
     total += report(build_lamp(coll, mat_lamp), "S66_SOUTHGATE_TRIS")
     print(f"S66_SOUTHGATE_TRIS_TOTAL {total} meshes={len(coll.objects)}")
 

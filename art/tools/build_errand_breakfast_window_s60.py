@@ -38,7 +38,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 # 原窗口局部坐标锚点（Godot 局部）
 WINDOW_ORIGIN = (0.0, 0.0, 0.0)
@@ -295,6 +295,118 @@ def make_material(name, rgb, rough=0.82, metallic=0.0):
     return mat
 
 
+# ── V5e：「早餐窗口」字牌（并入 SvcWin_Menu_Board 既有 mesh，BoardFrame 材质）──────
+V5E_FONTS = [r"C:\Windows\Fonts\simhei.ttf",
+             r"C:\Windows\Fonts\simkai.ttf",
+             r"C:\Windows\Fonts\STZHONGS.TTF"]
+
+
+def _v5e_font_obj_x(ch, size, loc, font, extrude, name, res_u=4):
+    """中文单字 FONT -> mesh（法线朝 -X，字面右向 -Y、上向 +Z，即贴 -X 墙面竖排读向）。"""
+    cu = bpy.data.curves.new(name, 'FONT')
+    cu.body = ch
+    cu.size = size
+    cu.align_x = 'CENTER'
+    cu.align_y = 'CENTER'
+    cu.extrude = extrude
+    cu.resolution_u = res_u
+    cu.font = bpy.data.fonts.load(font, check_existing=True)
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.collection.objects.link(ob)
+    ob.location = loc
+    ob.rotation_euler = Euler((math.radians(90.0), 0.0, math.radians(-90.0)), 'XYZ')
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.convert(target='MESH')
+    ob = bpy.context.active_object
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def v5e_carve_x_glyphs(obj, text, size, spacing, cy, cz, front_x, depth,
+                        tag="v5e", res_u=4):
+    """在 obj 的 -X 前面上横排凹刻中文（沿 godot +Z 阅读），只减材料。"""
+    font = next(f for f in V5E_FONTS if os.path.exists(f))
+    ext = 0.05 + depth / 2.0
+    cx = front_x + depth / 2.0 - 0.05
+    n = len(text)
+    before = len(obj.data.polygons)
+    cutters = []
+    for i, ch in enumerate(text):
+        z = cz + (i - (n - 1) / 2.0) * spacing
+        cutters.append(_v5e_font_obj_x(ch, size, (cx, -z, cy), font, ext,
+                                       f"{tag}_g{i}", res_u))
+    for g in cutters:
+        m = obj.modifiers.new("carve", 'BOOLEAN')
+        m.object, m.operation, m.solver = g, 'DIFFERENCE', 'EXACT'
+        bpy.ops.object.select_all(action='DESELECT')
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    for g in cutters:
+        bpy.data.objects.remove(g, do_unlink=True)
+    for p in obj.data.polygons:
+        p.use_smooth = False
+    obj.data.calc_loop_triangles()
+    print(f"V5E_CARVE_X {obj.name} polys {before}->{len(obj.data.polygons)} "
+          f"tris {len(obj.data.loop_triangles)}")
+
+
+def v5e_paint_vc_x(obj, x_lo, x_hi, y_lo, y_hi, z_lo, z_hi,
+                   base_rgb, ink_rgb, tag="v5e"):
+    """整件写板色顶点色，指定局部包围盒内的凹刻槽底/槽壁写浅墨。
+
+    顶点色按线性解释：base_rgb/ink_rgb 为 sRGB 设计色的线性化值。
+    坐标为 obj 局部坐标（assemble 已减去原节点锚点）。
+    """
+    me = obj.data
+
+    def flags_of(m):
+        out = []
+        for poly in m.polygons:
+            c = poly.center
+            out.append(x_lo <= c.x <= x_hi and y_lo <= c.y <= y_hi
+                       and z_lo <= c.z <= z_hi)
+        return out
+
+    flags = flags_of(me)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    fset = [bool(f) for f in flags]
+    edges = [e for e in bm.edges
+             if len(e.link_faces) == 2
+             and fset[e.link_faces[0].index] != fset[e.link_faces[1].index]]
+    if edges:
+        bmesh.ops.split_edges(bm, edges=edges)
+    bm.to_mesh(me)
+    bm.free()
+
+    me = obj.data
+    ca = me.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='CORNER')
+    flags = flags_of(me)
+    ink_faces = 0
+    for poly, ink in zip(me.polygons, flags):
+        if ink:
+            ink_faces += 1
+        col = ink_rgb if ink else base_rgb
+        for li in poly.loop_indices:
+            ca.data[li].color = (col[0], col[1], col[2], 1.0)
+    try:
+        me.color_attributes.active_color = ca
+        me.color_attributes.render_color_index = 0
+    except Exception:
+        pass
+    print(f"V5E_VC_X {obj.name} ink_faces={ink_faces} total={len(me.polygons)} "
+          f"verts={len(me.vertices)}")
+
+
 # ── 1. FrameMesh：实厚窗框 + 真洞口 + 叠级窗套 ────────────────────────────────
 def build_frame(mat, coll):
     parts = []
@@ -428,6 +540,17 @@ def build_menu_board(mat, coll):
     # 底部小托线
     parts.append(box_mesh_bounds(0.165, 0.178, 1.325, 1.350, 1.432, 1.968,
                                  bevel=0.005, segs=2))
+    # V5e：早餐窗口字牌背板（x -0.30..-0.15 / y 1.80..2.40 / z ±1.00，批准 AABB 内）。
+    # 单一干净盒单独凹刻后并入本 mesh，避免在重叠组合体上跑布尔。
+    sign = box_mesh_bounds(-0.30, -0.15, 1.80, 2.40, -1.00, 1.00,
+                           bevel=0.006, segs=2)
+    tmp = bpy.data.objects.new("breakfast_sign_tmp", sign)
+    coll.objects.link(tmp)
+    v5e_carve_x_glyphs(tmp, "早餐窗口", size=0.42, spacing=0.47,
+                        cy=2.10, cz=0.0, front_x=-0.30, depth=0.030,
+                        tag="bfsign", res_u=4)
+    parts.append(tmp.data)
+    bpy.data.objects.remove(tmp, do_unlink=True)
     return assemble("SvcWin_Menu_Board", parts, mat, coll, BOARD_ORIGIN)
 
 
@@ -490,6 +613,13 @@ def main() -> int:
     build_jamb("SvcWin_Jamb_A_L", -0.85, mat_frame, coll, JAMB_L_ORIGIN)
     build_jamb("SvcWin_Jamb_A_R", 0.85, mat_frame, coll, JAMB_R_ORIGIN)
     build_menu_board(mat_board, coll)
+    mb = bpy.data.objects["SvcWin_Menu_Board"]
+    # V5e 顶点色：整件写线性化 BoardFrame 底（与教学/食堂匾一致），字面写线性化浅墨。
+    # 局部坐标 = 窗口系减去 BOARD_ORIGIN(0.175,1.6,1.7)；凹刻盒前脸局部 x≈-0.475。
+    v5e_paint_vc_x(mb, x_lo=-0.4735, x_hi=-0.4410, y_lo=0.75, y_hi=2.65,
+                   z_lo=0.25, z_hi=0.75,
+                   base_rgb=(0.0732, 0.0508, 0.0279),
+                   ink_rgb=(0.8705, 0.8290, 0.7154), tag="bfsign")
     build_paper("SvcWin_Menu_Paper1", 1.72, 1.62, 1.0, -1.0, [
         (0.037, 0.074, -0.004, 0.0023, 0.008),
         (0.014, 0.066, -0.006, 0.0023, 0.0055),
