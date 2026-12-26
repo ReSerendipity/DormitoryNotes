@@ -116,6 +116,7 @@ namespace DormitoryNotes.Audit
             AuditV5bHeroAssets();
             AuditV5cStreetFurniture();
             AuditV5dSignGlyphs();
+            AuditV6TreeCrown();
             AuditLake();
             AuditPlayground();
             AuditParkingLot();
@@ -4896,6 +4897,171 @@ namespace DormitoryNotes.Audit
                 (ok && phoneLabelOk && dormLabelOk && phoneVcOk && dormVcOk
                     ? "" : $"｜异常：{detail}"));
         }
+
+        /// <summary>
+        /// AUD-819（V6，2026-12-26）：v1_tree_kit_s75 冠层升级不变量。直读 GLB 资源：
+        /// 7 个 mesh 名齐备；4 乔木各 2 surface（surface0=bark、surface1=leaf/pine，
+        /// 材质名分类与 V1Environment.V1TreeSurfaceMat 同口径）；树线/树池各 1 surface；
+        /// 逐棵 tris 下限 + 总 tris ∈ [6400,7500]（证明冠层确实加密且不超预算）；
+        /// 4 乔木局部 AABB 对 V5 旧值 ±3%（不因升级胀盒）；无顶点色（MATERIAL 模式口径）。
+        /// </summary>
+        private void AuditV6TreeCrown()
+        {
+            string detail = "";
+            bool ok = true;
+            int totalTris = 0;
+
+            string[] names =
+            {
+                "Tree_Camphor_A", "Tree_Plane_B", "Tree_Cedar_C", "Tree_Osmanthus_D",
+                "TreeLine_A", "TreeLine_B", "TreePit_A",
+            };
+            var kit = new System.Collections.Generic.Dictionary
+                <string, (int surf, int tris, Vector3 size, string[] mats)>();
+
+            PackedScene? ps = GD.Load<PackedScene>(
+                "res://assets/art/models/veg/v1_tree_kit_s75.glb");
+            Node3D? root = ps?.Instantiate<Node3D>();
+            if (root == null)
+            {
+                ok = false;
+                detail += "GLB 加载失败 ";
+            }
+            else
+            {
+                foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    if (node is not MeshInstance3D mi || mi.Mesh == null)
+                        continue;
+                    string name = mi.Name.ToString();
+                    var mesh = mi.Mesh;
+                    int surf = mesh.GetSurfaceCount();
+                    var mats = new string[surf];
+                    for (int i = 0; i < surf; i++)
+                    {
+                        Material? mat = mesh.SurfaceGetMaterial(i);
+                        mats[i] = mat?.ResourceName ?? string.Empty;
+                    }
+                    kit[name] = (surf, MeshTriCount(mesh), mesh.GetAabb().Size, mats);
+                    if (HasVertexColors(mesh))
+                    {
+                        ok = false;
+                        detail += $"{name} 带顶点色 ";
+                    }
+                }
+                root.Free();
+            }
+
+            foreach (string n in names)
+            {
+                if (!kit.ContainsKey(n))
+                {
+                    ok = false;
+                    detail += $"缺 mesh {n} ";
+                }
+            }
+            if (kit.Count != names.Length)
+            {
+                ok = false;
+                detail += $"mesh 数={kit.Count}≠{names.Length} ";
+            }
+
+            // 逐棵 tris 区间（下限证明冠层加密，上限防超预算）。
+            (string Name, int Lo, int Hi)[] ranges =
+            {
+                ("Tree_Camphor_A", 1650, 2600),
+                ("Tree_Plane_B", 1650, 2500),
+                ("Tree_Cedar_C", 1200, 2000),
+                ("Tree_Osmanthus_D", 950, 1700),
+                ("TreeLine_A", 270, 420),
+                ("TreeLine_B", 270, 420),
+                ("TreePit_A", 60, 90),
+            };
+            foreach ((string name, int lo, int hi) in ranges)
+            {
+                if (!kit.TryGetValue(name, out var v))
+                    continue;
+                totalTris += v.tris;
+                if (v.tris < lo || v.tris > hi)
+                {
+                    ok = false;
+                    detail += $"{name} tris={v.tris}∉[{lo},{hi}] ";
+                }
+            }
+
+            // 4 乔木：2 surface，surface0=bark（非 leaf/pine），surface1=leaf/pine。
+            string[] trees = { "Tree_Camphor_A", "Tree_Plane_B", "Tree_Cedar_C",
+                               "Tree_Osmanthus_D" };
+            foreach (string name in trees)
+            {
+                if (!kit.TryGetValue(name, out var v))
+                    continue;
+                bool orderOk = v.surf == 2 && !IsLeafMat(v.mats[0]) && IsLeafMat(v.mats[1]);
+                if (!orderOk)
+                {
+                    ok = false;
+                    detail += $"{name} surf={v.surf} mats=[{string.Join(",", v.mats)}] ";
+                }
+            }
+            // 树线 / 树池：各 1 surface。
+            foreach (string name in new[] { "TreeLine_A", "TreeLine_B", "TreePit_A" })
+            {
+                if (kit.TryGetValue(name, out var v) && v.surf != 1)
+                {
+                    ok = false;
+                    detail += $"{name} surf={v.surf}≠1 ";
+                }
+            }
+
+            if (totalTris < 6400 || totalTris > 7500)
+            {
+                ok = false;
+                detail += $"总 tris={totalTris}∉[6400,7500] ";
+            }
+
+            // 4 乔木尺寸对 V5 旧值 ±3%（冠层加密不得胀盒）。
+            (string Name, Vector3 Old)[] dims =
+            {
+                ("Tree_Camphor_A", new Vector3(6.7613f, 7.2389f, 5.8109f)),
+                ("Tree_Plane_B", new Vector3(8.1543f, 7.4864f, 7.5110f)),
+                ("Tree_Cedar_C", new Vector3(4.2173f, 7.1063f, 4.6297f)),
+                ("Tree_Osmanthus_D", new Vector3(4.3735f, 4.2190f, 4.0848f)),
+            };
+            foreach ((string name, Vector3 old) in dims)
+            {
+                if (!kit.TryGetValue(name, out var v))
+                    continue;
+                bool dimOk = Mathf.Abs(v.size.X - old.X) <= old.X * 0.03f
+                            && Mathf.Abs(v.size.Y - old.Y) <= old.Y * 0.03f
+                            && Mathf.Abs(v.size.Z - old.Z) <= old.Z * 0.03f;
+                if (!dimOk)
+                {
+                    ok = false;
+                    detail += $"{name} size=({v.size.X:F3},{v.size.Y:F3},{v.size.Z:F3}) 越 +/-3% ";
+                }
+            }
+
+            int camphorTris = kit.TryGetValue("Tree_Camphor_A", out var vc1) ? vc1.tris : -1;
+            int planeTris = kit.TryGetValue("Tree_Plane_B", out var vc2) ? vc2.tris : -1;
+            int cedarTris = kit.TryGetValue("Tree_Cedar_C", out var vc3) ? vc3.tris : -1;
+            int osmTris = kit.TryGetValue("Tree_Osmanthus_D", out var vc4) ? vc4.tris : -1;
+            int lineATris = kit.TryGetValue("TreeLine_A", out var vc5) ? vc5.tris : -1;
+            int lineBTris = kit.TryGetValue("TreeLine_B", out var vc6) ? vc6.tris : -1;
+            int pitTris = kit.TryGetValue("TreePit_A", out var vc7) ? vc7.tris : -1;
+
+            Check(ok, "AUD-819",
+                $"V6 树冠层升级：7 mesh 名齐备·4 乔木 2 surface（bark/leaf 顺序，" +
+                $"材质名分类正确）·树线/树池 1 surface·逐棵 tris 下限·" +
+                $"总 tris={totalTris}∈[6400,7500]·4 乔木尺寸 ±3%·无顶点色" +
+                (ok ? $"（Camphor {camphorTris} / Plane {planeTris} " +
+                      $"/ Cedar {cedarTris} / Osmanthus {osmTris} " +
+                      $"/ Line {lineATris}+{lineBTris} / Pit {pitTris}）"
+                    : $"｜异常：{detail}"));
+        }
+
+        private static bool IsLeafMat(string name) =>
+            name.Contains("pine", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("leaf", StringComparison.OrdinalIgnoreCase);
 
         private static bool HasVertexColors(Mesh mesh)
         {

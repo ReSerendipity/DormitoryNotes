@@ -5,14 +5,14 @@ assets/art/models/veg/v1_tree_kit_s75.glb. Seven top-level meshes, authored in
 Godot coordinate semantics (Godot (x, y, z) -> Blender (x, -z, y)), pivot on
 the ground centre of each own bounding box, zero colliders:
 
-  Tree_Camphor_A   6.5-7.5 m broadleaf camphor, 1200-1500 tris, 2 surfaces
-                   (bark + leaf): tapered trunk + branches, 3D noisy leaf
-                   clumps + small outer-edge leaf cards.
-  Tree_Plane_B     7-8.5 m wide-crown plane tree, 1100-1400 tris, 2 surfaces.
-  Tree_Cedar_C     6-8 m layered conifer/cedar, 900-1100 tris, 2 surfaces
+  Tree_Camphor_A   6.5-7.5 m broadleaf camphor, 1650-2600 tris, 2 surfaces
+                   (bark + leaf): tapered trunk + branches, layered leaf
+                   clumps (core + secondary + small) + twig tips + edge cards.
+  Tree_Plane_B     7-8.5 m wide-crown plane tree, 1650-2500 tris, 2 surfaces.
+  Tree_Cedar_C     6-8 m layered conifer/cedar, 1200-2000 tris, 2 surfaces
                    (bark + pine-needle leaf).
-  Tree_Osmanthus_D 3.5-4.5 m small tree, 650-900 tris, 2 surfaces.
-  TreeLine_A/B     5-8 m low-poly silhouette, 180-260 tris, 1 surface,
+  Tree_Osmanthus_D 3.5-4.5 m small tree, 950-1700 tris, 2 surfaces.
+  TreeLine_A/B     5-8 m low-poly silhouette, 270-420 tris, 1 surface,
                    wall-side mid-ground belt only.
   TreePit_A        1.8 x 0.12 x 1.8 m tree-pit curb + soil core, 60-90 tris,
                    1 surface.
@@ -325,6 +325,77 @@ def _basis_from_yaw(rng, tilt=0.0):
     return right, up
 
 
+# ---------------------------------------------------------------------------
+# V6 helpers: additive crown upgrade that never leaves the original envelope.
+# env keys: cx/cz = envelope centre (x/z), ex/ez = allowed |offset| + rad,
+# ymax/ymin = absolute y bounds. All rejection sampling is deterministic (rng).
+# ---------------------------------------------------------------------------
+
+def _env_ok(px, py, pz, rad, yscale, env):
+    if abs(px - env["cx"]) + rad > env["ex"]:
+        return False
+    if abs(pz - env["cz"]) + rad > env["ez"]:
+        return False
+    if py + rad * yscale * 1.45 > env["ymax"]:
+        return False
+    if py - rad * yscale * 1.45 < env["ymin"]:
+        return False
+    return True
+
+
+def add_clumps(g, rng, count, centre, rx, rz, rr0, rr1, rad0, rad1,
+               y0, y1, yscale, jitter, mat, uv_window, env, seed_base):
+    """Layered extra leaf clumps, area-uniform in an ellipse, inside env."""
+    placed = 0
+    tries = 0
+    while placed < count and tries < count * 80:
+        tries += 1
+        ang = rng.uniform(0.0, math.tau)
+        rr = math.sqrt(rng.uniform(rr0 * rr0, rr1 * rr1))
+        rad = rng.uniform(rad0, rad1)
+        px = centre[0] + math.cos(ang) * rr * rx
+        pz = centre[2] + math.sin(ang) * rr * rz
+        py = centre[1] + rng.uniform(y0, y1)
+        if not _env_ok(px, py, pz, rad, yscale, env):
+            continue
+        g.clump(px, py, pz, rad, rad * yscale, rad * 0.9, subdiv=1,
+                jitter=jitter, seed=seed_base + placed * 1.618,
+                mat=mat, uv_window=uv_window)
+        placed += 1
+    return placed
+
+
+def add_cards(g, rng, count, centre, rx, rz, rr0, rr1, y0, y1,
+              s0, s1, tilt, mat, env):
+    """Extra outer-edge leaf cards, conservative AABB check, inside env."""
+    placed = 0
+    tries = 0
+    while placed < count and tries < count * 80:
+        tries += 1
+        ang = rng.uniform(0.0, math.tau)
+        rr = rng.uniform(rr0, rr1)
+        px = centre[0] + math.cos(ang) * rr * rx
+        pz = centre[2] + math.sin(ang) * rr * rz
+        py = centre[1] + rng.uniform(y0, y1)
+        size = rng.uniform(s0, s1)
+        reach = size * 0.72
+        if abs(px - env["cx"]) + reach > env["ex"]:
+            continue
+        if abs(pz - env["cz"]) + reach > env["ez"]:
+            continue
+        if py + reach > env["ymax"] or py - reach < env["ymin"]:
+            continue
+        right, up = _basis_from_yaw(rng, rng.uniform(-tilt, tilt))
+        g.card((px, py, pz), right, up, size, mat=mat)
+        placed += 1
+    return placed
+
+
+def add_twig(g, p_start, p_end, r0=0.035, r1=0.008, mat=0):
+    """Secondary branch tip: 4-sided open cone (8 tris)."""
+    g.cone(p_start, p_end, r0, r1, 4, mat=mat, cap1=False, cap2=False)
+
+
 def build_camphor(seed=5):
     rng = random.Random(seed)
     g = Geo()
@@ -357,6 +428,33 @@ def build_camphor(seed=5):
         cy = rng.uniform(4.0, 6.9)
         right, up = _basis_from_yaw(rng, rng.uniform(-0.5, 0.5))
         g.card((cx, cy, cz), right, up, rng.uniform(0.42, 0.72), mat=1)
+    # V6 crown upgrade: core secondary clumps + outer small clusters + twigs.
+    env = {"cx": 0.1, "cz": 0.0, "ex": 3.31, "ez": 2.79,
+           "ymax": 7.22, "ymin": 0.0}
+    rng2 = random.Random(seed + 101)
+    add_clumps(g, rng2, 3, (0.1, 5.3, 0.0), 2.9, 2.6, 0.45, 0.75,
+               0.55, 0.92, -0.95, 0.95, 0.72, 0.26, 1, LEAF_WINDOW, env, seed + 301)
+    add_clumps(g, rng2, 2, (0.1, 5.3, 0.0), 2.9, 2.6, 0.72, 0.92,
+               0.42, 0.66, -1.15, 1.05, 0.80, 0.30, 1, LEAF_WINDOW, env, seed + 331)
+    rng3 = random.Random(seed + 202)
+    for ang_deg in (50, 120, 200, 265, 330):
+        a = math.radians(ang_deg + rng3.uniform(-10, 10))
+        r0 = rng3.uniform(1.15, 1.6)
+        r1x = rng3.uniform(2.10, 2.35)
+        r1z = rng3.uniform(1.95, 2.15)
+        y0 = rng3.uniform(4.0, 4.7)
+        y1 = rng3.uniform(4.8, 6.0)
+        start = (0.1 + math.cos(a) * r0, y0, math.sin(a) * r0)
+        end = (0.1 + math.cos(a) * r1x, y1, math.sin(a) * r1z)
+        add_twig(g, start, end)
+        for _k in range(2):
+            tip = (end[0] + rng3.uniform(-0.18, 0.18),
+                   end[1] + rng3.uniform(-0.14, 0.20),
+                   end[2] + rng3.uniform(-0.18, 0.18))
+            right, up = _basis_from_yaw(rng3, rng3.uniform(-0.7, 0.7))
+            g.card(tip, right, up, rng3.uniform(0.30, 0.46), mat=1)
+    add_cards(g, rng2, 40, (0.1, 5.3, 0.0), 2.9, 2.6, 0.80, 0.96,
+              4.0, 6.9, 0.34, 0.55, 0.7, 1, env)
     return g
 
 
@@ -391,6 +489,33 @@ def build_plane(seed=9):
         cy = rng.uniform(4.1, 7.2)
         right, up = _basis_from_yaw(rng, rng.uniform(-0.5, 0.5))
         g.card((cx, cy, cz), right, up, rng.uniform(0.45, 0.78), mat=1)
+    # V6 crown upgrade: layered clumps + wide-crown twigs + denser edge cards.
+    env = {"cx": -0.1, "cz": 0.05, "ex": 4.07, "ez": 3.71,
+           "ymax": 7.46, "ymin": 0.0}
+    rng2 = random.Random(seed + 111)
+    add_clumps(g, rng2, 3, (-0.1, 5.6, 0.05), 3.4, 3.2, 0.40, 0.70,
+               0.60, 0.95, -1.10, 1.10, 0.68, 0.26, 1, LEAF_WINDOW, env, seed + 311)
+    add_clumps(g, rng2, 2, (-0.1, 5.6, 0.05), 3.4, 3.2, 0.65, 0.88,
+               0.45, 0.70, -1.30, 1.20, 0.75, 0.30, 1, LEAF_WINDOW, env, seed + 341)
+    rng3 = random.Random(seed + 212)
+    for ang_deg in (20, 75, 140, 200, 260, 320):
+        a = math.radians(ang_deg + rng3.uniform(-10, 10))
+        r0 = rng3.uniform(1.6, 2.1)
+        r1x = rng3.uniform(2.80, 3.10)
+        r1z = rng3.uniform(2.60, 2.90)
+        y0 = rng3.uniform(3.9, 4.6)
+        y1 = rng3.uniform(4.8, 6.3)
+        start = (-0.1 + math.cos(a) * r0, y0, 0.05 + math.sin(a) * r0)
+        end = (-0.1 + math.cos(a) * r1x, y1, 0.05 + math.sin(a) * r1z)
+        add_twig(g, start, end)
+        for _k in range(2):
+            tip = (end[0] + rng3.uniform(-0.20, 0.20),
+                   end[1] + rng3.uniform(-0.15, 0.22),
+                   end[2] + rng3.uniform(-0.20, 0.20))
+            right, up = _basis_from_yaw(rng3, rng3.uniform(-0.7, 0.7))
+            g.card(tip, right, up, rng3.uniform(0.34, 0.52), mat=1)
+    add_cards(g, rng2, 20, (-0.1, 5.6, 0.05), 3.4, 3.2, 0.80, 1.00,
+              3.9, 6.8, 0.40, 0.65, 0.7, 1, env)
     return g
 
 
@@ -426,6 +551,31 @@ def build_cedar(seed=13):
         cy = ly + rng.uniform(-0.35, 0.45)
         right, up = _basis_from_yaw(rng, rng.uniform(-0.6, 0.6))
         g.card((cx, cy, cz), right, up, rng.uniform(0.30, 0.58), mat=1)
+    # V6 crown upgrade: per-layer extra needles + secondary branch tips.
+    env = {"cx": 0.05, "cz": 0.0, "ex": 2.05, "ez": 2.20,
+           "ymax": 7.09, "ymin": 0.0}
+    rng2 = random.Random(seed + 121)
+    add_clumps(g, rng2, 4, (0.05, 4.7, 0.0), 1.35, 1.25, 0.25, 0.85,
+               0.40, 0.70, -1.80, 1.80, 0.50, 0.28, 1, PINE_WINDOW, env, seed + 321)
+    rng3 = random.Random(seed + 222)
+    for i, (ly, lr) in enumerate(((3.7, 1.7), (4.9, 1.3), (6.0, 0.85),
+                                  (2.5, 2.0), (4.9, 1.3))):
+        a = math.radians(40 + i * 67 + rng3.uniform(-8, 8))
+        r0 = rng3.uniform(0.12, 0.30)
+        r1 = lr * rng3.uniform(0.72, 0.88)
+        y0 = ly - rng3.uniform(0.15, 0.35)
+        y1 = ly + rng3.uniform(0.05, 0.30)
+        start = (0.05 + math.cos(a) * r0, y0, math.sin(a) * r0)
+        end = (0.05 + math.cos(a) * r1, y1, math.sin(a) * r1)
+        add_twig(g, start, end)
+        for _k in range(2):
+            tip = (end[0] + rng3.uniform(-0.14, 0.14),
+                   end[1] + rng3.uniform(-0.10, 0.16),
+                   end[2] + rng3.uniform(-0.14, 0.14))
+            right, up = _basis_from_yaw(rng3, rng3.uniform(-0.7, 0.7))
+            g.card(tip, right, up, rng3.uniform(0.26, 0.40), mat=1)
+    add_cards(g, rng2, 20, (0.05, 4.8, 0.0), 1.6, 1.5, 0.60, 0.95,
+              2.4, 6.6, 0.28, 0.45, 0.6, 1, env)
     return g
 
 
@@ -459,6 +609,31 @@ def build_osmanthus(seed=17):
         cy = rng.uniform(2.1, 3.9)
         right, up = _basis_from_yaw(rng, rng.uniform(-0.5, 0.5))
         g.card((cx, cy, cz), right, up, rng.uniform(0.28, 0.52), mat=1)
+    # V6 crown upgrade: inner clusters + fine twigs + denser small cards.
+    env = {"cx": 0.1, "cz": 0.05, "ex": 2.14, "ez": 2.02,
+           "ymax": 4.20, "ymin": 0.0}
+    rng2 = random.Random(seed + 131)
+    add_clumps(g, rng2, 3, (0.1, 2.9, 0.05), 1.9, 1.7, 0.30, 0.75,
+               0.40, 0.60, -0.60, 0.60, 0.75, 0.28, 1, LEAF_WINDOW, env, seed + 331)
+    rng3 = random.Random(seed + 232)
+    for i, ang_deg in enumerate((35, 105, 175, 245, 315)):
+        a = math.radians(ang_deg + rng3.uniform(-8, 8))
+        r0 = rng3.uniform(0.55, 0.85)
+        r1x = rng3.uniform(1.25, 1.45)
+        r1z = rng3.uniform(1.15, 1.35)
+        y0 = rng3.uniform(2.2, 2.6)
+        y1 = rng3.uniform(2.9, 3.5)
+        start = (0.1 + math.cos(a) * r0, y0, 0.05 + math.sin(a) * r0)
+        end = (0.1 + math.cos(a) * r1x, y1, 0.05 + math.sin(a) * r1z)
+        add_twig(g, start, end)
+        for _k in range(2):
+            tip = (end[0] + rng3.uniform(-0.14, 0.14),
+                   end[1] + rng3.uniform(-0.10, 0.14),
+                   end[2] + rng3.uniform(-0.14, 0.14))
+            right, up = _basis_from_yaw(rng3, rng3.uniform(-0.7, 0.7))
+            g.card(tip, right, up, rng3.uniform(0.24, 0.38), mat=1)
+    add_cards(g, rng2, 30, (0.1, 2.9, 0.05), 1.9, 1.7, 0.65, 0.90,
+              2.0, 3.8, 0.26, 0.42, 0.7, 1, env)
     return g
 
 
@@ -475,6 +650,17 @@ def build_treeline(seed, variant):
         g.clump(lean * (cy / 6.5), cy, 0.05 * (i - 1),
                 rad, rad * sy, rad * 0.9, subdiv=1, jitter=0.22,
                 seed=seed + i * 3.1, mat=0, uv_window=LEAF_WINDOW)
+    # V6: one extra mid clump + 10 edge cards (still 1 surface / V1TreeLine).
+    rng2 = random.Random(seed + 77)
+    ex = 1.65 if variant == 0 else 1.95
+    ez = 1.60 if variant == 0 else 1.90
+    ymax = 7.02 if variant == 0 else 6.71
+    env = {"cx": lean * 0.8, "cz": 0.0, "ex": ex, "ez": ez,
+           "ymax": ymax, "ymin": 0.0}
+    add_clumps(g, rng2, 1, (lean * 0.8, 5.2, 0.0), 1.2, 1.2, 0.30, 0.60,
+               0.90, 1.15, -0.35, 0.35, 0.80, 0.26, 0, LEAF_WINDOW, env, seed + 401)
+    add_cards(g, rng2, 10, (lean * 0.8, 4.8, 0.0), 1.35, 1.30, 0.85, 0.95,
+              2.2, 6.3, 0.28, 0.42, 0.6, 0, env)
     return g
 
 
