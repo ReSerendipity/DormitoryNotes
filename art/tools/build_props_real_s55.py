@@ -363,6 +363,13 @@ def build_trashcan(coll, mat):
         torus_mesh((0, 0.035, 0), 0.185, 0.018, major_sides=20, minor_sides=8),
         box_mesh((0.16, 0.035, 0.09), (0, 0.055, -0.195), bevel=0.006, segs=2),
     ]
+    # V5c：桶身环筋两道（半径随桶身收分，外沿不超旧包络）
+    for ry, rr in ((0.30, 0.212), (0.52, 0.218)):
+        body.append(torus_mesh((0, ry, 0), rr, 0.010, major_sides=20, minor_sides=5))
+    # V5c：投口翻边（盖顶卷边，落在 CanBody 顶面内）
+    body.append(torus_mesh((0, 0.864, 0), 0.205, 0.010, major_sides=20, minor_sides=5))
+    # V5c：底座内收圈（比桶底略小，读出内收台阶）
+    body.append(cyl_mesh((0, 0.018, 0), 0.170, 0.036, axis='y', sides=20))
     assemble("CanBody", body, mat, coll, "paint")
 
     trim = [
@@ -453,6 +460,14 @@ def build_street_lamp(coll, mat):
         box_mesh((0.03, 0.05, 0.024), (0, 0.95, -0.108), bevel=0.002, segs=1),
         box_mesh((0.16, 0.12, 0.12), (0, 4.02, -0.02), bevel=0.006, segs=1),
     ]
+    # V5c：法兰螺栓 ×6（贴基座外沿，落在 Post 包络内）
+    for k in range(6):
+        ang = math.radians(60.0 * k)
+        post.append(cyl_mesh((0.150 * math.cos(ang), 0.075, 0.150 * math.sin(ang)),
+                             0.012, 0.020, axis='y', sides=6))
+    # V5c：杆身检修线槽（贴杆面，落在 Post 包络内）
+    post.append(box_mesh((0.030, 3.30, 0.030), (0.075, 1.90, -0.075),
+                         bevel=0.003, segs=1))
     assemble("Post", post, mat, coll)
 
     arm = [
@@ -460,12 +475,20 @@ def build_street_lamp(coll, mat):
                   0.042, sides=12),
         box_mesh((0.10, 0.16, 0.06), (0.05, 4.10, 0), bevel=0.006, segs=1),
     ]
+    # V5c：灯臂斜撑（根端到臂中，落在 Arm 包络内）
+    arm.append(tube_mesh([(0.06, 4.04, 0.0), (0.30, 4.22, 0.0)], 0.018, sides=8))
+    arm.append(box_mesh((0.10, 0.05, 0.05), (0.24, 4.19, 0.0), bevel=0.004, segs=1))
     assemble("Arm", arm, mat, coll)
 
     head = [
         box_mesh((0.50, 0.26, 0.44), (0.40, 4.34, 0), bevel=0.020, segs=2),
         box_mesh((0.46, 0.05, 0.40), (0.40, 4.215, 0), bevel=0.010, segs=1),
     ]
+    # V5c：灯头散热筋 ×5（顶面薄鳍片，落在 Head 包络内）
+    for k in range(5):
+        hz = -0.16 + 0.08 * k
+        head.append(box_mesh((0.44, 0.020, 0.030), (0.40, 4.460, hz),
+                             bevel=0.002, segs=1))
     # P1-3：灯头壳由纯色 Solid(LampShell) 改走 site_props 图集 board 分区（亮白漆面）——
     # 与 BoardFace/Paper 同一分区；Post/Arm（MetalWear shader，AUD-716）、
     # Cap（CC0 PaintedMetal003，AUD-402/552）、Glass（LampEnamel 发光，P1a）保持原样。

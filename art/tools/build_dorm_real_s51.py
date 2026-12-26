@@ -593,39 +593,60 @@ def build_canopy(coll, mat):
 
 # ────────────────────────── 4. 真模空调外机（局部坐标，3 节点名不变） ──────────────────────────
 def build_ac_unit(coll, mat):
+    # V5c：在 S51 真模基础上加密百叶片 / 加风扇罩网外圈与辐条 / 加支架螺栓；
+    # 三件包络逐值不变，节点名 / 表面数 / 材质槽不变。
     fan_c = (-0.125, 0.0)
-    # AcBody：圆角机壳 + 风扇罩环 + 右侧百叶 + 铭牌 + 底脚
+    # AcBody：圆角机壳 + 风扇罩环 + 右侧百叶（9 片）+ 罩环螺栓 + 铭牌 + 底脚
     body = [
         box_mesh((0.86, 0.62, 0.315), (0.0, 0.0, -0.0125), bevel=0.032, segs=3),
         loop_ring((fan_c[0], fan_c[1], 0.148), 0.232, 0.016, axis='z', sides=10, seg=26),
     ]
-    for i in range(7):
-        body.append(box_mesh((0.235, 0.016, 0.016), (0.30, -0.21 + 0.07 * i, 0.150),
+    n_louvre = 9
+    for i in range(n_louvre):
+        yy = -0.21 + 0.42 * i / (n_louvre - 1)
+        body.append(box_mesh((0.235, 0.016, 0.016), (0.30, yy, 0.150),
                              bevel=0.005, segs=2))
+    # 风扇罩环螺栓 ×4（环上 45° 方位，轴向不超机壳前面）
+    for k in range(4):
+        ang = math.radians(45.0 + 90.0 * k)
+        body.append(cyl_mesh((fan_c[0] + 0.232 * math.cos(ang),
+                              fan_c[1] + 0.232 * math.sin(ang), 0.150),
+                             0.014, 0.016, axis='z', sides=8))
     body.append(box_mesh((0.10, 0.042, 0.012), (-0.10, -0.255, 0.150), bevel=0.005, segs=2))
     for fx in (-0.33, 0.33):
         body.append(box_mesh((0.07, 0.045, 0.06), (fx, -0.335, 0.02), bevel=0.010, segs=2))
     assemble("AcBody", body, mat, coll, atlas="house", zone="plaster", scale=1.0)
 
-    # AcFan：风扇背板 + 同心格栅环 ×3 + 十字辐条 + 轮毂
+    # AcFan：风扇背板 + 同心格栅环 ×3 + 外罩网圈 + 4 根辐条 + 轮毂 + 轴端盖
     fan = [
         cyl_mesh((fan_c[0], fan_c[1], 0.150), 0.218, 0.012, axis='z', sides=26),
         loop_ring((fan_c[0], fan_c[1], 0.168), 0.222, 0.009, axis='z', sides=8, seg=26),
         loop_ring((fan_c[0], fan_c[1], 0.168), 0.150, 0.008, axis='z', sides=8, seg=24),
         loop_ring((fan_c[0], fan_c[1], 0.168), 0.078, 0.008, axis='z', sides=8, seg=20),
-        box_mesh((0.436, 0.016, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2),
-        box_mesh((0.016, 0.436, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2),
-        cyl_mesh((fan_c[0], fan_c[1], 0.172), 0.050, 0.026, axis='z', sides=18),
+        loop_ring((fan_c[0], fan_c[1], 0.176), 0.222, 0.007, axis='z', sides=6, seg=20),
     ]
+    for k in range(4):
+        ang = math.radians(22.5 + 45.0 * k)
+        dx, dy = 0.222 * math.cos(ang), 0.222 * math.sin(ang)
+        fan.append(tube_mesh([
+            (fan_c[0] + 0.045 * math.cos(ang), fan_c[1] + 0.045 * math.sin(ang), 0.176),
+            (fan_c[0] + dx, fan_c[1] + dy, 0.176),
+        ], 0.006, sides=6))
+    fan.append(box_mesh((0.436, 0.016, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2))
+    fan.append(box_mesh((0.016, 0.436, 0.014), (fan_c[0], fan_c[1], 0.168), bevel=0.004, segs=2))
+    fan.append(cyl_mesh((fan_c[0], fan_c[1], 0.172), 0.050, 0.026, axis='z', sides=18))
+    fan.append(cyl_mesh((fan_c[0], fan_c[1], 0.176), 0.020, 0.016, axis='z', sides=8))
     assemble("AcFan", fan, mat, coll, atlas="house", zone="steel", scale=1.0)
 
-    # AcBracket：两片三角牛腿支架（剖面三角形沿 X 挤出）
+    # AcBracket：两片三角牛腿支架 + 墙板螺栓 ×4
     bracket = []
     prof = [(-0.165, -0.385), (0.14, -0.385), (-0.165, -0.13)]
     for bx in (-0.335, 0.335):
         bracket.append(profile_mesh(prof, bx - 0.028, bx + 0.028, bevel=0.008, segs=2))
         bracket.append(box_mesh((0.062, 0.022, 0.50), (bx, -0.372, 0.062), bevel=0.008, segs=2))
         bracket.append(box_mesh((0.070, 0.30, 0.022), (bx, -0.245, -0.160), bevel=0.008, segs=2))
+        for bz in (-0.10, 0.22):
+            bracket.append(cyl_mesh((bx, -0.245, bz), 0.016, 0.018, axis='z', sides=6))
     assemble("AcBracket", bracket, mat, coll, atlas="house", zone="steel", scale=1.0)
 
 

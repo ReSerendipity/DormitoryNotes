@@ -329,8 +329,8 @@ def build_pole(mat, coll):
     shaft.append((10.86, 0.0))
     parts.append(lathe_y(shaft, 20))
 
-    # 三道节段箍环（y 2.75 / 5.40 / 8.05；r = 杆身 + 0.006）
-    for yc in (2.75, 5.40, 8.05):
+    # V5c：节段箍环加密到 7 道（y 1.60/2.75/4.10/5.40/6.70/8.05/9.40；r = 杆身 + 0.006）
+    for yc in (1.60, 2.75, 4.10, 5.40, 6.70, 8.05, 9.40):
         rb = shaft_radius(yc) + 0.006
         parts.append(lathe_y([
             (yc - 0.070, 0.0), (yc - 0.070, shaft_radius(yc - 0.07) + 0.001),
@@ -359,6 +359,16 @@ def build_pole(mat, coll):
     parts.append(uv_sphere((-0.146, 1.380, -0.068), 0.011, segs=8, rings=4))
     parts.append(uv_sphere((-0.146, 1.380, 0.068), 0.011, segs=8, rings=4))
 
+    # V5c：额外的系绳羊角一对（y 0.90 / 2.05，-X 侧；最大 |x|≤0.158）
+    for yc in (0.90, 2.05):
+        parts.append(box_godot(-0.154, -0.133, yc - 0.060, yc + 0.060, -0.020, 0.020))
+        parts.append(cylinder_axis("z", (-0.146, yc, 0.0), 0.011, 0.140, sides=10))
+        parts.append(uv_sphere((-0.146, yc, -0.068), 0.011, segs=8, rings=4))
+        parts.append(uv_sphere((-0.146, yc, 0.068), 0.011, segs=8, rings=4))
+
+    # V5c：顶部旗绳导环（y 10.20，绕杆小环；落在 ±0.16 包络内）
+    parts.append(torus_y((0.0, 10.200, 0.0), 0.078, 0.008, major_sides=20, minor_sides=5))
+
     # 检修口盖板（y 0.62..0.96，-X 侧，外表面 x=-0.154）
     parts.append(box_godot(-0.154, -0.136, 0.620, 0.960, -0.040, 0.040))
     # 盖板上下铰链轴
@@ -385,6 +395,9 @@ def build_ball(mat, coll):
         (-0.088, 0.040), (-0.082, 0.032), (-0.082, 0.0),
     ], 16))
     parts.append(torus_y((0.0, -0.094, 0.0), 0.044, 0.006, major_sides=20, minor_sides=6))
+    # V5c：顶端吊环（顶珠根部小环）+ 底颈第二道箍
+    parts.append(torus_y((0.0, 0.092, 0.0), 0.030, 0.008, major_sides=20, minor_sides=5))
+    parts.append(torus_y((0.0, -0.075, 0.0), 0.050, 0.006, major_sides=20, minor_sides=5))
 
     verts, faces = merge_parts(parts)
     ax, ay, az = BALL_ANCHOR
@@ -396,7 +409,7 @@ def build_ball(mat, coll):
 # ── 3. FlagRope（绞股旗绳，y ±5.45，径向 ≤0.02）───────────────────────────────
 def build_rope(mat, coll):
     sides = 8
-    segs = 120
+    segs = 96
     length = 10.9
     half = length * 0.5
     verts = []

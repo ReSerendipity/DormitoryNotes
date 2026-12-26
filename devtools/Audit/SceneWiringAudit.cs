@@ -114,6 +114,7 @@ namespace DormitoryNotes.Audit
             AuditV3bPlazaPaving();
             AuditV3cPlayground();
             AuditV5bHeroAssets();
+            AuditV5cStreetFurniture();
             AuditLake();
             AuditPlayground();
             AuditParkingLot();
@@ -4739,6 +4740,92 @@ namespace DormitoryNotes.Audit
                           $"size=({v.size.X:F3},{v.size.Y:F3},{v.size.Z:F3})≠" +
                           $"({size.X:F3},{size.Y:F3},{size.Z:F3}) ";
             return good;
+        }
+
+        /// <summary>
+        /// AUD-817（V5c，2026-12-26）：街道家具轮廓升级（长椅 / 垃圾桶 / 路灯 / 旗杆 / 空调外机）
+        /// 原地升级的不变量。直读 GLB 资源（不依赖场景接线）：关键 mesh 名齐备、单 surface、
+        /// tris 落 V5c 目标区间、局部 AABB 对旧包络 ±10mm（不胀盒），并锁 5 件总 tris 下限。
+        /// 只锁区间不锁精确值，重导出抖动不会误报。
+        /// </summary>
+        private void AuditV5cStreetFurniture()
+        {
+            string detail = "";
+            bool ok = true;
+            int totalTris = 0;
+
+            // 长椅（5 mesh；铁件节点名 LegL/LegR/BenchArm_L/BenchArm_R 由 AUD-716 按名取材质）
+            var bench = ScanHeroGlb("res://assets/art/models/prop/prop_bench.glb");
+            ok &= HeroMeshCount(bench, 5, "prop_bench", ref detail);
+            ok &= HeroCheck(bench, "prop_bench", "BenchWood",
+                1500, 1750, new Vector3(1.78f, 0.5515f, 0.5359f), 0.010f, ref detail);
+            ok &= HeroCheck(bench, "prop_bench", "LegL",
+                980, 1120, new Vector3(1.61f, 0.995f, 0.5672f), 0.010f, ref detail);
+            ok &= HeroCheck(bench, "prop_bench", "LegR",
+                90, 130, new Vector3(0.05f, 0.44f, 0.05f), 0.010f, ref detail);
+            ok &= HeroCheck(bench, "prop_bench", "BenchArm_L",
+                90, 130, new Vector3(0.05f, 0.19f, 0.05f), 0.010f, ref detail);
+            ok &= HeroCheck(bench, "prop_bench", "BenchArm_R",
+                90, 130, new Vector3(0.05f, 0.19f, 0.05f), 0.010f, ref detail);
+            totalTris += HeroTotal(bench);
+
+            // 垃圾桶（2 mesh）
+            var can = ScanHeroGlb("res://assets/art/models/prop/prop_trashcan.glb");
+            ok &= HeroMeshCount(can, 2, "prop_trashcan", ref detail);
+            ok &= HeroCheck(can, "prop_trashcan", "CanBody",
+                1450, 1620, new Vector3(0.51f, 0.875f, 0.51f), 0.010f, ref detail);
+            ok &= HeroCheck(can, "prop_trashcan", "CanTrim",
+                430, 560, new Vector3(0.464f, 0.7104f, 0.476f), 0.010f, ref detail);
+            totalTris += HeroTotal(can);
+
+            // 路灯（5 mesh；21 盏同款，坏灯态走材质不由本条管）
+            var lamp = ScanHeroGlb("res://assets/art/models/site/site_street_lamp.glb");
+            ok &= HeroMeshCount(lamp, 5, "site_street_lamp", ref detail);
+            ok &= HeroCheck(lamp, "site_street_lamp", "Post",
+                680, 790, new Vector3(0.36f, 4.18f, 0.36f), 0.010f, ref detail);
+            ok &= HeroCheck(lamp, "site_street_lamp", "Arm",
+                150, 220, new Vector3(0.40f, 0.242f, 0.084f), 0.010f, ref detail);
+            ok &= HeroCheck(lamp, "site_street_lamp", "Head",
+                330, 420, new Vector3(0.50f, 0.28f, 0.44f), 0.010f, ref detail);
+            ok &= HeroCheck(lamp, "site_street_lamp", "Cap",
+                120, 170, new Vector3(0.56f, 0.0743f, 0.375f), 0.010f, ref detail);
+            ok &= HeroCheck(lamp, "site_street_lamp", "Glass",
+                30, 60, new Vector3(0.42f, 0.03f, 0.36f), 0.010f, ref detail);
+            totalTris += HeroTotal(lamp);
+
+            // 旗杆（3 mesh；Pole 包络另由 AUD-526 + P1a 6191-6202 复跑佐证）
+            var flag = ScanHeroGlb("res://assets/art/models/prop/flagpole_real_s62.glb");
+            ok &= HeroMeshCount(flag, 3, "flagpole_real_s62", ref detail);
+            ok &= HeroCheck(flag, "flagpole_real_s62", "Pole",
+                2900, 3160, new Vector3(0.32f, 11f, 0.32f), 0.010f, ref detail);
+            ok &= HeroCheck(flag, "flagpole_real_s62", "FlagBall",
+                1600, 1800, new Vector3(0.24f, 0.24f, 0.24f), 0.010f, ref detail);
+            ok &= HeroCheck(flag, "flagpole_real_s62", "FlagRope",
+                1400, 1700, new Vector3(0.04f, 10.9f, 0.04f), 0.010f, ref detail);
+            totalTris += HeroTotal(flag);
+
+            // 空调外机（3 mesh；10 台计数与零碰撞由 AUD-711 管）
+            var ac = ScanHeroGlb("res://assets/art/models/site/ac_unit.glb");
+            ok &= HeroMeshCount(ac, 3, "ac_unit", ref detail);
+            ok &= HeroCheck(ac, "ac_unit", "AcBody",
+                2000, 2260, new Vector3(0.86f, 0.6675f, 0.334f), 0.010f, ref detail);
+            ok &= HeroCheck(ac, "ac_unit", "AcFan",
+                1750, 1960, new Vector3(0.4619f, 0.4586f, 0.041f), 0.010f, ref detail);
+            ok &= HeroCheck(ac, "ac_unit", "AcBracket",
+                600, 770, new Vector3(0.74f, 0.30f, 0.50f), 0.010f, ref detail);
+            totalTris += HeroTotal(ac);
+
+            if (totalTris < 17000)
+            {
+                ok = false;
+                detail += $"5 件总 tris={totalTris}<17000 ";
+            }
+
+            Check(ok, "AUD-817",
+                $"V5c 街道家具：5 个 GLB 关键 mesh 名齐备·单 surface·tris 区间·AABB 旧包络 ±10mm；" +
+                $"总 tris={totalTris}（下限 17000）" +
+                (ok ? "（bench 3000 / trash 2038 / lamp 1468 / flag 6276 / ac 4640）"
+                    : $"｜异常：{detail}"));
         }
 
         private static bool HasVertexColors(Mesh mesh)

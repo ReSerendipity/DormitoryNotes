@@ -313,7 +313,11 @@ def join_parts(parts, name):
 
 # ── 各件构造 ─────────────────────────────────────────────────────────
 def build_bench(coll):
-    """公园长椅：铸铁侧架 + 木座板/靠背 + 木扶手。"""
+    """公园长椅：铸铁侧架 + 木座板/靠背 + 木扶手。
+
+    V5c：木条改厚倒角（0.008 / 3 段）+ 两端封板；铸铁侧架加低处横拉肋。
+    5 mesh 结构、铁件节点名（LegL/LegR/BenchArm_L/BenchArm_R）与旧包络不变。
+    """
     parts = []
     fx = 0.78
     for s, sx in enumerate((-fx, fx)):
@@ -325,16 +329,29 @@ def build_bench(coll):
                              "iron", coll, rot_x=math.radians(-8.0)))
         parts.append(add_box(f"BenchArm_{side}", (0.05, 0.05, 0.19), (sx, -0.18, 0.575), "iron", coll))
         parts.append(add_box(f"Armrest_{side}", (0.06, 0.42, 0.045), (sx, -0.005, 0.66),
-                             "wood_dark", coll))
-    parts.append(add_box("Seat", (1.74, 0.46, 0.03), (0.0, -0.005, 0.415), "wood", coll))
+                             "wood_dark", coll, bevel=0.010, segments=2))
+        # V5c 铸铁侧架：低处横拉肋 + 前腿到横梁的斜肋（均落在 LegL 包络内，并进 LegL）
+        parts.append(add_box(f"Iron_Stretcher_{side}", (0.05, 0.40, 0.05), (sx, -0.02, 0.06),
+                             "iron", coll, bevel=0.004, segments=1))
+        ang = math.atan2(0.28, 0.36)
+        parts.append(add_box(f"Iron_Brace_{side}", (0.05, 0.4566, 0.05),
+                             (sx, -0.02, 0.24), "iron", coll,
+                             bevel=0.004, segments=2, rot_x=ang))
+    parts.append(add_box("Seat", (1.74, 0.46, 0.03), (0.0, -0.005, 0.415), "wood", coll,
+                         bevel=0.010, segments=2))
     for i, sy in enumerate((-0.175, -0.06, 0.055, 0.17)):
-        parts.append(add_box(f"BenchSlat_{i}", (1.78, 0.095, 0.045), (0.0, sy, 0.4525), "wood", coll))
+        parts.append(add_box(f"BenchSlat_{i}", (1.78, 0.095, 0.045), (0.0, sy, 0.4525), "wood",
+                             coll, bevel=0.008, segments=3))
     parts.append(add_box("BackSlat_Low", (1.78, 0.04, 0.085), (0.0, 0.250, 0.71), "wood",
-                         coll, rot_x=math.radians(-8.0)))
+                         coll, rot_x=math.radians(-8.0), bevel=0.010, segments=2))
     parts.append(add_box("BackSlat_Mid", (1.78, 0.04, 0.085), (0.0, 0.262, 0.805), "wood",
-                         coll, rot_x=math.radians(-8.0)))
+                         coll, rot_x=math.radians(-8.0), bevel=0.010, segments=2))
     parts.append(add_box("Backrest", (1.78, 0.04, 0.10), (0.0, 0.275, 0.90), "wood",
-                         coll, rot_x=math.radians(-8.0)))
+                         coll, rot_x=math.radians(-8.0), bevel=0.010, segments=2))
+    # V5c 端头封板：座板两端的横向封边（贴着座板底，不超旧包络；Blender y=进深 / z=高）
+    for s, sx in enumerate((-0.85, 0.85)):
+        parts.append(add_box(f"BenchEnd_{s}", (0.08, 0.44, 0.03), (sx, -0.0025, 0.418),
+                             "wood", coll, bevel=0.006, segments=2))
     # S21：20 个独立 mesh 在 Godot 里是 20 个 draw call（6 张椅 = 120）。
     # 木件合成 1 件 BenchWood；次要铁件并进 LegL（同名保留，audit P9-B3 仍按名找），
     # 铁件只留 LegL/LegR/BenchArm_L/BenchArm_R 四个——每张椅 5 件。
