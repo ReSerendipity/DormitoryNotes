@@ -1,0 +1,2 @@
+a36d9cd8b01bedb0297007cd053d6652ca5bee0f51585365732c180488422640 *assets/art/models/site/phone_booth.glb
+9ae47d4c1ddafa8cc11424ca09059811f4c153dd3e4c35eacd33d070250943d9 *assets/art/models/site/facade_name_plaques.glb

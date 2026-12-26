@@ -115,6 +115,7 @@ namespace DormitoryNotes.Audit
             AuditV3cPlayground();
             AuditV5bHeroAssets();
             AuditV5cStreetFurniture();
+            AuditV5dSignGlyphs();
             AuditLake();
             AuditPlayground();
             AuditParkingLot();
@@ -4826,6 +4827,74 @@ namespace DormitoryNotes.Audit
                 $"总 tris={totalTris}（下限 17000）" +
                 (ok ? "（bench 3000 / trash 2038 / lamp 1468 / flag 6276 / ac 4640）"
                     : $"｜异常：{detail}"));
+        }
+
+        /// <summary>
+        /// AUD-818（V5d，2026-12-26）：标牌字形实体化（合规路径 B：Label3D Visible=false +
+        /// 字形凹刻并入既有 GLB 的既有 mesh）。直读 GLB 资源 + 场景标签：落地牌对应的
+        /// Label3D 节点仍在树、Text 不变且 Visible=false；承接字形的 mesh 存在、单 surface、
+        /// tris ≥ 下限（证明字形在位）、局部 AABB 对旧包络 ±10mm（不胀盒）。只锁下限不锁精确值。
+        /// </summary>
+        private void AuditV5dSignGlyphs()
+        {
+            string detail = "";
+            bool ok = true;
+            int totalTris = 0;
+
+            // A 公共电话：PhoneSign 隐藏但节点/文案保留；PhoneBooth_Sign 承接「公共电话」凹刻
+            Node? booth = FindNodeByName(_spike, "PhoneBooth");
+            Label3D? phoneSign = booth?.GetNodeOrNull<Label3D>("PhoneSign");
+            bool phoneLabelOk = phoneSign != null && phoneSign.Text == "公共电话"
+                                && !phoneSign.Visible;
+            if (!phoneLabelOk)
+                detail += "PhoneSign 节点/文案/可见性异常 ";
+            var phone = ScanHeroGlb("res://assets/art/models/site/phone_booth.glb");
+            ok &= HeroMeshCount(phone, 4, "phone_booth", ref detail);
+            ok &= HeroCheck(phone, "phone_booth", "PhoneBooth_Sign",
+                500, 4000, new Vector3(0.74f, 0.20f, 0.045f), 0.010f, ref detail);
+            totalTris += HeroTotal(phone);
+
+            // B 宿舍楼：PlaqueText_Dorm 隐藏但节点/文案保留；NamePlaque_Dorm(Cube.002) 承接「宿舍楼」凹刻
+            Label3D? dormSign = FindNodeByName(_spike, "PlaqueText_Dorm") as Label3D;
+            bool dormLabelOk = dormSign != null && dormSign.Text == "宿舍楼"
+                               && !dormSign.Visible;
+            if (!dormLabelOk)
+                detail += "PlaqueText_Dorm 节点/文案/可见性异常 ";
+            var plaques = ScanHeroGlb("res://assets/art/models/site/facade_name_plaques.glb");
+            ok &= HeroMeshCount(plaques, 3, "facade_name_plaques", ref detail);
+            ok &= HeroCheck(plaques, "facade_name_plaques", "NamePlaque_Dorm",
+                200, 5000, new Vector3(2.06f, 0.85f, 0.06f), 0.010f, ref detail);
+            totalTris += HeroTotal(plaques);
+
+            if (totalTris < 9000)
+            {
+                ok = false;
+                detail += $"两件总 tris={totalTris}<9000 ";
+            }
+
+            // V5d 对比度路线 A：承接 mesh 带 COLOR_0，运行期材质为白底 + VertexColorUseAsAlbedo。
+            bool phoneVcOk = FindNodeByName(_spike, "PhoneBooth_Sign") is MeshInstance3D phoneMi
+                             && HasVertexColors(phoneMi.Mesh)
+                             && phoneMi.MaterialOverride is StandardMaterial3D phoneMat
+                             && phoneMat.VertexColorUseAsAlbedo
+                             && phoneMat.AlbedoColor.IsEqualApprox(Colors.White);
+            bool dormVcOk = FindNodeByName(_spike, "NamePlaque_Dorm") is MeshInstance3D dormMi
+                            && HasVertexColors(dormMi.Mesh)
+                            && dormMi.MaterialOverride is StandardMaterial3D dormMat
+                            && dormMat.VertexColorUseAsAlbedo
+                            && dormMat.AlbedoColor.IsEqualApprox(Colors.White);
+            if (!phoneVcOk)
+                detail += "PhoneBooth_Sign 顶点色/白底材质异常 ";
+            if (!dormVcOk)
+                detail += "NamePlaque_Dorm 顶点色/白底材质异常 ";
+
+            Check(ok && phoneLabelOk && dormLabelOk && phoneVcOk && dormVcOk, "AUD-818",
+                $"V5d 标牌字形实体化：2 牌 Label3D 节点/文案保留且 Visible=false" +
+                $"（实={phoneLabelOk}/{dormLabelOk}）/承接 mesh 名齐备·单 surface·tris≥下限·" +
+                $"AABB 旧包络 ±10mm；两件总 tris={totalTris}（下限 9000）；" +
+                $"凹刻字面顶点色墨 + 白底 VC 材质（实={phoneVcOk}/{dormVcOk}）" +
+                (ok && phoneLabelOk && dormLabelOk && phoneVcOk && dormVcOk
+                    ? "" : $"｜异常：{detail}"));
         }
 
         private static bool HasVertexColors(Mesh mesh)

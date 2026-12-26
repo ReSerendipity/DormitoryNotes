@@ -1449,7 +1449,7 @@ public partial class CampusSpike : Node3D
         if (boothKit != null)
         {
             StandardMaterial3D signMat = GeometryKit.Solid("PhoneBoothSignMat",
-                new Color(0.20f, 0.32f, 0.28f));
+                new Color(1f, 1f, 1f)); // V5d：白底 + COLOR_0，凹刻字面写浅色墨（原 0.20/0.32/0.28 由顶点色还原）
             StandardMaterial3D phoneMat = GeometryKit.Solid("PhoneBoothPhoneMat",
                 new Color(0.23f, 0.25f, 0.26f));
             phoneMat.MetallicSpecular = 0.35f;
@@ -1482,7 +1482,7 @@ public partial class CampusSpike : Node3D
             PixelSize = 0.005f,
             OutlineSize = 10,
             OutlineModulate = new Color(0.08f, 0.14f, 0.12f),
-            Modulate = new Color(0.94f, 0.92f, 0.86f),
+            Modulate = new Color(0.94f, 0.92f, 0.86f), Visible = false, // V5d：字形由 phone_booth.glb 的 PhoneBooth_Sign 凹刻承担；节点/文案保留（AUD-207/P1a 只查 Text）
         };
         booth.AddChild(sign);
 
@@ -3076,9 +3076,9 @@ public partial class CampusSpike : Node3D
             "Vis_FacadeNamePlaques", Vector3.Zero);
         if (plaques != null)
         {
-            Material board = GeometryKit.Solid("BoardFrame", new Color(0.30f, 0.25f, 0.18f));
+            Material board = GeometryKit.Solid("BoardFrame", new Color(0.30f, 0.25f, 0.18f)), dormBoard = GeometryKit.Solid("DormPlaqueBoard", new Color(1f, 1f, 1f)); // V5d：仅宿舍匾白底+COLOR_0
             foreach (string tag in new[] { "Teach", "Canteen", "Dorm" })
-                OverrideSiteAssetMaterial(plaques, "NamePlaque_" + tag, board);
+                OverrideSiteAssetMaterial(plaques, "NamePlaque_" + tag, tag == "Dorm" ? dormBoard : board);
             if (FindSiteMesh(plaques, "NamePlaque_Teach") is Node3D teachPlaque)
             {
                 Transform3D global = teachPlaque.GlobalTransform;
@@ -3334,7 +3334,7 @@ public partial class CampusSpike : Node3D
             Position = new Vector3(cx, plaqueY, z1 + 0.09f),
             FontSize = 64,
             PixelSize = 0.006f,
-            Modulate = new Color(0.94f, 0.92f, 0.86f),
+            Modulate = new Color(0.94f, 0.92f, 0.86f), Visible = tag != "Dorm", // V5d：宿舍匾字形由 facade_name_plaques.glb 的 NamePlaque_Dorm 凹刻承担（教学/食堂不动）；节点/文案保留（AUD-428 只查 Text）
         };
         parent.AddChild(label);
         BuiltCount += 2;
