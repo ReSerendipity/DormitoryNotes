@@ -1,0 +1,145 @@
+# V4a state dump minute=1290 (21:30)
+game_state=Playing quality=Medium render_scale=0.900
+atmosphere baseline_fog=0.01300 total_fog=0.01300 pressure_bonus=0.00000 baseline_fog_color=(0.07, 0.09, 0.13, 1) baseline_ambient=(0.17, 0.2, 0.27, 1)
+sun energy=0.0000 color=(0.96, 0.68, 0.46, 1) rot=(24.940428, 107.6923, 0) shadow=True shadow_mode=Parallel2Splits max_dist=20 angular=0
+env bg_mode=Sky bg_color=(0.12, 0.16, 0.3, 1) bg_energy=0.1500
+env tonemap=Agx exposure=1.2617 adjust_enabled=True bright=1.0000 contrast=1.0800 sat=1.1500
+env glow enabled=True intensity=0.600 strength=1.000 bloom=0.060 hdr_thresh=1.050 hdr_scale=2.000 lum_cap=8.000
+env ssao=True ssil=False volumetric=False fog_enabled=True fog_density=0.01300 fog_light_color=(0.07, 0.09, 0.13, 1) fog_sky=0.0500 fog_height=2.000 fog_height_density=0.03000 fog_aerial=0.3000
+env ambient_color=(0.17, 0.2, 0.27, 1) ambient_energy=1.0000 ambient_source=Color
+sky zenith=(0.015, 0.03, 0.09) horizon=(0.05, 0.08, 0.16) horizon_away=(0.03, 0.05, 0.11)
+sky sun_dir=(0.86386, -0.421676, -0.275565) sun_color=(0.96, 0.68, 0.46) sun_energy=0.0
+sky glow_dir=(-0.189893, 0.119933, -0.974452) glow_strength=0.0 glow_color=(1.0, 0.42, 0.12)
+sky cloud_cover=0.34000000357628 cloud_amount= storm_mix=0.0 meteor_amount= meteor_strength=0.0
+sky moon_dir=(-0.438633, 0.584844, 0.682318) moon_energy=1.0 night_factor=1.0
+lamps heads=21 lit=19 pools=19 omnis=89
+  pool Lamp_00_Pool visible=True strength=0.01928669773042
+  pool Lamp_01_Pool visible=True strength=0.0
+  pool Lamp_02_Pool visible=True strength=0.0
+  pool Lamp_03_Pool visible=True strength=0.0
+  pool Lamp_04_Pool visible=True strength=0.0
+  pool Lamp_05_Pool visible=True strength=0.0
+  head Lamp_00_Head pos=(-4.3333335, 0, -12.919354)
+  head Lamp_01_Head pos=(4.3333335, 0, -20.814516)
+  head Lamp_02_Head pos=(-4.3333335, 0, -28.709677)
+  head Lamp_03_Head pos=(4.3333335, 0, -36.604836)
+  head Lamp_04_Head pos=(-4.3333335, 0, -44.5)
+  head Lamp_05_Head pos=(4.3333335, 0, -52.39516)
+  head Lamp_06_Head pos=(-4.3333335, 0, -68.18548)
+  head Lamp_07_Head pos=(4.3333335, 0, -68.18548)
+  head Lamp_08_Head pos=(-4.3333335, 0, -76.08064)
+  head Lamp_09_Head pos=(4.3333335, 0, -83.9758)
+  head Lamp_10_Head pos=(-20, 0, -92)
+  head Lamp_11_Head pos=(8, 0, -110)
+  head Lamp_12_Head pos=(-19, 0, -112)
+  head Lamp_13_Head pos=(7, 0, -113)
+  head Lamp_14_Head pos=(-22, 0, -44)
+  head Lamp_15_Head pos=(-52, 0, -14)
+  head Lamp_16_Head pos=(22, 0, -40)
+  head Lamp_17_Head pos=(52, 0, -10)
+  head Lamp_18_Head pos=(6, 0, -76.5)
+  head Lamp_19_Head pos=(26, 0, -76.5)
+  head Lamp_20_Head pos=(-16.5, 0, -42.5)
+  omni DuskFacadeFill parent=Main energy=0.000 range=46.00 color=(1, 0.7, 0.48, 1) pos=(-14, 10, -46)
+  omni DuskFacadeCool parent=Main energy=0.000 range=85.00 color=(0.56, 0.66, 0.84, 1) pos=(0, 6.5, -40)
+  omni DuskPlazaFill parent=Main energy=0.000 range=60.00 color=(1, 0.62, 0.38, 1) pos=(0, 7, 18)
+  omni Light parent=教学楼_走廊灯_00 energy=0.850 range=16.00 color=(1, 0.9137255, 0.78431374, 1) pos=(-20, 4.5, -53)
+  omni Light parent=教学楼_走廊灯_01 energy=0.850 range=16.00 color=(1, 0.9137255, 0.78431374, 1) pos=(-8, 4.5, -53)
+  omni Spill parent=WGlowT_0 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-24.6, 5.32, -53.940002)
+  omni Spill parent=WGlowT_1 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-22, 5.32, -53.940002)
+  omni Spill parent=WGlowT_2 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-22, 14.62, -53.940002)
+  omni Spill parent=WGlowT_3 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-16.8, 2.22, -53.940002)
+  omni Spill parent=WGlowT_4 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-14, 5.32, -53.940002)
+  omni Spill parent=WGlowT_5 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-14, 8.42, -53.940002)
+  omni Spill parent=WGlowT_6 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-14, 11.5199995, -53.940002)
+  omni Spill parent=WGlowT_7 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-11.4, 5.32, -53.940002)
+  omni Spill parent=WGlowT_8 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-11.4, 8.42, -53.940002)
+  omni Spill parent=WGlowT_9 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-8.6, 2.22, -53.940002)
+  omni Spill parent=WGlowT_10 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-8.6, 5.32, -53.940002)
+  omni Spill parent=WGlowT_11 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-8.6, 14.62, -53.940002)
+  omni Spill parent=WGlowT_12 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-6, 14.62, -53.940002)
+  omni Spill parent=WGlowT_13 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-3.4, 8.42, -53.940002)
+  omni Spill parent=WGlowT_W0 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(5.4, 2.1699998, -54.048004)
+  omni Spill parent=WGlowT_W1 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-33.7, 2.1699998, -59.648003)
+  omni Spill parent=WGlowT_W2 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(3.1, 5.3700004, -54.048004)
+  omni Spill parent=WGlowT_W3 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-29.1, 5.3700004, -59.648003)
+  omni Spill parent=WGlowT_W4 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(12.3, 5.3700004, -54.048004)
+  omni Spill parent=WGlowT_W5 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(0.8, 8.57, -54.048004)
+  omni Spill parent=WGlowT_W6 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-38.3, 8.57, -59.648003)
+  omni Spill parent=WGlowT_W7 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-29.1, 8.57, -59.648003)
+  omni Spill parent=WGlowT_W8 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(-26.8, 11.5199995, -59.648003)
+  omni SouthGate_PostL_Light parent=Campus energy=1.100 range=5.50 color=(1, 0.8509804, 0.6431373, 1) pos=(-8, 3.48, 1.5)
+  omni SouthGateCoolFill parent=Campus energy=2.200 range=26.00 color=(0.56, 0.66, 0.84, 1) pos=(-1, 7.5, 2)
+  omni CanteenFill_14 parent=CanteenDining energy=2.600 range=9.00 color=(1, 0.9019608, 0.76862746, 1) pos=(14, 3.15, -45)
+  omni CanteenFill_18 parent=CanteenDining energy=2.600 range=9.00 color=(1, 0.9019608, 0.76862746, 1) pos=(18, 3.15, -45)
+  omni CanteenFill_22 parent=CanteenDining energy=2.600 range=9.00 color=(1, 0.9019608, 0.76862746, 1) pos=(22, 3.15, -45)
+  omni Light parent=Dorm3F_CorridorBulb_00 energy=0.600 range=6.20 color=(1, 0.9, 0.7, 1) pos=(15.74, 8.66, -83)
+  omni Light parent=Dorm3F_CorridorBulb_01 energy=0.600 range=6.20 color=(1, 0.9, 0.7, 1) pos=(23.359999, 8.66, -83)
+  omni Light parent=Dorm4F_CorridorBulb_00 energy=0.600 range=6.20 color=(1, 0.9, 0.7, 1) pos=(15.74, 11.66, -83)
+  omni Light parent=Dorm4F_CorridorBulb_01 energy=0.600 range=6.20 color=(1, 0.9, 0.7, 1) pos=(23.359999, 11.66, -83)
+  omni Light parent=教学楼_教室灯_00 energy=0.850 range=7.00 color=(1, 0.86, 0.72, 1) pos=(-22.32, 1.9750001, -61.2)
+  omni Light parent=教学楼_教室灯_01 energy=0.850 range=7.00 color=(1, 0.86, 0.72, 1) pos=(-19.04, 1.9750001, -57.4)
+  omni Light parent=教学楼_门厅灯_02 energy=0.850 range=6.50 color=(1, 0.88, 0.76, 1) pos=(-16.25, 2.26, -55.2)
+  omni ClassroomDayFill_0 parent=Teach1F_ClassroomPilot energy=0.000 range=11.00 color=(1, 0.92, 0.82, 1) pos=(-22.32, 3.2, -62)
+  omni ClassroomDayFill_1 parent=Teach1F_ClassroomPilot energy=0.000 range=11.00 color=(1, 0.92, 0.82, 1) pos=(-19.28, 3.2, -57.2)
+  omni Clinic_Light parent=Clinic energy=1.000 range=5.00 color=(0.9490196, 0.9372549, 0.8862745, 1) pos=(-33, 2.5, -62)
+  omni Broadcast_Light parent=BroadcastRoom energy=0.900 range=4.00 color=(0.9372549, 0.91764706, 0.85490197, 1) pos=(7, 2.3, -24)
+  omni Office_Light parent=TeachersOffice energy=1.000 range=4.80 color=(0.9490196, 0.91764706, 0.83137256, 1) pos=(20, 2.4, -27.5)
+  omni Light parent=Lamp_00 energy=0.069 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-3.5666335, 4.2, -12.919354)
+  omni Light parent=Lamp_01 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(5.1000338, 4.2, -20.814516)
+  omni Light parent=Lamp_02 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-3.5666335, 4.2, -28.709677)
+  omni Light parent=Lamp_03 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(5.1000338, 4.2, -36.604836)
+  omni Light parent=Lamp_04 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-3.5666335, 4.2, -44.5)
+  omni Light parent=Lamp_05 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(5.1000338, 4.2, -52.39516)
+  omni LightOff parent=Lamp_06 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-3.5666335, 4.2, -68.18548)
+  omni Light parent=Lamp_07 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(5.1000338, 4.2, -68.18548)
+  omni Light parent=Lamp_08 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-3.5666335, 4.2, -76.08064)
+  omni Light parent=Lamp_09 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(5.1000338, 4.2, -83.9758)
+  omni Light parent=Lamp_10 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-19.2333, 4.2, -92)
+  omni Light parent=Lamp_11 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(8.7667, 4.2, -110)
+  omni Light parent=Lamp_12 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-18.2333, 4.2, -112)
+  omni Light parent=Lamp_13 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(7.7667, 4.2, -113)
+  omni Light parent=Lamp_14 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-21.2333, 4.2, -44)
+  omni Light parent=Lamp_15 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-51.2333, 4.2, -14)
+  omni Light parent=Lamp_16 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(22.7667, 4.2, -40)
+  omni LightOff parent=Lamp_17 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(52.7667, 4.2, -10)
+  omni Light parent=Lamp_18 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(6.7667, 4.2, -76.5)
+  omni Light parent=Lamp_19 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(26.7667, 4.2, -76.5)
+  omni Light parent=Lamp_20 energy=0.000 range=10.00 color=(1, 0.8784314, 0.6784314, 1) pos=(-15.7333, 4.2, -42.5)
+  omni Light parent=宿舍楼_F1_Bulb_00 energy=0.850 range=7.00 color=(1, 0.9, 0.7, 1) pos=(16, 2.66, -81.591995)
+  omni Light parent=宿舍楼_F1_Bulb_01 energy=0.850 range=7.00 color=(1, 0.9, 0.7, 1) pos=(16, 2.66, -79.608)
+  omni Light parent=宿舍楼_F2_Bulb_00 energy=0.850 range=7.00 color=(1, 0.9, 0.7, 1) pos=(10.42, 5.66, -83)
+  omni Light parent=宿舍楼_F2_Bulb_01 energy=0.850 range=7.00 color=(1, 0.9, 0.7, 1) pos=(21.58, 5.66, -83)
+  omni Light parent=Teach1F_HallBulb_00 energy=1.200 range=7.00 color=(1, 0.9, 0.7, 1) pos=(-15, 3.15, -55.6)
+  omni Light parent=Teach1F_HallBulb_01 energy=1.200 range=7.00 color=(1, 0.9, 0.7, 1) pos=(-12, 3.15, -55.6)
+  omni Light parent=Teach1F_CorridorBulb_00 energy=1.200 range=7.00 color=(1, 0.9, 0.7, 1) pos=(-14.665, 3.15, -58.8)
+  omni Light parent=Teach1F_CorridorBulb_01 energy=1.200 range=7.00 color=(1, 0.9, 0.7, 1) pos=(-10.88, 3.15, -58.8)
+  omni Light parent=Teach1F_CorridorBulb_02 energy=1.200 range=7.00 color=(1, 0.9, 0.7, 1) pos=(-7.095, 3.15, -58.8)
+  omni Spill parent=WGlowD_0 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(11, 6.2200003, -78.7305)
+  omni Spill parent=WGlowD_1 energy=0.550 range=2.40 color=(1, 0.78, 0.52, 1) pos=(23, 6.2200003, -78.7305)
+  omni LibKit_InteriorLight_0 parent=Library energy=3.400 range=11.00 color=(1, 0.95, 0.86, 1) pos=(-53.7, 2.85, -58.4)
+  omni LibKit_InteriorLight_1 parent=Library energy=3.200 range=11.00 color=(1, 0.95, 0.86, 1) pos=(-53.7, 2.85, -53.4)
+  omni LibKit_InteriorLight_2 parent=Library energy=3.000 range=11.00 color=(1, 0.95, 0.86, 1) pos=(-47.3, 2.85, -57.6)
+  omni LibKit_InteriorLight_3 parent=Library energy=3.400 range=12.00 color=(1, 0.95, 0.86, 1) pos=(-50.3, 2.85, -49.8)
+  omni LibKit_InteriorLight_4 parent=Library energy=2.800 range=10.00 color=(1, 0.95, 0.86, 1) pos=(-48.1, 2.85, -52.8)
+  omni Light parent=GateLamp_L energy=0.000 range=11.00 color=(1, 0.8901961, 0.6901961, 1) pos=(-4.4, 4.42, 51)
+  omni Light parent=GateLamp_R energy=0.000 range=11.00 color=(1, 0.8901961, 0.6901961, 1) pos=(4.4, 4.42, 51)
+  omni Dorm404_Light parent=Campus energy=0.550 range=3.60 color=(1, 0.8509804, 0.65882355, 1) pos=(24.42, 11.6, -83)
+  omni Gatehouse_Light parent=GatehouseFurniture energy=0.900 range=3.80 color=(1, 0.8784314, 0.6901961, 1) pos=(12, 2.3, -3)
+  omni AvatarRim parent=PlayerAvatar energy=0.160 range=1.00 color=(1, 0.64, 0.42, 1) pos=(0.31999996, 1.3001769, 13.5199995)
+  omni AvatarFill parent=PlayerAvatar energy=0.380 range=1.45 color=(0.58, 0.66, 0.82, 1) pos=(0, 1.1501768, 13.62)
+  omni CharacterRim parent=PlayerAvatar energy=0.800 range=3.50 color=(1, 0.62, 0.38, 1) pos=(0, 1.5501769, 13.55)
+
+window_glow total=25 visible=25
+  WGlowT_0 vis pos=(-24.6, 5.5, -54.2) mat=
+  WGlowT_1 vis pos=(-22, 5.5, -54.2) mat=
+  WGlowT_2 vis pos=(-22, 14.8, -54.2) mat=
+  mat WindowGlowLit albedo=(1, 0.8627451, 0.65882355, 1) emission=(1, 0.8627451, 0.65882355, 1) emission_energy=1.15 shading=Unshaded
+  mat WindowGlowDorm albedo=(1, 0.8627451, 0.65882355, 1) emission=(1, 0.8627451, 0.65882355, 1) emission_energy=1.2 shading=Unshaded
+  mat DuskWindowGlow albedo=(1, 0.8745098, 0.68235296, 1) emission=(1, 0.8745098, 0.68235296, 1) emission_energy=0.45 shading=Unshaded
+  spill_lights=25
+
+  ground MainRoadSurface detail_scale=0.33333334326744 macro_scale=0.03500000014901
+  ground GroundGrass detail_scale=0.34999999403954 macro_scale=0.02199999988079
+  ground PlazaPaving MISSING
+

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>DormitoryNotes · 最终实拍视觉审查</title>
+<style>
+body{margin:0;background:#0e1014;color:#e8ebef;font-family:"Microsoft YaHei",system-ui,sans-serif;line-height:1.65}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+h1{margin:0 0 6px;font-size:26px} .sub{color:#9aa4b2;font-size:14px;margin-bottom:22px}
+h2{margin:30px 0 10px;font-size:20px;color:#ffd479}
+img.board{width:100%;height:auto;border:1px solid #2a303b;border-radius:10px}
+ul{margin:8px 0 8px 20px;padding:0} li{margin:5px 0}
+code{background:#1b1f27;border:1px solid #2a303b;border-radius:4px;padding:1px 5px;font-size:13px}
+.box{background:#161a22;border:1px solid #28303d;border-radius:10px;padding:14px 18px;margin:12px 0}
+.tag{display:inline-block;background:#be2d2d;color:#fff;border-radius:5px;padding:1px 8px;font-size:13px;margin-right:6px}
+a{color:#7fb6ff}
+</style></head><body><div class="wrap">
+<h1>B0–B6 收口后 · 最终实拍视觉审查</h1>
+<div class="sub">审查对象：17 张实拍（默认 Medium 档） · 结论：确实还很简陋，问题在美术密度/完成度，不在“迁移门禁”。</div>
+<img class="board" src="review-board.jpg" alt="视觉审查问题板">
+<h2>核心原因</h2>
+<div class="box">
+<ul>
+<li><b>B0–B6 做的是“等效低模替换”，不是美术升级</b>：验收核心是 AABB 等价 ±0.01m、共享材质身份、零新增碰撞/贴图、性能与审计绿；新增小件很多只有 60–1500 tris（B6 三件套 132 tris、B5c 两件 152 tris）。</li>
+<li><b>底子是 P0 spike 简化校园</b>：大片纯草坪/空广场/正圆湖/平顶盒楼/空围墙外；<code>quality-bar</code> 的“无空墙 / 三层细节 / NPC 不像桩”基本只在教室样板间落实。</li>
+<li><b>立面与地面符号化</b>：重复窗阵、整面空白山墙（09 左侧约 1/3 画面）、粗黑地砖网格线、同心圆广场、正圆硬边湖面、平色操场。</li>
+<li><b>植被/道具/标牌低模卡片化</b>：大叶片树、孤立棒棒糖树、孤花、方盒长椅/讲台/设备；<code>早餐窗口</code>/<code>宿舍楼</code>/<code>公共电话</code> 等浮空字替代真实招牌。</li>
+<li><b>光照/后期</b>：白天平，夜景地面死黑 + 均匀黄窗块，14 黄昏太阳周围出现暗斑/色带脏块；默认 Medium 只是次要因素，换 High 救不了造型和密度。</li>
+</ul>
+</div>
+<h2>建议的下一步（若要继续提观感）</h2>
+<div class="box">
+<ul>
+<li><span class="tag">V1</span><b>环境密度与边界</b>：墙外树带/远景剪影；草坪补树阵/花坛/灌木/步道；停车区与湖岸补层次；树与灌木升级、成组布置；补街具与生活道具（MultiMesh 控性能）。</li>
+<li><span class="tag">V2</span><b>消灭空墙/重复立面</b>：09 空山墙、主楼中央白块、宿舍/食堂/围墙二次细化；窗洞进退/窗帘/遮阳变化；真实招牌替代浮空字；屋顶设备层。</li>
+<li><span class="tag">V3</span><b>地面/广场/湖岸</b>：弱化粗黑砖缝；湖岸自然化（石块/芦苇/栈道/倒影，碰撞可不动）；广场补树池/座凳/花坛；操场补分道线/看台/器材。</li>
+<li><span class="tag">V4</span><b>光照/黄昏/夜景</b>：月光/环境补光/地面反光；窗光随机明暗/冷暖/纵深；修黄昏天空暗斑色带；默认 Medium 下复测。</li>
+<li><span class="tag">验收</span>把“迁移验收”和“视觉验收”拆开：主视角无空墙、2m 内有信息、三层细节、大片纯色/空墙占比阈值。</li>
+</ul>
+</div>
+<p>详细逐图体检见 <a href="visual-review.md">visual-review.md</a>；原始 17 张实拍见 <a href="index.html">index.html</a>。</p>
+</div></body></html>

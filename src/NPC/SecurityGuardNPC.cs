@@ -65,6 +65,7 @@ namespace DormitoryNotes.NPC
         private Node3D? _player;
         private readonly List<MeshInstance3D> _renderers = new();
         private readonly List<CollisionShape3D> _shapes = new();
+        private readonly List<AnimationPlayer> _animators = new();
         private int _pathIndex;
         private float _speedMultiplier = 1f;
         private float _nextDetectTime;
@@ -113,6 +114,8 @@ namespace DormitoryNotes.NPC
                 _renderers.Add(mesh);
             if (node is CollisionShape3D shape)
                 _shapes.Add(shape);
+            if (node is AnimationPlayer animator)
+                _animators.Add(animator);
             foreach (var child in node.GetChildren())
             {
                 if (child is Node n)
@@ -246,6 +249,28 @@ namespace DormitoryNotes.NPC
             foreach (CollisionShape3D shape in _shapes)
             {
                 shape.SetDeferred(CollisionShape3D.PropertyName.Disabled, !visible);
+            }
+
+            // B3a：真模门卫带 AnimationPlayer（idle）。不在岗隐藏时暂停，2F 不可见门卫不白耗
+            // 骨骼动画更新；在岗显示时播循环 idle（NpcGuardVisual.ConfigureIdleLoop 准备的
+            // "guard_idle" 副本，缺失时退回原 "idle"）。不碰巡逻/显隐/碰撞逻辑。
+            foreach (AnimationPlayer animator in _animators)
+            {
+                if (!IsInstanceValid(animator))
+                    continue;
+                if (visible)
+                {
+                    if (animator.IsPlaying())
+                        continue;
+                    string clip = animator.HasAnimation("guard_idle") ? "guard_idle"
+                        : animator.HasAnimation("idle") ? "idle" : string.Empty;
+                    if (clip.Length > 0)
+                        animator.Play(clip);
+                }
+                else if (animator.IsPlaying())
+                {
+                    animator.Pause();
+                }
             }
         }
 

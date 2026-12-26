@@ -96,6 +96,105 @@ namespace DormitoryNotes.Spike
             root.QueueFree();
         }
 
+        /// <summary>
+        /// B1（2026-12-22）：实例化 S57 多 mesh 套件（dorm_shell_real_s57 / dorm_floor_stairs_real_s57），
+        /// 返回挂到 parent 下的临时 kit 根；调用方随后用 AdoptDormKitMesh 按名把 mesh 摘到目标父级，
+        /// 最后用 ReleaseDormKit 释放只剩空壳的根（不留在树里，不参与按前缀计数）。
+        /// </summary>
+        private static Node3D? InstantiateDormKit(Node3D parent, string asset, string kitName)
+        {
+            var packed = GD.Load<PackedScene>(DormAssetDir + asset + ".glb");
+            if (packed == null)
+            {
+                GD.PushWarning($"B1 dorm glb 未导入：{asset}");
+                return null;
+            }
+            var inst = packed.Instantiate<Node3D>();
+            inst.Name = kitName;
+            parent.AddChild(inst);
+            return inst;
+        }
+
+        /// <summary>
+        /// B2（2026-12-23）：通用多 mesh kit 实例化（目录由调用方给；不剥导入壳，
+        /// 调用方用 FindKitMesh 取 Mesh 或用 AdoptKitMesh 按名摘取，最后 ReleaseKitRoot）。
+        /// </summary>
+        private static Node3D? InstantiateKitAsset(string dir, Node3D parent, string asset, string kitName)
+        {
+            var packed = GD.Load<PackedScene>(dir + asset + ".glb");
+            if (packed == null)
+            {
+                GD.PushWarning($"B2 kit glb 未导入：{asset}");
+                return null;
+            }
+            var inst = packed.Instantiate<Node3D>();
+            inst.Name = kitName;
+            parent.AddChild(inst);
+            return inst;
+        }
+
+        /// <summary>B2：在 kit 子树里按名取 Mesh（外壳整 mesh 直接挂给 BuildingWithDoor 用）。</summary>
+        private static Mesh? FindKitMesh(Node3D? kit, string meshName)
+        {
+            if (kit == null)
+                return null;
+            foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is MeshInstance3D mi && mi.Name.ToString() == meshName)
+                    return mi.Mesh;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// B1：在 kit 子树里按名找 MeshInstance3D，摘到 targetParent 并换共享材质（AUD-541）。
+        /// 摘取前后保持全局变换；目标父级均为原点单位阵时 Position 即世界坐标，可显式重钉（position）。
+        /// </summary>
+        private static MeshInstance3D? AdoptDormKitMesh(Node3D? kit, string meshName, Node3D targetParent,
+            Material mat, Vector3? position = null)
+            => AdoptKitMesh(kit, meshName, targetParent, mat, position);
+
+        /// <summary>B2：AdoptDormKitMesh 的通用名（教楼/立面 kit 复用同一摘取逻辑）。</summary>
+        private static MeshInstance3D? AdoptKitMesh(Node3D? kit, string meshName, Node3D targetParent,
+            Material mat, Vector3? position = null)
+        {
+            if (kit == null)
+                return null;
+            MeshInstance3D? found = null;
+            foreach (Node node in kit.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is MeshInstance3D mi && mi.Name.ToString() == meshName)
+                {
+                    found = mi;
+                    break;
+                }
+            }
+            if (found == null)
+            {
+                GD.PushError($"B1 在 {kit.Name} 中找不到 mesh：{meshName}");
+                return null;
+            }
+            Transform3D global = found.GlobalTransform;
+            found.GetParent()?.RemoveChild(found);
+            ClearOwnership(found);
+            targetParent.AddChild(found);
+            found.GlobalTransform = global;
+            if (position.HasValue)
+                found.Position = position.Value;
+            found.MaterialOverride = mat;
+            return found;
+        }
+
+        private static void ReleaseDormKit(Node3D? kit) => ReleaseKitRoot(kit);
+
+        private static void ReleaseKitRoot(Node3D? kit)
+        {
+            if (kit == null)
+                return;
+            kit.GetParent()?.RemoveChild(kit);
+            kit.QueueFree();
+        }
+
         private static IReadOnlyList<ColliderBox> LoadDormColliders(string asset)
         {
             string path = DormAssetDir + asset + ".colliders.json";

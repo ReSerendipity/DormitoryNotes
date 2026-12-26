@@ -1,0 +1,11 @@
+# V4a state dump minute=540 (09:00)
+game_state=Playing quality=Medium render_scale=0.900
+atmosphere baseline_fog=0.00400 total_fog=0.00400 baseline_fog_color=(0.56, 0.66, 0.8, 1) baseline_ambient=(0.42, 0.5, 0.62, 1)
+sun energy=1.1500 color=(0.9499999, 0.92999995, 0.88, 1) rot=(-38.0106, -26.74359, 0) shadow=True mode=Parallel2Splits max=20
+env bg_mode=Sky bg_color=(0.55, 0.66, 0.8, 1) bg_energy=1.1500
+env tonemap=Agx exposure=0.9798 contrast=1.0839 sat=1.1500
+env glow=True intensity=0.600 bloom=0.060 ssao=True ssil=False vol=False
+env fog_enabled=True density=0.00423 light=(0.56, 0.66, 0.8, 1) height_density=0.03000 aerial=0.3000
+env ambient=(0.42, 0.5, 0.62, 1) energy=1.0000
+sky zenith=(0.13, 0.34, 0.68) horizon=(0.62, 0.78, 0.94) away=(0.36, 0.5, 0.7)
+sky sun_dir=(-0.354552, 0.615807, 0.703615) sun_energy=1.0 glow_strength=0.0 cloud_cover=0.43999999761581 storm=0.0 meteor=0.0

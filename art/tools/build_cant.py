@@ -255,6 +255,10 @@ def build_shell(coll):
     parts.append(L.add_box("sill_breakfast", (0.10, 1.50, 0.06),
                            (-hx - 0.03, -3.50, 1.85), "steel", coll, bevel=0.004))
 
+    # V2c：屋顶设备层 + 西立面细节（全部并入本 trim mesh，不胀旧 AABB）
+    v2c_roof_equipment(parts, coll)
+    v2c_west_facade(parts, coll)
+
     obj = L.join_parts(walls, "cant_shell_wall")
     trim = L.join_parts(parts, "cant_shell_trim")
     return [obj, trim]
@@ -286,6 +290,8 @@ def build_counter(coll):
     for i, by in enumerate((-0.74, 0.74)):
         parts.append(L.add_box(f"guard_post_{i}", (0.04, 0.04, 0.62),
                                (-0.58, by, 1.35), "steel", coll, bevel=0.002))
+    # V2c：打饭窗口外挑雨棚（并入本 mesh，不胀旧 AABB）
+    v2c_counter_canopy(parts, coll)
     obj = L.join_parts(parts, coll.name)
     return obj
 
@@ -317,6 +323,259 @@ def build_bench(coll):
         parts.append(L.add_box(f"leg_{i}", (0.05, 0.30, 0.40), (sx, 0.0, 0.20), "steel",
                                coll, bevel=0.003))
     return L.join_parts(parts, coll.name)
+
+
+# ════════════════════════════════════════════════════════════════════
+# V2c（2026-12-25）食堂立面 + 屋顶设备层
+# --------------------------------------------------------------------
+# 口径（关键）：全部新件并入既有 mesh 且**不得撑大旧 AABB**
+# （V2b 实测：任一 mesh AABB 胀出旧盒 ≈ +1 dc）。既有局部盒（Godot）：
+#   cant_shell_trim  x[-7.080, 6.800] y[0, 6.160] z[-4.850, 4.800]
+#   cant_shell_wall  x[-7.000, 7.000] y[0, 4.200] z[-5.000, 5.000]
+#   cant_counter     x[-0.680, 0.020] y[0, 1.840] z[-0.790, 0.790]
+# 因此西立面（x=-7 面）外挑最多 0.08m，屋面（板顶 4.8）设备限高 1.36m；
+# 南/北/东三面在旧盒内无外挑余量，本批不做外挑件（如实记录）。
+# ════════════════════════════════════════════════════════════════════
+
+TRIM_X_MIN = -7.080
+TRIM_X_MAX = 6.800
+TRIM_Y_MAX = 6.160
+TRIM_Z_MIN = -4.850
+TRIM_Z_MAX = 4.800
+
+
+def g2b(p):
+    """Godot 局部 (x,y,z) → Blender (x,-z,y)。"""
+    return (p[0], -p[2], p[1])
+
+
+def add_box_v2c(name, size, loc_g, zone, coll, rot=(0.0, 0.0, 0.0), bevel=0.006,
+                segments=1):
+    """带旋转盒体：size/loc/rot 均为 **Godot 局部轴**口径
+    （x 横向 / y 竖直 / z 沿墙），内部换算到 Blender 轴（x, -z, y）。
+    先建原点盒 → 旋转 → 落位 → 全烘焙；UV 由 build_lib 按 Blender 轴生成。
+    V2c 小件一律 segments=1（44 tris/盒，segments=2 要 108）以守住 kit 面数预算。"""
+    size_bl = (size[0], size[2], size[1])
+    o = L.add_box(name, size_bl, (0.0, 0.0, 0.0), zone, coll, bevel=bevel,
+                   segments=segments)
+    o.rotation_euler = rot
+    o.location = g2b(loc_g)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return o
+
+
+def add_cyl_x_v2c(name, radius, length, loc_g, zone, coll, verts=16, bevel=0.002):
+    """水平圆管（Godot 轴 X）。"""
+    o = L.add_cyl(name, radius, length, (0.0, 0.0, 0.0), zone, coll,
+                  verts=verts, bevel=bevel)
+    o.rotation_euler = (0.0, math.radians(90.0), 0.0)
+    o.location = g2b(loc_g)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return o
+
+
+def v2c_solar_group(parts, coll, cx, cz):
+    """太阳能热水器组：2 块倾斜集热板（朝南 30°）+ 前后支架 + 顶部横管。"""
+    tilt = math.radians(30.0)
+    for i, px in enumerate((cx - 0.65, cx + 0.65)):
+        parts.append(add_box_v2c(f"solar_panel_{i}", (1.20, 0.06, 0.95),
+                                 (px, 5.38, cz), "roofdark", coll,
+                                 rot=(tilt, 0.0, 0.0), bevel=0.008))
+        # 前（南，矮）后（北，高）支架
+        parts.append(add_box_v2c(f"solar_leg_f_{i}", (0.05, 0.34, 0.05),
+                                 (px, 4.95, cz + 0.34), "steel", coll,
+                                 bevel=0.003))
+        parts.append(add_box_v2c(f"solar_leg_b_{i}", (0.05, 0.78, 0.05),
+                                 (px, 5.17, cz - 0.34), "steel", coll,
+                                 bevel=0.003))
+    # 顶部横向连管（沿 X，低面数：10 边 + 小倒角）
+    parts.append(add_cyl_x_v2c("solar_header", 0.055, 2.6,
+                               (cx, 5.52, cz - 0.42), "steel", coll, verts=10,
+                               bevel=0.002))
+
+
+def v2c_roof_equipment(parts, coll):
+    """屋面设备层：太阳能组 ×2、不锈钢水箱、排烟风机+风帽、检修口、
+    屋面雨水口、检修爬梯、分格缝。全部落在旧 AABB 内（y ≤ 6.16）。"""
+    # ── 太阳能热水器组 ×2（西半屋面，一南一北）──
+    v2c_solar_group(parts, coll, -5.20, 2.60)
+    v2c_solar_group(parts, coll, -5.20, -2.60)
+
+    # ── 不锈钢水箱（中偏北，05 视野内不被东侧树遮）：基座 + 支架 + 罐体 + 顶盖 + 爬梯 ──
+    parts.append(add_box_v2c("tank_curb", (1.30, 0.12, 1.30),
+                             (1.20, 4.86, -3.40), "stone", coll, bevel=0.008))
+    for i, (sx, sz) in enumerate(((-0.50, -0.50), (-0.50, 0.50),
+                                  (0.50, -0.50), (0.50, 0.50))):
+        parts.append(add_box_v2c(f"tank_leg_{i}", (0.07, 0.35, 0.07),
+                                 (1.20 + sx, 5.095, -3.40 + sz), "steel",
+                                 coll, bevel=0.004))
+    parts.append(L.add_cyl("tank_body", 0.50, 0.78,
+                           g2b((1.20, 5.66, -3.40)), "steel", coll,
+                           verts=12, bevel=0.002))
+    parts.append(L.add_cyl("tank_cap", 0.53, 0.06,
+                           g2b((1.20, 6.08, -3.40)), "roofdark", coll,
+                           verts=12, bevel=0.002))
+    # 罐体爬梯（南侧，面朝 05 相机）
+    for i, sx in enumerate((-0.18, 0.18)):
+        parts.append(add_box_v2c(f"tank_ladder_rail_{i}", (0.045, 0.72, 0.045),
+                                 (1.20 + sx, 5.36, -3.92), "steel", coll,
+                                 bevel=0.003))
+    for i, ry in enumerate((5.10, 5.36, 5.62)):
+        parts.append(add_box_v2c(f"tank_ladder_rung_{i}", (0.40, 0.04, 0.04),
+                                 (1.20, ry, -3.92), "steel", coll,
+                                 bevel=0.002))
+
+    # ── 厨房排烟：风机箱 + 水平接管 + 立式排烟管 + 防雨风帽（中偏东，画面内）──
+    parts.append(add_box_v2c("exhaust_fan", (0.80, 0.50, 0.65),
+                             (3.20, 5.05, 0.90), "roofdark", coll,
+                             bevel=0.008))
+    parts.append(add_box_v2c("exhaust_elbow", (0.55, 0.30, 0.30),
+                             (3.85, 5.15, 0.90), "roofdark", coll,
+                             bevel=0.005))
+    parts.append(add_box_v2c("exhaust_stack", (0.55, 1.25, 0.55),
+                             (4.20, 5.425, 0.90), "roofdark", coll,
+                             bevel=0.006))
+    parts.append(add_box_v2c("exhaust_cap", (0.72, 0.08, 0.72),
+                             (4.20, 6.06, 0.90), "steel", coll,
+                             bevel=0.005))
+    for i, sx in enumerate((-0.28, 0.28)):
+        parts.append(add_box_v2c(f"exhaust_leg_{i}", (0.06, 0.28, 0.06),
+                                 (3.20 + sx, 4.94, 0.65), "steel", coll,
+                                 bevel=0.003))
+
+    # ── 屋面检修口（中南）：混凝土 curb + 钢盖板 + 铰链 ──
+    parts.append(add_box_v2c("hatch_curb", (0.95, 0.14, 0.95),
+                             (0.60, 4.87, 3.50), "stone", coll, bevel=0.006))
+    parts.append(add_box_v2c("hatch_lid", (0.86, 0.05, 0.86),
+                             (0.60, 4.965, 3.50), "steel", coll, bevel=0.004))
+    for i, sz in enumerate((-0.25, 0.25)):
+        parts.append(add_box_v2c(f"hatch_hinge_{i}", (0.10, 0.04, 0.12),
+                                 (0.25, 5.00, 3.50 + sz), "roofdark",
+                                 coll, bevel=0.003))
+
+    # ── 屋面雨水口 ×2（接既有背面雨水管标高位）──
+    for i, (dx, dz) in enumerate(((-6.00, -3.80), (2.40, 4.20))):
+        parts.append(L.add_cyl(f"roof_drain_{i}", 0.15, 0.10,
+                               g2b((dx, 4.85, dz)), "steel", coll,
+                               verts=10, bevel=0.002))
+        parts.append(add_box_v2c(f"roof_drain_grate_{i}", (0.30, 0.025, 0.30),
+                                 (dx, 4.912, dz), "roofdark", coll, bevel=0.0))
+
+    # ── 女儿墙检修爬梯（北立面内侧；顶 5.56 < 6.16）──
+    for i, sx in enumerate((-0.30, 0.30)):
+        parts.append(add_box_v2c(f"parapet_ladder_rail_{i}", (0.05, 0.76, 0.05),
+                                 (-1.00 + sx, 5.18, 4.55), "steel", coll,
+                                 bevel=0.003))
+    for i, ry in enumerate((5.00, 5.28)):
+        parts.append(add_box_v2c(f"parapet_ladder_rung_{i}", (0.64, 0.045, 0.045),
+                                 (-1.00, ry, 4.55), "steel", coll,
+                                 bevel=0.002))
+
+    # ── 屋面分格缝/防水压条（浅凸棱，读出分格）──
+    for i, dz in enumerate((-3.40, -1.40, 0.60, 2.60)):
+        parts.append(add_box_v2c(f"roof_seam_x_{i}", (13.20, 0.03, 0.07),
+                                 (-0.14, 4.815, dz), "roofdark", coll,
+                                 bevel=0.0))
+    for i, dx in enumerate((-4.20, -1.40, 1.40, 4.20)):
+        parts.append(add_box_v2c(f"roof_seam_z_{i}", (0.07, 0.03, 9.20),
+                                 (dx, 4.815, -0.02), "roofdark", coll,
+                                 bevel=0.0))
+
+
+def v2c_west_facade(parts, coll):
+    """西立面（x=-7 面，旧盒只允许外挑 0.08）：勒脚、分格缝、窗楣、
+    招牌背板（「食堂打饭」）、价目牌、雨水管+雨水斗、电箱+电缆槽。"""
+    # 勒脚通长条（避开旧盒 z 边界）
+    parts.append(add_box_v2c("plinth_band", (0.07, 0.22, 9.60),
+                             (-7.03, 0.11, -0.02), "roofdark", coll,
+                             bevel=0.004))
+    # 竖向分格缝（贴在实墙带上）
+    for i, dz in enumerate((-2.55, 1.00, 4.45)):
+        parts.append(add_box_v2c(f"west_reveal_{i}", (0.035, 3.60, 0.07),
+                                 (-7.0175, 1.95, dz), "paint", coll,
+                                 bevel=0.0))
+    # 早餐窗口窗楣（打饭窗口上方由招牌背板兼作门头）
+    parts.append(add_box_v2c("breakfast_lintel", (0.06, 0.14, 1.50),
+                             (-7.02, 2.00, 4.00), "roofdark", coll,
+                             bevel=0.004))
+    # 「食堂打饭」悬浮字（x=-7.10）的真实背板：外框板 + 退芯板（x 收在 -7.08）
+    parts.append(add_box_v2c("sign_board_outer", (0.06, 0.60, 1.50),
+                             (-7.05, 2.15, -4.00), "plaster", coll,
+                             bevel=0.004))
+    parts.append(add_box_v2c("sign_board_inner", (0.045, 0.50, 1.34),
+                             (-7.055, 2.15, -4.00), "paint", coll,
+                             bevel=0.003))
+    # 中带实墙上的价目牌（木框 + 深绿芯板 + 3 条纸面横档）
+    parts.append(add_box_v2c("menu_board_frame", (0.045, 0.95, 0.75),
+                             (-7.028, 2.28, 1.00), "wood", coll, bevel=0.004))
+    parts.append(add_box_v2c("menu_board_panel", (0.035, 0.82, 0.62),
+                             (-7.035, 2.28, 1.00), "paint", coll,
+                             bevel=0.002))
+    for i, ry in enumerate((2.48, 2.28, 2.08)):
+        parts.append(add_box_v2c(f"menu_board_strip_{i}", (0.02, 0.06, 0.52),
+                                 (-7.045, ry, 1.00), "plaster", coll,
+                                 bevel=0.0))
+    # 雨水管 + 雨水斗 + 卡箍（北端实墙带）
+    parts.append(L.add_cyl("west_downpipe", 0.05, 3.90,
+                           g2b((-7.03, 1.95, 4.60)), "steel", coll,
+                           verts=10, bevel=0.002))
+    parts.append(add_box_v2c("west_hopper", (0.10, 0.28, 0.16),
+                             (-7.03, 4.05, 4.60), "steel", coll,
+                             bevel=0.004))
+    for i, ry in enumerate((0.90, 2.10, 3.30)):
+        parts.append(add_box_v2c(f"west_pipe_clip_{i}", (0.12, 0.05, 0.05),
+                                 (-7.02, ry, 4.60), "steel", coll,
+                                 bevel=0.002))
+    # 电箱 + 箱门 + 电缆槽 + 穿墙短管
+    parts.append(add_box_v2c("west_meter_box", (0.09, 0.42, 0.32),
+                             (-7.035, 1.50, -1.00), "steel", coll,
+                             bevel=0.004))
+    parts.append(add_box_v2c("west_meter_door", (0.02, 0.36, 0.26),
+                             (-7.070, 1.50, -1.00), "paint", coll,
+                             bevel=0.002))
+    parts.append(add_box_v2c("west_cable_tray", (0.05, 0.05, 1.30),
+                             (-7.03, 1.85, -1.00), "steel", coll,
+                             bevel=0.002))
+    parts.append(L.add_cyl("west_conduit", 0.02, 0.35,
+                           g2b((-7.03, 1.70, -1.55)), "steel", coll,
+                           verts=10, bevel=0.001))
+
+
+def add_box_bl(name, size, loc_bl, zone, coll, rot=(0.0, 0.0, 0.0), bevel=0.006,
+                segments=1):
+    """Blender 轴盒体（旋转角为 Blender 欧拉），用于 cant_counter 这类
+    局部系与 Godot 轴向不同的套件，避免与 g2b 口径混用。"""
+    o = L.add_box(name, size, (0.0, 0.0, 0.0), zone, coll, bevel=bevel,
+                   segments=segments)
+    o.rotation_euler = rot
+    o.location = loc_bl
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return o
+
+
+def v2c_counter_canopy(parts, coll):
+    """打饭窗口外挑雨棚（并入 cant_counter 旧盒：x[-0.68,0.02] y[0,1.84] z±0.79）。
+    cant_counter 局部为 Blender 轴（x 外挑 / y 沿墙 / z 高）。"""
+    parts.append(add_box_bl("svc_canopy_slab", (0.68, 1.20, 0.10),
+                            (-0.34, 0.0, 1.75), "steel", coll, bevel=0.006))
+    parts.append(add_box_bl("svc_canopy_fascia", (0.06, 1.20, 0.16),
+                            (-0.65, 0.0, 1.68), "roofdark", coll, bevel=0.004))
+    for i, by in enumerate((-0.50, 0.50)):
+        parts.append(add_box_bl(f"svc_canopy_bracket_{i}", (0.30, 0.05, 0.05),
+                                (-0.42, by, 1.58), "steel", coll, bevel=0.003))
+    # 檐口下三角加劲肋（留在盒内，顶 ≤1.84）
+    for i, by in enumerate((-0.50, 0.50)):
+        parts.append(add_box_bl(f"svc_canopy_gusset_{i}", (0.30, 0.05, 0.10),
+                                (-0.45, by, 1.64), "steel", coll, bevel=0.003))
 
 
 def normalize_bottom(objs):
@@ -363,6 +622,11 @@ def main() -> int:
         print(f"BUILD {name} meshes={len(meshes)} tris~{tris} "
               f"dims=({span.x:.3f},{span.z:.3f},{span.y:.3f}) "
               f"pivot_local=({piv[0]:.3f},{piv[1]:.3f},{piv[2]:.3f})")
+        if name == "cant_shell":
+            print(f"V2C_BBOX_BLENDER min=({mn.x:.4f},{mn.y:.4f},{mn.z:.4f}) "
+                  f"max=({mx.x:.4f},{mx.y:.4f},{mx.z:.4f})")
+            print(f"V2C_BBOX_GODOT min=({mn.x:.4f},{mn.z:.4f},{-mx.y:.4f}) "
+                  f"max=({mx.x:.4f},{mx.z:.4f},{-mn.y:.4f})")
 
     bpy.ops.wm.save_as_mainfile(filepath=out)
     print(f"CANT saved {out}")

@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import build_lib as L  # noqa: E402
 from mathutils import Vector  # noqa: E402
@@ -269,9 +270,41 @@ def build_walk(coll, mat):
 
 
 def build_plaza_slab(coll, mat):
-    parts = [grid_slab("plaza_deck", 2.0, 2.0, 0.05, 4, 4, coll, mat, "wetstone",
-                       edge_drop=0.004, crown=0.001, inset=0.008, tiles=(1.0, 1.0))]
-    return L.join_parts(parts, "site_plaza_slab")
+    """V3b（2026-12-25）：2m 湿前庭板「粗黑大方格」治理。
+
+    旧件只有 4×4 拓扑网格 + 8mm 周边内缩（模块间接缝 16mm），顶面内部是平面，
+    远看就是 2m 一块的深色方格。V3b 在**不增加三角面**（仍 80 面）的前提下：
+      ① 周边内缩 8mm → 2.5mm（模块接缝 16mm → 5mm），粗黑缝变细；
+      ② 保持 4×4 拓扑（0.5m 单元）与 80 面不变——模块复用 578 次，
+         拓扑加密会按实例数放大 prim，故不做几何分格线；
+      ③ 按 4×4 单元把 UV 覆写进 site_ground_trim 既有九区（granite 分色带 /
+         asphalt 深色修补与污渍区 / concrete 修补块 / wetstone 基底），
+         零新贴图、零新增面。
+    """
+    nx = nz = 4
+    # 注意：模块被 Field 复用了 578 次，任何拓扑加密都会按实例数放大 prim
+    # （预算 ≤ +6,000），因此这里保持 4×4 拓扑（80 面）与 0.5m 单元尺寸，
+    # 只改「缝宽 + 逐单元 UV 分区」这类零成本量。
+    slab = grid_slab("plaza_deck", 2.0, 2.0, 0.05, nx, nz, coll, mat, "wetstone",
+                     edge_drop=0.004, crown=0.001, inset=0.0025, tiles=(1.0, 1.0))
+    mel = slab.data
+    # 逐单元 UV 分区（poly 顺序 = j*nx+i，与 grid_slab 建面顺序一致）
+    zones = [
+        ["wetstone", "granite", "wetstone", "wetstone"],
+        ["wetstone", "wetstone", "asphalt", "wetstone"],
+        ["concrete", "wetstone", "wetstone", "granite"],
+        ["wetstone", "wetstone", "joint", "wetstone"],
+    ]
+    uv = mel.uv_layers.active
+    for p in range(nx * nz):
+        poly = mel.polygons[p]
+        zone = zones[p // nx][p % nx]
+        for li in poly.loop_indices:
+            co = mel.vertices[mel.loops[li].vertex_index].co
+            u = (co.x + 1.0) * 0.5
+            v = (co.y + 1.0) * 0.5
+            uv.data[li].uv = zone_uv(zone, u, v, 1.0)
+    return L.join_parts([slab], "site_plaza_slab")
 
 
 def build_curb(coll, mat):
@@ -470,30 +503,53 @@ def build_hoop(coll, mat):
 
 
 def build_goal(coll, mat):
-    """足球门：双立柱 + 横梁（3 段管）+ 4 个网钩。门宽 7.44 外沿、柱高 2.44。"""
+    """足球门（V3c）：门柱/横梁/后立柱/后横梁/底纵轨组成 1.74m 深框，
+    四面（后/两侧/顶）密网（granite 灰分区），门宽 7.44、柱高 2.44、包络不变。
+    """
     parts = []
+    # 前门柱 + 前横梁（旧值逐值保留）
     for sy in (-1.0, 1.0):
         parts.append(pbox("goal_post_%d" % (0 if sy < 0 else 1), 0.0, sy * 3.66, 1.22,
-                          0.12, 0.12, 2.44, coll, mat, "paint"))
-        # 网钩：柱背两个小钩
-        for k in (0, 1):
-            parts.append(pbox("goal_hook_%d_%d" % (0 if sy < 0 else 1, k),
-                              0.07, sy * 3.66, 0.55 + k * 1.5, 0.05, 0.16, 0.05,
-                              coll, mat, "paint"))
-    parts.append(pbox("goal_cross", 0.0, 0.0, 2.44, 0.12, 7.44, 0.12, coll, mat, "paint"))
-    # 后撑（3 段管的第三段：顶部斜撑到地面）
+                          0.12, 0.12, 2.44, coll, mat, "wall"))
+    parts.append(pbox("goal_cross", 0.0, 0.0, 2.44, 0.12, 7.44, 0.12, coll, mat, "wall"))
+    # 后立柱 + 后横梁（x=1.74，外沿仍 1.80 = 旧盒 x-max）
     for sy in (-1.0, 1.0):
-        parts.append(pbox("goal_stay_%d" % (0 if sy < 0 else 1), 0.9, sy * 3.66, 1.22,
-                          1.8, 0.08, 0.08, coll, mat, "paint"))
-    # 球网：后网面（x=0.9）栅格 13 竖 × 5 横，2cm 杆——远看是网、近看是网线
-    for k in range(13):
-        z = -3.3 + k * 0.55
-        parts.append(pbox("goal_net_v%02d" % k, 0.9, z, 1.20, 0.02, 0.02, 2.30,
-                          coll, mat, "paint"))
-    for k in range(5):
-        y = 0.45 + k * 0.45
-        parts.append(pbox("goal_net_h%d" % k, 0.9, 0.0, y, 0.02, 7.32, 0.02,
-                          coll, mat, "paint"))
+        parts.append(pbox("goal_rear_post_%d" % (0 if sy < 0 else 1), 1.74, sy * 3.66, 1.22,
+                          0.12, 0.12, 2.44, coll, mat, "wall"))
+    parts.append(pbox("goal_rear_cross", 1.74, 0.0, 2.44, 0.12, 7.44, 0.12,
+                      coll, mat, "wall"))
+    # 底纵轨（前门柱脚 → 后立柱脚）
+    for sy in (-1.0, 1.0):
+        parts.append(pbox("goal_rail_%d" % (0 if sy < 0 else 1), 0.87, sy * 3.66, 0.03,
+                          1.74, 0.06, 0.06, coll, mat, "rubber"))
+    # 后网面 x=1.68
+    for k in range(25):
+        y = -3.36 + k * 0.28
+        parts.append(pbox("goal_net_bv%02d" % k, 1.68, y, 1.20, 0.014, 0.014, 2.30,
+                          coll, mat, "granite"))
+    for k in range(7):
+        z = 0.16 + k * 0.28
+        parts.append(pbox("goal_net_bh%d" % k, 1.68, 0.0, z, 0.014, 6.84, 0.014,
+                          coll, mat, "granite"))
+    # 两侧网 y=±3.58
+    for sy in (-1.0, 1.0):
+        for k in range(6):
+            x = 0.16 + k * 0.28
+            parts.append(pbox("goal_net_sv%d_%d" % (0 if sy < 0 else 1, k),
+                              x, sy * 3.68, 1.20, 0.014, 0.014, 2.30, coll, mat, "granite"))
+        for k in range(7):
+            z = 0.16 + k * 0.28
+            parts.append(pbox("goal_net_sh%d_%d" % (0 if sy < 0 else 1, k),
+                              0.87, sy * 3.68, z, 1.68, 0.014, 0.014, coll, mat, "granite"))
+    # 顶网 z=2.36
+    for k in range(6):
+        x = 0.16 + k * 0.28
+        parts.append(pbox("goal_net_tv%d" % k, x, 0.0, 2.36, 0.014, 7.48, 0.014,
+                          coll, mat, "granite"))
+    for k in range(12):
+        y = -3.2 + k * 0.56
+        parts.append(pbox("goal_net_th%02d" % k, 0.87, y, 2.36, 1.68, 0.014, 0.014,
+                          coll, mat, "granite"))
     return L.join_parts(parts, "site_goal")
 
 
@@ -637,59 +693,259 @@ def tapered_cyl(name, cx, cy, z0, z1, r0, r1, seg, coll, mat, zone):
     return poly_mesh(name, verts, faces, uvs, coll, mat)
 
 
-def build_lake_bank(variant):
-    """湖岸模块（1/22 圆周，4.07m 弦）：驳岸石 + 水位线 + 草坡过渡。
+# --- V3a lake shore redesign (2026-12-25) -----------------------------------
+# The 22 bank modules reuse three meshes (variant = i % 3), so detail baked into a
+# variant repeats with a 3-module period (49.09 deg). The profiles match at the
+# module ends (r_in = 14.30) to keep the ring watertight, and each variant carries
+# one shoreline character:
+#   a = stone point + rock cluster + mooring bollard
+#   b = mudflat bay + drain outlet + waterline reeds
+#   c = raised boardwalk + steps + tall reeds + mooring bollards
+# Everything is merged into the single existing mesh and kept inside the old local
+# AABB: x-min / y-min / y-max / x-max / z-max are pinned by the toe strip, the
+# bollard heights and the unchanged outer radius (15.90).
+V3A_HALF_SPAN = 8.13
+V3A_R_GRASS = 15.90
+V3A_TOE = {0: (13.875, 0.0, 0.52), 1: (13.889, -0.01, 0.56), 2: (13.889, 0.0, 0.60)}
 
-    pivot = **湖心**（几何整体坐在半径 14.3m 处），代码按 22 个 yaw 摆一圈即可，
-    不用算切向偏移——这是刻意的：圆心 pivot 让 22 件首尾天然共点。
+
+def _v3a_band(name, fa, fb, t0, t1, steps, coll, mat, zone, va=0.0, vb=1.0):
+    """Loft a quad band between two theta -> (radius, height) profile curves."""
+    verts, faces, uvs = [], [], []
+    for i in range(steps + 1):
+        t = t0 + (t1 - t0) * i / steps
+        ra, ya = fa(t)
+        rb, yb = fb(t)
+        verts.append(arc_pt(ra, t, ya))
+        uvs.append(czone_uv(zone, i / steps, va))
+        verts.append(arc_pt(rb, t, yb))
+        uvs.append(czone_uv(zone, i / steps, vb))
+    for i in range(steps):
+        a = 2 * i
+        faces.append((a, a + 1, a + 3, a + 2))
+    return poly_mesh(name, verts, faces, uvs, coll, mat)
+
+
+def _v3a_profiles(variant):
+    """Per-variant local profile functions of the module angle t (degrees).
+    All variants share the same half-cosine shape so r_in meets 14.30 at both
+    module ends (watertight ring); the centre carries the character."""
+    def c(t):
+        return math.cos(math.pi * t / (2.0 * V3A_HALF_SPAN))
+
+    def s(t):
+        return math.sin(math.pi * t / V3A_HALF_SPAN)
+
+    if variant == 0:
+        rin = lambda t: 14.30 - 0.38 * c(t) + 0.05 * s(t)
+        htop = lambda t: 0.42 + 0.09 * c(t)
+        wid = lambda t: 0.46 + 0.06 * c(t)
+        slope_zone = "grassedge"
+    elif variant == 1:
+        rin = lambda t: 14.30 + 0.42 * c(t) + 0.04 * s(t)
+        htop = lambda t: 0.34 + 0.05 * c(t)
+        wid = lambda t: 0.50 + 0.05 * c(t)
+        slope_zone = "grassedge"
+    else:
+        rin = lambda t: 14.30 - 0.12 * c(t) + 0.03 * s(t)
+        htop = lambda t: 0.40 + 0.10 * c(t)
+        wid = lambda t: 0.44 + 0.05 * c(t)
+        slope_zone = "bankstone"
+    # outer boundary also undulates (15.90 at both module ends keeps the old
+    # x/z extremes / AUD-731 value intact)
+    rgrass = lambda t: V3A_R_GRASS - (0.45, 0.55, 0.25)[variant] * c(t)
+    return rin, htop, (lambda t: rin(t) + wid(t)), rgrass, slope_zone
+
+
+def v3a_rock(name, cx, cy, cz, rx, ry, rz, seed, coll, mat):
+    """Low-poly deformed icosphere boulder (subdiv 2 = 80 tris), exact half extents."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    bm.verts.ensure_lookup_table()
+    dirs = [(v.co.x, v.co.y, v.co.z) for v in bm.verts]
+    faces = [[v.index for v in f.verts] for f in bm.faces]
+    bm.free()
+    p0 = seed * 0.77
+    pts = []
+    for (ux, uy, uz) in dirs:
+        f = (1.0 + 0.20 * math.sin(ux * 3.1 + p0) + 0.14 * math.sin(uz * 4.3 + p0 * 1.7)
+             + 0.08 * math.sin(uy * 5.9 + p0 * 2.3))
+        pts.append((ux * f, uy * f, uz * f))
+    for axis, half in enumerate((rx, ry, rz)):
+        lo = min(p[axis] for p in pts)
+        hi = max(p[axis] for p in pts)
+        mid = 0.5 * (lo + hi)
+        span = hi - lo
+        k = (2.0 * half) / span if span > 1e-9 else 1.0
+        pts = [tuple((p[a] - mid) * k if a == axis else p[a] for a in range(3))
+               for p in pts]
+    verts = [Vector((cx + p[0], cy + p[1], cz + p[2])) for p in pts]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    me.validate()
+    me.update()
+    uv = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv.data[li].uv = czone_uv("bankstone", 0.5 + 0.4 * co.x, 0.5 + 0.4 * co.z)
+    ob = bpy.data.objects.new(name, me)
+    coll.objects.link(ob)
+    ob.data.materials.append(mat)
+    return ob
+
+
+def build_lake_bank(variant):
+    """V3a lake shore module (1/22 ring, 4.07 m chord): wavy waterline, mudflat
+    bays, rock cluster, boardwalk, steps, drain outlet and reeds, all merged into
+    the single existing mesh inside its old local AABB. Pivot stays at the lake
+    centre; the code only supplies the yaw.
     """
     def fn(coll, mat):
-        hgt = (0.52, 0.56, 0.60)[variant]
-        r_in, r_out = 14.05, 14.55
-        r_grass = 15.90  # 外缘 15.90：AUD-703 的「与宿舍楼体净空≥0.3m」还留着 0.38m
-        a0, a1 = -LAKE_SPAN * 0.5 + 0.05, LAKE_SPAN * 0.5 - 0.05
-        steps = 6
+        rin, htop, rband, rgrass, slope_zone = _v3a_profiles(variant)
+        xmin_old, ymin_old, ymax_old = V3A_TOE[variant]
+        t0, t1 = -V3A_HALF_SPAN, V3A_HALF_SPAN
+        steps = 12
         parts = []
 
-        def edge(r, z):
-            return lambda n: [arc_pt(r, a0 + (a1 - a0) * i / n, z) for i in range(n + 1)]
+        def r_flat(t):
+            return max(rin(t), 14.06)
 
-        # 石顶面（内→外）
-        parts.append(quad_strip("bank_top", edge(r_in, hgt), edge(r_out, hgt), steps,
-                                coll, mat, "bankstone", 0.0, 0.5))
-        # 迎水面（竖直）
-        parts.append(quad_strip("bank_face", edge(r_in, 0.0), edge(r_in, hgt), steps,
-                                coll, mat, "bankstone", 0.0, 1.0))
-        # 外侧面（竖直，露在草坡下面）
-        # S18b：原来取 bankstone 的 0.6..1.0（图集里偏苔绿的一段），13:00 背光下整条外沿
-        # 读成"黑竖块"（s17-lakebank 实拍）。改成同一块石料的 0.0..0.5，与顶面/迎水面同色。
-        parts.append(quad_strip("bank_back", edge(r_out, 0.0), edge(r_out, hgt * 0.55), steps,
-                                coll, mat, "bankstone", 0.0, 0.5))
-        # 草坡：从石顶外缘（r_out, hgt）落到（r_grass, 0.04），3 段
+        def r_flat_in(t):
+            return max(14.02, r_toe_in(t))
+
+        def r_toe_in(t):
+            # radius that keeps the local x coordinate exactly at xmin_old
+            return xmin_old / math.cos(math.radians(t))
+
+        # toe strip: pins x-min / y-min and keeps the ring watertight
+        parts.append(_v3a_band("toe_top", lambda t: (r_toe_in(t), 0.055),
+                               lambda t: (r_flat(t), 0.055),
+                               t0, t1, steps, coll, mat, "mud", 0.0, 1.0))
+        parts.append(_v3a_band("toe_face", lambda t: (r_flat(t), ymin_old),
+                               lambda t: (r_flat(t), 0.055),
+                               t0, t1, steps, coll, mat, "mud", 0.0, 1.0))
+
+        # exposed mudflat shelf (visible where the waterline recedes)
+        parts.append(_v3a_band("flat_floor", lambda t: (r_flat_in(t), 0.24),
+                               lambda t: (r_flat(t), 0.24),
+                               t0, t1, steps, coll, mat, "mud", 0.0, 1.0))
+        parts.append(_v3a_band("flat_skirt", lambda t: (r_flat_in(t), 0.02),
+                               lambda t: (r_flat_in(t), 0.24),
+                               t0, t1, steps, coll, mat, "mud", 0.0, 1.0))
+
+        # stone face / top band / outer back face
+        parts.append(_v3a_band("bank_face", lambda t: (rin(t), 0.02),
+                               lambda t: (rin(t), htop(t)),
+                               t0, t1, steps, coll, mat, "bankstone", 0.0, 1.0))
+        parts.append(_v3a_band("bank_top", lambda t: (rin(t), htop(t)),
+                               lambda t: (rband(t), htop(t)),
+                               t0, t1, steps, coll, mat, "bankstone", 0.0, 0.5))
+        parts.append(_v3a_band("bank_back", lambda t: (rband(t), 0.0),
+                               lambda t: (rband(t), htop(t) * 0.55),
+                               t0, t1, steps, coll, mat, "bankstone", 0.0, 0.5))
+
+        # outer slope down to the undulating outer boundary (x/z extremes
+        # stay pinned because rgrass meets 15.90 at both module ends)
         for k in range(3):
-            t0, t1 = k / 3.0, (k + 1) / 3.0
-            r0 = r_out + (r_grass - r_out) * t0
-            r1 = r_out + (r_grass - r_out) * t1
-            z0 = hgt - (hgt - 0.04) * t0
-            z1 = hgt - (hgt - 0.04) * t1
-            parts.append(quad_strip("bank_grass%d" % k, edge(r0, z0), edge(r1, z1), steps,
-                                    coll, mat, "bankstone", 0.0, 0.5))
-        # 水位线：贴着迎水面 2cm 外的一条暗湿带（0.14..0.26）
-        parts.append(quad_strip("bank_wetline", edge(r_in - 0.02, 0.14),
-                                edge(r_in - 0.02, 0.26), steps,
-                                coll, mat, "mud", 0.0, 1.0))
-        # 变体件：A 一块落石、B 一丛草、C 一块斜石——打断 22 件的节奏
+            f0, f1 = k / 3.0, (k + 1) / 3.0
+            parts.append(_v3a_band(
+                "bank_slope%d" % k,
+                lambda t, f0=f0: (rband(t) + (rgrass(t) - rband(t)) * f0,
+                                  htop(t) - (htop(t) - 0.04) * f0),
+                lambda t, f1=f1: (rband(t) + (rgrass(t) - rband(t)) * f1,
+                                  htop(t) - (htop(t) - 0.04) * f1),
+                t0, t1, steps, coll, mat, slope_zone, 0.0, 1.0))
+
+        # --- per-variant shoreline furniture ---
         if variant == 0:
-            parts.append(cbox("bank_boulder", LAKE_R - 0.15, 0.55, 0.16,
-                              0.55, 0.42, 0.32, coll, mat, "bankstone"))
+            # stone point: rock cluster on the waterline
+            for (tdeg, size, seed) in ((-2.4, (0.20, 0.11, 0.15), 3),
+                                       (0.0, (0.30, 0.17, 0.25), 7),
+                                       (2.4, (0.15, 0.09, 0.13), 11)):
+                a = math.radians(tdeg)
+                rr = max(0.02, xmin_old + 0.01 + size[0] - rin(tdeg))
+                rad = rin(tdeg) + rr
+                parts.append(v3a_rock("point_rock%d" % seed, rad * math.cos(a),
+                                      rad * math.sin(a), size[2] + 0.01,
+                                      size[0], size[1], size[2], seed, coll, mat))
+            tb = math.radians(6.2)
+            rb = 15.15
+            parts.append(tapered_cyl("mooring_a", rb * math.cos(tb), rb * math.sin(tb),
+                                     0.02, ymax_old, 0.07, 0.05, 8, coll, mat, "steel"))
         elif variant == 1:
-            # S18b：原来是 4 根 0.16×0.16×0.30 的草簇方盒，13:00 逆光下排成"绿色栅栏柱"，
-            # 在 s17-lakebank 里被读成两块黑竖块。改成一块贴水的扁落石，保留 A/B 节奏。
-            parts.append(cbox("bank_boulder", LAKE_R + 0.05, -0.85, 0.12,
-                              0.62, 0.46, 0.26, coll, mat, "bankstone"))
+            # mudflat bay: drain outlet on the waterline + stubby waterline reeds
+            parts.append(cbox("outlet_frame", rin(0.0) + 0.02, 0.0, 0.22,
+                              0.10, 0.55, 0.24, coll, mat, "steel"))
+            parts.append(cbox("outlet_dark", rin(0.0) - 0.04, 0.0, 0.22,
+                              0.06, 0.42, 0.16, coll, mat, "wire"))
+            for k in range(5):
+                a = 2.0 * math.pi * k / 5.0
+                bx = rin(0.0) - 0.20 + 0.05 * math.cos(a)
+                by = 0.05 * math.sin(a)
+                parts.append(tapered_cyl("bay_reed%d" % k, bx, by, 0.24,
+                                         0.54, 0.012, 0.003, 5, coll, mat, "grassedge"))
+            tb = math.radians(-6.2)
+            rb = 15.15
+            parts.append(tapered_cyl("mooring_b", rb * math.cos(tb), rb * math.sin(tb),
+                                     0.02, ymax_old, 0.07, 0.05, 8, coll, mat, "steel"))
         else:
-            parts.append(cbox("bank_tilt", LAKE_R + 0.15, -0.70, 0.30,
-                              0.46, 0.60, 0.46, coll, mat, "bankstone"))
+            # boardwalk + steps + tall reeds + mooring bollards
+            deck_lo, deck_hi = 14.45, 15.35
+            td0, td1 = -4.5, 4.5
+            parts.append(_v3a_band("deck_top", lambda t: (deck_lo, 0.53),
+                                   lambda t: (deck_hi, 0.53),
+                                   td0, td1, 8, coll, mat, "polewood", 0.0, 1.0))
+            parts.append(_v3a_band("deck_edge_in", lambda t: (deck_lo, 0.49),
+                                   lambda t: (deck_lo, 0.53),
+                                   td0, td1, 8, coll, mat, "polewood", 0.0, 1.0))
+            parts.append(_v3a_band("deck_edge_out", lambda t: (deck_hi, 0.49),
+                                   lambda t: (deck_hi, 0.53),
+                                   td0, td1, 8, coll, mat, "polewood", 0.0, 1.0))
+            for k in range(4):
+                tt = td0 + (td1 - td0) * (k + 0.5) / 4.0
+                parts.append(tapered_cyl("deck_post%d" % k,
+                                         deck_hi * math.cos(math.radians(tt)),
+                                         deck_hi * math.sin(math.radians(tt)),
+                                         0.02, 0.53, 0.05, 0.05, 6, coll, mat, "polewood"))
+            # steps carved into the bank, descending towards the water
+            st0, st1 = 5.0, 7.8
+            for k in range(3):
+                rk0 = lambda t, k=k: rin(t) + 0.02 + 0.16 * k
+                rk1 = lambda t, k=k: rin(t) + 0.02 + 0.16 * (k + 1)
+                yk = lambda t, k=k: htop(t) - 0.10 * (k + 1)
+                parts.append(_v3a_band(
+                    "step_tread%d" % k,
+                    lambda t, rk0=rk0, yk=yk: (rk0(t), yk(t)),
+                    lambda t, rk1=rk1, yk=yk: (rk1(t), yk(t)),
+                    st0, st1, 6, coll, mat, "bankstone", 0.0, 1.0))
+            for k in range(2):
+                rr = lambda t, k=k: rin(t) + 0.02 + 0.16 * (k + 1)
+                ylo = lambda t, k=k: htop(t) - 0.10 * (k + 1)
+                yhi = lambda t, k=k: htop(t) - 0.10 * (k + 2)
+                parts.append(_v3a_band(
+                    "step_riser%d" % k,
+                    lambda t, rr=rr, ylo=ylo: (rr(t), ylo(t)),
+                    lambda t, rr=rr, yhi=yhi: (rr(t), yhi(t)),
+                    st0, st1, 6, coll, mat, "bankstone", 0.0, 1.0))
+            # tall reeds on the outer slope
+            for (tdeg, hh) in ((-6.5, 0.42), (6.5, 0.40)):
+                a = math.radians(tdeg)
+                rad = 15.55
+                frac = (rad - rband(tdeg)) / (rgrass(tdeg) - rband(tdeg))
+                base_y = htop(tdeg) - (htop(tdeg) - 0.04) * frac
+                for k in range(5):
+                    ang = 2.0 * math.pi * k / 5.0 + tdeg
+                    bx = rad * math.cos(a) + 0.06 * math.cos(ang)
+                    by = rad * math.sin(a) + 0.06 * math.sin(ang)
+                    parts.append(tapered_cyl("bank_reed%d_%d" % (tdeg, k), bx, by, base_y,
+                                             base_y + hh, 0.012, 0.003, 5, coll, mat, "grassedge"))
+            for tdeg in (-4.2, 4.2):
+                a = math.radians(tdeg)
+                rad = 15.45
+                parts.append(tapered_cyl("mooring_c%d" % tdeg, rad * math.cos(a), rad * math.sin(a),
+                                         0.02, ymax_old, 0.07, 0.05, 8, coll, mat, "steel"))
+
         return L.join_parts(parts, "site_lake_bank_%s" % "abc"[variant])
 
     return fn

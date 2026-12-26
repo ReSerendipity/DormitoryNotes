@@ -1,0 +1,45 @@
+V3c evidence: SHA256 + per-mesh tris/AABB (before -> after)
+====================================================================================================
+--- SHA256 after ---
+64db29f543b9d3669a5a1ff6fdac5c72f49efe3870ff64953bca4d07d77208e3  assets/art/models/site/playground_track_s63.glb
+6049d409edacbdd065436f613d16118a8322e8255d37a0e4d7abff47954eec99  assets/art/models/site/site_goal.glb
+a84ed4cacd4644d0134ed18c5eb8c45e6d73e091e063f2d08fc9530407bd97e4  art/tools/build_playground_track_s63.py
+9b8d14d4b3291cadb134bbc8cd9b719bcd351c2148a01d5332c39521be571915  art/tools/build_site.py
+d34fd10ff70ab0f36a5e3a02b3726b13cfe144c62a9fdf6e6d498941e038e1d0  art/tools/export_kit.py
+bfafe99468cb26c9a1e0e519e6adf2f3d21e86e1f55e6dfe78bd639584d7374a  art/src/site/site.blend
+2bbf541ce0f847cb8cccbd5304d2e4999d06c7fd88661556729526fc7c7045cf  src/CampusSpike.cs
+a946f5ce331db7b89f015352b56f37b29079140d35cd1a5977a9904d4cf28a0f  src/GeometryKit.cs
+f385b13f9b1468bcaa415691d2b611d9e607b24d7f363f01061de4031fc04778  devtools/Audit/SceneWiringAudit.cs
+
+--- site_goal.glb before(HEAD) -> after ---
+84b3a4eb0f5ce45f605bee682fc15c8dbf0d2df6c9ee17b5dbda2e16cb9e75ee  BEFORE (git HEAD)
+6049d409edacbdd065436f613d16118a8322e8255d37a0e4d7abff47954eec99  AFTER
+NOTE: playground_track_s63.glb/.blend/build_playground_track_s63.py are untracked since B4a;
+      no pre-V3c hash was backed up. Pre-change geometry evidence: B4a-playground-track.md
+      section 2.1 (540 tris/straight, 584 Field) + probe-before.log.
+
+--- per-mesh: name | before -> after (surf/tris/world-or-custom AABB) ---
+Field                surf=1 tris=584 wbox=-49.2000,-0.0100,-39.2000..-22.8000,0.0700,-16.8000  ->  surf=1 tris=1142 wbox=-49.2000,-0.0100,-39.2000..-22.8000,0.0700,-16.8000
+MM:Goal_Field        n=2 trisPer=324 surf=1 aabbCustom=-13.200,-0.100,-3.950/26.400,2.950,7.900  ->  n=2 trisPer=1008 surf=1 aabbCustom=-13.200,-0.100,-3.950/26.400,2.950,7.900
+MM:TrackLine_Field   n=36 trisPer=24 surf=1 aabbCustom=-9.000,0.000,-12.100/18.000,0.120,24.200  ->  n=36 trisPer=24 surf=1 aabbCustom=-9.000,0.000,-12.100/18.000,0.120,24.200
+Track_East           surf=1 tris=540 wbox=-22.8000,-0.0200,-35.0000..-19.2000,0.0600,-21.0000  ->  surf=1 tris=126 wbox=-22.8000,-0.0200,-35.0000..-19.2000,0.0600,-21.0000
+Track_North          surf=1 tris=540 wbox=-45.0000,-0.0200,-16.8000..-27.0000,0.0600,-13.2000  ->  surf=1 tris=138 wbox=-45.0000,-0.0200,-16.8000..-27.0000,0.0600,-13.2000
+Track_South          surf=1 tris=540 wbox=-45.0000,-0.0200,-42.8000..-27.0000,0.0600,-39.2000  ->  surf=1 tris=138 wbox=-45.0000,-0.0200,-42.8000..-27.0000,0.0600,-39.2000
+Track_West           surf=1 tris=540 wbox=-52.8000,-0.0200,-35.0000..-49.2000,0.0600,-21.0000  ->  surf=1 tris=126 wbox=-52.8000,-0.0200,-35.0000..-49.2000,0.0600,-21.0000
+
+--- TrackArc_0_0..3_2（12 件，探针未单列；前后对照） ---
+before: tris=540/件；世界盒逐件见 v3b/probe.log（例：
+  TrackArc_0_0 before tris=540 wbox=-48.515972, -0.02, -17.34428..-44.589855, 0.06, -13.06461
+  TrackArc_0_1 before tris=540 wbox=-51.61145, -0.02, -19.126165..-46.873833, 0.06, -14.388551
+  TrackArc_0_2 before tris=540 wbox=-52.93539, -0.02, -21.410143..-48.65572, 0.06, -17.484026
+  TrackArc_1_0 before tris=540 wbox=-23.34428, -0.02, -21.410145..-19.06461, 0.06, -17.484028
+  TrackArc_1_1 before tris=540 wbox=-25.126165, -0.02, -19.126167..-20.388552, 0.06, -14.388551
+  TrackArc_1_2 before tris=540 wbox=-27.410145, -0.02, -17.34428..-23.484028, 0.06, -13.06461
+  TrackArc_2_0 before tris=540 wbox=-52.93539, -0.02, -38.515972..-48.65572, 0.06, -34.589855
+  TrackArc_2_1 before tris=540 wbox=-51.61145, -0.02, -41.61145..-46.873833, 0.06, -36.873833
+  TrackArc_2_2 before tris=540 wbox=-48.515972, -0.02, -42.93539..-44.589855, 0.06, -38.65572
+  TrackArc_3_0 before tris=540 wbox=-27.410145, -0.02, -42.93539..-23.484028, 0.06, -38.65572
+  TrackArc_3_1 before tris=540 wbox=-25.126167, -0.02, -41.61145..-20.388554, 0.06, -36.873833
+  TrackArc_3_2 before tris=540 wbox=-23.34428, -0.02, -38.515976..-19.06461, 0.06, -34.58986
+after : tris=126/件（build_playground_track_s63.py 输出 + AUD-812 实测锁定）；
+        局部 AABB 仍为 (3.6,0.08,3.1)（±1e-4），世界变换/锚点不变 → 世界盒与旧旋转盒等价。

@@ -1,0 +1,828 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""B0 全量视觉代码几何审计（报告模式 / 新基线）。
+
+背景
+----
+旧护栏 ``art/tools/check_no_code_geom.py`` 只统计 ``GeometryKit.Box(``（基线 44：
+CampusSpike.cs 43 + PlayerAvatar.cs 1），会漏掉：
+  - GeometryKit.Cylinder( / GeometryKit.Sphere(
+  - 直接 ``new BoxMesh / CylinderMesh / SphereMesh / CapsuleMesh / TorusMesh /
+    QuadMesh / PlaneMesh / ArrayMesh``（含 ``new SurfaceTool()`` 提交出的网格）
+  - ``Mesh = UnitSphere`` 缩放实例（湖石/草叶）
+  - 合批器与运行期网格重建
+
+本脚本扫描 ``src/**/*.cs`` 全部代码几何构造点，并**按 B0 分类表**归入：
+  - ``visible_model``      可见低质模型（后续 B1–B5 迁移对象）
+  - ``collision_aux``      碰撞/语义辅助（GeometryKit.StaticBox；不算缺陷）
+  - ``intentional_effect`` 有意特效/贴花面片（逐项说明）
+  - ``fallback``           降级/兜底/遗留路径（标注主路径是否可达）
+  - ``audit_locked``       被审计锁定为代码几何的项（改前必须先改断言）
+  - ``excluded_infra``     排除：GeometryKit 工厂定义 / VisualMeshBatcher /
+                           UnitSphere 字段声明 / 零三角占位
+
+统计口径
+--------
+- **构造点（site）** = 源码里的一个构造调用点（正则命中一次算 1 个），与旧护栏
+  "按文件计 GeometryKit.Box( 命中数"同口径，可手工 grep 复核。
+- **runtime_instances** = 该构造点在主路径上展开出的实例数（仅静态可判定的才填，
+  循环/条件注明；不等于 site 数）。
+- 注释里的调用不计（扫描前剥离 // 与 /* */，字符串内容剥离后做花括号/方法解析）。
+- ``GeometryKit.StaticBox(`` 单列为 collision_aux，**不计入代码几何总数**。
+- ``BoxShape3D`` / ``CapsuleShape3D`` 等 Shape3D 碰撞、``Label3D``、``GPUParticles3D``
+  不是视觉网格构造，不进入构造点表（雾粒子使用 ``PlaneMesh`` 作 DrawPass1，
+  只计那个 PlaneMesh 构造点并归 intentional_effect）。
+
+用法
+----
+    python art\\tools\\audit_code_geometry.py                  # 报告模式（恒 exit 0，不阻断 CI）
+    python art\\tools\\audit_code_geometry.py --list           # 逐条明细（文件:行 分类 方法 目标）
+    python art\\tools\\audit_code_geometry.py --json <path>     # 写全量 JSON（默认 B0-visual-geometry-baseline.json）
+    python art\\tools\\audit_code_geometry.py --update-baseline # 重写新基线 code_geometry_baseline_v2.json
+    python art\\tools\\audit_code_geometry.py --check          # 护栏模式：四类内容构造点超新基线/未分类/锚点失配 → 非 0 退出
+
+旧脚本 ``check_no_code_geom.py`` 与其 ``code_geom_baseline.json`` 保持不变，
+CI / tools/verify.ps1 仍只调用旧脚本；本脚本默认报告模式，不破坏既有门禁。
+"""
+
+from __future__ import annotations
+
+import argparse
+import bisect
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+BASELINE_V2 = ROOT / "art" / "tools" / "code_geometry_baseline_v2.json"
+REPORT_JSON = ROOT / "reports" / "blender-migration" / "B0-visual-geometry-baseline.json"
+
+SKIP_DIRS = {"bin", "obj"}
+
+# (kind, regex, 说明)
+PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
+    ("gk.box", re.compile(r"GeometryKit\.Box\("), "GeometryKit.Box("),
+    ("gk.cylinder", re.compile(r"GeometryKit\.Cylinder\("), "GeometryKit.Cylinder("),
+    ("gk.sphere", re.compile(r"GeometryKit\.Sphere\("), "GeometryKit.Sphere("),
+    ("gk.staticbox", re.compile(r"GeometryKit\.StaticBox\("), "GeometryKit.StaticBox("),
+    ("new.boxmesh", re.compile(r"new\s+BoxMesh\b"), "new BoxMesh"),
+    ("new.cylindermesh", re.compile(r"new\s+CylinderMesh\b"), "new CylinderMesh"),
+    ("new.spheremesh", re.compile(r"new\s+SphereMesh\b"), "new SphereMesh"),
+    ("new.capsulemesh", re.compile(r"new\s+CapsuleMesh\b"), "new CapsuleMesh"),
+    ("new.torusmesh", re.compile(r"new\s+TorusMesh\b"), "new TorusMesh"),
+    ("new.quadmesh", re.compile(r"new\s+QuadMesh\b"), "new QuadMesh"),
+    ("new.planemesh", re.compile(r"new\s+PlaneMesh\b"), "new PlaneMesh"),
+    ("new.arraymesh", re.compile(r"new\s+ArrayMesh\b"), "new ArrayMesh"),
+    ("new.surfacetool", re.compile(r"new\s+SurfaceTool\s*\("), "new SurfaceTool()"),
+    ("unitsphere.instance", re.compile(r"\bMesh\s*=\s*UnitSphere\b"), "Mesh = UnitSphere（缩放实例）"),
+    ("unitsphere.decl", re.compile(r"\bUnitSphere\s*=\s*new\s*\("), "UnitSphere 共享基元声明"),
+]
+
+CATEGORY_LABELS = {
+    "visible_model": "可见低质模型（B1–B5 迁移对象）",
+    "collision_aux": "碰撞/语义辅助（不算缺陷）",
+    "intentional_effect": "有意特效/贴花面片（保留）",
+    "fallback": "降级/兜底/遗留路径",
+    "audit_locked": "被审计锁定为代码几何（先改断言再迁）",
+    "excluded_infra": "排除：工厂定义/合批器/占位",
+}
+CONTENT_CATEGORIES = ["audit_locked", "visible_model", "intentional_effect", "fallback"]
+ALL_CATEGORIES = CONTENT_CATEGORIES + ["collision_aux", "excluded_infra"]
+
+# ---------------------------------------------------------------------------
+# B0 分类表（2026-12-22 冻结，按 file + line + must 锚定；行号漂移会报 stale）
+# B1（2026-12-22）宿舍垂直切片更新：DormitoryBuilding 外壳 / DormitoryBuilding_RoofTrim /
+# Dorm2F_Slab_N/S/W/E / Step_1..11 / StairRampVis / Dorm1F_Floor / Teach1F_Floor 已迁 Blender 真模
+# GLB（dorm_shell_real_s57、dorm_floor_stairs_real_s57），对应 5 个构造点锚点删除（新基线只降不升）；
+# 6915/6946 两处 BuildingWithDoor 代码分支保留给教学楼二/三，改归 B2 visible_model。
+#   category / target / batch / locks / runtime / note
+#   must = 该行（或对象初始化器 ±6 行）必须出现的锚文本
+# ---------------------------------------------------------------------------
+SITES: list[dict] = []
+
+
+def S(file: str, line: int, must: str, category: str, target: str, batch: str = "-",
+      locks: list[str] | None = None, runtime: int | None = None, note: str = "") -> None:
+    SITES.append({
+        "file": file,
+        "line": line,
+        "must": must,
+        "category": category,
+        "target": target,
+        "batch": batch,
+        "locks": locks or [],
+        "runtime_instances": runtime,
+        "note": note,
+    })
+
+
+CS = "src/CampusSpike.cs"
+PA = "src/PlayerAvatar.cs"
+CP = "src/World/ClassroomPilot.cs"
+DS = "src/Pressure/DelusionSystem.cs"
+UV = "src/NPC/UniformVariants.cs"
+VB = "src/VisualMeshBatcher.cs"
+GK = "src/GeometryKit.cs"
+
+# ===== src/CampusSpike.cs =====
+# —— 校门 / 场地 / 室外环 / 操场 / 停车场 / 湖 ——
+S(CS, 826, "SouthGate_PostL_Lamp", "visible_model", "SouthGate_PostL_Lamp", "B1",
+  ["P1a 4227 取该节点 MaterialOverride（WGlow 误收集回归）"], 1,
+  "左门柱顶暖灯盒（发光材质，layer 32）；可见低质模型，资产化时保留节点名/发光材质语义。")
+S(CS, 855, "SouthGate_BeamMesh", "audit_locked", "SouthGate_BeamMesh", "先改锁",
+  ["AUD-402/552 GateConcrete 贴图使用账", "AUD-431 只查 SouthGate_Beam 节点（Node3D，另建）"], 1,
+  "Visible=false 不可见梁体：仅承载 GateConcrete CC0 贴图使用账（AUD-402/552），无可见网格。")
+S(CS, 1061, "Path_TB2", "visible_model", "Path_TB2", "B1", [], 1,
+  "TB2 楼前 10×0.08×3 地面条代码盒；无碰撞（AUD-453 判 Path_ 零碰撞）。")
+S(CS, 1065, "Path_TB3", "visible_model", "Path_TB3", "B1", [], 1,
+  "TB3 楼前 31×0.08×3 地面条代码盒；无碰撞。")
+S(CS, 1179, "FrameMesh", "visible_model", "ErrandSource_CanteenWindow/FrameMesh", "B4", [], 1,
+  "早餐窗口窗框视觉盒（碰撞由同父 StaticBody3D Frame 的 BoxShape 承担）。")
+S(CS, 1187, "counter", "visible_model", "SvcWin counter", "B4", [], 1,
+  "早餐窗口台面盒（无碰撞）。")
+S(CS, 1194, "SvcWin_Open_A", "visible_model", "SvcWin_Open_A", "B4", [], 1,
+  "早餐窗口深色洞口背板盒（0.02 厚）。")
+S(CS, 1201, "SvcWin_Jamb_A", "visible_model", "SvcWin_Jamb_A_L/R", "B4", [], 2,
+  "早餐窗口两侧衬板盒（loop side=-1/+1）。")
+S(CS, 1207, "SvcWin_Menu_Board", "visible_model", "SvcWin_Menu_Board", "B4", [], 1,
+  "早餐窗口墙侧菜单牌盒。")
+S(CS, 1214, "SvcWin_Menu_Paper", "visible_model", "SvcWin_Menu_Paper1/2", "B4", [], 2,
+  "菜单牌两张纸片薄盒（loop i=1..2）。")
+S(CS, 1278, "PostMesh", "visible_model", "HelpSource_*/Post/PostMesh", "B4", [], 5,
+  "取物立柱视觉盒（5 个 HelpSource）；碰撞是父 StaticBody3D Post 的 0.3×1.8×0.3 BoxShape。")
+S(CS, 1287, "Cab_Skirt", "visible_model", "HelpSource_*/Cab_Skirt", "B4", [], 5,
+  "取物柜下裙板盒 0.55×1.0×0.55（无碰撞，5 处）。")
+S(CS, 1292, "Cab_Cap", "visible_model", "HelpSource_*/Cab_Cap", "B4", [], 5,
+  "取物柜台面板盒 0.6×0.08×0.6（无碰撞，5 处）。")
+S(CS, 1366, "new BoxMesh", "visible_model", "Rec_*/SpotPost/PostMesh", "B4",
+  ["AUD-216 四件射线命中柱 0.3×2.0×0.3", "P1a 5944 HitsBody(..., \"SpotPost\")"], 4,
+  "4 处活动点立柱视觉盒；碰撞由同级 SpotPost StaticBody3D + BoxShape 承担（实测可射线命中）。")
+S(CS, 1641, "Pole", "audit_locked", "Flagpole/Pole", "先改锁",
+  ["AUD-526 CylinderMesh Height=11 TopRadius=0.16", "AUD-527 碰撞计数", "P1a 6192"], 1,
+  "旗杆杆身 CylinderMesh；AUD-526 与 P1a 6192 按 Mesh 类型与尺寸硬钉。")
+S(CS, 1660, "FlagBall", "visible_model", "Flagpole/FlagBall", "B4", [], 1,
+  "旗杆顶球 SphereMesh（无碰撞）；与 Pole 同子树，建议随旗杆整体资产化。")
+S(CS, 1665, "FlagRope", "visible_model", "Flagpole/FlagRope", "B4", [], 1,
+  "旗绳细圆柱 CylinderMesh（无碰撞）。")
+S(CS, 1779, "DormSupplies_Bundle_", "visible_model", "DormSupplies_Bundle_0..4", "B4", [], 5,
+  "领被褥摊位被褥卷 CylinderMesh ×5；主桌/桌腿/签字本已资产化（dorm_supplies_station.glb）。")
+S(CS, 1797, "DormSupplies_Bundle_", "visible_model", "DormSupplies_Bundle_*_Rope_*", "B4", [], 10,
+  "被褥卷麻绳箍 TorusMesh ×2/卷（5 卷 → 10 件）。")
+S(CS, 1937, "_Body_Mesh", "visible_model", "Battery_*/Body_Mesh", "B4", [], 4,
+  "4 处电池拾取件圆柱体 CylinderMesh（横放）；碰撞是 0.6³ BoxShape3D。")
+S(CS, 2047, "CapsuleMesh", "fallback", "CrowdStudent/Simple/Body", "B5", [], 0,
+  "人群远档三件套兜底：仅 TryAddCrowdFarVisual 返回 false（crowd_far.glb 缺失）才建；资产在盘 → 主路径不可达。")
+S(CS, 2051, "SphereMesh", "fallback", "CrowdStudent/Simple/Head", "B5", [], 0,
+  "人群远档兜底头球；crowd_far.glb 在盘 → 主路径不可达。")
+S(CS, 2056, "BoxMesh", "fallback", "CrowdStudent/Simple/Backpack", "B5", [], 0,
+  "人群远档兜底背包盒；crowd_far.glb 在盘 → 主路径不可达。")
+S(CS, 2448, "CapsuleMesh", "fallback", "NamedStudent/Student/Body", "B5", [], 0,
+  "命名 NPC 缺盘兜底胶囊：仅 modelScene==null 才走；Kenney/crowd_v5 资产在盘 → 主路径不可达。")
+S(CS, 2453, "SphereMesh", "fallback", "NamedStudent/Student/Head", "B5", [], 0,
+  "命名 NPC 缺盘兜底头球（同上）。")
+S(CS, 2459, "BoxMesh", "fallback", "NamedStudent/Student/Backpack", "B5", [], 0,
+  "命名 NPC 缺盘兜底背包盒（同上）。")
+S(CS, 2661, "PlaneMesh", "intentional_effect", "ExtFog_Ground_Playground/DrawPass1", "保留",
+  ["P1a 4162-4177 钉 PlaneMesh FaceY/材质参数"], 1,
+  "GPUParticles3D DrawPass1 贴地雾粒子面片（非 MeshInstance3D）；有意特效，保留。")
+S(CS, 2994, "WGlowD_0", "audit_locked", "WGlowD_0", "先改锁",
+  ["AUD-411 WGlow=25", "AUD-412 必须 BoxMesh", "P1a 4142/4232/4262"], 1,
+  "宿舍南立面夜景亮窗 2 片之一；AUD-412 明确要求 BoxMesh（发光材质语义）。")
+S(CS, 2998, "WGlowD_1", "audit_locked", "WGlowD_1", "先改锁",
+  ["AUD-411 WGlow=25", "AUD-412 必须 BoxMesh"], 1,
+  "宿舍南立面夜景亮窗 2 片之二；同 WGlowD_0。")
+S(CS, 3235, "DrainPipe_", "visible_model", "DrainPipe_<tag>_L", "B2", ["AUD-424 DrainPipe_=6"], 3,
+  "三栋楼背侧雨水管 CylinderMesh（L/R 各 3 根，共 6）；AUD-424 按前缀计 6，资产化须保名保数。")
+S(CS, 3237, "DrainPipe_", "visible_model", "DrainPipe_<tag>_R", "B2", ["AUD-424 DrainPipe_=6"], 3,
+  "三栋楼背侧雨水管 CylinderMesh（右）。")
+S(CS, 3375, "Tread_S", "visible_model", "Tread_S", "B1", ["AUD-601 Tread_=4", "AUD-606 零碰撞"], 1,
+  "墙外踩踏土路 4 条之一（0.015 薄盒）；旧护栏 Box 存量。")
+S(CS, 3377, "Tread_N", "visible_model", "Tread_N", "B1", ["AUD-601", "AUD-606"], 1, "踩踏土路 N。")
+S(CS, 3379, "Tread_W", "visible_model", "Tread_W", "B1", ["AUD-601", "AUD-606"], 1, "踩踏土路 W。")
+S(CS, 3381, "Tread_E", "visible_model", "Tread_E", "B1", ["AUD-601", "AUD-606"], 1, "踩踏土路 E。")
+S(CS, 3385, "Apron_S", "visible_model", "Apron_S", "B1", ["AUD-602 Apron_=4", "AUD-606"], 1,
+  "墙根散水 4 条之一（0.025 薄盒）。")
+S(CS, 3387, "Apron_N", "visible_model", "Apron_N", "B1", ["AUD-602", "AUD-606"], 1, "墙根散水 N。")
+S(CS, 3389, "Apron_W", "visible_model", "Apron_W", "B1", ["AUD-602", "AUD-606"], 1, "墙根散水 W。")
+S(CS, 3391, "Apron_E", "visible_model", "Apron_E", "B1", ["AUD-602", "AUD-606"], 1, "墙根散水 E。")
+S(CS, 3425, "UnitSphere", "visible_model", "Weed_*/Blade_*", "B1",
+  ["AUD-603 Weed_=120", "AUD-604 Blade_=360", "AUD-606 零碰撞"], 360,
+  "120 簇杂草×3 瓣 = 360 个 UnitSphere 缩放实例（Mesh=UnitSphere）；旧护栏完全漏计。")
+S(CS, 3453, "Pebble_", "visible_model", "Pebble_0..59", "B1",
+  ["AUD-605 Pebble_=60", "AUD-606 零碰撞"], 60,
+  "墙外碎石 60 粒代码盒（随机缩放）；旧护栏 Box 存量。")
+S(CS, 3493, "SouthEdgeShelf", "visible_model", "SouthEdgeShelf", "B1", [], 2,
+  "南缘土台 2 段（x 对称两侧，让出校门 8.8m 门洞）；无碰撞。")
+S(CS, 3495, "SouthEdgeBerm", "visible_model", "SouthEdgeBerm", "B1", [], 2,
+  "南缘土坎 2 段（隐形墙前的可见理由）；无碰撞。")
+S(CS, 3508, "name + \"_Mesh\"", "visible_model", "Outside_<S|N|W|E>_Mesh", "B1",
+  ["AUD-607 只查 Outside_X 是 StaticBody3D+BoxShape3D（碰撞体）"], 4,
+  "AddBand() 土带视觉盒（兄弟节点 Outside_X_Mesh，4 条）；碰撞是 StaticBody3D Outside_X 本体。")
+S(CS, 3584, "PlazaApron", "audit_locked", "PlazaApron", "先改锁",
+  ["AUD-611 必须 CylinderMesh", "AUD-612 分层直径", "AUD-613 顶面抬升", "AUD-614 零碰撞"], 1,
+  "宿舍前广场三层环盘外圈 CylinderMesh；AUD-611 按 Mesh 类型硬钉。")
+S(CS, 3586, "PlazaRing", "audit_locked", "PlazaRing", "先改锁",
+  ["AUD-611", "AUD-612", "AUD-613"], 1, "广场压边环 CylinderMesh。")
+S(CS, 3588, "PlazaTerrazzoInner", "audit_locked", "PlazaTerrazzoInner", "先改锁",
+  ["AUD-611", "AUD-612", "AUD-613"], 1, "广场水磨石内盘 CylinderMesh。")
+S(CS, 3617, "WaterSurface", "audit_locked", "Lake/WaterSurface", "先改锁",
+  ["AUD-730 CylinderMesh r=14 h=0.1 顶 0.35", "P1a 4362-4375 读 MaterialOverride 做 UV 漂移/tint"], 1,
+  "湖面 CylinderMesh；AUD-730 与 P1a 水面材质断言双重锁定。")
+S(CS, 3728, "Reed_", "visible_model", "Reed_<i>_<j>", "B1", [], 18,
+  "湖岸芦苇 6×3=18 根细 CylinderMesh（湖面之上）；无碰撞、无审计按名断言。")
+S(CS, 3768, "UnitSphere", "visible_model", "Lake/Rock_0..2（SpherePart）", "B1", [], 3,
+  "湖中 3 块汀步石由 SpherePart() 以 UnitSphere+Scale 生成；另 10 块散石已换 site_boulder_* MultiMesh。")
+S(CS, 4499, "PlaneMesh", "intentional_effect", "Vis_ForecourtSeamUnderlay", "保留", [], 1,
+  "前庭 2×2m 石板缝下的深灰兜底面（PlaneMesh 34×68，y=0.009，不投影、无碰撞）；有意遮缝面片，保留。")
+S(CS, 4553, "Track_North", "visible_model", "Playground/Track_North", "B1", ["AUD-617 Track_=4"], 1,
+  "操场跑道直段 4 条之一（18×0.08×3.6 代码盒）；AUD-617 按前缀计 4。")
+S(CS, 4555, "Track_South", "visible_model", "Playground/Track_South", "B1", ["AUD-617"], 1, "跑道直段 S。")
+S(CS, 4557, "Track_West", "visible_model", "Playground/Track_West", "B1", ["AUD-617"], 1, "跑道直段 W。")
+S(CS, 4559, "Track_East", "visible_model", "Playground/Track_East", "B1", ["AUD-617"], 1, "跑道直段 E。")
+S(CS, 4562, "Field", "visible_model", "Playground/Field", "B1", ["AUD-617d Field=1"], 1,
+  "足球场草皮 26.4×22.4 代码盒（T_Grass tint）。")
+S(CS, 4615, "TrackArc_", "visible_model", "Playground/TrackArc_<c>_<s>", "B1",
+  ["AUD-617c TrackArc_=12 + TrackArcP_=12"], 12,
+  "四角 1/4 圆弧 12 段代码盒（每角 3 段 30°）；AUD-617c 同时数 12 个旋转组 TrackArcP_。")
+S(CS, 4638, "Surface", "visible_model", "ParkingLot/Surface", "B1", [], 1,
+  "停车场沥青面 32×0.1×26 代码盒；车位/挡车器已资产化 MultiMesh。")
+S(CS, 5563, "Vis_GateApronRoad", "visible_model", "Vis_GateApronRoad", "B1", [], 1,
+  "校门前 7×0.04×18 路面薄盒；纯视觉无碰撞。")
+S(CS, 5571, "Vis_GateOuterGround", "visible_model", "Vis_GateOuterGround", "B1", [], 1,
+  "校门外 220×0.10×160 地面薄盒；纯视觉无碰撞。")
+S(CS, 5710, "Pillar_", "visible_model", "TeachingBuilding2/3 Pillar_<index>_<p>", "B2", [], 6,
+  "教学楼二/三门廊柱身 CylinderMesh（2 栋×3 根=6）；柱础/柱帽/屋顶已资产化 teach_porch_trim.glb，柱身仍是代码圆柱（注释自述护栏只数 Box）。")
+S(CS, 5787, "CapsuleMesh", "visible_model", "Guard_TB*/Body", "B4", [], 6,
+  "室内门卫胶囊四件套之一（6 名 × 4 件=24 实例）；无资产替换。")
+S(CS, 5792, "SphereMesh", "visible_model", "Guard_TB*/Head", "B4", [], 6, "室内门卫头球。")
+S(CS, 5798, "CylinderMesh", "visible_model", "Guard_TB*/Cap", "B4", [], 6, "室内门卫大檐帽圆柱。")
+S(CS, 5804, "BoxMesh", "visible_model", "Guard_TB*/Nightstick", "B4", [], 6, "室内门卫夜光棒盒。")
+S(CS, 5856, "UnitSphere", "excluded_infra", "UnitSphere 字段", "-", [], None,
+  "共享基元字段声明（SphereMesh Radius=0.5 Height=1）；工厂/共享定义，不算内容构造点。")
+S(CS, 5860, "Slab", "visible_model", "ParkingPad（Slab 视觉盒）", "B1", [], 1,
+  "Slab() 辅助：同时建 BoxMesh 视觉 + StaticBox 碰撞；当前唯一调用 ParkingPad（10×0.06×7）。")
+S(CS, 5867, "Pillar", "visible_model", "SouthGate_PostL / SouthGate_NamePylon（Pillar 视觉盒）", "B1",
+  ["AUD-431 南门三件齐（按名找 SouthGate_PostL / NamePylon / Beam）"], 2,
+  "Pillar() 辅助：BoxMesh 视觉 + StaticBox 碰撞；调用 SouthGate_PostL 与 SouthGate_NamePylon 2 处。")
+S(CS, 6132, "WGlowT_", "audit_locked", "WGlowT_0..13", "先改锁",
+  ["AUD-411 WGlow=25（主楼 14）", "AUD-412 WGlowT_0/1 必须 BoxMesh", "P1a 4140-4141 TeachingScaleRoot/WGlowT_0 路径"], 14,
+  "主楼南立面夜景亮窗 14 片（按 WindowLightRules 20% 抽亮）；AUD-412 钉 BoxMesh、P1a 钉直接路径。")
+S(CS, 6205, "DuskPane_", "audit_locked", "DuskLitWindows/DuskPane_<i>", "先改锁",
+  ["DuskLitWindows 组名被 DayNightLighting.cs:560-565 按名查找", "P22GateShot.cs:1370/1774 按组名取证", "与 WGlowT 同坐标/同尺寸，18:00 严格重合"], 5,
+  "黄昏亮窗（teachLit 每 3 格取 1 → 5 片）；无直接 AUD 类型断言，但组名/时段切换/换批重合锁定，迁移须与 WGlow 同批。")
+S(CS, 6349, "BoxMesh", "visible_model", "Vis_WinGlassBatch/WinFrameBatch/WinSillBatch 模板", "B2",
+  ["AUD-707 食堂 7 樘旧三批实例数 玻璃7/框42/台7", "AUD-708 Vis_Win* 零碰撞"], 56,
+  "AddWindowBatch() 的 MultiMesh 模板 BoxMesh(1³)，用于食堂 7 樘窗：玻璃 7 + 框 42 + 台 7 = 56 实例（3 个 MultiMesh）。")
+S(CS, 6430, "Body", "visible_model", "Vis_Hydrant_*/Body", "B4", ["AUD-712 Vis_Hydrant_=2 零碰撞"], 2,
+  "2 个消防栓的栓体 CylinderMesh（0.62×0.24）；AUD-712 按前缀计 2。")
+S(CS, 6432, "Cap", "visible_model", "Vis_Hydrant_*/Cap", "B4", ["AUD-712"], 2,
+  "2 个消防栓的顶盖 CylinderMesh（0.10×0.30）。")
+S(CS, 6570, "Vis_WingGlassPane", "visible_model", "Vis_WingGlassPane（左翼）", "B2",
+  ["AUD-708 Vis_Win* 零碰撞", "VisualMeshBatcher 合批（依赖 BoxMesh 面 UV 予 WindowGlass shader）"], 28,
+  "左翼 4 层×7 列=28 片玻璃 BoxMesh；WindowGlass shader 依赖 BoxMesh 面 UV 竖向渐变，资产化需自带等效 UV。")
+S(CS, 6573, "Vis_WingGlassPane", "visible_model", "Vis_WingGlassPane（右翼）", "B2",
+  ["AUD-708", "VisualMeshBatcher 合批 / shader UV"], 28,
+  "右翼 4 层×7 列=28 片玻璃 BoxMesh。")
+S(CS, 6576, "Vis_WingSideGlass", "visible_model", "Vis_WingSideGlass", "B2", ["AUD-708"], 12,
+  "左翼山墙 4 层×3 =12 片侧玻璃 BoxMesh。")
+S(CS, 6579, "Vis_TeachLinkGlass", "visible_model", "Vis_TeachLinkGlass", "B2", ["AUD-708"], 1,
+  "教学楼两翼连桥玻璃 1 片 BoxMesh。")
+S(CS, 6597, "BoxMesh", "visible_model", "WGlowT_W0..W8（两翼亮窗）", "B2",
+  ["AUD-411 WGlow=25（两翼 9 片）", "DayNightLighting 按名 contains WGlowT 收集", "VisualMeshBatcher 跳过 WGlow* 前缀"], 9,
+  "WingLitPane 局部函数：两翼夜景亮窗 9 片 BoxMesh（WGlowT_W*）。AUD-412 只钉 WGlowT_0/1/WGlowD_0/1，两翼仅受计数/命名/收集约束。")
+S(CS, 6765, "Box", "fallback", "Building(<name>) 本体盒", "B5", [], 0,
+  "Building() 的 !visualFromAsset 分支；唯一调用 Canteen 传 visualFromAsset=true → 主路径不可达（死分支）。")
+S(CS, 6773, "RoofTrim", "audit_locked", "Canteen_RoofTrim", "先改锁",
+  ["AUD-430 Canteen_RoofTrim 必须 BoxMesh 且 Size.Y≤0.7", "AUD-429 立面细件零碰撞"], 1,
+  "食堂屋顶薄板 BoxMesh（宽+1.6、厚 0.6）；AUD-430 硬钉 BoxMesh 与厚度。")
+S(CS, 6904, "SurfaceTool", "excluded_infra", "TeachingBuilding（零三角占位 MeshInstance）", "-", [], 1,
+  "BuildingWithDoor(visualFromAsset=true) 分支：SurfaceTool 空提交出零三角网格，仅供按名/AUD-706/AUD-541 命中；不是可见几何。")
+S(CS, 6915, "SurfaceTool", "visible_model", "TeachingBuilding2/3（外壳三角面 ArrayMesh）", "B2", [], 2,
+  "B1（2026-12-22）后 BuildingWithDoor 的非资产分支只剩 TeachingBuilding2/3（BuildTeachingShell 两栋）；"
+  "宿舍 DormitoryBuilding 已换 dorm_shell_real_s57.glb 真模（visualShellMesh，保节点名/共享 ShaderMaterial/AABB）。")
+S(CS, 6946, "RoofTrim", "visible_model", "TeachingBuilding2/3_RoofTrim（BuildingWithDoor 非资产分支）", "B2", [], 2,
+  "B1 后只剩教学楼二/三走此行代码屋面板；宿舍 DormitoryBuilding_RoofTrim 已换 dorm_shell_real_s57.glb 真模"
+  "（节点 translation (16,12.3,-85)、AABB 高 0.6，AUD-430 改读 Mesh.GetAabb().Size.Y）。")
+S(CS, 8077, "QuadMesh", "intentional_effect", "WallPoster203", "保留", [], 1,
+  "203 北墙旧校园海报贴片（QuadMesh 0.62×0.82 + PngAsset 双面共享材质）；有意贴花面片，保留。")
+S(CS, 8486, "QuadMesh", "intentional_effect", "Lamp_<NN>_Pool", "保留",
+  ["DayNightLighting.cs:218-241 按 *_Pool 结尾收集并写 pool_strength"], 19,
+  "路灯地面光斑水平面片（5×5 QuadMesh + 加色 shader，白天 Visible=false）；21 盏灯中 2 盏坏灯不建 → 19 片；有意特效，保留。")
+
+# ===== src/PlayerAvatar.cs =====
+S(PA, 134, "CuffL", "fallback", "Build()/ArmL/CuffL", "B5", [], 0,
+  "PlayerAvatar.Build() 程序化基元替身袖口；TryLoadAiModel/TryLoadMvpModel 任一成功即提前 return（ai_hero_v4_hq.glb 在盘）→ 主路径不可达。")
+S(PA, 135, "CuffR", "fallback", "Build()/ArmR/CuffR", "B5", [], 0, "程序化替身右袖口；主路径不可达。")
+S(PA, 774, "Limb", "fallback", "Build()/Limb", "B5", [], 0, "程序化替身四肢 / 袖口圆柱工厂；仅 Build() 回退路径调用。")
+S(PA, 779, "GeometryKit.Box", "fallback", "Build()/Box", "B5", [], 0,
+  "程序化替身 Box 包装（旧护栏计入 PlayerAvatar 的唯一 1 处 GeometryKit.Box(）；主路径不可达。")
+S(PA, 782, "GeometryKit.Sphere", "fallback", "Build()/Sphere", "B5", [], 0, "程序化替身 Sphere 包装；主路径不可达。")
+S(PA, 1003, "PlaneMesh", "intentional_effect", "PlayerAvatar/BlobShadow", "保留", [], 1,
+  "角色脚下椭圆软阴影贴片（PlaneMesh 1.14×0.68 + 64² 程序化 alpha 贴图）；主路径 TryLoadCharacterModel 保留调用，有意贴花，保留。")
+S(PA, 2577, "ArrayMesh", "fallback", "AddPantsStripe 重建网格", "B5", [], 0,
+  "M7BM 裤侧白条运行时重建 ArrayMesh（复制源 surfaces + 追加 stripe surface）；仅源材质名 tripo_tex_material 命中才生效；主路径 ai_hero_v4_hq 材质为 hero_body/hero_head → 早退；v2 兜底资产仍可达。")
+
+# ===== src/World/ClassroomPilot.cs =====
+S(CP, 216, "ClassroomTeacherCup", "visible_model", "Teach1F_ClassroomPilot/ClassroomTeacherCup", "B4", [], 1,
+  "讲台水杯 CylinderMesh（0.12×0.08）；可见低质模型。")
+S(CP, 290, "QuadMesh", "intentional_effect", "ClassroomBoardArt", "保留", [], 1,
+  "教室后墙板报贴图面片（QuadMesh 1.10×0.72 + ClassroomBoardPoster 共享 PngAsset）；有意贴花，保留。")
+S(CP, 327, "ClassroomUmbrellaShaft", "visible_model", "Teach1F_ClassroomPilot/ClassroomUmbrellaShaft", "B4", [], 1,
+  "清扫角雨伞杆 CylinderMesh（0.92×0.035，带倾斜 Rotation）；伞面/伞柄未建，可见低质模型。")
+# ===== src/Pressure/DelusionSystem.cs =====
+S(DS, 305, "CapsuleMesh", "intentional_effect", "DelusionFigure", "保留", [], None,
+  "臆想黑影：运行时临时 CapsuleMesh（纯黑、挂 Area3D 凝视判定、DelusionFade 生命周期自动销毁）；有意特效，保留。")
+S(DS, 358, "QuadMesh", "intentional_effect", "DelusionDoor", "保留", [], None,
+  "臆想假门：贴墙射线命中点的 QuadMesh 深色门洞片 + Area3D 触摸判定；临时淡出；有意特效，保留。")
+
+# ===== src/NPC/UniformVariants.cs =====
+S(UV, 201, "ArrayMesh", "fallback", "UniformVariants.Rebuild", "B5", [], 0,
+  "v2 校服顶点色重写：复制整套 surfaces 重建 ArrayMesh（数据变换，非新增内容几何）；主路径人群使用 crowd_near.glb 不经过，v2 兜底路径与 P22 取证探针仍可达。")
+
+# ===== src/VisualMeshBatcher.cs =====
+S(VB, 190, "ArrayMesh", "excluded_infra", "VisualMeshBatcher.MergeIntoGroupSpace", "-", [], None,
+  "合批器：把现有 PrimitiveMesh 顶点烘成一张 ArrayMesh 以减 draw call；不是内容几何，按规则排除。")
+
+# ===== src/GeometryKit.cs =====
+S(GK, 757, "BoxMesh", "excluded_infra", "GeometryKit.Box 工厂定义", "-", [], None,
+  "GeometryKit 工厂定义本身（被调用方按调用点计数），排除。")
+S(GK, 764, "CylinderMesh", "excluded_infra", "GeometryKit.Cylinder 工厂定义", "-", [], None,
+  "GeometryKit 工厂定义本身，排除。")
+S(GK, 771, "SphereMesh", "excluded_infra", "GeometryKit.Sphere 工厂定义", "-", [], None,
+  "GeometryKit 工厂定义本身，排除。")
+
+
+# ---------------------------------------------------------------------------
+# 扫描与 C# 方法解析
+# ---------------------------------------------------------------------------
+def strip_code_noise(text: str) -> str:
+    """把注释与字符串/字符字面量内容替换为空格（保留换行与长度），供正则/花括号解析。"""
+    out = list(text)
+    n = len(text)
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, min(b, n)):
+            if out[k] != "\n":
+                out[k] = " "
+
+    def skip_plain_string(j: int) -> int:
+        """j 指向开引号；返回闭合引号之后。"""
+        j += 1
+        while j < n:
+            if text[j] == "\\":
+                j += 2
+                continue
+            if text[j] == '"':
+                return j + 1
+            if text[j] == "\n":
+                return j
+            j += 1
+        return n
+
+    def skip_interp_string(j: int, verbatim: bool) -> int:
+        """j 指向开引号；处理 {expr} 插值（其中可含嵌套字符串/花括号）。"""
+        j += 1
+        brace = 0
+        while j < n:
+            c = text[j]
+            if brace == 0:
+                if not verbatim and c == "\\":
+                    j += 2
+                    continue
+                if c == '"':
+                    if verbatim and j + 1 < n and text[j + 1] == '"':
+                        j += 2
+                        continue
+                    return j + 1
+                if c == "{":
+                    if j + 1 < n and text[j + 1] == "{":
+                        j += 2
+                        continue
+                    brace = 1
+                    j += 1
+                    continue
+                if c == "}" and j + 1 < n and text[j + 1] == "}":
+                    j += 2
+                    continue
+                if c == "\n" and not verbatim:
+                    return j
+                j += 1
+            else:
+                if c == '"':
+                    j = skip_plain_string(j)
+                    continue
+                if c == "{":
+                    brace += 1
+                elif c == "}":
+                    brace -= 1
+                j += 1
+        return n
+
+    i = 0
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c == "/" and nxt == "/":
+            j = text.find("\n", i)
+            if j < 0:
+                j = n
+            blank(i, j)
+            i = j
+            continue
+        if c == "/" and nxt == "*":
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j)
+            i = j
+            continue
+        # 插值字符串 $"..."/$@"..."/@$"..."
+        if c == "$" and nxt == '"':
+            j = skip_interp_string(i + 1, False)
+            blank(i, j)
+            i = j
+            continue
+        if c == "$" and nxt == "@" and i + 2 < n and text[i + 2] == '"':
+            j = skip_interp_string(i + 2, True)
+            blank(i, j)
+            i = j
+            continue
+        if c == "@" and nxt == "$" and i + 2 < n and text[i + 2] == '"':
+            j = skip_interp_string(i + 2, True)
+            blank(i, j)
+            i = j
+            continue
+        if c == "@" and nxt == '"':
+            j = i + 2
+            while j < n:
+                if text[j] == '"':
+                    if j + 1 < n and text[j + 1] == '"':
+                        j += 2
+                        continue
+                    j += 1
+                    break
+                j += 1
+            blank(i, j)
+            i = j
+            continue
+        if c == '"':
+            j = skip_plain_string(i)
+            blank(i, j)
+            i = j
+            continue
+        if c == "'":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    j += 1
+                    break
+                if text[j] == "\n":
+                    break
+                j += 1
+            blank(i, j)
+            i = j
+            continue
+        i += 1
+    return "".join(out)
+
+
+NOT_METHOD_NAMES = {
+    "if", "for", "foreach", "while", "switch", "catch", "using", "lock", "fixed",
+    "checked", "unchecked", "else", "do", "try", "finally", "new", "return", "when",
+    "nameof", "typeof", "sizeof", "stackalloc", "default", "throw", "await", "yield",
+}
+
+
+def resolve_methods(code: str) -> list[tuple[int, int, str, int]]:
+    """从去噪码解析方法/局部函数范围：返回 (start_line, end_line, name, open_depth)。"""
+    newlines = [i for i, ch in enumerate(code) if ch == "\n"]
+
+    def line_of(pos: int) -> int:
+        return bisect.bisect_left(newlines, pos) + 1
+
+    methods: list[tuple[int, int, str, int]] = []
+    scopes: list[dict] = []
+    depth = 0
+    n = len(code)
+    i = 0
+    while i < n:
+        ch = code[i]
+        if ch == "{":
+            j = i - 1
+            while j >= 0 and code[j] in " \t\r\n":
+                j -= 1
+            name = None
+            if j >= 0 and code[j] == ")":
+                pdepth = 0
+                k = j
+                while k >= 0:
+                    if code[k] == ")":
+                        pdepth += 1
+                    elif code[k] == "(":
+                        pdepth -= 1
+                        if pdepth == 0:
+                            break
+                    k -= 1
+                if k > 0:
+                    m = k - 1
+                    while m >= 0 and code[m] in " \t\r\n":
+                        m -= 1
+                    if m >= 0 and code[m] == ">":
+                        ang = 0
+                        while m >= 0:
+                            if code[m] == ">":
+                                ang += 1
+                            elif code[m] == "<":
+                                ang -= 1
+                                if ang == 0:
+                                    m -= 1
+                                    break
+                            m -= 1
+                        while m >= 0 and code[m] in " \t\r\n":
+                            m -= 1
+                    end_name = m
+                    while m >= 0 and (code[m].isalnum() or code[m] == "_"):
+                        m -= 1
+                    cand = code[m + 1:end_name + 1]
+                    before = code[:m + 1].rstrip()
+                    if cand and cand not in NOT_METHOD_NAMES:
+                        if not (before.endswith("new") or before.endswith(".") or before.endswith("=>")
+                                or before.endswith("=") or before.endswith(",") or before.endswith("(")
+                                or before.endswith("return")):
+                            name = cand
+            if name:
+                scopes.append({
+                    "name": name,
+                    "open_depth": depth,
+                    "start_line": line_of(i),
+                })
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            while scopes and depth <= scopes[-1]["open_depth"]:
+                s = scopes.pop()
+                methods.append((s["start_line"], line_of(i), s["name"], s["open_depth"]))
+        i += 1
+    for s in scopes:
+        methods.append((s["start_line"], line_of(n - 1) + 1, s["name"], s["open_depth"]))
+    return methods
+
+
+def method_chain(methods: list[tuple[int, int, str, int]], line: int) -> str:
+    hits = [m for m in methods if m[0] <= line <= m[1]]
+    hits.sort(key=lambda m: (m[0], m[1] - m[0]))
+    names: list[str] = []
+    for m in hits:
+        if not names or names[-1] != m[2]:
+            names.append(m[2])
+    return " > ".join(names) if names else "(顶层)"
+
+
+def iter_cs() -> list[Path]:
+    out: list[Path] = []
+    for p in SRC.rglob("*.cs"):
+        if any(part in SKIP_DIRS for part in p.parts):
+            continue
+        out.append(p)
+    return sorted(out)
+
+
+def scan() -> tuple[list[dict], list[str]]:
+    """返回 (hits, warnings)。hits 含所有匹配点（含 staticbox/excluded）。"""
+    by_site: dict[tuple[str, int], dict] = {}
+    for s in SITES:
+        key = (s["file"], s["line"])
+        if key in by_site:
+            raise SystemExit(f"分类表重复锚点：{s['file']}:{s['line']}")
+        by_site[key] = s
+
+    warnings: list[str] = []
+    hits: list[dict] = []
+    used: set[tuple[str, int]] = set()
+
+    for p in iter_cs():
+        rel = p.relative_to(ROOT).as_posix()
+        raw = p.read_text(encoding="utf-8", errors="replace")
+        raw_lines = raw.splitlines()
+        code = strip_code_noise(raw)
+        code_lines = code.splitlines()
+        methods = resolve_methods(code)
+
+        for kind, pat, _desc in PATTERNS:
+            for m in pat.finditer(code):
+                line = code.count("\n", 0, m.start()) + 1
+                chain = method_chain(methods, line)
+                snippet = raw_lines[line - 1].strip() if 0 < line <= len(raw_lines) else ""
+
+                key = (rel, line)
+                site = by_site.get(key)
+                if site is None and kind != "gk.staticbox":
+                    # 允许同一行多个匹配点：若该行已有一个分类且 kind 不同，尝试匹配同 file/line 不同 kind
+                    # （本仓库无此类；如出现会走 unclassified）
+                    pass
+                rec = {
+                    "file": rel,
+                    "line": line,
+                    "kind": kind,
+                    "method": chain,
+                    "snippet": snippet[:180],
+                    "category": "unclassified",
+                    "target": None,
+                    "batch": "-",
+                    "locks": [],
+                    "runtime_instances": None,
+                    "note": "",
+                    "classified": False,
+                }
+                if site is not None:
+                    # 校验锚文本（该行 ±6 行）
+                    window = "\n".join(raw_lines[max(0, line - 7):min(len(raw_lines), line + 6)])
+                    if site["must"] not in window:
+                        warnings.append(
+                            f"STALE 分类锚点失配 {rel}:{line} 期望含「{site['must']}」，实际：{snippet[:80]}")
+                    elif kind == "gk.staticbox" and site["category"] != "collision_aux":
+                        warnings.append(f"STALE {rel}:{line} 分类表写的是 {site['category']}，实际命中 gk.staticbox")
+                    else:
+                        rec.update({
+                            "category": site["category"],
+                            "target": site["target"],
+                            "batch": site["batch"],
+                            "locks": site["locks"],
+                            "runtime_instances": site["runtime_instances"],
+                            "note": site["note"],
+                            "classified": True,
+                        })
+                        used.add(key)
+                elif kind == "gk.staticbox":
+                    rec.update({
+                        "category": "collision_aux",
+                        "target": "(StaticBox 碰撞/语义辅助)",
+                        "batch": "-",
+                        "locks": [],
+                        "note": "GeometryKit.StaticBox() 只建 StaticBody3D+BoxShape3D 碰撞，不产出可见网格；不计入代码几何总数。",
+                        "classified": True,
+                    })
+                else:
+                    warnings.append(f"UNCLASSIFIED {rel}:{line} [{kind}] {chain} | {snippet[:100]}")
+                hits.append(rec)
+
+    stale = [s for s in SITES if (s["file"], s["line"]) not in used]
+    for s in stale:
+        if not any(s["file"] in w and str(s["line"]) in w for w in warnings):
+            warnings.append(f"STALE 未命中分类表条目 {s['file']}:{s['line']}（{s['target']}）")
+
+    hits.sort(key=lambda h: (h["file"], h["line"], h["kind"]))
+    return hits, warnings
+
+
+def summarize(hits: list[dict]) -> dict:
+    by_cat = Counter(h["category"] for h in hits)
+    by_cat_file: dict[str, Counter] = defaultdict(Counter)
+    for h in hits:
+        by_cat_file[h["file"]][h["category"]] += 1
+
+    non_collision = [h for h in hits if h["category"] != "collision_aux"]
+    content = [h for h in non_collision if h["category"] != "excluded_infra"]
+    # 旧护栏口径：GeometryKit.Box( 且不在旧白名单（src 内白名单只有 PropColliders.cs）
+    legacy_box_files = Counter(
+        h["file"] for h in hits if h["kind"] == "gk.box" and h["file"] != "src/World/PropColliders.cs"
+    )
+    return {
+        "scanned_sites_total": len(hits),
+        "collision_aux_sites": by_cat.get("collision_aux", 0),
+        "non_collision_sites": len(non_collision),
+        "content_sites": len(content),
+        "excluded_infra_sites": by_cat.get("excluded_infra", 0),
+        "by_category": {c: by_cat.get(c, 0) for c in ALL_CATEGORIES + ["unclassified"]},
+        "by_category_file": {
+            f: {c: by_cat_file[f].get(c, 0) for c in ALL_CATEGORIES if by_cat_file[f].get(c, 0)}
+            for f in sorted(by_cat_file)
+        },
+        "legacy_box_count": sum(legacy_box_files.values()),
+        "legacy_box_files": dict(sorted(legacy_box_files.items())),
+    }
+
+
+def print_report(summary: dict, hits: list[dict], warnings: list[str]) -> None:
+    print("=== B0 全量视觉代码几何审计（报告模式）===")
+    print(f"扫描命中总数：{summary['scanned_sites_total']} 处（含 StaticBox 碰撞 {summary['collision_aux_sites']}）")
+    print(f"非碰撞构造点：{summary['non_collision_sites']} 处 = "
+          f"内容/锁定/兜底 {summary['content_sites']} + 排除基建 {summary['excluded_infra_sites']}")
+    print("\n按分类：")
+    for c in ALL_CATEGORIES + ["unclassified"]:
+        n = summary["by_category"][c]
+        if n or c != "unclassified":
+            print(f"  {c:18s} {n:3d}  {CATEGORY_LABELS.get(c, '未分类（需补分类表）')}")
+    print("\n按文件 × 分类：")
+    for f, cats in summary["by_category_file"].items():
+        parts = ", ".join(f"{c}={n}" for c, n in cats.items())
+        print(f"  {f}: {parts}")
+    print(f"\n旧护栏口径（GeometryKit.Box(）复核：{summary['legacy_box_count']} 处 "
+          f"{summary['legacy_box_files']}")
+    if warnings:
+        print(f"\n警告 {len(warnings)} 条：")
+        for w in warnings:
+            print("  " + w)
+    else:
+        print("\n分类表与扫描结果完全对齐（0 stale / 0 unclassified）。")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="B0 全量视觉代码几何审计 / 新基线")
+    ap.add_argument("--list", action="store_true", help="逐条打印构造点")
+    ap.add_argument("--json", nargs="?", const=str(REPORT_JSON), default=None,
+                    help="写全量 JSON（默认 reports/blender-migration/B0-visual-geometry-baseline.json）")
+    ap.add_argument("--update-baseline", action="store_true", help="重写新基线 art/tools/code_geometry_baseline_v2.json")
+    ap.add_argument("--check", action="store_true", help="护栏模式：超过新基线或存在未分类/失配 → 非 0 退出")
+    args = ap.parse_args()
+
+    hits, warnings = scan()
+    summary = summarize(hits)
+
+    if args.list:
+        for h in hits:
+            rt = "" if h["runtime_instances"] is None else f" ×{h['runtime_instances']}"
+            locks = (" [" + ",".join(h["locks"]) + "]") if h["locks"] else ""
+            print(f"{h['file']}:{h['line']}  {h['category']:18s} {h['kind']:18s} "
+                  f"{h['target'] or '-'}{rt}{locks}")
+            print(f"    方法: {h['method']}  | {h['snippet'][:110]}")
+        return 0
+
+    if args.json is not None:
+        out = Path(args.json)
+        if not out.is_absolute():
+            out = ROOT / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        data = {
+            "_comment": "B0 全量视觉代码几何基线（报告数据）：构造点按 file+line+method+kind+category 逐条列出；"
+                        "统计口径见 art/tools/audit_code_geometry.py 头部说明。",
+            "generated_from": "art/tools/audit_code_geometry.py",
+            "source_root": "src/**/*.cs",
+            "counts": summary,
+            "sites": hits,
+        }
+        out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"REPORT_WRITTEN {out.relative_to(ROOT).as_posix()} sites={len(hits)}")
+        if not args.check and not args.update_baseline:
+            print_report(summary, hits, warnings)
+            return 0
+
+    if args.update_baseline:
+        data = {
+            "_comment": "B0 全量代码几何基线 v2（报告模式/新护栏，2026-12-22）：按文件×分类冻结构造点数，只许降不许升；"
+                        "新脚本默认报告模式，--check 才作为门禁。旧基线 code_geom_baseline.json 保持不变。",
+            "version": 2,
+            "scope": "src/**/*.cs（排除 bin/obj）",
+            "counts": {
+                "scanned_sites_total": summary["scanned_sites_total"],
+                "non_collision_sites": summary["non_collision_sites"],
+                "content_sites": summary["content_sites"],
+                "by_category": summary["by_category"],
+            },
+            "files": summary["by_category_file"],
+        }
+        BASELINE_V2.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"BASELINE_V2_WRITTEN {BASELINE_V2.relative_to(ROOT).as_posix()} content_sites={summary['content_sites']}")
+        return 0
+
+    print_report(summary, hits, warnings)
+
+    if args.check:
+        if not BASELINE_V2.exists():
+            print("CHECK_CODE_GEOM_V2_FAIL 缺少新基线，先跑 --update-baseline")
+            return 2
+        base = json.loads(BASELINE_V2.read_text(encoding="utf-8"))
+        problems: list[str] = []
+        if warnings:
+            problems.extend(warnings)
+        base_files = base.get("files", {})
+        base_total = int(base.get("counts", {}).get("content_sites", 0))
+        for f, cats in summary["by_category_file"].items():
+            for c in CONTENT_CATEGORIES:
+                n = int(cats.get(c, 0))
+                allowed = int(base_files.get(f, {}).get(c, 0))
+                if n > allowed:
+                    problems.append(f"{f} / {c}: 基线 {allowed} → 现在 {n}（+{n - allowed}）")
+        for f, cats in base_files.items():
+            for c in CONTENT_CATEGORIES:
+                allowed = int(cats.get(c, 0))
+                now = int(summary["by_category_file"].get(f, {}).get(c, 0))
+                if now < allowed:
+                    print(f"NOTE 可下调 v2 基线：{f} / {c} {allowed} → {now}")
+        if problems:
+            print("CHECK_CODE_GEOM_V2_FAIL")
+            for p in problems:
+                print("  " + p)
+            return 1
+        print(f"CHECK_CODE_GEOM_V2_PASS content_sites={summary['content_sites']} baseline={base_total}")
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

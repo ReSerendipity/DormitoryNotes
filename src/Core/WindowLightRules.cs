@@ -80,6 +80,48 @@ namespace DormitoryNotes.Core
         }
 
         /// <summary>
+        /// V4b B3b：这一格窗的熄灭时刻（当日分钟）。组级 <see cref="OffMinuteFor"/> 是硬上限，
+        /// 这里按序号确定性分波提前熄灯，让「深夜逐片黑」可读，而不是整组同刻一刀切：
+        /// - 教学楼三波：22:00 / 22:15 / 22:30（最后一波＝组灭点，22:30 晚自习结束信号保留）；
+        /// - 宿舍两片：23:25 / 23:30（第二片跟整栋熄灯同刻，23:30 整栋黑信号保留）；
+        /// - 门房单格：随组灭点 22:00。
+        /// 仍不用 Random——同一场景每轮亮灭节拍一致，审计与验收才钉得住。
+        /// </summary>
+        public static int OffMinuteForPiece(WindowLightGroup group, int pieceIndex)
+        {
+            int off = OffMinuteFor(group);
+            if (off < 0 || pieceIndex < 0)
+                return off;
+
+            if (group == WindowLightGroup.Teaching)
+            {
+                int wave = pieceIndex % 3;              // 0/1/2 三波
+                return off - (2 - wave) * 15;           // -30 / -15 / 0
+            }
+            if (group == WindowLightGroup.Dormitory)
+            {
+                // 第一片先灭 5 分钟，第二片跟整栋 23:30 一起黑。
+                return off - (pieceIndex % 2 == 0 ? 5 : 0);
+            }
+            return off;
+        }
+
+        /// <summary>
+        /// V4b B3b：这一格窗此刻该亮吗？＝组级窗口 ∩ [错峰起亮, 分波熄灭)。
+        /// 起亮沿用 <see cref="OnMinuteForPiece"/>（既有错峰语义不变），
+        /// 熄灭走 <see cref="OffMinuteForPiece"/> 的分波；调用方（DayNightLighting）
+        /// 只需问这一个方法，不再自己拼两条边界。
+        /// </summary>
+        public static bool IsPieceLit(WindowLightGroup group, int pieceIndex, int minute, int staggerMinutes)
+        {
+            if (!IsGroupLit(group, minute))
+                return false;
+
+            int off = OffMinuteForPiece(group, pieceIndex);
+            return minute >= OnMinuteForPiece(group, pieceIndex, staggerMinutes) && minute < off;
+        }
+
+        /// <summary>
         /// 确定性抽亮：同一 (salt, row, column) 恒得同一结论。
         /// salt 由调用方按立面给定（教学楼＝楼号×3、宿舍正面 12、背面 14），
         /// 让相邻立面不至于亮出同一列形状。

@@ -1,0 +1,3 @@
+009cc6bbeeaa49e115cbdf5c53b4f247ae314e3c2ab2e370551233db713f8301 *assets/art/models/teach/teach_facade_extra.glb
+34f70fbf3b6ec0d9b1cdb4f3ddfe53d7c958e775aaae9c4915225909485281be *assets/art/models/teach/teach_facade_extra.colliders.json
+699e78c6851733880ef3c8550d6e6de216f91293156f55db5565dbb9d53e8126 *art/src/teach/teach_extra.blend

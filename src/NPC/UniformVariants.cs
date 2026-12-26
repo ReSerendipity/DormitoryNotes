@@ -51,11 +51,6 @@ public static class UniformVariants
     private const float WhiteMin = 0.80f;
     private const float MinBodyY = 0.15f;
 
-    private const string BodyMaterial = "tripo_tex_material";
-
-    // 同一份源网格 × 同一变体只重建一次（换人只换引用，不重复拷 1.4 万顶点）
-    private static readonly Dictionary<string, ArrayMesh> Cache = new();
-
     public static Vector3 DarkTintOf(int variant) => Palettes[Mod(variant)].Dark;
 
     /// <summary>
@@ -99,50 +94,16 @@ public static class UniformVariants
             c.A);
     }
 
-    /// <summary>把模型外套换成第 variant 号配色。variant 0 是原色，返回 0。</summary>
+    /// <summary>
+    /// 保留签名兼容 P22 取证探针与 NPC 调用方；B5d（2026-12-24）已删除运行期 ArrayMesh
+    /// 重建兜底（Rebuild），本方法不再改写网格，恒返 0。配色逻辑仍由 RetintColor/DarkTintOf
+    /// 纯函数承担（UniformVariantsTests 覆盖）。
+    /// </summary>
     public static int Apply(Node3D model, int variant)
     {
-        variant = Mod(variant);
-        if (variant == 0 || model == null)
-        {
-            return 0;
-        }
-
-        int rewritten = 0;
-        foreach (Node child in model.FindChildren("*", "MeshInstance3D", true, false))
-        {
-            if (child is not MeshInstance3D meshInstance || meshInstance.Mesh is not ArrayMesh mesh)
-            {
-                continue;
-            }
-            bool hasBody = false;
-            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
-            {
-                if (meshInstance.GetActiveMaterial(s) is BaseMaterial3D mat
-                    && mat.ResourceName == BodyMaterial)
-                {
-                    hasBody = true;
-                    break;
-                }
-            }
-            if (!hasBody)
-            {
-                continue;
-            }
-
-            string key = mesh.GetRid() + ":" + variant;
-            if (!Cache.TryGetValue(key, out ArrayMesh? rebuilt))
-            {
-                rebuilt = Rebuild(mesh, variant, out rewritten);
-                if (rebuilt == null)
-                {
-                    return 0;
-                }
-                Cache[key] = rebuilt;
-            }
-            meshInstance.Mesh = rebuilt;
-        }
-        return rewritten;
+        _ = model;
+        _ = Mod(variant);
+        return 0;
     }
 
     /// <summary>
@@ -192,44 +153,6 @@ public static class UniformVariants
                 mesh.SetSurfaceOverrideMaterial(s, copy);
             }
         }
-    }
-
-    /// <summary>复制整套 arrays、只改身体那层的 COLOR_0，其余层原样重建（骨骼/蒙皮数组跟着走）。</summary>
-    private static ArrayMesh? Rebuild(ArrayMesh mesh, int variant, out int rewritten)
-    {
-        rewritten = 0;
-        var result = new ArrayMesh();
-        bool touched = false;
-        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
-        {
-            Godot.Collections.Array arrays = mesh.SurfaceGetArrays(s);
-            bool isBody = mesh.SurfaceGetMaterial(s) is BaseMaterial3D mat
-                && mat.ResourceName == BodyMaterial;
-            if (isBody
-                && arrays[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.PackedColorArray
-                && arrays[(int)Mesh.ArrayType.Vertex].VariantType == Variant.Type.PackedVector3Array)
-            {
-                var colors = arrays[(int)Mesh.ArrayType.Color].As<Color[]>();
-                var verts = arrays[(int)Mesh.ArrayType.Vertex].As<Vector3[]>();
-                if (colors is { Length: > 0 } && verts is { Length: > 0 } && verts.Length == colors.Length)
-                {
-                    var copy = new Color[colors.Length];
-                    for (int i = 0; i < colors.Length; i++)
-                    {
-                        copy[i] = RetintColor(colors[i], verts[i].Y, variant, out bool oneChanged);
-                        if (oneChanged)
-                        {
-                            rewritten++;
-                        }
-                    }
-                    arrays[(int)Mesh.ArrayType.Color] = copy;
-                    touched = true;
-                }
-            }
-            result.AddSurfaceFromArrays(mesh.SurfaceGetPrimitiveType(s), arrays);
-            result.SurfaceSetMaterial(result.GetSurfaceCount() - 1, mesh.SurfaceGetMaterial(s));
-        }
-        return touched ? result : null;
     }
 
     private static int Mod(int v) => ((v % Count) + Count) % Count;

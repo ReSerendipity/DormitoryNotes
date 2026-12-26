@@ -127,6 +127,75 @@ def specs():
         box("Vis_WingFrame", (0.08, 1.06, 0.05), (lx, 3.83, -53.895))
     box("Vis_TeachLinkDeck", (2.90, 0.22, 3.00), (-1.10, 4.55, -55.40))
     box("Vis_WingSeam", (2.90, 0.035, 3.00), (-1.10, 4.425, -55.40))
+
+    # ------------------------------------------------------------------
+    # V2a: right-wing east gable blank-wall treatment.
+    # East face plane of the right wing wall box is x = 15.80. The kit has
+    # windows on the south face and a treated gable on the left wing, but the
+    # right wing east gable (facing the dorm plaza, camera 09) was a bare slab.
+    # Add building / function / life layers using only the 8 existing kit
+    # materials, so mesh names, surface count, images=0 and colliders stay
+    # unchanged (no new draw call).
+    # ------------------------------------------------------------------
+    E = 15.80
+
+    def face_box(mat, thick, protrude, sy, sz, cy, cz):
+        # Box embedded 0.05 into the wall, protruding `protrude` past x=E.
+        cx = E + protrude - thick * 0.5
+        box(mat, (thick, sy, sz), (cx, cy, cz))
+
+    # Building layer: plinth, belt courses, parapet cap, corner pilasters,
+    # vertical reveal seams between the new window bays.
+    face_box("Vis_WingBand", 0.24, 0.14, 0.70, 12.20, 0.35, -60.4)
+    for by in BAND_Y:
+        face_box("Vis_WingBand", 0.18, 0.10, 0.16, 12.16, by, -60.4)
+    face_box("Vis_WingBand", 0.34, 0.20, 0.34, 12.36, 13.17, -60.4)
+    for pz in (-66.15, -54.65):
+        face_box("Vis_WingPier", 0.26, 0.16, 12.98, 0.40, 6.49, pz)
+    for rz in (-63.5, -60.0):
+        face_box("Vis_WingSeam", 0.08, 0.04, 10.80, 0.10, 7.60, rz)
+
+    # Function layer: two window columns (4 floors each) with jambs, head/sill
+    # bars, lintel, sill, dark pane and under-sill seam.
+    for wz in (-64.9, -62.1):
+        for wy in WING_Y:
+            face_box("Vis_WingFrame", 0.16, 0.10, 1.62, 0.10, wy, wz - 0.71)
+            face_box("Vis_WingFrame", 0.16, 0.10, 1.62, 0.10, wy, wz + 0.71)
+            face_box("Vis_WingFrame", 0.16, 0.10, 0.10, 1.52, wy + 0.76, wz)
+            face_box("Vis_WingFrame", 0.16, 0.10, 0.10, 1.52, wy - 0.76, wz)
+            face_box("Vis_WingFrame", 0.20, 0.14, 0.14, 1.72, wy + 0.86, wz)
+            face_box("Vis_WingSill", 0.22, 0.16, 0.07, 1.68, wy - 0.845, wz)
+            face_box("Vis_WingSeam", 0.06, 0.04, 1.40, 1.30, wy, wz)
+            face_box("Vis_WingSeam", 0.10, 0.05, 0.09, 1.34, wy - 0.935, wz)
+
+    # Rain downpipe near the north corner: pipe, hopper, outlet, 3 clamps.
+    face_box("Vis_WingAc", 0.14, 0.12, 12.60, 0.14, 6.50, -65.80)
+    face_box("Vis_WingAc", 0.24, 0.20, 0.24, 0.24, 12.95, -65.80)
+    face_box("Vis_WingAc", 0.20, 0.16, 0.20, 0.30, 0.10, -65.80)
+    for cy in (2.80, 6.50, 10.20):
+        face_box("Vis_WingAc", 0.22, 0.14, 0.08, 0.22, cy, -65.80)
+
+    # Louver near the south end of the visible band.
+    face_box("Vis_WingFrame", 0.16, 0.10, 1.00, 1.00, 1.25, -60.70)
+    for k in range(6):
+        face_box("Vis_WingAc", 0.10, 0.06, 0.08, 0.84, 0.85 + k * 0.16, -60.70)
+
+    # AC unit under the second window column.
+    face_box("Vis_WingPier", 0.30, 0.14, 0.10, 0.90, 1.62, -62.10)
+    face_box("Vis_WingAc", 0.34, 0.20, 0.52, 0.78, 1.29, -62.10)
+
+    # Distribution box + conduit on the south half.
+    face_box("Vis_WingAc", 0.30, 0.16, 0.70, 0.50, 1.40, -58.00)
+    face_box("Vis_WingAc", 0.10, 0.08, 2.00, 0.10, 2.90, -58.00)
+
+    # Life layer: poster board (frame/panel/header/legs) + wall sign.
+    face_box("Vis_WingFrame", 0.10, 0.06, 1.10, 1.10, 0.95, -63.50)
+    face_box("Vis_WingSeam", 0.10, 0.075, 0.94, 0.94, 0.95, -63.50)
+    face_box("Vis_WingBand", 0.12, 0.08, 0.12, 1.20, 1.58, -63.50)
+    for lz in (-63.90, -63.10):
+        face_box("Vis_WingPier", 0.10, 0.05, 0.42, 0.10, 0.21, lz)
+    face_box("Vis_WingFrame", 0.10, 0.06, 0.60, 1.00, 2.20, -60.70)
+    face_box("Vis_WingSeam", 0.10, 0.08, 0.48, 0.88, 2.20, -60.70)
     return out
 
 

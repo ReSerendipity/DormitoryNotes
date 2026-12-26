@@ -2538,6 +2538,9 @@ public partial class P1aSelfTest : Node
         AddChild(dormWindow);
         var teachWindow = new MeshInstance3D { Name = "WGlowT_00" };
         AddChild(teachWindow);
+        // V4b B3b：追加一片次波窗（序号 1 → 22:15 才灭），用于钉住「分波熄灯」而不是整组同刻。
+        var teachWindowWave1 = new MeshInstance3D { Name = "WGlowT_01" };
+        AddChild(teachWindowWave1);
 
         var lighting = new DayNightLighting { Name = "P1cLighting" };
         AddChild(lighting); // _Ready 收集：spike SunLight + 自建两灯 + 两组窗光，按当前时钟首刷
@@ -2572,8 +2575,10 @@ public partial class P1aSelfTest : Node
             "P1c 夜间近灯满强度（15m 圈内，P14 基线 1.6）");
         Check(farLight != null && Mathf.IsEqualApprox(farLight.LightEnergy, 0f, 0.05f),
             "P1c 夜间远灯 30m 圈外平滑熄灭（距离分层）");
-        Check(dormWindow.Visible && teachWindow.Visible,
-            "P1c 夜间两组窗光亮（黄昏起亮）");
+        // V4b B3b：22:01 教学楼按序号分三波熄灯——首波（序号 0，22:00）已灭，
+        // 次波（序号 1，22:15）仍亮；宿舍两片仍亮（23:25/23:30 才分波）。
+        Check(!teachWindow.Visible && teachWindowWave1.Visible && dormWindow.Visible,
+            "P1c 22:01 教学楼三波熄灯：首波(序号0)已灭、次波(序号1)仍亮，宿舍仍亮（V4b B3b）");
 
         // 熄灯节拍：22:31 教学楼窗已灭（1350）、23:31 宿舍整组灭（1410）
         clock.AdvanceMinutes(1351 - clock.CurrentTime);
@@ -4236,14 +4241,21 @@ public partial class P1aSelfTest : Node
         float nightFogStart = worldEnv.Environment.FogDensity;
         clock.AdvanceMinutes(1380 - 720);
         await WaitFrames(2);
+        // V4b B1a/B1c（2026-12-25 确认）：夜天曝光 0.15→0.28，再叠月光 1.3×，
+        // 深夜背景能量实际 ≈0.36（仍远低于白天 1.15）。原断言「<0.3 / 标签 0.18」
+        // 是旧死黑基线，随本批重钉为区间判定。
         Check(sun.LightEnergy == 0f
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.R, 0.12f, 0.01f)
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.G, 0.16f, 0.01f)
               && Mathf.IsEqualApprox(worldEnv.Environment.BackgroundColor.B, 0.30f, 0.01f)
-              && worldEnv.Environment.BackgroundEnergyMultiplier < 0.3f,
-            "P1f 深夜：太阳熄+夜空分档色蓝黑+曝光倍率 0.18");
-        Check(Mathf.IsEqualApprox(worldEnv.Environment.AmbientLightColor.R, 0.17f, 0.02f),
-            "P1f 深夜环境光：夜不熄灯到伸手不见五指（nightAmbient 0.17，P11-4 后重钉）");
+              && worldEnv.Environment.BackgroundEnergyMultiplier > 0.25f
+              && worldEnv.Environment.BackgroundEnergyMultiplier < 0.5f,
+            "P1f 深夜：太阳熄+夜空分档色蓝黑+曝光倍率≈0.36（V4b：0.15→0.28 + 月光 1.3×）");
+        // V4b B1a：nightAmbient 0.17→0.26（温和档），原「伸手不见五指」口径重钉为「可读暗部」。
+        Check(worldEnv.Environment.AmbientLightColor.R > 0.24f
+              && worldEnv.Environment.AmbientLightColor.G > 0.28f
+              && worldEnv.Environment.AmbientLightColor.B > 0.38f,
+            "P1f 深夜环境光：夜不熄灯但暗部可读（nightAmbient 0.26/0.30/0.40，V4b 温和档）");
         Check(Mathf.IsEqualApprox(AtmosphereState.BaselineFog, 0.013f, 0.0005f)
               && Mathf.IsEqualApprox(AtmosphereState.TotalFog, 0.013f, 0.0005f)
               && worldEnv.Environment.FogEnabled,
@@ -6189,11 +6201,17 @@ public partial class P1aSelfTest : Node
         Check(cansOk, "场景件垃圾桶 ×5 逐只落位与提案一致");
 
         Node3D? flagpole = GetNodeOrNull<Node3D>("../Campus/SceneProps/Flagpole");
-        CylinderMesh? poleMesh = flagpole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
+        MeshInstance3D? poleNode = flagpole?.GetNodeOrNull<MeshInstance3D>("Pole");
+        Aabb poleAabb = poleNode != null ? poleNode.GetAabb() : new Aabb();
+        bool poleModelOk = poleNode != null
+            && poleNode.Mesh is ArrayMesh
+            && poleNode.Position.DistanceTo(new Vector3(0, 5.5f, 0)) < 0.01f
+            && poleAabb.Position.DistanceTo(new Vector3(-0.16f, -5.5f, -0.16f)) < 0.01f
+            && poleAabb.Size.DistanceTo(new Vector3(0.32f, 11f, 0.32f)) < 0.01f;
         Check(flagpole != null
               && flagpole.GlobalPosition.DistanceTo(new Vector3(-17.5f, 0, -30)) < 0.01f
-              && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
-            "场景件旗杆落位 (-17.5,0,-30)（S16 从东球门挪出 5.8m），杆 r0.16×h11");
+              && poleModelOk,
+            "场景件旗杆落位 (-17.5,0,-30)（S16 从东球门挪出 5.8m），Pole 真模 ArrayMesh 等价包络 0.32×11×0.32（源仓 r0.16×h11）");
 
         // 真实物理射线（引擎 DirectSpaceState；纯摆件无交互脚本，验碰撞体在物理空间可命中）
         await WaitP1b(0.1f);
@@ -6298,10 +6316,16 @@ public partial class P1aSelfTest : Node
         float dormTop = FloorTop(dormFloor);
         float teachTop = FloorTop(teachFloor);
 
-        Check(dormFloor != null && dormFloor.Mesh is BoxMesh,
-            "复验#6 宿舍 1F 地板节点在位（Dorm1F_Floor，BoxMesh）");
-        Check(teachFloor != null && teachFloor.Mesh is BoxMesh,
-            "复验#6 教学楼 1F 地板节点在位（Teach1F_Floor，同类漏底一并补）");
+        // B1（2026-12-22）：1F 地板换 Blender 真模 GLB（ArrayMesh），不再断言 BoxMesh；
+        // 改判 Mesh 非空 + Mesh AABB 尺寸/覆盖/板面高度，材质与零碰撞判据保持并加严（tint 逐通道）。
+        Aabb dormAabb = dormFloor?.Mesh?.GetAabb() ?? default;
+        Aabb teachAabb = teachFloor?.Mesh?.GetAabb() ?? default;
+        Check(dormFloor != null && dormFloor.Mesh != null
+              && dormAabb.Size.DistanceTo(new Vector3(19.4f, 0.1f, 11.4f)) < 0.01f,
+            $"复验#6 宿舍 1F 地板节点在位（Dorm1F_Floor，AABB 19.4×0.1×11.4，实={dormAabb.Size}）");
+        Check(teachFloor != null && teachFloor.Mesh != null
+              && teachAabb.Size.DistanceTo(new Vector3(23.4f, 0.1f, 11.4f)) < 0.01f,
+            $"复验#6 教学楼 1F 地板节点在位（Teach1F_Floor，AABB 23.4×0.1×11.4，实={teachAabb.Size}）");
 
         Check(!float.IsNaN(dormTop) && dormTop >= 0f && dormTop <= 0.02f,
             $"复验#6 宿舍 1F 板面 y=0.01（草地顶+1cm 防共面，实={dormTop:F3}）");
@@ -6324,8 +6348,11 @@ public partial class P1aSelfTest : Node
         Check(dormMat != null
               && GeometryKit.IsSharedMaterial(dormMat)
               && GeometryKit.TexturedMaterials.ContainsKey("Dorm1FFloor")
-              && GeometryKit.TexturedMaterials["Dorm1FFloor"] == SurfaceTextures.Terrazzo,
-            "复验#6 1F 地板材质入 GeometryKit.Textured 共享缓存（T_Terrazzo，AUD-541 应合批判据）");
+              && GeometryKit.TexturedMaterials["Dorm1FFloor"] == SurfaceTextures.Terrazzo
+              && IsTerrazzoFloor(dormFloor, "Dorm1FFloor"),
+            "复验#6 1F 地板材质入 GeometryKit.Textured 共享缓存（T_Terrazzo，tint 0.92/0.90/0.86，AUD-541 应合批判据）");
+        Check(IsTerrazzoFloor(teachFloor, "Teach1FFloor"),
+            "复验#6 教学楼 1F 地板材质入 GeometryKit.Textured 共享缓存（T_Terrazzo，tint 0.92/0.90/0.86）");
 
         // 2F：走廊 / 203 / 水房各自楼板面（既有四块楼板，只换水磨石材质、几何与碰撞不动）
         var slabE = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_E");
@@ -6361,20 +6388,24 @@ public partial class P1aSelfTest : Node
             && Mathf.IsEqualApprox(mat.AlbedoColor.B, 0.86f, 0.01f);
     }
 
+    /// <summary>B1：按 Mesh AABB 读世界板顶（盒式旧件 aabb.Position.Y=-h/2 与 GLB 真模件同一公式）。</summary>
     private static float FloorTop(MeshInstance3D? floor)
     {
-        if (floor?.Mesh is not BoxMesh box)
+        if (floor?.Mesh == null)
             return float.NaN;
-        return floor.GlobalPosition.Y + box.Size.Y / 2f;
+        Aabb aabb = floor.Mesh.GetAabb();
+        return floor.GlobalPosition.Y + aabb.Position.Y + aabb.Size.Y;
     }
 
+    /// <summary>B1：点是否落在 Mesh AABB 世界足迹内（含 0.01 容差；旧 BoxMesh 与 GLB 真模件同判据）。</summary>
     private static bool FloorCovers(MeshInstance3D? floor, float x, float z)
     {
-        if (floor?.Mesh is not BoxMesh box)
+        if (floor?.Mesh == null)
             return false;
-        Vector3 c = floor.GlobalPosition;
-        return Mathf.Abs(x - c.X) <= box.Size.X / 2f + 0.01f
-            && Mathf.Abs(z - c.Z) <= box.Size.Z / 2f + 0.01f;
+        Aabb aabb = floor.Mesh.GetAabb();
+        Vector3 min = floor.GlobalPosition + aabb.Position;
+        return x >= min.X - 0.01f && x <= min.X + aabb.Size.X + 0.01f
+            && z >= min.Z - 0.01f && z <= min.Z + aabb.Size.Z + 0.01f;
     }
 
     /// <summary>

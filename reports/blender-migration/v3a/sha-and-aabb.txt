@@ -1,0 +1,46 @@
+V3a 湖岸重塑 · 资产与几何证据（2026-12-25）
+仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 main ｜ HEAD 634a3d8
+
+== 被改 GLB：SHA256 / 尺寸 / tris / 局部 AABB（Godot 口径，m）==
+（before = 工作区改前原件，经 Git LFS oid 取真值；after = 本批重导出）
+
+site_lake_bank_a.glb
+  before  sha256 e37737dc12ca63003f3bd6b009893ec0fe06df64ad234894cbf378f4c87625ee  size 1651944  tris 96
+          local AABB (13.875000, 0.000, -2.249071) - (15.900000, 0.520, 2.249071)
+  after   sha256 399ef8b16d399027248e73d31beaa9f424bb077a2bd273a24556dab7454ed739  size 1676660  tris 508
+          local AABB (13.872645, 0.000, -2.248571) - (15.740201, 0.520, 2.248571)
+
+site_lake_bank_b.glb
+  before  sha256 689132fb8bbd3160ee37cffe8f4c5c87315bec38db6e11f049d78978031a3631  size 1651976  tris 96
+          local AABB (13.888932, -0.010, -2.249071) - (15.900000, 0.560, 2.249071)
+  after   sha256 495974e4d47a0bec0318a1c9a2fc58998bd9308ad79baf695bc91bf0dd9f335e  size 1672072  tris 372
+          local AABB (13.889000, -0.010, -2.248571) - (15.740201, 0.560, 2.248571)
+
+site_lake_bank_c.glb
+  before  sha256 26158db8be531fc3ec0312ac2d2843e73a9d69a413d9a26b282c7646418c66b2  size 1651956  tris 96
+          local AABB (13.888932, 0.000, -2.249071) - (15.900000, 0.600, 2.249071)
+  after   sha256 391505103bd6f13792b5e08eb693140bf1904e2ab750497dc70903ad9c1b1caa  size 1693752  tris 644
+          local AABB (13.889000, 0.000, -2.248571) - (15.740201, 0.600, 2.248571)
+
+== 不胀盒结论 ==
+各轴对比（新 - 旧）：
+  a: x-min -0.002355（内侧浮点）/ x-max -0.159799 / y 0 / z ±0.000500
+  b: x-min +0.000068 / x-max -0.159799 / y 0 / z ±0.000500
+  c: x-min +0.000068 / x-max -0.159799 / y 0 / z ±0.000500
+所有「向外」极值均未超过旧值（x-max 收缩源于外边界波状收进；y、z 极值不变）。
+AUD-810 另以 oldMin/oldMax 显式断言「不得撑出旧盒」（内侧 5mm 浮点容差）。
+
+== 逐 mesh tris ==
+  a 508（8 件实例：i=0,3,6,9,12,15,18,21）
+  b 372（7 件实例：i=1,4,7,10,13,16,19）
+  c 644（7 件实例：i=2,5,8,11,14,17,20）
+  合计 11176（8*508 + 7*372 + 7*644 = 4064 + 2604 + 4508）
+
+== 其它改动文件 ==
+  art/src/site/site.blend         sha256 4d0204fc9f15ce32cf0866e625497bab27bf8477bc1cc8ec864e9f4c461cb134  size 261409
+  art/tools/build_site.py         sha256 1e5fc5e2d150c16a3a8ed03b6c6809bad282d26a6edb2913db7e0b354b85da03  size 51464
+  devtools/Audit/SceneWiringAudit.cs sha256 47d440c947f4f1f588c2a084175c99fe0c1a20524a3ff8312a90142611ec7aa8  size 239663
+
+== check_glb（--max-tris 1200）==
+  三件均 ROOT/CAMERA/LIGHT/MESH/TRIS/MATERIAL/ORIENT PASS、slots=1、PIVOT FAIL。
+  PIVOT FAIL 为「pivot=湖心」套件设计（改造前同样 FAIL，cx 14.8875 → 14.8064/14.8146），非回归。

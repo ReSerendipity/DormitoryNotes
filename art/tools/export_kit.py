@@ -37,6 +37,15 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--no-tex", action="store_true",
                     help="不把贴图烘进 glb：asset kit 运行期用共享图集材质覆盖时用，"
                          "避免每件 glb 各带一份同图集（S21 prop kit 显存坑）")
+    ap.add_argument("--keep-single-name", action="store_true",
+                    help="单 mesh collection 不改名：保留对象/网格原语义名（如单件语义 kit 的 Body_Mesh）；"
+                         "默认仍按 PIPELINE §4 把单 mesh 根/网格名归一成文件 stem")
+    ap.add_argument("--vertex-color-mode", default="AUTO",
+                    choices=("AUTO", "MATERIAL", "ACTIVE", "NAME", "NONE"),
+                    help="顶点色导出模式；AUTO（默认）= 目标含 playground_track_s63 时用 ACTIVE，"
+                         "其余一律 MATERIAL（与既有资产逐值一致）。V3c 跑道/草皮走 ACTIVE："
+                         "Blender 5.3 的 MATERIAL 模式对 Color Attribute 节点会写全白 COLOR_0，"
+                         "所以操场重导出已固化为 ACTIVE，不用再手写该参数；仍可显式覆盖。")
     return ap.parse_args(argv)
 
 
@@ -138,7 +147,8 @@ def _restore_images(imgs: list) -> None:
 
 
 def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int = 0,
-               no_tex: bool = False) -> str:
+               no_tex: bool = False, keep_single_name: bool = False,
+               vertex_color_mode: str = "MATERIAL") -> str:
     os.makedirs(out_dir, exist_ok=True)
     objs = collect_objects(coll)
     meshes = [o for o in objs if o.type == "MESH" and not o.name.startswith("COL_")]
@@ -149,11 +159,13 @@ def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int
     temp_root = None
     renamed = None
     renamed_mesh_data = None
-    if len(tops) == 1 and tops[0].type == "MESH" and not tops[0].children:
+    if len(tops) == 1 and tops[0].type == "MESH" and not tops[0].children and not keep_single_name:
         root = tops[0]
         renamed = root.name
         if root.name != stem:
             root.name = stem
+    elif len(tops) == 1 and tops[0].type == "MESH" and not tops[0].children:
+        root = tops[0]
     else:
         temp_root = bpy.data.objects.new(stem, None)
         bpy.context.scene.collection.objects.link(temp_root)
@@ -162,7 +174,7 @@ def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int
         root = temp_root
 
     # PIPELINE §4：导出后 root mesh 名 = 文件名。单 mesh 件把 mesh 数据名一并改成 stem。
-    if len(meshes) == 1:
+    if len(meshes) == 1 and not keep_single_name:
         renamed_mesh_data = meshes[0].data.name
         meshes[0].data.name = stem
 
@@ -187,6 +199,7 @@ def export_one(coll: bpy.types.Collection, out_dir: str, stem: str, tex_max: int
             export_tangents=True,
             export_cameras=False,
             export_lights=False,
+            export_vertex_color=vertex_color_mode,
         )
         if no_tex:
             # 'NONE' = 不写贴图（材质只留因子）；运行期由 GeometryKit atlas 材质覆盖。
@@ -247,8 +260,15 @@ def main() -> int:
         return 2
 
     exported = []
+    # AUTO：操场跑道/草皮必须 ACTIVE（V3c）；其余资产保持历史 MATERIAL 行为。
+    vertex_color_mode = args.vertex_color_mode
+    if vertex_color_mode == "AUTO":
+        vertex_color_mode = ("ACTIVE"
+                             if any("playground_track_s63" in c.name for c in targets)
+                             else "MATERIAL")
     for coll in targets:
-        exported.append(export_one(coll, args.out, coll.name, args.tex_max, args.no_tex))
+        exported.append(export_one(coll, args.out, coll.name, args.tex_max, args.no_tex,
+                                   args.keep_single_name, vertex_color_mode))
     print(f"DONE exported={len(exported)}")
     return 0
 

@@ -113,9 +113,22 @@ def ring_mesh(ow, oh, iw, ih, z0, z1, cx=0.0, cy=0.0, bevel=0.0, segs=3):
 
 
 def profile_mesh(profile_zy, x0, x1, bevel=0.0, segs=3):
-    """Godot (z,y) 闭合剖面沿 X 从 x0 挤到 x1。"""
+    """Godot (z,y) 闭合剖面沿 X 从 x0 挤到 x1（剖面 z 直接作为世界 z）。"""
     bm = bmesh.new()
     vs = [bm.verts.new((x0, -p[0], p[1])) for p in profile_zy]
+    f = bm.faces.new(vs)
+    ret = bmesh.ops.extrude_face_region(bm, geom=[f])
+    ev = [e for e in ret['geom'] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=ev, vec=(x1 - x0, 0.0, 0.0))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bevel_bm(bm, bevel, segs)
+    return mesh_from_bm(bm)
+
+
+def profile_mesh_at(profile_zy, x0, x1, z_wall, bevel=0.0, segs=3):
+    """Godot (depth,y) 闭合剖面沿 X 挤出的，剖面深度相对墙面 z_wall（V2d 修正腰线贴面）。"""
+    bm = bmesh.new()
+    vs = [bm.verts.new((x0, -(z_wall + p[0]), p[1])) for p in profile_zy]
     f = bm.faces.new(vs)
     ret = bmesh.ops.extrude_face_region(bm, geom=[f])
     ev = [e for e in ret['geom'] if isinstance(e, bmesh.types.BMVert)]
@@ -352,11 +365,25 @@ def build_dressing(coll, mat):
     steps.append(box_mesh((0.06, 2.30, 0.15), (16.57, 1.28, zw + 0.15), bevel=0.010, segs=2))
     steps.append(box_mesh((1.20, 0.06, 0.15), (cx, 2.40, zw + 0.15), bevel=0.010, segs=2))
     # E：层间腰线（y 3.52..3.68，正面曲线剖面通长 + 两侧山墙压边包角）
+    # V2d 修正：原实现 profile_mesh 把剖面 z 当世界 z 用，正面腰带落到 z≈0（离墙 79m）；
+    # 改用 profile_mesh_at 以墙面 zw 为基准，落到正面 z∈[-79.01,-78.925]。
     band_prof = [(-0.01, 3.52), (0.075, 3.52), (0.075, 3.57), (0.055, 3.60),
                  (0.055, 3.63), (0.02, 3.68), (-0.01, 3.68)]
-    steps.append(profile_mesh(band_prof, 6.0, 26.0, bevel=0.006, segs=2))
+    steps.append(profile_mesh_at(band_prof, 6.0, 26.0, zw, bevel=0.006, segs=2))
     for bx, sgn in ((6.0, -1.0), (26.0, 1.0)):
         steps.append(box_mesh((0.075, 0.16, 12.0), (bx + sgn * 0.0375, 3.60, -85.0), bevel=0.010, segs=2))
+
+    # ── V2d：宿舍正立面空墙治理（全部并入 DormDress_Step 旧 AABB，不新增节点/批次）──
+    # 墙裙分格（水平通长 + 竖向短缝）：深色石面，离墙 0.04。
+    steps.append(box_mesh((19.4, 0.05, 0.05), (16.0, 0.70, zw + 0.025), bevel=0.006, segs=2))
+    for gx in (9.0, 13.0, 17.0, 21.0, 25.0):
+        steps.append(box_mesh((0.05, 0.60, 0.05), (gx, 0.36, zw + 0.025), bevel=0.006, segs=2))
+    # 入口门垫（深色）+ 门右侧双层鞋架（深色木感）。
+    steps.append(box_mesh((1.10, 0.025, 0.46), (cx, 0.012, -78.52), bevel=0.006, segs=2))
+    for sx in (-0.42, 0.42):
+        steps.append(box_mesh((0.05, 0.42, 0.26), (17.45 + sx, 0.21, -78.72), bevel=0.008, segs=2))
+    for sy in (0.14, 0.34):
+        steps.append(box_mesh((0.86, 0.035, 0.26), (17.45, sy, -78.72), bevel=0.006, segs=2))
     assemble("DormDress_Step", steps, mat, coll, atlas="house", zone="stone", scale=1.4)
 
     # 门槛（深色金属压条）
@@ -456,6 +483,57 @@ def build_dressing(coll, mat):
         for cy in (2.45, 4.85, 7.25, 9.65):
             rain.append(cyl_mesh((rx, cy, rz), 0.070, 0.036, axis='y', sides=16))
             rain.append(box_mesh((0.045, 0.045, 0.12), (rx, cy, zw + 0.035), bevel=0.008, segs=2))
+
+    # ── V2d：宿舍正立面空墙治理（全部并入 DormDress_Rain 旧 AABB）──
+    # 上段无窗大墙是 09/16 最主要的空面：两道水平腰线 + 两根壁柱 + 两条竖向分格缝 +
+    # 空调外机位 + 排气百叶罩 + 2F 窗间晾晒杆（生活层）。全部贴 z=-79 面、外凸 ≤0.28。
+    bx0, bx1 = 6.45, 25.55
+    # 层间腰线（钢灰）：y 8.86..9.02 与 11.30..11.42，通长。
+    rain.append(box_mesh((bx1 - bx0, 0.16, 0.075), ((bx0 + bx1) / 2, 8.94, zw + 0.0375),
+                         bevel=0.008, segs=2))
+    rain.append(box_mesh((bx1 - bx0, 0.12, 0.060), ((bx0 + bx1) / 2, 11.36, zw + 0.030),
+                         bevel=0.006, segs=2))
+    # 竖向分格缝（与腰线同色，细窄）：x=13.5 / 21.5，y 0.65..11.30。
+    for sx in (13.5, 21.5):
+        rain.append(box_mesh((0.06, 10.65, 0.045), (sx, 5.975, zw + 0.0225), bevel=0.005, segs=2))
+    # 壁柱（plaster 感的钢灰色）：x=9.5 / 17.5，y 7.55..11.30，凸 0.10。
+    for px in (9.5, 17.5):
+        rain.append(box_mesh((0.26, 3.75, 0.10), (px, 9.425, zw + 0.05), bevel=0.010, segs=2))
+    # 空调外机 ×2（2F 窗间实墙，x=11 / 23，y 4.42..4.98，凸 0.24；避开楼名匾与入口雨棚）。
+    for ax in (11.0, 23.0):
+        rain.append(box_mesh((0.85, 0.55, 0.24), (ax, 4.70, zw + 0.12), bevel=0.012, segs=2))
+        rain.append(box_mesh((0.68, 0.40, 0.03), (ax, 4.70, zw + 0.245), bevel=0.006, segs=2))
+        for bxs in (-0.30, 0.30):
+            rain.append(box_mesh((0.07, 0.05, 0.20), (ax + bxs, 4.38, zw + 0.10), bevel=0.006, segs=2))
+    # 排气百叶罩 ×2（楼梯间高窗侧实墙，x=11.5 / 19.5，y 9.35..10.05）。
+    for vx in (11.5, 19.5):
+        rain.append(box_mesh((0.72, 0.72, 0.14), (vx, 9.70, zw + 0.07), bevel=0.010, segs=2))
+        for sy in (9.48, 9.63, 9.78, 9.93):
+            rain.append(box_mesh((0.58, 0.07, 0.03), (vx, sy, zw + 0.145), bevel=0.004, segs=1))
+    # 壁挂公告牌（右端实墙 x 24.15..25.45，y 1.00..2.30，板面 + 边框 + 纸面）。
+    bcx, bcy = 24.80, 1.65
+    rain.append(box_mesh((1.30, 1.30, 0.10), (bcx, bcy, zw + 0.05), bevel=0.010, segs=2))
+    for bdx, bdy, bsx, bsy in ((0.0, 0.69, 1.46, 0.08), (0.0, -0.69, 1.46, 0.08),
+                               (-0.69, 0.0, 0.08, 1.30), (0.69, 0.0, 0.08, 1.30)):
+        rain.append(box_mesh((bsx, bsy, 0.14), (bcx + bdx, bcy + bdy, zw + 0.07),
+                             bevel=0.008, segs=2))
+    rain.append(box_mesh((1.14, 1.14, 0.02), (bcx, bcy, zw + 0.095), bevel=0.004, segs=1))
+    # 2F 窗间晾晒：三段不锈钢杆（上下双杆，y 4.30/4.05，避开楼名匾底沿 4.67）+
+    # 支架 + 几何床单/被罩面片。全部落在 2F 窗台（5.34）与 1F 窗顶（3.32）之间。
+    segs = ((12.30, 13.70), (16.20, 17.90), (20.30, 21.70))
+    cloth = ((0.40, 0.52), (0.48, 0.62), (0.34, 0.46))
+    for si, (xa, xb) in enumerate(segs):
+        xm = (xa + xb) / 2
+        ln = xb - xa
+        for ly in (4.30, 4.05):
+            rain.append(cyl_mesh((xm, ly, zw + 0.20), 0.022, ln, axis='x', sides=10))
+        for ex in (xa + 0.06, xb - 0.06):
+            rain.append(box_mesh((0.045, 0.055, 0.20), (ex, 4.30, zw + 0.10), bevel=0.005, segs=2))
+        for ci, frac in enumerate((0.30, 0.68)):
+            cw, ch = cloth[(si + ci) % len(cloth)]
+            cxk = xa + ln * frac
+            rain.append(box_mesh((cw, ch, 0.014), (cxk, 4.30 - ch / 2, zw + 0.17),
+                                 bevel=0.004, segs=1))
     assemble("DormDress_Rain", rain, mat, coll, atlas="house", zone="steel", scale=1.0)
 
     # 接线盒 ×2（倒角箱 + 盖板 + 四角螺钉）

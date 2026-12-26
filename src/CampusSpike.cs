@@ -781,9 +781,23 @@ public partial class CampusSpike : Node3D
         // 22,-44 / 52,-14）在 spike 未建几何；保留西侧最近一处（源 -52,-14 线性映射到
         // -34.7,-58.8）的 10×7m 停车坪，承载程序化 T_Asphalt，保证 AUD-401 的 11 张贴图
         // 仍全部有真实 Mesh 使用（不是空挂材质）。
-        Slab(campus, "ParkingPad", new Vector3(10, 0.06f, 7), new Vector3(-34.7f, 0.03f, -58.8f),
-            GeometryKit.Textured("ParkingAsphalt", SurfaceTextures.Asphalt,
-                new Vector3(10f / 3f, 7f / 3f, 1f)));
+        // B4e（2026-12-24）：停车坪 + 另 6 件铺地（二三号步道 / 停车场沥青面 / 校门地坪 /
+        // 前庭垫层）改 Blender 真模套件 paving_real_s67.glb；根名/坐标/共享材质不变。
+        // 停车坪碰撞仍由 Slab 的 StaticBox（ParkingPad_Collider）承担。
+        StandardMaterial3D parkingPadMat = GeometryKit.Textured("ParkingAsphalt",
+            SurfaceTextures.Asphalt, new Vector3(10f / 3f, 7f / 3f, 1f));
+        Slab(campus, "ParkingPad", new Vector3(10, 0.06f, 7), new Vector3(-34.7f, 0.03f, -58.8f));
+        var pavingKit = InstantiateKitAsset(SiteAssetDir, campus, "paving_real_s67",
+            "PavingRealKit");
+        if (pavingKit == null)
+        {
+            GD.PushError("B4e paving_real_s67 glb 未导入：停车坪/步道/地坪缺失");
+        }
+        else
+        {
+            AdoptKitMesh(pavingKit, "ParkingPad", campus, parkingPadMat,
+                new Vector3(-34.7f, 0.03f, -58.8f));
+        }
 
         // 南门（门柱×2 + 横梁）——参考图的校门不是横梁门，而是右侧一整块
         // 石质竖碑「第一中学」+ 左侧铁栅。横梁只保留节点名与碰撞（AUD-431），
@@ -809,8 +823,7 @@ public partial class CampusSpike : Node3D
         gateCap.Roughness = 0.90f;
         gateCap.Metallic = 0f;
 
-        Pillar(campus, "SouthGate_PostL", new Vector3(0.82f, 3.30f, 0.82f), new Vector3(-8.0f, 1.65f, 1.5f),
-            postStone);
+        Pillar(campus, "SouthGate_PostL", new Vector3(0.82f, 3.30f, 0.82f), new Vector3(-8.0f, 1.65f, 1.5f));
         // S29：左柱柱帽/柱础 + 名碑压顶/碑座收进 site_south_gate_stone.glb（4 mesh）。
         // 整组以 campus 原点为 pivot；节点名保持 SouthGate_*，layer 32 隔离在下面统一设置。
         var gateStone = InstantiateSiteAsset(SiteAssetDir, "site_south_gate_stone", campus,
@@ -823,12 +836,31 @@ public partial class CampusSpike : Node3D
             OverrideSiteAssetMaterial(gateStone, "SouthGate_NameBase", granite);
         }
         // 参考图左侧是较矮的灯柱式门柱：柱顶一盏暖灯，不参与主体剪影。
-        var gateLampHead = GeometryKit.Box("SouthGate_PostL_Lamp",
-            new Vector3(0.46f, 0.12f, 0.46f), new Vector3(-8.0f, 3.60f, 1.5f),
-            GeometryKit.Glow("GatePostLampGlow", new Color("ffe2ae"), 1.7f));
-        gateLampHead.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        gateLampHead.Layers = 32;
-        campus.AddChild(gateLampHead);
+        // B4d（2026-12-24）：左门柱 / 名碑 / 灯头 3 件可见盒改 Blender 真模套件
+        // south_gate_real_s66.glb（先入树后摘 kit；碰撞仍由 Pillar 同名 StaticBox 承担，
+        // 灯头保留 layer 32 + 不投影 + 共享 GatePostLampGlow 常亮材质，P1a 4227 读它）。
+        var gateKit = InstantiateKitAsset(SiteAssetDir, campus, "south_gate_real_s66",
+            "SouthGateRealKit");
+        if (gateKit == null)
+        {
+            GD.PushError("B4d south_gate_real_s66 glb 未导入：门柱/名碑/灯头缺失");
+        }
+        else
+        {
+            AdoptKitMesh(gateKit, "SouthGate_PostL", campus, postStone,
+                new Vector3(-8.0f, 1.65f, 1.5f));
+            AdoptKitMesh(gateKit, "SouthGate_NamePylon", campus, granite,
+                new Vector3(6.20f, 2.45f, 0f));
+            MeshInstance3D? lampHead = AdoptKitMesh(gateKit, "SouthGate_PostL_Lamp", campus,
+                GeometryKit.Glow("GatePostLampGlow", new Color("ffe2ae"), 1.7f),
+                new Vector3(-8.0f, 3.60f, 1.5f));
+            if (lampHead != null)
+            {
+                lampHead.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                lampHead.Layers = 32;
+            }
+            ReleaseKitRoot(gateKit);
+        }
         campus.AddChild(new OmniLight3D
         {
             Name = "SouthGate_PostL_Light",
@@ -860,7 +892,7 @@ public partial class CampusSpike : Node3D
         // M7X：参考图右侧竖碑是近景框柱，但碑顶低于人物头顶；当前 5.6m 会顶到画面上沿，
         // 收到 4.9m，加宽到 1.7×1.7，字面同步缩小，保留“近景大碑”而不抢人物。
         Pillar(campus, "SouthGate_NamePylon", new Vector3(1.70f, 4.90f, 1.70f),
-            new Vector3(6.20f, 2.45f, 0), granite);
+            new Vector3(6.20f, 2.45f, 0));
 
         // 校门石材单独吃一枚冷天光：世界暖填光会把花岗岩烧成红棕（M7X 实测），
         // 用 layer 6 隔离，太阳/主光仍照，暖填光排除。
@@ -955,9 +987,36 @@ public partial class CampusSpike : Node3D
             dormWallShader.SetShaderParameter("streak_strength", 0.24f);
             dormWallShader.SetShaderParameter("grain_strength", 0.09f);
         }
+        // B1（2026-12-22）：宿舍外壳换 Blender 真模 GLB（dorm_shell_real_s57）：
+        // 主壳 mesh（局部 AABB 20×12×12，顶点=世界坐标，节点在原点）直接作为 DormitoryBuilding
+        // 的 Mesh（仍挂共享 BuildingWall shader，AUD-541/706 与 AUD-731 的 GetAabb() 净空口径不变）；
+        // 屋面板 DormitoryBuilding_RoofTrim 同包第二件（节点 translation (16,12.3,-85)，顶 12.6 与
+        // facade_parapets 女儿墙底齐平，共享 RoofTrim 材质），替代原代码 Box；
+        // 碰撞三角面仍由 BuildingWithDoor 代码生成（红线不动）；BuiltCount 口径不变（2+1=3）。
+        var dormShellKit = InstantiateDormKit(campus, "dorm_shell_real_s57", "DormShellKit");
+        Mesh? dormShellMesh = null;
+        if (dormShellKit != null)
+        {
+            foreach (Node shellNode in dormShellKit.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (shellNode is MeshInstance3D shellMi && shellMi.Name.ToString() == "DormitoryBuilding")
+                {
+                    dormShellMesh = shellMi.Mesh;
+                    break;
+                }
+            }
+        }
+        if (dormShellMesh == null)
+            GD.PushError("B1 dorm_shell_real_s57.glb 缺 DormitoryBuilding mesh（外壳将无视觉）");
         BuildingWithDoor(campus, "DormitoryBuilding", new Vector3(20, 12, 12), new Vector3(16, 0, -85),
             dormWall, hallDoorCenterX: 8.0f,
-            hallUpperOpenX: new Vector2(20.3f, 25.8f));
+            hallUpperOpenX: new Vector2(20.3f, 25.8f),
+            visualShellMesh: dormShellMesh);
+        var dormRoofTrim = AdoptDormKitMesh(dormShellKit, "DormitoryBuilding_RoofTrim", campus,
+            GeometryKit.Solid("RoofTrim", new Color(0.54f, 0.50f, 0.45f)));
+        if (dormRoofTrim != null)
+            BuiltCount++;
+        ReleaseDormKit(dormShellKit);
         BuildDormInterior(campus);
         BuildGroundFloorInterior(campus);
         BuildClassroomPilot(campus);   // M7CG：教学楼 1F 西端教室样板间（世界坐标）
@@ -1031,14 +1090,17 @@ public partial class CampusSpike : Node3D
         Lamp(campus, "Lamp_20", new Vector3(-14 - 2.5f, 0, -44.5f + 2f), 1f);
 
         // P7 批 2 段 7：二三号楼门口步道（主路西缘 x=-4.5 → 楼门口；先例 Path_Teaching）
-        campus.AddChild(GeometryKit.Box("Path_TB2", new Vector3(10f, 0.08f, 3f),
-            new Vector3(-9.5f, -0.01f, -68.5f),
-            GeometryKit.Textured("PathCement2", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
-        BuiltCount++;
-        campus.AddChild(GeometryKit.Box("Path_TB3", new Vector3(31f, 0.08f, 3f),
-            new Vector3(-20f, -0.01f, -68.5f),
-            GeometryKit.Textured("PathCement3", SurfaceTextures.Cement, new Vector3(5, 1, 1))));
-        BuiltCount++;
+        // B4e：两件改 paving_real_s67.glb（挂 Campus，锚点/材质/计数不变），摘完释放套件根。
+        var pathCement2 = GeometryKit.Textured("PathCement2", SurfaceTextures.Cement,
+            new Vector3(5, 1, 1));
+        var pathCement3 = GeometryKit.Textured("PathCement3", SurfaceTextures.Cement,
+            new Vector3(5, 1, 1));
+        AdoptKitMesh(pavingKit, "Path_TB2", campus, pathCement2,
+            new Vector3(-9.5f, -0.01f, -68.5f));
+        AdoptKitMesh(pavingKit, "Path_TB3", campus, pathCement3,
+            new Vector3(-20f, -0.01f, -68.5f));
+        ReleaseKitRoot(pavingKit);
+        BuiltCount += 2;
 
         // P1f A 块：昼夜光照渲染写回的可见灯件（路灯点光/教学楼走廊灯/夜景窗光覆盖片）
         BuildLightingProps(campus);
@@ -1099,6 +1161,7 @@ public partial class CampusSpike : Node3D
         BuildCc0Nature(campus);
         BuildTreeKitV2(campus);
         BuildCc0NatureDetail(campus);
+        BuildV1Environment(campus);
     }
 
     // ──────────────────────────────────────────────
@@ -1141,53 +1204,37 @@ public partial class CampusSpike : Node3D
             GameConstants.MealTailMinutes); // 与打饭窗口同口径（单源常量）：07:30–07:49 尾巴
         window.SetClosedNotice("窗口收了，餐盘都摞起来了。明天早起再来。");
         window.SetHideAfterCompleted(false);
-
+        sources.AddChild(window); // 先进树再摘 kit：AdoptKitMesh 靠 GlobalTransform 保锚点，未入树会丢位移
+        // B3b（2026-12-23）：8 个 BoxMesh 改 Blender 真模套件 errand_breakfast_window_s60
+        // （真洞口/叠级窗套/圆角台面/镶板窗扇/暗色内衬背板/菜单牌/卷边纸张/夹子）。
+        // 材质仍取 GeometryKit 共享实例；Frame 的 StaticBody3D + BoxShape3D 碰撞语义不动。
         var frame = GeometryKit.Solid("CanteenWindowFrame", new Color(0.44f, 0.42f, 0.38f));
         var tray = GeometryKit.Solid("CanteenWindowTray", new Color(0.72f, 0.7f, 0.64f));
-        var windowBody = new StaticBody3D { Name = "Frame" }; // 窗框即碰撞体（Unity hasCollider 在 Frame）
+        var dark = GeometryKit.Textured("DoorDark", SurfaceTextures.WindowGlass, new Vector3(1, 1, 1));
+        var board = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
+        var windowBody = new StaticBody3D { Name = "Frame", Position = new Vector3(0, 0.9f, 0) };
         windowBody.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.3f, 1.8f, 2.4f) } });
-        var frameMesh = new MeshInstance3D
-        {
-            Name = "FrameMesh",
-            Mesh = new BoxMesh { Size = new Vector3(0.3f, 1.8f, 2.4f) },
-            MaterialOverride = frame,
-        };
-        windowBody.Position = new Vector3(0, 0.9f, 0);
-        windowBody.AddChild(frameMesh);
         window.AddChild(windowBody);
 
-        var counter = new MeshInstance3D { Name = "Counter" }; // 台面（Unity 无碰撞）
-        counter.Mesh = new BoxMesh { Size = new Vector3(0.4f, 0.12f, 2f) };
-        counter.Position = new Vector3(-0.35f, 0.95f, 0);
-        counter.MaterialOverride = tray;
-        window.AddChild(counter);
-
-        var dark = GeometryKit.Textured("DoorDark", SurfaceTextures.WindowGlass, new Vector3(1, 1, 1));
-        var open = new MeshInstance3D { Name = "SvcWin_Open_A" }; // "洞口"深色背板
-        open.Mesh = new BoxMesh { Size = new Vector3(0.02f, 1.1f, 1.4f) };
-        open.Position = new Vector3(-0.17f, 1.15f, 0);
-        open.MaterialOverride = dark;
-        window.AddChild(open);
-        for (int side = -1; side <= 1; side += 2) // 两侧衬板（洞口三拼读感）
+        var windowKit = InstantiateKitAsset(SiteAssetDir, window, "errand_breakfast_window_s60",
+            "BreakfastWindowKit");
+        if (windowKit != null)
         {
-            var jamb = new MeshInstance3D { Name = $"SvcWin_Jamb_A_{(side < 0 ? "L" : "R")}" };
-            jamb.Mesh = new BoxMesh { Size = new Vector3(0.02f, 1.3f, 0.18f) };
-            jamb.Position = new Vector3(-0.17f, 1.15f, side * 0.85f);
-            jamb.MaterialOverride = frame;
-            window.AddChild(jamb);
+            // FrameMesh 原挂 Frame（局部 0）；其余语义件各自保留原局部锚点直接挂 window。
+            AdoptKitMesh(windowKit, "FrameMesh", windowBody, frame);
+            AdoptKitMesh(windowKit, "Counter", window, tray);
+            AdoptKitMesh(windowKit, "SvcWin_Open_A", window, dark);
+            AdoptKitMesh(windowKit, "SvcWin_Jamb_A_L", window, frame);
+            AdoptKitMesh(windowKit, "SvcWin_Jamb_A_R", window, frame);
+            AdoptKitMesh(windowKit, "SvcWin_Menu_Board", window, board);
+            AdoptKitMesh(windowKit, "SvcWin_Menu_Paper1", window, tray);
+            AdoptKitMesh(windowKit, "SvcWin_Menu_Paper2", window, tray);
+            AdoptKitMesh(windowKit, "SvcWin_Menu_Clips", window, board);
+            ReleaseKitRoot(windowKit);
         }
-        var menuBoard = new MeshInstance3D { Name = "SvcWin_Menu_Board" }; // 墙侧菜单牌
-        menuBoard.Mesh = new BoxMesh { Size = new Vector3(0.02f, 0.55f, 0.55f) };
-        menuBoard.Position = new Vector3(0.175f, 1.6f, 1.7f);
-        menuBoard.MaterialOverride = GeometryKit.Solid("BoardFrame", new Color(0.3f, 0.25f, 0.18f));
-        window.AddChild(menuBoard);
-        for (int i = 1; i <= 2; i++) // 两张纸片
+        else
         {
-            var paper = new MeshInstance3D { Name = $"SvcWin_Menu_Paper{i}" };
-            paper.Mesh = new BoxMesh { Size = new Vector3(0.01f, 0.13f, 0.1f) };
-            paper.Position = new Vector3(0.15f, i == 1 ? 1.72f : 1.48f, i == 1 ? 1.62f : 1.78f);
-            paper.MaterialOverride = tray;
-            window.AddChild(paper);
+            GD.PushError("B3b 早餐窗口 GLB 缺失，未挂载可见真模：errand_breakfast_window_s60");
         }
 
         var sign = new Label3D { Name = "WindowSign" }; // 牌匾（Unity GeometryKit.Sign 直译）
@@ -1199,7 +1246,6 @@ public partial class CampusSpike : Node3D
         sign.Modulate = new Color(0.94f, 0.92f, 0.86f);
         window.AddChild(sign);
 
-        sources.AddChild(window);
         BuiltCount++;
 
         // ── 便当柜（食堂西墙同侧，Lunch 时段；Unity BuildHelpErrandSources 直译）──
@@ -1245,29 +1291,28 @@ public partial class CampusSpike : Node3D
         var postFrame = GeometryKit.Solid(name + "Frame", new Color(0.5f, 0.52f, 0.55f));
         var post = new StaticBody3D { Name = "Post" }; // 柱体即碰撞体（Unity hasCollider 在 Post）
         post.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.3f, 1.8f, 0.3f) } });
-        var postMesh = new MeshInstance3D
-        {
-            Name = "PostMesh",
-            Mesh = new BoxMesh { Size = new Vector3(0.3f, 1.8f, 0.3f) },
-            MaterialOverride = postFrame,
-        };
         post.Position = new Vector3(0, 0.9f, 0);
-        post.AddChild(postMesh);
         node.AddChild(post);
 
         var cab = GeometryKit.Textured("CabWood", SurfaceTextures.Wood, new Vector3(2, 2, 1));
-        var skirt = new MeshInstance3D { Name = "Cab_Skirt" }; // 下裙板（无碰撞）
-        skirt.Mesh = new BoxMesh { Size = new Vector3(0.55f, 1.0f, 0.55f) };
-        skirt.Position = new Vector3(0, 0.5f, 0);
-        skirt.MaterialOverride = cab;
-        node.AddChild(skirt);
-        var cap = new MeshInstance3D { Name = "Cab_Cap" }; // 顶台面板（无碰撞）
-        cap.Mesh = new BoxMesh { Size = new Vector3(0.6f, 0.08f, 0.6f) };
-        cap.Position = new Vector3(0, 1.85f, 0);
-        cap.MaterialOverride = cab;
-        node.AddChild(cap);
 
-        group.AddChild(node);
+        // B3c（2026-12-23）：3 个 BoxMesh 改 Blender 真模套件 help_source_kit_s61
+        // （倒角钢柱 + 箍环/嵌板、框架木柜、台面板）。先入树再摘 kit：AdoptKitMesh 靠
+        // GlobalTransform 保锚点；Post/碰撞与提示/时段/关闭文案语义不动。
+        group.AddChild(node); // 先进树再摘 kit
+        var helpKit = InstantiateKitAsset(SiteAssetDir, node, "help_source_kit_s61", "HelpSourceKit");
+        if (helpKit != null)
+        {
+            AdoptKitMesh(helpKit, "PostMesh", post, postFrame);
+            AdoptKitMesh(helpKit, "Cab_Skirt", node, cab);
+            AdoptKitMesh(helpKit, "Cab_Cap", node, cab);
+            ReleaseKitRoot(helpKit);
+        }
+        else
+        {
+            GD.PushError("B3c 取物立柱 GLB 缺失，未挂载可见真模：help_source_kit_s61");
+        }
+
         BuiltCount++;
     }
 
@@ -1308,6 +1353,7 @@ public partial class CampusSpike : Node3D
     private void BuildRecreationSpots(Node3D group)
     {
         var postMat = GeometryKit.Solid("RecSpotPost", new Color(0.32f, 0.28f, 0.22f));
+        var postFootMat = GeometryKit.Solid("RecSpotPostFoot", new Color(0.40f, 0.39f, 0.36f));
 
         (string name, RecreationKind kind, string id, string prompt, string sign, Vector3 pos)[] spots =
         {
@@ -1333,12 +1379,6 @@ public partial class CampusSpike : Node3D
                 Name = "PostShape",
                 Shape = new BoxShape3D { Size = new Vector3(0.3f, 2f, 0.3f) },
             });
-            post.AddChild(new MeshInstance3D
-            {
-                Name = "PostMesh",
-                Mesh = new BoxMesh { Size = new Vector3(0.3f, 2f, 0.3f) },
-                MaterialOverride = postMat,
-            });
             spot.AddChild(post);
 
             // 招牌（无碰撞）：源仓 fontSize 1.0 / characterSize 0.14 → 世界字高 0.14m
@@ -1353,7 +1393,21 @@ public partial class CampusSpike : Node3D
             };
             spot.AddChild(label);
 
-            group.AddChild(spot);
+            // B3c（2026-12-23）：PostMesh 的 BoxMesh 改 Blender 真模套件 rec_spot_post_s61
+            // （倒角木柱 + 箍环/叠级柱帽 + 四面嵌板 + 混凝土柱礅）。先入树再摘 kit 保锚点；
+            // SpotPost StaticBody/PostShape 0.3×2.0×0.3 碰撞与招牌/提示语义不动。
+            group.AddChild(spot); // 先进树再摘 kit
+            var spotKit = InstantiateKitAsset(SiteAssetDir, spot, "rec_spot_post_s61", "RecSpotPostKit");
+            if (spotKit != null)
+            {
+                AdoptKitMesh(spotKit, "PostMesh", post, postMat);
+                AdoptKitMesh(spotKit, "SpotPost_Foot", post, postFootMat);
+                ReleaseKitRoot(spotKit);
+            }
+            else
+            {
+                GD.PushError("B3c 活动点立柱 GLB 缺失，未挂载可见真模：rec_spot_post_s61");
+            }
             BuiltCount++;
         }
     }
@@ -1600,8 +1654,9 @@ public partial class CampusSpike : Node3D
     }
 
     /// <summary>
-    /// 旗杆 ×1（源仓 PropBuilder.BuildFlagpole L503-533 数值直译）。Pole r0.16×h11
-    /// 是唯一碰撞（含杆顶球/旗绳/7 片旗布全零碰撞）。
+    /// 旗杆 ×1（源仓 PropBuilder.BuildFlagpole L503-533 数值直译）。B3d 起 Pole/FlagBall/FlagRope
+    /// 为 Blender 真模套件 flagpole_real_s62；唯一碰撞仍是 FlagPoleBody r0.16×h11
+    /// （含杆顶球/旗绳/7 片旗布全零碰撞）。
     /// </summary>
     private void BuildFlagpole(Node3D group)
     {
@@ -1610,8 +1665,8 @@ public partial class CampusSpike : Node3D
         // S16 修正：原 (-24.5,-30) 正好立在东球门（x=-23.3，z −31.66..−24.34）网后 1.2m，
         // 镜头里是「旗杆插在球门里」。移到跑道东侧草地 (-17.5,-30)，与球门脱开 5.8m。
         var pole = new Node3D { Name = "Flagpole", Position = new Vector3(-17.5f, 0, -30) };
+        group.AddChild(pole); // 先进树再摘 kit：AdoptKitMesh 靠 GlobalTransform 保锚点
 
-        pole.AddChild(GeometryKit.Cylinder("Pole", 11f, 0.32f, new Vector3(0, 5.5f, 0), poleMat));
         var body = new StaticBody3D { Name = "FlagPoleBody", Position = new Vector3(0, 5.5f, 0) };
         body.AddChild(new CollisionShape3D
         {
@@ -1620,25 +1675,29 @@ public partial class CampusSpike : Node3D
         });
         pole.AddChild(body);
         // S21：基座（方台 + 压条 + 钢护圈）与旗面都换成 prop kit 资产。
-        // 杆本体仍是代码 CylinderMesh——AUD-526 钉着 Pole 的 Height/TopRadius。
         InstantiatePropAsset("prop_flag_base", pole, "FlagBaseMesh", Vector3.Zero, 0f);
 
         // 旗面：旧 7 条 0.32 宽盒体按 yaw 摆动，条与条之间露缝；换成整幅波纹布
         // （贴杆边 x=0.16、自由边 2.20，顶 10.65 / 底 9.35，与旧段落位同包络）。
         InstantiatePropAsset("prop_flag", pole, "FlagCloth", Vector3.Zero, 0f);
 
-        var ball = new MeshInstance3D
+        // B3d（2026-12-23）：Pole / FlagBall / FlagRope 三个代码基元改 Blender 真模套件
+        // flagpole_real_s62（锥形杆身 + 节段箍/滑轮/羊角/检修口、顶球、绞股旗绳）。
+        // 碰撞仍由唯一 FlagPoleBody（CylinderShape3D r0.16×h11）承担；AUD-526 与
+        // P1a 6191-6196 同步改为「ArrayMesh + 等价包络 0.32×11×0.32」断言。
+        var flagKit = InstantiateKitAsset(PropAssetDir, pole, "flagpole_real_s62", "FlagpoleKit");
+        if (flagKit != null)
         {
-            Name = "FlagBall",
-            Mesh = new SphereMesh { Radius = 0.12f, Height = 0.24f },
-            Position = new Vector3(0, 11.1f, 0),
-            MaterialOverride = poleMat,
-        };
-        pole.AddChild(ball);
-        pole.AddChild(GeometryKit.Cylinder("FlagRope", 10.9f, 0.04f,
-            new Vector3(-0.11f, 5.45f, 0), poleMat));
+            AdoptKitMesh(flagKit, "Pole", pole, poleMat);
+            AdoptKitMesh(flagKit, "FlagBall", pole, poleMat);
+            AdoptKitMesh(flagKit, "FlagRope", pole, poleMat);
+            ReleaseKitRoot(flagKit);
+        }
+        else
+        {
+            GD.PushError("B3d 旗杆 GLB 缺失，未挂载可见真模：flagpole_real_s62");
+        }
 
-        group.AddChild(pole);
         BuiltCount++;
     }
 
@@ -1743,41 +1802,29 @@ public partial class CampusSpike : Node3D
             (22.75f, 0.93f, -75.58f, -5f, true),
             (20.90f, 1.27f, -75.65f, 2f, false),
         };
-        for (int b = 0; b < bundles.Length; b++)
+        // B3d（2026-12-23）：5 个 CylinderMesh + 10 个 TorusMesh 改 Blender 真模套件
+        // dorm_supplies_bundles_s62（15 mesh：卷层端面/布褶/压痕 + 绞股麻绳环）。
+        // 节点名/锚点/朝向与旧代码几何一致（GLB 内含原 yaw），纯视觉零碰撞；
+        // 材质仍用 GeometryKit 共享实例（DormSuppliesCotton / Sheet / Rope）。
+        var bundlesKit = InstantiateKitAsset(DormAssetDir, group, "dorm_supplies_bundles_s62",
+            "DormSuppliesBundlesKit");
+        if (bundlesKit != null)
         {
-            var bd = bundles[b];
-            var bundle = new MeshInstance3D
+            for (int b = 0; b < bundles.Length; b++)
             {
-                Name = $"DormSupplies_Bundle_{b}",
-                Mesh = new CylinderMesh
+                var bundle = bundles[b];
+                AdoptKitMesh(bundlesKit, $"DormSupplies_Bundle_{b}", group,
+                    bundle.sheet ? sheetMat : cottonMat);
+                for (int r = 0; r < 2; r++)
                 {
-                    TopRadius = 0.17f, BottomRadius = 0.17f, Height = 0.60f,
-                    RadialSegments = 14, Rings = 1,
-                },
-                MaterialOverride = bd.sheet ? sheetMat : cottonMat,
-                Position = new Vector3(bd.x, bd.y, bd.z),
-                RotationDegrees = new Vector3(0, bd.yaw, 90f),
-            };
-            group.AddChild(bundle);
-            // 麻绳箍 ×2（圆环套在卷筒上，半径比卷筒略大一圈）
-            for (int r = 0; r < 2; r++)
-            {
-                float off = r == 0 ? -0.16f : 0.16f;
-                var rad = Mathf.DegToRad(bd.yaw);
-                var ring = new MeshInstance3D
-                {
-                    Name = $"DormSupplies_Bundle_{b}_Rope_{r}",
-                    Mesh = new TorusMesh
-                    {
-                        InnerRadius = 0.172f, OuterRadius = 0.186f,
-                        Rings = 14, RingSegments = 6,
-                    },
-                    MaterialOverride = ropeMat,
-                    Position = new Vector3(bd.x + off * Mathf.Cos(rad), bd.y, bd.z - off * Mathf.Sin(rad)),
-                    RotationDegrees = new Vector3(0, bd.yaw, 90f),
-                };
-                group.AddChild(ring);
+                    AdoptKitMesh(bundlesKit, $"DormSupplies_Bundle_{b}_Rope_{r}", group, ropeMat);
+                }
             }
+            ReleaseKitRoot(bundlesKit);
+        }
+        else
+        {
+            GD.PushError("B3d 被褥卷 GLB 缺失，未挂载可见真模：dorm_supplies_bundles_s62");
         }
 
         BuiltCount += 28;
@@ -1907,10 +1954,21 @@ public partial class CampusSpike : Node3D
             var body = new StaticBody3D { Name = battery.Name + "_Body" };
             body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.6f, 0.6f, 0.6f) } });
             node.AddChild(body);
-            var cylinder = GeometryKit.Cylinder(battery.Name + "_Body_Mesh", 0.4f, 0.24f,
-                new Vector3(0, 0.2f, 0), batteryMetal);
-            cylinder.RotationDegrees = new Vector3(0, 0, 90);
-            node.AddChild(cylinder);
+            // B3d（2026-12-23）：Body_Mesh 横放圆柱改 Blender 真模套件 battery_real_s62
+            // （标签套筒环槽/端盖/正极极柱/负极凹环；包络 0.40×0.24×0.24 等价旧圆柱）。
+            // 先入树再摘 kit：node 已在 group 下，保留原节点名 Battery_*_Body_Mesh。
+            var batteryKit = InstantiateKitAsset(SiteAssetDir, node, "battery_real_s62", "BatteryKit");
+            if (batteryKit != null)
+            {
+                MeshInstance3D? batteryMesh = AdoptKitMesh(batteryKit, "Body_Mesh", node, batteryMetal);
+                if (batteryMesh != null)
+                    batteryMesh.Name = battery.Name + "_Body_Mesh";
+                ReleaseKitRoot(batteryKit);
+            }
+            else
+            {
+                GD.PushError("B3d 电池 GLB 缺失，未挂载可见真模：battery_real_s62");
+            }
             BuiltCount += 3;
         }
     }
@@ -2003,34 +2061,13 @@ public partial class CampusSpike : Node3D
         var root = new StudentNPC { Name = name, Position = path[0] };
         group.AddChild(root);
 
-        var uniform = GeometryKit.Solid("CrowdUniform", new Color(0.3f, 0.34f, 0.42f));
-        var skin = GeometryKit.Solid("CrowdSkin", new Color(0.78f, 0.68f, 0.58f));
-        var pack = GeometryKit.Solid("CrowdPack", new Color(0.2f, 0.22f, 0.26f));
-
         var simple = new Node3D { Name = "Simple", Visible = false };
         root.AddChild(simple);
-        // WO-10d（2026-12-19）：远档先用 crowd_far.glb（与近档同源的 1,620 面低模）；
-        // 资产缺失才退回胶囊 + 球头 + 方块背包三件套（旧远档，26m 外读成「蓝胶囊+肉球+黑盒」）。
+        // WO-10d（2026-12-19）：远档用 crowd_far.glb（与近档同源的 1,620 面低模）。
+        // B5d（2026-12-24）：删除「胶囊 + 球头 + 方块背包」代码兜底；资产缺失时远档留空并告警，
+        // 不再回退代码几何（与 B5a/B5b 口径一致）。
         if (!TryAddCrowdFarVisual(simple, _crowdVisualIndex))
-        {
-            // 远档胶囊要按「脚在地面」摆：胶囊网格是中心锚点，抬 0.85 才不让下半身埋进操场
-            // （旧版人群就是埋了 0.75m，30m 外读成一根根矮桩，也是这轮换 v2 时才发现）。
-            simple.Position = new Vector3(0f, 0.85f, 0f);
-            var body = new MeshInstance3D { Name = "Body" };
-            body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
-            body.MaterialOverride = uniform;
-            simple.AddChild(body);
-            var head = new MeshInstance3D { Name = "Head" };
-            head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
-            head.Position = new Vector3(0, 0.95f, 0);
-            head.MaterialOverride = skin;
-            simple.AddChild(head);
-            var backpack = new MeshInstance3D { Name = "Backpack" };
-            backpack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
-            backpack.Position = new Vector3(0, 0.28f, 0.24f);
-            backpack.MaterialOverride = pack;
-            simple.AddChild(backpack);
-        }
+            GD.PushWarning("[CampusSpike] crowd_far.glb 缺失：人群远档无兜底视觉（B5d 已删代码三件套）");
 
         Node3D? detail = TryBuildCrowdVisual(_crowdVisualIndex)
                       ?? TryBuildCrowdV2Visual(_crowdVisualIndex);
@@ -2409,30 +2446,9 @@ public partial class CampusSpike : Node3D
         }
         else
         {
+            // B5d（2026-12-24）：删除胶囊/球头/方块背包代码兜底；缺盘时只告警，不回退代码几何。
             GD.PushError("[CampusSpike] 盘上无命名 NPC 模型（M-5a 资产缺失）：" + crowdId
-                + " —— 回退胶囊拼装（学生不消失）");
-            var uniform = GeometryKit.Solid("StudentUniform", new Color(0.2f, 0.33f, 0.55f));
-            var backpack = GeometryKit.Solid("StudentBackpack", new Color(0.12f, 0.13f, 0.16f));
-
-            // 体构兜底分支（Unity 值）：胶囊 r0.18/h1.7 中心在根；头球 r0.16 局部(0,0.95,0)；
-            // 背包 0.3×0.44×0.16 局部(0,0.28,0.24)——Unity z=-0.24 在其(+z 前)背面，
-            // Godot 前向为 -z，镜像取 +0.24
-            var body = new MeshInstance3D { Name = "Body" };
-            body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
-            body.MaterialOverride = uniform;
-            student.AddChild(body);
-
-            var head = new MeshInstance3D { Name = "Head" };
-            head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
-            head.Position = new Vector3(0, 0.95f, 0);
-            head.MaterialOverride = headNormal;
-            student.AddChild(head);
-
-            var pack = new MeshInstance3D { Name = "Backpack" };
-            pack.Mesh = new BoxMesh { Size = new Vector3(0.3f, 0.44f, 0.16f) };
-            pack.Position = new Vector3(0, 0.28f, 0.24f);
-            pack.MaterialOverride = backpack;
-            student.AddChild(pack);
+                + "（B5d 起不再回退胶囊拼装）");
         }
 
         // 静止单点路径（Unity path=new Vector3[0] → 单点"原地"）；walkSpeed 公式
@@ -2961,15 +2977,25 @@ public partial class CampusSpike : Node3D
         // 与教学楼 23 盏同一套参数。亮度从 3.0 收到 1.2：Unshaded 下输出≈albedo+emission，
         // 原来的 3.0 会把窗面推到过曝（近看是一块死白），1.2 与教学楼 1.15 同一档。
         Material dormLit = GlowUnshaded("WindowGlowDorm", new Color("ffdca8"), 1.2f);
-        // S44 边界：两片**留代码 BoxMesh**——AUD-412 明确要求 WGlowD_0/1 与 WGlowT_0/1 的
-        // Mesh 必须是 BoxMesh（「发光材质语义」判据）。GLB 换进来是 ArrayMesh，审计直接红，
-        // 因此本批只资产化灯泡发光体，窗光片不动。
-        var dormPane0 = GeometryKit.Box("WGlowD_0", new Vector3(1.42f, 1.26f, 0.012f),
-            new Vector3(11, 6.4f, -78.9905f), dormLit);
+        // B6（2026-12-24）：两片换 facade_residual_s72.glb 的 GlowPaneDorm 真模
+        // （ArrayMesh；AUD-412 已升级为「ArrayMesh + 共享 WindowGlowDorm 材质 + 等价包络」）。
+        // 节点名/父级/位置/共享材质/Spill 不变；旧盒未显式设 CastShadow（默认投影），新件同。
+        var dormPane0 = new MeshInstance3D
+        {
+            Name = "WGlowD_0",
+            Mesh = GlowPaneDormMesh(),
+            MaterialOverride = dormLit,
+            Position = new Vector3(11, 6.4f, -78.9905f),
+        };
         AttachWindowSpill(dormPane0);
         campus.AddChild(dormPane0);
-        var dormPane1 = GeometryKit.Box("WGlowD_1", new Vector3(1.42f, 1.26f, 0.012f),
-            new Vector3(23, 6.4f, -78.9905f), dormLit);
+        var dormPane1 = new MeshInstance3D
+        {
+            Name = "WGlowD_1",
+            Mesh = GlowPaneDormMesh(),
+            MaterialOverride = dormLit,
+            Position = new Vector3(23, 6.4f, -78.9905f),
+        };
         AttachWindowSpill(dormPane1);
         campus.AddChild(dormPane1);
         BuiltCount += 2;
@@ -3030,14 +3056,19 @@ public partial class CampusSpike : Node3D
         // teach_roof_equip）承担，压梁改 teach_trim_lintel 资产；其余代码路径不动。
         // S39：`roofAntenna` 形参删除——三处调用要么传 false（食堂/宿舍），
         // 要么 `visualFromAsset:true`（教学楼），代码天线分支早已不可达。
+        // B2b（2026-12-23）：6 根真模雨水管套件（DrainPipe_{Teach,Canteen,Dorm}_{L,R}）；
+        // 三处 BuildFacadeTrim 按名摘到各自 parent（teachDetails / details），原位置/高度/共享 DrainPipe 材质不变。
+        var drainPipeKit = InstantiateKitAsset(SiteAssetDir, campus, "facade_drainpipes_s59", "FacadeDrainPipeKit");
         BuildFacadeTrim(teachDetails, "Teach", new Vector3(-14, 0, -60), new Vector3(24, 16.2f, 12),
-            0.6f, true, false, "教学楼", 3.6f, ClassroomLintelSkipLocalX(), visualFromAsset: true);
+            0.6f, true, false, "教学楼", 3.6f, ClassroomLintelSkipLocalX(), visualFromAsset: true,
+            drainPipeKit: drainPipeKit);
         // 食堂（14×5×10，无门洞，正面 z=-40）
         BuildFacadeTrim(details, "Canteen", new Vector3(18, 0, -45), new Vector3(14, 4.2f, 10),
-            0f, false, false, "食堂", 1.6f);
+            0f, false, false, "食堂", 1.6f, drainPipeKit: drainPipeKit);
         // 宿舍楼（20×12×12，门洞 1.2×2.4，正面 z=-79）——源仓 roofTank:true
         BuildFacadeTrim(details, "Dorm", new Vector3(16, 0, -85), new Vector3(20, 12, 12),
-            0.6f, true, true, "宿舍楼", 5.1f);
+            0.6f, true, true, "宿舍楼", 5.1f, drainPipeKit: drainPipeKit);
+        ReleaseKitRoot(drainPipeKit);
 
         // S33：三块楼名匾背板收进 facade_name_plaques.glb（campus 世界坐标），
         // Label3D 仍由 BuildFacadeTrim 创建。教学楼节点移到 teachDetails 以保持既有路径。
@@ -3103,10 +3134,9 @@ public partial class CampusSpike : Node3D
 
     private void BuildFacadeTrim(Node3D parent, string tag, Vector3 basePos, Vector3 size,
         float doorHalf, bool hasPlinth, bool roofTank, string plaqueText, float plaqueY,
-        (float A, float B)[]? lintelSkipX = null, bool visualFromAsset = false)
+        (float A, float B)[]? lintelSkipX = null, bool visualFromAsset = false,
+        Node3D? drainPipeKit = null)
     {
-        const float PipeD = 0.16f;
-
         StandardMaterial3D parapetMat = GeometryKit.Solid("Parapet", new Color(0.60f, 0.59f, 0.56f));
         StandardMaterial3D plinthMat = GeometryKit.Solid("PlinthBand", new Color(0.34f, 0.35f, 0.36f));
         StandardMaterial3D pipeMat = GeometryKit.Solid("DrainPipe", new Color(0.295f, 0.285f, 0.265f));
@@ -3202,13 +3232,22 @@ public partial class CampusSpike : Node3D
             BuiltCount += 5;
 
         // ── 雨水管两根（源仓 1432-1439）：背侧两角，高到楼顶 ──
+        // B2b（2026-12-23）：GeometryKit.Cylinder 换真模 facade_drainpipes_s59（圆管+底部弯头+雨水斗+
+        // 3 道卡箍支臂）；节点名 DrainPipe_<tag>_L/R（AUD-424 计 6）、原中心位置/高度 H、共享 DrainPipe 材质。
         float pipeY = size.Y * 0.5f;
         float pipeX = size.X * 0.5f - 0.45f;
         float pipeZ = z0 - 0.06f;
-        parent.AddChild(GeometryKit.Cylinder("DrainPipe_" + tag + "_L", size.Y, PipeD,
-            new Vector3(cx - pipeX, pipeY, pipeZ), pipeMat));
-        parent.AddChild(GeometryKit.Cylinder("DrainPipe_" + tag + "_R", size.Y, PipeD,
-            new Vector3(cx + pipeX, pipeY, pipeZ), pipeMat));
+        if (drainPipeKit != null)
+        {
+            AdoptKitMesh(drainPipeKit, "DrainPipe_" + tag + "_L", parent, pipeMat,
+                new Vector3(cx - pipeX, pipeY, pipeZ));
+            AdoptKitMesh(drainPipeKit, "DrainPipe_" + tag + "_R", parent, pipeMat,
+                new Vector3(cx + pipeX, pipeY, pipeZ));
+        }
+        else
+        {
+            GD.PushError($"B2 facade_drainpipes_s59 套件缺失：{tag} 雨水管未挂载");
+        }
         BuiltCount += 2;
 
         // ── 屋顶水箱 9 件（源仓 1446-1475）：S27 收进 site_dorm_roof_tank.glb，
@@ -3332,37 +3371,45 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D weedC = GeometryKit.Solid("TreeLeafWinter", new Color(0.2f, 0.26f, 0.18f));
         StandardMaterial3D pebbleMat = GeometryKit.Solid("OutsidePebble", new Color(0.46f, 0.44f, 0.4f));
 
-        // 土带 4 条（源仓 1765-1772，带碰撞）
+        // 土带 4 条（源仓 1765-1772，带碰撞）；B5b 起视觉盖片换 Blender 真模。
         float czMid = (zMin + zMax) * 0.5f;
+        var edgeKit = InstantiateKitAsset(SiteAssetDir, outside, "south_edge_real_s69",
+            "SouthEdgeKit");
+        Mesh? bandS = FindKitMesh(edgeKit, "Outside_S_Mesh");
+        Mesh? bandN = FindKitMesh(edgeKit, "Outside_N_Mesh");
+        Mesh? bandW = FindKitMesh(edgeKit, "Outside_W_Mesh");
+        Mesh? bandE = FindKitMesh(edgeKit, "Outside_E_Mesh");
+        if (bandS == null || bandN == null || bandW == null || bandE == null)
+            GD.PushError("B5b south_edge_real_s69.glb 缺 Outside_*_Mesh（不回退代码几何）");
         AddBand(outside, "Outside_S", new Vector3(0f, -0.1f, zMax + band / 2f),
-            new Vector3(spanX, 0.06f, band), dirt);
+            new Vector3(spanX, 0.06f, band), dirt, bandS);
         AddBand(outside, "Outside_N", new Vector3(0f, -0.1f, zMin - band / 2f),
-            new Vector3(spanX, 0.06f, band), dirt);
+            new Vector3(spanX, 0.06f, band), dirt, bandN);
         AddBand(outside, "Outside_W", new Vector3(xMin - band / 2f, -0.1f, czMid),
-            new Vector3(band, 0.06f, depth), dirt);
+            new Vector3(band, 0.06f, depth), dirt, bandW);
         AddBand(outside, "Outside_E", new Vector3(xMax + band / 2f, -0.1f, czMid),
-            new Vector3(band, 0.06f, depth), dirt);
+            new Vector3(band, 0.06f, depth), dirt, bandE);
+        ReleaseKitRoot(edgeKit);
         BuiltCount += 4 + 2 + 2 + 2;
 
-        // 踩踏土路 4 条（源仓 1785-1792）
-        outside.AddChild(GeometryKit.Box("Tread_S", new Vector3(spanX, 0.015f, 2.2f),
-            new Vector3(0f, -0.0625f, zMax + 1.6f), tread));
-        outside.AddChild(GeometryKit.Box("Tread_N", new Vector3(spanX, 0.015f, 2.2f),
-            new Vector3(0f, -0.0625f, zMin - 1.6f), tread));
-        outside.AddChild(GeometryKit.Box("Tread_W", new Vector3(2.2f, 0.015f, depth - 5.4f),
-            new Vector3(xMin - 1.6f, -0.0625f, czMid), tread));
-        outside.AddChild(GeometryKit.Box("Tread_E", new Vector3(2.2f, 0.015f, depth - 5.4f),
-            new Vector3(xMax + 1.6f, -0.0625f, czMid), tread));
-
-        // 墙根散水 4 条（源仓 1794-1801）
-        outside.AddChild(GeometryKit.Box("Apron_S", new Vector3(spanX, 0.025f, 0.5f),
-            new Vector3(0f, -0.0525f, zMax + 0.25f), apron));
-        outside.AddChild(GeometryKit.Box("Apron_N", new Vector3(spanX, 0.025f, 0.5f),
-            new Vector3(0f, -0.0525f, zMin - 0.25f), apron));
-        outside.AddChild(GeometryKit.Box("Apron_W", new Vector3(0.5f, 0.025f, depth - 1f),
-            new Vector3(xMin - 0.25f, -0.0525f, czMid), apron));
-        outside.AddChild(GeometryKit.Box("Apron_E", new Vector3(0.5f, 0.025f, depth - 1f),
-            new Vector3(xMax + 0.25f, -0.0525f, czMid), apron));
+        // B5a（2026-12-24）：环带可见件换 Blender 真模套件 outside_ring_real_s68.glb。
+        // Tread/Apron 逐件摘取（保名/保父级/保旧节点中心）；杂草与碎石取套件内
+        // BladeProto/PebbleProto 原型网格，仍按旧随机种子与缩放实例化，计数/零碰撞不变。
+        var ringKit = InstantiateKitAsset(SiteAssetDir, outside, "outside_ring_real_s68",
+            "OutsideRingKit");
+        AdoptKitMesh(ringKit, "Tread_S", outside, tread, new Vector3(0f, -0.0625f, zMax + 1.6f));
+        AdoptKitMesh(ringKit, "Tread_N", outside, tread, new Vector3(0f, -0.0625f, zMin - 1.6f));
+        AdoptKitMesh(ringKit, "Tread_W", outside, tread, new Vector3(xMin - 1.6f, -0.0625f, czMid));
+        AdoptKitMesh(ringKit, "Tread_E", outside, tread, new Vector3(xMax + 1.6f, -0.0625f, czMid));
+        AdoptKitMesh(ringKit, "Apron_S", outside, apron, new Vector3(0f, -0.0525f, zMax + 0.25f));
+        AdoptKitMesh(ringKit, "Apron_N", outside, apron, new Vector3(0f, -0.0525f, zMin - 0.25f));
+        AdoptKitMesh(ringKit, "Apron_W", outside, apron, new Vector3(xMin - 0.25f, -0.0525f, czMid));
+        AdoptKitMesh(ringKit, "Apron_E", outside, apron, new Vector3(xMax + 0.25f, -0.0525f, czMid));
+        Mesh? bladeProto = FindKitMesh(ringKit, "BladeProto");
+        Mesh? pebbleProto = FindKitMesh(ringKit, "PebbleProto");
+        if (bladeProto == null || pebbleProto == null)
+            GD.PushError("B5a outside_ring_real_s68.glb 缺 BladeProto/PebbleProto（不回退代码几何）");
+        ReleaseKitRoot(ringKit);
         BuiltCount += 4 + 2 + 2 + 2;
 
         // 杂草 120 簇×3 瓣（源仓 1809-1834，种子/计数不变）
@@ -3395,7 +3442,7 @@ public partial class CampusSpike : Node3D
                 var blade = new MeshInstance3D
                 {
                     Name = "Blade_" + j,
-                    Mesh = UnitSphere,
+                    Mesh = bladeProto,
                     Position = new Vector3(Mathf.Cos(a) * rr, h * 0.5f, Mathf.Sin(a) * rr),
                     Scale = new Vector3(0.16f + (float)rng.NextDouble() * 0.1f, h,
                         0.16f + (float)rng.NextDouble() * 0.1f),
@@ -3423,7 +3470,15 @@ public partial class CampusSpike : Node3D
             else if (side == 1) pos = new Vector3(along, -0.07f + sy * 0.4f, zMin - outward);
             else if (side == 2) pos = new Vector3(xMin - outward, -0.07f + sy * 0.4f, along);
             else pos = new Vector3(xMax + outward, -0.07f + sy * 0.4f, along);
-            outside.AddChild(GeometryKit.Box("Pebble_" + i, new Vector3(sx, sy, sz), pos, pebbleMat));
+            var pebble = new MeshInstance3D
+            {
+                Name = "Pebble_" + i,
+                Mesh = pebbleProto,
+                Position = pos,
+                Scale = new Vector3(sx, sy, sz),
+                MaterialOverride = pebbleMat,
+            };
+            outside.AddChild(pebble);
         }
         BuiltCount += 60;
     }
@@ -3460,25 +3515,52 @@ public partial class CampusSpike : Node3D
             new Vector3(20, 20, 1));
         const float gateClear = 4.6f;
         float segW = 76f - gateClear;
+        // B5b（2026-12-24）：南缘土台/土坎换 Blender 真模（同一套件两段共享网格）。
+        var southKit = InstantiateKitAsset(SiteAssetDir, campus, "south_edge_real_s69",
+            "SouthEdgeKit");
+        Mesh? shelfMesh = FindKitMesh(southKit, "SouthEdgeShelf");
+        Mesh? bermMesh = FindKitMesh(southKit, "SouthEdgeBerm");
+        if (shelfMesh == null || bermMesh == null)
+            GD.PushError("B5b south_edge_real_s69.glb 缺 SouthEdgeShelf/Berm（不回退代码几何）");
+        ReleaseKitRoot(southKit);
         foreach (float sign in new[] { -1f, 1f })
         {
             float cx = sign * (gateClear + segW / 2f);
-            campus.AddChild(GeometryKit.Box("SouthEdgeShelf", new Vector3(segW, 0.06f, 3f),
-                new Vector3(cx, -0.1f, 52.5f), edgeDirt));
-            campus.AddChild(GeometryKit.Box("SouthEdgeBerm", new Vector3(segW, 0.75f, 2f),
-                new Vector3(cx, 0.3f, 52.2f), edgeDirt));
+            campus.AddChild(new MeshInstance3D
+            {
+                Name = "SouthEdgeShelf",
+                Mesh = shelfMesh,
+                Position = new Vector3(cx, -0.1f, 52.5f),
+                MaterialOverride = edgeDirt,
+            });
+            campus.AddChild(new MeshInstance3D
+            {
+                Name = "SouthEdgeBerm",
+                Mesh = bermMesh,
+                Position = new Vector3(cx, 0.3f, 52.2f),
+                MaterialOverride = edgeDirt,
+            });
         }
         BuiltCount += 2;
     }
 
-    private void AddBand(Node3D parent, string name, Vector3 pos, Vector3 size, StandardMaterial3D mat)
+    private void AddBand(Node3D parent, string name, Vector3 pos, Vector3 size,
+        StandardMaterial3D mat, Mesh? visual)
     {
         // 土带节点本体＝带碰撞的 StaticBody3D（与 Unity 侧「墙外带 transform 持碰撞」同构）；
-        // 视觉盖片作为独立 MeshInstance3D 兄弟节点（Outside_S_Mesh）。
+        // 视觉盖片作为独立 MeshInstance3D 兄弟节点（Outside_S_Mesh），B5b 起由
+        // south_edge_real_s69.glb 提供（visual 为空只告警，不回退代码盒）。
         var body = new StaticBody3D { Name = name, Position = pos };
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
         parent.AddChild(body);
-        parent.AddChild(GeometryKit.Box(name + "_Mesh", size, pos, mat));
+        if (visual != null)
+            parent.AddChild(new MeshInstance3D
+            {
+                Name = name + "_Mesh",
+                Mesh = visual,
+                Position = pos,
+                MaterialOverride = mat,
+            });
         BuiltCount += 2;
     }
 
@@ -3550,16 +3632,31 @@ public partial class CampusSpike : Node3D
         StandardMaterial3D apronMat = GeometryKit.Solid("PlazaApron", new Color(0.62f, 0.62f, 0.60f));
 
         const float cx = 16f, cz = -70f;
-        const float r = 9f;
         // 地面（Ground）顶面 y=0；源仓三层顶面 -0.01/+0.005/+0.015 相对草地顶 -0.05，
         // 这里整体抬到 0 基准：顶面 +0.01/+0.025/+0.035（层序与间距照源仓）
         float apronTop = 0.01f, ringTop = 0.025f, innerTop = 0.035f;
-        plaza.AddChild(GeometryKit.Cylinder("PlazaApron", 0.04f, (r + 1.2f) * 2f,
-            new Vector3(cx, apronTop - 0.02f, cz), apronMat));
-        plaza.AddChild(GeometryKit.Cylinder("PlazaRing", 0.045f, (r + 0.5f) * 2f,
-            new Vector3(cx, ringTop - 0.0225f, cz), ringMat));
-        plaza.AddChild(GeometryKit.Cylinder("PlazaTerrazzoInner", 0.04f, (r - 0.6f) * 2f,
-            new Vector3(cx, innerTop - 0.02f, cz), terrazzo));
+        // B4b（2026-12-23）：三个 GeometryKit.Cylinder 改 Blender 真模套件
+        // plaza_terrazzo_s64（每件含倒角/伸缩缝，AABB 与旧圆柱逐值等价）。
+        // 先入树再摘 kit：AdoptKitMesh 靠 GlobalTransform 保锚点。
+        // 材质仍取 GeometryKit 共享实例（PlazaApron / PlazaRing / PlazaTerrazzo）；
+        // 节点名/直径/高度/顶面标高/零碰撞语义不变，AUD-611~613 同步改为
+        // ArrayMesh + AABB 等价判据。
+        var plazaKit = InstantiateKitAsset(SiteAssetDir, plaza, "plaza_terrazzo_s64",
+            "PlazaTerrazzoKit");
+        if (plazaKit != null)
+        {
+            AdoptKitMesh(plazaKit, "PlazaApron", plaza, apronMat,
+                new Vector3(cx, apronTop - 0.02f, cz));
+            AdoptKitMesh(plazaKit, "PlazaRing", plaza, ringMat,
+                new Vector3(cx, ringTop - 0.0225f, cz));
+            AdoptKitMesh(plazaKit, "PlazaTerrazzoInner", plaza, terrazzo,
+                new Vector3(cx, innerTop - 0.02f, cz));
+            ReleaseKitRoot(plazaKit);
+        }
+        else
+        {
+            GD.PushError("B4b 广场水磨石 GLB 缺失，未挂载可见真模：plaza_terrazzo_s64");
+        }
         BuiltCount += 3;
     }
 
@@ -3587,11 +3684,22 @@ public partial class CampusSpike : Node3D
             new Vector3(7, 7, 1), new Color(0.95f, 0.98f, 1f));
         water.Roughness = 0.22f;
         water.MetallicSpecular = 0.60f;
-        lake.AddChild(GeometryKit.Cylinder("WaterSurface", 0.1f, (lakeR + 1f) * 2f,
-            new Vector3(0, 0.3f, 0), water));
 
         StandardMaterial3D rock = GeometryKit.Solid("LakeRock", new Color(0.32f, 0.32f, 0.34f));
         StandardMaterial3D reed = GeometryKit.Solid("ReedGreen", new Color(0.3f, 0.36f, 0.22f));
+
+        // B4c（2026-12-24）：水面 / 3 汀步石 / 18 芦苇改 Blender 真模套件 lake_real_s65.glb
+        // （先入树后摘 kit；零碰撞；材质仍覆盖共享 GeometryKit 实例，P1a 水面 UV 漂移读
+        // MaterialOverride 不变）。缺失只报错，不回退代码几何。
+        var lakeKit = InstantiateKitAsset(SiteAssetDir, lake, "lake_real_s65", "LakeRealKit");
+        if (lakeKit == null)
+        {
+            GD.PushError("B4c lake_real_s65 glb 未导入：水面/汀步石/芦苇缺失");
+        }
+        else
+        {
+            AdoptKitMesh(lakeKit, "WaterSurface", lake, water, new Vector3(0f, 0.3f, 0f));
+        }
 
         // 湖底：24 边浅碗（单面朝上 + 裙边），顶 0.16 → 0.02，压在水面 0.35 之下。
         // 贴图用既有 CC0 河泥（ShoreWet / AC_brown_mud_03）——原「水位线湿带」那圈 Box 被岸线
@@ -3629,8 +3737,7 @@ public partial class CampusSpike : Node3D
         };
         for (int i = 0; i < rocks.Length; i++)
         {
-            lake.AddChild(SpherePart("Rock_" + i, rocks[i],
-                new Vector3(1.1f - i * 0.15f, 0.6f, 1f - i * 0.1f), rock));
+            AdoptKitMesh(lakeKit, "Rock_" + i, lake, rock, rocks[i]);
         }
 
         // 驳岸外坡散石 10 块——S17 二审：原来 10 只 SpherePart 灰团在 09:00 逆光下
@@ -3698,11 +3805,12 @@ public partial class CampusSpike : Node3D
             for (int j = 0; j < 3; j++)
             {
                 float h = 0.95f + ((i + j) % 3) * 0.22f;
-                lake.AddChild(GeometryKit.Cylinder("Reed_" + i + "_" + j, h, 0.05f,
-                    basePos + new Vector3(j * 0.14f - 0.14f, h * 0.5f,
-                        -((j % 2) * 0.12f - 0.06f)), reed));
+                Vector3 reedPos = basePos + new Vector3(j * 0.14f - 0.14f, h * 0.5f,
+                    -((j % 2) * 0.12f - 0.06f));
+                AdoptKitMesh(lakeKit, "Reed_" + i + "_" + j, lake, reed, reedPos);
             }
         }
+        ReleaseKitRoot(lakeKit);
 
         // 入水台阶三件已删：岸线模块自带 0.52~0.60m 石驳岸 + 水位线，
         // 原来那三级 0.07/0.16/0.22 的薄台阶会被驳岸石整体埋掉（S17 记账，见报告 §六）。
@@ -3729,20 +3837,6 @@ public partial class CampusSpike : Node3D
         lake.AddChild(zoneArea);
 
         BuiltCount += 3 + bankCount + 1 + rocks.Length + 10 + 6 * 3;
-    }
-
-    /// <summary>单位球按缩放落位（对应源仓 GeometryKit.Sphere 的 scale 语义）。</summary>
-    private static MeshInstance3D SpherePart(string name, Vector3 pos, Vector3 scale,
-        StandardMaterial3D mat)
-    {
-        return new MeshInstance3D
-        {
-            Name = name,
-            Mesh = UnitSphere,
-            Position = pos,
-            Scale = scale,
-            MaterialOverride = mat,
-        };
     }
 
     /// <summary>
@@ -3832,7 +3926,7 @@ public partial class CampusSpike : Node3D
             ("tree_plane_v2", "TreeV2_Plane_01", new Vector3(17f, 0f, 2f), 200f, 1.00f, true),
             ("tree_plane_v2", "TreeV2_Plane_02", new Vector3(-12f, 0f, -18f), 80f, 0.95f, true),
             ("tree_plane_v2", "TreeV2_Plane_03", new Vector3(12f, 0f, -22f), 300f, 1.08f, true),
-            ("tree_plane_v2", "TreeV2_Plane_04", new Vector3(-11f, 0f, -38f), 45f, 1.00f, true),
+            ("tree_plane_v2", "TreeV2_Plane_04", new Vector3(-23.5f, 0f, -40f), 45f, 1.00f, true),
             ("tree_plane_v2", "TreeV2_Plane_05", new Vector3(8f, 0f, -60f), 130f, 0.92f, true),
             ("tree_pine_v2", "TreeV2_Pine_00", new Vector3(-16f, 0f, -10f), 0f, 0.95f, true),
             // P0-18：原 (16,−28) 的松树正堵在高三办公室门口（树冠穿门、进不去人），南移到草坪空档
@@ -4466,15 +4560,22 @@ public partial class CampusSpike : Node3D
         var seamUnderlay = GeometryKit.Solid("ForecourtSeamUnderlay",
             new Color(0.055f, 0.065f, 0.075f));
         seamUnderlay.Roughness = 0.96f;
-        var seamPlane = new MeshInstance3D
+        // B4e：前庭垫层 PlaneMesh 改 paving_real_s67.glb 的 Vis_ForecourtSeamUnderlay
+        // （单面薄片，y 厚度 0，不投影；仍覆盖共享 ForecourtSeamUnderlay 实例）。
+        var seamKit = InstantiateKitAsset(SiteAssetDir, campus, "paving_real_s67",
+            "PavingRealKitSeam");
+        if (seamKit == null)
         {
-            Name = "Vis_ForecourtSeamUnderlay",
-            Mesh = new PlaneMesh { Size = new Vector2(34f, 68f) },
-            Position = new Vector3(0f, 0.009f, -16f),
-            MaterialOverride = seamUnderlay,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        campus.AddChild(seamPlane);
+            GD.PushError("B4e paving_real_s67 glb 未导入：前庭垫层缺失");
+        }
+        else
+        {
+            MeshInstance3D? seamPlane = AdoptKitMesh(seamKit, "Vis_ForecourtSeamUnderlay",
+                campus, seamUnderlay, new Vector3(0f, 0.009f, -16f));
+            if (seamPlane != null)
+                seamPlane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            ReleaseKitRoot(seamKit);
+        }
         // S15：4m/2m 假缝整组删除——板缝已做进 site_plaza_slab 模块几何（5mm 边降），\n        // 再留一层共面细条只会闪线。\n        // 湿地不是只靠天空高光：放一枚一次性 ReflectionProbe，把校门/教学楼/树
         // 的暗部收进反射立方图，低粗糙度地面才会出现建筑倒影。
         campus.AddChild(new ReflectionProbe
@@ -4516,24 +4617,16 @@ public partial class CampusSpike : Node3D
         campus.AddChild(area);
 
         // 2026-12-19 外观审查「跑道太艳」：原 (0.55,0.12,0.10) 正红在 AgX+对比下冲成荧光红；
-        // 改成砖土红（降饱和、提一点明度）并压粗糙度，像煤渣/塑胶旧跑道。
-        var trackRed = GeometryKit.Solid("TrackRed", new Color(0.40f, 0.17f, 0.14f));
+        // 改成砖土红…旧跑道。V3c：白底共享材质 + GLB COLOR_0 顶点色分区（红道/绿草/白线）。
+        var trackRed = GeometryKit.Solid("TrackRed", new Color(1f, 1f, 1f));
         trackRed.Roughness = 0.94f;
-        var fieldGreen = GeometryKit.Textured("FieldGreen", SurfaceTextures.Grass,
-            new Vector3(1, 1, 1), new Color(1.0f, 1.2f, 0.95f));
+        var fieldGreen = GeometryKit.Solid("FieldGreen", new Color(1f, 1f, 1f));
+        fieldGreen.Roughness = 0.94f;
 
 
-        area.AddChild(GeometryKit.Box("Track_North", new Vector3(18f, 0.08f, 3.6f),
-            new Vector3(0, 0.02f, 13f), trackRed));
-        area.AddChild(GeometryKit.Box("Track_South", new Vector3(18f, 0.08f, 3.6f),
-            new Vector3(0, 0.02f, -13f), trackRed));
-        area.AddChild(GeometryKit.Box("Track_West", new Vector3(3.6f, 0.08f, 14f),
-            new Vector3(-15f, 0.02f, 0), trackRed));
-        area.AddChild(GeometryKit.Box("Track_East", new Vector3(3.6f, 0.08f, 14f),
-            new Vector3(15f, 0.02f, 0), trackRed));
-
-        area.AddChild(GeometryKit.Box("Field", new Vector3(26.4f, 0.08f, 22.4f),
-            new Vector3(0, 0.03f, 0), fieldGreen));
+        // B4a（2026-12-23）：4 直段 + 草皮共 5 个可见盒改 Blender 真模套件
+        // playground_track_s63.glb（见下方弧段循环后的统一 AdoptKitMesh 接入），
+        // 锚点/包络/共享材质口径不变；12 弧段同套件迁移。
 
         // 体育器材·足球门×2（S16 起 Blender 化）：门柱/横梁/后撑/斜撑/网全在
         // `site_goal.glb` 里，柱位 z=±3.66、梁高 2.44、门宽 7.44 与旧逐值一致，
@@ -4577,6 +4670,9 @@ public partial class CampusSpike : Node3D
             new[] { 105f, 135f, 165f }, new[] { 15f, 45f, 75f },
             new[] { 195f, 225f, 255f }, new[] { 285f, 315f, 345f },
         };
+        // 四角弧段 12 旋转组保留（AUD-617c 按前缀计 TrackArcP_=12；弧心 (±9,±7)、
+        // 每角 3 段 30° 不变），可见盒已交 B4a 真模套件。
+        var arcPivots = new List<Node3D>();
         for (int c = 0; c < 4; c++)
         {
             for (int s = 0; s < 3; s++)
@@ -4585,9 +4681,42 @@ public partial class CampusSpike : Node3D
                 pivot.Position = arcCenters[c];
                 pivot.RotationDegrees = new Vector3(0, -arcAngles[c][s], 0);
                 area.AddChild(pivot);
-                pivot.AddChild(GeometryKit.Box("TrackArc_" + c + "_" + s,
-                    new Vector3(3.6f, 0.08f, 3.1f), new Vector3(6f, 0.02f, 0), trackRed));
+                arcPivots.Add(pivot);
             }
+        }
+
+        // B4a 真模接入：area 与 12 个 TrackArcP_ 旋转组已入 SceneTree，先入树再摘
+        // kit（AdoptKitMesh 依赖 GlobalTransform）；缺失只报错，不回退代码几何。
+        // 17 件逐件钉回原语义名/局部锚点：4 直段 + Field 挂 Playground，12 弧段挂
+        // 对应旋转组（局部 (6,0.02,0)），世界 AABB/角度/高度与旧盒等价。
+        var trackKit = InstantiateKitAsset(SiteAssetDir, area, "playground_track_s63",
+            "PlaygroundTrackKit");
+        if (trackKit == null)
+        {
+            GD.PushError("B4a playground_track_s63 glb 未导入：操场跑道/草皮缺失");
+        }
+        else
+        {
+            var trackSlots = new (string Mesh, Vector3 Pos)[]
+            {
+                ("Track_North", new Vector3(0f, 0.02f, 13f)),
+                ("Track_South", new Vector3(0f, 0.02f, -13f)),
+                ("Track_West", new Vector3(-15f, 0.02f, 0f)),
+                ("Track_East", new Vector3(15f, 0.02f, 0f)),
+                ("Field", new Vector3(0f, 0.03f, 0f)),
+            };
+            foreach (var slot in trackSlots)
+            {
+                AdoptKitMesh(trackKit, slot.Mesh, area,
+                    slot.Mesh == "Field" ? fieldGreen : trackRed, slot.Pos);
+            }
+            for (int c = 0; c < arcPivots.Count; c++)
+            {
+                int cc = c / 3, ss = c % 3;
+                AdoptKitMesh(trackKit, "TrackArc_" + cc + "_" + ss, arcPivots[c], trackRed,
+                    new Vector3(6f, 0.02f, 0f));
+            }
+            ReleaseKitRoot(trackKit);
         }
 
         // 源仓雾粒子挂 Playground 组心（ExtFog_Ground_Playground，BuildFogParticles 同值）
@@ -4608,8 +4737,19 @@ public partial class CampusSpike : Node3D
         var asphalt = GeometryKit.Solid("ParkingAsphalt", new Color(0.22f, 0.22f, 0.24f));
         var line = GeometryKit.Solid("LineWhite", new Color(0.92f, 0.92f, 0.9f));
 
-        area.AddChild(GeometryKit.Box("Surface", new Vector3(32f, 0.1f, 26f),
-            new Vector3(0, -0.02f, 0), asphalt));
+        // B4e：停车场沥青面 Surface 改 paving_real_s67.glb（挂 ParkingLot 子树，0.1 厚；
+        // asphalt 仍按旧名取缓存，实际与停车坪共用 ParkingAsphalt 共享实例）。
+        var lotPavingKit = InstantiateKitAsset(SiteAssetDir, area, "paving_real_s67",
+            "PavingRealKitLot");
+        if (lotPavingKit == null)
+        {
+            GD.PushError("B4e paving_real_s67 glb 未导入：停车场沥青面缺失");
+        }
+        else
+        {
+            AdoptKitMesh(lotPavingKit, "Surface", area, asphalt, new Vector3(0f, -0.02f, 0f));
+            ReleaseKitRoot(lotPavingKit);
+        }
 
         // S16：一个模块 = 一个车位（两侧端线拼 0.12 分割线 + 前后缘线 + 3.2m 挡车器），
         // 12 件 MultiMesh。模块 x=车宽 5.2（pivot 在西端）、y=车深 5.0、挡车器在本地 +y
@@ -5533,16 +5673,27 @@ public partial class CampusSpike : Node3D
         // 门前主路续接（与校内主路同宽 7m，一直铺到 z=69）
         var road = GeometryKit.Textured("GateApronRoad", SurfaceTextures.Asphalt,
             new Vector3(3.5f, 9, 1), new Color(0.94f, 0.94f, 0.94f));
-        parent.AddChild(GeometryKit.Box("Vis_GateApronRoad", new Vector3(7f, 0.04f, 18f),
-            new Vector3(0f, 0.02f, 60f), road));
 
         // 更远的校外地面：否则地坪尽头（z=69）会露出世界的"空洞"，
         // 在门洞里表现为一道横贯的深色带。用一块大面把视野垫到 200m 外，
         // 让轮廓落到地平线附近，颜色与校外泥土同族。
         var dirt = GeometryKit.Textured("GateOuterDirt", SurfaceTextures.Dirt,
             new Vector3(60, 60, 1));
-        parent.AddChild(GeometryKit.Box("Vis_GateOuterGround", new Vector3(220f, 0.10f, 160f),
-            new Vector3(0f, -0.11f, 149f), dirt));
+        // B4e：两件改 paving_real_s67.glb（挂 PerimeterWalls parent，坐标/共享材质不变）。
+        var gatePavingKit = InstantiateKitAsset(SiteAssetDir, parent, "paving_real_s67",
+            "PavingRealKitGate");
+        if (gatePavingKit == null)
+        {
+            GD.PushError("B4e paving_real_s67 glb 未导入：校门地坪缺失");
+        }
+        else
+        {
+            AdoptKitMesh(gatePavingKit, "Vis_GateApronRoad", parent, road,
+                new Vector3(0f, 0.02f, 60f));
+            AdoptKitMesh(gatePavingKit, "Vis_GateOuterGround", parent, dirt,
+                new Vector3(0f, -0.11f, 149f));
+            ReleaseKitRoot(gatePavingKit);
+        }
     }
 
     /// <summary>
@@ -5622,11 +5773,21 @@ public partial class CampusSpike : Node3D
 
     private void BuildTeachingExpansion(Node3D campus)
     {
-        // ── 二号楼（高三）／三号楼（高二）：BuildingWithDoor 同构壳体+门廊+牌匾 ──
+        // ── 二号楼（高三）／三号楼（高二）：B2a（2026-12-23）整栋真模外壳 + 门廊柱身 ──
+        // teach_tb23_real_s58.glb（8 mesh）：TeachingBuilding2/3（厚墙+真门窗洞+门厅隔墙+屋面女儿墙
+        // +勒脚/腰线/壁柱/分格缝）+ Pillar_2/3_-1..1（6 根柱身，柱础/柱帽仍由 teach_porch_trim 提供）。
+        var teachKit = InstantiateKitAsset(TeachAssetDir, campus, "teach_tb23_real_s58", "TeachTB23Kit");
+        Mesh? tb2Shell = FindKitMesh(teachKit, "TeachingBuilding2");
+        Mesh? tb3Shell = FindKitMesh(teachKit, "TeachingBuilding3");
+        if (tb2Shell == null || tb3Shell == null)
+            GD.PushError("B2 teach_tb23_real_s58.glb 缺 TeachingBuilding2/3 shell mesh（外壳将无视觉）");
         BuildTeachingShell(campus, "TeachingBuilding2", "教学楼二", "高三",
-            new Vector3(13, 12, 11), new Vector3(-14, 0, -74), 2);
+            new Vector3(13, 12, 11), new Vector3(-14, 0, -74), 2, tb2Shell, teachKit);
         BuildTeachingShell(campus, "TeachingBuilding3", "教学楼三", "高二",
-            new Vector3(16, 12, 11), new Vector3(-40, 0, -74), 3);
+            new Vector3(16, 12, 11), new Vector3(-40, 0, -74), 3, tb3Shell, teachKit);
+        // B2a：二/三号楼 56 樘窗（复用 teach_window_module/_open/surround/backdrop 五档 MultiMesh）
+        BuildTeachingExpansionWindows(campus);
+        ReleaseKitRoot(teachKit);
 
         // ── 走廊语义体积 ×6（判据 AUD-501 载体：宽 2.4、每楼沿长轴）──
         // M7CG：1F 西端已被真教室占掉，一号楼 1F/2F 走廊体积缩到东侧门厅段，门卫两点
@@ -5652,36 +5813,45 @@ public partial class CampusSpike : Node3D
         // S10b：y 取「真实楼层 + 胶囊半高 0.85」（与 StudentNPC groundY=0.85 同口径；
         // S10 的 ÷1.25 换算把已是真实标高的 y 二次缩小，F2 相对 2F 地面下沉 0.62m）。
         BuildIndoorGuard(campus, "Guard_TB1_F1",
-            new[] { new Vector3(-15.6f, 0.85f, -58.8f), new Vector3(-9.2f, 0.85f, -58.8f) }, 0.85f);
+            new[] { new Vector3(-15.6f, 0.85f, -58.8f), new Vector3(-9.2f, 0.85f, -58.8f) }, 0.85f, 0f);
         BuildIndoorGuard(campus, "Guard_TB1_F2",
-            new[] { new Vector3(-15.6f, 4.09f, -58.8f), new Vector3(-9.2f, 4.09f, -58.8f) }, 4.09f);
+            new[] { new Vector3(-15.6f, 4.09f, -58.8f), new Vector3(-9.2f, 4.09f, -58.8f) }, 4.09f, 3f);
         BuildIndoorGuard(campus, "Guard_TB2_F1",
-            new[] { new Vector3(-17f, 0.1f, -72f), new Vector3(-11f, 0.1f, -72f) }, 0.1f);
+            new[] { new Vector3(-17f, 0.1f, -72f), new Vector3(-11f, 0.1f, -72f) }, 0.1f, 0f);
         BuildIndoorGuard(campus, "Guard_TB2_F2",
-            new[] { new Vector3(-17f, 3.1f, -72f), new Vector3(-11f, 3.1f, -72f) }, 3.1f);
+            new[] { new Vector3(-17f, 3.1f, -72f), new Vector3(-11f, 3.1f, -72f) }, 3.1f, 3f);
         BuildIndoorGuard(campus, "Guard_TB3_F1",
-            new[] { new Vector3(-43f, 0.1f, -72f), new Vector3(-37f, 0.1f, -72f) }, 0.1f);
+            new[] { new Vector3(-43f, 0.1f, -72f), new Vector3(-37f, 0.1f, -72f) }, 0.1f, 0f);
         BuildIndoorGuard(campus, "Guard_TB3_F2",
-            new[] { new Vector3(-43f, 3.1f, -72f), new Vector3(-37f, 3.1f, -72f) }, 3.1f);
+            new[] { new Vector3(-43f, 3.1f, -72f), new Vector3(-37f, 3.1f, -72f) }, 3.1f, 3f);
     }
 
     private void BuildTeachingShell(Node3D campus, string name, string displayName,
-        string gradeName, Vector3 size, Vector3 basePos, int index)
+        string gradeName, Vector3 size, Vector3 basePos, int index,
+        Mesh? shellMesh = null, Node3D? kit = null)
     {
+        // B2a（2026-12-23）：外壳视觉走真模 teach_tb23_real_s58（visualShellMesh 分支——
+        // 不再生成 SurfaceTool 三角面/代码 RoofTrim，碰撞三角面仍由 BuildingWithDoor 的 tris 生成，
+        // 红线不动）；材质共用 TeachAtlas 的双面缓存变体（AUD-541）。
+        // 返回 BuildCount：壳+碰撞=2（BuildingWithDoor）+ 屋面/女儿墙并入外壳按旧 RoofTrim 口径补 1。
         BuildingWithDoor(campus, name, size, basePos,
-            GeometryKit.Solid("BuildingTeach" + index, new Color(0.67f, 0.7f, 0.66f)));
+            shellMesh != null ? TeachAtlas() : GeometryKit.Solid("BuildingTeach" + index, new Color(0.67f, 0.7f, 0.66f)),
+            visualShellMesh: shellMesh);
+        if (shellMesh != null)
+            BuiltCount++;
 
         // 门廊（源仓 V22 三柱配方逐值：柱顶 4.2、础 0..0.34、帽坐 4.04..4.22）
         var wallMat = GeometryKit.Textured("TBWall" + index, SurfaceTextures.Cement,
             new Vector3(4, 4, 1), new Color(0.72f, 0.68f, 0.6f));
         var roofMat = GeometryKit.Solid("TBRoof" + index, new Color(0.34f, 0.17f, 0.12f));
-        var dark = GeometryKit.Solid("DoorDark", new Color(0.03f, 0.03f, 0.04f));
         float porchZ = basePos.Z + size.Z / 2f + 1.4f;
+        // B2a：6 根柱身（Pillar_<index>_<p>，局部绕轴轴心）由 GLB 承担，按原代码位置
+        // (basePos.X + p*size.X/4, 2.1, porchZ) 摘到 campus；柱础/柱帽仍在 teach_porch_trim.glb，不重复。
         for (int p = -1; p <= 1; p++)
         {
             float px = basePos.X + p * (size.X / 4f);
-            campus.AddChild(GeometryKit.Cylinder("Pillar_" + index + "_" + p, 4.2f, 0.5f,
-                new Vector3(px, 2.1f, porchZ), wallMat));
+            AdoptKitMesh(kit, "Pillar_" + index + "_" + p, campus, wallMat,
+                new Vector3(px, 2.1f, porchZ));
         }
         // 门廊石作（柱础/柱帽）+ 屋顶 + 楼名匾背板：S29 收进 teach_porch_trim.glb。
         // 柱身仍是 Cylinder（护栏只数 Box），楼名 Label3D 保留在代码里。
@@ -5725,6 +5895,84 @@ public partial class CampusSpike : Node3D
         campus.AddChild(sign);
     }
 
+    /// <summary>
+    /// B2a（2026-12-23）：教学楼二/三真模窗阵（共 56 樘：TB2 南 8 + 山墙 16；TB3 南 16 + 山墙 16）。
+    /// 与 build_teach_tb23_s58.py 的洞口表逐值对账（1.9×1.6 真洞，窗心 y=1.7/4.7/7.7/10.7：
+    /// 南 x=TB2 {-17.35,-10.65} / TB3 {-45.45,-42.95,-37.05,-34.55}；山墙 z={-76.2,-71.8}）。
+    /// 复用主楼窗模块五档 MultiMesh（框/关玻璃/内倒玻璃/暗背板/窗套，共享 TeachAtlas 与玻璃/背板材质），
+    /// 每樘 1 实例，不逐窗建 MeshInstance；套 TeachWindowAnchor / TeachWindowOpenAnchor。
+    /// </summary>
+    private void BuildTeachingExpansionWindows(Node3D campus)
+    {
+        var group = new Node3D { Name = "Vis_TBWin" };
+        campus.AddChild(group);
+
+        var frameXs = new List<Transform3D>();
+        var closedGlassXs = new List<Transform3D>();
+        var openGlassXs = new List<Transform3D>();
+        var backdropXs = new List<Transform3D>();
+        int seq = 0;
+
+        // target = 洞口下沿中心（墙厚中面），与主楼同一口径
+        void AddWindow(Vector3 target, float yawDeg)
+        {
+            Basis rot = Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(yawDeg), 0f));
+            bool open = seq % 9 == 4;             // 6 樘内倒抽样
+            Vector3 anchor = open ? TeachWindowOpenAnchor : TeachWindowAnchor;
+            var xf = new Transform3D(rot, target - rot * anchor);
+            frameXs.Add(xf);
+            (open ? openGlassXs : closedGlassXs).Add(xf);
+            backdropXs.Add(xf);
+            seq++;
+        }
+
+        float[] rows = { 1.7f, 4.7f, 7.7f, 10.7f };
+        float[] sideZ = { -76.2f, -71.8f };
+        void AddBuildingShellWindows(float bx, float bz, float sx, float sz, float[] southXs)
+        {
+            foreach (float x in southXs)
+            {
+                foreach (float y in rows)
+                    AddWindow(new Vector3(x, y - 0.8f, bz + sz / 2f - 0.15f), 0f);
+            }
+            foreach (float z in sideZ)
+            {
+                foreach (float y in rows)
+                {
+                    AddWindow(new Vector3(bx + sx / 2f - 0.15f, y - 0.8f, z), 90f);
+                    AddWindow(new Vector3(bx - sx / 2f + 0.15f, y - 0.8f, z), -90f);
+                }
+            }
+        }
+
+        AddBuildingShellWindows(-14f, -74f, 13f, 11f, new[] { -17.35f, -10.65f });
+        AddBuildingShellWindows(-40f, -74f, 16f, 11f, new[] { -45.45f, -42.95f, -37.05f, -34.55f });
+
+        Mesh? frameMesh = LoadTeachSubMesh("teach_window_module", "_frame");
+        Mesh? closedGlassMesh = LoadTeachSubMesh("teach_window_module", "glass");
+        Mesh? openGlassMesh = LoadTeachSubMesh("teach_window_module_open", "glass_open");
+        Mesh? backdropMesh = LoadTeachSubMesh("teach_window_backdrop", "teach_window_backdrop");
+        Mesh? surroundMesh = LoadTeachSubMesh("teach_window_surround", "teach_window_surround");
+        StandardMaterial3D frameMat = TeachAtlas();
+        StandardMaterial3D backdropMat = TeachWindowBackdropMaterial();
+        StandardMaterial3D glassMat = TeachWindowGlassMaterial();
+        if (frameMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_TBWinFrameBatch", frameMesh, frameMat, frameXs));
+        if (closedGlassMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_TBWinGlassBatch", closedGlassMesh, glassMat,
+                closedGlassXs, castShadow: false));
+        if (openGlassMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_TBWinOpenGlassBatch", openGlassMesh, glassMat,
+                openGlassXs, castShadow: false));
+        if (backdropMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_TBWinBackdropBatch", backdropMesh, backdropMat,
+                backdropXs, castShadow: false));
+        if (surroundMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_TBWinSurroundBatch", surroundMesh, frameMat, frameXs));
+        GD.Print($"B2_TBWIN batches frame={frameXs.Count} glassClosed={closedGlassXs.Count} " +
+                 $"glassOpen={openGlassXs.Count} backdrop={backdropXs.Count}");
+    }
+
     private void BuildCorridorVolume(Node3D campus, string name, Vector3 pos,
         Vector3 size, int floor)
     {
@@ -5738,9 +5986,12 @@ public partial class CampusSpike : Node3D
         BuiltCount += 2;
     }
 
-    /// <summary>室内门卫（源仓 BuildGuard 逐值：胶囊身体+头+大檐帽+手持夜光棒
-    /// emissive；Setup indoorGuard:true，Path 单点环巡）。碰撞壳带（同命名 NPC）。</summary>
-    private void BuildIndoorGuard(Node3D campus, string name, Vector3[] path, float groundY)
+    /// <summary>室内门卫（B3a，2026-12-23 真模化）：SecurityGuardNPC root + npc_lod_v1 真模人体
+    /// （NpcGuardVisual：藏青保安制服/头部/大檐帽/手持夜光警棍，全部共享材质/共享 GLB 资源）；
+    /// Setup indoorGuard:true，Path 单点环巡；碰撞壳带（同命名 NPC）r0.18/h1.7 不动。
+    /// <paramref name="floorY"/> 只用于把真模脚底对齐楼层地坪（0 / 3.0），
+    /// SecurityGuardNPC 自身的 path / groundY 不入此参数、保持原值不动。</summary>
+    private void BuildIndoorGuard(Node3D campus, string name, Vector3[] path, float groundY, float floorY)
     {
         var group = new Node3D { Name = "IndoorGuards" };
         campus.AddChild(group);
@@ -5751,33 +6002,19 @@ public partial class CampusSpike : Node3D
         // AddChild 之后再挂网格，_Ready 时收集为空，白天非在岗门卫会整根露在走廊里
         // （且碰撞壳一直可用）。S10b 三轮复看修正这个构建顺序。
 
-        var uniform = GeometryKit.Solid("GuardUniform", new Color(0.15f, 0.19f, 0.29f));
-        var capMat = GeometryKit.Solid("GuardCap", new Color(0.08f, 0.1f, 0.16f));
-        var skin = GeometryKit.Solid("GuardHead", new Color(0.78f, 0.68f, 0.58f));
-        var nightstick = GeometryKit.Solid("GuardNightstick", new Color(1f, 0.55f, 0.15f));
-
-        var body = new MeshInstance3D { Name = "Body" };
-        body.Mesh = new CapsuleMesh { Radius = 0.18f, Height = 1.7f };
-        body.MaterialOverride = uniform;
-        root.AddChild(body);
-
-        var head = new MeshInstance3D { Name = "Head" };
-        head.Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f };
-        head.Position = new Vector3(0, 0.95f, 0);
-        head.MaterialOverride = skin;
-        root.AddChild(head);
-
-        var cap = new MeshInstance3D { Name = "Cap" };
-        cap.Mesh = new CylinderMesh { TopRadius = 0.17f, BottomRadius = 0.17f, Height = 0.12f };
-        cap.Position = new Vector3(0, 1.16f, 0);
-        cap.MaterialOverride = capMat;
-        root.AddChild(cap);
-
-        var stick = new MeshInstance3D { Name = "Nightstick" };
-        stick.Mesh = new BoxMesh { Size = new Vector3(0.05f, 0.45f, 0.05f) };
-        stick.Position = new Vector3(0.3f, 0.9f, 0.12f);
-        stick.MaterialOverride = nightstick;
-        root.AddChild(stick);
+        // B3a：删 CapsuleMesh 身体 / SphereMesh 头 / CylinderMesh 帽 / BoxMesh 夜光棒四件套，
+        // 换 npc_lod_v1 真模 + 共享 ShaderMaterial 保安制服 + Blender 配件小件（绑定 Head/Right_Hand 骨）。
+        // root 尚未入树，骨骼/挂点/材质全部在挂 root 前建好，_Ready 能收集全部门卫网格与 AnimationPlayer。
+        Node3D? model = NPC.NpcGuardVisual.CreateModel();
+        if (model != null)
+        {
+            // 与具名 NPC 同口径：npc_lod_v1 面朝 +Z，yaw 270° 后对齐 Godot 根前向 -Z；
+            // 脚底对齐 floorY（真模 1.70m，与旧胶囊 -0.85..+0.85 包络一致；TB2/3 的 groundY=0.1
+            // 是历史值，只用于 root/碰撞/巡逻，视觉按楼层地坪站立）。
+            model.RotationDegrees = new Vector3(0f, 270f, 0f);
+            model.Position = new Vector3(0f, floorY - path[0].Y, 0f);
+            root.AddChild(model);
+        }
 
         var colliderBody = new StaticBody3D { Name = "BodyCollider" };
         colliderBody.AddChild(new CollisionShape3D
@@ -5826,18 +6063,18 @@ public partial class CampusSpike : Node3D
         BuiltCount += south.Count + north.Count + west.Count + east.Count;
     }
 
-    private static readonly SphereMesh UnitSphere = new() { Radius = 0.5f, Height = 1f };
-
-    private void Slab(Node3D parent, string name, Vector3 size, Vector3 pos, Material mat)
+    // B4e（2026-12-24）：视觉盒已迁 paving_real_s67.glb；helper 只保留同名 StaticBox
+    // 碰撞（ParkingPad_Collider）与 BuiltCount += 2 口径。
+    private void Slab(Node3D parent, string name, Vector3 size, Vector3 pos)
     {
-        parent.AddChild(GeometryKit.Box(name, size, pos, mat));
         parent.AddChild(GeometryKit.StaticBox(name + "_Collider", size, pos));
         BuiltCount += 2;
     }
 
-    private void Pillar(Node3D parent, string name, Vector3 size, Vector3 pos, Material mat)
+    // B4d（2026-12-24）：视觉盒已迁 south_gate_real_s66.glb；helper 只保留同名 StaticBox
+    // 碰撞（SouthGate_PostL_Collider / SouthGate_NamePylon_Collider）与 BuiltCount += 2 口径。
+    private void Pillar(Node3D parent, string name, Vector3 size, Vector3 pos)
     {
-        parent.AddChild(GeometryKit.Box(name, size, pos, mat));
         parent.AddChild(GeometryKit.StaticBox(name + "_Collider", size, pos));
         BuiltCount += 2;
     }
@@ -5965,41 +6202,6 @@ public partial class CampusSpike : Node3D
         sill.Emission = new Color(0.46f, 0.44f, 0.40f);
         sill.EmissionEnergyMultiplier = 0.18f;
 
-        var glassParts = new List<(Vector3 Pos, Basis Basis)>();
-        var frameParts = new List<(Vector3 Pos, Basis Basis)>();
-        var sillParts = new List<(Vector3 Pos, Basis Basis)>();
-
-        static void AddPart(List<(Vector3 Pos, Basis Basis)> into, Vector3 center,
-            float yaw, Vector3 offset, Vector3 size)
-        {
-            Basis rot = Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(yaw), 0f));
-            // 局部尺寸 → 旋转：basis 列 = 旋转后的三个轴 × 对应尺寸。
-            var basis = new Basis(rot.X * size.X, rot.Y * size.Y, rot.Z * size.Z);
-            into.Add((center + rot * offset, basis));
-        }
-
-        void Window(Vector3 center, float yaw, float w, float h, bool withGlass = true)
-        {
-            if (withGlass)
-                AddPart(glassParts, center, yaw, new Vector3(0, 0, 0.010f),
-                    new Vector3(w - 0.10f, h - 0.10f, 0.018f));
-            AddPart(frameParts, center, yaw, new Vector3(0, h / 2f, 0.010f),
-                new Vector3(w, 0.12f, 0.04f));
-            AddPart(frameParts, center, yaw, new Vector3(0, -h / 2f, 0.010f),
-                new Vector3(w, 0.12f, 0.04f));
-            AddPart(frameParts, center, yaw, new Vector3(-w / 2f, 0, 0.010f),
-                new Vector3(0.12f, h, 0.04f));
-            AddPart(frameParts, center, yaw, new Vector3(w / 2f, 0, 0.010f),
-                new Vector3(0.12f, h, 0.04f));
-            AddPart(frameParts, center, yaw, new Vector3(0, 0, 0.010f),
-                new Vector3(0.08f, h - 0.08f, 0.035f));
-            // 横向中梃：参考图窗格是 2×2（上亮下暗），不是一整块蓝玻璃。
-            AddPart(frameParts, center, yaw, new Vector3(0, 0, 0.010f),
-                new Vector3(w - 0.08f, 0.07f, 0.035f));
-            AddPart(sillParts, center, yaw, new Vector3(0, -h / 2f - 0.06f, 0.06f),
-                new Vector3(w + 0.20f, 0.06f, 0.16f));
-        }
-
         // 教学楼（24×16.2×12）：五层，南面 9 列 × 5 层（门洞格跳过）+ 东西山墙各 4 × 5。
         // S11：立面窗改为窗模块资产（teach_window_module.glb / _open.glb），逐洞落位 84 樘：
         // 南 44 + 东 20 + 西 20；门洞 x=-14±0.6、高 2.4 不装窗。模块深 0.10 嵌在 0.30 墙厚正中。
@@ -6062,20 +6264,8 @@ public partial class CampusSpike : Node3D
         Mesh? teachSurroundMesh = LoadTeachSubMesh("teach_window_surround", "teach_window_surround");
         StandardMaterial3D teachFrameMat = TeachAtlas();
         StandardMaterial3D teachSurroundMat = TeachAtlas();
-        StandardMaterial3D teachBackdropMat = GeometryKit.Solid("TeachWindowBackdrop",
-            new Color(0.045f, 0.052f, 0.070f));
-        teachBackdropMat.Roughness = 0.95f;
-        teachBackdropMat.EmissionEnabled = true;
-        teachBackdropMat.Emission = new Color(0.020f, 0.024f, 0.034f);
-        teachBackdropMat.EmissionEnergyMultiplier = 0.6f;
-        StandardMaterial3D teachGlassMat = GeometryKit.Solid("TeachWindowGlass",
-            new Color(0.86f, 0.93f, 0.95f, 0.12f));
-        teachGlassMat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-        // S18b：0.03 是近镜面，09:00 直射太阳在每樘窗上聚成 2–3px 的纯白高光点（立面「点状光斑」）。
-        // 抬到 0.45 只把高光摊成一层柔光，底色/透光率不变（实测同一机位纯白像素 80 → 0）。
-        teachGlassMat.Roughness = 0.45f;
-        teachGlassMat.Metallic = 0f;
-        teachGlassMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        StandardMaterial3D teachBackdropMat = TeachWindowBackdropMaterial();
+        StandardMaterial3D teachGlassMat = TeachWindowGlassMaterial();
         if (teachFrameMesh != null)
             group.AddChild(BuildTeachWindowBatch("Vis_TeachWinFrameBatch", teachFrameMesh,
                 teachFrameMat, teachFrameXs));
@@ -6102,22 +6292,56 @@ public partial class CampusSpike : Node3D
         int litSeq = 0;
         foreach (var (lx, ly) in teachLit)
         {
-            var pane = GeometryKit.Box($"WGlowT_{litSeq}", new Vector3(1.74f, 1.44f, 0.012f),
-                new Vector3(lx, ly, -54.20f), litGlass);
-            pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            var pane = new MeshInstance3D
+            {
+                Name = $"WGlowT_{litSeq}",
+                Mesh = GlowPaneTeachMesh(),
+                MaterialOverride = litGlass,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = new Vector3(lx, ly, -54.20f),
+            };
             _teachingScaleRoot.AddChild(pane);
             AttachWindowSpill(pane);
             litSeq++;
         }
 
-        // 食堂（14×5×10）：南面 3 开间 × 1 层 + 东西山墙各 2。
+        // ── B2b（2026-12-23）：食堂 7 樘真模窗模块 cant_window_real_s59（替换 56 个代码盒实例）──
+        // 既存 cant_shell 墙洞：南墙 3 樘洞宽 1.6（x=13/18/23，窗心 y=2.7、外墙皮 z=-40），
+        // 东西山墙 4 樘洞宽 1.8（z=-46/-42，x=25 / 11）。局部原点=窗心、+Z 朝外。
+        // 保留 Vis_WinGlassBatch / Vis_WinFrameBatch / Vis_WinSillBatch 三个节点名（主批=南墙 3 樘），
+        // 山墙 4 樘用同名前缀 + _Gable 后缀（P22GateShot 按 Contains(token) 隐藏仍同时命中两批；
+        // DayNightLighting 按精确名找 Vis_WinGlassBatch 取共享 WindowGlass 材质，两批同一实例）。
+        var cantSouthXs = new List<Transform3D>();
+        var cantGableXs = new List<Transform3D>();
         foreach (float x in new[] { 13f, 18f, 23f })
-            Window(new Vector3(x, 2.7f, -40.01f), 0f, 1.8f, 1.3f);
+            cantSouthXs.Add(new Transform3D(Basis.Identity, new Vector3(x, 2.7f, -40f)));
         foreach (float z in new[] { -46f, -42f })
         {
-            Window(new Vector3(25.01f, 2.7f, z), 90f, 1.8f, 1.3f);
-            Window(new Vector3(10.99f, 2.7f, z), -90f, 1.8f, 1.3f);
+            cantGableXs.Add(new Transform3D(
+                Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(90f), 0f)),
+                new Vector3(25f, 2.7f, z)));
+            cantGableXs.Add(new Transform3D(
+                Basis.FromEuler(new Vector3(0f, Mathf.DegToRad(-90f), 0f)),
+                new Vector3(11f, 2.7f, z)));
         }
+        Mesh? cantFrame16 = LoadCantSubMesh("cant_window_real_s59", "CantWin_Frame_W16");
+        Mesh? cantFrame18 = LoadCantSubMesh("cant_window_real_s59", "CantWin_Frame_W18");
+        Mesh? cantGlass16 = LoadCantSubMesh("cant_window_real_s59", "CantWin_Glass_W16");
+        Mesh? cantGlass18 = LoadCantSubMesh("cant_window_real_s59", "CantWin_Glass_W18");
+        Mesh? cantSillMesh = LoadCantSubMesh("cant_window_real_s59", "CantWin_Sill");
+        if (cantFrame16 != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_WinFrameBatch", cantFrame16, frame, cantSouthXs));
+        if (cantFrame18 != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_WinFrameBatch_Gable", cantFrame18, frame, cantGableXs));
+        if (cantGlass16 != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_WinGlassBatch", cantGlass16, glass, cantSouthXs));
+        if (cantGlass18 != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_WinGlassBatch_Gable", cantGlass18, glass, cantGableXs));
+        var cantAllXs = new List<Transform3D>(cantSouthXs);
+        cantAllXs.AddRange(cantGableXs);
+        if (cantSillMesh != null)
+            group.AddChild(BuildTeachWindowBatch("Vis_WinSillBatch", cantSillMesh, sill, cantAllXs,
+                castShadow: false));
 
         // 宿舍楼（20×12×12）：南面 4 开间 × 2 层（避开 x=8 门洞）+ 东西山墙各 3 × 2；
         // 顶层两扇与既有 WGlowD_0/1（x=11/21）对齐。
@@ -6142,11 +6366,6 @@ public partial class CampusSpike : Node3D
             DormWindow(new Vector3(5.99f, 2.3f, z), -90f);
             DormWindow(new Vector3(5.99f, 6.4f, z), -90f);
         }
-
-        // 旧三批只余食堂 7 樘（玻璃 7 / 框 42 / 台 7）。
-        AddWindowBatch(group, "Vis_WinGlassBatch", glassParts, glass);
-        AddWindowBatch(group, "Vis_WinFrameBatch", frameParts, frame);
-        AddWindowBatch(group, "Vis_WinSillBatch", sillParts, sill, castShadow: false);
 
         // 宿舍 20 樘真模窗模块（框+玻璃两档 MultiMesh；玻璃不投影）。
         Mesh? dormFrameMesh = LoadSiteSubMesh("dorm_window_real", "DormWin_Frame");
@@ -6175,9 +6394,14 @@ public partial class CampusSpike : Node3D
             var (lx, ly) = teachLit[i];
             // 逐块 MeshInstance3D（不用 MultiMesh）：与 WGlow 同一套几何/深度，
             // 父级 TeachingScaleRoot 归一，18:00 后两组位置严格重合。
-            var pane = GeometryKit.Box($"DuskPane_{i}", new Vector3(1.74f, 1.44f, 0.012f),
-                new Vector3(lx, ly, -54.20f), duskGlass);
-            pane.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            var pane = new MeshInstance3D
+            {
+                Name = $"DuskPane_{i}",
+                Mesh = GlowPaneTeachMesh(),
+                MaterialOverride = duskGlass,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Position = new Vector3(lx, ly, -54.20f),
+            };
             duskGroup.AddChild(pane);
         }
     }
@@ -6203,23 +6427,33 @@ public partial class CampusSpike : Node3D
     /// M7BI 夜景光溢出：给一块亮玻璃挂一盏低能量暖色 OmniLight3D。
     /// 灯是亮玻璃节点的子节点——昼夜开关继续走 MeshInstance3D.Visible 的继承可见性，
     /// `DayNightLighting` 只收 MeshInstance3D 的既有口径不用改，灯随窗一起亮/灭。
-    /// 参数口径（实拍 A/B 见 M7BI 报告）：
-    /// - Range 2.4m < 窗心离地高度（一层 3.0m）：再大点光会穿过无阴影墙体，
-    ///   在地面刷出一圈与墙无关的亮斑；
-    /// - energy：只把窗四周墙面染暖，不把窗框/玻璃打成白线（A/B 定档见报告）；
-    /// - 不投影：23 盏带阴影的点光在 Forward+ 下没有必要，也会让窗框自己投出黑边。
+    ///
+    /// V4b B3a：25 个既有 Spill 不改数量/名/父级/材质，只按节点序号确定性分 3 档——
+    /// energy 0.35 / 0.55 / 0.80、range 1.8 / 2.4 / 3.0、色温 暖 → 中性偏冷，
+    /// 让墙面光晕有明暗/冷暖/大小层次（原口径全部同款 0.55/range2.4/同色）。
+    /// 序号取节点名尾部（与 DayNightLighting.WindowPieceIndex 同口径：主楼 WGlowT_n → n，
+    /// 两翼 WGlowT_Wn → 14+n，宿舍 WGlowD_n → n），取不到落 0 档。
     /// </summary>
-    private static void AttachWindowSpill(MeshInstance3D pane, float energy = 0.55f)
+    private static void AttachWindowSpill(MeshInstance3D pane)
     {
+        int tier = SpillTierFor(pane);
+        float energy = tier switch { 0 => 0.35f, 1 => 0.55f, _ => 0.80f };
+        float range = tier switch { 0 => 1.8f, 1 => 2.4f, _ => 3.0f };
+        Color tint = tier switch
+        {
+            0 => new Color(1.00f, 0.70f, 0.42f),   // 暖
+            1 => new Color(1.00f, 0.78f, 0.52f),   // 中性
+            _ => new Color(1.00f, 0.88f, 0.68f),   // 偏冷
+        };
         pane.AddChild(new OmniLight3D
         {
             Name = "Spill",
             // 灯压在玻璃面前 0.26m（局部 z 不被 TeachingScaleRoot 的 Z=1 缩放），
             // 离墙太近会把窗框/玻璃打出一颗高光核，太远则墙面只剩一团散光。
             Position = new Vector3(0f, -0.18f, 0.26f),
-            LightColor = new Color(1f, 0.78f, 0.52f),
+            LightColor = tint,
             LightEnergy = energy,
-            OmniRange = 2.4f,
+            OmniRange = range,
             OmniAttenuation = 1.4f,
             ShadowEnabled = false,
             // 高光清零：窗玻璃是发光面不是受光面，留 specular 会在十字中梃上打出一颗白点。
@@ -6227,7 +6461,45 @@ public partial class CampusSpike : Node3D
         });
     }
 
+    /// <summary>V4b B3a：Spill 档位（0/1/2）按节点名尾部序号确定性取模。</summary>
+    private static int SpillTierFor(MeshInstance3D pane)
+    {
+        string name = pane.Name.ToString();
+        int underscore = name.LastIndexOf('_');
+        if (underscore < 0)
+            return 0;
+
+        string tail = name[(underscore + 1)..];
+        if (tail.StartsWith('W') && int.TryParse(tail[1..], out int wing))
+            return (14 + wing) % 3;
+        return int.TryParse(tail, out int index) ? index % 3 : 0;
+    }
+
     private static Material BuildWindowGlass() => GeometryKit.WindowGlass();
+
+    /// <summary>主楼 / B2a 教学楼二/三共用：窗内腔暗背板共享材质（同名缓存，参数逐值同 S11）。</summary>
+    private static StandardMaterial3D TeachWindowBackdropMaterial()
+    {
+        var mat = GeometryKit.Solid("TeachWindowBackdrop", new Color(0.045f, 0.052f, 0.070f));
+        mat.Roughness = 0.95f;
+        mat.EmissionEnabled = true;
+        mat.Emission = new Color(0.020f, 0.024f, 0.034f);
+        mat.EmissionEnergyMultiplier = 0.6f;
+        return mat;
+    }
+
+    /// <summary>主楼 / B2a 教学楼二/三共用：窗玻璃共享材质（S18b 0.45 粗糙度摊平高光）。</summary>
+    private static StandardMaterial3D TeachWindowGlassMaterial()
+    {
+        var mat = GeometryKit.Solid("TeachWindowGlass", new Color(0.86f, 0.93f, 0.95f, 0.12f));
+        mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        // S18b：0.03 是近镜面，09:00 直射太阳在每樘窗上聚成 2–3px 的纯白高光点（立面「点状光斑」）。
+        // 抬到 0.45 只把高光摊成一层柔光，底色/透光率不变（实测同一机位纯白像素 80 → 0）。
+        mat.Roughness = 0.45f;
+        mat.Metallic = 0f;
+        mat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        return mat;
+    }
 
     /// <summary>S11：从 teach glb 里取出名字含 token 的子 mesh（复制一份，实例随后即弃）。</summary>
     private static Mesh? LoadTeachSubMesh(string asset, string nameToken)
@@ -6261,8 +6533,15 @@ public partial class CampusSpike : Node3D
 
     /// <summary>D（2026-12-20）：从 site glb 里取出名字含 token 的子 mesh（复制一份，实例随后即弃）。</summary>
     private static Mesh? LoadSiteSubMesh(string asset, string nameToken)
+        => LoadKitSubMesh(SiteAssetDir, asset, nameToken);
+
+    /// <summary>B2b（2026-12-23）：从 cant glb 里取出名字含 token 的子 mesh（食堂真模窗模块）。</summary>
+    private static Mesh? LoadCantSubMesh(string asset, string nameToken)
+        => LoadKitSubMesh(CantAssetDir, asset, nameToken);
+
+    private static Mesh? LoadKitSubMesh(string dir, string asset, string nameToken)
     {
-        var packed = GD.Load<PackedScene>(SiteAssetDir + asset + ".glb");
+        var packed = GD.Load<PackedScene>(dir + asset + ".glb");
         if (packed == null)
         {
             GD.PushError($"D site glb 未导入：{asset}");
@@ -6313,37 +6592,9 @@ public partial class CampusSpike : Node3D
         };
     }
 
-    private static void AddWindowBatch(Node3D parent, string name,
-        List<(Vector3 Pos, Basis Basis)> parts, Material mat, bool castShadow = true)
-    {
-        var mm = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            Mesh = new BoxMesh { Size = Vector3.One },
-            InstanceCount = parts.Count,
-            // 校园包络；不做逐实例 AABB，避免进场/转身时整批被裁掉。
-            // M7X 教学楼 Y 放大后窗顶到 19.5m，包络高度同步放到 24m。
-            CustomAabb = new Aabb(new Vector3(-60f, 0f, -135f), new Vector3(120f, 24f, 170f)),
-        };
-        for (int i = 0; i < parts.Count; i++)
-            mm.SetInstanceTransform(i, new Transform3D(parts[i].Basis, parts[i].Pos));
-
-        parent.AddChild(new MultiMeshInstance3D
-        {
-            Name = name,
-            Multimesh = mm,
-            MaterialOverride = mat,
-            // M7BC：窗台是 0.16m 外挑的薄板，正午顶光会在下一层窗顶投出一片「黑叶子」，
-            // 111 樘整齐重复像墙面污渍；只保留受光，不投影（窗框/玻璃仍投影）。
-            CastShadow = castShadow
-                ? GeometryInstance3D.ShadowCastingSetting.On
-                : GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-    }
-
     /// <summary>
-    /// P9-C3 立面设备（零资产）：三栋楼东西山墙各挂一台空调外机（机身+风扇+支架），
-    /// 再加两处消防栓。全部纯视觉、无碰撞；命名 Vis_AC_/Vis_Hydrant_，
+    /// P9-C3 立面设备：三栋楼东西山墙/南墙空调外机（ac_unit.glb）+ 两处真模消防栓
+    /// （B2b hydrant_real_s59）。全部纯视觉、无碰撞；命名 Vis_AC_/Vis_Hydrant_，
     /// 不进入既有立面细件计数。
     /// </summary>
     private void BuildFacadeEquipment(Node3D parent)
@@ -6400,10 +6651,14 @@ public partial class CampusSpike : Node3D
         {
             var root = new Node3D { Name = $"Vis_Hydrant_{tag}", Position = pos };
             group.AddChild(root);
-            root.AddChild(GeometryKit.Cylinder("Body", 0.62f, 0.24f,
-                new Vector3(0f, 0.31f, 0f), hydrant));
-            root.AddChild(GeometryKit.Cylinder("Cap", 0.10f, 0.30f,
-                new Vector3(0f, 0.65f, 0f), hydrantCap));
+            // B2b（2026-12-23）：真模消火栓 hydrant_real_s59（Body 红：法兰底座/6 螺栓/栓体/
+            // 双侧出水口+前出水口；Cap 灰：阀帽/五角螺母/三闷盖/4 环链条）。根名 Vis_Hydrant_00/01、
+            // 位置与零碰撞（AUD-712）不变。
+            var kit = InstantiateSiteAsset(SiteAssetDir, "hydrant_real_s59", root, "HydrantKit", Vector3.Zero);
+            if (kit == null)
+                return;
+            OverrideSiteAssetMaterial(kit, "Hydrant_Body", hydrant);
+            OverrideSiteAssetMaterial(kit, "Hydrant_Cap", hydrantCap);
         }
 
         FireHydrant("00", new Vector3(7.6f, 0f, -6f));
@@ -6459,6 +6714,46 @@ public partial class CampusSpike : Node3D
             else
                 mi.MaterialOverride = trim;
         }
+    }
+
+    // B5e（2026-12-24）：两翼夜景亮窗 WGlowT_W* 的真模原型（wing_glow_pane_s71.glb）。
+    // 保名/保父级/保 WindowGlow 共享材质与 DayNightLighting、VisualMeshBatcher 前缀规则。
+    private Mesh? _wingGlowPane;
+
+    private Mesh? WingGlowPaneMesh()
+    {
+        if (_wingGlowPane == null)
+        {
+            var kit = InstantiateKitAsset(TeachAssetDir, this, "wing_glow_pane_s71",
+                "WingGlowPaneKit");
+            _wingGlowPane = FindKitMesh(kit, "WGlowTPane");
+            ReleaseKitRoot(kit);
+            if (_wingGlowPane == null)
+                GD.PushError("B5e wing_glow_pane_s71.glb 缺 WGlowTPane（不回退代码几何）");
+        }
+        return _wingGlowPane;
+    }
+
+    // B6（2026-12-24）：立面遗留亮窗真模原型（facade_residual_s72.glb）。
+    // 主楼/黄昏亮窗共用 GlowPaneTeach（1.74×1.44×0.012），宿舍亮窗用 GlowPaneDorm
+    // （1.42×1.26×0.012）；保名/保父级/保共享发光材质与 DayNightLighting、
+    // VisualMeshBatcher 前缀规则。缺失时只告警，不回退代码几何。
+    private Mesh? _glowPaneTeach;
+    private Mesh? _glowPaneDorm;
+
+    private Mesh? GlowPaneTeachMesh() => _glowPaneTeach ??= LoadResidualPane("GlowPaneTeach");
+
+    private Mesh? GlowPaneDormMesh() => _glowPaneDorm ??= LoadResidualPane("GlowPaneDorm");
+
+    private Mesh? LoadResidualPane(string meshName)
+    {
+        var kit = InstantiateKitAsset(TeachAssetDir, this, "facade_residual_s72",
+            "FacadeResidualKit");
+        Mesh? mesh = FindKitMesh(kit, meshName);
+        ReleaseKitRoot(kit);
+        if (mesh == null)
+            GD.PushError($"B6 facade_residual_s72.glb 缺 {meshName}（不回退代码几何）");
+        return mesh;
     }
 
     /// <summary>
@@ -6535,22 +6830,23 @@ public partial class CampusSpike : Node3D
             ApplyTeachWingMaterials(wingKit, wingWall, wingBand, wingFrame,
                 wingAc, wingSeam, wingSill, wingPier, linkDeck);
 
-        // 玻璃仍走 BoxMesh：WindowGlass shader 用 BoxMesh 面 UV 的竖向渐变，GLB 自带的
-        // UV 截面会改变明暗方向；玻璃件随后由 VisualMeshBatcher 合批，dc 不增。
-        foreach (float wy in wingY)
+        // B2b（2026-12-23）：69 片玻璃（两翼 56 + 山墙侧 12 + 连桥 1）从 GeometryKit.Box 换真模合并 mesh
+        // teach_wing_glass_s59（单 mesh 1 dc + 共享 WindowGlass 材质）。GLB 内逐片逐面 0..1 UV 且
+        // 顶=0/底=1，与 Godot BoxMesh 面 UV 同向 → 竖向天光渐变/纹理与旧玻璃一致，无 z-fighting。
+        Mesh? wingGlassMesh = LoadTeachSubMesh("teach_wing_glass_s59", "teach_wing_glass_s59");
+        if (wingGlassMesh != null)
         {
-            foreach (float wx in leftX)
-                group.AddChild(GeometryKit.Box("Vis_WingGlassPane", new Vector3(1.32f, 1.42f, 0.03f),
-                    new Vector3(wx, wy, -59.928f), wingGlass));
-            foreach (float wx in rightX)
-                group.AddChild(GeometryKit.Box("Vis_WingGlassPane", new Vector3(1.32f, 1.42f, 0.03f),
-                    new Vector3(wx, wy, -54.328f), wingGlass));
-            foreach (float wz in new[] { -69.0f, -65.5f, -62.0f })
-                group.AddChild(GeometryKit.Box("Vis_WingSideGlass", new Vector3(0.02f, 1.44f, 1.34f),
-                    new Vector3(-25.938f, wy, wz), wingGlass));
+            group.AddChild(new MeshInstance3D
+            {
+                Name = "Vis_WingGlassPanes",
+                Mesh = wingGlassMesh,
+                MaterialOverride = wingGlass,
+            });
         }
-        group.AddChild(GeometryKit.Box("Vis_TeachLinkGlass", new Vector3(2.24f, 1.06f, 0.03f),
-            new Vector3(-1.10f, 3.83f, -53.905f), wingGlass));
+        else
+        {
+            GD.PushError("B2 teach_wing_glass_s59.glb 缺合并玻璃 mesh（两翼玻璃将缺失）");
+        }
 
         // ── E1 夜景亮玻璃：两翼（M7BH）──────────────────────────────────────────
         // 旧做法是 4 张固定覆盖片：夜间整栋教学楼只有 2 块偏移的发光矩形，20% 抽亮规则
@@ -6567,7 +6863,7 @@ public partial class CampusSpike : Node3D
             var pane = new MeshInstance3D
             {
                 Name = $"WGlowT_W{litSeq}",
-                Mesh = new BoxMesh { Size = new Vector3(1.26f, 1.36f, 0.012f) },
+                Mesh = WingGlowPaneMesh(),
                 MaterialOverride = litGlass,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Position = new Vector3(x, y, frontZ + 0.092f),
@@ -6734,17 +7030,26 @@ public partial class CampusSpike : Node3D
         bool visualFromAsset = false)
     {
         Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
-        if (!visualFromAsset)
-            parent.AddChild(GeometryKit.Box(name, size, center, mat));
+        // B5d（2026-12-24）：删除 !visualFromAsset 本体盒死分支（唯一调用 Canteen 传 true），
+        // 保留 visualFromAsset 形参以免动调用方签名。
 
         // 屋顶薄板（源仓 CampusBuilder.cs:480-482：宽+1.6、厚 0.6、板顶=楼体顶+0.6，
         // 女儿墙立在板顶边缘内侧 0.12）。此前 here 误写成 size+(0.4,0.5,0.4) 的罩顶大盒，
         // 把立面/女儿墙整段包住；按源仓尺寸改回薄板，不动楼体与立面既有尺寸。
-        // D 值即便 visualFromAsset 也照建：AUD-430 判 `Canteen_RoofTrim` 是 BoxMesh 薄板。
-        Vector3 trimSize = new Vector3(size.X + 1.6f, 0.6f, size.Z + 1.6f);
+        // B6（2026-12-24）：换 facade_residual_s72.glb 的 Canteen_RoofTrim 真模
+        // （ArrayMesh，包络 size.X+1.6 × 0.6 × size.Z+1.6）。AUD-430 自 B1（宿舍屋面迁 GLB）
+        // 起已改读 `Mesh.GetAabb().Size.Y ≤ 0.7`，判据无需再改；共享 RoofTrim 材质身份/
+        // 位置/尺寸不变。
         Vector3 trimPos = center + new Vector3(0, size.Y / 2f + 0.3f, 0);
-        parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
-            GeometryKit.Solid("RoofTrim", new Color(0.54f, 0.50f, 0.45f))));
+        StandardMaterial3D trimMat = GeometryKit.Solid("RoofTrim",
+            new Color(0.54f, 0.50f, 0.45f));
+        Node3D? trimKit = InstantiateKitAsset(TeachAssetDir, parent, "facade_residual_s72",
+            "FacadeResidualTrimKit");
+        MeshInstance3D? trim = AdoptKitMesh(trimKit, "Canteen_RoofTrim", parent, trimMat,
+            trimPos);
+        ReleaseKitRoot(trimKit);
+        if (trim == null)
+            GD.PushError("B6 facade_residual_s72.glb 缺 Canteen_RoofTrim（食堂屋面缺失）");
         // S13：visualFromAsset=true 时墙体视觉由 glb 承担，这里只留碰撞箱——
         // 与 S10 教学楼 BuildingWithDoor(visualFromAsset) 同口径。
         parent.AddChild(GeometryKit.StaticBox(name + "_Collider", size, center));
@@ -6770,7 +7075,7 @@ public partial class CampusSpike : Node3D
         Material mat, float hallDepth = 3.2f, float hallDoorCenterX = float.NaN,
         Vector2? hallUpperOpenX = null, float hallPartitionFromX = float.NaN,
         (float X, float Width, float Sill, float Height)[]? frontOpenings = null,
-        bool visualFromAsset = false)
+        bool visualFromAsset = false, Mesh? visualShellMesh = null)
     {
         Vector3 center = basePos + new Vector3(0, size.Y / 2f, 0);
         float x0 = center.X - size.X / 2f, x1 = center.X + size.X / 2f;
@@ -6860,30 +7165,31 @@ public partial class CampusSpike : Node3D
         // （红线：碰撞三角面一律不动）。仍建一个**零三角面**的 MeshInstance3D、名字不变，
         // 供按名查询（P22 追校目标、AUD-706）继续命中；屋面薄板 RoofTrim 仍由代码建，
         // 与 slab_edges 资产的屋面重合属已知重复（留待 S11 立面批一并去重）。
-        if (visualFromAsset)
+        // B1（2026-12-22）：GLB 真模外壳由调用方加载后经 visualShellMesh 传入（宿舍 DormitoryBuilding）。
+        // 直接挂真模 Mesh（有效 AABB，AUD-731 用 GetAabb() 算湖岸净空），不再生成零三角占位网格，
+        // 也不走 SurfaceTool 代码三角面；碰撞三角面仍由上面 tris 生成（红线不动）。
+        // B2a（2026-12-23）：教学楼二/三改走 visualShellMesh 后，非资产 SurfaceTool 可见壳分支
+        // 已无调用（最后用户迁走），删除；仅保留 visualFromAsset 的零三角占位（TeachingBuilding
+        // 按名查询/AUD-706）与资产缺失告警兜底（仍产出同名空 MeshInstance，不生成代码几何）。
+        if (visualShellMesh != null)
         {
+            parent.AddChild(new MeshInstance3D
+            {
+                Name = name,
+                Mesh = visualShellMesh,
+                MaterialOverride = shellMat,
+            });
+        }
+        else
+        {
+            if (!visualFromAsset)
+                GD.PushError($"BuildingWithDoor {name}：缺少真模外壳（visualShellMesh/visualFromAsset 均未提供）");
             var empty = new SurfaceTool();
             empty.Begin(Mesh.PrimitiveType.Triangles);
             parent.AddChild(new MeshInstance3D
             {
                 Name = name,
                 Mesh = empty.Commit(),
-                MaterialOverride = shellMat,
-            });
-        }
-        else
-        {
-            var st = new SurfaceTool();
-            st.Begin(Mesh.PrimitiveType.Triangles);
-            for (int i = 0; i < tris.Count; i++)
-            {
-                st.SetNormal(normals[i]);
-                st.AddVertex(tris[i]);
-            }
-            parent.AddChild(new MeshInstance3D
-            {
-                Name = name,
-                Mesh = st.Commit(),
                 MaterialOverride = shellMat,
             });
         }
@@ -6896,20 +7202,12 @@ public partial class CampusSpike : Node3D
         });
         parent.AddChild(body);
 
-// 屋顶薄板（源仓 CampusBuilder.cs:480-482 同口径：宽+1.6、厚 0.6、板顶=楼体顶+0.6）
-// S11：教学楼的屋面已由 teach_slab_edges.glb 承担，代码不再重复建（去重，防 z-fighting）。
-if (!visualFromAsset)
-{
-    Vector3 trimSize = new Vector3(size.X + 1.6f, 0.6f, size.Z + 1.6f);
-    Vector3 trimPos = center + new Vector3(0, size.Y / 2f + 0.3f, 0);
-    parent.AddChild(GeometryKit.Box(name + "_RoofTrim", trimSize, trimPos,
-        GeometryKit.Solid("RoofTrim", new Color(0.54f, 0.50f, 0.45f))));
-    BuiltCount += 3;
-}
-else
-{
-    BuiltCount += 2;   // 空壳 MeshInstance + 碰撞，屋面交给资产
-}
+        // 屋顶薄板（源仓 CampusBuilder.cs:480-482 同口径：宽+1.6、厚 0.6、板顶=楼体顶+0.6）
+        // S11：教学楼的屋面已由 teach_slab_edges.glb 承担，代码不再重复建（去重，防 z-fighting）。
+        // B1：宿舍屋面由 dorm_shell_real_s57 的 DormitoryBuilding_RoofTrim 承担（visualShellMesh 非空）。
+        // B2a：教学楼二/三屋面/女儿墙并入 teach_tb23_real_s58 外壳 mesh，代码 RoofTrim 分支已无调用，
+        // 删除（旧 GeometryKit.Box 站点消除）；显式调用方（Dorm/TB2/TB3）各按旧口径补计 RoofTrim 1 件。
+        BuiltCount += 2;   // 外壳 MeshInstance + 碰撞，屋面交给资产（调用方另计 1 件）
 }
 
     // ──────────────────────────────────────────────
@@ -7103,15 +7401,19 @@ else
             ("Dorm2F_Slab_W", new Vector3(3.3f, slabThick, 1.4f), new Vector3(7.95f, slabY, -83.3f)),
             ("Dorm2F_Slab_E", new Vector3(13.02f, slabThick, 1.4f), new Vector3(19.19f, slabY, -83.3f)),
         };
-        // 2F 楼板面：与 1F 统一到同一水磨石口径（T_Terrazzo + tint 0.92/0.90/0.86）。
-        // 终版复验 #8：只换材质，不改板厚/标高/碰撞；按每块板自身 XZ 尺寸给 2m/砖 UV，
-        // 材质仍走 GeometryKit.Textured 共享缓存（AUD-541 应合批集合）。
+        // B1（2026-12-22）：2F 四块楼板 + 11 级踏步换 Blender 真模 GLB（dorm_floor_stairs_real_s57）：
+        // 节点名 / translation 与旧盒逐项一致（局部原点=旧盒心），Mesh AABB 精确等于旧盒尺寸；
+        // 真模件从 kit 根按名摘为 Dorm2F_Interior / Dorm2F_Stair 的直接子级（P1a 直接路径/前缀不变）。
+        var floorKit = InstantiateDormKit(interior, "dorm_floor_stairs_real_s57", "DormFloorStairsKit");
         var slabTint = new Color(0.92f, 0.90f, 0.86f);
         foreach (var (name, size, pos) in slabs)
         {
+            // 2F 楼板面：与 1F 统一到同一水磨石口径（T_Terrazzo + tint 0.92/0.90/0.86）。
+            // 终版复验 #8 → B1：真模 GLB 已按世界尺度 2m 烘 UV，材质 Uv1Scale 收 1
+            // （仍走 GeometryKit.Textured 共享缓存，AUD-541 应合批集合与 P1a IsTerrazzoFloor 不破）。
             var slabMat = GeometryKit.Textured(name + "_Mat", SurfaceTextures.Terrazzo,
-                new Vector3(size.X / 2f, size.Z / 2f, 1), slabTint);
-            interior.AddChild(GeometryKit.Box(name, size, pos, slabMat));
+                Vector3.One, slabTint);
+            AdoptDormKitMesh(floorKit, name, interior, slabMat, pos);
             interior.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
         }
         BuiltCount++;
@@ -7154,8 +7456,10 @@ else
         for (int i = 1; i <= 11; i++)
         {
             float h = stepRise * i;
-            stair.AddChild(GeometryKit.Box($"Step_{i}", new Vector3(stepRun, h, stairWidth),
-                new Vector3(stairX0 + (i - 0.5f) * stepRun, h / 2f, stairZ), stairMat));
+            Vector3 stepPos = new Vector3(stairX0 + (i - 0.5f) * stepRun, h / 2f, stairZ);
+            // B1：可见踏步换真模 GLB（Step_i 摘到 Dorm2F_Stair 直接子级；AABB=0.28×h×1.2，顶=h，
+            // 共享 DormStair 纯色材质；碰撞仍是下面的 StairStepBody_i 静态盒，零改动）。
+            AdoptDormKitMesh(floorKit, $"Step_{i}", stair, stairMat, stepPos);
             // T1（2026-12-16）：可见踏步是实心盒（从楼面砌到踏面）但没有碰撞，相机贴梯段后退会钻进盒里。
             // 碰撞盒顶比可见踏面低 DormStepBodyDrop：踏步顶面在踏步西缘几乎贴到斜面（差 ~0.01m），
             // 齐平会卡住走斜面的胶囊（半径 0.35 + 物理余量）；低 0.12 后胶囊净空约 10cm，相机球仍进不了踏步盒。
@@ -7164,6 +7468,7 @@ else
             stair.AddChild(GeometryKit.StaticBox($"StairStepBody_{i}", new Vector3(stepRun, bodyH, stairWidth),
                 new Vector3(stairX0 + (i - 0.5f) * stepRun, bodyH / 2f, stairZ)));
         }
+        ReleaseDormKit(floorKit);
 
         // 斜面碰撞：踏步鼻线 (9.6,0.25)→(12.68,3.0)，向前接 0.3m 落地引坡
         const float rampX0 = 9.3f, rampX1 = 12.68f, rampY0 = 0f, rampY1 = 3.0f;
@@ -7178,11 +7483,8 @@ else
             new Vector3(rampLen, 0.2f, stairWidth), rampCenter);
         rampBody.RotationDegrees = rampRot;
         stair.AddChild(rampBody);
-        var rampVis = GeometryKit.Box("StairRampVis",
-            new Vector3(rampLen, 0.2f, stairWidth), rampCenter, stairMat);
-        rampVis.RotationDegrees = rampRot;
-        rampVis.Visible = false; // 仅碰撞面，踏步本身已给视觉
-        stair.AddChild(rampVis);
+        // B1（2026-12-22）：原 StairRampVis（Visible=false 的代码 Box 视觉占位）随楼梯资产化删除；
+        // 斜面通行碰撞唯一真源是上面的 Dorm2F_StairRamp，踏步视觉由真模 Step_1..11 承担。
 
         // 双侧栏板（沿斜面，0.06 厚 × 1.0 高，立于踏步边缘）
         // 只覆盖踏步段（9.6,0.25 → 12.68,3.0）：若从斜面引坡底 (9.3,0) 起，
@@ -7805,17 +8107,23 @@ else
         var floorTint = new Color(0.92f, 0.90f, 0.86f);
 
         // 宿舍楼 1F：内墙面满铺 x∈[6.3,25.7]、z∈[-90.7,-79.3]（与 2F 楼板同 footprint）
-        campus.AddChild(GeometryKit.Box("Dorm1F_Floor", new Vector3(19.4f, slabThick, 11.4f),
-            new Vector3(16f, slabY, -85f),
-            GeometryKit.Textured("Dorm1FFloor", SurfaceTextures.Terrazzo,
-                new Vector3(9.7f, 5.7f, 1), floorTint)));
+        // B1（2026-12-22）：Dorm1F_Floor / Teach1F_Floor 换 Blender 真模 GLB（dorm_floor_stairs_real_s57），
+        // 节点名 / 父级 / 世界坐标不变（局部原点=旧盒心，AABB 精确 19.4/23.4×0.1×11.4，顶面 y=0.01）；
+        // 材质仍走 GeometryKit.Textured 共享缓存（T_Terrazzo + tint 0.92/0.90/0.86；UV 已按世界尺度
+        // 2m 烘进 GLB → Uv1Scale=1）；不加碰撞（站立面仍由 Ground 承担）。
+        var groundFloorKit = InstantiateDormKit(campus, "dorm_floor_stairs_real_s57", "DormGroundFloorKit");
+        var dormFloorMat = GeometryKit.Textured("Dorm1FFloor", SurfaceTextures.Terrazzo,
+            Vector3.One, floorTint);
+        AdoptDormKitMesh(groundFloorKit, "Dorm1F_Floor", campus, dormFloorMat,
+            new Vector3(16f, slabY, -85f));
 
         // 教学楼 1F：同类漏底（同样只建壳），内墙面满铺 x∈[-25.7,-2.3]、z∈[-65.7,-54.3]
-        // M7X：地板挂教学楼缩放根，x/y 随楼体放大；门厅/室内进深 z 不变。
-        _teachingScaleRoot.AddChild(GeometryKit.Box("Teach1F_Floor", new Vector3(23.4f, slabThick, 11.4f),
-            new Vector3(-14f, slabY, -60f),
-            GeometryKit.Textured("Teach1FFloor", SurfaceTextures.Terrazzo,
-                new Vector3(11.7f, 5.7f, 1), floorTint)));
+        // M7X：地板挂教学楼缩放根，x/y 随楼体放大；门厅/室内进深 z 不变（当前缩放根为单位阵）。
+        var teachFloorMat = GeometryKit.Textured("Teach1FFloor", SurfaceTextures.Terrazzo,
+            Vector3.One, floorTint);
+        AdoptDormKitMesh(groundFloorKit, "Teach1F_Floor", _teachingScaleRoot, teachFloorMat,
+            new Vector3(-14f, slabY, -60f));
+        ReleaseDormKit(groundFloorKit);
 
         // ── S07 门厅走廊小件：1F 门厅隔墙（面 z=-82.2，朝 +Z 入行廊）挂信报箱与消防栓箱。
         // 旧代码无对应盒体（见 S07-report.md 偏差节），按「信箱必须可挡人」挂 PropColliders；

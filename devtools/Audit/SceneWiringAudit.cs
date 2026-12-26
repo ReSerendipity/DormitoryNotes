@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
 using DormitoryNotes.Spike;
@@ -99,7 +100,19 @@ namespace DormitoryNotes.Audit
             AuditPostFx();
             AuditFogParticles();
             AuditOutsideRing();
+            AuditV1Backdrop();
+            AuditV1Boundary();
+            AuditV1CampusTrees();
+            AuditV1StreetLife();
+            AuditV1ShoreDetail();
             AuditPlazaTerrazzo();
+            AuditV2aWingGable();
+            AuditV2bFacadeCenter();
+            AuditV2cCanteenRoof();
+            AuditV2dDormFacade();
+            AuditV3aLakeshore();
+            AuditV3bPlazaPaving();
+            AuditV3cPlayground();
             AuditLake();
             AuditPlayground();
             AuditParkingLot();
@@ -882,24 +895,29 @@ namespace DormitoryNotes.Audit
             {
                 var vis = FindNodeByName(_spike, n) as MeshInstance3D;
                 var body = FindNodeByName(_spike, n + "_Body") as StaticBody3D;
-                Vector3? viz = (vis?.Mesh as BoxMesh)?.Size;
+                // B1（2026-12-22）：楼板视觉换 Blender 真模 GLB（ArrayMesh，不再 BoxMesh），
+                // 判据改读 Mesh.GetAabb().Size；仍要求与 _Body 的 BoxShape3D 逐块同尺寸、板面 y=3.0。
+                Mesh? visMesh = vis?.Mesh;
+                Aabb visAabb = visMesh?.GetAabb() ?? default;
                 CollisionShape3D? col = body == null ? null : FindByType<CollisionShape3D>(body);
                 var colBox = col?.Shape as BoxShape3D;
-                if (vis == null || body == null || viz == null || colBox == null
-                    || viz.Value.DistanceTo(colBox.Size) > 0.001f
-                    || Mathf.Abs(vis.GlobalPosition.Y + viz.Value.Y / 2f - 3f) > 0.01f)
+                if (vis == null || body == null || visMesh == null || colBox == null
+                    || visAabb.Size.DistanceTo(colBox.Size) > 0.001f
+                    || Mathf.Abs(vis.GlobalPosition.Y + visAabb.Position.Y + visAabb.Size.Y - 3f) > 0.01f)
                     slabsOk = false;
             }
-            Check(slabsOk, "AUD-282", "2F 楼板 4 块：视觉与碰撞同尺寸，板面 y=3.0（厚 0.2）");
+            Check(slabsOk, "AUD-282", "2F 楼板 4 块：视觉 Mesh AABB 与碰撞同尺寸，板面 y=3.0（厚 0.2）");
 
             int steps = CountByPrefix(FindNodeByName(_spike, "Dorm2F_Stair") ?? _spike, "Step_");
             var step1 = FindNodeByName(_spike, "Step_1") as MeshInstance3D;
             var step11 = FindNodeByName(_spike, "Step_11") as MeshInstance3D;
-            Vector3? s1 = (step1?.Mesh as BoxMesh)?.Size;
-            Vector3? s11 = (step11?.Mesh as BoxMesh)?.Size;
-            bool stepsOk = steps == 11 && s1 != null && s11 != null
-                && Mathf.Abs(s1.Value.X - 0.28f) < 0.001f && Mathf.Abs(s1.Value.Z - 1.2f) < 0.001f
-                && Mathf.Abs(step11!.GlobalPosition.Y + s11.Value.Y / 2f - 2.75f) < 0.02f;
+            // B1：踏步换真模 GLB，改读 Mesh.GetAabb().Size；仍校验 run 0.28 / 宽 1.2 / 第 11 级顶 2.75。
+            Aabb? a1 = step1?.Mesh?.GetAabb();
+            Aabb? a11 = step11?.Mesh?.GetAabb();
+            bool stepsOk = steps == 11 && a1 != null && a11 != null
+                && Mathf.Abs(a1.Value.Size.X - 0.28f) < 0.001f && Mathf.Abs(a1.Value.Size.Z - 1.2f) < 0.001f
+                && Mathf.Abs(a11.Value.Size.X - 0.28f) < 0.001f && Mathf.Abs(a11.Value.Size.Z - 1.2f) < 0.001f
+                && Mathf.Abs(step11!.GlobalPosition.Y + a11.Value.Position.Y + a11.Value.Size.Y - 2.75f) < 0.02f;
             Check(stepsOk, "AUD-283",
                 $"直跑楼梯 11 级踏步（run0.28/宽1.2，第11级顶 2.75＝2F 板面 3.0 差 0.25，实={steps}）");
 
@@ -907,18 +925,15 @@ namespace DormitoryNotes.Audit
             var slabE = FindNodeByName(_spike, "Dorm2F_Slab_E") as MeshInstance3D;
             var slabN = FindNodeByName(_spike, "Dorm2F_Slab_N") as MeshInstance3D;
             var slabS = FindNodeByName(_spike, "Dorm2F_Slab_S") as MeshInstance3D;
-            var slabWBox = (BoxMesh?)slabW?.Mesh;
-            var slabEBox = (BoxMesh?)slabE?.Mesh;
-            var slabNBox = (BoxMesh?)slabN?.Mesh;
-            var slabSBox = (BoxMesh?)slabS?.Mesh;
-            float openX0 = slabW != null && slabWBox != null
-                ? slabW.GlobalPosition.X + slabWBox.Size.X / 2f : 0f;
-            float openX1 = slabE != null && slabEBox != null
-                ? slabE.GlobalPosition.X - slabEBox.Size.X / 2f : 0f;
-            float openZ0 = slabN != null && slabNBox != null
-                ? slabN.GlobalPosition.Z + slabNBox.Size.Z / 2f : 0f;
-            float openZ1 = slabS != null && slabSBox != null
-                ? slabS.GlobalPosition.Z - slabSBox.Size.Z / 2f : 0f;
+            // B1：楼梯井开口改由四块楼板的 Mesh AABB 世界足迹反算（不再依赖 BoxMesh 类型）。
+            Aabb? wBox = MeshWorldAabb(slabW);
+            Aabb? eBox = MeshWorldAabb(slabE);
+            Aabb? nBox = MeshWorldAabb(slabN);
+            Aabb? sBox = MeshWorldAabb(slabS);
+            float openX0 = wBox?.End.X ?? 0f;
+            float openX1 = eBox?.Position.X ?? 0f;
+            float openZ0 = nBox?.End.Z ?? 0f;
+            float openZ1 = sBox?.Position.Z ?? 0f;
             var ramp = FindNodeByName(_spike, "Dorm2F_StairRamp") as StaticBody3D;
             var rampCol = ramp == null ? null : FindByType<CollisionShape3D>(ramp);
             Check(ramp != null && rampCol != null
@@ -961,12 +976,12 @@ namespace DormitoryNotes.Audit
                 $"双栏板：hall_stair_rail 6 段资产在树（实={railSegs}），碰撞盒 4.129×1.0×0.06 " +
                 $"与可视同尺寸，端部 x≈{railX0 - railSin:F2} 不侵入门洞");
 
-            Check(slabE != null && slabS != null && slabEBox != null && slabSBox != null
-                  && slabE.GlobalPosition.X - slabEBox.Size.X / 2f <= 12.69f
-                  && slabE.GlobalPosition.X + slabEBox.Size.X / 2f >= 24.99f
+            Check(eBox != null && sBox != null
+                  && eBox.Value.Position.X <= 12.69f
+                  && eBox.Value.End.X >= 24.99f
                   // 走廊 z∈[-84,-82]：E 板从 -84 铺到 -82.6，S 板从 -82.6 接续
-                  && Mathf.Abs(slabE.GlobalPosition.Z - slabEBox.Size.Z / 2f + 84f) < 0.01f
-                  && Mathf.Abs(slabS.GlobalPosition.Z - slabSBox.Size.Z / 2f + 82.6f) < 0.01f,
+                  && Mathf.Abs(eBox.Value.Position.Z + 84f) < 0.01f
+                  && Mathf.Abs(sBox.Value.Position.Z + 82.6f) < 0.01f,
                 "AUD-286", "2F 走廊沿南墙无缺口：x∈[12.68,25.7]、z∈[-84,-82] 均有 3.0 板面");
         }
 
@@ -1565,14 +1580,37 @@ namespace DormitoryNotes.Audit
             // 改布局/改 salt 时要同步这里（与旧版「4 片」同口径：钉住场景清单）。
             Check(CountByPrefix(_spike, "WGlow") == 25, "AUD-411",
                 $"夜景窗光 25 件＝宿舍 2 + 主楼 14 + 两翼 9（实={CountByPrefix(_spike, "WGlow")}）");
+            // B6（2026-12-24）：亮窗片由代码 BoxMesh 迁到 facade_residual_s72.glb 真模
+            // （ArrayMesh）。判据同步升级（不是放宽）：除类型外逐片核对共享发光材质实例
+            // 身份与旧盒等价包络——比原「是 BoxMesh」更严，改名/换材质/改尺寸都会红。
+            StandardMaterial3D? teachGlow = GeometryKit.GetCached("WindowGlowLit");
+            StandardMaterial3D? dormGlow = GeometryKit.GetCached("WindowGlowDorm");
             bool allGlow = true;
-            foreach (string name in new[] { "WGlowT_0", "WGlowT_1", "WGlowD_0", "WGlowD_1" })
+            string firstBad = string.Empty;
+            foreach ((string name, StandardMaterial3D? mat, Vector3 size) in new[]
+                     {
+                         ("WGlowT_0", teachGlow, new Vector3(1.74f, 1.44f, 0.012f)),
+                         ("WGlowT_1", teachGlow, new Vector3(1.74f, 1.44f, 0.012f)),
+                         ("WGlowD_0", dormGlow, new Vector3(1.42f, 1.26f, 0.012f)),
+                         ("WGlowD_1", dormGlow, new Vector3(1.42f, 1.26f, 0.012f)),
+                     })
             {
                 MeshInstance3D? glow = FindNodeByName(_spike, name) as MeshInstance3D;
-                if (glow?.Mesh is not BoxMesh)
+                Aabb? aabb = glow?.Mesh?.GetAabb();
+                bool ok = glow != null
+                          && glow.Mesh is ArrayMesh
+                          && glow.MaterialOverride == mat
+                          && aabb != null
+                          && aabb.Value.Size.DistanceTo(size) < 0.005f;
+                if (!ok)
+                {
                     allGlow = false;
+                    if (firstBad.Length == 0)
+                        firstBad = name;
+                }
             }
-            Check(allGlow, "AUD-412", "窗光片均为 BoxMesh（发光材质语义）");
+            Check(allGlow, "AUD-412",
+                $"窗光片均为真模 ArrayMesh + 共享发光材质 + 等价包络（旧：BoxMesh；首违：{firstBad}）");
         }
 
         private void AuditFacadeDetails()
@@ -1630,11 +1668,17 @@ namespace DormitoryNotes.Audit
             // （teach_window_module.glb / _open.glb）：框 84 一档 + 玻璃关闭 76 / 内倒 8 两档；
             // D（2026-12-20）真模窗：宿舍 20 樘改 Blender 真模窗模块 dorm_window_real.glb
             // （框 20 + 玻璃 20 两档）；旧三批只余食堂 7 樘（玻璃 7 / 框 42=6×7 / 台 7）。
+            // B2b（2026-12-23）：食堂 7 樘真模窗模块拆南墙 3（主批）+ 山墙 4（_Gable 批，因既存墙洞宽 1.6/1.8 两型），
+// 玻璃/框/台各按两批实例数合计 7（缺批时合计 <7 直接红）。
             var glassBatch = FindNodeByName(_spike, "Vis_WinGlassBatch") as MultiMeshInstance3D;
             var frameBatch = FindNodeByName(_spike, "Vis_WinFrameBatch") as MultiMeshInstance3D;
             var sillBatch = FindNodeByName(_spike, "Vis_WinSillBatch") as MultiMeshInstance3D;
-            int glassN = glassBatch?.Multimesh?.InstanceCount ?? -1;
-            int frameN = frameBatch?.Multimesh?.InstanceCount ?? -1;
+            var glassBatchGable = FindNodeByName(_spike, "Vis_WinGlassBatch_Gable") as MultiMeshInstance3D;
+            var frameBatchGable = FindNodeByName(_spike, "Vis_WinFrameBatch_Gable") as MultiMeshInstance3D;
+            int glassN = (glassBatch?.Multimesh?.InstanceCount ?? -1)
+                + (glassBatchGable?.Multimesh?.InstanceCount ?? -1);
+            int frameN = (frameBatch?.Multimesh?.InstanceCount ?? -1)
+                + (frameBatchGable?.Multimesh?.InstanceCount ?? -1);
             int sillN = sillBatch?.Multimesh?.InstanceCount ?? -1;
             int teachFrameN = (FindNodeByName(_spike, "Vis_TeachWinFrameBatch") as MultiMeshInstance3D)
                 ?.Multimesh?.InstanceCount ?? -1;
@@ -1646,14 +1690,28 @@ namespace DormitoryNotes.Audit
                 ?.Multimesh?.InstanceCount ?? -1;
             int dormGlassN = (FindNodeByName(_spike, "Vis_DormWinGlassBatch") as MultiMeshInstance3D)
                 ?.Multimesh?.InstanceCount ?? -1;
+            // B2a（2026-12-23）：教学楼二/三 56 樘真模窗（框 56 / 关玻璃 50 + 内倒 6 / 背板 56 / 窗套 56）
+            int tbFrameN = (FindNodeByName(_spike, "Vis_TBWinFrameBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int tbGlassN = (FindNodeByName(_spike, "Vis_TBWinGlassBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int tbOpenN = (FindNodeByName(_spike, "Vis_TBWinOpenGlassBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int tbBackdropN = (FindNodeByName(_spike, "Vis_TBWinBackdropBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
+            int tbSurroundN = (FindNodeByName(_spike, "Vis_TBWinSurroundBatch") as MultiMeshInstance3D)
+                ?.Multimesh?.InstanceCount ?? -1;
             Check(teachFrameN == 84 && teachGlassN == 76 && teachOpenN == 8
-                  && glassN == 7 && frameN == 42 && sillN == 7
-                  && dormFrameN == 20 && dormGlassN == 20,
-                "AUD-707", $"S11/D 立面开窗：教学楼窗模块 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
-                $"食堂 7 樘旧三批（玻璃{glassN}/框{frameN}/台{sillN}），" +
-                $"宿舍 20 樘真模窗模块（框{dormFrameN}/玻璃{dormGlassN}）");
-            Check(CountCollidersUnderPrefixes(_spike, "Vis_Win", "Vis_TeachWin") == 0, "AUD-708",
-                "P9/S11 立面开窗零碰撞（纯视觉件）");
+                  && glassN == 7 && frameN == 7 && sillN == 7
+                  && dormFrameN == 20 && dormGlassN == 20
+                  && tbFrameN == 56 && tbGlassN == 50 && tbOpenN == 6
+                  && tbBackdropN == 56 && tbSurroundN == 56,
+                "AUD-707", $"S11/D/B2 立面开窗：主楼 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
+                $"食堂 7 樘真模窗模块（框{frameN}/玻璃{glassN}/台{sillN}），" +
+                $"宿舍 20 樘真模窗模块（框{dormFrameN}/玻璃{dormGlassN}），" +
+                $"教学楼二/三 56 樘真模窗（框{tbFrameN}/玻璃{tbGlassN}+内倒{tbOpenN}/背板{tbBackdropN}/套{tbSurroundN}）");
+            Check(CountCollidersUnderPrefixes(_spike, "Vis_Win", "Vis_TeachWin", "Vis_TBWin") == 0, "AUD-708",
+                "P9/S11/B2 立面开窗零碰撞（纯视觉件）");
 
             // P9-C2（2026-11-18）：主路/湖岸补 10 棵程序化树（树干碰撞保留，
             // 只钉数量与命名，不重开既有 Tree_Legacy_Bark004 口径）。
@@ -1688,12 +1746,17 @@ namespace DormitoryNotes.Audit
                 }
                 MeshInstance3D? slab = FindNodeByName(_spike, pair.Value + "_RoofTrim") as MeshInstance3D;
                 MeshInstance3D? cap = FindNodeByName(_spike, "ParapetCap_" + pair.Key + "_F") as MeshInstance3D;
-                if (slab?.Mesh is not BoxMesh slabMesh || slabMesh.Size.Y > 0.7f)
+                // B1（2026-12-22）：宿舍屋面薄板换真模 GLB（ArrayMesh，不再是 BoxMesh）；
+                // 判据改读 Mesh.GetAabb().Size.Y ≤ 0.7，并以板顶世界标高（Position + AABB）
+                // 与压顶节点 Position.Y 保持「压顶顶面高于屋脊」关系（食堂代码薄板同一判据）。
+                Aabb? slabAabb = slab?.Mesh?.GetAabb();
+                if (slab == null || slabAabb == null || slabAabb.Value.Size.Y > 0.7f)
                 {
                     roofOk = false;
                     break;
                 }
-                if (cap == null || cap.Position.Y + 0.03f <= slab.Position.Y + slabMesh.Size.Y * 0.5f)
+                float slabTopY = slab.Position.Y + slabAabb.Value.Position.Y + slabAabb.Value.Size.Y;
+                if (cap == null || cap.Position.Y + 0.03f <= slabTopY)
                 {
                     roofOk = false;
                     break;
@@ -1906,6 +1969,90 @@ namespace DormitoryNotes.Audit
             }
             Check(dorm2fBulbs, "AUD-495",
                 "宿舍 2F 走廊灯 2 盏常亮：0.85/7m/(1,0.9,0.7)/y=5.66，名称不入 DayNight 收集组");
+
+            // AUD-813（V4b，2026-12-25）：夜晚光照关键不变量（headless 可判）。
+            // ① B1a 夜环境光分量下限与夜天曝光；② B3b 窗光分波熄灯（教学楼三波、
+            // 宿舍两片均在 23:30 组灭点前分波、最后一片同刻灭）。
+            // 只锁「最稳定的常量/纯逻辑」，不判渲染结果；B1a/B3b 被误改回旧档即报红。
+            var v4bLighting = FindByType<World.DayNightLighting>(_spike);
+            Color nightAmb = new Color();
+            float nightSkyExposure = 0f;
+            if (v4bLighting != null)
+            {
+                Variant amb = v4bLighting.Get("_nightAmbientColor");
+                if (amb.VariantType == Variant.Type.Color)
+                    nightAmb = amb.AsColor();
+                Variant exp = v4bLighting.Get("_nightSkyExposure");
+                if (exp.VariantType == Variant.Type.Float)
+                    nightSkyExposure = exp.AsSingle();
+            }
+
+            bool ambientOk = nightAmb.R >= 0.26f && nightAmb.G >= 0.30f && nightAmb.B >= 0.40f;
+            bool exposureOk = Mathf.Abs(nightSkyExposure - 0.28f) < 0.001f;
+            bool wavesOk =
+                WindowLightRules.OffMinuteForPiece(WindowLightGroup.Teaching, 0) == 1320
+                && WindowLightRules.OffMinuteForPiece(WindowLightGroup.Teaching, 1) == 1335
+                && WindowLightRules.OffMinuteForPiece(WindowLightGroup.Teaching, 2) == 1350
+                && WindowLightRules.OffMinuteForPiece(WindowLightGroup.Dormitory, 0) == 1405
+                && WindowLightRules.OffMinuteForPiece(WindowLightGroup.Dormitory, 1) == 1410;
+            Check(ambientOk && exposureOk && wavesOk, "AUD-813",
+                $"V4b 夜照不变量：ambient>=({nightAmb.R:F2},{nightAmb.G:F2},{nightAmb.B:F2}) " +
+                $"nightSkyExposure={nightSkyExposure:F2} waves(teach 0/1/2,dorm 0/1)=" +
+                $"{WindowLightRules.OffMinuteForPiece(WindowLightGroup.Teaching, 0)}/" +
+                $"{WindowLightRules.OffMinuteForPiece(WindowLightGroup.Teaching, 1)}/" +
+                $"{WindowLightRules.OffMinuteForPiece(WindowLightGroup.Teaching, 2)}," +
+                $"{WindowLightRules.OffMinuteForPiece(WindowLightGroup.Dormitory, 0)}/" +
+                $"{WindowLightRules.OffMinuteForPiece(WindowLightGroup.Dormitory, 1)}");
+
+            // AUD-814（V4c，2026-12-25）：黄昏暗斑 C1 关键上限（headless 可判）。
+            // 锁「保留但大幅减弱」的三条峰值：meteor/storm 峰值落在 [0.30,0.50]、
+            // cloud_cover 上限落在 [0.80,0.86]。被误改回旧档（1.0/0.72/0.97）或
+            // 直接移除流星（恒 0）都会报红；只读导出字段，不依赖渲染结果。
+            var v4cLighting = FindByType<World.DayNightLighting>(_spike);
+            float meteorPeak = 0f;
+            float stormPeak = 0f;
+            float cloudMax = 1f;
+            if (v4cLighting != null)
+            {
+                Variant mp = v4cLighting.Get("_v4cDuskMeteorPeak");
+                if (mp.VariantType == Variant.Type.Float)
+                    meteorPeak = mp.AsSingle();
+                Variant sp = v4cLighting.Get("_v4cDuskStormPeak");
+                if (sp.VariantType == Variant.Type.Float)
+                    stormPeak = sp.AsSingle();
+                Variant cm = v4cLighting.Get("_v4cCloudCoverMax");
+                if (cm.VariantType == Variant.Type.Float)
+                    cloudMax = cm.AsSingle();
+            }
+
+            bool v4cOk = meteorPeak >= 0.30f && meteorPeak <= 0.50f
+                && stormPeak >= 0.30f && stormPeak <= 0.50f
+                && cloudMax >= 0.80f && cloudMax <= 0.86f;
+            Check(v4cOk, "AUD-814",
+                $"V4c 黄昏暗斑不变量：meteor_peak={meteorPeak:F2}（[0.30,0.50]）" +
+                $"storm_peak={stormPeak:F2}（[0.30,0.50]）cloud_max={cloudMax:F2}（[0.80,0.86]）");
+
+            // AUD-815（V4e，2026-12-26）：夜补光再平衡（B 方案）——路灯池距离地板区间。
+            // LampPoolFloor 是 private const（使用点编译期内联），既非导出属性也拿不到实例值，
+            // 故按字面量常量反射读取；读不到即报红，不伪造 PASS。
+            float lampPoolFloor = -1f;
+            FieldInfo? floorField = typeof(World.DayNightLighting).GetField(
+                "LampPoolFloor",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            if (floorField != null && floorField.FieldType == typeof(float))
+            {
+                try
+                {
+                    lampPoolFloor = (float)(floorField.GetValue(null) ?? -1f);
+                }
+                catch (Exception)
+                {
+                    lampPoolFloor = -1f;
+                }
+            }
+            bool poolFloorOk = lampPoolFloor >= 0.28f && lampPoolFloor <= 0.34f;
+            Check(poolFloorOk, "AUD-815",
+                $"V4e 路灯光斑距离地板：LampPoolFloor={lampPoolFloor:F2}（∈[0.28,0.34]）");
         }
 
         private void AuditIndoorGuardClearance()
@@ -2092,11 +2239,17 @@ namespace DormitoryNotes.Audit
                 "AUD-525", "首桶落位 (3.5,0,-2)（校门内东）");
 
             Node3D? pole = FindNodeByName(_spike, "Flagpole") as Node3D;
-            CylinderMesh? poleMesh = pole?.GetNodeOrNull<MeshInstance3D>("Pole")?.Mesh as CylinderMesh;
+            MeshInstance3D? poleNode = pole?.GetNodeOrNull<MeshInstance3D>("Pole");
+            Aabb poleAabb = poleNode != null ? poleNode.GetAabb() : new Aabb();
+            bool poleModelOk = poleNode != null
+                && poleNode.Mesh is ArrayMesh
+                && poleNode.Position.DistanceTo(new Vector3(0, 5.5f, 0)) < 0.01f
+                && poleAabb.Position.DistanceTo(new Vector3(-0.16f, -5.5f, -0.16f)) < 0.01f
+                && poleAabb.Size.DistanceTo(new Vector3(0.32f, 11f, 0.32f)) < 0.01f;
             Check(pole != null
                   && pole.GlobalPosition.DistanceTo(new Vector3(-17.5f, 0, -30)) < 0.01f
-                  && poleMesh?.Height == 11f && poleMesh.TopRadius == 0.16f,
-                "AUD-526", "旗杆落位 (-17.5,0,-30)（S16 从球门里挪出 5.8m），杆 r0.16×h11（源仓尺寸）");
+                  && poleModelOk,
+                "AUD-526", "旗杆落位 (-17.5,0,-30)（S16 从球门里挪出 5.8m），Pole 真模 ArrayMesh 等价包络 0.32×11×0.32（源仓 r0.16×h11）");
 
             Check(CountCollidersUnderPrefixes(_spike, "SeatBody") == 6
                   && CountCollidersUnderPrefixes(_spike, "TrashBody") == 5
@@ -3303,27 +3456,1203 @@ namespace DormitoryNotes.Audit
             Check(bandsOk, "AUD-607", "土带 4 条本体保留碰撞（翻墙后站立面）");
         }
 
+        /// <summary>
+        /// AUD-801（V1a/s73，2026-12-24）：外围地形与远景层。
+        /// V1_Backdrop 组在树、6 个约定节点齐备、组内零碰撞；
+        /// V1_Backdrop_OuterTerrain 为 ArrayMesh 的 MeshInstance3D 且挂共享材质（AUD-541 口径）。
+        /// </summary>
+        private void AuditV1Backdrop()
+        {
+            var group = FindNodeByName(_spike, "V1_Backdrop") as Node3D;
+            string[] names =
+            {
+                "V1_Backdrop_OuterTerrain",
+                "V1_Backdrop_Skyline_A", "V1_Backdrop_Skyline_B",
+                "V1_Backdrop_FarTree_A", "V1_Backdrop_FarTree_B", "V1_Backdrop_FarTree_C",
+            };
+            int found = 0;
+            foreach (string name in names)
+            {
+                if (group?.GetNodeOrNull<Node3D>(name) != null)
+                    found++;
+            }
+            var terrain = group?.GetNodeOrNull<MeshInstance3D>("V1_Backdrop_OuterTerrain");
+            bool terrainOk = terrain != null && terrain.Mesh is ArrayMesh
+                && GeometryKit.IsSharedMaterial(terrain.MaterialOverride)
+                && terrain.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off;
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+            Check(group != null && found == names.Length && colliders == 0 && terrainOk, "AUD-801",
+                $"V1a 外围远景层：V1_Backdrop 组/6 节点（实={found}/{names.Length}）/零碰撞" +
+                $"（实={colliders}）/OuterTerrain=ArrayMesh+共享材质+不投影（实={terrainOk}）");
+        }
+
+        /// <summary>
+        /// AUD-802（V1b/s74，2026-12-24）：墙根绿带与边界树篱。
+        /// V1_Boundary 组在树、5 个 MultiMesh 节点齐备、组内零碰撞、全部材质走
+        /// GeometryKit 共享缓存且不投影；实例数锁定绿篱 75–90 段 / 灌木 35–45 团。
+        /// </summary>
+        private void AuditV1Boundary()
+        {
+            var group = FindNodeByName(_spike, "V1_Boundary") as Node3D;
+            string[] names =
+            {
+                "V1_Boundary_Hedge_A", "V1_Boundary_Hedge_B", "V1_Boundary_Hedge_C",
+                "V1_Boundary_Shrub_A", "V1_Boundary_Shrub_B",
+            };
+            int found = 0;
+            bool nodesOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            int hedgeCount = 0;
+            int shrubCount = 0;
+            foreach (string name in names)
+            {
+                var node = group?.GetNodeOrNull<MultiMeshInstance3D>(name);
+                if (node == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                found++;
+                if (name.Contains("Hedge"))
+                    hedgeCount += node.Multimesh?.InstanceCount ?? 0;
+                else
+                    shrubCount += node.Multimesh?.InstanceCount ?? 0;
+
+                if (!GeometryKit.IsSharedMaterial(node.MaterialOverride))
+                    matsOk = false;
+                if (node.Multimesh?.Mesh == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                for (int i = 0; i < node.Multimesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (!GeometryKit.IsSharedMaterial(node.Multimesh.Mesh.SurfaceGetMaterial(i)))
+                        matsOk = false;
+                }
+                if (node.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
+                    shadowOk = false;
+            }
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+            bool countsOk = hedgeCount >= 75 && hedgeCount <= 90
+                            && shrubCount >= 35 && shrubCount <= 45;
+            Check(group != null && nodesOk && found == names.Length && colliders == 0
+                  && matsOk && shadowOk && countsOk, "AUD-802",
+                $"V1b 墙根绿带：V1_Boundary 组/5 MultiMesh（实={found}/{names.Length}）/零碰撞" +
+                $"（实={colliders}）/共享材质+不投影（实={matsOk}/{shadowOk}）/" +
+                $"绿篱 {hedgeCount} 段、灌木 {shrubCount} 团（预算 75-90 / 35-45）");
+        }
+
+        /// <summary>
+        /// AUD-803（V1c/s75，2026-12-25）：校内树阵与三层绿化。
+        /// V1_Trees 组在树、9 个约定 MultiMesh 节点齐备、组内零碰撞；逐表面材质
+        /// 走 GeometryKit 共享缓存；本批统一不投影（dc 预算触顶）；实例数锁定
+        /// 校内乔木 50–60 / 灌木 60–75 / 树池 16–20 / 墙外树线 40–50，且树-树
+        /// 最小间距 ≥3.5m、灌木-灌木 ≥1.2m（实例变换实算）。
+        /// </summary>
+        private void AuditV1CampusTrees()
+        {
+            var group = FindNodeByName(_spike, "V1_Trees") as Node3D;
+            string[] names =
+            {
+                "V1_Trees_Interior_Camphor_A", "V1_Trees_Interior_Plane_B",
+                "V1_Trees_Interior_Cedar_C", "V1_Trees_Interior_Osmanthus_D",
+                "V1_Trees_Line_A", "V1_Trees_Line_B",
+                "V1_Trees_Pits",
+                "V1_Trees_Shrubs_A", "V1_Trees_Shrubs_B",
+            };
+            int found = 0;
+            bool nodesOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            int treeCount = 0;
+            int shrubCount = 0;
+            int pitCount = 0;
+            int lineCount = 0;
+            var treePts = new List<Vector3>();
+            var shrubPts = new List<Vector3>();
+            foreach (string name in names)
+            {
+                var node = group?.GetNodeOrNull<MultiMeshInstance3D>(name);
+                if (node == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                found++;
+                var mm = node.Multimesh;
+                if (mm == null || mm.Mesh == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                for (int i = 0; i < mm.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (!GeometryKit.IsSharedMaterial(mm.Mesh.SurfaceGetMaterial(i)))
+                        matsOk = false;
+                }
+                if (node.MaterialOverride != null
+                    && !GeometryKit.IsSharedMaterial(node.MaterialOverride))
+                    matsOk = false;
+
+                // 本批统一不投影（近景投影可开但非强制；开投影会把 dc 顶到预算上限）。
+                if (node.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
+                    shadowOk = false;
+
+                // 实例数从 MultiMesh 读；落点/间距用装配期静态摆放账
+                // （headless 下 GetInstanceTransform 恒零，不能作间距依据）。
+                if (name.StartsWith("V1_Trees_Shrubs_", StringComparison.Ordinal))
+                    shrubCount += mm.InstanceCount;
+                else if (name == "V1_Trees_Pits")
+                    pitCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Trees_Line_", StringComparison.Ordinal))
+                    lineCount += mm.InstanceCount;
+                else
+                    treeCount += mm.InstanceCount;
+            }
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+            foreach (Vector2 p in CampusSpike.V1TreePoints)
+                treePts.Add(new Vector3(p.X, 0f, p.Y));
+            foreach (Vector2 p in CampusSpike.V1ShrubPoints)
+                shrubPts.Add(new Vector3(p.X, 0f, p.Y));
+            float treeGap = CampusSpike.V1TreeMinGap;
+            float shrubGap = CampusSpike.V1ShrubMinGap;
+            bool countsOk = treeCount >= 50 && treeCount <= 60
+                            && shrubCount >= 60 && shrubCount <= 75
+                            && pitCount >= 16 && pitCount <= 20
+                            && lineCount >= 40 && lineCount <= 50;
+            bool spacingOk = treeGap >= 3.5f - 1e-3f && shrubGap >= 1.2f - 1e-3f;
+            Check(group != null && nodesOk && found == names.Length && colliders == 0
+                  && matsOk && shadowOk && countsOk && spacingOk, "AUD-803",
+                $"V1c 校内树阵：V1_Trees 组/9 MultiMesh（实={found}/{names.Length}）/零碰撞" +
+                $"（实={colliders}）/共享材质+投影口径（实={matsOk}/{shadowOk}）/" +
+                $"乔木 {treeCount} 棵（50-60）、灌木 {shrubCount} 团（60-75）、" +
+                $"树池 {pitCount} 个（16-20）、树线 {lineCount} 棵（40-50）；" +
+                $"最小间距 树={treeGap:F2}m 灌木={shrubGap:F2}m");
+        }
+
+        /// <summary>
+        /// AUD-804（V1d/s76，2026-12-25）：街具与生活道具 + 停车场绿化。
+        /// V1_Street 组在树、12 个约定 MultiMesh 节点齐备（Bike_B / Shrub_B 因 dc 预算不实例化）、
+        /// 组内零碰撞；逐表面材质走 GeometryKit 共享缓存；本批统一不投影（dc 预算触顶）；实例数锁定
+        /// 单车 14–18 / 车架 2–4 / 车棚 2 / 宣传栏 2–3 / 横幅 4–6 / 路桩 16–24 /
+        /// 垃圾箱 6–8 / 配电箱 2–3 / 货箱 12–18 / 停车树 8–12 / 树池 8–12 / 灌木 8–14；
+        /// 树-树 ≥3.5m、灌木-灌木 ≥1.2m、树池-树池 ≥2.2m、路桩-路桩 ≥1.2m，
+        /// 且新树与 V1c 既有树 ≥3.5m、新灌木与 V1c 既有灌木 ≥1.2m、
+        /// 新树池与 V1c 既有树池 ≥2.2m（装配期静态摆放账实算）。
+        /// </summary>
+        private void AuditV1StreetLife()
+        {
+            var group = FindNodeByName(_spike, "V1_Street") as Node3D;
+            string[] names =
+            {
+                "V1_Street_Bikes_A", "V1_Street_BikeRacks",
+                "V1_Street_BikeShelters", "V1_Street_NoticeBoards", "V1_Street_Banners",
+                "V1_Street_Bollards", "V1_Street_TrashBins", "V1_Street_UtilityBoxes",
+                "V1_Street_Crates", "V1_Street_Trees_Plane_B", "V1_Street_Pits",
+                "V1_Street_Shrubs_A",
+            };
+            int found = 0;
+            bool nodesOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            int bikeCount = 0;
+            int rackCount = 0;
+            int shelterCount = 0;
+            int boardCount = 0;
+            int bannerCount = 0;
+            int bollardCount = 0;
+            int binCount = 0;
+            int boxCount = 0;
+            int crateCount = 0;
+            foreach (string name in names)
+            {
+                var node = group?.GetNodeOrNull<MultiMeshInstance3D>(name);
+                if (node == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                found++;
+                var mm = node.Multimesh;
+                if (mm == null || mm.Mesh == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                for (int i = 0; i < mm.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (!GeometryKit.IsSharedMaterial(mm.Mesh.SurfaceGetMaterial(i)))
+                        matsOk = false;
+                }
+                if (node.MaterialOverride != null
+                    && !GeometryKit.IsSharedMaterial(node.MaterialOverride))
+                    matsOk = false;
+                if (node.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
+                    shadowOk = false;
+
+                if (name.StartsWith("V1_Street_Bikes_", StringComparison.Ordinal))
+                    bikeCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_BikeRacks"))
+                    rackCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_BikeShelters"))
+                    shelterCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_NoticeBoards"))
+                    boardCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_Banners"))
+                    bannerCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_Bollards"))
+                    bollardCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_TrashBins"))
+                    binCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_UtilityBoxes"))
+                    boxCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Street_Crates"))
+                    crateCount += mm.InstanceCount;
+            }
+            int treeCount = CampusSpike.V1StreetTreeCount;
+            int pitCount = CampusSpike.V1StreetPitCount;
+            int shrubCount = CampusSpike.V1StreetShrubCount;
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+
+            float treeGap = CampusSpike.V1StreetTreeMinGap;
+            float shrubGap = CampusSpike.V1StreetShrubMinGap;
+            float pitGap = CampusSpike.V1StreetPitMinGap;
+            float bollardGap = CampusSpike.V1StreetBollardMinGap;
+            float crossTree = V1MinLedgerGap(CampusSpike.V1StreetTreePoints,
+                CampusSpike.V1TreePoints);
+            float crossShrub = V1MinLedgerGap(CampusSpike.V1StreetShrubPoints,
+                CampusSpike.V1ShrubPoints);
+            float crossPit = V1MinLedgerGap(CampusSpike.V1StreetPitPoints,
+                CampusSpike.V1PitPoints);
+            float treeShrub = V1MinLedgerGap(CampusSpike.V1StreetTreePoints,
+                CampusSpike.V1StreetShrubPoints);
+
+            bool countsOk = bikeCount >= 14 && bikeCount <= 18
+                            && rackCount >= 2 && rackCount <= 4
+                            && shelterCount == 2
+                            && boardCount >= 2 && boardCount <= 3
+                            && bannerCount >= 4 && bannerCount <= 6
+                            && bollardCount >= 16 && bollardCount <= 24
+                            && binCount >= 6 && binCount <= 8
+                            && boxCount >= 2 && boxCount <= 3
+                            && crateCount >= 12 && crateCount <= 18
+                            && treeCount >= 8 && treeCount <= 12
+                            && pitCount >= 8 && pitCount <= 12
+                            && shrubCount >= 8 && shrubCount <= 14;
+            bool spacingOk = treeGap >= 3.5f - 1e-3f
+                             && shrubGap >= 1.2f - 1e-3f
+                             && pitGap >= 2.2f - 1e-3f
+                             && bollardGap >= 1.2f - 1e-3f
+                             && crossTree >= 3.5f - 1e-3f
+                             && crossShrub >= 1.2f - 1e-3f
+                             && crossPit >= 2.2f - 1e-3f
+                             && treeShrub >= 1.2f - 1e-3f;
+            Check(group != null && nodesOk && found == names.Length && colliders == 0
+                  && matsOk && shadowOk && countsOk && spacingOk, "AUD-804",
+                $"V1d 街具+停车场绿化：V1_Street 组/12 MultiMesh（实={found}/{names.Length}）/" +
+                $"零碰撞（实={colliders}）/共享材质+不投影（实={matsOk}/{shadowOk}）/" +
+                $"单车 {bikeCount}（14-18）、车架 {rackCount}（2-4）、车棚 {shelterCount}、" +
+                $"宣传栏 {boardCount}（2-3）、横幅 {bannerCount}（4-6）、" +
+                $"路桩 {bollardCount}（16-24）、垃圾箱 {binCount}（6-8）、" +
+                $"配电箱 {boxCount}（2-3）、货箱 {crateCount}（12-18）、" +
+                $"停车树 {treeCount}（8-12）、树池 {pitCount}（8-12）、灌木 {shrubCount}（8-14）；" +
+                $"最小间距 树={treeGap:F2} 灌木={shrubGap:F2} 树池={pitGap:F2} " +
+                $"路桩={bollardGap:F2} 跨批 树={crossTree:F2} 灌木={crossShrub:F2} " +
+                $"树池={crossPit:F2} 树-灌={treeShrub:F2}");
+        }
+
+        /// <summary>两个摆放账之间的最小 XZ 距离（任一方为空返回正无穷）。</summary>
+        private static float V1MinLedgerGap(List<Vector2> a, List<Vector2> b)
+        {
+            float best = float.PositiveInfinity;
+            foreach (Vector2 pa in a)
+            {
+                foreach (Vector2 pb in b)
+                {
+                    float dx = pa.X - pb.X;
+                    float dz = pa.Y - pb.Y;
+                    float d = MathF.Sqrt(dx * dx + dz * dz);
+                    if (d < best)
+                        best = d;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// AUD-805（V1e/s77，2026-12-25）：湖岸与草坪地被。
+        /// V1_Shore 组在树、5 个约定 MultiMesh 节点齐备（芦苇 / 卵石 / 花 2 色 / 草）、
+        /// 组内零碰撞；逐表面材质走 GeometryKit 共享缓存；本批统一不投影（dc 预算触顶）；
+        /// 实例数锁定 芦苇 60–75 / 卵石 40–55 / 花合计 30–38 / 草 100–130；
+        /// 间距（装配期静态摆放账实算）芦苇自 ≥0.5、卵石自 ≥1.0、花自 ≥1.5、
+        /// 草自 ≥0.35、草-既有占据点 ≥0.5、芦苇-卵石 / 芦苇-花 / 卵石-花 ≥0.6。
+        /// </summary>
+        private void AuditV1ShoreDetail()
+        {
+            var group = FindNodeByName(_spike, "V1_Shore") as Node3D;
+            string[] names =
+            {
+                "V1_Shore_Reeds", "V1_Shore_Pebbles",
+                "V1_Shore_Flowers_Cream", "V1_Shore_Flowers_Pink",
+                "V1_Shore_Grass",
+            };
+            int found = 0;
+            bool nodesOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            int reedCount = 0;
+            int pebbleCount = 0;
+            int creamCount = 0;
+            int pinkCount = 0;
+            int grassCount = 0;
+            foreach (string name in names)
+            {
+                var node = group?.GetNodeOrNull<MultiMeshInstance3D>(name);
+                if (node == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                found++;
+                var mm = node.Multimesh;
+                if (mm == null || mm.Mesh == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                for (int i = 0; i < mm.Mesh.GetSurfaceCount(); i++)
+                {
+                    if (!GeometryKit.IsSharedMaterial(mm.Mesh.SurfaceGetMaterial(i)))
+                        matsOk = false;
+                }
+                if (node.MaterialOverride != null
+                    && !GeometryKit.IsSharedMaterial(node.MaterialOverride))
+                    matsOk = false;
+                if (node.CastShadow != GeometryInstance3D.ShadowCastingSetting.Off)
+                    shadowOk = false;
+
+                if (name.StartsWith("V1_Shore_Reeds", StringComparison.Ordinal))
+                    reedCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Shore_Pebbles"))
+                    pebbleCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Shore_Flowers_Cream"))
+                    creamCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Shore_Flowers_Pink"))
+                    pinkCount += mm.InstanceCount;
+                else if (name.StartsWith("V1_Shore_Grass"))
+                    grassCount += mm.InstanceCount;
+            }
+            int flowerTotal = creamCount + pinkCount;
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+
+            var flowers = new List<Vector2>(CampusSpike.V1ShoreFlowerCreamPoints);
+            flowers.AddRange(CampusSpike.V1ShoreFlowerPinkPoints);
+            float reedGap = CampusSpike.V1ShoreReedMinGap;
+            float pebbleGap = CampusSpike.V1ShorePebbleMinGap;
+            float flowerGap = CampusSpike.V1ShoreFlowerMinGap;
+            float grassGap = CampusSpike.V1ShoreGrassMinGap;
+            float reedPebble = CampusSpike.V1ShoreReedPebbleGap;
+            float reedFlower = CampusSpike.V1ShoreReedFlowerGap;
+            float pebbleFlower = CampusSpike.V1ShorePebbleFlowerGap;
+            float grassExisting = CampusSpike.V1ShoreGrassVsExistingGap;
+
+            bool countsOk = reedCount >= 60 && reedCount <= 75
+                            && pebbleCount >= 40 && pebbleCount <= 55
+                            && flowerTotal >= 30 && flowerTotal <= 38
+                            && grassCount >= 100 && grassCount <= 130;
+            bool spacingOk = reedGap >= 0.5f - 1e-3f
+                             && pebbleGap >= 1.0f - 1e-3f
+                             && flowerGap >= 1.5f - 1e-3f
+                             && grassGap >= 0.35f - 1e-3f
+                             && grassExisting >= 0.5f - 1e-3f
+                             && reedPebble >= 0.6f - 1e-3f
+                             && reedFlower >= 0.6f - 1e-3f
+                             && pebbleFlower >= 0.6f - 1e-3f;
+            Check(group != null && nodesOk && found == names.Length && colliders == 0
+                  && matsOk && shadowOk && countsOk && spacingOk, "AUD-805",
+                $"V1e 湖岸地被：V1_Shore 组/5 MultiMesh（实={found}/{names.Length}）/" +
+                $"零碰撞（实={colliders}）/共享材质+不投影（实={matsOk}/{shadowOk}）/" +
+                $"芦苇 {reedCount}（60-75）、卵石 {pebbleCount}（40-55）、" +
+                $"花 {flowerTotal}（30-38，cream/pink=" +
+                $"{creamCount}/{pinkCount}）、草 {grassCount}（100-130）；" +
+                $"最小间距 芦苇={reedGap:F2} 卵石={pebbleGap:F2} 花={flowerGap:F2} " +
+                $"草={grassGap:F2} 草-既有={grassExisting:F2} " +
+                $"芦苇-卵石={reedPebble:F2} 芦苇-花={reedFlower:F2} " +
+                $"卵石-花={pebbleFlower:F2}");
+        }
+
         private void AuditPlazaTerrazzo()
         {
-            // AUD-611 转真判据（场景几何复刻批）：源仓 V07 三层环盘尺寸直译
+            // AUD-611 转真判据（场景几何复刻批）：源仓 V07 三层环盘尺寸直译。
+            // B4b（2026-12-23）：三层 CylinderMesh → Blender 真模套件 plaza_terrazzo_s64
+            // （ArrayMesh；AABB 与旧圆柱逐值等价：外 20.4×0.04 / 环 19.0×0.045 /
+            // 内 16.8×0.04）。节点名/顶面标高/零碰撞语义不变。
             MeshInstance3D? apron = FindNodeByName(_spike, "PlazaApron") as MeshInstance3D;
             MeshInstance3D? ring = FindNodeByName(_spike, "PlazaRing") as MeshInstance3D;
             MeshInstance3D? inner = FindNodeByName(_spike, "PlazaTerrazzoInner") as MeshInstance3D;
-            bool meshesOk = apron?.Mesh is CylinderMesh && ring?.Mesh is CylinderMesh
-                            && inner?.Mesh is CylinderMesh;
-            Check(meshesOk, "AUD-611", "广场三层环盘在树且均为 CylinderMesh");
+            bool meshesOk = apron?.Mesh is ArrayMesh && ring?.Mesh is ArrayMesh
+                            && inner?.Mesh is ArrayMesh;
 
-            float dApron = 0f, dRing = 0f, dInner = 0f;
-            if (apron?.Mesh is CylinderMesh apronMesh) dApron = apronMesh.TopRadius * 2f;
-            if (ring?.Mesh is CylinderMesh ringMesh) dRing = ringMesh.TopRadius * 2f;
-            if (inner?.Mesh is CylinderMesh innerMesh) dInner = innerMesh.TopRadius * 2f;
+            Vector3 szApron = apron?.GetAabb().Size ?? Vector3.Zero;
+            Vector3 szRing = ring?.GetAabb().Size ?? Vector3.Zero;
+            Vector3 szInner = inner?.GetAabb().Size ?? Vector3.Zero;
+            bool shapesOk = meshesOk
+                && Mathf.IsEqualApprox(szApron.X, 20.4f, 0.01f)
+                && Mathf.IsEqualApprox(szApron.Y, 0.04f, 0.01f)
+                && Mathf.IsEqualApprox(szRing.X, 19.0f, 0.01f)
+                && Mathf.IsEqualApprox(szRing.Y, 0.045f, 0.01f)
+                && Mathf.IsEqualApprox(szInner.X, 16.8f, 0.01f)
+                && Mathf.IsEqualApprox(szInner.Y, 0.04f, 0.01f);
+            Check(shapesOk, "AUD-611",
+                "广场三层环盘在树且均为 ArrayMesh 真模，包络与旧圆柱等价" +
+                $"（外{szApron.X:F1}×{szApron.Y:F3} / 环{szRing.X:F1}×{szRing.Y:F3} / " +
+                $"内{szInner.X:F1}×{szInner.Y:F3}）");
+
+            float dApron = szApron.X, dRing = szRing.X, dInner = szInner.X;
             Check(meshesOk && dInner < dRing && dRing < dApron, "AUD-612",
                 $"分层直径递增（内{dInner:F1} < 环{dRing:F1} < 外{dApron:F1}）");
+
+            float topApron = (apron?.Position.Y ?? 0f) + szApron.Y * 0.5f;
+            float topRing = (ring?.Position.Y ?? 0f) + szRing.Y * 0.5f;
+            float topInner = (inner?.Position.Y ?? 0f) + szInner.Y * 0.5f;
             Check(meshesOk && inner!.Position.Y > ring!.Position.Y
-                  && ring.Position.Y > apron!.Position.Y, "AUD-613",
-                "分层顶面抬升（内盘 > 压边环 > 散水，无 Z-fighting）");
+                  && ring.Position.Y > apron!.Position.Y
+                  && Mathf.IsEqualApprox(topApron, 0.01f, 0.01f)
+                  && Mathf.IsEqualApprox(topRing, 0.025f, 0.01f)
+                  && Mathf.IsEqualApprox(topInner, 0.035f, 0.01f), "AUD-613",
+                $"分层顶面抬升（内{topInner:F3} > 环{topRing:F3} > 外{topApron:F3}，无 Z-fighting）");
             Check(CountCollidersUnderPrefixes(_spike, "Plaza") == 0, "AUD-614",
                 "广场铺装零碰撞（碰撞唯一真源仍为 Ground）");
+        }
+
+        /// <summary>
+        /// AUD-806（V2a，2026-12-25）：09 机位左侧空山墙治理——教学楼右翼东端山墙。
+        /// 既有 teach_wing_facade.glb 升级重导出：Vis_TeachWingFacade 组在树、8 个约定 mesh 齐备、
+        /// 单 surface、逐表面共享材质、零碰撞；右翼东山墙新增细节使 8 个 Vis_Wing* mesh 总三角面
+        /// 4728 → 5892（+1164），墙体盒本身不变（24 面）。不改节点名/材质槽/贴图/碰撞，
+        /// 不新增独立可见批次（dc 净增 0）；阴影沿用 S26 原口径 On。
+        /// </summary>
+        private void AuditV2aWingGable()
+        {
+            var group = FindNodeByName(_spike, "Vis_TeachWingFacade") as Node3D;
+            string[] names =
+            {
+                "Vis_WingWall", "Vis_WingBand", "Vis_WingFrame", "Vis_WingAc",
+                "Vis_WingSeam", "Vis_WingSill", "Vis_WingPier", "Vis_TeachLinkDeck",
+            };
+            int found = 0;
+            bool nodesOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            bool namesOk = true;
+            int totalTris = 0;
+            int wallTris = 0;
+            foreach (string name in names)
+            {
+                var node = group?.GetNodeOrNull<MeshInstance3D>(name);
+                if (node == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                found++;
+                var mesh = node.Mesh;
+                if (mesh == null || mesh.GetSurfaceCount() != 1)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                if (mesh.ResourceName != $"teach_wing_facade_{name}_mesh")
+                    namesOk = false;
+                if (!GeometryKit.IsSharedMaterial(node.MaterialOverride))
+                    matsOk = false;
+                if (node.CastShadow != GeometryInstance3D.ShadowCastingSetting.On)
+                    shadowOk = false;
+                int t = MeshTriCount(mesh);
+                totalTris += t;
+                if (name == "Vis_WingWall")
+                    wallTris = t;
+            }
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+            bool countsOk = totalTris == 5892 && wallTris == 24;
+            Check(group != null && nodesOk && found == names.Length && namesOk
+                  && colliders == 0 && matsOk && shadowOk && countsOk, "AUD-806",
+                $"V2a 右翼东山墙：Vis_TeachWingFacade 组/8 mesh（实={found}/{names.Length}）/" +
+                $"单 surface+共享材质（实={matsOk}）/零碰撞（实={colliders}）/" +
+                $"阴影口径未变 On（实={shadowOk}）/总三角面 {totalTris}（期望 5892，" +
+                $"wall 盒 24 不变，实={wallTris}）");
+        }
+
+        /// AUD-807（V2b，2026-12-25）：06 主楼「中央白块」+ 底层入口层次治理。
+        /// 既有 teach_facade_extra.glb 升级重导出：Vis_TeachFacadeExtra 组在树、6 个约定 mesh 齐备、
+        /// 单 surface、逐表面共享材质、零碰撞；中央竖向体块由 8 块平板（TowerStone 96 面）改为
+        /// 有层次的钟塔构图 + 底层入口层次，全部新件收进 Vis_TeachTowerStone 旧 AABB
+        /// （x[-18.45,-9.55]·y[1.13,16.55]·z[-54.2,-53.66]），故 6 个 mesh AABB 均不膨胀（dc 净增 0）。
+        /// 6 mesh 总三角面 192 → 796（+604）；未改 mesh Parapet+Concrete+AntennaIron = 60 面不变，
+        /// BrickBase 追加门洞壁柱下段 24→48（砖石基座，仍在旧盒内）；
+        /// 不改节点名/材质槽数与顺序/贴图/碰撞，不新增独立可见批次（dc 净增 0）；
+        /// 阴影沿用 S24 原口径 On。
+        /// </summary>
+        private void AuditV2bFacadeCenter()
+        {
+            var group = FindNodeByName(_spike, "Vis_TeachFacadeExtra") as Node3D;
+            var expect = new Dictionary<string, int>
+            {
+                { "Vis_TeachParapet", 12 },
+                { "Vis_TeachParapetShadow", 12 },
+                { "Vis_TeachBrickBase", 48 },
+                { "Vis_TeachTowerStone", 676 },
+                { "Vis_TeachConcrete", 12 },
+                { "Vis_TeachAntennaIron", 36 },
+            };
+            int found = 0;
+            bool nodesOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            bool namesOk = true;
+            bool countsOk = true;
+            int totalTris = 0;
+            int skeletonTris = 0;
+            foreach (var kv in expect)
+            {
+                var node = group?.GetNodeOrNull<MeshInstance3D>(kv.Key);
+                if (node == null)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                found++;
+                var mesh = node.Mesh;
+                if (mesh == null || mesh.GetSurfaceCount() != 1)
+                {
+                    nodesOk = false;
+                    continue;
+                }
+                string rn = mesh.ResourceName ?? "";
+                if (!rn.EndsWith($"{kv.Key}_mesh", StringComparison.Ordinal))
+                    namesOk = false;
+                if (!GeometryKit.IsSharedMaterial(node.MaterialOverride))
+                    matsOk = false;
+                if (node.CastShadow != GeometryInstance3D.ShadowCastingSetting.On)
+                    shadowOk = false;
+                int t = MeshTriCount(mesh);
+                totalTris += t;
+                if (t != kv.Value)
+                    countsOk = false;
+                if (kv.Key == "Vis_TeachParapet" || kv.Key == "Vis_TeachConcrete"
+                    || kv.Key == "Vis_TeachAntennaIron")
+                    skeletonTris += t;
+            }
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+            bool ok = group != null && nodesOk && found == expect.Count && namesOk
+                      && colliders == 0 && matsOk && shadowOk && countsOk
+                      && totalTris == 796 && skeletonTris == 60;
+            Check(ok, "AUD-807",
+                $"V2b 中央竖向体块+入口层次：Vis_TeachFacadeExtra 组/6 mesh（实={found}/6）/" +
+                $"单 surface+共享材质（实={matsOk}）/mesh 名（实={namesOk}）/" +
+                $"零碰撞（实={colliders}）/阴影口径未变 On（实={shadowOk}）/" +
+                $"总三角面 {totalTris}（期望 796，未改 mesh Parapet+Concrete+AntennaIron=60 不变，实={skeletonTris}）");
+        }
+
+        /// <summary>
+        /// 计算 MeshInstance3D 的世界 AABB（8 角点变换取包络）。
+        /// </summary>
+        private static Aabb WorldAabbOf(MeshInstance3D mi)
+        {
+            Aabb local = mi.GetAabb();
+            Transform3D xf = mi.GlobalTransform;
+            var mn = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+            var mx = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = new((i & 1) == 0 ? local.Position.X : local.End.X,
+                    (i & 2) == 0 ? local.Position.Y : local.End.Y,
+                    (i & 4) == 0 ? local.Position.Z : local.End.Z);
+                Vector3 w = xf * c;
+                mn = new Vector3(Mathf.Min(mn.X, w.X), Mathf.Min(mn.Y, w.Y), Mathf.Min(mn.Z, w.Z));
+                mx = new Vector3(Mathf.Max(mx.X, w.X), Mathf.Max(mx.Y, w.Y), Mathf.Max(mx.Z, w.Z));
+            }
+            return new Aabb(mn, mx - mn);
+        }
+
+        /// <summary>
+        /// AUD-808（V2c，2026-12-25）：04/05 食堂立面 + 屋顶设备层治理。
+        /// 既有 cant_shell.glb / cant_counter.glb 升级重导出：cant_shell_trim 加屋面设备层
+        /// （太阳能组×2、不锈钢水箱、排烟风机+风帽、检修口、雨水口、爬梯、分格缝）与西立面
+        /// 细节（勒脚/分格缝/窗楣/「食堂打饭」背板/价目牌/雨水管+雨水斗/电箱+电缆槽），
+        /// cant_counter 加打饭窗口外挑雨棚。全部新件并入既有 mesh 且**世界 AABB 与改造前
+        /// 逐值相同**（trim (10.92,0,-49.85)..(24.80,6.16,-40.20)；wall (11,0,-50)..(25,4.2,-40)；
+        /// counter (10.32,0,-49.79)..(11.02,1.84,-48.21)），不新增可见批次（dc 净增 0）。
+        /// 不改节点名/材质槽/贴图/碰撞/阴影口径（沿用 On）；早餐窗口「早餐窗口」悬浮字
+        /// 偏离旧盒 0.42m 无法贴背，本批未加背板（见报告 §9）。
+        /// </summary>
+        private void AuditV2cCanteenRoof()
+        {
+            var shellRoot = FindNodeByName(_spike, "CanteenShellRoot") as Node3D;
+            var kit = shellRoot?.GetNodeOrNull<Node3D>("CanteenKit_Shell");
+            var shell = kit?.GetNodeOrNull<Node3D>("cant_shell");
+            var trim = shell?.GetNodeOrNull<MeshInstance3D>("cant_shell_trim");
+            var wall = shell?.GetNodeOrNull<MeshInstance3D>("Canteen");
+
+            bool nodesOk = shell != null && trim != null && wall != null;
+            bool surfOk = true;
+            bool matsOk = true;
+            bool shadowOk = true;
+            bool namesOk = true;
+            int trimTris = 0;
+            int wallTris = 0;
+            // ApplySharedKitMaterial 把逐表面材质换成共享克隆（MaterialOverride 置空），
+            // 所以共享性按 surface 材质判（V2a/V2b 那种 MaterialOverride 口径不适用于本 kit）。
+            if (trim != null)
+            {
+                surfOk &= trim.Mesh != null && trim.Mesh.GetSurfaceCount() == 1;
+                matsOk &= SurfacesShared(trim);
+                shadowOk &= trim.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+                namesOk &= (trim.Mesh?.ResourceName ?? "").EndsWith("cant_shell_cant_shell_trim",
+                    StringComparison.Ordinal);
+                if (trim.Mesh != null)
+                    trimTris = MeshTriCount(trim.Mesh);
+            }
+            if (wall != null)
+            {
+                surfOk &= wall.Mesh != null && wall.Mesh.GetSurfaceCount() == 1;
+                matsOk &= SurfacesShared(wall);
+                shadowOk &= wall.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+                namesOk &= (wall.Mesh?.ResourceName ?? "").EndsWith("cant_shell_cant_shell_wall",
+                    StringComparison.Ordinal);
+                if (wall.Mesh != null)
+                    wallTris = MeshTriCount(wall.Mesh);
+            }
+
+            // AABB 锁定（±1cm）：证明没有任何 mesh 撑出旧盒（dc 结构红线）。
+            const float tol = 0.01f;
+            Aabb trimBox = trim == null ? new Aabb() : WorldAabbOf(trim);
+            Aabb wallBox = wall == null ? new Aabb() : WorldAabbOf(wall);
+            bool aabbOk = trim != null && wall != null
+                && AabbIs(trimBox, new Vector3(10.92f, 0f, -49.85f),
+                    new Vector3(13.88f, 6.16f, 9.65f), tol)
+                && AabbIs(wallBox, new Vector3(11.0f, 0f, -50.0f),
+                    new Vector3(14.0f, 4.2f, 10.0f), tol);
+
+            int colliders = shell == null ? -1 : CountCollisionObjects(shell);
+
+            // 打饭窗口雨棚：并入 cant_counter（surf=2 含玻璃挡板），AABB 亦不胀。
+            var window = FindNodeByName(_spike, "CanteenWindow") as Node3D;
+            var counter = window?.GetNodeOrNull<MeshInstance3D>("SvcWin_Counter/cant_counter")
+                          ?? FindNodeByName(_spike, "cant_counter") as MeshInstance3D;
+            bool counterNodesOk = counter != null && counter.Mesh != null
+                && counter.Mesh.GetSurfaceCount() == 2;
+            bool counterMatsOk = counter != null && SurfacesShared(counter);
+            bool counterShadowOk = counter != null
+                && counter.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+            int counterTris = counter?.Mesh != null ? MeshTriCount(counter.Mesh) : 0;
+            Aabb counterBox = counter == null ? new Aabb() : WorldAabbOf(counter);
+            bool counterAabbOk = counter != null
+                && AabbIs(counterBox, new Vector3(10.32f, 0f, -49.79f),
+                    new Vector3(0.70f, 1.84f, 1.58f), tol);
+
+            bool ok = nodesOk && surfOk && matsOk && shadowOk && namesOk && aabbOk
+                      && colliders == 0 && trimTris == 4632 && wallTris == 1320
+                      && counterNodesOk && counterMatsOk && counterShadowOk
+                      && counterTris == 1368 && counterAabbOk;
+            Check(ok, "AUD-808",
+                $"V2c 食堂立面+屋顶设备层：cant_shell 组/2 mesh（实={nodesOk}）/" +
+                $"单 surface+共享材质（实={surfOk}/{matsOk}）/mesh 名（实={namesOk}）/" +
+                $"零碰撞（实={colliders}）/阴影口径未变 On（实={shadowOk}）/" +
+                $"AABB 未胀（trim/wall 实={aabbOk}）/三角面 trim {trimTris}（期望 4632）" +
+                $"wall {wallTris}（期望 1320）/counter surf=2+共享材质（实={counterNodesOk}/{counterMatsOk}）" +
+                $"counter tris {counterTris}（期望 1368）counter AABB 未胀（实={counterAabbOk}）");
+        }
+
+        /// <summary>
+        /// AUD-809（V2d，2026-12-25）：09 右侧宿舍楼正立面 + 16 夜景宿舍空墙治理。
+        /// 既有 dorm_dressing.glb 升级重导出：DormDress_Rain 加上段腰线×2 / 壁柱×2 /
+        /// 竖向分格缝×2 / 空调外机×2 / 排气百叶罩×2 / 壁挂公告牌 / 2F 窗间晾晒杆×3；
+        /// DormDress_Step 加墙裙分格、门垫、鞋架，并修正 E 批错位的正面腰带（原剖面 z
+        /// 当世界 z 用，落到离墙 79m 的 z≈0）。全部新件并入既有 mesh 且世界 AABB 未胀
+        /// （Rain 逐值不变；Step 仅 max-z 从错位的 +0.075 收回到 -78.016）。不新增节点/
+        /// 批次/材质槽/表面/碰撞/Label3D/灯光，14 个 mesh 名与节点层级不变。
+        /// </summary>
+        private void AuditV2dDormFacade()
+        {
+            var group = FindNodeByName(_spike, "Vis_DormDressing") as Node3D;
+            var kit = group?.GetNodeOrNull<Node3D>("dorm_dressing");
+            bool nodesOk = kit != null;
+
+            string[] names =
+            {
+                "Door", "DoorGlass", "DoorHandle", "DoorThreshold", "Junc_A", "Junc_B",
+                "Meter", "MeterGlass", "MeterKnob", "Rail_L", "Rail_R", "Rain", "Step", "Trunk",
+            };
+            bool meshesOk = true, surfOk = true, matsOk = true, shadowOk = true, namesOk = true;
+            int rainTris = 0, stepTris = 0, total = 0;
+            MeshInstance3D? rain = null, step = null;
+            foreach (string name in names)
+            {
+                var mi = kit?.GetNodeOrNull<MeshInstance3D>("DormDress_" + name);
+                if (mi == null || mi.Mesh == null)
+                {
+                    meshesOk = false;
+                    continue;
+                }
+                surfOk &= mi.Mesh.GetSurfaceCount() == 1;
+                // 本 kit 运行期按名前缀把 MaterialOverride 换成共享实例（house/brass/glass），
+                // 与 V2a/V2b 同口径按 MaterialOverride 判共享；surface 材质是 GLB 自带
+                // 非共享 DormRealS51，由 override 全覆盖。
+                matsOk &= mi.MaterialOverride != null
+                          && GeometryKit.IsSharedMaterial(mi.MaterialOverride);
+                shadowOk &= mi.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+                namesOk &= (mi.Mesh.ResourceName ?? "")
+                    .EndsWith("dorm_dressing_DormDress_" + name, StringComparison.Ordinal);
+                int t = MeshTriCount(mi.Mesh);
+                total += t;
+                if (name == "Rain") { rainTris = t; rain = mi; }
+                if (name == "Step") { stepTris = t; step = mi; }
+            }
+
+            const float tol = 0.01f;
+            Aabb rainBox = rain == null ? new Aabb() : WorldAabbOf(rain);
+            Aabb stepBox = step == null ? new Aabb() : WorldAabbOf(step);
+            bool aabbOk = rain != null && step != null
+                && AabbIs(rainBox, new Vector3(6.1235f, 0.0052f, -79.0250f),
+                    new Vector3(19.7529f, 11.9380f, 0.3046f), tol)
+                && AabbIs(stepBox, new Vector3(5.9250f, -0.0005f, -91.0f),
+                    new Vector3(20.1500f, 3.6805f, 12.9840f), tol);
+
+            int colliders = group == null ? -1 : CountCollisionObjects(group);
+
+            bool ok = nodesOk && meshesOk && surfOk && matsOk && shadowOk && namesOk
+                      && aabbOk && colliders == 0 && rainTris == 6264 && stepTris == 5060
+                      && total == 21976;
+            Check(ok, "AUD-809",
+                $"V2d 宿舍正立面：Vis_DormDressing/dorm_dressing 组在树（实={nodesOk}）/" +
+                $"14 mesh 齐备（实={meshesOk}）/单 surface+共享材质（实={surfOk}/{matsOk}）/" +
+                $"mesh 名（实={namesOk}）/零碰撞（实={colliders}）/阴影口径未变 On（实={shadowOk}）/" +
+                $"AABB 未胀（rain/step 实={aabbOk}）/三角面 rain {rainTris}（期望 6264）" +
+                $"step {stepTris}（期望 5060）合计 {total}（期望 21976）");
+        }
+
+        /// <summary>
+        /// AUD-810（V3a，2026-12-25）：10/11 湖岸与可见岸线重塑。
+        /// 既有 site_lake_bank_a/b/c 三件升级重导出：波浪水线 + 浅滩泥滩 + 岸石群 +
+        /// 木栈道/台阶/系船桩 + 排水口 + 芦苇，全部并入原单一 mesh。
+        /// 不新增节点/批次/材质槽/表面/碰撞/Label3D/灯光，mesh 名不变；22 件复用
+        /// 三变体（variant = (i*7)%3），故细节周期为 3 模块（49.09°），已如实记账。
+        /// 旧局部 AABB 不胀：x/y/z 极值由 toe 条、系船桩高度与外边界收在旧盒内。
+        /// </summary>
+        private void AuditV3aLakeshore()
+        {
+            // variant spec: mesh tris + locked local AABB (pos / size) + old max extents
+            int[] specTris = { 508, 372, 644 };
+            Vector3[] specPos =
+            {
+                new Vector3(13.872645f, 0.000000f, -2.248571f),
+                new Vector3(13.889000f, -0.010000f, -2.248571f),
+                new Vector3(13.889000f, 0.000000f, -2.248571f),
+            };
+            Vector3[] specSize =
+            {
+                new Vector3(1.867556f, 0.520000f, 4.497143f),
+                new Vector3(1.851201f, 0.570000f, 4.497143f),
+                new Vector3(1.851201f, 0.600000f, 4.497143f),
+            };
+            // old boxes (V1/S17 口径): x-min 13.875/13.889、x-max 15.90、z ±2.249071
+            Vector3[] oldMin =
+            {
+                new Vector3(13.875f, 0.0f, -2.249071f),
+                new Vector3(13.889f, -0.01f, -2.249071f),
+                new Vector3(13.889f, 0.0f, -2.249071f),
+            };
+            Vector3[] oldMax =
+            {
+                new Vector3(15.90f, 0.52f, 2.249071f),
+                new Vector3(15.90f, 0.56f, 2.249071f),
+                new Vector3(15.90f, 0.60f, 2.249071f),
+            };
+
+            var banks = new List<MeshInstance3D>();
+            foreach (Node node in AllNodes(_spike))
+            {
+                if (node is MeshInstance3D mi
+                    && node.Name.ToString().StartsWith("ShoreBank_", StringComparison.Ordinal))
+                    banks.Add(mi);
+            }
+            banks.Sort((a, b) => string.Compare(a.Name.ToString(), b.Name.ToString(),
+                StringComparison.Ordinal));
+
+            bool countOk = banks.Count == 22;
+            bool namesOk = countOk;
+            bool surfOk = true, matsOk = true, shadowOk = true, boxOk = true;
+            bool noGrowOk = true;
+            int totalTris = 0;
+            int[] perVariant = { 0, 0, 0 };
+            for (int i = 0; i < banks.Count; i++)
+            {
+                string expected = "ShoreBank_" + i.ToString("00");
+                if (banks[i].Name.ToString() != expected)
+                    namesOk = false;
+                int variant = (i * 7) % 3;
+                Mesh? mesh = banks[i].Mesh;
+                if (mesh == null)
+                {
+                    surfOk = false;
+                    continue;
+                }
+                surfOk &= mesh.GetSurfaceCount() == 1;
+                matsOk &= SurfacesShared(banks[i]);
+                shadowOk &= banks[i].CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+                string res = mesh.ResourceName ?? "";
+                if (!res.EndsWith("site_lake_bank_" + "abc"[variant], StringComparison.Ordinal))
+                    namesOk = false;
+
+                int tris = MeshTriCount(mesh);
+                totalTris += tris;
+                perVariant[variant] += tris;
+                if (tris != specTris[variant])
+                    boxOk = false;
+
+                Aabb box = banks[i].GetAabb();
+                if (!AabbIs(box, specPos[variant], specSize[variant], 0.005f))
+                    boxOk = false;
+                // 不胀盒：新盒不得撑出旧盒（内侧 1cm 浮点容差）
+                if (box.Position.X < oldMin[variant].X - 0.005f
+                    || box.Position.Y < oldMin[variant].Y - 0.005f
+                    || box.Position.Z < oldMin[variant].Z - 0.005f
+                    || box.End.X > oldMax[variant].X + 0.0005f
+                    || box.End.Y > oldMax[variant].Y + 0.0005f
+                    || box.End.Z > oldMax[variant].Z + 0.0005f)
+                    noGrowOk = false;
+            }
+
+            int colliders = CountCollidersUnderPrefixes(_spike, "ShoreBank_");
+            bool ok = countOk && namesOk && surfOk && matsOk && shadowOk && boxOk
+                      && noGrowOk && colliders == 0
+                      && perVariant[0] == 8 * specTris[0]
+                      && perVariant[1] == 7 * specTris[1]
+                      && perVariant[2] == 7 * specTris[2]
+                      && totalTris == 11176;
+            Check(ok, "AUD-810",
+                $"V3a 湖岸重塑：ShoreBank_00..21 齐备（实={banks.Count}）/mesh 名与单 surface" +
+                $"（实={namesOk}/{surfOk}）/共享材质（实={matsOk}）/CastShadow On（实={shadowOk}）/" +
+                $"零碰撞（实={colliders}）/局部 AABB 锁定且未胀出旧盒（实={boxOk}/{noGrowOk}）/" +
+                $"三角面 a{perVariant[0]} b{perVariant[1]} c{perVariant[2]} 合计 {totalTris}" +
+                $"（期望 4064/2604/4508=11176）");
+        }
+
+        /// <summary>
+        /// AUD-811（V3b，2026-12-25）：09 广场圆盘与湿前庭铺地治理。
+        /// 圆盘三件（plaza_terrazzo_s64 升级重导出）：扇贝轮廓 + 16 扇区放射分格 +
+        /// 同心收边起拱 + 内盘中心 medallion；局部 AABB 逐值不变（x/z 极值仍取旧半径，
+        /// 瓣尖落在坐标轴），顶面标高/节点位置由 CampusSpike 钉死，故 AUD-611~613 继续成立。
+        /// 铺地：site_plaza_slab 模块重做（板缝 16mm→5mm + 逐单元 UV 分区分色/修补），
+        /// 拓扑与三角面不变（80 面）以守住 prim 预算（模块复用 578 次）。
+        /// 不新增节点/表面/材质槽/碰撞/Label3D/灯光；不改既有断言。
+        /// </summary>
+        private void AuditV3bPlazaPaving()
+        {
+            string[] discNames = { "PlazaApron", "PlazaRing", "PlazaTerrazzoInner" };
+            int[] specTris = { 2560, 3072, 3328 };
+            Vector3[] specPos =
+            {
+                new Vector3(-10.2000f, -0.0200f, -10.2000f),
+                new Vector3(-9.5000f, -0.0225f, -9.5000f),
+                new Vector3(-8.4000f, -0.0200f, -8.4000f),
+            };
+            Vector3[] specSize =
+            {
+                new Vector3(20.400f, 0.040f, 20.400f),
+                new Vector3(19.000f, 0.045f, 19.000f),
+                new Vector3(16.800f, 0.040f, 16.800f),
+            };
+            // 旧盒（B4b 口径，逐值相同）——用于「不胀盒」复核
+            Vector3[] oldMin =
+            {
+                new Vector3(-10.20f, -0.0200f, -10.20f),
+                new Vector3(-9.50f, -0.0225f, -9.50f),
+                new Vector3(-8.40f, -0.0200f, -8.40f),
+            };
+            Vector3[] oldMax =
+            {
+                new Vector3(10.20f, 0.0200f, 10.20f),
+                new Vector3(9.50f, 0.0225f, 9.50f),
+                new Vector3(8.40f, 0.0200f, 8.40f),
+            };
+
+            bool discsOk = true;
+            int discTotal = 0;
+            for (int i = 0; i < discNames.Length; i++)
+            {
+                var mi = FindNodeByName(_spike, discNames[i]) as MeshInstance3D;
+                if (mi?.Mesh is not ArrayMesh)
+                {
+                    discsOk = false;
+                    continue;
+                }
+                if (mi.Mesh.GetSurfaceCount() != 1)
+                    discsOk = false;
+                // 与 AUD-806 同口径：AdoptKitMesh 以 MaterialOverride 覆盖表面材质，
+                // 判「运行期共享材质」看 override（GLB 自带 fallback 表面材质不入缓存）。
+                if (!GeometryKit.IsSharedMaterial(mi.MaterialOverride))
+                    discsOk = false;
+                if (mi.CastShadow != GeometryInstance3D.ShadowCastingSetting.On)
+                    discsOk = false;
+                if (!(mi.Mesh.ResourcePath ?? "").Contains("plaza_terrazzo_s64",
+                        StringComparison.Ordinal))
+                    discsOk = false;
+
+                int tris = MeshTriCount(mi.Mesh);
+                discTotal += tris;
+                if (tris != specTris[i])
+                    discsOk = false;
+
+                Aabb box = mi.GetAabb();
+                if (!AabbIs(box, specPos[i], specSize[i], 0.005f))
+                    discsOk = false;
+                if (box.Position.X < oldMin[i].X - 0.005f
+                    || box.Position.Y < oldMin[i].Y - 0.005f
+                    || box.Position.Z < oldMin[i].Z - 0.005f
+                    || box.End.X > oldMax[i].X + 0.005f
+                    || box.End.Y > oldMax[i].Y + 0.005f
+                    || box.End.Z > oldMax[i].Z + 0.005f)
+                    discsOk = false;
+            }
+            int plazaColliders = CountCollidersUnderPrefixes(_spike, "Plaza");
+            bool discsFinal = discsOk && discTotal == 8960 && plazaColliders == 0;
+
+            // 铺地模块：直接从 glb 读取单 mesh / 单 surface / 80 面 / 顶面 footprint
+            bool slabOk = false;
+            int slabTris = -1;
+            Vector3 slabSize = Vector3.Zero;
+            var slabScene = GD.Load<PackedScene>(
+                "res://assets/art/models/site/site_plaza_slab.glb");
+            if (slabScene != null)
+            {
+                Node? inst = slabScene.Instantiate();
+                var smi = inst.FindChild("site_plaza_slab", true, false) as MeshInstance3D;
+                if (smi?.Mesh != null)
+                {
+                    slabTris = MeshTriCount(smi.Mesh);
+                    slabSize = smi.GetAabb().Size;
+                    slabOk = smi.Mesh.GetSurfaceCount() == 1
+                             && slabTris == 80
+                             && Mathf.Abs(slabSize.X - 1.995f) < 0.002f
+                             && Mathf.Abs(slabSize.Z - 1.995f) < 0.002f;
+                }
+                inst.Free();
+            }
+
+            // 运行期：前庭 MultiMesh 仍是 578 实例 + SiteGroundTrim 共享实例
+            var forecourt = FindNodeByName(_spike, "Vis_WetForecourt") as MultiMeshInstance3D;
+            bool slabNodeOk = forecourt?.Multimesh != null
+                              && forecourt.Multimesh.InstanceCount == 578
+                              && forecourt.MaterialOverride == DormitoryNotes.World.SiteTiles.Trim();
+
+            bool ok = discsFinal && slabOk && slabNodeOk;
+            Check(ok, "AUD-811",
+                $"V3b 广场/铺地：圆盘三件 ArrayMesh·单 surface·共享材质·阴影 On·零碰撞" +
+                $"（实={discsOk}）/局部 AABB 锁定且未胀出旧盒（实={discsOk}）/" +
+                $"三角面 2560/3072/3328 合计 {discTotal}（期望 8960）；" +
+                $"铺地模块单 surface·{slabTris} 面（期望 80）·footprint {slabSize.X:F3}×{slabSize.Z:F3}" +
+                $"（实={slabOk}）/前庭 578 实例+共享 trim（实={slabNodeOk}）");
+        }
+
+        /// <summary>
+        /// V3c 操场治理：跑道/草皮顶点色分区 + 白线标线、球门密网深框。
+        /// 只读命名/表面数/共享材质/阴影/碰撞/逐 mesh tris/局部 AABB（旧盒不胀）。
+        /// </summary>
+        private void AuditV3cPlayground()
+        {
+            Node? pg = FindNodeByName(_spike, "Playground");
+            string[] straightNames = { "Track_North", "Track_South", "Track_West", "Track_East" };
+            int[] specStraightTris = { 138, 138, 126, 126 };
+            Vector3[] specStraightPos =
+            {
+                new Vector3(-9.0f, -0.04f, -1.8f), new Vector3(-9.0f, -0.04f, -1.8f),
+                new Vector3(-1.8f, -0.04f, -7.0f), new Vector3(-1.8f, -0.04f, -7.0f),
+            };
+            Vector3[] specStraightSize =
+            {
+                new Vector3(18.0f, 0.08f, 3.6f), new Vector3(18.0f, 0.08f, 3.6f),
+                new Vector3(3.6f, 0.08f, 14.0f), new Vector3(3.6f, 0.08f, 14.0f),
+            };
+
+            bool trackOk = true;
+            bool colorOk = true;
+            int totalTris = 0;
+            Material? trackMat = null;
+            for (int i = 0; i < straightNames.Length; i++)
+            {
+                var mi = FindNodeByName(pg ?? _spike, straightNames[i]) as MeshInstance3D;
+                if (mi?.Mesh is not ArrayMesh || mi.Mesh.GetSurfaceCount() != 1)
+                {
+                    trackOk = false;
+                    continue;
+                }
+                if (!(mi.Mesh.ResourcePath ?? "").Contains("playground_track_s63",
+                        StringComparison.Ordinal))
+                    trackOk = false;
+                if (!GeometryKit.IsSharedMaterial(mi.MaterialOverride))
+                    trackOk = false;
+                if (mi.MaterialOverride is StandardMaterial3D std && !std.VertexColorUseAsAlbedo)
+                    trackOk = false;
+                if (mi.CastShadow != GeometryInstance3D.ShadowCastingSetting.On)
+                    trackOk = false;
+                if (!HasVertexColors(mi.Mesh))
+                    colorOk = false;
+                if (trackMat == null)
+                    trackMat = mi.MaterialOverride;
+                else if (!ReferenceEquals(trackMat, mi.MaterialOverride))
+                    trackOk = false;
+
+                int tris = MeshTriCount(mi.Mesh);
+                totalTris += tris;
+                if (tris != specStraightTris[i])
+                    trackOk = false;
+                Aabb box = mi.GetAabb();
+                if (!AabbIs(box, specStraightPos[i], specStraightSize[i], 0.005f))
+                    trackOk = false;
+            }
+
+            // 四角弧段 12 件：同一块共享材质、单 surface、逐件 126 面、旧局部盒不变。
+            int arcCount = 0;
+            int arcTris = 0;
+            for (int c = 0; c < 4; c++)
+            {
+                for (int s = 0; s < 3; s++)
+                {
+                    var mi = FindNodeByName(pg ?? _spike,
+                        $"TrackArc_{c}_{s}") as MeshInstance3D;
+                    if (mi?.Mesh is not ArrayMesh || mi.Mesh.GetSurfaceCount() != 1)
+                    {
+                        trackOk = false;
+                        continue;
+                    }
+                    arcCount++;
+                    if (!ReferenceEquals(trackMat, mi.MaterialOverride))
+                        trackOk = false;
+                    if (mi.CastShadow != GeometryInstance3D.ShadowCastingSetting.On)
+                        trackOk = false;
+                    if (!HasVertexColors(mi.Mesh))
+                        colorOk = false;
+                    int t = MeshTriCount(mi.Mesh);
+                    arcTris += t;
+                    if (t != 126)
+                        trackOk = false;
+                    if (!AabbIs(mi.GetAabb(), new Vector3(-1.8f, -0.04f, -1.55f),
+                        new Vector3(3.6f, 0.08f, 3.1f), 0.005f))
+                        trackOk = false;
+                }
+            }
+
+            // 草皮：FieldGreen 白底顶点色（绿草/白线），1160→1142 面。
+            var field = FindNodeByName(pg ?? _spike, "Field") as MeshInstance3D;
+            bool fieldOk = field?.Mesh is ArrayMesh && field.Mesh.GetSurfaceCount() == 1
+                           && GeometryKit.IsSharedMaterial(field.MaterialOverride)
+                           && field.MaterialOverride is StandardMaterial3D fstd
+                           && fstd.VertexColorUseAsAlbedo
+                           && field.CastShadow == GeometryInstance3D.ShadowCastingSetting.On
+                           && HasVertexColors(field.Mesh)
+                           && MeshTriCount(field.Mesh) == 1142
+                           && AabbIs(field.GetAabb(), new Vector3(-13.2f, -0.04f, -11.2f),
+                               new Vector3(26.4f, 0.08f, 22.4f), 0.005f);
+            if (field == null)
+                fieldOk = false;
+            int fieldTris = field?.Mesh != null ? MeshTriCount(field.Mesh) : 0;
+            if (arcCount != 12 || fieldTris != 1142)
+                trackOk = false;
+
+            // 球门：site_goal.glb 单 mesh / 单 surface / 1008 面 / 旧包络逐值；实例仍 2。
+            var goals = FindNodeByName(_spike, "Goal_Field") as MultiMeshInstance3D;
+            int goalTris = goals?.Multimesh?.Mesh != null
+                ? MeshTriCount(goals.Multimesh.Mesh) : -1;
+            Aabb goalBox = goals?.Multimesh?.Mesh != null
+                ? goals.Multimesh.Mesh.GetAabb() : new Aabb();
+            bool goalOk = goals?.Multimesh != null && goals.Multimesh.InstanceCount == 2
+                          && goals.Multimesh.Mesh.GetSurfaceCount() == 1
+                          && goalTris == 1008
+                          && AabbIs(goalBox,
+                              new Vector3(-0.06f, 0.0f, -3.74f),
+                              new Vector3(1.86f, 2.5f, 7.48f), 0.005f);
+
+            // 分道线模块未改：仍 36 实例 × 24 面、CustomAabb 足迹 18×24.2。
+            var lines = FindNodeByName(_spike, "TrackLine_Field") as MultiMeshInstance3D;
+            int lineTris = lines?.Multimesh?.Mesh != null
+                ? MeshTriCount(lines.Multimesh.Mesh) : -1;
+            Aabb lineBox = lines?.Multimesh?.CustomAabb ?? new Aabb();
+            bool lineOk = lines?.Multimesh != null && lines.Multimesh.InstanceCount == 36
+                          && lineTris == 24
+                          && Mathf.Abs(lineBox.Size.X - 18.0f) < 0.05f
+                          && Mathf.Abs(lineBox.Size.Z - 24.2f) < 0.05f;
+
+            bool noCollision = CountCollidersUnderPrefixes(_spike, "Playground") == 0;
+            bool totalOk = totalTris + arcTris + fieldTris == 3182;
+
+            Check(trackOk && colorOk && fieldOk && goalOk && lineOk && noCollision && totalOk,
+                "AUD-812",
+                $"V3c 操场：17 件 ArrayMesh·单 surface·共享白底顶点色材质·阴影 On·零碰撞" +
+                $"（实 track={trackOk} vcol={colorOk}）/直段+弧段+草皮逐件三角面 " +
+                $"{totalTris}+{arcTris}+{fieldTris}（期望 3182，实={totalOk}）/" +
+                $"局部 AABB 锁定旧盒 ±5mm（直段 18×0.08×3.6 / 3.6×0.08×14，弧 3.6×0.08×3.1，" +
+                $"草皮 26.4×0.08×22.4）；球门 2 实例·单 surface·{goalTris} 面（期望 1008）·" +
+                $"包络 (-0.06,0,-3.74)/(1.8,2.5,3.74)（实={goalOk}）；" +
+                $"分道线 36×{lineTris} 面未改（实={lineOk}）");
+        }
+
+        private static bool HasVertexColors(Mesh mesh)
+        {
+            if (mesh.GetSurfaceCount() == 0)
+                return false;
+            var arr = mesh.SurfaceGetArrays(0);
+            return arr != null && arr.Count > (int)Mesh.ArrayType.Color
+                   && arr[(int)Mesh.ArrayType.Color].Obj != null;
+        }
+
+        private static System.Collections.Generic.IEnumerable<Node> AllNodes(Node root)
+        {
+            yield return root;
+            foreach (Node child in root.GetChildren())
+                foreach (Node n in AllNodes(child))
+                    yield return n;
+        }
+
+        /// <summary>逐表面材质均为共享缓存实例（MaterialOverride 为空或亦为共享）。</summary>
+        private static bool SurfacesShared(MeshInstance3D? mi)
+        {
+            if (mi?.Mesh == null)
+                return false;
+            if (mi.MaterialOverride != null && !GeometryKit.IsSharedMaterial(mi.MaterialOverride))
+                return false;
+            for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                if (!GeometryKit.IsSharedMaterial(mi.Mesh.SurfaceGetMaterial(s)))
+                    return false;
+            return true;
+        }
+
+        private static bool AabbIs(Aabb box, Vector3 pos, Vector3 size, float tol)
+        {
+            return (box.Position - pos).Length() <= tol && (box.Size - size).Length() <= tol;
+        }
+
+        private static int MeshTriCount(Mesh mesh)
+        {
+            int tris = 0;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var arr = mesh.SurfaceGetArrays(s);
+                if (arr == null || arr.Count == 0)
+                    continue;
+                var verts = arr[0].AsVector3Array();
+                if (verts == null || verts.Length == 0)
+                    continue;
+                int[]? idx = null;
+                if (arr.Count > (int)Mesh.ArrayType.Index
+                    && arr[(int)Mesh.ArrayType.Index].Obj != null)
+                    idx = arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+                tris += (idx != null ? idx.Length : verts.Length) / 3;
+            }
+            return tris;
         }
 
         private void AuditLake()
@@ -3339,12 +4668,16 @@ namespace DormitoryNotes.Audit
 
             int waterCount = CountByPrefix(_spike, "WaterSurface");
             MeshInstance3D? water = FindNodeByName(_spike, "WaterSurface") as MeshInstance3D;
-            bool waterOk = waterCount == 1 && water?.Mesh is CylinderMesh wm
-                && Mathf.IsEqualApprox(wm.Height, 0.1f)
-                && Mathf.IsEqualApprox(wm.TopRadius, 14f)
-                && Mathf.IsEqualApprox(water!.GlobalPosition.Y + wm.Height / 2f, 0.35f);
+            // B4c（2026-12-24）：WaterSurface 由 CylinderMesh 改 Blender 真模 lake_real_s65
+            // （ArrayMesh）；判据改读 AABB：直径 28×28 = r14、高 0.1、世界顶面 y=0.35。
+            Vector3 waterSize = water?.GetAabb().Size ?? Vector3.Zero;
+            bool waterOk = waterCount == 1 && water?.Mesh is ArrayMesh
+                && Mathf.IsEqualApprox(waterSize.X, 28f, 0.01f)
+                && Mathf.IsEqualApprox(waterSize.Z, 28f, 0.01f)
+                && Mathf.IsEqualApprox(waterSize.Y, 0.1f, 0.01f)
+                && Mathf.IsEqualApprox(water!.GlobalPosition.Y + waterSize.Y / 2f, 0.35f, 0.01f);
             Check(waterOk, "AUD-730",
-                $"水面唯一、r=14、高 0.1、顶面 y=0.35（实={waterCount}）");
+                $"水面唯一、r=14、高 0.1、顶面 y=0.35（ArrayMesh AABB {waterSize.X:F1}×{waterSize.Y:F2}×{waterSize.Z:F1}，实={waterCount}）");
 
             float clearance = -1f;
             // S17：ShoreApron 圆柱已删，岸线改 22 件 glb 模块；外缘半径直接从模块
@@ -3370,11 +4703,11 @@ namespace DormitoryNotes.Audit
             MultiMeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
             bool roadOk = false;
             float roadNorth = 0f, waterSouth = 0f;
-            if (road?.Multimesh != null && water?.Mesh is CylinderMesh wm2 && lake != null)
+            if (road?.Multimesh != null && water?.Mesh is ArrayMesh && lake != null)
             {
                 Aabb rb = road.Multimesh.CustomAabb;
                 roadNorth = road.GlobalPosition.Z + rb.Position.Z;
-                waterSouth = lake.GlobalPosition.Z + wm2.TopRadius;
+                waterSouth = lake.GlobalPosition.Z + Mathf.Max(waterSize.X, waterSize.Z) * 0.5f;
                 roadOk = roadNorth > waterSouth && roadNorth - waterSouth <= 2f;
             }
             Check(roadOk, "AUD-732",
@@ -3481,6 +4814,14 @@ namespace DormitoryNotes.Audit
                 count += CountByPrefix(child, prefix);
             }
             return count;
+        }
+
+        /// <summary>B1（2026-12-22）：MeshInstance 网格 AABB 换到世界（供真模 GLB 件按 AABB 判尺寸/板面/开口）。</summary>
+        private static Aabb? MeshWorldAabb(MeshInstance3D? node)
+        {
+            if (node?.Mesh == null)
+                return null;
+            return node.GlobalTransform * node.Mesh.GetAabb();
         }
 
         /// <summary>递归统计碰撞件（StaticBody3D / CollisionShape3D），用于「零碰撞」判据。</summary>

@@ -1,0 +1,50 @@
+{
+  "_comment": "B0 全量代码几何基线 v2（报告模式/新护栏，2026-12-22）：按文件×分类冻结构造点数，只许降不许升；新脚本默认报告模式，--check 才作为门禁。旧基线 code_geom_baseline.json 保持不变。",
+  "version": 2,
+  "scope": "src/**/*.cs（排除 bin/obj）",
+  "counts": {
+    "scanned_sites_total": 156,
+    "non_collision_sites": 90,
+    "content_sites": 84,
+    "by_category": {
+      "audit_locked": 11,
+      "visible_model": 51,
+      "intentional_effect": 8,
+      "fallback": 14,
+      "collision_aux": 66,
+      "excluded_infra": 6,
+      "unclassified": 0
+    }
+  },
+  "files": {
+    "src/CampusSpike.cs": {
+      "audit_locked": 11,
+      "visible_model": 49,
+      "intentional_effect": 4,
+      "fallback": 7,
+      "collision_aux": 65,
+      "excluded_infra": 2
+    },
+    "src/GeometryKit.cs": {
+      "excluded_infra": 3
+    },
+    "src/NPC/UniformVariants.cs": {
+      "fallback": 1
+    },
+    "src/PlayerAvatar.cs": {
+      "intentional_effect": 1,
+      "fallback": 6
+    },
+    "src/Pressure/DelusionSystem.cs": {
+      "intentional_effect": 2
+    },
+    "src/VisualMeshBatcher.cs": {
+      "excluded_infra": 1
+    },
+    "src/World/ClassroomPilot.cs": {
+      "visible_model": 2,
+      "intentional_effect": 1,
+      "collision_aux": 1
+    }
+  }
+}

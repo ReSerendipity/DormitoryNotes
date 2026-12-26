@@ -208,7 +208,9 @@ void sky() {
     col += glow_color * (glow_burst * 0.55 + glow_core * 7.00);
     // 破口是低空地平线现象：必须随仰角衰减，否则 dot 在整条子午线上都接近 1，
     // 会把头顶的云也染成粉色（M7W 首轮过曝的原因）。
-    float glow_hole = smoothstep(0.935, 0.982, mu_glow) * glow_alt
+    // V4c C1：云洞边缘放宽（0.935→0.982 只有 0.047 宽，在暗云上切出硬边色带），
+    // 扩到 0.900→0.995，让云量/压城/破口三者过渡连续；glow_strength=warm，白昼/夜里为 0。
+    float glow_hole = smoothstep(0.900, 0.995, mu_glow) * glow_alt
         * glow_strength;
     // 月亮：低强度光晕 + 小盘。
     float mm = max(dot(d, normalize(moon_dir)), 0.0);
@@ -297,7 +299,8 @@ void sky() {
 
     // 云洞核心填一块暖橙天光，避免 AgX 把高亮渐变洗成粉紫；
     // 范围仍随仰角收窄，只覆盖钟楼后那一块。
-    float glow_patch = smoothstep(0.945, 0.988, mu_glow)
+    // V4c C1：与 glow_hole 同步放宽，避免暖橙补丁与周围云体之间出现轮廓硬边。
+    float glow_patch = smoothstep(0.915, 0.997, mu_glow)
         * (1.0 - smoothstep(0.05, 0.28, h)) * glow_strength;
     vec3 glow_hot = mix(glow_color, vec3(1.0, 0.55, 0.20), 0.45) * 1.35;
     col = mix(col, glow_hot, glow_patch * 0.85);

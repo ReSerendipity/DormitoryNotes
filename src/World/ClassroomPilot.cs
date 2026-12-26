@@ -213,8 +213,12 @@ public partial class CampusSpike
         AttachPropColliders(room, "ClassroomPodium", "cls_podium", podiumPos, 180f);
         // 水杯：讲台面 0.97（旧值 0.792/0.824 同属缩放期残留，埋在台体里）；
         // S37：教案本已进 classroom_props.glb。
-        room.AddChild(GeometryKit.Cylinder("ClassroomTeacherCup", 0.12f, 0.08f,
-            new Vector3(cx - 2.02f, 1.03f, -64.70f), paper));
+        // B5c（2026-12-24）：水杯换 Blender 真模 classroom_pilot_props_s70.glb。
+        var cupKit = InstantiateKitAsset(TeachAssetDir, room, "classroom_pilot_props_s70",
+            "ClassroomPropsKit");
+        AdoptKitMesh(cupKit, "ClassroomTeacherCup", room, paper,
+            new Vector3(cx - 2.02f, 1.03f, -64.70f));
+        ReleaseKitRoot(cupKit);
 
         // ── 9. 24 座课桌椅（S04 资产化：glb 实例取 mesh+共享材质建 MultiMesh；碰撞读 .colliders.json）──
         var seating = new Node3D { Name = "ClassroomSeating" };
@@ -324,11 +328,15 @@ public partial class CampusSpike
             new Vector3(-18.448f, 0.76f, -57.72f), 12f, "ClassroomNotebookMat");
         PlaceCls(room, "cls_schoolbag", "ClassroomSchoolbag",
             new Vector3(-22.928f, 0.76f, -56.42f), -18f, "ClassroomSchoolbagMat");
-        MeshInstance3D umbrella = GeometryKit.Cylinder("ClassroomUmbrellaShaft", 0.92f, 0.035f,
-            new Vector3(wx1 - 0.18f, 0.46f, -56.05f),
-            GeometryKit.Solid("ClassroomUmbrella", new Color(0.30f, 0.18f, 0.20f)));
-        umbrella.Rotation = new Vector3(0.12f, 0f, 0.10f);
-        room.AddChild(umbrella);
+        // B5c（2026-12-24）：雨伞杆换同套件真模（倾斜 Rotation 保留）。
+        var shaftKit = InstantiateKitAsset(TeachAssetDir, room, "classroom_pilot_props_s70",
+            "ClassroomPropsKit");
+        MeshInstance3D? umbrella = AdoptKitMesh(shaftKit, "ClassroomUmbrellaShaft", room,
+            GeometryKit.Solid("ClassroomUmbrella", new Color(0.30f, 0.18f, 0.20f)),
+            new Vector3(wx1 - 0.18f, 0.46f, -56.05f));
+        if (umbrella != null)
+            umbrella.Rotation = new Vector3(0.12f, 0f, 0.10f);
+        ReleaseKitRoot(shaftKit);
 
         // S37：粉笔灰带已随 classroom_props.glb 一起实例化（见 §共享材质后）。
 

@@ -1,0 +1,71 @@
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.3.286 - Forward+ - Using Device #0: Intel - Intel(R) Arc(TM) Graphics
+
+[HQ-10] quality=Medium persisted=False
+[P9] sky=shader background=Sky tonemap=Agx
+DORM2F_BUILT slabs=4 steps=11 ramp=1 rails=2 opening=(9.6..12.68, -84..-82.6) corridor=[7..25, -84..-82] room203=[20.55..25.85, -88.1..-84.7] door=1.0x2.1 bed=(21.30,-87.02) water=[20.4..25.7, -82.7..-79.3] door=1.8x2.4 basins=3 tub=(25.05,-79.6) area=DormitoryCorridor/1 bulbs=2
+[ART-01] NPC_Roommate_A rigged npc variant=0 clips=7 skeleton=1
+[ART-01] NPC_Roommate_B rigged npc variant=1 clips=7 skeleton=1
+[ART-01] NPC_Roommate_C rigged npc variant=2 clips=7 skeleton=1
+[ART-01] NPC_ClassRep rigged npc variant=3 clips=7 skeleton=1
+[ART-01] NPC_Homeroom rigged npc variant=4 clips=7 skeleton=1
+[ART-01] NPC_Subject rigged npc variant=5 clips=7 skeleton=1
+[ART-01] NPC_Logistics rigged npc variant=2 clips=7 skeleton=1
+B2_TBWIN batches frame=56 glassClosed=50 glassOpen=6 backdrop=56
+WO-10: 人群使用 res://assets/art/models/nature/crowd_near.glb
+WO-09: 姿态 clip idle=idle crouch=crouch_idle look_back=look_back sit=sit sit_bench=sit_bench
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+M7BO: Hips 位移轨 1 条改为去趋势（保 6.8cm 起伏，循环点对齐）
+[WO-08d] hero head surface(s) textured: 1
+WO-08b: 主角使用 ai_hero_v4_hq.glb 动作集 idle=idle walk=walk run=run
+FLAT_SHADOW off=13
+SPIKE_BUILT nodes=1818
+RIG-AXIS Left_UpperLeg bone=1 sign=+1 score=0.4883
+RIG-AXIS Right_UpperLeg bone=6 sign=+1 score=0.4883
+RIG-AXIS Left_LowerLeg bone=2 sign=+1 score=0.2656
+RIG-AXIS Right_LowerLeg bone=7 sign=+1 score=0.2656
+RIG-AXIS Spine bone=11 sign=-1 score=-0.2969
+RIG-AXIS Chest bone=12 sign=-1 score=-0.2344
+RIG-AXIS Left_UpperArm bone=15 sign=+1 score=0.2229
+RIG-AXIS Right_UpperArm bone=44 sign=+1 score=0.2440
+RIG-AXIS Left_LowerArm bone=16 sign=+1 score=0.0861
+RIG-AXIS Right_LowerArm bone=45 sign=+1 score=0.1073
+RIG-AXIS elbowFix L=66.9deg R=24.0deg
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-above.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-south-alley.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-east-gable.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-west-gable.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-partition.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-front.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-nw-above.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-south-west-strip.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-west-gable.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-partition-b.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-east-gable.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-west-gable.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-front.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-right-front.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-side-glass.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-teach-l.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-canteen-l.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-canteen-r.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-dorm-l.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\hydrant-00.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\hydrant-01.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-noon.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-noon.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-dusk.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-dusk.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-side-dusk.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-night.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-night.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-right-night.png
+B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-night.png
+WARNING: 7 RIDs of type "Texture" were leaked.
+   at: finalize (servers/rendering/rendering_device.cpp:8900)

@@ -27,7 +27,7 @@ public static class GeometryKit
             return cached;
         }
 
-        var mat = new StandardMaterial3D { AlbedoColor = color };
+        var mat = new StandardMaterial3D { AlbedoColor = color, VertexColorUseAsAlbedo = name == "TrackRed" || name == "FieldGreen" };
         SolidCache[name] = mat;
         return mat;
     }

@@ -75,7 +75,10 @@ namespace DormitoryNotes.World
         [Export] private Color _nightFogColor = new Color(0.07f, 0.09f, 0.13f, 1f);
         [Export] private Color _dayAmbientColor = new Color(0.42f, 0.50f, 0.62f, 1f);
         [Export] private Color _duskAmbientColor = new Color(0.40f, 0.37f, 0.34f, 1f);
-        [Export] private Color _nightAmbientColor = new Color(0.17f, 0.20f, 0.27f, 1f);
+        // V4b B1a（温和档，2026-12-25 确认）：原 (0.17,0.20,0.27) 在 AgX+对比+暗角下
+        // 把夜间地面压成死黑（15/17 机位地面 dark<32 达 64%/75%）。抬到 (0.26,0.30,0.40)，
+        // 只取这一档，不再叠加 EnvironmentManager 的 ambient ×1.2–1.4（B1b 不做）。
+        [Export] private Color _nightAmbientColor = new Color(0.26f, 0.30f, 0.40f, 1f);
         // P11-10：黎明专用暖环境色。原口径是 night→day 线性插值，05:50 的楼体拿到的
         // 还是偏蓝的夜环境（0.27/0.33/0.42），墙面读成冷灰；这里在 05:00–07:00 段叠一层
         // 随日出衰减的暖色，明度基本不动，只挪色温（不碰正午/黄昏/夜）。
@@ -84,12 +87,21 @@ namespace DormitoryNotes.World
 
         [ExportGroup("天空（美术 B 期）：三档分档色写回纯色背景（P1f A 块渲染写回）")]
         [Export] private float _daySkyExposure = 1.15f;
-        [Export] private float _nightSkyExposure = 0.15f;
+        // V4b B1a：夜空背景能量 0.15→0.28（原值让天球本身接近纯黑，星点以外全死）。
+        [Export] private float _nightSkyExposure = 0.28f;
         [Export] private float _dayAtmosphereThickness = 0.95f;
         [Export] private float _nightAtmosphereThickness = 0.60f;
         [Export] private Color _daySkyTint = new Color(0.55f, 0.66f, 0.80f, 1f);
         [Export] private Color _duskSkyTint = new Color(0.76f, 0.55f, 0.40f, 1f);
         [Export] private Color _nightSkyTint = new Color(0.12f, 0.16f, 0.30f, 1f);
+
+        // V4c C1（2026-12-25 确认：保留但大幅减弱）：18:00 太阳周围的暗斑/硬边色带
+        // 主因是流星烟带的近黑烟芯（smokeCol≈0.010）叠在橙红破口与石板灰 storm 之间。
+        // 这里只按「峰值」收口——白天/夜里 warm=0，三个上限都不生效，故昼夜读数不动。
+        [ExportGroup("V4c 黄昏暗斑（C1）：流星烟带 / 压城 / 云量上限")]
+        [Export] private float _v4cDuskMeteorPeak = 0.45f;   // 原 1.0
+        [Export] private float _v4cDuskStormPeak = 0.45f;    // 原 0.72
+        [Export] private float _v4cCloudCoverMax = 0.85f;    // 原 0.97
 
         /// <summary>
         /// P10 组 1 时段化：全局 AgX 曝光 1.0 会把 05:40 破晓压成近夜、正午又偏灰。
@@ -99,7 +111,9 @@ namespace DormitoryNotes.World
         /// 18:00 黄昏 1.05 / 21:00 入夜 1.20；对比在破晓与夜间降到 1.08–1.10，避免压黑。
         /// </summary>
         private static readonly int[] _gradingMinutes = { 0, 300, 345, 420, 720, 990, 1080, 1260, 1440 };
-        private static readonly float[] _gradingExposure = { 1.32f, 1.20f, 1.75f, 1.00f, 0.95f, 0.94f, 1.15f, 1.25f, 1.32f };
+        // V4b B1a：夜段四个关键帧微升（0:00 / 05:00 / 21:00 / 24:00），白昼与破晓峰值不动；
+        // 全部留在 AUD-702 的 (0.5, 2.0) 区间内。21:00 起入夜提亮、24:00 与 0:00 连续。
+        private static readonly float[] _gradingExposure = { 1.38f, 1.26f, 1.75f, 1.00f, 0.95f, 0.94f, 1.15f, 1.32f, 1.38f };
         // 2026-12-19 外观审查「全局昼间背光面偏黑」：白昼段对比 1.18–1.26 在 AgX 下把只有环境光
         // 的背光面压成近黑（实测阴影白墙 13/255）。探针（13:00 V6 机位、冻结 EnvironmentManager）
         // 对比 1.198→1.06 后 5% 分位 67→74、亮部 95% 分位 185→178：阴影抬头、高光不炸。
@@ -138,9 +152,19 @@ namespace DormitoryNotes.World
         /// </summary>
         private List<MeshInstance3D> _lampPools = new();
         private List<float> _lampPoolBaseEnergy = new();
+        // V4b B4：per-lamp 色温（暖→冷四档，按序号取模）——与 pool_strength 同源确定性，
+        // 不用 Random；只影响贴地光斑，不改灯头材质/数量。
+        private List<Vector3> _lampPoolTint = new();
 
         /// <summary>P15 光斑基准强度：贴地抬高到 y=0.09 后 0.4→地面 63 偏亮，下压到 0.28 目标 48–54。</summary>
         private const float LampPoolBaseStrength = 0.45f;
+
+        /// <summary>
+        /// V4b B4：距离分层系数地板。原系数 SmoothStep(1→0) 在 28m 处归零，固定机位下
+        /// 稍远的灯池整片消失（17 机位最近 Lamp_00 26.7m 只剩 0.019）。加常数地板后远灯
+        /// 保留基础光斑（峰值 = base×jitter×floor），不让画面远处整片死黑。
+        /// </summary>
+        private const float LampPoolFloor = 0.30f;
 
         private DirectionalLight3D? _sun;
         private WorldEnvironment? _skyEnvironment;
@@ -229,8 +253,32 @@ namespace DormitoryNotes.World
                 if (lampName.Length == 0 || !pools.TryGetValue(lampName, out MeshInstance3D? pool))
                     continue;
                 _lampPools.Add(pool);
-                _lampPoolBaseEnergy.Add(LampPoolBaseStrength);
+                int lampIndex = _lampPools.Count - 1;
+                _lampPoolBaseEnergy.Add(LampPoolBaseStrength * LampPoolJitter(lampIndex));
+                Vector3 tint = LampPoolTintFor(lampIndex);
+                _lampPoolTint.Add(tint);
+                pool.SetInstanceShaderParameter("pool_tint", tint);
             }
+        }
+
+        /// <summary>V4b B4：per-lamp 确定性强度抖动（0.85–1.15，5 档），按灯序号取模。</summary>
+        private static float LampPoolJitter(int index)
+        {
+            int step = (index * 7) % 5;        // 0..4，互质步长让相邻灯不同档
+            return 0.85f + 0.075f * step;      // 0.85 / 0.925 / 1.00 / 1.075 / 1.15
+        }
+
+        /// <summary>V4b B4：per-lamp 色温（暖→冷四档），按灯序号取模；叠乘在 pool_color 上。</summary>
+        private static Vector3 LampPoolTintFor(int index)
+        {
+            int step = (index * 5) % 4;
+            return step switch
+            {
+                0 => new Vector3(1.06f, 0.97f, 0.86f),   // 暖
+                1 => new Vector3(1.02f, 0.99f, 0.93f),
+                2 => new Vector3(0.98f, 1.00f, 1.05f),
+                _ => new Vector3(0.94f, 0.98f, 1.09f),    // 冷
+            };
         }
 
         private static void CollectLampPoolsRecursive(Node node, Dictionary<string, MeshInstance3D> pools)
@@ -552,6 +600,11 @@ namespace DormitoryNotes.World
                 _duskPlazaFill.LightEnergy = warm * 0.26f;
             // 黄昏天光不再按正午的 1.15 倍背景能量打亮：参考图的暗云层要压住上半屏。
             env.BackgroundEnergyMultiplier *= 1f - 0.20f * warm;
+            // V4b B1c：夜段把月亮从「纯视觉贴片」变成「天光贡献」——抬高夜空 zenith/horizon
+            // 与天空背景能量（等效无方向光的月光提亮，不新增 DirectionalLight，AUD-492 不动）。
+            // nightFade 已在本函数下方计算，这里先算出来给背景能量用。
+            float nightFadeForEnergy = Mathf.Clamp((0.08f - sunStrength) / 0.08f, 0f, 1f);
+            env.BackgroundEnergyMultiplier *= 1f + 0.30f * nightFadeForEnergy;
 
             // 黄昏亮窗：白天关，warm 起来后开；独立于 WGlow 旧计数。
             // M7BJ：黄昏这一批现在是「WGlow 同一批窗格里的子集」，两组会在 18:00 之后
@@ -598,6 +651,14 @@ namespace DormitoryNotes.World
             skyMat.SetShaderParameter("glow_strength", warm);
             skyMat.SetShaderParameter("glow_color", ToVec3(new Color(1.00f, 0.42f, 0.12f)));
             float nightFade = Mathf.Clamp((0.08f - sunStrength) / 0.08f, 0f, 1f);
+            // V4b B1c：月光色按 nightFade 叠进天顶/地平线（权重 0.6，避免洗掉星点与夜色基调）；
+            // horizonAway 同步抬一点，否则背光面与地平线会出现台阶。
+            Color moonZenith = new Color(0.045f, 0.070f, 0.150f);
+            Color moonHorizon = new Color(0.110f, 0.140f, 0.240f);
+            Color moonHorizonAway = new Color(0.070f, 0.095f, 0.170f);
+            zenith = zenith.Lerp(moonZenith, nightFade * 0.60f);
+            horizon = horizon.Lerp(moonHorizon, nightFade * 0.60f);
+            horizonAway = horizonAway.Lerp(moonHorizonAway, nightFade * 0.60f);
             skyMat.SetShaderParameter("night_factor", nightFade);
             skyMat.SetShaderParameter("moon_dir",
                 new Vector3(-0.45f, 0.60f, 0.70f).Normalized());
@@ -616,12 +677,18 @@ namespace DormitoryNotes.World
             if (_windowGlassMaterial != null)
                 _windowGlassMaterial.SetShaderParameter("dusk_mix", warm * 0.85f);
             // M4：黄昏云量压城（参考图是厚云层）；白天维持薄云，夜间回落到中低。
+            // V4c C1：上限 0.97→_v4cCloudCoverMax（0.85），只在黄昏越顶时收紧。
             float cloudCover = 0.34f + 0.10f * sunStrength + 0.86f * warm;
-            skyMat.SetShaderParameter("cloud_cover", Mathf.Clamp(cloudCover, 0.18f, 0.97f));
-            skyMat.SetShaderParameter("storm_mix", Mathf.Clamp(warm * 0.72f, 0f, 0.72f));
+            skyMat.SetShaderParameter("cloud_cover",
+                Mathf.Clamp(cloudCover, 0.18f, _v4cCloudCoverMax));
+            // V4c C1：storm 峰值 0.72→_v4cDuskStormPeak（0.45），减轻石板灰脏底与硬边。
+            skyMat.SetShaderParameter("storm_mix",
+                Mathf.Clamp(warm * _v4cDuskStormPeak, 0f, _v4cDuskStormPeak));
             // 流星烟带只在黄昏出现；移动端的 meteor_amount 已在
             // VisualEnvironment 里写 0，不会被这里重新打开。
-            skyMat.SetShaderParameter("meteor_strength", Mathf.Clamp(duskWarm, 0f, 1f));
+            // V4c C1：峰值 1.0→_v4cDuskMeteorPeak（0.45）——保留锚点但压住近黑烟芯。
+            skyMat.SetShaderParameter("meteor_strength",
+                Mathf.Clamp(duskWarm * _v4cDuskMeteorPeak, 0f, _v4cDuskMeteorPeak));
         }
 
         private static Vector3 ToVec3(Color color) => new(color.R, color.G, color.B);
@@ -730,7 +797,9 @@ namespace DormitoryNotes.World
                     float tier = Mathf.SmoothStep(1f, 0f, t);
                     light.LightEnergy = _streetlightIntensity * tier;
                     // P15：光斑与灯同源系数（灯当前能量 / 峰值），只抬地面不抬墙。
-                    factor = tier;
+                    // V4b B4：系数加常数地板——远灯保留基础光斑（灯头仍由共享自发光材质亮着，
+                    // 不会出现「有光斑无灯源」的脱节），近灯强度不变。
+                    factor = LampPoolFloor + (1f - LampPoolFloor) * tier;
                 }
                 if (i < _lampPools.Count)
                     _lampPools[i].SetInstanceShaderParameter("pool_strength", _lampPoolBaseEnergy[i] * factor);
@@ -791,8 +860,9 @@ namespace DormitoryNotes.World
 
             foreach (MeshInstance3D r in group)
             {
-                int onMinute = WindowLightRules.OnMinuteForPiece(kind, WindowPieceIndex(r), staggerMinutes);
-                r.Visible = minute >= onMinute;
+                int pieceIndex = WindowPieceIndex(r);
+                // V4b B3b：亮灭走「组窗口 ∩ [错峰起亮, 分波熄灭)」，熄灯不再整组同刻。
+                r.Visible = WindowLightRules.IsPieceLit(kind, pieceIndex, minute, staggerMinutes);
             }
         }
 

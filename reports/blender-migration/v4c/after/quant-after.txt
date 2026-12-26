@@ -1,0 +1,8 @@
+06-teaching-facade-0900.png 1564x1021 mean=120.7 median=123 stddev=32.2 dark<16=0.0% dark<32=0.0% bright>=200=0.1% | sky mean=129.4 dark16=0.0% skydark32=0.0% | ground mean=101.1 dark16=0.0% dark32=0.1%
+09-plaza-terrazzo-0900.png 1564x1021 mean=111.2 median=111 stddev=38.6 dark<16=0.0% dark<32=0.0% bright>=200=0.0% | sky mean=125.6 dark16=0.0% skydark32=0.0% | ground mean=105.4 dark16=0.0% dark32=0.0%
+14-dusk-handoff-1800.png 1564x1021 mean=91.5 median=87 stddev=32.0 dark<16=0.0% dark<32=0.9% bright>=200=0.4% | sky mean=87.7 dark16=0.0% skydark32=0.0% | ground mean=75.9 dark16=0.0% dark32=1.2%
+15-mainblock-night-2130.png 1564x1021 mean=38.2 median=32 stddev=33.9 dark<16=21.6% dark<32=47.9% bright>=200=0.2% | sky mean=30.3 dark16=26.6% skydark32=55.4% | ground mean=42.5 dark16=16.2% dark32=38.5%
+16-dorm-night-2130.png 1564x1021 mean=54.1 median=50 stddev=26.1 dark<16=2.6% dark<32=14.9% bright>=200=0.3% | sky mean=39.0 dark16=3.0% skydark32=35.6% | ground mean=57.8 dark16=2.6% dark32=6.5%
+17-gate-night-2130.png 1564x1021 mean=37.7 median=36 stddev=22.2 dark<16=13.5% dark<32=39.6% bright>=200=0.0% | sky mean=39.1 dark16=5.7% skydark32=29.5% | ground mean=29.9 dark16=23.2% dark32=54.9%
+diag-dusk-045-1800.png 1564x1021 mean=85.3 median=80 stddev=33.3 dark<16=0.0% dark<32=1.5% bright>=200=0.4% | sky mean=87.0 dark16=0.0% skydark32=0.0% | ground mean=65.3 dark16=0.0% dark32=2.5%
+diag-dusk-060-1800.png 1564x1021 mean=83.5 median=77 stddev=33.2 dark<16=0.0% dark<32=1.6% bright>=200=0.4% | sky mean=83.0 dark16=0.0% skydark32=0.0% | ground mean=64.9 dark16=0.0% dark32=2.5%

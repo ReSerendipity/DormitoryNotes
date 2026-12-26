@@ -1,0 +1,51 @@
+V3b 改动文件 SHA256 / 几何证据（前后对比）
+
+## GLB（改前哈希 = 真实文件 SHA256；plaza 两件为未跟踪件、slab 走 Git LFS，
+## slug 的改前 oid 与本地改前文件哈希一致，已核对 LFS 指针）
+
+FILE assets/art/models/site/plaza_terrazzo_s64.glb
+  SHA256 before 90a457f2ba7fb18b3a53103ae332080a66119d672fdc343c0c8352e2b3a38d6b
+  SHA256 after  a0278995b3e6343985520caaa35692ff8769c013c499d86133765a55a0efde45
+  images before=0 after=0（B4b 起 --no-tex，口径未变）
+  MESH part_PlazaApron
+    tris    1792 -> 2560
+    size    (20.4, 0.04, 20.4) -> (20.4, 0.04, 20.4)
+    min/max (-10.2,-0.02,-10.2)/(10.2,0.02,10.2) -> (-10.1999998,-0.02,-10.1999998)/(10.1999998,0.02,10.1999998)
+  MESH part_PlazaRing
+    tris    1792 -> 3072
+    size    (19.0, 0.045, 19.0) -> (19.0, 0.045, 19.0)
+    min/max (-9.5,-0.0225,-9.5)/(9.5,0.0225,9.5) -> (-9.5,-0.0225,-9.5)/(9.5,0.0225,9.5)
+  MESH part_PlazaTerrazzoInner
+    tris    2816 -> 3328
+    size    (16.8, 0.04, 16.8) -> (16.799999, 0.04, 16.799999)
+    min/max (-8.4,-0.02,-8.4)/(8.4,0.02,8.4) -> (-8.3999996,-0.02,-8.3999996)/(8.3999996,0.02,8.3999996)
+  合计 tris 6400 -> 8960（+2560）
+
+FILE assets/art/models/site/site_plaza_slab.glb
+  SHA256 before ec200f6086397bb771e42df5b7adb4382bdedb8857303b1116ff0e3e78a7c36a
+  SHA256 after  dd2e0b049cfef04aa7f55b082d72435e81ee4b54c5bc1e5e5538febf222fdf09
+  images before=1 after=1（内嵌 site_ground_trim 图集口径未变，未用 --no-tex 刷白）
+  MESH site_plaza_slab
+    tris    80 -> 80（拓扑/面数不变，见 §铺地说明）
+    size    (1.984, 0.055, 1.984) -> (1.995, 0.055, 1.995)   ← 仅顶面外缘 +5.5mm/边
+    min/max (-0.992,-0.054,-0.992)/(0.992,0.001,0.992)
+         -> (-0.9975,-0.054,-0.9975)/(0.9975,0.001,0.9975)
+
+## colliders（均零碰撞，内容不变）
+  plaza_terrazzo_s64.colliders.json 34f70fbf3b6ec0d9b1cdb4f3ddfe53d7c958e775aaae9c4915225909485281be（前=后）
+  site_plaza_slab.colliders.json     34f70fbf3b6ec0d9b1cdb4f3ddfe53d7c958e775aaae9c4915225909485281be（前=后）
+
+## 生成脚本 / blend
+  art/tools/build_site.py        before 1e5fc5e2d150c16a3a8ed03b6c6809bad282d26a6edb2913db7e0b354b85da03
+                                 after  a07019524b0935e7affec5f11df0f3053f6284240d2b9607f67187f87f0d21a0
+  art/src/site/site.blend        before 4d0204fc9f15ce32cf0866e625497bab27bf8477bc1cc8ec864e9f4c461cb134
+                                 after  5cff0d24247c277312cd3d22ee9f7765125b77cfb00ad0de0e93eae565ba0876
+  art/tools/build_plaza_terrazzo_s64.py / art/src/site/plaza_terrazzo_s64.blend
+     改前哈希未留档：这两件自 B4b 起即为未跟踪新件，重建时直接覆盖，未先备份。
+     可核验的改前证据是 GLB 改前哈希（上）+ B4b 报告 §2.1 的 tris/AABB 记录。
+     本报告不把「覆盖后」的脚本/blend 哈希伪记为改前值。
+
+## 运行时世界 AABB（探针实测，前=2026-12-25 V3a 后；后=V3b）
+  PlazaApron          (5.8,-0.03,-80.2)..(26.2,0.01,-59.8)  -> 同值
+  PlazaRing           (6.5,-0.02,-79.5)..(25.5,0.025,-60.5) -> 同值
+  PlazaTerrazzoInner  (7.6,-0.005,-78.4)..(24.4,0.035,-61.6)-> 同值
