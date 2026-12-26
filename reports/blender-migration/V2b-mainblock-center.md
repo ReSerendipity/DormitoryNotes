@@ -1,6 +1,6 @@
 # V2b 立面空墙治理第二弹：06 主楼「中央白块」+ 底层入口层次
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；工作区未 commit / 未 push）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做 06 机位主楼的中央竖向体块与底层入口层次，不做其它立面 / 地面 / 光照 / 窗阵主体，也不越界做 V3–V5。
 > 本批改动仅限：`assets/art/models/teach/teach_facade_extra.glb`（升级重导出）+ `art/src/teach/teach_extra.blend` + `art/tools/build_teach_extra.py` + `devtools/Audit/SceneWiringAudit.cs`（仅新增 AUD-807）+ 本报告与 `reports/blender-migration/v2b/` 证据。

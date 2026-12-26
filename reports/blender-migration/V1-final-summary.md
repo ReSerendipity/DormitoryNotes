@@ -1,6 +1,6 @@
 # V1 视觉升级「V1 总收口」报告（V1a–V1e）
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（终态门禁复跑全绿；工作区未 commit / 未 push）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做收口（终态门禁复跑 + 汇总），未改任何产品代码/资产/审计断言，未新建临时工具；V1 交付的是环境底层（外围/绿带/树阵/街具/湖岸），中景密度、立面、地面、光照层次仍是后续范围。
 > 本批改动仅限：新增本报告 + `reports/blender-migration/v1final/` 终态门禁日志。
@@ -184,7 +184,7 @@ before = `reports/blender-migration/final-tour/` 原图（**未改动**，mtime 
 
 **核对结论**：五份前批报告的 perf 行、audit checks、gdUnit 4/4、静态三项读数与各自归档日志**逐项一致**，未发现数字性冲突；B6 基线三次读数（659/659/658、869,673/869,673/868,270、24.52/24.53/25.47）与 `b6/final-p22-perf-*.log` 一致。以下仅为文档性不一致/口径注意，已在本报告中说明，**未回改前批报告**：
 
-1. **V1a 报告头仓库路径为占位符** `C:/Users/<user>/repo/DormitoryNotes`，其余四份均为 `C:/Users/HONOR/repo/DormitoryNotes`；数字不受影响。
+1. **V1a 报告头仓库路径为占位符** `C:/Users/<user>/repo/DormitoryNotes`，其余四份均为 `C:/Users/<user>/repo/DormitoryNotes`；数字不受影响。
 2. **`v1b/gdunit4-cold.log` 命名含 cold 但实为热缓存**：V1b 报告 §0/§5 已如实声明该批两次运行均未清缓存（第二次 886ms、第一次 954ms）；文件名属历史遗留，本批不改名、不改前批文件。
 3. **V1d 报告 §10「after/*.png（7 张）」为返工前清单**：§12.4 与实际目录为 8 张（返工新增 `19-bike-shelter-0900.png`）；清单滞后，非数据错误。
 4. **V1e 报告 §11 未提交清单列到 V1d 为止**（写报告时 V1e 自身尚未收口），属措辞性遗漏。

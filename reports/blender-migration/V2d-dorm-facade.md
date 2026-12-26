@@ -1,6 +1,6 @@
 # V2d 立面空墙治理第四弹：09 右侧宿舍楼正立面 + 16 夜景宿舍
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；工作区未 commit / 未 push）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做 09 右侧宿舍楼正立面与 16 夜景宿舍的几何细节，不做灯光/光照（V4）、不做窗阵重排、不越界做其它批次或 V3–V5。
 > 本批改动仅限：`assets/art/models/site/dorm_dressing.glb`（升级重导出）+ `art/src/site/dorm_real_s51.blend` + `art/tools/build_dorm_real_s51.py` + `devtools/Audit/SceneWiringAudit.cs`（仅新增 AUD-809）+ 本报告与 `reports/blender-migration/v2d/` 证据。

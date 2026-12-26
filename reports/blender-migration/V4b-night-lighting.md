@@ -1,6 +1,6 @@
 # V4b 夜晚光照实施（夜景死黑补光 + 窗光 Spill 分级 + 窗光分波次亮灭 + 路灯光斑层次）
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；验收硬指标部分未达：15/17 机位「地面 dark<32」未落到 <40%，如实记录，未擅自升档）**
 > 范围：B1a + B1c + B3a + B3b + B4；未做 B2（备选）、B5（禁止）、V4c 黄昏、High 档对照。
 > 本批未 commit / 未 push；工作区 B0–B6、V1、V2、V3a–V3c、V3 收口、V4a 既有未提交改动全部原样保留。

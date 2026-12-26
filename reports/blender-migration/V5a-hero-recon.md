@@ -1,6 +1,6 @@
 # V5a · 英雄资产只读侦察与提案
 
-> 日期：2026-12-26 ｜ 仓库：`C:/Users/HONOR/repo/DormitoryNotes` ｜ 分支 `main` ｜ HEAD `a10c541`
+> 日期：2026-12-26 ｜ 仓库：`C:/Users/<user>/repo/DormitoryNotes` ｜ 分支 `main` ｜ HEAD `a10c541`
 > 状态：**DONE（只读侦察 + 提案；未改任何产品代码 / 资产 / 审计断言 / 测试 / 既有报告）**
 > 口径提醒：**本批只出证据与方案，不动手**。所有 tris / AABB / 材质 / images 均为对在盘 GLB 的只读解析实测；性能数字引用 V4d 收口实测；视觉证据全部引用既有归档图，未重拍。
 > 本批改动仅限：新增本报告 + `reports/blender-migration/v5a/`（证据）。未新建临时 devtools 脚本（`devtools/DevToolsEntry.cs` 未触碰）。未 commit / 未 push。

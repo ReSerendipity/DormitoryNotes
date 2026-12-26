@@ -1,6 +1,6 @@
 # V4 视觉升级「V4 收口」报告（V4a–V4d）
 
-> 日期：2026-12-26 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-26 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（只读复跑全门禁绿；视觉硬指标部分未达：15/17 地面 dark<32 未稳定落到 <40%，如实记录）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批为 V4 收口：只读复跑 + Medium 三轮 A/B 复核 + 汇总；未改任何产品代码 / 资产 / 审计断言 / 测试 / 既有报告正文。
 > 本批改动仅限：新增本报告 + `reports/blender-migration/v4d/`（日志 + after 实拍 + 量化）。唯一临时改动是 devtools 截图脚本与 `devtools/DevToolsEntry.cs` 门控，拍完已删除 / 还原（`git diff` 0 行）。未 commit / 未 push。

@@ -1,6 +1,6 @@
 # V4c 黄昏天空暗斑修复（C1）
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；验收硬指标达标：14 机位 18:00 天空 dark<32 = 0.0%、全图 dark<32 1.9%→0.9%）**
 > 范围：仅 C1（meteor/storm/cloud 峰值 + 云洞边界柔化）+ AUD-814 + 取证。未做 V4d 收口复核、未做 High 档对照。
 > 本批未 commit / 未 push；工作区 B0–B6、V1、V2、V3、V4a、V4b 既有未提交改动全部原样保留。

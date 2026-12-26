@@ -1,6 +1,6 @@
 # DormitoryNotes 项目 · 主 Agent 交接提示词
 
-> 生成日期：2026-12-24 ｜ 仓库：`C:\Users\HONOR\repo\DormitoryNotes` ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 生成日期：2026-12-24 ｜ 仓库：`C:\Users\<user>\repo\DormitoryNotes` ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 适用对象：接手本会话的新主 Agent。请把本文件当作新对话的系统性交接上下文；需要细节时按文中的仓库路径查阅。
 
 ---
@@ -82,7 +82,7 @@
 
 - 临时截图/探针（如 `B*Probe.cs`、`B*Shot.cs`、`FinalTourShot.cs`）用完必须删除 `.cs` 与 `.cs.uid`，并还原 `devtools/DevToolsEntry.cs`，确保 `git diff -- devtools/DevToolsEntry.cs` 为空；收尾重编译并确认无残留 Godot 进程。
 - 截图/取证产物放 `reports/...`（多数图片被 gitignore）；报告尽量放 `reports/blender-migration/`。工具链入口通过命令行参数门控，不影响发布边界。
-- 本地临时脚本/草稿放 `C:\Users\HONOR\AppData\Local\Temp\opencode`。
+- 本地临时脚本/草稿放 `C:\Users\<user>\AppData\Local\Temp\opencode`。
 
 ### 2.4 已知噪声/容易误判项
 

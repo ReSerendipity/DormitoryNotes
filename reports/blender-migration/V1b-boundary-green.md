@@ -1,6 +1,6 @@
 # V1b · 墙根绿带与边界树篱（v1_hedge_kit_s74）收尾报告
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**V1b 收尾完成，工作区未 commit / 未 push**。只做 V1b（s74），未越界 V1c–V1e / V2–V5。
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批交付的是沿围墙墙根的绿篱/灌木底层，不是整体美术升级。
 

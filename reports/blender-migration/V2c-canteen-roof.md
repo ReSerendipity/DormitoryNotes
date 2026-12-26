@@ -1,6 +1,6 @@
 # V2c 立面空墙治理第三弹：04/05 食堂立面与屋顶设备层
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；工作区未 commit / 未 push）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做 04/05 食堂（西立面 + 屋顶设备层），不做其它立面 / 地面 / 光照 / 窗阵主体，也不越界做 V3–V5。
 > 本批改动仅限：`assets/art/models/cant/cant_shell.glb`、`assets/art/models/cant/cant_counter.glb`（升级重导出）+ `art/src/cant/cant.blend` + `art/tools/build_cant.py` + `devtools/Audit/SceneWiringAudit.cs`（仅新增 AUD-808）+ 本报告与 `reports/blender-migration/v2c/` 证据。

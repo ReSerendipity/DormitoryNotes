@@ -1,6 +1,6 @@
 # V3 视觉升级「V3 总收口」报告（V3a–V3c）
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（只读复跑全部门禁达线；工作区未 commit / 未 push）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做 V3 收口（只读复跑 + 汇总），未改任何产品代码 / 资产 / 审计断言 / 测试 / 既有报告正文，未新建临时工具。V3 交付的是**地面 / 广场 / 湖岸 / 操场**四件大面积观感治理（对应 visual-review §4「V3 · 地面/广场/湖岸重塑」），光照 / 后期 / 英雄资产仍是后续范围；三批视觉均为「部分达标」，未达项见 §7，不美化。
 > 本批改动仅限：新增本报告 + `reports/blender-migration/v3final/` 复跑日志。

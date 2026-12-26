@@ -1,6 +1,6 @@
 # V4a 光照 / 后期 侦察 + 基线实拍 + 方案（V4 第一批）
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（只读侦察 + before 实拍 + 提案；未改任何产品代码 / 资产 / 审计断言 / 测试 / 既有报告）**
 > 本批交付：本报告 + `reports/blender-migration/v4a/`（6 张 before + 4 张黄昏归因诊断 + 1 张 High 对照 + day/dusk/night 状态 dump + shot.log + quant.txt）。
 > 临时工具 `devtools/V4aShot.cs` / `devtools/V4aDayDump.cs` 已删除；`devtools/DevToolsEntry.cs` git diff = **0 行**；重编译 0 错 / 30 警；`--audit` = **PASS checks=233 na=1 failures=0 groups=48/48**；无残留 Godot 进程；未 commit / 未 push。

@@ -1,5 +1,5 @@
 V3a 湖岸重塑 · 资产与几何证据（2026-12-25）
-仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 main ｜ HEAD 634a3d8
+仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 main ｜ HEAD 634a3d8
 
 == 被改 GLB：SHA256 / 尺寸 / tris / 局部 AABB（Godot 口径，m）==
 （before = 工作区改前原件，经 Git LFS oid 取真值；after = 本批重导出）

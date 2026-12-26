@@ -212,7 +212,7 @@ godot --headless --path . --import
 python art\tools\check_glb.py assets\art\models\site\playground_track_s63.glb --max-tris 12000 --require-mesh Track_North --require-mesh Track_South --require-mesh Track_West --require-mesh Track_East --require-mesh Field --require-mesh TrackArc_0_0 --require-mesh TrackArc_3_2   # 仅 PIVOT 预期 FAIL
 dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 dotnet test tests\DormitoryNotesGodot.Tests.csproj --nologo
-$env:GODOT_BIN = "C:\Users\HONOR\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+$env:GODOT_BIN = "C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 dotnet test tests\Integration\DormitoryNotesGodot.Integration.Tests.csproj --nologo   # 需 GODOT_BIN
 python art\tools\check_no_code_geom.py
 python art\tools\audit_code_geometry.py --check

@@ -273,7 +273,7 @@ python art\tools\check_glb.py assets\art\models\site\battery_real_s62.glb --max-
 python art\tools\check_glb.py assets\art\models\dorm\dorm_supplies_bundles_s62.glb --max-tris 14000 --require-mesh DormSupplies_Bundle_0 --require-mesh DormSupplies_Bundle_4 --require-mesh DormSupplies_Bundle_4_Rope_1
 dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 dotnet test tests\DormitoryNotesGodot.Tests.csproj --nologo
-$env:GODOT_BIN = "C:\Users\HONOR\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+$env:GODOT_BIN = "C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 dotnet test tests\Integration\DormitoryNotesGodot.Integration.Tests.csproj --nologo   # 需 GODOT_BIN
 python art\tools\check_no_code_geom.py
 python art\tools\audit_code_geometry.py --check

@@ -1,6 +1,6 @@
 # V2a 立面空墙治理第一弹：09 机位左侧空山墙
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；工作区未 commit / 未 push）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只处理 09 机位左侧那面空山墙（教学楼右翼东端山墙），不做其它立面 / 地面 / 光照，也不越界做 V3–V5。
 > 本批改动仅限：`teach_wing_facade.glb`（升级重导出）+ `art/src/teach/teach_wings.blend` + `art/tools/build_teach_wings.py` + `devtools/Audit/SceneWiringAudit.cs`（仅新增 AUD-806）+ 本报告与 `reports/blender-migration/v2a/` 证据。

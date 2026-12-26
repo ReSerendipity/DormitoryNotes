@@ -1,6 +1,6 @@
 # V5a 英雄资产侦察 · 证据目录
 
-> 批次：V5a（只读侦察 + 提案）｜日期：2026-12-26｜仓库 `C:/Users/HONOR/repo/DormitoryNotes`｜分支 `main`
+> 批次：V5a（只读侦察 + 提案）｜日期：2026-12-26｜仓库 `C:/Users/<user>/repo/DormitoryNotes`｜分支 `main`
 > 开工基线 HEAD `a10c541285b3492c0f59cdaa9e6aa8414bb607fd`（`a10c541`），开工 `git status --porcelain` = 0 行（干净）。
 > 本目录只放 V5a 证据，不含任何产品代码 / 资产 / 审计 / 测试改动。
 

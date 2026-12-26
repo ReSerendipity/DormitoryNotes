@@ -36,36 +36,36 @@ RIG-AXIS Right_UpperArm bone=44 sign=+1 score=0.2440
 RIG-AXIS Left_LowerArm bone=16 sign=+1 score=0.0861
 RIG-AXIS Right_LowerArm bone=45 sign=+1 score=0.1073
 RIG-AXIS elbowFix L=66.9deg R=24.0deg
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-above.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-south-alley.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-east-gable.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-west-gable.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-partition.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-front.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-nw-above.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-south-west-strip.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-west-gable.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-partition-b.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-east-gable.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-west-gable.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-front.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-right-front.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-side-glass.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-teach-l.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-canteen-l.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-canteen-r.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-dorm-l.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\hydrant-00.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\hydrant-01.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-noon.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-noon.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-dusk.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-dusk.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-side-dusk.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-night.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-night.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-right-night.png
-B2_SHOT C:/Users/HONOR/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-night.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-above.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-south-alley.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-east-gable.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-west-gable.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-partition.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-front.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-nw-above.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-south-west-strip.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb3-west-gable.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-hall-partition-b.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-east-gable.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-west-gable.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-front.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-right-front.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-side-glass.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-teach-l.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-canteen-l.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-canteen-r.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\pipe-dorm-l.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\hydrant-00.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\hydrant-01.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-noon.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-noon.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-dusk.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-dusk.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-side-dusk.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\canteen-south-night.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-left-night.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\wing-right-night.png
+B2_SHOT C:/Users/<user>/repo/DormitoryNotes/reports\blender-migration\b2\after_b2a\tb2-ne-night.png
 WARNING: 7 RIDs of type "Texture" were leaked.
    at: finalize (servers/rendering/rendering_device.cpp:8900)

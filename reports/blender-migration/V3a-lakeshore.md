@@ -1,6 +1,6 @@
 # V3a · 10/11 湖岸与可见岸线重塑（地面/湖岸第一弹）
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（门禁全绿；视觉为「部分达标」，详见 §9 未达项）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做 V3a（湖岸/可见岸线），未做广场/操场/铺地/光照（V3b/V3c/V4）。
 

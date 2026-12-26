@@ -2,7 +2,7 @@
 
 > 范围：B2a 教学楼二/三（`TeachingBuilding2`、`TeachingBuilding3`）整栋真模化；B2b 剩余立面收口（食堂 7 樘窗、两翼 69 片玻璃、6 根雨水管、2 个消防栓）。
 > 不涉及：B1 宿舍（2F 贴墙窗/过渡壳留给 B5）、B4 场地、B5 `Canteen_RoofTrim` / 女儿墙 / 其他低模补件、主教学楼 84 樘已资产化窗、宿舍窗。
-> 仓库：`C:\Users\HONOR\repo\DormitoryNotes`（HEAD `634a3d8` 之上保留 B0/B1 未提交改动；未 commit / 未 push）。
+> 仓库：`C:\Users\<user>\repo\DormitoryNotes`（HEAD `634a3d8` 之上保留 B0/B1 未提交改动；未 commit / 未 push）。
 
 ## 1. 门禁实测（B2 开工基线 → B2 收口）
 

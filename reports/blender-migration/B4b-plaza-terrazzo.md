@@ -233,7 +233,7 @@ godot --headless --path . --import
 python art\tools\check_glb.py assets\art\models\site\plaza_terrazzo_s64.glb --max-tris 12000 --require-mesh PlazaApron --require-mesh PlazaRing --require-mesh PlazaTerrazzoInner   # 仅 PIVOT 预期 FAIL
 dotnet build DormitoryNotesGodot.csproj -t:Rebuild
 dotnet test tests\DormitoryNotesGodot.Tests.csproj --nologo
-$env:GODOT_BIN = "C:\Users\HONOR\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
+$env:GODOT_BIN = "C:\Users\<user>\TODO\tools\godot-4.7.2-mono\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe"
 dotnet test tests\Integration\DormitoryNotesGodot.Integration.Tests.csproj --nologo   # 需 GODOT_BIN
 python art\tools\check_no_code_geom.py
 python art\tools\audit_code_geometry.py --check

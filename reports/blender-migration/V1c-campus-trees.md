@@ -1,6 +1,6 @@
 # V1c · 校内树阵与三层绿化（v1_tree_kit_s75）收尾报告
 
-> 日期：2026-12-25 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-25 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（有 4 处对工单字面口径的偏离/降级，全部如实记录，详见 §3）**。工作区未 commit / 未 push。
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批交付的是校内乔木/灌木/树池/墙外树线底层，不是整体美术升级。
 

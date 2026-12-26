@@ -1,6 +1,6 @@
 # V4e 夜补光再平衡（B 方案：路灯池距离地板 0.22 → 0.30）
 
-> 日期：2026-12-26 ｜ 仓库：C:/Users/HONOR/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
+> 日期：2026-12-26 ｜ 仓库：C:/Users/<user>/repo/DormitoryNotes ｜ 分支 `main` ｜ HEAD `634a3d8`
 > 状态：**DONE（全门禁绿；验收硬指标未达：15 = 41.0%、17 = 44.3%，仍 >40%；按主 Agent 指示保持本改动、不回滚、不反复调）**
 > 范围：只改 1 个常量（`LampPoolFloor` 0.22→0.30）+ 新增 AUD-815；未改编译产物参数、节点、资产、材质。
 > 本批未 commit / 未 push；工作区 B0–B6、V1–V4d 既有未提交改动全部原样保留。
