@@ -53,6 +53,53 @@ def bvec(x, y, z):
     return Vector(_b(x, y, z))
 
 
+def lathe_bm(profile, segments):
+    """Solid of revolution around the Godot Y axis (Blender Z).
+
+    profile: list of (radius, godot_y) from one axial pole to the other; a radius
+    <= 1e-6 becomes a single pole vertex. Produces a closed manifold surface.
+    """
+    bm = bmesh.new()
+    rings = []
+    for r, gy in profile:
+        if r <= 1e-6:
+            rings.append(([bm.verts.new((0.0, 0.0, gy))], True))
+        else:
+            vs = []
+            for i in range(segments):
+                th = 2.0 * math.pi * i / segments
+                # Godot (r cos, gy, r sin) -> Blender (r cos, -r sin, gy)
+                vs.append(bm.verts.new((r * math.cos(th), -r * math.sin(th), gy)))
+            rings.append((vs, False))
+    for k in range(len(rings) - 1):
+        a, apole = rings[k]
+        b, bpole = rings[k + 1]
+        if apole and bpole:
+            continue
+        if apole:
+            p = a[0]
+            for i in range(segments):
+                bm.faces.new((p, b[i], b[(i + 1) % segments]))
+        elif bpole:
+            p = b[0]
+            for i in range(segments):
+                bm.faces.new((a[i], a[(i + 1) % segments], p))
+        else:
+            for i in range(segments):
+                j = (i + 1) % segments
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    return bm
+
+
+def mesh_from_bm(bm, name):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return me
+
+
 def smooth_shade(me, angle_deg=38.0):
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -87,21 +134,27 @@ def make_material(name, rgb, rough=0.9):
     return mat
 
 
+# V5b：微锥实心杯 -> 带卷边杯口 + 内壁 + 内收底足的空心杯（旋成体）。
+# 轮廓 (r, godot_y)：底心 -> 底面 -> 底足外扩 -> 外壁微锥 -> 杯口外沿 ->
+# 卷边翻卷 -> 内唇 -> 内壁 -> 内底角 -> 内底心。最大半径 0.040、y +-0.060。
+CUP_PROFILE = [
+    (0.000, -0.060),
+    (0.026, -0.060),
+    (0.033, -0.046),
+    (0.039, -0.010),
+    (0.040, 0.035),
+    (0.040, 0.053),
+    (0.034, 0.060),
+    (0.029, 0.048),
+    (0.023, -0.010),
+    (0.000, -0.052),
+]
+CUP_SEGMENTS = 20
+
+
 def build_cup(mat, coll):
-    r = CUP_D * 0.5
-    bm = bmesh.new()
-    # tapered open-top cup silhouette: solid frustum (old primitive was a
-    # straight cylinder); keeps the exact 0.08 x 0.12 x 0.08 envelope.
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=24,
-                          radius1=r, radius2=r * 0.84, depth=CUP_H)
-    # flip so axis is Blender Z (Godot Y), centred at origin
-    for v in bm.verts:
-        v.co = bvec(v.co.x, v.co.z, v.co.y)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    out = bpy.data.meshes.new("ClassroomTeacherCup")
-    bm.to_mesh(out)
-    bm.free()
-    # clamp AABB to the old envelope
+    out = mesh_from_bm(lathe_bm(CUP_PROFILE, CUP_SEGMENTS), "ClassroomTeacherCup")
+    # clamp AABB to the old envelope（旋成体已按包络建模，此处仅消除浮点尾差）
     clamp_aabb(out, (CUP_D, CUP_D, CUP_H))
     smooth_shade(out, 40.0)
     assign_planar_uv(out)
@@ -111,17 +164,26 @@ def build_cup(mat, coll):
     return ob
 
 
+# V5b：微锥杆 -> 底托（外扩箍）+ 杆身 + 防滑握把锥套 + 伞尖（收分尖顶）。
+# 轮廓 (r, godot_y)：底心 -> 底托外沿 -> 杆身 -> 握把锥套 -> 杆身上段 ->
+# 伞尖底座 -> 伞尖。最大半径 0.0175、y +-0.460。
+SHAFT_PROFILE = [
+    (0.0000, -0.460),
+    (0.0145, -0.460),
+    (0.0175, -0.435),
+    (0.0125, -0.400),
+    (0.0125, -0.250),
+    (0.0175, -0.190),
+    (0.0130, -0.150),
+    (0.0120, 0.050),
+    (0.0080, 0.380),
+    (0.0000, 0.460),
+]
+SHAFT_SEGMENTS = 14
+
+
 def build_shaft(mat, coll):
-    r = SHAFT_D * 0.5
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=16,
-                          radius1=r, radius2=r * 0.7, depth=SHAFT_H)
-    for v in bm.verts:
-        v.co = bvec(v.co.x, v.co.z, v.co.y)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    out = bpy.data.meshes.new("ClassroomUmbrellaShaft")
-    bm.to_mesh(out)
-    bm.free()
+    out = mesh_from_bm(lathe_bm(SHAFT_PROFILE, SHAFT_SEGMENTS), "ClassroomUmbrellaShaft")
     clamp_aabb(out, (SHAFT_D, SHAFT_D, SHAFT_H))
     smooth_shade(out, 40.0)
     assign_planar_uv(out)

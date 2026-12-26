@@ -170,55 +170,106 @@ def make_material(name, rgb, rough=0.85, metallic=0.0):
 
 
 def build_post_l(coll, mat):
-    """Dressed stone shaft: 5 beveled blocks + 4 recessed joint cores."""
+    """Dressed stone shaft: V5b 7 段石块 + 6 道内凹灰缝（缝芯倒角）.
+
+    段高均分 3.30m，灰缝净宽 0.028；单段最外沿仍 +-0.41（旧包络 0.82）。
+    """
     parts = []
     hx = 0.41
-    segments = [(-1.65, -0.95), (-0.91, -0.25), (-0.21, 0.45),
-                (0.49, 1.15), (1.19, 1.65)]
+    gap = 0.028
+    n = 7
+    bh = (3.30 - gap * (n - 1)) / n
+    segments = []
+    y = -1.65
+    for _ in range(n):
+        segments.append((y, y + bh))
+        y += bh + gap
     for (y0, y1) in segments:
-        parts.append(box_bounds(-hx, hx, y0, y1, -hx, hx, bevel=0.022, segs=2))
-    for k in range(len(segments) - 1):
+        parts.append(box_bounds(-hx, hx, y0, y1, -hx, hx, bevel=0.020, segs=2))
+    for k in range(n - 1):
         y0 = segments[k][1]
         y1 = segments[k + 1][0]
         jx = hx - 0.020
-        parts.append(box_bounds(-jx, jx, y0, y1, -jx, jx, bevel=0.004, segs=1))
+        parts.append(box_bounds(-jx, jx, y0, y1, -jx, jx, bevel=0.006, segs=2))
     return assemble("SouthGate_PostL", parts, mat, coll, 38.0)
 
 
 def build_name_pylon(coll, mat):
+    """V5b：三段叠石（顶段微收分）+ 2 道内凹水平石缝 + 四周凹凸双层边框线脚。
+
+    最大外沿仍 +-0.85（x）/+-0.85（z）/+-2.45（y）：下段边框外沿即旧包络。
+    """
     parts = []
-    hx = 0.85
-    hz = 0.84          # core depth; raised frame reaches the exact old 0.85
     hy = 2.45
-    parts.append(box_bounds(-hx, hx, -hy, hy, -hz, hz, bevel=0.040, segs=2))
-    fw = 0.16          # border frame width
-    ft = 0.010         # frame thickness (0.84 -> 0.85)
-    for sgn in (1.0, -1.0):
-        z0 = hz if sgn > 0 else -hz - ft
-        z1 = hz + ft if sgn > 0 else -hz
-        # top/bottom bars span the full width; side bars fit between them
-        parts.append(box_bounds(-hx, hx, hy - fw, hy, z0, z1, bevel=0.006, segs=1))
-        parts.append(box_bounds(-hx, hx, -hy, -hy + fw, z0, z1, bevel=0.006, segs=1))
-        parts.append(box_bounds(-hx, -hx + fw, -hy + fw, hy - fw, z0, z1,
-                                bevel=0.006, segs=1))
-        parts.append(box_bounds(hx - fw, hx, -hy + fw, hy - fw, z0, z1,
-                                bevel=0.006, segs=1))
+    gap = 0.030
+    # (y0, y1, hx, hz)：向上逐段微收分
+    blocks = [(-2.45, -0.75, 0.850, 0.840),
+              (-0.72, 0.90, 0.835, 0.830),
+              (0.93, 2.45, 0.820, 0.820)]
+    # 缝芯：退台 0.06，令两道水平缝内凹可读
+    parts.append(box_bounds(-0.79, 0.79, -hy, hy, -0.79, 0.79, bevel=0.010, segs=1))
+    fw = 0.16          # 外框宽
+    ft = 0.010         # 外框厚（下段 0.84 -> 0.85 = 旧包络）
+    mw = 0.05          # 内沿线脚宽
+    mt = 0.006         # 内沿凸起厚（与外框之间形成凹槽）
+    inset = 0.10       # 内沿相对外框内缩
+    inner_blocks = {1}  # 仅中段（碑名所在的主视面）做内凹双线脚，控总面数
+    for bi, (y0, y1, hx, hz) in enumerate(blocks):
+        parts.append(box_bounds(-hx, hx, y0, y1, -hz, hz, bevel=0.020, segs=2))
+        for sgn in (1.0, -1.0):
+            z0 = hz if sgn > 0 else -hz - ft
+            z1 = hz + ft if sgn > 0 else -hz
+            parts.append(box_bounds(-hx, hx, y1 - fw, y1, z0, z1, bevel=0.006, segs=1))
+            parts.append(box_bounds(-hx, hx, y0, y0 + fw, z0, z1, bevel=0.006, segs=1))
+            parts.append(box_bounds(-hx, -hx + fw, y0 + fw, y1 - fw, z0, z1,
+                                    bevel=0.006, segs=1))
+            parts.append(box_bounds(hx - fw, hx, y0 + fw, y1 - fw, z0, z1,
+                                    bevel=0.006, segs=1))
+            # 内凹线脚：位于外框内侧的第二道细环，环间留槽即「内凹边框」。
+            # 仅中段 + 碑名所在的 +Z 主视面（Label3D 贴在 +Z 面前）做，控总面数。
+            if bi not in inner_blocks or sgn < 0:
+                continue
+            iz0 = hz if sgn > 0 else -hz - mt
+            iz1 = hz + mt if sgn > 0 else -hz
+            ix0 = -hx + fw + inset
+            ix1 = hx - fw - inset
+            iy0 = y0 + fw + inset
+            iy1 = y1 - fw - inset
+            # 细线脚用素面盒（拓扑面数低，避免总额冲上上限）
+            parts.append(box_bounds(ix0, ix1, iy1 - mw, iy1, iz0, iz1, bevel=0.0004, segs=1))
+            parts.append(box_bounds(ix0, ix1, iy0, iy0 + mw, iz0, iz1, bevel=0.0004, segs=1))
+            parts.append(box_bounds(ix0, ix0 + mw, iy0 + mw, iy1 - mw, iz0, iz1,
+                                    bevel=0.0004, segs=1))
+            parts.append(box_bounds(ix1 - mw, ix1, iy0 + mw, iy1 - mw, iz0, iz1,
+                                    bevel=0.0004, segs=1))
     return assemble("SouthGate_NamePylon", parts, mat, coll, 38.0)
 
 
 def build_lamp(coll, mat):
-    """Lantern head within the old 0.46 x 0.12 x 0.46 envelope."""
+    """V5b：多层收分灯体 + 底沿线脚，仍在旧 0.46 x 0.12 x 0.46 包络内。
+
+    断面自下而上：底沿 -> 下灯室（微外张）-> 中环 -> 上灯室（收分）->
+    顶盖 -> 顶收分尖。最大外沿 +-0.23、y +-0.06 逐值保持。
+    """
     parts = []
-    # bottom rim plate (-0.06..-0.04)
-    parts.append(box_bounds(-0.23, 0.23, -0.06, -0.04, -0.23, 0.23,
-                            bevel=0.008, segs=2))
-    # tapered glowing body (-0.04..0.04)
-    parts.append(tapered_box(-0.185, 0.185, -0.185, 0.185,
+    parts.append(box_bounds(-0.23, 0.23, -0.060, -0.046, -0.23, 0.23,
+                            bevel=0.006, segs=2))                       # 底沿线脚
+    parts.append(tapered_box(-0.205, 0.205, -0.205, 0.205,
+                             0.215, 0.215, -0.215, 0.215,
+                             -0.046, -0.036, bevel=0.005))             # 下台阶
+    parts.append(tapered_box(-0.200, 0.200, -0.200, 0.200,
                              0.212, 0.212, -0.212, 0.212,
-                             -0.04, 0.04, bevel=0.008))
-    # top lid (0.04..0.06)
-    parts.append(box_bounds(-0.23, 0.23, 0.04, 0.06, -0.23, 0.23,
-                            bevel=0.008, segs=2))
+                             -0.036, -0.014, bevel=0.006))             # 下灯室
+    parts.append(box_bounds(-0.222, 0.222, -0.014, -0.004, -0.222, 0.222,
+                            bevel=0.004, segs=1))                        # 中环
+    parts.append(tapered_box(-0.205, 0.205, -0.205, 0.205,
+                             0.190, 0.190, -0.190, 0.190,
+                             -0.004, 0.026, bevel=0.006))              # 上灯室
+    parts.append(box_bounds(-0.198, 0.198, 0.026, 0.034, -0.198, 0.198,
+                            bevel=0.004, segs=1))                        # 顶环
+    parts.append(tapered_box(-0.180, 0.180, -0.180, 0.180,
+                             0.060, 0.060, -0.060, 0.060,
+                             0.034, 0.060, bevel=0.005))               # 顶盖+收分尖
     return assemble("SouthGate_PostL_Lamp", parts, mat, coll, 42.0)
 
 

@@ -440,7 +440,12 @@ def build_teacher_desk(coll):
 
 # ── S02：讲台 / 黑板 / 柜体 ──────────────────────────────────────────
 def build_podium(coll):
-    """讲台 1.28 × 0.80 × 0.97（台体 1.2×0.72×0.92 + 台面 1.28×0.80×0.05）。"""
+    """讲台 1.28 × 0.80 × 0.97（台体 1.2×0.72×0.92 + 台面 1.28×0.80×0.05）。
+
+    V5b：在台体轮廓内补足近景完成度——台面下挑沿勒带、踢脚两级内收、
+    正面双抽屉分缝 + 拉手槽、两侧检修门分格。全部件落在旧 1.28×0.97×0.80
+    包络内（最大外沿由台面与台体决定，新件不超限）。
+    """
     parts = []
     # 台体：背板 + 左右侧板 + 顶底板，前脸做成带抽屉洞的框（洞 0.60×0.22）
     parts.append(add_box("podium_back", (1.20, 0.02, 0.80), (0.0, -0.34, 0.52),
@@ -464,12 +469,44 @@ def build_podium(coll):
     parts.append(add_box("podium_front_below", (0.60, 0.02, 0.46),
                          (0.0, 0.35, 0.35), "wood", coll,
                          bevel=0.005, segments=1))
-    # 踏脚：比台面前脸缩进 0.05
+    # 踏脚：比台面前脸缩进 0.05；V5b 再落一级台基（仍小于台体 footprint）
     parts.append(add_box("podium_toe_kick", (1.12, 0.62, 0.12),
                          (0.0, 0.0, 0.06), "darkwood", coll,
                          bevel=0.005, segments=1))
+    parts.append(add_box("podium_plinth", (1.16, 0.66, 0.03),
+                         (0.0, 0.0, 0.015), "darkwood", coll,
+                         bevel=0.004, segments=1))
+    # V5b 挑沿：台面下的一圈勒带，介于台体与台面外沿之间，形成两层出檐
+    parts.append(add_box("podium_fascia", (1.26, 0.78, 0.02),
+                         (0.0, 0.0, 0.905), "darkwood", coll,
+                         bevel=0.004, segments=1))
     parts.append(add_box("podium_top", (1.28, 0.80, 0.05), (0.0, 0.0, 0.945),
                          "darkwood", coll))
+    # V5b 正面双抽屉：填掉抽屉洞，中间留 8mm 分缝，各配一条外凸拉手槽
+    for s, sx in enumerate((-0.152, 0.152)):
+        parts.append(add_box(f"podium_drawer_{s}", (0.296, 0.02, 0.20),
+                             (sx, 0.36, 0.69), "darkwood", coll,
+                             bevel=0.004, segments=1))
+        parts.append(add_box(f"podium_handle_{s}", (0.16, 0.014, 0.02),
+                             (sx, 0.368, 0.755), "steel", coll,
+                             bevel=0.002, segments=1))
+    # V5b 侧面检修门：门片微凸出侧板，两条横分格缝
+    for s, sx in enumerate((-0.595, 0.595)):
+        parts.append(add_box(f"podium_access_{s}", (0.02, 0.52, 0.56),
+                             (sx, 0.0, 0.55), "paint", coll,
+                             bevel=0.004, segments=1))
+        for j, sz in enumerate((0.45, 0.65)):
+            parts.append(add_box(f"podium_access_seam_{s}_{j}",
+                                 (0.018, 0.52, 0.012),
+                                 (sx * 1.005, 0.0, sz), "darkwood", coll,
+                                 bevel=0.0015, segments=1))
+    # V5b 正面中缝（隐藏件，素面盒省面）+ 抽屉上方的小铭牌位
+    parts.append(add_box("podium_front_seam", (0.006, 0.016, 0.20),
+                         (0.0, 0.36, 0.69), "darkwood", coll,
+                         bevel=0.0004, segments=1))
+    parts.append(add_box("podium_nameplate", (0.24, 0.006, 0.05),
+                         (0.0, 0.372, 0.84), "steel", coll,
+                         bevel=0.002, segments=1))
     obj = join_parts(parts, coll.name)
     add_col("COL_body", (1.28, 0.80, 0.97), (0.0, 0.0, 0.485), coll)
     return obj
@@ -499,6 +536,8 @@ def build_blackboard(coll):
     """黑板 5.12×0.165×1.54：木框 + 凹进板面 5.0×1.4 + 粉笔槽 + 挂图钩。
 
     板面中心留 4.2×1.25 干净矩形（x ±2.10、z 0.155..1.405），不放任何几何/文字。
+    V5b：木框加剖面层次（外沿 -> 内台阶 -> 内凹板面），上楣下沿做滴水线，
+    粉笔槽加深；全部件仍在旧 5.12×1.54×0.165 包络内。
     """
     parts = []
     parts.append(add_box("board_back", (5.12, 0.06, 1.52), (0.0, -0.0525, 0.78),
@@ -515,8 +554,36 @@ def build_blackboard(coll):
     parts.append(add_box("board_rail_bottom", (5.00, 0.10, 0.06),
                          (0.0, 0.0075, 0.05), "darkwood", coll,
                          bevel=0.005, segments=1))
-    parts.append(add_box("board_tray", (5.06, 0.13, 0.05), (0.0, 0.0175, 0.025),
+    # V5b 框内侧台阶（四根）：在板面与外框之间再压出一层 25mm 台阶，
+    # 让边框剖面从「一片平板」变成「外沿 -> 台阶 -> 凹板」三层。
+    parts.append(add_box("board_step_top", (4.96, 0.03, 0.03),
+                         (0.0, 0.0225, 1.44), "darkwood", coll,
+                         bevel=0.0025, segments=1))
+    parts.append(add_box("board_step_bottom", (4.96, 0.03, 0.03),
+                         (0.0, 0.0225, 0.12), "darkwood", coll,
+                         bevel=0.0025, segments=1))
+    for s, sx in enumerate((-2.47, 2.47)):
+        parts.append(add_box(f"board_step_side_{s}", (0.03, 0.03, 1.30),
+                             (sx, 0.0225, 0.78), "darkwood", coll,
+                             bevel=0.0025, segments=1))
+    # V5b 滴水线：上楣下沿外凸的一条小线脚
+    parts.append(add_box("board_drip", (5.06, 0.035, 0.016),
+                         (0.0, 0.0425, 1.470), "darkwood", coll,
+                         bevel=0.002, segments=1))
+    # V5b 粉笔槽加深：前沿仍在旧 y-max（0.0825），槽腔向内延伸
+    parts.append(add_box("board_tray", (5.06, 0.15, 0.05), (0.0, 0.0075, 0.025),
                          "darkwood", coll, bevel=0.004, segments=1))
+    parts.append(add_box("board_tray_floor", (4.96, 0.02, 0.012),
+                         (0.0, -0.045, 0.012), "board", coll,
+                         bevel=0.0015, segments=1))
+    # V5b 槽下托座一对 + 上楣压顶条（丰富框体剖面，仍在包络内）
+    for s, sx in enumerate((-2.40, 2.40)):
+        parts.append(add_box(f"board_bracket_{s}", (0.05, 0.08, 0.02),
+                             (sx, 0.02, 0.01), "darkwood", coll,
+                             bevel=0.002, segments=1))
+    parts.append(add_box("board_crown", (5.12, 0.018, 0.018),
+                         (0.0, 0.055, 1.525), "darkwood", coll,
+                         bevel=0.002, segments=1))
     for s, sx in enumerate((-2.30, 2.30)):
         parts.append(add_box(f"board_hook_{s}", (0.03, 0.05, 0.06),
                              (sx, 0.02, 1.44), "steel", coll,
@@ -894,18 +961,38 @@ def build_eraser(coll):
 
 
 def build_notebook(coll):
-    """作业本 0.30×0.03×0.22：硬壳 + 纸芯（桌面平放，Z 向 0.03 厚）。"""
+    """作业本 0.30×0.03×0.22：硬壳 + 纸芯（桌面平放，Z 向 0.03 厚）。
+
+    V5b：书脊由直盒改为三级弧面台阶（下肩 / 脊峰 / 上肩），封面外缘加一条
+    微卷唇边；纸芯由单块改为三张错缝薄板叠合。两 mesh 结构与旧包络不变。
+    """
     cover = [
         add_box("nb_cover_bottom", (0.30, 0.22, 0.0025), (0.0, 0.0, 0.00125), "paint", coll,
                 bevel=0.0006, segments=1),
         add_box("nb_cover_top", (0.30, 0.22, 0.0025), (0.0, 0.0, 0.02875), "paint", coll,
                 bevel=0.0006, segments=1),
-        add_box("nb_spine", (0.010, 0.226, 0.030), (-0.148, 0.0, 0.015), "paint", coll,
-                bevel=0.0015, segments=1),
+        # 书脊弧面：下肩 / 脊峰（最外沿 x=-0.153）/ 上肩
+        add_box("nb_spine_low", (0.010, 0.226, 0.011), (-0.148, 0.0, 0.0055), "paint", coll,
+                bevel=0.0012, segments=1),
+        add_box("nb_spine_mid", (0.006, 0.226, 0.008), (-0.150, 0.0, 0.015), "paint", coll,
+                bevel=0.0010, segments=1),
+        add_box("nb_spine_high", (0.010, 0.226, 0.011), (-0.148, 0.0, 0.0245), "paint", coll,
+                bevel=0.0012, segments=1),
+        # 胶装口：书脊内侧的一条凹槽背衬（比封面略低，读作粘口）；隐藏件用素面盒省面
+        add_box("nb_glue_back", (0.006, 0.212, 0.026), (-0.140, 0.0, 0.015), "label", coll,
+                bevel=0.0004, segments=1),
+        # 封面外缘微卷唇边（前口一侧；小件素面即可）
+        add_box("nb_cover_lip", (0.006, 0.218, 0.006), (0.147, 0.0, 0.027), "paint", coll,
+                bevel=0.0004, segments=1),
     ]
     pages = [
-        add_box("nb_pages", (0.286, 0.212, 0.024), (0.006, 0.0, 0.015), "label", coll,
+        add_box("nb_pages_core", (0.286, 0.212, 0.016), (0.006, 0.0, 0.015), "label", coll,
                 bevel=0.0008, segments=1),
+        # 页边分层：两张错缝薄板（上下外沿恰好补齐旧 0.024 厚度）
+        add_box("nb_pages_leaf_a", (0.282, 0.209, 0.004), (0.008, 0.001, 0.005), "label", coll,
+                bevel=0.0006, segments=1),
+        add_box("nb_pages_leaf_b", (0.283, 0.210, 0.004), (0.004, -0.001, 0.025), "label", coll,
+                bevel=0.0006, segments=1),
     ]
     return [join_parts(cover, "nb_cover_mesh"), join_parts(pages, "nb_pages_mesh")]
 

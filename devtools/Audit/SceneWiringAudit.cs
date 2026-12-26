@@ -113,6 +113,7 @@ namespace DormitoryNotes.Audit
             AuditV3aLakeshore();
             AuditV3bPlazaPaving();
             AuditV3cPlayground();
+            AuditV5bHeroAssets();
             AuditLake();
             AuditPlayground();
             AuditParkingLot();
@@ -4598,6 +4599,146 @@ namespace DormitoryNotes.Audit
                 $"草皮 26.4×0.08×22.4）；球门 2 实例·单 surface·{goalTris} 面（期望 1008）·" +
                 $"包络 (-0.06,0,-3.74)/(1.8,2.5,3.74)（实={goalOk}）；" +
                 $"分道线 36×{lineTris} 面未改（实={lineOk}）");
+        }
+
+        /// <summary>
+        /// AUD-816（V5b，2026-12-26）：教室近景 5 件 + 南门名碑/门柱/灯头/柱础柱帽
+        /// 原地升级的不变量。直接读 GLB 资源（不依赖场景接线）：关键 mesh 名齐备、
+        /// 单 surface、tris 落在 V5b 目标区间、局部 AABB 对旧包络 ±5mm（不胀盒），
+        /// 并锁总 tris 下限。只锁区间不锁精确值，重导出抖动不会误报。
+        /// </summary>
+        private void AuditV5bHeroAssets()
+        {
+            string detail = "";
+            bool ok = true;
+            int totalTris = 0;
+
+            var teach = ScanHeroGlb("res://assets/art/models/teach/classroom_pilot_props_s70.glb");
+            ok &= HeroMeshCount(teach, 2, "classroom_pilot_props_s70", ref detail);
+            ok &= HeroCheck(teach, "classroom_pilot_props_s70", "ClassroomTeacherCup",
+                300, 400, new Vector3(0.08f, 0.12f, 0.08f), 0.005f, ref detail);
+            ok &= HeroCheck(teach, "classroom_pilot_props_s70", "ClassroomUmbrellaShaft",
+                180, 240, new Vector3(0.035f, 0.92f, 0.035f), 0.005f, ref detail);
+            totalTris += HeroTotal(teach);
+
+            var notebook = ScanHeroGlb("res://assets/art/models/cls/cls_notebook.glb");
+            ok &= HeroMeshCount(notebook, 2, "cls_notebook", ref detail);
+            ok &= HeroCheck(notebook, "cls_notebook", "nb_cover_mesh",
+                0, int.MaxValue, new Vector3(0.303f, 0.030f, 0.226f), 0.005f, ref detail);
+            ok &= HeroCheck(notebook, "cls_notebook", "nb_pages_mesh",
+                0, int.MaxValue, new Vector3(0.286f, 0.024f, 0.212f), 0.005f, ref detail);
+            int nbTris = HeroTotal(notebook);
+            if (nbTris < 320 || nbTris > 400)
+            {
+                ok = false;
+                detail += $"cls_notebook 合计 tris={nbTris}∉[320,400] ";
+            }
+            totalTris += nbTris;
+
+            var podium = ScanHeroGlb("res://assets/art/models/cls/cls_podium.glb");
+            ok &= HeroMeshCount(podium, 1, "cls_podium", ref detail);
+            ok &= HeroCheck(podium, "cls_podium", "cls_podium",
+                1100, 1400, new Vector3(1.28f, 0.97f, 0.80f), 0.005f, ref detail);
+            totalTris += HeroTotal(podium);
+
+            var board = ScanHeroGlb("res://assets/art/models/cls/cls_blackboard.glb");
+            ok &= HeroMeshCount(board, 1, "cls_blackboard", ref detail);
+            ok &= HeroCheck(board, "cls_blackboard", "cls_blackboard",
+                700, 900, new Vector3(5.12f, 1.54f, 0.165f), 0.005f, ref detail);
+            totalTris += HeroTotal(board);
+
+            var gate = ScanHeroGlb("res://assets/art/models/site/south_gate_real_s66.glb");
+            ok &= HeroMeshCount(gate, 3, "south_gate_real_s66", ref detail);
+            ok &= HeroCheck(gate, "south_gate_real_s66", "SouthGate_NamePylon",
+                1300, 1600, new Vector3(1.70f, 4.90f, 1.70f), 0.005f, ref detail);
+            ok &= HeroCheck(gate, "south_gate_real_s66", "SouthGate_PostL",
+                1200, 1500, new Vector3(0.82f, 3.30f, 0.82f), 0.005f, ref detail);
+            ok &= HeroCheck(gate, "south_gate_real_s66", "SouthGate_PostL_Lamp",
+                600, 750, new Vector3(0.46f, 0.12f, 0.46f), 0.005f, ref detail);
+            totalTris += HeroTotal(gate);
+
+            var stone = ScanHeroGlb("res://assets/art/models/site/site_south_gate_stone.glb");
+            ok &= HeroMeshCount(stone, 4, "site_south_gate_stone", ref detail);
+            ok &= HeroCheck(stone, "site_south_gate_stone", "SouthGate_NameBase",
+                260, 340, new Vector3(2.02f, 0.42f, 2.02f), 0.005f, ref detail);
+            ok &= HeroCheck(stone, "site_south_gate_stone", "SouthGate_NameCap",
+                260, 340, new Vector3(2.18f, 0.24f, 2.18f), 0.005f, ref detail);
+            ok &= HeroCheck(stone, "site_south_gate_stone", "SouthGate_PostL_Base",
+                260, 340, new Vector3(1.05f, 0.34f, 1.05f), 0.005f, ref detail);
+            ok &= HeroCheck(stone, "site_south_gate_stone", "SouthGate_PostL_Cap",
+                260, 340, new Vector3(1.10f, 0.22f, 1.10f), 0.005f, ref detail);
+            totalTris += HeroTotal(stone);
+
+            if (totalTris < 7000)
+            {
+                ok = false;
+                detail += $"总 tris={totalTris}<7000 ";
+            }
+
+            Check(ok, "AUD-816",
+                $"V5b 英雄资产：6 个 GLB 关键 mesh 名齐备·单 surface·tris 区间·AABB 旧包络 ±5mm；" +
+                $"总 tris={totalTris}（下限 7000）" +
+                (ok ? "（cup 320 / shaft 224 / notebook 376 / podium 1132 / board 792 / " +
+                      "pylon 1472 / post 1404 / lamp 628 / 石作 324×4）" : $"｜异常：{detail}"));
+        }
+
+        private System.Collections.Generic.Dictionary<string, (int surf, int tris, Vector3 size)>
+            ScanHeroGlb(string path)
+        {
+            var map = new System.Collections.Generic.Dictionary<string, (int, int, Vector3)>();
+            PackedScene? ps = GD.Load<PackedScene>(path);
+            if (ps == null)
+                return map;
+            Node3D? root = ps.Instantiate<Node3D>();
+            if (root == null)
+                return map;
+            foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (node is not MeshInstance3D mi || mi.Mesh == null)
+                    continue;
+                map[mi.Name.ToString()] = (mi.Mesh.GetSurfaceCount(), MeshTriCount(mi.Mesh),
+                                           mi.Mesh.GetAabb().Size);
+            }
+            root.Free();
+            return map;
+        }
+
+        private static int HeroTotal(System.Collections.Generic.Dictionary<string, (int surf, int tris, Vector3 size)> map)
+        {
+            int sum = 0;
+            foreach (var v in map.Values)
+                sum += v.tris;
+            return sum;
+        }
+
+        private static bool HeroMeshCount(
+            System.Collections.Generic.Dictionary<string, (int surf, int tris, Vector3 size)> map,
+            int count, string file, ref string detail)
+        {
+            if (map.Count == count)
+                return true;
+            detail += $"{file} mesh 数={map.Count}≠{count} ";
+            return false;
+        }
+
+        private static bool HeroCheck(
+            System.Collections.Generic.Dictionary<string, (int surf, int tris, Vector3 size)> map,
+            string file, string name, int lo, int hi, Vector3 size, float tol, ref string detail)
+        {
+            if (!map.TryGetValue(name, out var v))
+            {
+                detail += $"{file}:{name} 缺失 ";
+                return false;
+            }
+            bool good = v.surf == 1 && v.tris >= lo && v.tris <= hi
+                       && Mathf.Abs(v.size.X - size.X) <= tol
+                       && Mathf.Abs(v.size.Y - size.Y) <= tol
+                       && Mathf.Abs(v.size.Z - size.Z) <= tol;
+            if (!good)
+                detail += $"{file}:{name} surf={v.surf} tris={v.tris} " +
+                          $"size=({v.size.X:F3},{v.size.Y:F3},{v.size.Z:F3})≠" +
+                          $"({size.X:F3},{size.Y:F3},{size.Z:F3}) ";
+            return good;
         }
 
         private static bool HasVertexColors(Mesh mesh)

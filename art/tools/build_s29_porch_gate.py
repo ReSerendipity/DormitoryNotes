@@ -44,13 +44,24 @@ def make_material(name: str, rgb) -> bpy.types.Material:
     return mat
 
 
-def add_box(name: str, size, center, mat, coll) -> bpy.types.Object:
+def add_box(name: str, size, center, mat, coll, bevel: float = 0.0,
+            segments: int = 1) -> bpy.types.Object:
     loc = (center[0], -center[2], center[1])
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
     ob = bpy.context.object
     ob.name = name
     ob.scale = (size[0], size[2], size[1])
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if bevel > 0.0005:
+        mod = ob.modifiers.new("Bevel", "BEVEL")
+        mod.width = bevel
+        mod.segments = segments
+        mod.limit_method = "ANGLE"
+        mod.angle_limit = 0.7853981634
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier=mod.name)
     ob.data.materials.append(mat)
     for c in list(ob.users_collection):
         c.objects.unlink(ob)
@@ -64,17 +75,61 @@ def new_collection(scene: bpy.types.Scene, name: str) -> bpy.types.Collection:
     return coll
 
 
+def join_boxes(parts, name: str, mesh_data_name: str,
+               coll: bpy.types.Collection) -> bpy.types.Object:
+    """把同一件的若干盒体合并成单 mesh，并保持原 GLB 的 mesh 数据名（Cube*）。"""
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in parts:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    ob = bpy.context.active_object
+    ob.name = name
+    ob.data.name = mesh_data_name
+    return ob
+
+
 def build_gate_stone(scene: bpy.types.Scene) -> None:
+    """V5b：4 件扁盒柱础/柱帽 → 叠级 plinth + 柱帽下沿线脚 + 上口滴水线。
+
+    各件最大外沿逐值不变（2.02 / 2.18 / 1.05 / 1.10），高度区间不变；
+    节点名与 mesh 数据名（Cube / Cube.001 / Cube.002 / Cube.003）保持旧值。
+    """
     coll = new_collection(scene, "site_south_gate_stone")
     cap = make_material("SouthGateCapStone", (0.43, 0.44, 0.45))
     granite = make_material("SouthGateGranite", (0.47, 0.48, 0.49))
 
-    # 原 BuildCampus 世界坐标；南门原点即 campus 原点，故直接作为局部坐标。
-    add_box("SouthGate_PostL_Cap", (1.10, 0.22, 1.10), (-8.0, 3.41, 1.5), cap, coll)
-    add_box("SouthGate_PostL_Base", (1.05, 0.34, 1.05), (-8.0, 0.17, 1.5), cap, coll)
-    add_box("SouthGate_NameCap", (2.18, 0.24, 2.18), (6.20, 5.02, 0.0), granite, coll)
-    add_box("SouthGate_NameBase", (2.02, 0.42, 2.02), (6.20, 0.21, 0.0), granite, coll)
+    def tier(name, size, center, mat, bevel=0.010, segments=2):
+        return add_box(name, size, center, mat, coll, bevel=bevel,
+                       segments=segments)
 
+    # 左柱柱帽 1.10×0.22×1.10 @ y 3.30..3.52：下沿 -> 内收 -> 上口滴水线
+    join_boxes([
+        tier("cap_low", (1.10, 0.07, 1.10), (-8.0, 3.335, 1.5), cap),
+        tier("cap_inset", (0.98, 0.08, 0.98), (-8.0, 3.410, 1.5), cap),
+        tier("cap_drip", (1.10, 0.07, 1.10), (-8.0, 3.485, 1.5), cap),
+    ], "SouthGate_PostL_Cap", "Cube", coll)
+
+    # 左柱柱础 1.05×0.34×1.05 @ y 0..0.34：三级叠级
+    join_boxes([
+        tier("base_low", (1.05, 0.10, 1.05), (-8.0, 0.05, 1.5), cap),
+        tier("base_mid", (0.95, 0.14, 0.95), (-8.0, 0.17, 1.5), cap),
+        tier("base_top", (1.05, 0.10, 1.05), (-8.0, 0.29, 1.5), cap),
+    ], "SouthGate_PostL_Base", "Cube.001", coll)
+
+    # 名碑压顶 2.18×0.24×2.18 @ y 4.90..5.14：下沿线脚 -> 内收 -> 上口滴水线
+    join_boxes([
+        tier("namecap_low", (2.18, 0.08, 2.18), (6.20, 4.94, 0.0), granite),
+        tier("namecap_inset", (2.04, 0.10, 2.04), (6.20, 5.03, 0.0), granite),
+        tier("namecap_drip", (2.18, 0.06, 2.18), (6.20, 5.11, 0.0), granite),
+    ], "SouthGate_NameCap", "Cube.002", coll)
+
+    # 名碑底座 2.02×0.42×2.02 @ y 0..0.42：三级叠级
+    join_boxes([
+        tier("namebase_low", (2.02, 0.12, 2.02), (6.20, 0.06, 0.0), granite),
+        tier("namebase_mid", (1.90, 0.16, 1.90), (6.20, 0.20, 0.0), granite),
+        tier("namebase_top", (2.02, 0.14, 2.02), (6.20, 0.35, 0.0), granite),
+    ], "SouthGate_NameBase", "Cube.003", coll)
 
 def build_porch(scene: bpy.types.Scene, index: int, size_x: float,
                 base_x: float, base_z: float) -> None:
@@ -128,6 +183,21 @@ def main() -> int:
     build_porch(scene, 3, 16.0, -40.0, -74.0)
     for name in ("site_south_gate_stone", "teach_porch_trim"):
         print_stats(scene, name)
+
+    # V5b：把南门石作的 mesh 数据名钉回旧值（Cube / Cube.001 / .002 / .003）。
+    # 先给全文件网格换唯一占位名腾位，再赋值，最后还原其余网格旧名。
+    old_names = {me: me.name for me in bpy.data.meshes}
+    for i, me in enumerate(bpy.data.meshes):
+        me.name = f"__v5b_free_{i}"
+    stone_targets = {"SouthGate_PostL_Cap": "Cube",
+                     "SouthGate_PostL_Base": "Cube.001",
+                     "SouthGate_NameCap": "Cube.002",
+                     "SouthGate_NameBase": "Cube.003"}
+    for ob in bpy.data.collections["site_south_gate_stone"].objects:
+        ob.data.name = stone_targets[ob.name]
+    for me, nm in old_names.items():
+        if me.name.startswith("__v5b_free_"):
+            me.name = nm
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.out))
