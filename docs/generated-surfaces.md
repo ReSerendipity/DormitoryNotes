@@ -76,3 +76,16 @@ P11-5 起，墙面细节不再只靠 shader 噪声，改由 Blender headless 生
 | 夜景 s4-dorm 走廊近景 | 62.8 | 63.5 |
 
 亮度差在 ±0.7 内，说明这张图按 albedo 口径（sRGB 解码）读入后与程序化版同档，没有出现墙面那种“整片变暗”的坑。走廊近景的雪花点消失，骨料肉眼可辨。
+
+## 6. 2026-12-27 更新：水磨石改为 ambientCG CC0
+
+按 `docs/external-assets.md` 外部素材规则，`GEN_Terrazzo_512.png` 已被 ambientCG CC0 的
+`assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg` 取代：1K Color 下采样到 512×512（对齐 `SurfaceTextures.Size`），
+并按旧 GEN 的 RGB 均值 (0.577, 0.567, 0.543) / 标准差 (0.054, 0.051, 0.042) 逐通道调平
+（成品均值/标准差与旧图一致）。`SurfaceTextures.FileOverrides` 的 `T_Terrazzo` 改指新文件；
+旧 PNG 与 `.import` 已删（历史从 git 取），`tools/blender/gen_terrazzo.py` 仅留作历史生成脚本。
+`GEN_PlasterDetail_1024.png`（均值 0.5 的乘法数据图）仍为自生成，未换。
+
+同构建同窗口 A/B（`--p10-shot`，每 24px 采样均值，旧 GEN → AC Terrazzo011）：
+s2-0710 114.1→113.9（−0.2）、s2-1200 118.1→118.0（−0.1）、s3-1200 110.5→110.5（+0.1）、
+s3-1730 74.4→74.4（−0.1）、s1-0540 52.8→50.9（−1.9，破晓暗场）。

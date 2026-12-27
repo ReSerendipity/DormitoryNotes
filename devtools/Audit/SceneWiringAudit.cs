@@ -2141,8 +2141,12 @@ namespace DormitoryNotes.Audit
             // 必须是 16bit/44.1k/单声道、字节长度等于 def.Seconds 对应采样数、
             // 环境声必须 Forward 循环且 LoopEnd 覆盖整段、峰值不得为静音、
             // 且 8 个槽不能是同一对象（防止一处生成后全槽复用冒充 8 个）。
+            // 2026-12-27（EXT-01 续 · 音频试水批）：FileOverrides 命中的 6 槽改由 CC0 OGG 文件流提供，
+            // 这几槽改核「AudioStreamOggVorbis + Loop 随 def.Loop + 长度>0.05s」（在盘/SHA/许可见 AUD-821/825）；
+            // 其余 6 槽仍逐项核程序化合成的形状（16bit/44.1k/单声道/长度/循环/非静默），兜底不破。
             World.AudioManager? audio = FindByType<World.AudioManager>(_spike);
             int bound = 0;
+            int overridden = 0;
             string firstBad = string.Empty;
             var distinct = new HashSet<AudioStream>();
             foreach (World.ProceduralAudio.Def def in World.ProceduralAudio.All)
@@ -2157,6 +2161,18 @@ namespace DormitoryNotes.Audit
 
                 bound++;
                 distinct.Add(clip);
+
+                if (World.ProceduralAudio.FileOverrides.ContainsKey(def.Id))
+                {
+                    overridden++;
+                    bool fileShape = clip is AudioStreamOggVorbis ogg
+                                     && ogg.Loop == def.Loop
+                                     && clip.GetLength() > 0.05f;
+                    if (!fileShape && firstBad.Length == 0)
+                        firstBad = def.Id + " 覆盖流形状/循环不符";
+                    continue;
+                }
+
                 if (clip is not AudioStreamWav wav)
                 {
                     if (firstBad.Length == 0)
@@ -2184,7 +2200,8 @@ namespace DormitoryNotes.Audit
                   && distinct.Count == World.ProceduralAudio.All.Count
                   && firstBad.Length == 0,
                 "AUD-512",
-                $"{World.ProceduralAudio.All.Count} 个音频槽全部绑定程序化合成流（16bit/44.1k/单声道、长度/循环/非静默逐槽核对，" +
+                $"{World.ProceduralAudio.All.Count} 个音频槽全部绑定音频流（覆盖 {overridden} 槽 CC0 OGG + " +
+                $"程序化合成 {World.ProceduralAudio.All.Count - overridden} 槽：16bit/44.1k/单声道、长度/循环/非静默逐槽核对，" +
                 $"绑定 {bound}/{World.ProceduralAudio.All.Count}、互异 {distinct.Count}/{World.ProceduralAudio.All.Count}" +
                 $"{(firstBad.Length > 0 ? "，首坏：" + firstBad : string.Empty)}）");
         }
@@ -5020,6 +5037,13 @@ namespace DormitoryNotes.Audit
                     "470C8B98253588CC1EF238AE3CF743DC63A8B4E41B7874D3E46BE3E47E2D51A2"),
                 ("res://assets/ui/input_icons/SHA256SUMS.txt",
                     "0D253E6ADE4DE097F4B720989456BEAAFA55467EA76C41E25CCE174F50D31078"),
+                // 2026-12-27 第二批（音频试水 6 槽 / 水磨石 CC0 / Noto Sans SC OFL）
+                ("res://assets/audio/SHA256SUMS.txt",
+                    "74B0302C282D0E7FE0B92672EF4CD5F0739396F996372FF2F20EB28407CF0B36"),
+                ("res://assets/art/surfaces/SHA256SUMS.txt",
+                    "F231D536E1094826D43E203D1D281EAA2DEF3AD76E05E4C8E8BB54249D9661A0"),
+                ("res://assets/ui/fonts/SHA256SUMS.txt",
+                    "D046D35B6B5A187EC840FF779409E0CF112567B7888432EA02EEBDC04DE6B7DC"),
             };
             int filesOk = 0;
             int filesTotal = 0;
@@ -5072,7 +5096,13 @@ namespace DormitoryNotes.Audit
 
                     byte[] bytes = System.IO.File.ReadAllBytes(abs);
                     bool binary = rel.EndsWith(".dll", System.StringComparison.OrdinalIgnoreCase)
-                                  || rel.EndsWith(".so", System.StringComparison.OrdinalIgnoreCase);
+                                  || rel.EndsWith(".so", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".ogg", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".wav", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".jpg", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".png", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".ttf", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".otf", System.StringComparison.OrdinalIgnoreCase);
                     if (!binary)
                         bytes = ExternalAssetLfBytes(bytes);
                     string actual = System.Convert.ToHexString(
@@ -5087,13 +5117,19 @@ namespace DormitoryNotes.Audit
             string ggLicense = ReadExternalLicense("res://addons/gamepad_glyphs/LICENSE");
             string ddLicense = ReadExternalLicense("res://addons/debug_draw_3d/LICENSE");
             string piLicense = ReadExternalLicense("res://assets/ui/input_icons/LICENSE-playful-inputs.txt");
+            string ogaLicense = ReadExternalLicense("res://assets/audio/LICENSE-opengameart-cc0.txt");
+            string oflLicense = ReadExternalLicense("res://assets/ui/fonts/OFL.txt");
+            string acgLicense = ReadExternalLicense("res://assets/art/surfaces/LICENSE-ambientcg.txt");
             bool licenseOk = ggLicense.Contains("MIT License", System.StringComparison.Ordinal)
                              && ddLicense.Contains("MIT License", System.StringComparison.Ordinal)
-                             && piLicense.Contains("Creative Commons Zero, CC0", System.StringComparison.Ordinal);
+                             && piLicense.Contains("Creative Commons Zero, CC0", System.StringComparison.Ordinal)
+                             && ogaLicense.Contains("CC0 1.0 Universal", System.StringComparison.Ordinal)
+                             && oflLicense.Contains("SIL Open Font License", System.StringComparison.Ordinal)
+                             && acgLicense.Contains("CC0 1.0 Universal", System.StringComparison.Ordinal);
 
-            Check(filesOk == filesTotal && filesTotal >= 121 && licenseOk, "AUD-821",
-                $"EXT-01 首批外部素材磁盘账：3 份 SHA256SUMS 清单钉死 + 逐文件重算 " +
-                $"{filesOk}/{filesTotal} 一致；许可原文 MIT×2 + CC0×1（实={licenseOk}）" +
+            Check(filesOk == filesTotal && filesTotal >= 130 && licenseOk, "AUD-821",
+                $"EXT-01 外部素材磁盘账：6 份 SHA256SUMS 清单钉死 + 逐文件重算 " +
+                $"{filesOk}/{filesTotal} 一致；许可原文 MIT×2 + CC0×3 + OFL×1（实={licenseOk}）" +
                 (filesOk == filesTotal && licenseOk ? "" : $"｜异常：{firstFileBad}"));
 
             // AUD-822 接入账：HUD 键帽（Playful Inputs）+ 操作说明手柄图标条（Gamepad Glyphs）+
@@ -5212,6 +5248,57 @@ namespace DormitoryNotes.Audit
             Check(padIdleOk && padSwitchedOk && restoredOk && hintTextOk, "AUD-824",
                 $"EXT-01 运行期手柄提示：KeyHintsPad 4 枚图标+文案（tokens={padTokens.Count}）· 键鼠态（实={padIdleOk}）· " +
                 $"切手柄翻面（实={padSwitchedOk}）· 复位（实={restoredOk}）· 对话提示改写（实={hintTextOk}）");
+
+            // AUD-825（2026-12-27 第二批）：音频试水批 —— 6 槽 CC0 OGG 覆盖真的被 AudioManager 用上：
+            // 覆盖槽流是 AudioStreamOggVorbis 且 Loop == def.Loop；未覆盖 6 槽仍是程序化 AudioStreamWav（兜底保留）。
+            // 在盘 / SHA256 / 许可原文由 AUD-821 清单账核对。
+            World.AudioManager? extAudio = FindByType<World.AudioManager>(_spike);
+            int audioOverridesOk = 0;
+            int audioFallbackOk = 0;
+            if (extAudio != null)
+            {
+                foreach (World.ProceduralAudio.Def def in World.ProceduralAudio.All)
+                {
+                    AudioStream? clip = extAudio.GetClip(def.Id);
+                    if (World.ProceduralAudio.FileOverrides.ContainsKey(def.Id))
+                    {
+                        if (clip is AudioStreamOggVorbis ogg && ogg.Loop == def.Loop && clip.GetLength() > 0.05f)
+                            audioOverridesOk++;
+                    }
+                    else if (clip is AudioStreamWav)
+                    {
+                        audioFallbackOk++;
+                    }
+                }
+            }
+            int overrideCount = World.ProceduralAudio.FileOverrides.Count;
+            Check(overrideCount == 6 && audioOverridesOk == 6 && audioFallbackOk == 6, "AUD-825",
+                $"EXT-01 音频试水批：{overrideCount} 槽 CC0 OGG 覆盖在用（实={audioOverridesOk}/6，循环口径随 def）+ " +
+                $"程序化兜底 6 槽（实={audioFallbackOk}/6）");
+
+            // AUD-826（2026-12-27 第二批）：水磨石换 ambientCG CC0 Terrazzo011 ——
+            // T_Terrazzo 覆盖路径指向 AC_Terrazzo011_Diffuse.jpg（在盘 / SHA256 由 AUD-821 钉），
+            // 运行时走覆盖生成 512×512 非纯色纹理（不回落程序化），许可 LICENSE-ambientcg.txt 含 CC0 由 AUD-821 核对。
+            bool terrazzoPathOk = Spike.SurfaceTextures.TryGetOverridePath("T_Terrazzo", out string terrazzoPath)
+                                  && terrazzoPath == "res://assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg";
+            ImageTexture? terrazzoTex = terrazzoPathOk ? Spike.SurfaceTextures.Get(Spike.SurfaceTextures.Terrazzo) : null;
+            bool terrazzoOk = terrazzoPathOk
+                              && ResourceLoader.Exists(terrazzoPath)
+                              && Spike.SurfaceTextures.IsGenerated(Spike.SurfaceTextures.Terrazzo)
+                              && Spike.SurfaceTextures.IsNonFlat(Spike.SurfaceTextures.Terrazzo)
+                              && terrazzoTex != null
+                              && terrazzoTex.GetWidth() == Spike.SurfaceTextures.Size
+                              && terrazzoTex.GetHeight() == Spike.SurfaceTextures.Size;
+            Check(terrazzoOk, "AUD-826",
+                $"EXT-01 水磨石换 CC0：T_Terrazzo → {terrazzoPath}（512×512 非纯色走覆盖，实={terrazzoOk}）");
+
+            // AUD-827（2026-12-27 第二批）：UI 正文字体换 Noto Sans SC（OFL）——
+            // 字体文件在盘且 HudTheme.CreateUiFont() 实际返回该 FontFile（证明在用；缺失才回落 SystemFont）。
+            bool fontFileOk = ResourceLoader.Exists(UI.HudTheme.UiFontPath);
+            Font uiFont = UI.HudTheme.CreateUiFont();
+            bool fontUsedOk = uiFont is FontFile ff && ff.ResourcePath == UI.HudTheme.UiFontPath;
+            Check(fontFileOk && fontUsedOk, "AUD-827",
+                $"EXT-01 UI 字体 Noto Sans SC（OFL）：在盘={fontFileOk}，CreateUiFont() 返回 FontFile={fontUsedOk}（{uiFont.ResourcePath}）");
         }
 
         /// <summary>递归收集子树里 TextureRect 的非空贴图资源路径（AUD-823 用）。</summary>

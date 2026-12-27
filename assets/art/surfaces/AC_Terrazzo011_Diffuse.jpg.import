@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://icbpow75gbd6"
-path="res://.godot/imported/GEN_Terrazzo_512.png-dbece960c8f4f2b6eaac3f8a24479f0a.ctex"
+uid="uid://bljgg736inlgr"
+path="res://.godot/imported/AC_Terrazzo011_Diffuse.jpg-fd2ef27d7c4b532f5d9fdccb1819f948.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/surfaces/GEN_Terrazzo_512.png"
-dest_files=["res://.godot/imported/GEN_Terrazzo_512.png-dbece960c8f4f2b6eaac3f8a24479f0a.ctex"]
+source_file="res://assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg"
+dest_files=["res://.godot/imported/AC_Terrazzo011_Diffuse.jpg-fd2ef27d7c4b532f5d9fdccb1819f948.ctex"]
 
 [params]
 

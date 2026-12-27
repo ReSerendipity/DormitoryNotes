@@ -13,6 +13,8 @@ namespace DormitoryNotes.World
     /// 算法（固定种子、1ms 淡入淡出、环境声循环交叉淡化）与源仓逐行同构：
     /// Confirm/Notify/Quest/Pickup/Heartbeat/Whisper 为单发 SFX，
     /// DayCampus/NightCampus 为 8s 循环底噪。
+    /// 2026-12-27 外部素材规则放宽后：试水 6 槽（AmbDay/AmbNight/SfxStep/SfxStepRun/SfxJump/SfxLand）
+    /// 优先读 assets/audio/ 下的 CC0 OGG（见 FileOverrides），文件缺失自动回落本类程序化合成。
     /// </summary>
     public static class ProceduralAudio
     {
@@ -85,14 +87,62 @@ namespace DormitoryNotes.World
             SfxStep, SfxStepRun, SfxJump, SfxLand,
         };
 
-        /// <summary>按 Id 生成全部内存音频流并绑定到 AudioManager 的素材槽。</summary>
+        /// <summary>
+        /// 2026-12-27（EXT-01 续 · 音频试水批）：磁盘音频覆盖表（CC0，见 assets/audio/LICENSE-opengameart-cc0.txt）。
+        /// 命中且资源在盘可载入 → 用文件流（循环槽置 Loop）；否则回落 <see cref="Build"/> 程序化合成。
+        /// 键 = Def.Id；值 = res:// 路径。试水 6 槽：AmbDay / AmbNight / SfxStep / SfxStepRun / SfxJump / SfxLand。
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string> FileOverrides = new Dictionary<string, string>
+        {
+            { "AmbDay", "res://assets/audio/ambience/amb_day_campus.ogg" },
+            { "AmbNight", "res://assets/audio/ambience/amb_night_campus.ogg" },
+            { "SfxStep", "res://assets/audio/sfx/sfx_step.ogg" },
+            { "SfxStepRun", "res://assets/audio/sfx/sfx_step_run.ogg" },
+            { "SfxJump", "res://assets/audio/sfx/sfx_jump.ogg" },
+            { "SfxLand", "res://assets/audio/sfx/sfx_land.ogg" },
+        };
+
+        /// <summary>取某槽音频流：文件覆盖优先，缺失或载入失败回落程序化合成（兜底不破）。</summary>
+        public static AudioStream LoadSlot(Def def)
+        {
+            if (TryLoadOverride(def, out AudioStream? stream) && stream != null)
+                return stream;
+            return Build(def);
+        }
+
+        /// <summary>尝试读取磁盘覆盖流并套上循环口径（OGG 置 Loop，WAV 置 Forward 循环）；缺失/失败返回 false。</summary>
+        public static bool TryLoadOverride(Def def, out AudioStream? stream)
+        {
+            stream = null;
+            if (!FileOverrides.TryGetValue(def.Id, out string? path) || string.IsNullOrEmpty(path))
+                return false;
+            if (!ResourceLoader.Exists(path))
+                return false;
+            stream = GD.Load<AudioStream>(path);
+            if (stream == null)
+                return false;
+
+            if (stream is AudioStreamOggVorbis ogg)
+            {
+                ogg.Loop = def.Loop;
+            }
+            else if (stream is AudioStreamWav wav)
+            {
+                wav.LoopMode = def.Loop ? AudioStreamWav.LoopModeEnum.Forward : AudioStreamWav.LoopModeEnum.Disabled;
+                wav.LoopBegin = 0;
+                wav.LoopEnd = def.Loop ? Mathf.RoundToInt(stream.GetLength() * SampleRate) : 0;
+            }
+            return true;
+        }
+
+        /// <summary>按 Id 生成/载入全部音频流并绑定到 AudioManager 的素材槽（覆盖槽走文件，其余程序化合成）。</summary>
         public static void BindAll(AudioManager audio)
         {
             audio.Bind(
-                Build(AmbDay), Build(AmbNight),
-                Build(SfxConfirm), Build(SfxNotify), Build(SfxQuest),
-                Build(SfxPickup), Build(SfxHeartbeat), Build(SfxWhisper),
-                Build(SfxStep), Build(SfxStepRun), Build(SfxJump), Build(SfxLand));
+                LoadSlot(AmbDay), LoadSlot(AmbNight),
+                LoadSlot(SfxConfirm), LoadSlot(SfxNotify), LoadSlot(SfxQuest),
+                LoadSlot(SfxPickup), LoadSlot(SfxHeartbeat), LoadSlot(SfxWhisper),
+                LoadSlot(SfxStep), LoadSlot(SfxStepRun), LoadSlot(SfxJump), LoadSlot(SfxLand));
         }
 
         /// <summary>生成单个音频流：16bit 单声道 44.1kHz，环境声带循环。纯内存，零资源。</summary>

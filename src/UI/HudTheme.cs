@@ -30,9 +30,29 @@ namespace DormitoryNotes.UI
         /// </summary>
         public static float UnityY(float y) => -y;
 
-        /// <summary>UI 正文字体（一行切换点，见类头注记）。</summary>
+        /// <summary>
+        /// UI 正文字体。2026-12-27 起优先用 OFL 收编的 Noto Sans SC 可变字体（assets/ui/fonts/，
+        /// 桌面与 Android 字形固定）；资源缺失时回落原来的系统黑体 SystemFont（SimHei → 雅黑 → Noto → 思源）。
+        /// </summary>
+        public const string UiFontPath = "res://assets/ui/fonts/NotoSansSC-VF.ttf";
+
+        private static Font? _uiFont;
+
         public static Font CreateUiFont()
         {
+            if (_uiFont != null)
+                return _uiFont;
+
+            if (ResourceLoader.Exists(UiFontPath))
+            {
+                FontFile? file = GD.Load<FontFile>(UiFontPath);
+                if (file != null)
+                {
+                    _uiFont = file;
+                    return file;
+                }
+            }
+
             var font = new SystemFont
             {
                 // SimHei 优先（源仓同款系统黑体），缺字体系统退雅黑/黑体，
@@ -43,6 +63,7 @@ namespace DormitoryNotes.UI
                     "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei",
                 },
             };
+            _uiFont = font;
             return font;
         }
 

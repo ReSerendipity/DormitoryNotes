@@ -1,0 +1,39 @@
+OpenGameArt CC0 audio —— DormitoryNotes 试水批（2026-12-27 收编）
+
+全部为 CC0 1.0 Universal (Public Domain Dedication)：
+https://creativecommons.org/publicdomain/zero/1.0/
+（CC0 无需署名；以下来源与作者仅为台账留痕。）
+
+1) ambience/amb_day_campus.ogg
+   源：ambient-bird-sounds / birds-isaiah658_0.ogg（"Ambient Bird Sounds"）
+   作者：isaiah658
+   页面：https://opengameart.org/content/ambient-bird-sounds
+   处理：转单声道 44.1kHz OGG，+4.5dB
+
+2) ambience/amb_night_campus.ogg
+   源：crickets-ambient-noise-loopable / crickets_1.mp3（"Crickets Ambient Noise - loopable"）
+   作者：Wolfgang_
+   页面：https://opengameart.org/content/crickets-ambient-noise-loopable
+   处理：转单声道 44.1kHz OGG，+13.5dB
+
+3) sfx/sfx_step.ogg
+   源：fantozzis-footsteps-grasssand-stone / Fantozzi-StoneL1.ogg（"Fantozzi's Footsteps (Grass/Sand & Stone)"）
+   作者：qubodup（上传）；原始录音 Fantozzi（freesound pack 10338，CC0）
+   页面：https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+   处理：转单声道 44.1kHz OGG，-3.8dB
+
+4) sfx/sfx_step_run.ogg
+   源：同上 / Fantozzi-StoneR1.ogg
+   处理：转单声道 44.1kHz OGG，-2.8dB
+
+5) sfx/sfx_jump.ogg
+   源：jump-landing / Jump 3.wav（"Jump Landing"）
+   作者：Macro
+   页面：https://opengameart.org/content/jump-landing
+   处理：截取 0–0.30s（起跳段）+ 尾部 70ms 淡出，转单声道 44.1kHz OGG，-1.1dB
+
+6) sfx/sfx_land.ogg
+   源：jump-landing-sound / jumpland.wav（"Jump Landing Sound"）
+   作者：qubodup（源自 freesound MentalSanityOff #148796，CC0）
+   页面：https://opengameart.org/content/jump-landing-sound
+   处理：尾部 45ms 淡出，转单声道 44.1kHz OGG，-0.7dB

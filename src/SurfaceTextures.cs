@@ -42,13 +42,27 @@ public static class SurfaceTextures
     };
 
     /// <summary>
-    /// P11-6：磁盘贴图覆盖（Blender 生成）。命中则跳过程序化画笔，直接用 PNG。
-    /// 尺寸必须等于 <see cref="Size"/>，否则回落程序化，避免 Uv1Scale 口径漂移。
+    /// 磁盘贴图覆盖。命中则跳过程序化画笔，直接用磁盘贴图。
+    /// 尺寸必须等于 <see cref="Size"/>（512），否则回落程序化，避免 Uv1Scale 口径漂移。
+    /// 历史：P11-6 曾用 Blender 生成的 GEN_Terrazzo_512.png；2026-12-27 起 T_Terrazzo 换成
+    /// ambientCG CC0 的 Terrazzo011（1024 下采样 512 + 按旧 GEN 均值/标准差调平，见 docs/external-assets.md §5）。
     /// </summary>
     private static readonly Dictionary<string, string> FileOverrides = new()
     {
-        { "T_Terrazzo", "res://assets/art/surfaces/GEN_Terrazzo_512.png" },
+        { "T_Terrazzo", "res://assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg" },
     };
+
+    /// <summary>取证/审计用：某张贴图当前是否走磁盘覆盖，是的返回 res:// 路径。</summary>
+    public static bool TryGetOverridePath(string name, out string path)
+    {
+        if (FileOverrides.TryGetValue(name, out string? found) && !string.IsNullOrEmpty(found))
+        {
+            path = found;
+            return true;
+        }
+        path = string.Empty;
+        return false;
+    }
 
     private static readonly Dictionary<string, ImageTexture> Cache = new();
 
