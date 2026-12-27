@@ -74,8 +74,12 @@ jobs:
       DOTNET_NOLOGO: true
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
     steps:
+      # 2026-12-27 起仓库走 Git LFS（.gitattributes）：不拉 LFS 实体时 GLB/贴图/音频/字体
+      # 全是 pointer 文本，import 不报错但审计大面积缺模型（实测 checks=146 failures=102）。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         name: Checkout
+        with:
+          lfs: true
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         name: Setup .NET SDK 10（镜像本机 ~/.dotnet 10.0.403 实测口径；csproj 目标 net9.0）

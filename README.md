@@ -276,7 +276,8 @@ dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
 `.github/workflows/ci.yml`：
 - `dco` job：对 push/PR 新提交逐条校验 `Signed-off-by`（`tools/check_dco.py`；只约束新提交、
   不回溯改写历史，merge commit 自动跳过）。
-- `verify` job（windows-latest）：Rebuild（Debug 下自动构建 `devtools/DormitoryNotesDevTools.csproj`）+
+- `verify` job（windows-latest）：Checkout 带 `lfs: true`（2026-12-27 起资产走 Git LFS，不拉实体会导致审计缺模型）+
+  Rebuild（Debug 下自动构建 `devtools/DormitoryNotesDevTools.csproj`）+
   xUnit（含 addon 双副本哈希一致性）+ 代码几何门控（`art/tools/check_no_code_geom.py`）+
   本机路径门控（`tools/check_local_paths.py`）+
   Release 发布边界门禁（`-c Release` 输出无 DevTools.dll、主 DLL 无工具类型）+ `--import` + `--audit`。**不含** 30000 帧走点全量自检（P1a 等待上限/Deadline 为本机
@@ -421,4 +422,4 @@ builds/windows/
 - 只搬语义不改设计（计划 §2 非目标 3）；命名/注释沿用 Unity 仓 `docs/Conventions.md`
 - 每收口 = headless 自检绿 + 用户 Play 对照；不做静默取舍，改动回写 Unity 仓计划 §10
 - 已跟踪文本不得写本机用户目录路径（`tools/check_local_paths.py` 门控；历史 `reports/` 当前树已脱敏为 `C:\Users\<user>`）
-- 大二进制（png/jpg/glb/fbx/blend/wav/ogg/mp3/ttf/otf）走 Git LFS（`.gitattributes`）；2026-12-19 本地 `main` 历史已迁移（重写时 617 个提交中的 1302 个文件转 LFS 指针，工作树用 `git lfs checkout` 还原），远端 `origin/main` 仍是旧历史、未 push；迁移/回退见 `tools/migrate_to_lfs.ps1`（默认 dry-run，`-Execute` 先建 `.git/pre-lfs-backup-*.bundle` 完整备份）
+- 大二进制（png/jpg/glb/fbx/blend/wav/ogg/mp3/ttf/otf）走 Git LFS（`.gitattributes`）；2026-12-19 本地 `main` 历史已迁移（重写时 617 个提交中的 1302 个文件转 LFS 指针，工作树用 `git lfs checkout` 还原）；2026-12-27 已合并远端并行旧线并推送（1395 个 LFS 对象 / 2.2 GB，`origin/main` 与本地一致）；迁移/回退见 `tools/migrate_to_lfs.ps1`（默认 dry-run，`-Execute` 先建 `.git/pre-lfs-backup-*.bundle` 完整备份）；CI `verify` job 的 Checkout 已设 `lfs: true`
