@@ -27,7 +27,7 @@ public static class GeometryKit
             return cached;
         }
 
-        var mat = new StandardMaterial3D { AlbedoColor = color, VertexColorUseAsAlbedo = name == "TrackRed" || name == "FieldGreen" || name == "PhoneBoothSignMat" || name == "DormPlaqueBoard" || name == "SouthGatePylonBoard" || name == "CanteenWindowBoard" };
+        var mat = new StandardMaterial3D { AlbedoColor = color, VertexColorUseAsAlbedo = name == "TrackRed" || name == "FieldGreen" || name == "PhoneBoothSignMat" || name == "DormPlaqueBoard" || name == "SouthGatePylonBoard" || name == "CanteenWindowBoard" || name == "CanteenSignMat" };
         SolidCache[name] = mat;
         return mat;
     }

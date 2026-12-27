@@ -30,8 +30,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import build_lib as L  # noqa: E402  几何工具（add_box/add_cyl/join_parts…）复用
+from mathutils import Euler  # noqa: E402
 
 # ── atlas 分区（与 gen_site_textures.py 的 cant 六区一致）────────────
 ZONE = {
@@ -261,7 +263,8 @@ def build_shell(coll):
 
     obj = L.join_parts(walls, "cant_shell_wall")
     trim = L.join_parts(parts, "cant_shell_trim")
-    return [obj, trim]
+    sign = build_sign(coll)  # V8：新增 sibling mesh（凹刻「食堂打饭」+ 顶点色墨）
+    return [obj, trim, sign]
 
 
 def build_counter(coll):
@@ -576,6 +579,143 @@ def v2c_counter_canopy(parts, coll):
     for i, by in enumerate((-0.50, 0.50)):
         parts.append(add_box_bl(f"svc_canopy_gusset_{i}", (0.30, 0.05, 0.10),
                                 (-0.45, by, 1.64), "steel", coll, bevel=0.003))
+
+
+# ════════════════════════════════════════════════════════════════════
+# V8（2026-12-27）「食堂打饭」实体字牌：cant_shell 新增 sibling mesh
+# --------------------------------------------------------------------
+# 旧真实背板是 cant_shell_trim 的 sign_board_outer/inner（世界前脸 x=10.92），被
+# AUD-808 以 trimTris==4632 精确锁死，无法加字形；本批改为在批准盒内新起一块
+# 凹刻字牌（不与 trim/wall 合并）：
+#   批准 AABB  x[10.88,10.92] y[1.84,2.46] z[-49.76,-48.24]
+#   板体局部     x[-7.105,-7.085]（世界 10.895..10.915），前脸 10.895
+#   字面朝 -X（西 / 主干道），横排沿 godot +Z 阅读（与原 Label3D yaw -90 一致）
+# 顶点色写线性化值（Godot 按线性解释 glTF COLOR_0）；凹刻槽壁/槽底浅墨、板面深棕。
+# ════════════════════════════════════════════════════════════════════
+V8_FONTS = [r"C:\Windows\Fonts\simhei.ttf",
+            r"C:\Windows\Fonts\simkai.ttf",
+            r"C:\Windows\Fonts\STZHONGS.TTF"]
+
+V8_TEXT = "食堂打饭"
+V8_FRONT_X = -7.105       # 前脸（-X 面）局部 x（世界 10.895）
+V8_THICK = 0.020          # 板厚（朝 +X 方向）
+V8_WIDTH_G = 1.40         # godot z 向总宽
+V8_HEIGHT_G = 0.60        # godot y 向总高
+V8_CENTER_Y = 2.15        # godot y 中心
+V8_CENTER_Z = -4.00       # godot z 中心（世界 -49）
+V8_GLYPH_SIZE = 0.20      # 字高（对齐原 Label3D 字高）
+V8_SPACING = 0.24         # 字距（4 字总宽 0.92 < 板宽 1.40）
+V8_DEPTH = 0.012          # 凹深（< 板厚 0.020，余料 8mm）
+V8_RES_U = 4
+V8_BASE_LIN = (0.0732, 0.0508, 0.0279)   # sRGB(0.30,0.25,0.18) 线性化（深棕）
+V8_INK_LIN = (0.8705, 0.8290, 0.7154)    # sRGB(0.94,0.92,0.86) 线性化（浅墨）
+
+
+def _v8_font_obj_x(ch, size, loc, font, extrude, name):
+    """中文单字 FONT -> mesh（法线朝 -X，字面右向 -Y、上向 +Z；同 V5e 早餐窗口口径）。"""
+    cu = bpy.data.curves.new(name, 'FONT')
+    cu.body = ch
+    cu.size = size
+    cu.align_x = 'CENTER'
+    cu.align_y = 'CENTER'
+    cu.extrude = extrude
+    cu.resolution_u = V8_RES_U
+    cu.font = bpy.data.fonts.load(font, check_existing=True)
+    ob = bpy.data.objects.new(name, cu)
+    bpy.context.collection.objects.link(ob)
+    ob.location = loc
+    ob.rotation_euler = Euler((math.radians(90.0), 0.0, math.radians(-90.0)), 'XYZ')
+    bpy.ops.object.select_all(action='DESELECT')
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.convert(target='MESH')
+    ob = bpy.context.active_object
+    # FONT->mesh 棱线处有重复顶点，不焊接会让布尔差分产出碎片。
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def build_sign(coll):
+    """新增独立字牌 mesh（挂在 cant_shell collection 下，与 trim/wall 同级）。"""
+    board = L.add_box("cant_shell_sign", (V8_THICK, V8_WIDTH_G, V8_HEIGHT_G),
+                      (V8_FRONT_X + V8_THICK / 2.0, -V8_CENTER_Z, V8_CENTER_Y),
+                      "paint", coll, bevel=0.0, segments=1)
+    font = next(f for f in V8_FONTS if os.path.exists(f))
+    n = len(V8_TEXT)
+    ext = 0.05 + V8_DEPTH / 2.0
+    cx = V8_FRONT_X + V8_DEPTH / 2.0 - 0.05
+    before = len(board.data.polygons)
+    cutters = []
+    for i, ch in enumerate(V8_TEXT):
+        z = V8_CENTER_Z + (i - (n - 1) / 2.0) * V8_SPACING
+        cutters.append(_v8_font_obj_x(ch, V8_GLYPH_SIZE, (cx, -z, V8_CENTER_Y),
+                                      font, ext, f"v8_g{i}"))
+    for g in cutters:
+        m = board.modifiers.new("carve", 'BOOLEAN')
+        m.object, m.operation, m.solver = g, 'DIFFERENCE', 'EXACT'
+        bpy.ops.object.select_all(action='DESELECT')
+        board.select_set(True)
+        bpy.context.view_layer.objects.active = board
+        bpy.ops.object.modifier_apply(modifier=m.name)
+    for g in cutters:
+        bpy.data.objects.remove(g, do_unlink=True)
+    for p in board.data.polygons:
+        p.use_smooth = False
+    board.data.calc_loop_triangles()
+    print(f"V8_CARVE {board.name} polys {before}->{len(board.data.polygons)} "
+          f"tris {len(board.data.loop_triangles)}")
+
+    # 顶点色墨：凹刻槽壁/槽底 = 浅墨，其余（含板面前脸）= 深棕。
+    me = board.data
+    half = V8_GLYPH_SIZE / 2.0 + 0.002
+    ys = [-(V8_CENTER_Z + (i - (n - 1) / 2.0) * V8_SPACING) for i in range(n)]
+
+    def flags_of(m):
+        out = []
+        for poly in m.polygons:
+            c = poly.center
+            ink = (V8_FRONT_X + 0.0015 < c.x < V8_FRONT_X + V8_DEPTH + 0.004
+                   and abs(c.z - V8_CENTER_Y) <= half
+                   and any(abs(c.y - yy) <= half for yy in ys))
+            out.append(ink)
+        return out
+
+    flags = flags_of(me)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    fset = [bool(f) for f in flags]
+    edges = [e for e in bm.edges
+             if len(e.link_faces) == 2
+             and fset[e.link_faces[0].index] != fset[e.link_faces[1].index]]
+    if edges:
+        bmesh.ops.split_edges(bm, edges=edges)
+    bm.to_mesh(me)
+    bm.free()
+
+    me = board.data
+    ca = me.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='CORNER')
+    flags = flags_of(me)
+    ink_faces = 0
+    for poly, ink in zip(me.polygons, flags):
+        if ink:
+            ink_faces += 1
+        col = V8_INK_LIN if ink else V8_BASE_LIN
+        for li in poly.loop_indices:
+            ca.data[li].color = (col[0], col[1], col[2], 1.0)
+    try:
+        me.color_attributes.active_color = ca
+        me.color_attributes.render_color_index = 0
+    except Exception:  # noqa: BLE001
+        pass
+    print(f"V8_VC {me.name} ink_faces={ink_faces} total={len(me.polygons)} "
+          f"verts={len(me.vertices)} tris={len(me.loop_triangles)}")
+    return board
 
 
 def normalize_bottom(objs):

@@ -116,6 +116,7 @@ namespace DormitoryNotes.Audit
             AuditV5bHeroAssets();
             AuditV5cStreetFurniture();
             AuditV5dSignGlyphs();
+            AuditV8CanteenSign();
             AuditV6TreeCrown();
             AuditLake();
             AuditPlayground();
@@ -4895,6 +4896,106 @@ namespace DormitoryNotes.Audit
                 $"AABB 旧包络 ±10mm；两件总 tris={totalTris}（下限 9000）；" +
                 $"凹刻字面顶点色墨 + 白底 VC 材质（实={phoneVcOk}/{dormVcOk}）" +
                 (ok && phoneLabelOk && dormLabelOk && phoneVcOk && dormVcOk
+                    ? "" : $"｜异常：{detail}"));
+        }
+
+        /// <summary>
+        /// AUD-820（V8，2026-12-27）：「食堂打饭」实体字牌（cant_shell.glb 新增 sibling mesh）。
+        /// 旧真实背板 cant_shell_trim 被 AUD-808 以 trimTris==4632 精确锁死，本批改在批准盒内
+        /// 新起凹刻字牌：cant_shell_sign 存在 / 单 surface / tris∈[500,4000] /
+        /// 世界 AABB 落在批准盒 x[10.88,10.92] y[1.84,2.46] z[-49.76,-48.24]（±1cm）/
+        /// 前脸 x≤10.91（与旧板前脸 10.92 留 ≥1cm）/ 存在朝 -X 的字面法线 /
+        /// 带 COLOR_0 顶点色且运行期白底 VertexColorUseAsAlbedo 共享材质 / 阴影 On；
+        /// 并锁 CanteenWindow/WindowSign 节点/文案/位置/朝向不变且 Visible=false。
+        /// </summary>
+        private void AuditV8CanteenSign()
+        {
+            string detail = "";
+            bool ok = true;
+
+            var shellRoot = FindNodeByName(_spike, "CanteenShellRoot") as Node3D;
+            var kit = shellRoot?.GetNodeOrNull<Node3D>("CanteenKit_Shell");
+            var shell = kit?.GetNodeOrNull<Node3D>("cant_shell");
+            var sign = shell?.GetNodeOrNull<MeshInstance3D>("cant_shell_sign");
+
+            // GLB 侧：mesh 名齐备、单 surface、tris 区间、局部尺寸（0.02 × 0.60 × 1.40）。
+            var glb = ScanHeroGlb("res://assets/art/models/cant/cant_shell.glb");
+            ok &= HeroMeshCount(glb, 3, "cant_shell", ref detail);
+            ok &= HeroCheck(glb, "cant_shell", "cant_shell_sign",
+                500, 4000, new Vector3(0.020f, 0.60f, 1.40f), 0.010f, ref detail);
+
+            bool nodesOk = sign != null && sign.Mesh != null;
+            int signTris = sign?.Mesh != null ? MeshTriCount(sign.Mesh) : 0;
+            bool shadowOk = sign != null
+                && sign.CastShadow == GeometryInstance3D.ShadowCastingSetting.On;
+            if (!nodesOk)
+                detail += "cant_shell_sign 节点缺失 ";
+            if (!shadowOk)
+                detail += "阴影口径非 On ";
+
+            // 世界 AABB 落在批准盒内（±1cm），且前脸与旧板前脸 10.92 留 ≥1cm。
+            const float tol = 0.01f;
+            Aabb box = sign == null ? new Aabb() : WorldAabbOf(sign);
+            bool aabbOk = sign != null
+                && box.Position.X >= 10.88f - tol && box.End.X <= 10.92f + tol
+                && box.Position.Y >= 1.84f - tol && box.End.Y <= 2.46f + tol
+                && box.Position.Z >= -49.76f - tol && box.End.Z <= -48.24f + tol;
+            bool frontOk = sign != null && box.Position.X <= 10.92f - 0.01f;
+            if (!aabbOk)
+                detail += $"世界 AABB=({box.Position.X:F3},{box.Position.Y:F3},{box.Position.Z:F3})" +
+                           $"..({box.End.X:F3},{box.End.Y:F3},{box.End.Z:F3}) 越出批准盒 ";
+            if (!frontOk)
+                detail += $"前脸 x={box.Position.X:F3} 未与旧板前脸 10.92 留 1cm ";
+
+            // 字面朝 -X：前脸平面存在朝 -X 的法线（板面/凹槽底同向）。
+            bool faceXOk = false;
+            int negXFaces = 0;
+            if (sign?.Mesh != null)
+            {
+                var arr = sign.Mesh.SurfaceGetArrays(0);
+                if (arr != null && arr.Count > (int)Mesh.ArrayType.Normal)
+                {
+                    var normals = arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                    var verts = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    float localMinX = sign.GetAabb().Position.X;
+                    for (int i = 0; i < normals.Length && i < verts.Length; i++)
+                    {
+                        if (normals[i].X < -0.9f && verts[i].X <= localMinX + 0.002f)
+                            negXFaces++;
+                    }
+                }
+                faceXOk = negXFaces > 0;
+            }
+            if (!faceXOk)
+                detail += "未找到朝 -X 的字面法线 ";
+
+            // 顶点色墨 + 白底 VC 共享材质（走 GeometryKit.Solid 缓存）。
+            bool vcOk = sign?.Mesh is Mesh signMesh
+                        && HasVertexColors(signMesh)
+                        && sign.MaterialOverride is StandardMaterial3D mat
+                        && mat.VertexColorUseAsAlbedo
+                        && mat.AlbedoColor.IsEqualApprox(Colors.White)
+                        && GeometryKit.IsSharedMaterial(mat);
+            if (!vcOk)
+                detail += "COLOR_0/白底 VC 共享材质异常 ";
+
+            // Label3D 保留节点/文案/位置/朝向，仅隐藏（AUD-223 / P1a 依赖）。
+            var window = FindNodeByName(_spike, "CanteenWindow") as Node3D;
+            var label = window?.GetNodeOrNull<Label3D>("WindowSign");
+            bool labelOk = label != null && label.Text == "食堂打饭" && !label.Visible
+                           && Mathf.Abs(label.RotationDegrees.Y - (-90f)) < 0.01f
+                           && (label.GlobalPosition - new Vector3(10.90f, 2.15f, -49f)).Length() < 0.01f;
+            if (!labelOk)
+                detail += "WindowSign 节点/文案/位置/朝向/可见性异常 ";
+
+            Check(ok && nodesOk && shadowOk && aabbOk && frontOk && faceXOk && vcOk && labelOk,
+                "AUD-820",
+                $"V8 食堂打饭实体字牌：cant_shell_sign 存在·单 surface·tris∈[500,4000]·" +
+                $"尺寸 0.02×0.60×1.40（实={nodesOk}/{glb.Count}/{signTris}）·" +
+                $"世界 AABB 批准盒内·前脸≥1cm（实={aabbOk}/{frontOk}）·" +
+                $"字面朝 -X（-negX 法线 {negXFaces}）·COLOR_0+白底 VC 共享材质（实={vcOk}）·" +
+                $"阴影 On（实={shadowOk}）·WindowSign 文案/朝向保留且隐藏（实={labelOk}）" +
+                (ok && nodesOk && shadowOk && aabbOk && frontOk && faceXOk && vcOk && labelOk
                     ? "" : $"｜异常：{detail}"));
         }
 

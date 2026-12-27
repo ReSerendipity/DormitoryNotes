@@ -1541,7 +1541,7 @@ public partial class CampusSpike : Node3D
             RotationDegrees = new Vector3(0, -90, 0),
             FontSize = 40,
             PixelSize = 0.005f,
-            Modulate = new Color(0.94f, 0.92f, 0.86f),
+            Modulate = new Color(0.94f, 0.92f, 0.86f), Visible = false, // V8：字面由 cant_shell_sign 回刻字牌承担；节点/文案/位置/朝向保留（AUD-223/P1a）
         };
         window.AddChild(sign);
 
@@ -5120,7 +5120,7 @@ public partial class CampusSpike : Node3D
         {
             GD.PushWarning("cant_shell.glb 里找不到墙体 mesh（token=wall），AUD-706 会红");
         }
-        BuiltCount++;
+        if (FindSiteMesh(inst, "sign") is MeshInstance3D signV8) { signV8.MaterialOverride = GeometryKit.Solid("CanteenSignMat", new Color(1f, 1f, 1f)); BuiltCount++; } BuiltCount++; // V8：新增 sibling mesh cant_shell_sign 挂白底 VC 共享材质并计入 built（SPIKE_BUILT 1818→1819）
     }
 
     /// <summary>
