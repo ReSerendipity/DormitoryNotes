@@ -8138,6 +8138,10 @@ public partial class P1aSelfTest : Node
         Check(ResourceLoader.Exists(HudTheme.UiFontPath) && uiFont is FontFile uiFontFile
               && uiFontFile.ResourcePath == HudTheme.UiFontPath,
             $"EXT-01 UI 正文字体为 Noto Sans SC FontFile（实={uiFont.ResourcePath}）");
+        var displayFont = HudTheme.CreateDisplayFont();
+        Check(ResourceLoader.Exists(HudTheme.DisplayFontPath) && displayFont is FontFile displayFontFile
+              && displayFontFile.ResourcePath == HudTheme.DisplayFontPath,
+            $"EXT-01 展示字体为 Noto Serif SC FontFile（实={displayFont.ResourcePath}）");
         EventBus.Publish(new InteractionPromptChangedEvent(false, string.Empty));
         EventBus.Publish(new DialogueEndedEvent("ext01_p1a_test"));
 

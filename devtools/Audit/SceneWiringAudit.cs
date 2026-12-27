@@ -5043,7 +5043,7 @@ namespace DormitoryNotes.Audit
                 ("res://assets/art/surfaces/SHA256SUMS.txt",
                     "F231D536E1094826D43E203D1D281EAA2DEF3AD76E05E4C8E8BB54249D9661A0"),
                 ("res://assets/ui/fonts/SHA256SUMS.txt",
-                    "D046D35B6B5A187EC840FF779409E0CF112567B7888432EA02EEBDC04DE6B7DC"),
+                    "AADB314377DE5156C84A3E5098B217C12EEA454D24A809CC72C2553D6656E671"),
             };
             int filesOk = 0;
             int filesTotal = 0;
@@ -5119,17 +5119,19 @@ namespace DormitoryNotes.Audit
             string piLicense = ReadExternalLicense("res://assets/ui/input_icons/LICENSE-playful-inputs.txt");
             string ogaLicense = ReadExternalLicense("res://assets/audio/LICENSE-opengameart-cc0.txt");
             string oflLicense = ReadExternalLicense("res://assets/ui/fonts/OFL.txt");
+            string oflSerifLicense = ReadExternalLicense("res://assets/ui/fonts/OFL-NotoSerifSC.txt");
             string acgLicense = ReadExternalLicense("res://assets/art/surfaces/LICENSE-ambientcg.txt");
             bool licenseOk = ggLicense.Contains("MIT License", System.StringComparison.Ordinal)
                              && ddLicense.Contains("MIT License", System.StringComparison.Ordinal)
                              && piLicense.Contains("Creative Commons Zero, CC0", System.StringComparison.Ordinal)
                              && ogaLicense.Contains("CC0 1.0 Universal", System.StringComparison.Ordinal)
                              && oflLicense.Contains("SIL Open Font License", System.StringComparison.Ordinal)
+                             && oflSerifLicense.Contains("SIL Open Font License", System.StringComparison.Ordinal)
                              && acgLicense.Contains("CC0 1.0 Universal", System.StringComparison.Ordinal);
 
-            Check(filesOk == filesTotal && filesTotal >= 136 && licenseOk, "AUD-821",
+            Check(filesOk == filesTotal && filesTotal >= 138 && licenseOk, "AUD-821",
                 $"EXT-01 外部素材磁盘账：6 份 SHA256SUMS 清单钉死 + 逐文件重算 " +
-                $"{filesOk}/{filesTotal} 一致；许可原文 MIT×2 + CC0×3 + OFL×1（实={licenseOk}）" +
+                $"{filesOk}/{filesTotal} 一致；许可原文 MIT×2 + CC0×3 + OFL×2（实={licenseOk}）" +
                 (filesOk == filesTotal && licenseOk ? "" : $"｜异常：{firstFileBad}"));
 
             // AUD-822 接入账：HUD 键帽（Playful Inputs）+ 操作说明手柄图标条（Gamepad Glyphs）+
@@ -5296,6 +5298,18 @@ namespace DormitoryNotes.Audit
             bool fontUsedOk = uiFont is FontFile ff && ff.ResourcePath == UI.HudTheme.UiFontPath;
             Check(fontFileOk && fontUsedOk, "AUD-827",
                 $"EXT-01 UI 字体 Noto Sans SC（OFL）：在盘={fontFileOk}，CreateUiFont() 返回 FontFile={fontUsedOk}（{uiFont.ResourcePath}）");
+
+            // AUD-828（2026-12-27 增补）：展示字体换 Noto Serif SC（OFL）——
+            // 字体文件在盘、HudTheme.CreateDisplayFont() 返回该 FontFile（缺失才回落 SystemFont），
+            // 且覆盖 boot 标题「住校手记」与结局面板标题/数值常用字（汉字 + 数字）。
+            bool displayFileOk = ResourceLoader.Exists(UI.HudTheme.DisplayFontPath);
+            Font displayFont = UI.HudTheme.CreateDisplayFont();
+            bool displayUsedOk = displayFont is FontFile displayFf && displayFf.ResourcePath == UI.HudTheme.DisplayFontPath;
+            bool displayGlyphsOk = displayFont.HasChar('住') && displayFont.HasChar('校') && displayFont.HasChar('手')
+                                   && displayFont.HasChar('记') && displayFont.HasChar('学') && displayFont.HasChar('期')
+                                   && displayFont.HasChar('0') && displayFont.HasChar('9');
+            Check(displayFileOk && displayUsedOk && displayGlyphsOk, "AUD-828",
+                $"EXT-01 展示字体 Noto Serif SC（OFL）：在盘={displayFileOk}，CreateDisplayFont() 返回 FontFile={displayUsedOk}（{displayFont.ResourcePath}），字符覆盖={displayGlyphsOk}");
         }
 
         /// <summary>递归收集子树里 TextureRect 的非空贴图资源路径（AUD-823 用）。</summary>

@@ -68,13 +68,30 @@ namespace DormitoryNotes.UI
         }
 
         /// <summary>
-        /// 展示字体（M7AM 结局面板）：只用于结局标题与数值，给收尾页一点“成绩单/纪念页”
-        /// 的纸质气质。系统有宋体/思源宋体时用衬线，缺字体退回黑体，不引入外部资源。
-        /// 仍走 SystemFont，换字体包时与 <see cref="CreateUiFont"/> 一起替换。
+        /// 展示字体（M7AM 结局面板 / boot 标题）：只用于结局标题与数值，给收尾页一点“成绩单/纪念页”
+        /// 的纸质气质。2026-12-27 起优先用 OFL 收编的 Noto Serif SC 可变字体（assets/ui/fonts/，
+        /// 桌面与 Android 字形固定）；资源缺失时回落原来的系统衬线 SystemFont（思源宋体 → 宋体 → 黑体）。
         /// </summary>
+        public const string DisplayFontPath = "res://assets/ui/fonts/NotoSerifSC-VF.ttf";
+
+        private static Font? _displayFont;
+
         public static Font CreateDisplayFont()
         {
-            return new SystemFont
+            if (_displayFont != null)
+                return _displayFont;
+
+            if (ResourceLoader.Exists(DisplayFontPath))
+            {
+                FontFile? file = GD.Load<FontFile>(DisplayFontPath);
+                if (file != null)
+                {
+                    _displayFont = file;
+                    return file;
+                }
+            }
+
+            _displayFont = new SystemFont
             {
                 FontNames = new[]
                 {
@@ -82,6 +99,7 @@ namespace DormitoryNotes.UI
                     "Microsoft YaHei", "SimHei", "Noto Sans CJK SC",
                 },
             };
+            return _displayFont;
         }
 
         /// <summary>源仓默认白字（建造段 AddText 的字色）。</summary>
