@@ -5124,6 +5124,39 @@ namespace DormitoryNotes.Audit
                 $"EXT-01 首批外部素材接入账：KeyHints 键帽 SVG×3+文案（实={capsOk}，caps={capPaths.Count}）·" +
                 $"操作说明 GamepadGlyphStrip 在树（实={stripOk}）·Gamepad Glyphs 可调（实={probeOk}：{probeDetail}）·" +
                 $"DebugDraw3D 已注册（实={dd3dOk}）");
+
+            // AUD-823（2026-12-27 续）：操作说明「电脑」键位表键帽化 —— KeyGrid 下 19 枚键帽
+            // TextureRect（鼠标格保留文字，套件无通用鼠标图），资源路径全部指向 Playful 暗色键帽目录，
+            // 且 W/A/S/D/Shift/Esc/空格/1 等代表键在列。
+            var keyGrid = FindNodeByName(_spike, "KeyGrid");
+            var gridCaps = new List<string>();
+            if (keyGrid != null)
+                CollectExternalTexturePaths(keyGrid, gridCaps);
+            string[] mustCaps =
+            {
+                "Keyboard_W_vector.svg", "Keyboard_A_vector.svg", "Keyboard_S_vector.svg", "Keyboard_D_vector.svg",
+                "Keyboard_Shift_vector.svg", "Keyboard_Echap_vector.svg", "Keyboard_Spacebar_vector.svg",
+                "Keyboard_1_vector.svg",
+            };
+            bool gridCapsOk = keyGrid != null && gridCaps.Count == 19
+                              && gridCaps.TrueForAll(p => p.StartsWith(
+                                  "res://assets/ui/input_icons/playful_keyboard_dark_svg/", System.StringComparison.Ordinal))
+                              && System.Array.TrueForAll(mustCaps,
+                                  cap => gridCaps.Exists(p => p.EndsWith(cap, System.StringComparison.Ordinal)));
+            Check(gridCapsOk, "AUD-823",
+                $"EXT-01 操作说明电脑键位表键帽化：KeyGrid 键帽 {gridCaps.Count}/19 枚，全部指向 playful_keyboard_dark_svg，" +
+                $"W/A/S/D/Shift/Esc/空格/1 齐备" + (gridCapsOk ? "" : "｜异常：键帽缺失或路径不符"));
+        }
+
+        /// <summary>递归收集子树里 TextureRect 的非空贴图资源路径（AUD-823 用）。</summary>
+        private static void CollectExternalTexturePaths(Node root, List<string> into)
+        {
+            foreach (Node child in root.GetChildren())
+            {
+                if (child is TextureRect tr && tr.Texture != null)
+                    into.Add(tr.Texture.ResourcePath);
+                CollectExternalTexturePaths(child, into);
+            }
         }
 
         /// <summary>文本资产按 LF 归一后的字节（与 AUD-718 同口径：Windows autocrlf 不产生机器相关哈希）。</summary>

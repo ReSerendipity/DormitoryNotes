@@ -8069,6 +8069,14 @@ public partial class P1aSelfTest : Node
                        && hintTexts.Contains("冲刺") && hintTexts.Contains("蹲伏") && hintTexts.Contains("视角");
         Check(hintsOk, $"EXT-01 HUD 右下键位提示挂 3 枚 Playful 键帽 SVG + 文案（caps={hintCaps.Count}）");
         Check(ClassDB.ClassExists("DebugDraw3D"), "EXT-01 Debug Draw 3D GDExtension 已注册（ClassDB）");
+        int helpCaps = 0;
+        foreach (Node n in qaHelp.FindChildren("*", "TextureRect", true, false))
+        {
+            if (n is TextureRect tr && tr.Texture != null
+                && tr.Texture.ResourcePath.Contains("playful_keyboard_dark_svg/"))
+                helpCaps++;
+        }
+        Check(helpCaps == 19, $"EXT-01 操作说明电脑键位表键帽化：KeyGrid 键帽 {helpCaps}/19 枚");
 
         await PushKey(Key.F1);
         Check(!qaHelp.IsOpen && game.CurrentState == GameState.Playing,

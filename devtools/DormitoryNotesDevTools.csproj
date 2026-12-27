@@ -25,6 +25,10 @@
 
   <ItemGroup>
     <Compile Include="**\*.cs" Exclude=".godot\**;bin\**;obj\**" />
+    <!-- EXT-01（2026-12-27）：Debug Draw 3D 的 C# API 只给 devtools 用（dd3d 取证截图等）。
+         主/Release 程序集在 DormitoryNotesGodot.csproj 的 DefaultItemExcludes 排除 addons\debug_draw_3d\**。 -->
+    <Compile Include="..\addons\debug_draw_3d\native_api\cs\dd3d_cs_api.generated.cs"
+             Link="External\dd3d_cs_api.generated.cs" />
   </ItemGroup>
 
   <ItemGroup>

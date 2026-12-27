@@ -50,8 +50,8 @@
 | 日期 | 名称 | 类型 | 来源 URL | 作者 | 许可 | 版本/获取日 | SHA256 | 落点 | 用途 |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-27 | Gamepad Glyphs | 插件（GDScript） | https://godotengine.org/asset-library/asset/5688 | jeffrey-nz | MIT | v1.0.0 / 2026-12-27 | 源包 `230D71E8…F45F`；逐文件见 `addons/gamepad_glyphs/SHA256SUMS.txt` | `addons/gamepad_glyphs/` | 手柄按键图标（代码绘制，自动识别 Xbox / PlayStation / Switch）；已接入操作说明面板 `GamepadGlyphStrip`（EXT-01 · AUD-822） |
-| 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；GDExtension 已注册（`DebugDraw3D` · AUD-822），devtools 调用待接 |
-| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；已接入 HUD 右下 `KeyHints`（Shift / C / V 三枚 + 文案 · EXT-01 · AUD-822） |
+| 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；GDExtension 已注册（`DebugDraw3D` · AUD-822）；已接入 devtools：`--dd3d-shot` 取证工具（`Dd3dProbeShot`） |
+| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；已接入 HUD 右下 `KeyHints`（Shift / C / V 三枚 + 文案 · AUD-822）与操作说明 `KeyGrid` 19 枚键帽（AUD-823） |
 
 （历史批次不重登，见 `docs/cc0-surfaces.md`、`docs/cc0-nature.md`。）
 
@@ -73,11 +73,18 @@
   - 2026-12-27 入库批：三件完成 §4 第 1–3 项（台账 / 许可 / LFS）并入库。
   - 2026-12-27 接入批（EXT-01）：**Gamepad Glyphs** → 操作说明面板 `GamepadGlyphStrip`
     （`src/UI/GamepadGlyphStrip.cs`，C# 经 `GDScript.Call` 调 `size_of` / `paint`；面板高 760 → 850 让位）；
-    **Playful Inputs** → HUD 右下 `KeyHints`（`HBoxContainer`：Shift / C / V 三枚键帽 + 冲刺 / 蹲伏 / 视角）；
-    **Debug Draw 3D** → GDExtension 已注册（`ClassDB.ClassExists("DebugDraw3D")`），devtools 调用待接。
+    **Playful Inputs** → HUD 右下 `KeyHints`（`HBoxContainer`：Shift / C / V 三枚键帽 + 冲刺 / 蹲伏 / 视角）
+    + 操作说明「电脑」键位表 `KeyGrid` 键帽化（19 枚键帽，鼠标格保留文字；`src/UI/HelpPanel.cs`）；
+    **Debug Draw 3D** → GDExtension 注册（`ClassDB.ClassExists("DebugDraw3D")`）+ devtools 接入：
+    `devtools/Dd3dProbeShot.cs`（`--dd3d-shot` 窗口取证：盒 / 球 / 胶囊线框 + 箭头 + 折线 + 3D 文字，
+    存图并打印 `DD3D_SHOT_SAVED`；C# API `native_api/cs/dd3d_cs_api.generated.cs` 仅由 devtools 工程编译）。
   - 审计：AUD-821（3 份 SHA256SUMS 清单哈希钉死 + 121 文件逐条重算 + 三份许可原文）、
-    AUD-822（键帽接入 + 手柄图标条在树/可调 + DebugDraw3D 注册）落 `devtools/Audit/SceneWiringAudit.cs`；
-    P1a 增 EXT-01 四条（1332 → 1336）。性能账（§4 第 4 项）随 devtools 接入批再补。
+    AUD-822（键帽接入 + 手柄图标条在树/可调 + DebugDraw3D 注册）、AUD-823（操作说明 KeyGrid 19 枚键帽）
+    落 `devtools/Audit/SceneWiringAudit.cs`；P1a 增 EXT-01 五条（1332 → 1337）。
+  - 性能账（§4 第 4 项）：Debug Draw 3D 只在 Debug devtools 程序集编译（主 / Release 程序集排除、
+    导出预设排除），主线不挂任何节点或自动加载，Release 零开销；Playful Inputs 当前实际挂图 19 种键帽
+    （HUD 3 枚 + 操作说明 19 枚，含 Shift/C/V 重复；均 CompressedTexture2D），不进世界合批 / 共享材质账
+    （AUD-541 口径不变）。
 
 ## 6. 历史文件说明
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using DormitoryNotes.Core;
 
@@ -9,6 +10,27 @@ namespace DormitoryNotes.UI
     /// </summary>
     public partial class HelpPanel : InfoOverlayPanel
     {
+        /// <summary>
+        /// 2026-12-27（EXT-01）：键位表「键」列 → Playful Inputs 暗色键帽 SVG 文件名（不含 _vector.svg 后缀）。
+        /// 映射的是默认键位（CTL-04 改键只改 InputMap，不刷新本表，与原文字表口径一致）；
+        /// 「鼠标」不在表内，保留原文字（套件只有按键/滚轮变体，无通用鼠标图）。
+        /// </summary>
+        private static readonly Dictionary<string, string[]> KeyCapMap = new()
+        {
+            ["W A S D"] = new[] { "Keyboard_W", "Keyboard_A", "Keyboard_S", "Keyboard_D" },
+            ["Shift"] = new[] { "Keyboard_Shift" },
+            ["C"] = new[] { "Keyboard_C" },
+            ["空格"] = new[] { "Keyboard_Spacebar" },
+            ["E"] = new[] { "Keyboard_E" },
+            ["1 2 3 4"] = new[] { "Keyboard_1", "Keyboard_2", "Keyboard_3", "Keyboard_4" },
+            ["F"] = new[] { "Keyboard_F" },
+            ["Tab"] = new[] { "Keyboard_Tab" },
+            ["J"] = new[] { "Keyboard_J" },
+            ["M"] = new[] { "Keyboard_M" },
+            ["O"] = new[] { "Keyboard_O" },
+            ["V"] = new[] { "Keyboard_V" },
+            ["Esc"] = new[] { "Keyboard_Echap" },
+        };
         public static HelpPanel? Instance { get; private set; }
 
         public override void _Ready()
@@ -78,8 +100,34 @@ namespace DormitoryNotes.UI
             grid.AddChild(KeyCell(keyB, 72f, new Color(0.95f, 0.76f, 0.42f)));
         }
 
-        private static Label KeyCell(string text, float minWidth, Color color)
+        private static Control KeyCell(string text, float minWidth, Color color)
         {
+            if (KeyCapMap.TryGetValue(text, out string[]? caps))
+            {
+                var row = new HBoxContainer
+                {
+                    Name = "KeyCapCell",
+                    CustomMinimumSize = new Vector2(minWidth, 28f),
+                    Alignment = BoxContainer.AlignmentMode.Begin,
+                    MouseFilter = MouseFilterEnum.Ignore,
+                };
+                row.AddThemeConstantOverride("separation", 3);
+                foreach (string cap in caps)
+                {
+                    row.AddChild(new TextureRect
+                    {
+                        Name = cap,
+                        Texture = GD.Load<Texture2D>(HudCanvasBuilder.InputIconDir + cap + "_vector.svg"),
+                        CustomMinimumSize = new Vector2(26f, 26f),
+                        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                        SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                        MouseFilter = MouseFilterEnum.Ignore,
+                    });
+                }
+                return row;
+            }
+
             Label label = HudTheme.MakeLabel("KeyCell", 18, HorizontalAlignment.Left);
             label.Text = text;
             label.CustomMinimumSize = new Vector2(minWidth, 28f);
