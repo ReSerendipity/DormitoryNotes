@@ -31,6 +31,25 @@ namespace DormitoryNotes.UI
         private Button? _skipButton;
         private DialogueHistoryPanel? _historyPanel;
         private bool _historyWasOpen;
+        private bool _hintHasChoices;
+        private bool _hintNormal = true;
+
+        /// <summary>
+        /// EXT-01（2026-12-27 运行期提示）：对话底部提示文案。键鼠原样；手柄时推进键改手柄面键名
+        /// （GamepadHands.DisplayLabel("A")：Xbox「A」/ PlayStation「Cross」/ Switch「B」），选项提示改方向键。
+        /// </summary>
+        public static string HintText(bool hasChoices, bool pad)
+        {
+            if (!pad)
+            {
+                return hasChoices
+                    ? "点击选项 / 数字键  ·  [H] 历史"
+                    : "点击 / [E] 继续  ·  [H] 历史  ·  [J] 自动";
+            }
+            return hasChoices
+                ? "点击选项 / 方向键选择"
+                : "点击 / " + GamepadHands.DisplayLabel("A") + " 继续";
+        }
 
         // 2026-12-19 UI 主题化：说话人改暖橙强调字（原源仓暗红 0.85,0.3,0.3 在深蓝玻璃底上偏闷）
         private static readonly Color SpeakerColor = new Color(0.96f, 0.70f, 0.36f, 1f);
@@ -57,14 +76,26 @@ namespace DormitoryNotes.UI
             EventBus.Subscribe<DialogueLineEvent>(OnLine);
             EventBus.Subscribe<DialogueChoiceOfferEvent>(OnChoices);
             EventBus.Subscribe<DialogueEndedEvent>(OnEnded);
+            GamepadHands.Changed += RefreshHint;
         }
 
         public override void _ExitTree()
         {
+            GamepadHands.Changed -= RefreshHint;
             EventBus.Unsubscribe<DialogueStartedEvent>(OnStarted);
             EventBus.Unsubscribe<DialogueLineEvent>(OnLine);
             EventBus.Unsubscribe<DialogueChoiceOfferEvent>(OnChoices);
             EventBus.Unsubscribe<DialogueEndedEvent>(OnEnded);
+        }
+
+        /// <summary>EXT-01：按当前是谁在玩 + 最后一句是否有选项，重写底部提示（「未读对话不能跳过」提示优先）。</summary>
+        private void RefreshHint()
+        {
+            if (_hintText == null)
+                return;
+            _hintText.Text = _hintNormal
+                ? HintText(_hintHasChoices, GamepadHands.PadActive)
+                : "未读对话不能跳过（读完一遍后可用）";
         }
 
         /// <summary>建造器接线（源仓 SerializedObject 写引用的等价）。</summary>
@@ -194,8 +225,11 @@ namespace DormitoryNotes.UI
             if (dialogue == null || !dialogue.IsActive)
                 return;
 
-            if (!dialogue.SkipToChoice() && _hintText != null)
-                _hintText.Text = "未读对话不能跳过（读完一遍后可用）";
+            if (!dialogue.SkipToChoice())
+            {
+                _hintNormal = false;
+                RefreshHint();
+            }
         }
 
         private void RefreshControls()
@@ -293,12 +327,9 @@ namespace DormitoryNotes.UI
 
             ClearChoices();
 
-            if (_hintText != null)
-            {
-                _hintText.Text = e.HasChoices
-                    ? "点击选项 / 数字键  ·  [H] 历史"
-                    : "点击 / [E] 继续  ·  [H] 历史  ·  [J] 自动";
-            }
+            _hintHasChoices = e.HasChoices;
+            _hintNormal = true;
+            RefreshHint();
 
             RefreshControls();
         }

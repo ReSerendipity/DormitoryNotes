@@ -8078,6 +8078,42 @@ public partial class P1aSelfTest : Node
         }
         Check(helpCaps == 19, $"EXT-01 操作说明电脑键位表键帽化：KeyGrid 键帽 {helpCaps}/19 枚");
 
+        // EXT-01 运行期手柄提示（2026-12-27 续）：键鼠态 KeyHints 在显 / KeyHintsPad 隐藏、交互提示无图标；
+        // 切手柄 → 键位条翻面、[E] 交互 → X 图标 + 「交互」、对话提示改「点击 / A 继续」；复位回键鼠。
+        var keyHintsBar = GetNodeOrNull<HBoxContainer>("HUDCanvas/KeyHints");
+        var keyHintsPad = GetNodeOrNull<HBoxContainer>("HUDCanvas/KeyHintsPad");
+        var padTokens = keyHintsPad == null
+            ? new List<string>()
+            : keyHintsPad.GetChildren().OfType<HBoxContainer>()
+                .SelectMany(item => item.GetChildren().OfType<GamepadGlyphView>())
+                .Select(g => g.Token).ToList();
+        Check(keyHintsBar != null && keyHintsPad != null && keyHintsBar.Visible && !keyHintsPad.Visible
+              && padTokens.Count == 4 && padTokens.Contains("A") && padTokens.Contains("X")
+              && padTokens.Contains("B") && padTokens.Contains("Y"),
+            $"EXT-01 HUD 手柄键位条（KeyHintsPad）初始隐藏、挂 A/X/B/Y 四枚手柄图标（tokens={padTokens.Count}）");
+
+        GamepadHands.SetPad(true);
+        var promptLabel = GetNodeOrNull<Label>("HUDCanvas/InteractionPrompt/PromptText");
+        var promptGlyph = GetNodeOrNull<GamepadGlyphView>("HUDCanvas/InteractionPrompt/PromptGlyph");
+        EventBus.Publish(new InteractionPromptChangedEvent(true, "[E] 交互"));
+        Check(keyHintsBar != null && !keyHintsBar.Visible && keyHintsPad != null && keyHintsPad.Visible
+              && promptLabel != null && promptLabel.Text == "交互"
+              && promptGlyph != null && promptGlyph.Visible,
+            "EXT-01 手柄操作：KeyHints 切 KeyHintsPad、[E] 交互提示变 X 图标 + 「交互」");
+        EventBus.Publish(new DialogueStartedEvent("林晓"));
+        EventBus.Publish(new DialogueLineEvent("林晓", "……", false));
+        var padDlgHint = GetNodeOrNull<Label>("PanelsCanvas/DialoguePanel/Box/Hint");
+        Check(padDlgHint != null && padDlgHint.Text == "点击 / A 继续",
+            $"EXT-01 手柄操作：对话继续提示改写（实={padDlgHint?.Text}）");
+        GamepadHands.Reset();
+        Check(keyHintsBar != null && keyHintsBar.Visible && keyHintsPad != null && !keyHintsPad.Visible
+              && promptLabel != null && promptLabel.Text == "[E] 交互"
+              && promptGlyph != null && !promptGlyph.Visible
+              && padDlgHint != null && padDlgHint.Text.StartsWith("点击 / [E] 继续"),
+            "EXT-01 复位键鼠：KeyHints / 交互提示 / 对话提示都恢复键鼠原文");
+        EventBus.Publish(new InteractionPromptChangedEvent(false, string.Empty));
+        EventBus.Publish(new DialogueEndedEvent("ext01_p1a_test"));
+
         await PushKey(Key.F1);
         Check(!qaHelp.IsOpen && game.CurrentState == GameState.Playing,
             "QA-P2 F1 再按关闭操作说明");

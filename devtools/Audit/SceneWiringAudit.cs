@@ -5146,6 +5146,72 @@ namespace DormitoryNotes.Audit
             Check(gridCapsOk, "AUD-823",
                 $"EXT-01 操作说明电脑键位表键帽化：KeyGrid 键帽 {gridCaps.Count}/19 枚，全部指向 playful_keyboard_dark_svg，" +
                 $"W/A/S/D/Shift/Esc/空格/1 齐备" + (gridCapsOk ? "" : "｜异常：键帽缺失或路径不符"));
+
+            // AUD-824（2026-12-27 续）：运行期手柄提示（EXT-01）——
+            // 键鼠态：KeyHints 显示、KeyHintsPad（4 枚 GamepadGlyphView：A/X/B/Y + 跳跃/交互/蹲伏/视角）隐藏、
+            // 交互提示 PromptGlyph（X）隐藏；切手柄（GamepadHands.SetPad(true)）后键位条翻面、
+            // UpdatePrompt("[E] 交互", true) → PromptText 变「交互」且 PromptGlyph 显示；复位后恢复。
+            // 对话提示 HintText：键鼠原文 / 手柄「点击 / A 继续」。
+            var keyHintsPad = FindNodeByName(_spike, "KeyHintsPad") as HBoxContainer;
+            var padTokens = new List<string>();
+            var padLabels = new List<string>();
+            if (keyHintsPad != null)
+            {
+                foreach (Node child in keyHintsPad.GetChildren())
+                {
+                    if (child is not HBoxContainer item)
+                        continue;
+                    foreach (Node n in item.GetChildren())
+                    {
+                        if (n is UI.GamepadGlyphView glyph)
+                            padTokens.Add(glyph.Token);
+                        else if (n is Label padLabel)
+                            padLabels.Add(padLabel.Text);
+                    }
+                }
+            }
+            var hud = FindByType<UI.HUDManager>(_spike);
+            var promptGlyph = FindNodeByName(_spike, "PromptGlyph") as UI.GamepadGlyphView;
+            var promptLabel = promptGlyph?.GetParent()?.GetNodeOrNull<Label>("PromptText");
+            bool padIdleOk = keyHints != null && keyHints.Visible
+                             && keyHintsPad != null && !keyHintsPad.Visible
+                             && promptGlyph != null && !promptGlyph.Visible
+                             && padTokens.Count == 4
+                             && padTokens.Contains("A") && padTokens.Contains("X")
+                             && padTokens.Contains("B") && padTokens.Contains("Y")
+                             && padLabels.Contains("跳跃") && padLabels.Contains("交互")
+                             && padLabels.Contains("蹲伏") && padLabels.Contains("视角");
+            bool hintTextOk = UI.DialoguePanel.HintText(false, false).StartsWith("点击 / [E] 继续", StringComparison.Ordinal)
+                              && UI.DialoguePanel.HintText(true, false).StartsWith("点击选项 / 数字键", StringComparison.Ordinal)
+                              && UI.DialoguePanel.HintText(false, true) == "点击 / A 继续"
+                              && UI.DialoguePanel.HintText(true, true) == "点击选项 / 方向键选择";
+            bool padSwitchedOk = false;
+            bool restoredOk = false;
+            try
+            {
+                GamepadHands.SetPad(true);
+                bool barSwapped = keyHints != null && !keyHints.Visible
+                                  && keyHintsPad != null && keyHintsPad.Visible;
+                bool promptSwapped = false;
+                if (hud != null)
+                {
+                    hud.UpdateInteractionPrompt("[E] 交互", true);
+                    promptSwapped = promptLabel != null && promptLabel.Text == "交互"
+                                    && promptGlyph != null && promptGlyph.Visible;
+                    hud.UpdateInteractionPrompt(string.Empty, false);
+                }
+                padSwitchedOk = barSwapped && promptSwapped;
+            }
+            finally
+            {
+                GamepadHands.Reset();
+                restoredOk = keyHints != null && keyHints.Visible
+                             && keyHintsPad != null && !keyHintsPad.Visible
+                             && (promptGlyph == null || !promptGlyph.Visible);
+            }
+            Check(padIdleOk && padSwitchedOk && restoredOk && hintTextOk, "AUD-824",
+                $"EXT-01 运行期手柄提示：KeyHintsPad 4 枚图标+文案（tokens={padTokens.Count}）· 键鼠态（实={padIdleOk}）· " +
+                $"切手柄翻面（实={padSwitchedOk}）· 复位（实={restoredOk}）· 对话提示改写（实={hintTextOk}）");
         }
 
         /// <summary>递归收集子树里 TextureRect 的非空贴图资源路径（AUD-823 用）。</summary>

@@ -56,6 +56,11 @@ public static class DevToolsEntry
             // EXT-01（2026-12-27）：Debug Draw 3D 接入取证（--dd3d-shot，dev-only，窗口模式）
             host.AddChild(new Dd3dProbeShot());
         }
+        else if (GamepadPromptShot.IsRequested())
+        {
+            // EXT-01（2026-12-27）：运行期手柄提示取证（--gp-shot，dev-only，窗口模式）
+            host.AddChild(new GamepadPromptShot());
+        }
         else if (HeroQualityShot.IsRequested())
         {
             // HQ-11 主角近景/背包/全身固定机位证据（--hero-closeup-shot 门控，dev-only）

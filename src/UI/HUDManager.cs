@@ -17,12 +17,43 @@ namespace DormitoryNotes.UI
         public QuestPanel? QuestPanel { get; set; }
         public InteractionPrompt? InteractionPrompt { get; set; }
 
+        private Control? _keyHints;
+        private Control? _keyHintsPad;
+
         public override void _Ready()
         {
             // 启动即 MainMenu 时不会收到 GameStateChangedEvent，这里补一次初始可见性；
             // 否则 HUD 会压在同场景主菜单覆盖层之上。
             if (GameManager.Instance != null)
                 Visible = GameFlowRules.HudVisible(GameManager.Instance.CurrentState);
+
+            // EXT-01（2026-12-27 运行期提示）：右下键位提示按「谁在玩」二选一——
+            // 键鼠 KeyHints（Playful 键帽）↔ 手柄 KeyHintsPad（Gamepad Glyphs 图标）。
+            _keyHints = GetNodeOrNull<Control>("KeyHints");
+            _keyHintsPad = GetNodeOrNull<Control>("KeyHintsPad");
+            ApplyPromptDevice(GamepadHands.PadActive);
+            GamepadHands.Changed += OnHandsChanged;
+            SetProcessInput(true);
+        }
+
+        /// <summary>EXT-01：把每个输入事件转给 GamepadKind.note（经 GamepadHands），
+        /// 由它判断玩家是否已切到手柄；提示控件据 Changed 切换。</summary>
+        public override void _Input(InputEvent @event)
+        {
+            GamepadHands.Note(@event);
+        }
+
+        private void OnHandsChanged()
+        {
+            ApplyPromptDevice(GamepadHands.PadActive);
+        }
+
+        private void ApplyPromptDevice(bool pad)
+        {
+            if (_keyHints != null)
+                _keyHints.Visible = !pad;
+            if (_keyHintsPad != null)
+                _keyHintsPad.Visible = pad;
         }
 
         public override void _EnterTree()
@@ -36,6 +67,7 @@ namespace DormitoryNotes.UI
 
         public override void _ExitTree()
         {
+            GamepadHands.Changed -= OnHandsChanged;
             EventBus.Unsubscribe<GameStateChangedEvent>(OnGameStateChanged);
             EventBus.Unsubscribe<QuestStartedEvent>(OnQuestStarted);
             EventBus.Unsubscribe<QuestClearedEvent>(OnQuestCleared);

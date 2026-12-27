@@ -254,6 +254,24 @@ namespace DormitoryNotes.UI
                 AddKeyHint(keyHints, "Keyboard_Shift_vector.svg", "冲刺", false);
                 AddKeyHint(keyHints, "Keyboard_C_vector.svg", "蹲伏", true);
                 AddKeyHint(keyHints, "Keyboard_V_vector.svg", "视角", true);
+
+                // 2026-12-27（EXT-01 运行期提示）：手柄键位条，与 KeyHints 同位同锚；
+                // 默认隐藏，HUDManager 按 GamepadHands.PadActive 与 KeyHints 二选一显示。
+                // 四枚面键与 InputActions 默认手柄映射一致：A 跳、X 交互、B 蹲、Y 切视角。
+                var keyHintsPad = new HBoxContainer
+                {
+                    Name = "KeyHintsPad",
+                    Alignment = BoxContainer.AlignmentMode.End,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                    Visible = false,
+                };
+                keyHintsPad.AddThemeConstantOverride("separation", 10);
+                HudTheme.PlaceBottomRight(keyHintsPad, 18f, 26f, 300f, 24f);
+                hud.AddChild(keyHintsPad);
+                AddPadHint(keyHintsPad, "A", "跳跃");
+                AddPadHint(keyHintsPad, "X", "交互");
+                AddPadHint(keyHintsPad, "B", "蹲伏");
+                AddPadHint(keyHintsPad, "Y", "视角");
             }
 
 
@@ -329,9 +347,19 @@ namespace DormitoryNotes.UI
             promptText.Size = new Vector2(320f, 28f);
             promptRoot.AddChild(promptText);
 
+            // 2026-12-27（EXT-01 运行期提示）：手柄交互键图标（X），默认隐藏，键鼠态仍是 "[E] 文案"。
+            var promptGlyph = new GamepadGlyphView
+            {
+                Name = "PromptGlyph",
+                Token = InteractionPrompt.PadInteractToken,
+                Visible = false,
+            };
+            promptGlyph.Size = GamepadGlyphView.MeasureGlyph(InteractionPrompt.PadInteractToken);
+            promptRoot.AddChild(promptGlyph);
+
             var prompt = new InteractionPrompt { Name = "InteractionPromptNode" };
             promptRoot.AddChild(prompt);
-            prompt.Bind(promptText);
+            prompt.Bind(promptText, promptGlyph);
             hud.InteractionPrompt = prompt;
 
             // P9-D1：屏幕中心准星（纯视觉、无命中逻辑；4 条短刻线，避免实心点糊住目标）
@@ -525,7 +553,7 @@ namespace DormitoryNotes.UI
             hint.OffsetLeft = -16f - 260f; hint.OffsetRight = -16f;
             hint.OffsetTop = -(10f + 24f) * s; hint.OffsetBottom = -10f * s;
             hint.MouseFilter = Control.MouseFilterEnum.Ignore;
-            hint.Text = "点击 / [E] 继续";
+            hint.Text = DialoguePanel.HintText(false, false);
             hint.AddThemeColorOverride("font_color", HudTheme.HintColor);
             box.AddChild(hint);
 
@@ -1512,6 +1540,36 @@ namespace DormitoryNotes.UI
             label.AddThemeConstantOverride("outline_size", 4);
             label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.65f));
             bar.AddChild(label);
+        }
+
+        /// <summary>EXT-01 运行期提示（2026-12-27）：手柄键位条的一枚按键图标 + 动作名。</summary>
+        private static void AddPadHint(HBoxContainer bar, string token, string text)
+        {
+            var item = new HBoxContainer
+            {
+                Name = "PadHint_" + token,
+                Alignment = BoxContainer.AlignmentMode.Begin,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            item.AddThemeConstantOverride("separation", 4);
+            item.AddChild(new GamepadGlyphView
+            {
+                Name = "PadGlyph",
+                Token = token,
+                Cell = 2f,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+
+            Label label = HudTheme.MakeLabel("PadHintLabel", 14, HorizontalAlignment.Left);
+            label.Text = text;
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            label.MouseFilter = Control.MouseFilterEnum.Ignore;
+            label.AddThemeColorOverride("font_color", HudTheme.HintColor);
+            label.AddThemeConstantOverride("outline_size", 4);
+            label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.65f));
+            item.AddChild(label);
+            bar.AddChild(item);
         }
     }
 }
