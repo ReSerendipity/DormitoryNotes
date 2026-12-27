@@ -30,9 +30,9 @@
 - 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
 
 
-## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口）
+## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口；2026-12-27 外部素材口径修订）
 
-- **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；C# 只保留碰撞体、语义区、锚点、合批与灯光。
+- **视觉几何走 Blender 收编**：自建件与现成外部 3D 素材都先在 Blender 整理（口径见下）再导出 GLB 进 `assets/art/models/<category>/`；外部素材的许可、登记与收编流程见 [docs/external-assets.md](docs/external-assets.md)。C# 只保留碰撞体、语义区、锚点、合批与灯光。
 - **收口现状（2026-12-24 复核，含未提交的 B0–B6）**：223 件 GLB / 187.5 MB / 60 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 38 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
 - **剩余代码几何 1 处 / 1 个文件**（`src/CampusSpike.cs` 1 = `SouthGate_BeamMesh` 不可见贴图载体；`src/PlayerAvatar.cs` 0；B1 后 39 处，B2 立面收口、B3a/B3b/B3c/B3d、B4a 操场跑道/草皮、B4b 广场圆盘、B4c 湖面/芦苇、B4d 南门柱/名碑/灯头、B4e 铺地/地坪逐步重冻；B6 删 `WGlowD_0/1`、`WGlowT_0..13`、`DuskPane_<i>`、`Canteen_RoofTrim` 共 5 处 `GeometryKit.Box(` 构造点（换 `facade_residual_s72.glb`），hits 6→1，仅剩承载 `GateConcrete`(CC0 Concrete030) 使用账的不可见梁体；B3a 删的 CapsuleMesh/SphereMesh/CylinderMesh/BoxMesh 四件套、B3b 的 8 个 BoxMesh、B3c 的 19 个 BoxMesh、B3d 的 22 个 Cylinder/Sphere/Torus、B4b 的 3 个 `GeometryKit.Cylinder(`、B4c 的 `WaterSurface`/汀步石 `SphereMesh`/18 株 `Reed_` 均不在旧护栏 `GeometryKit.Box(` 口径内），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `devtools/P1aSelfTest.cs`、`devtools/P22GateShot.cs`、`src/World/PropColliders.cs`（前两项已随工具拆出到 `devtools/`）。
 - **B0 全量视觉代码几何基线（2026-12-24，B6 后读数）**：旧护栏只覆盖 `GeometryKit.Box(`（B0 时 44 处，B1 后 39 处，B2/B3a/B3b/B3c/B3d 后 34 处，B4a 后 28 处，B4d 后 26 处，B4e 后 20 处，B5a/B5b 后 8 处，B5d 后 6 处，B6 后 1 处）。全量扫描 `src/**/*.cs` 命中 **79 处**（B0 时 173 处，B4a 后 130，B4b 后 127，B4c 后 124，B4d 后 122，B4e 后 115，B5a 后 104，B5b/B5c 后 99，B5e 后 98，B5d 后 84，B6 后 79）＝`GeometryKit.StaticBox(` 碰撞 66（不算缺陷）＋非碰撞 13＝内容/锁定/兜底/特效 **8 处**（B0 时 101 处，B1 后 96，B3a 后 80，B3b 后 74，B3c 后 70，B3d 后 64，B4a 后 58，B4b 后 55，B4c 后 52，B4d 后 50，B4e 后 43，B5a 后 33，B5b/B5c 后 28，B5e 后 27，B5d 后 13，B6 后 8）＋工厂/合批器/占位排除 5 处；8 处分类：可见低质模型 **0**、降级/兜底 **0**、被审计锁定 **1**（`SouthGate_BeamMesh` 不可见贴图载体，B6 固化保留）、有意特效/贴花 **7**（逐条见 `reports/blender-migration/B0-visual-geometry-baseline.json`；B6 后重冻值见 `art/tools/code_geometry_baseline_v2.json`）。**报告模式复跑 `python art\tools\audit_code_geometry.py`**（默认恒 exit 0，不破坏旧 CI；`--check` 才按新基线 `art/tools/code_geometry_baseline_v2.json` 判红，`--update-baseline` 重冻）。统计口径、全量清单、审计锁与各批验收建议见 `reports/blender-migration/B0-visual-geometry-baseline.md`、`B0-audit-locks.md`、`B0-acceptance-plan.md`，执行记录见 `B1-dorm-vertical-slice.md`、`B2-teachings-and-facade.md`、`B3a-indoor-guards.md`、`B3b-breakfast-window.md`、`B3c-errand-posts.md`、`B3d-supplies-flagpole-battery.md`、`B4a-playground-track.md`、`B4b-plaza-terrazzo.md`、`B4c-lake-water-stones-reeds.md`、`B4d-south-gate.md`、`B4e-paving-forecourt.md`、`B5a-outside-ring.md`、`B5b-south-edge-dirt-bands.md`、`B5c-classroom-pilot-props.md`、`B5e-wing-glow-panes.md`、`B5d-dead-fallback-cleanup.md`、`B6-legacy-audit-lock.md`。
@@ -417,6 +417,7 @@ builds/windows/
 
 ## 纪律
 
+- 外部素材按 [docs/external-assets.md](docs/external-assets.md) 执行（2026-12-27 起）：先查现成、再自建；入库前登记来源 / 许可 / 哈希，许可白名单外不收，不再逐件拍板
 - 只搬语义不改设计（计划 §2 非目标 3）；命名/注释沿用 Unity 仓 `docs/Conventions.md`
 - 每收口 = headless 自检绿 + 用户 Play 对照；不做静默取舍，改动回写 Unity 仓计划 §10
 - 已跟踪文本不得写本机用户目录路径（`tools/check_local_paths.py` 门控；历史 `reports/` 当前树已脱敏为 `C:\Users\<user>`）

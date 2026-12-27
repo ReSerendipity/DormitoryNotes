@@ -1,5 +1,7 @@
 # CC0 自然模型来源与使用边界（P9-E / D16 口径）
 
+> 2026-12-27 注：外部素材口径已放宽，见 [external-assets.md](external-assets.md)；下文「项目纪律是『不引外部美术/音频资源』」为当时（P9-E / D16）历史口径，本文件的来源、哈希与 AUD 边界对下列资产仍有效。
+
 本目录 `assets/art/models/nature/` 的 5 个 FBX 与 12 张 PNG **不是外部下载**，而是从
 自家 Unity 源仓 `Assets/Quaternius/Nature/` 只读复制。复制时逐文件核对
 「字节数 + SHA256」一致；Godot 侧由 `--import` 生成 `.import` 配置，运行期

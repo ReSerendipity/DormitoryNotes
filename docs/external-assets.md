@@ -1,0 +1,78 @@
+# 外部素材引入规则（2026-12-27 起）
+
+> 决策来源：2026-12-27 用户指示「更改规则，因为很多素材可以拿现成的使用，避免重复造轮子」。
+> 本文件取代旧口径「不引外部美术/音频资源」与 D16「只从自家 Unity 源仓只读复制 CC0」的限制。
+> 历史已入库资产（D16 六张贴图、Kenney BlockyCharacters 12 款、Quaternius Nature 18 文件）及其
+> AUD-402 / AUD-255 / AUD-718 哈希判据不回退，继续有效。
+
+## 1. 总则
+
+- **先查现成，缺了再自建**：美术（模型 / 贴图 / 材质 / 天空 / 动画）、音频（音效 / 环境声 / 音乐）、
+  字体、UI 图标等，优先从许可清晰的现成素材里选（Godot Asset Library、Godot Asset Store、CC0 素材站等）；
+  确实没有合适的，再进 Blender 自建。
+- 外部素材与自建素材同等对待：进仓即受本仓建模口径、性能预算与审计判据约束。
+- 不再逐件「单独拍板」；改为**先登记后入库**（见 §4 台账），登记完整即视为合规。
+
+## 2. 许可口径
+
+| 档位 | 许可 | 处理 |
+|---|---|---|
+| 直接用 | CC0 / Public Domain；MIT / BSD / Apache-2.0 / ISC 等宽松许可；OFL 字体 | 登记即可 |
+| 留档可用 | CC-BY 3.0/4.0（需署名）；专有但免费可商用（royalty-free EULA 等） | 登记 + 许可原文或链接入台账；需署名的写进游戏 credits |
+| 不收 | GPL / AGPL / LGPL 等传染性许可；NC / ND；无许可文件或来源不明 | 不引入；已引入即回退 |
+
+## 3. 落点与收编口径
+
+- **贴图**：`assets/art/surfaces/` 或 `assets/art/textures/`，许可原文同目录 `LICENSE-<来源>.txt`。
+  导入规格沿用既有口径：最大边 ≤1.5m 用 1024²、>1.5m 用 2048²（`export_kit.py --tex-max`）；
+  VRAM 压缩（BC7，法线 BC5）；`AC_*` 六张 CC0 地面图保持无损（AUD-551）。
+- **3D 模型（仍走 Blender 收编）**：外部 GLB / FBX / OBJ 先导入 Blender 整理——1 unit = 1 m、
+  pivot 底面中心、正面朝 -Z、禁止非均匀缩放、单件 ≤2 材质槽、单 mesh 单材质优先——`.blend` 源文件入库
+  `art/src/<category>/`，再经 `export_kit.py --no-tex` 导出 GLB 到 `assets/art/models/<category>/`。
+  C# 仍只保留碰撞体、语义区、锚点、合批与灯光；`check_no_code_geom.py` 护栏不变。
+- **音频**：入 `assets/audio/<category>/`（ogg / wav，走 Git LFS）；`ProceduralAudio` 保留，可按需替换或兜底。
+- **字体 / UI 图标**：入 `assets/ui/`（或对应资源目录），台账记录来源与许可。
+- **插件（addons）**：装 `addons/<name>/`；台账记录来源、版本、许可与平台支持（需同时覆盖 Windows + Android，
+  或为纯 GDScript / C#）；不改 `src/` 依赖方向。
+
+## 4. 收编清单（入库前逐项过）
+
+1. 台账登记（§5）：名称 / 类型 / 来源 URL / 作者 / 许可 / 版本或获取日期 / SHA256 / 落点 / 用途。
+2. 许可原文或链接存档（同目录 `LICENSE-<来源>.txt` 或台账内 URL）。
+3. 大二进制走 Git LFS（png / jpg / glb / fbx / blend / wav / ogg / mp3 / ttf / otf；2026-12-27 起含 `*.dll` / `*.so`）。
+4. 性能账：计入 dc / prim / VRAM / 移动端预算（真机 RMX5010 实测不得低于现有基线）。
+5. 审计：同一批补 AUD 判据（在盘 + SHA256 + 许可 + 实际被使用），并入 xUnit / P1A / 场景审计；
+   不得只落盘不用；合批与共享材质（AUD-541）口径不变。
+6. 跑 `tools/verify.ps1` 全绿（或按变更范围说明未跑的项）。
+
+## 5. 台账
+
+| 日期 | 名称 | 类型 | 来源 URL | 作者 | 许可 | 版本/获取日 | SHA256 | 落点 | 用途 |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-27 | Gamepad Glyphs | 插件（GDScript） | https://godotengine.org/asset-library/asset/5688 | jeffrey-nz | MIT | v1.0.0 / 2026-12-27 | 源包 `230D71E8…F45F`；逐文件见 `addons/gamepad_glyphs/SHA256SUMS.txt` | `addons/gamepad_glyphs/` | 手柄按键图标（代码绘制，自动识别 Xbox / PlayStation / Switch）；待接入 HUD / 操作说明 |
+| 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；待接入 devtools |
+| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；待接入 HUD / 操作说明 |
+
+（历史批次不重登，见 `docs/cc0-surfaces.md`、`docs/cc0-nature.md`。）
+
+### 5.1 首批收编明细（2026-12-27）
+
+- **Gamepad Glyphs**：全量 6 文件（`gamepad_glyph.gd` / `gamepad_kind.gd` + `.uid`、`LICENSE`、`README.md`）；
+  无 `plugin.cfg`，靠 `class_name` 全局可用，无须改 `project.godot`。
+- **Debug Draw 3D**：上游 zip 含 `examples_dd3d/` 与全平台库（addon 约 43 MB）；本仓只收 11 文件（约 4.1 MB）：
+  gdextension + `.uid`、`LICENSE`、`README.md`、`libs/.gdignore` + `.gitignore`、Windows 编辑器 dll ×1、
+  Android arm64 调试 / 发布 so 各 1、`native_api/`（hpp + cs）；其余平台/架构库与示例未收。
+  导入后 Godot 为 cs 生成一枚 `.uid`（随源文件入库，不入 SHA256SUMS 清单）。
+  配套改动：三个导出预设 `exclude_filter` 增加 `addons/debug_draw_3d/*`；主 csproj `DefaultItemExcludes`
+  增加 `addons\debug_draw_3d\**`（生成的 C# API 不编进主 / Release 程序集，待 devtools 接入时再单独加编译项）；
+  `.gitattributes` 的 `*.so` / `*.dll` 由 `binary` 改为 LFS。
+- **Playful Inputs UI Kit**：源包 4492 项 / 25.7 MB（Dark + Light 两主题 × 8 类 × 5 档 PNG + SVG）；
+  本批只收 Dark Theme · Keyboard & Mouse · SVG（107 个中 5 个源包文件名损坏重名 `Keyboard_<U+FFFD>_vector.svg`，
+  Windows 无法落盘，未收；实收 102 个）+ 许可与说明原文（`LICENSE-playful-inputs.txt`、`README-playful-inputs.txt`）。
+- **状态**：三件均已完成 §4 第 1–3 项（台账 / 许可 / LFS）并入库；**尚未接入运行时代码**，
+  HUD / devtools 调用与 AUD 判据留待接入批补（§4 第 4–5 项）。
+
+## 6. 历史文件说明
+
+- `docs/cc0-surfaces.md`、`docs/cc0-nature.md`：记录 2026-11 旧口径下两批资产的来源与哈希边界，继续有效。
+- 其他 `reports/` 下提到「不引外部美术/音频」的段落均为当时历史记录，不再作为规则引用。

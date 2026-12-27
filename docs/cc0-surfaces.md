@@ -1,5 +1,7 @@
 # CC0 磁盘贴图来源与使用边界（D16）
 
+> 2026-12-27 注：外部素材口径已放宽，见 [external-assets.md](external-assets.md)；下文「项目纪律是『不引外部美术/音频资源』」为当时（D16）历史口径，本文件的来源、哈希与 AUD 边界对下列资产仍有效。
+
 本目录 `assets/art/surfaces/` 的 6 张 JPG 不是外部下载，而是**从自家 Unity 源仓
 （本地只读参考仓，不入库；目录结构 `TODO/Unity/DormitoryNotes/Assets/Art/Textures/Surfaces/`）原样复制**。
 复制时逐文件核对「字节数 + SHA256」一致（见下表）；Godot 侧由 `--import` 生成

@@ -61,7 +61,8 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
 
 ## 7. 资产管线（2026-11-28 建模政策，硬约束）
 
-- **视觉几何一律 Blender 建模**，导出 GLB 进 `assets/art/models/<category>/`；
+- **视觉几何走 Blender 收编**：自建件与现成外部 3D 素材都先在 Blender 整理后导出 GLB 进 `assets/art/models/<category>/`
+  （2026-12-27 起允许现成外部素材，规则见 `docs/external-assets.md`）；
   C# 只保留碰撞体、语义区、锚点、合批与灯光（细则见 README「建模政策」节）。
 - Blender 源文件入库 `art/src/<category>/*.blend`；单位 1 unit = 1 m、pivot 底面中心、
   正面朝 -Z、禁止非均匀缩放。
