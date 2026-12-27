@@ -149,7 +149,7 @@
 3. **dc 预期未现**：任务预期 dc 692→693；perf 实测仍 692（字牌受该 perf 机位视锥裁剪），但 prim 已体现 +1,505，且 692 ≤699 红线。
 4. **`BuiltCount` 口径**：`SPIKE_BUILT nodes` 是手工累加的 built 计数（非场景节点总数）；本批在 `MountCanteenShell` 内为新 mesh 补了 +1，使 1818→1819。为保 `audit_code_geometry` 行号锚点不漂移，`CampusSpike.cs` 保持**零净增行**（新接线与原 `BuiltCount++` 压在同一行）。
 5. **spike 偶发**：首跑 3 条 P1d 时序断言失败，原样重跑即全过（§5）。
-6. **旧背板仍在**：旧 sign_board_outer/inner 未被移除（工单不允许动 trim）；新字牌前脸与其留 25 mm，旧板退为边框。若日后允许动 trim，可回收旧板并简化。
+6. **旧背板仍在**：旧 sign_board_outer/inner 未被移除（工单不允许动 trim）；新字牌前脸与其留 25 mm，旧板退为边框。若日后允许动 trim，可回收旧板并简化。（**后续：已于 2026-12-27 V8b 授权回收，见 §12。**）
 7. **工作区未提交**：未 commit / 未 push。
 
 ---
@@ -179,4 +179,55 @@
 
 ---
 
-*本报表述均以归档日志 / 探针 / 门禁实测为依据；凡「未达」「触线」「偏差」均如实记录，不修饰为全绿。字牌已落地、门禁全绿；perf 首测触线已由主 Agent 同口径空闲复测闭环（中位 26.62 ≤ 27.5），整体判 DONE。*
+## 12. 后续：旧背板回收（2026-12-27，V8b）
+
+> 承接本批 §8-6 遗留。经用户授权允许动 `cant_shell_trim` 与相应审计锁，回收旧「食堂打饭」背板并简化；本节为 V8b 专项记录，§0–§11 为 V8 原状历史，不改写。
+
+### 12.1 改了什么
+
+- **`art/tools/build_cant.py`**：`v2c_west_facade()` 移除旧两盒 `sign_board_outer` / `sign_board_inner`（各 44 tris，共 **−88**）；新增单块贴墙背衬 `sign_mount_back`（**+44 tris**）：局部 x[−7.087, −7.000]（前脸伸入字牌背 2 mm 避免共面闪面、贴墙至 −7.000）、y[1.85, 2.45]、z[−49.75, −48.25]，轮廓 0.60 高 × 1.50 宽，plaster 面。字样仍由独立 mesh `cant_shell_sign` 承担——前脸 −7.105（世界 10.895）、尺寸 0.02×0.60×1.40、位置、字面、顶点色、材质全部不变。
+- **`devtools/Audit/SceneWiringAudit.cs`**：AUD-808 `trimTris` 精确锁 **4632 → 4588**；trim 世界 AABB 期望 **(10.92,0,−49.85)/(13.88,6.16,9.65) → (10.913,0,−49.85)/(13.887,6.16,9.65)**（仅西界 +7 mm，其余五面逐值不变）。`wallTris==1320`、`counterTris==1368`、节点/材质/碰撞/阴影/mesh 名等**其余附带条件一字未动**。AUD-820 判据与逻辑不变（仅同步注释），仍过。
+- **`art/src/cant/cant.blend` / `assets/art/models/cant/cant_shell.glb`**：按 §2 同口径（`export_kit --only cant_shell --vertex-color-mode ACTIVE`，不带 `--no-tex`）重新生成/导出；blend 重新脱敏，压缩态 + 解压态、ASCII + UTF‑16 扫描 `HONOR` / `/Users/` 命中 **0**。
+
+### 12.2 新读数（V8 → V8b）
+
+| 项 | V8 | V8b |
+|---|---|---|
+| glb nodes / meshes / materials / images | 4 / 3 / 1 / 3 | **4 / 3 / 1 / 3** |
+| 材质 | `cant_kit`（baseColorTex=1，doubleSided） | 同 |
+| `cant_shell_trim` tris | 4,632 | **4,588**（−88+44 = −44） |
+| `cant_shell_wall` tris | 1,320 | **1,320** |
+| `cant_shell_sign` tris | 2,274 | **2,274** |
+| glb 合计 tris | 8,226 | **8,182** |
+| trim 世界 AABB | (10.92,0,−49.85)..(24.80,6.16,−40.20) | **(10.913,0,−49.85)..(24.80,6.16,−40.20)** |
+
+- 背衬仍在旧批准盒 ±1cm 内；`cant_shell_sign` 本体/字面/材质/位置逐值不变。
+- **视觉取证**（`reports/blender-migration/v8b/`，1564×1021、09:00）：
+  - `01-dining-sign-front-0900.png`（正视近景）：「食堂打饭」4 字浅墨深棕底、横排可读，字面朝西；
+  - `02-dining-sign-oblique-0900.png`（斜视近景）：背衬把字牌贴回墙面，**消除旧板拆除后的 8.5 cm 悬空空隙**；未见露缝 / 穿模 / z-fighting。
+
+### 12.3 门禁实测（V8b）
+
+| # | 命令 | 读数 |
+|---|---|---|
+| 1 | `dotnet build … -t:Rebuild`（verify 内） | 0 错 / 30 警 |
+| 2 | `dotnet test tests/DormitoryNotesGodot.Tests.csproj` | 784 / 784，失败 0 |
+| 3 | gdUnit4Net（`tests/Integration`，`GODOT_BIN` 已设） | 4 / 4，失败 0 |
+| 4 | `python art/tools/check_no_code_geom.py` | PASS files=1 hits=1 baseline=1 |
+| 5 | `python art/tools/audit_code_geometry.py --check` | PASS content_sites=8 baseline=8（0 stale / 0 unclassified） |
+| 6 | `python tools/check_local_paths.py` | PASS files=3112 |
+| 7 | `godot --headless --path . --quit-after 30000` | SPIKE_BUILT nodes=1819；SPIKE_PASS built=1819 walked=101.4m on_floor=True；DORM2F_WALK 4/4 fell=False；P1A_PASS checks=1345 |
+| 8 | `godot --headless --path . -- --audit` | **checks=249 na=1 failures=0 groups=48/48 unimplemented=0** |
+| 9 | `powershell -File tools/verify.ps1` | **ALL PASS**（含 import / headless / audit / Release 边界） |
+| 10 | blend 路径扫描 | `HONOR`/`/Users/` ASCII+UTF‑16 = **0**（压缩态 + 解压态） |
+
+### 12.4 哪些未做（如实）
+
+- **perf 未跑**：本专项验证清单不含 perf；§6 的 V8 perf 口径与结论沿用不动（若需 V8b 单独 perf 复测，应另立工单）。
+- 未动 `cant_shell_wall` / `cant_counter` / 其它 GLB / 其它标牌；未改 `src/CampusSpike.cs`、`src/GeometryKit.cs`（V8b 无运行期接线变化，`SPIKE_BUILT` 保持 1819）。
+- 未做旧内芯板（`sign_board_inner`）轮廓的保留——直接简化为单块背衬；未新增贴图/材质槽/碰撞/节点。
+- 未 commit / 未 push（本节为交付记录）。
+
+---
+
+*本报表述均以归档日志 / 探针 / 门禁实测为依据；凡「未达」「触线」「偏差」均如实记录，不修饰为全绿。字牌已落地、门禁全绿；perf 首测触线已由主 Agent 同口径空闲复测闭环（中位 26.62 ≤ 27.5），整体判 DONE。§12 为后续回收记录，读数与门禁均为 V8b 实测。*

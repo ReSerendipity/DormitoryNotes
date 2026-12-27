@@ -1,5 +1,7 @@
 # V5d · 标牌字形实体化（合规路径 B：Label3D Visible=false + 字形并入既有 GLB 既有 mesh）
 
+> **后续更新（2026-12-27，V8b）**：本文中候选 C「真实背板在 `cant_shell_trim`、被 AUD-808 精确锁 `trimTris == 4632` 而受阻」的表述已被后续落地取代——V8 以独立凹刻字牌 `cant_shell_sign` 落地「食堂打饭」，V8b 又经授权回收旧 `sign_board_outer/inner`；AUD-808 精确锁现为 **trim 4,588 tris**、trim 世界 AABB 西界 **10.913**（其余断言不变）；详见 [V8-canteen-sign.md](V8-canteen-sign.md) §12。本文历史读数保持原样，不改写。
+
 > 日期：2026-12-26 ｜ 仓库：`C:/Users/<user>/repo/DormitoryNotes` ｜ 分支 `main` ｜ 开工 HEAD `9c6ce1a`
 > 状态：**DONE（落地 2 牌 + 顶点色对比度修复 + 证据齐全；重启前 perf 曾触红线 27.61>27.5，重启后同口径复测 25.56 通过；对比度修复后 perf 中位 24.28，审计 239，after 已复拍且两牌可读）**
 > 口径提醒：**门禁通过 ≠ 画面完成**。本批只做 V5a §3.1 D 的合规路径 B；A（公共电话）/ B（宿舍楼）落地；C / D / E 如实受阻未动。未 commit / 未 push。

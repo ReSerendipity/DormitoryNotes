@@ -4110,6 +4110,10 @@ namespace DormitoryNotes.Audit
         /// counter (10.32,0,-49.79)..(11.02,1.84,-48.21)），不新增可见批次（dc 净增 0）。
         /// 不改节点名/材质槽/贴图/碰撞/阴影口径（沿用 On）；早餐窗口「早餐窗口」悬浮字
         /// 偏离旧盒 0.42m 无法贴背，本批未加背板（见报告 §9）。
+        /// V8b（2026-12-27）后续：经授权回收西立面旧「食堂打饭」背板 sign_board_outer/inner
+        /// （两盒共 −88 tris），改为单块贴墙背衬 sign_mount_back（+44 tris），字样由独立凹刻
+        /// mesh cant_shell_sign 承担。trimTris 4632 → 4588；trim 世界 AABB 西界
+        /// 10.92 → 10.913（其余五面边界逐值不变，整体仍在原批准盒 ±1cm 内）。
         /// </summary>
         private void AuditV2cCanteenRoof()
         {
@@ -4153,9 +4157,11 @@ namespace DormitoryNotes.Audit
             const float tol = 0.01f;
             Aabb trimBox = trim == null ? new Aabb() : WorldAabbOf(trim);
             Aabb wallBox = wall == null ? new Aabb() : WorldAabbOf(wall);
+            // V8b：trim 西界由 10.92 收到 10.913（旧外框板拆除后背衬前脸 -7.087），
+            // 其余边界不变；wall/counter 逐值不动。
             bool aabbOk = trim != null && wall != null
-                && AabbIs(trimBox, new Vector3(10.92f, 0f, -49.85f),
-                    new Vector3(13.88f, 6.16f, 9.65f), tol)
+                && AabbIs(trimBox, new Vector3(10.913f, 0f, -49.85f),
+                    new Vector3(13.887f, 6.16f, 9.65f), tol)
                 && AabbIs(wallBox, new Vector3(11.0f, 0f, -50.0f),
                     new Vector3(14.0f, 4.2f, 10.0f), tol);
 
@@ -4177,14 +4183,14 @@ namespace DormitoryNotes.Audit
                     new Vector3(0.70f, 1.84f, 1.58f), tol);
 
             bool ok = nodesOk && surfOk && matsOk && shadowOk && namesOk && aabbOk
-                      && colliders == 0 && trimTris == 4632 && wallTris == 1320
+                      && colliders == 0 && trimTris == 4588 && wallTris == 1320
                       && counterNodesOk && counterMatsOk && counterShadowOk
                       && counterTris == 1368 && counterAabbOk;
             Check(ok, "AUD-808",
                 $"V2c 食堂立面+屋顶设备层：cant_shell 组/2 mesh（实={nodesOk}）/" +
                 $"单 surface+共享材质（实={surfOk}/{matsOk}）/mesh 名（实={namesOk}）/" +
                 $"零碰撞（实={colliders}）/阴影口径未变 On（实={shadowOk}）/" +
-                $"AABB 未胀（trim/wall 实={aabbOk}）/三角面 trim {trimTris}（期望 4632）" +
+                $"AABB 逐值锁定（trim/wall 实={aabbOk}）/三角面 trim {trimTris}（期望 4588）" +
                 $"wall {wallTris}（期望 1320）/counter surf=2+共享材质（实={counterNodesOk}/{counterMatsOk}）" +
                 $"counter tris {counterTris}（期望 1368）counter AABB 未胀（实={counterAabbOk}）");
         }
@@ -4919,10 +4925,11 @@ namespace DormitoryNotes.Audit
 
         /// <summary>
         /// AUD-820（V8，2026-12-27）：「食堂打饭」实体字牌（cant_shell.glb 新增 sibling mesh）。
-        /// 旧真实背板 cant_shell_trim 被 AUD-808 以 trimTris==4632 精确锁死，本批改在批准盒内
-        /// 新起凹刻字牌：cant_shell_sign 存在 / 单 surface / tris∈[500,4000] /
-        /// 世界 AABB 落在批准盒 x[10.88,10.92] y[1.84,2.46] z[-49.76,-48.24]（±1cm）/
-        /// 前脸 x≤10.91（与旧板前脸 10.92 留 ≥1cm）/ 存在朝 -X 的字面法线 /
+        /// 旧真实背板 cant_shell_trim 曾把 AUD-808 的 trimTris 锁在 4632，故 V8 改在批准盒内
+        /// 新起凹刻字牌；V8b（2026-12-27 后续）经授权回收旧背板后，AUD-808 的 trimTris
+        /// 锁更新为 4588，本字牌位置/尺寸/判据不变：cant_shell_sign 存在 / 单 surface /
+        /// tris∈[500,4000] / 世界 AABB 落在批准盒 x[10.88,10.92] y[1.84,2.46] z[-49.76,-48.24]
+        /// （±1cm）/ 前脸 x≤10.91（距批准盒西界 10.92 留 ≥1cm）/ 存在朝 -X 的字面法线 /
         /// 带 COLOR_0 顶点色且运行期白底 VertexColorUseAsAlbedo 共享材质 / 阴影 On；
         /// 并锁 CanteenWindow/WindowSign 节点/文案/位置/朝向不变且 Visible=false。
         /// </summary>
@@ -4951,7 +4958,7 @@ namespace DormitoryNotes.Audit
             if (!shadowOk)
                 detail += "阴影口径非 On ";
 
-            // 世界 AABB 落在批准盒内（±1cm），且前脸与旧板前脸 10.92 留 ≥1cm。
+            // 世界 AABB 落在批准盒内（±1cm），且前脸距批准盒西界 10.92 留 ≥1cm。
             const float tol = 0.01f;
             Aabb box = sign == null ? new Aabb() : WorldAabbOf(sign);
             bool aabbOk = sign != null
@@ -4963,7 +4970,7 @@ namespace DormitoryNotes.Audit
                 detail += $"世界 AABB=({box.Position.X:F3},{box.Position.Y:F3},{box.Position.Z:F3})" +
                            $"..({box.End.X:F3},{box.End.Y:F3},{box.End.Z:F3}) 越出批准盒 ";
             if (!frontOk)
-                detail += $"前脸 x={box.Position.X:F3} 未与旧板前脸 10.92 留 1cm ";
+                detail += $"前脸 x={box.Position.X:F3} 未与批准盒西界 10.92 留 1cm ";
 
             // 字面朝 -X：前脸平面存在朝 -X 的法线（板面/凹槽底同向）。
             bool faceXOk = false;

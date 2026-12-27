@@ -1,5 +1,7 @@
 # V5 收口总验收报告（只读复跑 + 汇总，V5a–V5d）
 
+> **后续更新（2026-12-27，V8b）**：本文中「真实背板在 `cant_shell_trim`、被 AUD-808 精确锁 `trimTris == 4632`」的表述已被回收取代——旧 `sign_board_outer/inner` 已移除，AUD-808 精确锁更新为 **trim 4,588 tris**、trim 世界 AABB 西界 10.92→**10.913**（`wall` 1,320 / `counter` 1,368 等其余断言不变）；详见 [V8-canteen-sign.md](V8-canteen-sign.md) §12。本文历史读数保持原样，不改写。
+
 > 日期：2026-12-26 ｜ 仓库：`C:/Users/<user>/repo/DormitoryNotes` ｜ 分支 `main` ｜ HEAD `b911afa`
 > 状态：**DONE（V5a–V5d 全部收口；本次只读复跑实测读数全过，四条红线全过）**
 > 口径提醒：**本批为只读复跑 + 汇总**。未改任何产品代码 / 资产 / 审计断言 / 测试 / 既有报告正文；只新增本报告与 `reports/blender-migration/v5-final/`（日志）。未 commit / 未 push。
