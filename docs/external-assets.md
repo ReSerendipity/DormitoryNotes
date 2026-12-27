@@ -99,7 +99,40 @@
     （AUD-541 口径不变）；运行期提示新增 5 个 `GamepadGlyphView`（KeyHintsPad 4 + PromptGlyph 1，键鼠态隐藏、
     仅切换或提示刷新时重绘），纯代码 draw rect，零贴图、零额外材质。
 
-## 6. 历史文件说明
+## 6. 候选评估与自建资产盘点（2026-12-27）
+
+> 按 §1「先查现成，缺了再自建」做的第一轮盘点：先评估上轮检索到、当时没细看的候选插件，
+> 再按类别看现有自建资产里还有哪些现成替换空间。本节只记结论与候选，**未收编的候选不进 §5 台账**；
+> 真要收时按 §4 清单走（台账 / 许可原文 / LFS / 性能账 / AUD 判据 / 门禁）。
+
+### 6.1 候选插件逐项评估（2026-12-27，Asset Library API 4.7 实查）
+
+| 候选 | 版本 · 许可 · 引擎 | 结论 | 理由 |
+|---|---|---|---|
+| MeshAnvil StaticBatch（5683） | v1.0.0 · MIT（Free Core）· Godot 4.7+ .NET | 不收 | 运行时按材质 + 4m XZ 网格合并静态网格（官方 480 prop 基准 971→491 dc，-49%）；本仓性能账已定位「立面合批后 dc 1860、GPU 不降 → 瓶颈在图元/着色」，dc 不是瓶颈；且它在运行期替换叶 `MeshInstance3D` 节点，会撞按名钉节点 / 路径的审计（AUD-282/283/521 等），收益低风险高 |
+| Blendot（5504） | v0.1.2 · MIT · Godot 4.4+ / Blender 4.2+ | 暂不收 | 编辑器内一键 Blender 打开并回写 `.glb` / `.fbx`；会绕开 §3 的「`art/src/<category>/*.blend` 源入库 → `export_kit.py --no-tex` → `models/`」收编管线（无 `.blend` 源、无导出校验）。属个人效率插件，可自装不入仓 |
+| Blender Dock（5629） | v0.9.0 · GDExtension MIT + Blender 侧脚本 `godot_link.py` **GPL-3.0-or-later** · Godot 4.7 · 仅 Windows | 不收 | Blender 侧脚本是 GPL（§2 传染性许可不收）；另要求 Blender 5.1、仅 Windows 编辑器 |
+| Kenney Input Prompts（2655） | v1.1 · CC0 · Godot 4.2 | 不收 | 输入提示图标与已收 Playful Inputs（102 键帽 SVG）+ Gamepad Glyphs（手柄图标）重叠 |
+| FrameGauge | — | 移出候选池 | Asset Library（4.7 筛选 + 关键字）与网页检索均查无此插件，划掉 |
+
+### 6.2 自建资产盘点（按类别，2026-12-27 在盘口径）
+
+| 类别 | 现状 | 现成可替换候选 | 结论 / 优先级 |
+|---|---|---|---|
+| **音频** | **零音频文件**：`ProceduralAudio` 12 槽全程序化合成（`AmbDay` / `AmbNight` 8s 循环 ×2；`SfxConfirm/Notify/Quest/Pickup/Whisper/Heartbeat/Step/StepRun/Jump/Land` 0.11–1.1s ×10），无 BGM | CC0 / 免费商用录音：校园环境声（白昼鸟鸣人声底噪、夜晚虫鸣风声）、水泥/室内脚步、拾取 / 确认 / 任务提示短音效 | **最高优先（最大「重复造轮子」）**：写实画面配合成音效违和。接入走 `FileOverrides` 式覆盖表（命中读 `assets/audio/<category>/`，否则回落程序化）；须改现有「12 槽全部绑定程序化合成流」审计判据，并按 §4 收编（台账 / LFS / AUD） |
+| 贴图·表面 | `assets/art/surfaces/`：6 张 CC0 `AC_*`（AUD-402 冻结）+ 2 张自生成 `GEN_*` | `GEN_Terrazzo_512`（水磨石 albedo）→ ambientCG CC0 Terrazzo 材质（Terrazzo004/005/011/013/018 等 albedo，1K 起）；`GEN_PlasterDetail_1024` 是均值 0.5 的乘法数据图，现成 albedo 不适配 | 中：Terrazzo 可换（需重跑亮度对照与 AUD-551/552 规格）；Plaster 保留自建 |
+| 贴图·模型配套 | `assets/art/textures/` 12 目录 / 41 PNG（另 41 个 `.import`），与 GLB 一一绑定 | 不单独替换（跟模型走） | — |
+| 模型 | `assets/art/models/` 228 GLB（190.6 MB）+ 18 FBX + 350 PNG + 207 JSON；`art/src` 65 个 `.blend` 源。外部 CC0 已有：Quaternius Nature 5 FBX + 12 贴图、Kenney BlockyCharacters 12 款（students） | 校园建筑 / 道具 / 人物为写实校园风，现成 CC0 库以 low-poly / 奇幻 / 像素为主，风格不搭；同源 Quaternius 包内仅剩 `CommonTree_3` 等少量未收项 | 低：继续自建；除非出现写实校园道具 / 建筑包 |
+| 字体 | 全走 `SystemFont` 运行时取系统黑体（SimHei → 微软雅黑 → Noto → 思源），无字体文件 | OFL 中文字体（Noto Sans SC / 思源黑体）固定字形，消除 Android 无黑体设备的回退差异 | 中低（可选）：体积 +20 MB 级 |
+| UI 图标 | HUD 7 种线性图标为 `HudGlyph` 代码画（背包 / 本子 / 地图 / 设置 / 跑 / 蹲 / 体力）+ boot 3 张 PNG；键帽 / 手柄图标已外部 | 现成线性图标库（Lucide ISC / Tabler MIT / game-icons CC-BY） | 低：`HudGlyph` 对齐参考图且桌面 / 移动同源，替换会动 parity 判据，不做 |
+
+### 6.3 建议下一步（未执行，候拍板）
+
+1. **音频试水批**：先挑 2 条环境声（白昼 / 夜晚）+ 4 条脚步（走 / 跑 / 跳 / 落），做 `FileOverrides` 覆盖 + 程序化兜底与审计判据，再扩到全部 12 槽。
+2. **Terrazzo 替换**：ambientCG 选一张 CC0 Terrazzo albedo 替换 `GEN_Terrazzo_512`，重跑亮度对照与 AUD-551/552。
+3. OFL 字体、HUD 图标替换为可选加分项，优先级最低。
+
+## 7. 历史文件说明
 
 - `docs/cc0-surfaces.md`、`docs/cc0-nature.md`：记录 2026-11 旧口径下两批资产的来源与哈希边界，继续有效。
 - 其他 `reports/` 下提到「不引外部美术/音频」的段落均为当时历史记录，不再作为规则引用。
