@@ -54,7 +54,9 @@
 
 ## 剩余事项 / 后续可选
 
-- **远端同步未做（需人工 force push）**：`main` 已本地完成 DCO 补签 + LFS 重写；`origin/main` 仍是旧历史 `9204c70`，本地 1302 个 LFS 对象尚未上传。未来同步需 `git push --force-with-lease origin main`（随推上传 LFS 对象，或先 `git lfs push --all origin main`），并确认所有协作者重新克隆。备份分支 `backup/pre-dco-20261219` 可在验收后删除。
+- **远端同步未做（需人工 force push）**：【已于 2026-12-27 完成，见文末更新】`main` 已本地完成 DCO 补签 + LFS 重写；`origin/main` 仍是旧历史 `9204c70`，本地 1302 个 LFS 对象尚未上传。未来同步需 `git push --force-with-lease origin main`（随推上传 LFS 对象，或先 `git lfs push --all origin main`），并确认所有协作者重新克隆。备份分支 `backup/pre-dco-20261219` 可在验收后删除。
 - **LFS 本地体积与备份**：`.git` 约 3.5 GiB（含 `.git/lfs/objects` 约 1.9 GiB，以及 `backup/pre-dco-20261219` 保留的旧历史对象）；删除旧历史备份并 `git gc --prune=now` 后可收缩。`art/src/*.blend` 与 `assets/art/raw/*.fbx` 内部仍嵌有制作机路径（非文本门控范围，需重导出才能清除，本轮未动）。
 - **历史中的旧路径**：当前树 `reports/` 已脱敏，但 `backup/pre-dco-20261219` 旧历史对象中仍含原始本机路径（LFS 迁移不改写内容历史）。
 - **旧提交哈希**：DCO 与 LFS 两次历史重写后旧哈希均不再可解析；README/ARCHITECTURE/docs/本报告已同步为当前哈希，历史报告与旧日志中的旧哈希保留为 pre-rewrite 记录。
+
+> **2026-12-27 更新**：远端同步已完成（首次推送后 `main == origin/main == ca50ec1`；推送 1395 个 LFS 对象 / 2.2 GB；`verify` job 补 `lfs: true`、11 条 V 系列漏签提交补签重写、`check_dco.py` 对 force-push 旧 tip 不可达做回退，最新 CI run 双绿，2 条失效失败 run 已删除）；本地备份分支 `backup/pre-dco-20261219` / `backup/pre-dco-20261227` 已删除并 `git gc --prune=now`（pack 1.55→1.52 GiB；剩余体积来自合并进来的远端无 LFS 旧线与 2.0 GB LFS 对象）。仍保留：`art/src/*.blend` 与 `assets/art/raw/*.fbx` 内嵌制作机路径未清（需重导出）。

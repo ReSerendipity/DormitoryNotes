@@ -91,9 +91,10 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
   不再静默跑空。`export_presets.cfg` 三个预设均排除 `devtools/*`。
   门禁：`tools/verify.ps1` 与 CI 的 Release 发布边界步骤断言 Release 输出无 DevTools.dll、
   主 DLL 不含工具类型名。
-- 仓库卫生：`.gitattributes` 统一 LF，并对资产大二进制配置 Git LFS；2026-12-19 本地 `main` 历史已迁移至 LFS
-  （远端仍为旧历史、未 push；`tools/migrate_to_lfs.ps1` 默认 dry-run，`-Execute` 前以
-  `.git/pre-lfs-backup-*.bundle` 备份并随后 `git lfs checkout` 还原工作树）；`tools/check_local_paths.py`
-  拦截已跟踪文本里的本机用户目录路径；
+- 仓库卫生：`.gitattributes` 统一 LF，并对资产大二进制配置 Git LFS；2026-12-19 本地 `main` 历史已迁移至 LFS，
+  2026-12-27 合并远端并行旧线并完成推送（`origin/main` 与本地一致；推送 1395 个 LFS 对象 / 2.2 GB）；
+  CI `verify` job 的 Checkout 设 `lfs: true`（不拉 LFS 实体会让 GLB/贴图/字体变成 pointer 文本，审计缺模型）。
+  `tools/migrate_to_lfs.ps1` 默认 dry-run，`-Execute` 前以 `.git/pre-lfs-backup-*.bundle` 备份并随后
+  `git lfs checkout` 还原工作树；`tools/check_local_paths.py` 拦截已跟踪文本里的本机用户目录路径；
   `tools/verify.ps1` 一键复跑（Rebuild + xUnit + 代码几何/本地路径门控 +
   Release 发布边界 + `--import` + headless 自检 + 场景审计）。

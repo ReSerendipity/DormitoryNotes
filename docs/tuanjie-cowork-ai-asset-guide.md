@@ -346,7 +346,7 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
 - 身体图集仍有少量 texel 跨部件复用残留：背包接缝零星白点、包右下小块藏青残片、肩带整体偏白（已接受）。
 - 头发为 Tripo 单层发壳（v6 已包到颈侧），没有独立 scalp cap/发卡；不要再做自动 solidify 或程序化内盖。
 - 位移动作的 v4 clip 步幅来自 v2 重定向/派生；生产速度/步幅常量已按实测校准（2026-12-18 桌面 `--p22-stride` walk/run slip 均 0.00），但 AI 动作服务本身给不出长步幅这一结论不变。
-- raw 目录 32 个文件约 **844 MB**（`ai_hero_v4_*.fbx`、`ai_hero_v3_*.fbx`、v2 三件及 `.gdignore`），其中 v4 的 sprint/sit/crouch/look_back 等姿态 FBX 与 HYMotion 证据均保留作历史取证；因 LFS 仅存于本地对象库，未 push 前不要清理。
+- raw 目录 32 个文件约 **844 MB**（`ai_hero_v4_*.fbx`、`ai_hero_v3_*.fbx`、v2 三件及 `.gdignore`），其中 v4 的 sprint/sit/crouch/look_back 等姿态 FBX 与 HYMotion 证据均保留作历史取证；LFS 对象已于 2026-12-27 随 `origin/main` 推送（1395 对象 / 2.2 GB），清理前仍先确认无审计/报告引用。
 
 ### 9.4 v2 路线历史记录（2026-11-25~28，已降为兜底）
 
