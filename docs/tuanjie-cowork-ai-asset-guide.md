@@ -339,9 +339,12 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
 - 全量：`dotnet build` → `dotnet test tests/DormitoryNotesGodot.Tests.csproj` → `--headless`（SPIKE/P1A）→ `-- --audit` → gdUnit 集成轨 `dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj`。
 - 其它涉及主角/人群的脚本：`art/tools/build_crowd_v5.py`（从 `ai_hero_v4_hq.glb` 重烘人群，KD 投影顶点色）、`art/tools/rework_hero_blouse_atlas.py`（身体图集重绘）、`art/tools/audit_hero_v4_glb.py` / `audit_hero_v4_blender.py`（审计）。
 
-### 9.3 已知遗留 / 尚未解决（2026-12-19）
+### 9.3 已知遗留 / 尚未解决（2026-12-28 复核）
 
-- v4/v6 当前头：v6 右嘴角近距一小块减面皮肤小尖；领口正中有身体自带白色碎片；正常游玩距离不可见；领口白边锯齿黑纹是 2048² 图集采样，不是破面。
+- v4/v6 当前头两处近距小瑕疵（2026-12-28 复核，**未改资产**，原因见下）：
+  - **画面右嘴角减面小尖**：最优几何候选在 glTF 坐标约 `x≈-0.122 / y≈1.481 / z≈+0.011`，是一枚减面残留的细长三角形（glTF 三角索引 f7593，顶点 4194/4233/4140：长 12.0mm、厚 0.41mm，法向与邻面差约 100°），同簇还有 f7723/f7454/f7485。该簇同时构成上唇边界与口角凹陷，删除/折叠/局部平滑都会改嘴型与身份特征，且没有低风险的拓扑替换；按 §8「Tripo 碎拓扑优先重生成或人工修」保持原样。仅近距可见。
+  - **领口正中白色碎片**：像素级取证（对 GLB 做前视 z-buffer 光栅化并按 mesh 归属）显示该区域可见亮白像素**全部属于 `hero_head`**，不是 `hero_body` 面片、也不是身体图集 texel 泄漏；实质是 bust 自带的白色衣领/白衣残片从领口缺口透出（亮白三角集中在 `x≈0.0~0.10 / y≈1.35~1.41 / z≈-0.13~-0.08` 的颈侧带）。§4.3/§8 已明确不要删 bust 水手领残片（会更难看），故不处理。
+  - 领口白边锯齿黑纹是 2048² 图集采样，不是破面；正常游玩距离两处均不可见。
 - 眼睛是贴图眼，`Left_Eye`/`Right_Eye` 权重 0，不能真实注视/眨眼；无 Jaw/Eyelid/Brow。
 - 身体图集仍有少量 texel 跨部件复用残留：背包接缝零星白点、包右下小块藏青残片、肩带整体偏白（已接受）。
 - 头发为 Tripo 单层发壳（v6 已包到颈侧），没有独立 scalp cap/发卡；不要再做自动 solidify 或程序化内盖。
