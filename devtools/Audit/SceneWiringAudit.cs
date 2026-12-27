@@ -117,6 +117,7 @@ namespace DormitoryNotes.Audit
             AuditV5cStreetFurniture();
             AuditV5dSignGlyphs();
             AuditV8CanteenSign();
+            AuditExternalAssets();
             AuditV6TreeCrown();
             AuditLake();
             AuditPlayground();
@@ -4997,6 +4998,151 @@ namespace DormitoryNotes.Audit
                 $"阴影 On（实={shadowOk}）·WindowSign 文案/朝向保留且隐藏（实={labelOk}）" +
                 (ok && nodesOk && shadowOk && aabbOk && frontOk && faceXOk && vcOk && labelOk
                     ? "" : $"｜异常：{detail}"));
+        }
+
+        /// <summary>
+        /// AUD-821 / AUD-822（EXT-01，2026-12-27）：首批外部素材（docs/external-assets.md §5）。
+        /// AUD-821 磁盘账：三份 SHA256SUMS.txt 清单自身哈希硬编码钉死；逐条重算清单内每个文件
+        ///   （非 .dll/.so 的行按 LF 归一后取哈希，同 AUD-718 口径）须与清单一致；
+        ///   三份许可原文在盘且含许可关键字（MIT×2 / CC0×1）。
+        /// AUD-822 接入账：HUD 右下 KeyHints 为 HBoxContainer，挂 Shift/C/V 三枚 Playful 键帽
+        ///   TextureRect + 冲刺/蹲伏/视角文案；操作说明面板 GamepadGlyphStrip 在树且
+        ///   GamepadGlyphStrip.ProbeAddon（GDScript 静态函数可调 + 画 A 键回调计数）通过；
+        ///   Debug Draw 3D 的 GDExtension 已注册进 ClassDB（DebugDraw3D）。
+        /// </summary>
+        private void AuditExternalAssets()
+        {
+            (string Manifest, string Sha256)[] manifests =
+            {
+                ("res://addons/gamepad_glyphs/SHA256SUMS.txt",
+                    "BE1E112397DFBD36974BA85AB753A778362FDE31FBC62EAD7228DDDEBBBF8C40"),
+                ("res://addons/debug_draw_3d/SHA256SUMS.txt",
+                    "470C8B98253588CC1EF238AE3CF743DC63A8B4E41B7874D3E46BE3E47E2D51A2"),
+                ("res://assets/ui/input_icons/SHA256SUMS.txt",
+                    "0D253E6ADE4DE097F4B720989456BEAAFA55467EA76C41E25CCE174F50D31078"),
+            };
+            int filesOk = 0;
+            int filesTotal = 0;
+            string firstFileBad = string.Empty;
+            foreach ((string manifestRes, string expectedManifestSha) in manifests)
+            {
+                string manifestAbs = ProjectSettings.GlobalizePath(manifestRes);
+                if (!System.IO.File.Exists(manifestAbs))
+                {
+                    if (firstFileBad.Length == 0)
+                        firstFileBad = manifestRes + " 不在盘";
+                    continue;
+                }
+
+                byte[] manifestBytes = ExternalAssetLfBytes(System.IO.File.ReadAllBytes(manifestAbs));
+                string manifestSha = System.Convert.ToHexString(
+                    System.Security.Cryptography.SHA256.HashData(manifestBytes));
+                if (!manifestSha.Equals(expectedManifestSha, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    if (firstFileBad.Length == 0)
+                        firstFileBad = manifestRes + " 清单哈希漂移";
+                    continue;
+                }
+
+                string baseDir = manifestAbs.Substring(0,
+                    manifestAbs.Length - "SHA256SUMS.txt".Length);
+                foreach (string raw in System.Text.Encoding.UTF8.GetString(manifestBytes).Split('\n'))
+                {
+                    string line = raw.TrimEnd('\r');
+                    if (line.Length == 0)
+                        continue;
+                    if (line.Length < 67 || line[64] != ' ' || line[65] != ' ')
+                    {
+                        if (firstFileBad.Length == 0)
+                            firstFileBad = manifestRes + " 行格式异常";
+                        continue;
+                    }
+
+                    string sha = line.Substring(0, 64);
+                    string rel = line.Substring(66);
+                    filesTotal++;
+                    string abs = System.IO.Path.Combine(baseDir,
+                        rel.Replace('/', System.IO.Path.DirectorySeparatorChar));
+                    if (!System.IO.File.Exists(abs))
+                    {
+                        if (firstFileBad.Length == 0)
+                            firstFileBad = rel + " 不在盘";
+                        continue;
+                    }
+
+                    byte[] bytes = System.IO.File.ReadAllBytes(abs);
+                    bool binary = rel.EndsWith(".dll", System.StringComparison.OrdinalIgnoreCase)
+                                  || rel.EndsWith(".so", System.StringComparison.OrdinalIgnoreCase);
+                    if (!binary)
+                        bytes = ExternalAssetLfBytes(bytes);
+                    string actual = System.Convert.ToHexString(
+                        System.Security.Cryptography.SHA256.HashData(bytes));
+                    if (actual.Equals(sha, System.StringComparison.OrdinalIgnoreCase))
+                        filesOk++;
+                    else if (firstFileBad.Length == 0)
+                        firstFileBad = rel + " 哈希不符";
+                }
+            }
+
+            string ggLicense = ReadExternalLicense("res://addons/gamepad_glyphs/LICENSE");
+            string ddLicense = ReadExternalLicense("res://addons/debug_draw_3d/LICENSE");
+            string piLicense = ReadExternalLicense("res://assets/ui/input_icons/LICENSE-playful-inputs.txt");
+            bool licenseOk = ggLicense.Contains("MIT License", System.StringComparison.Ordinal)
+                             && ddLicense.Contains("MIT License", System.StringComparison.Ordinal)
+                             && piLicense.Contains("Creative Commons Zero, CC0", System.StringComparison.Ordinal);
+
+            Check(filesOk == filesTotal && filesTotal >= 121 && licenseOk, "AUD-821",
+                $"EXT-01 首批外部素材磁盘账：3 份 SHA256SUMS 清单钉死 + 逐文件重算 " +
+                $"{filesOk}/{filesTotal} 一致；许可原文 MIT×2 + CC0×1（实={licenseOk}）" +
+                (filesOk == filesTotal && licenseOk ? "" : $"｜异常：{firstFileBad}"));
+
+            // AUD-822 接入账：HUD 键帽（Playful Inputs）+ 操作说明手柄图标条（Gamepad Glyphs）+
+            // Debug Draw 3D GDExtension 注册。
+            var keyHints = FindNodeByName(_spike, "KeyHints") as HBoxContainer;
+            var capPaths = new List<string>();
+            var hintTexts = new List<string>();
+            if (keyHints != null)
+            {
+                foreach (Node child in keyHints.GetChildren())
+                {
+                    if (child is TextureRect tr && tr.Texture != null)
+                        capPaths.Add(tr.Texture.ResourcePath);
+                    else if (child is Label lb)
+                        hintTexts.Add(lb.Text);
+                }
+            }
+
+            bool capsOk = capPaths.Exists(p => p.EndsWith("Keyboard_Shift_vector.svg", System.StringComparison.Ordinal))
+                          && capPaths.Exists(p => p.EndsWith("Keyboard_C_vector.svg", System.StringComparison.Ordinal))
+                          && capPaths.Exists(p => p.EndsWith("Keyboard_V_vector.svg", System.StringComparison.Ordinal))
+                          && hintTexts.Contains("冲刺") && hintTexts.Contains("蹲伏") && hintTexts.Contains("视角");
+            bool stripOk = FindNodeByName(_spike, "GamepadGlyphStrip") is UI.GamepadGlyphStrip;
+            bool probeOk = UI.GamepadGlyphStrip.ProbeAddon(out string probeDetail);
+            bool dd3dOk = ClassDB.ClassExists("DebugDraw3D");
+
+            Check(capsOk && stripOk && probeOk && dd3dOk, "AUD-822",
+                $"EXT-01 首批外部素材接入账：KeyHints 键帽 SVG×3+文案（实={capsOk}，caps={capPaths.Count}）·" +
+                $"操作说明 GamepadGlyphStrip 在树（实={stripOk}）·Gamepad Glyphs 可调（实={probeOk}：{probeDetail}）·" +
+                $"DebugDraw3D 已注册（实={dd3dOk}）");
+        }
+
+        /// <summary>文本资产按 LF 归一后的字节（与 AUD-718 同口径：Windows autocrlf 不产生机器相关哈希）。</summary>
+        private static byte[] ExternalAssetLfBytes(byte[] bytes)
+        {
+            using var buffer = new System.IO.MemoryStream(bytes.Length);
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                if (bytes[i] == (byte)'\r' && i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n')
+                    continue;
+                buffer.WriteByte(bytes[i]);
+            }
+            return buffer.ToArray();
+        }
+
+        private static string ReadExternalLicense(string resPath)
+        {
+            string abs = ProjectSettings.GlobalizePath(resPath);
+            return System.IO.File.Exists(abs) ? System.IO.File.ReadAllText(abs) : string.Empty;
         }
 
         /// <summary>

@@ -24,7 +24,9 @@ namespace DormitoryNotes.UI
 
         public void Build(CanvasLayer panels)
         {
-            BuildShell(panels, "HelpPanel", "操作说明", new Vector2(980f, 760f));
+            // 2026-12-27（EXT-01）：新增「手柄」图标条后正文增高约 70px，面板高 760 → 850（BodyBox 570 → 660），
+            // 避免末行小提示与底部 HintLabel/关闭按钮重叠（--ui-panels-shot 实拍复核）。
+            BuildShell(panels, "HelpPanel", "操作说明", new Vector2(980f, 850f));
             HintLabel!.Text = "F1 关闭 · 手机端用屏幕按钮";
 
             AddBodyLabel("电脑", 18, new Color(0.95f, 0.72f, 0.32f));
@@ -44,6 +46,15 @@ namespace DormitoryNotes.UI
             AddKeyRow(grid, "切换视角", "V", "暂停菜单", "Esc");
 
             AddBodyLabel("调试信息  F12（开发用，正常游玩不用按）", 15, new Color(0.8f, 0.8f, 0.8f, 0.8f));
+
+            // 2026-12-27（EXT-01）：手柄图标条——Gamepad Glyphs 插件代码绘制，随手柄家族切换。
+            AddBodyLabel("手柄（图标随 Xbox / PlayStation / Switch 自动切换）", 18, new Color(0.95f, 0.72f, 0.32f));
+            var padStrip = new GamepadGlyphStrip
+            {
+                Name = "GamepadGlyphStrip",
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            BodyBox!.AddChild(padStrip);
 
             AddBodyLabel("", 8);
             AddBodyLabel("手机", 18, new Color(0.95f, 0.72f, 0.32f));

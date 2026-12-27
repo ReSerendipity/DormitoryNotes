@@ -240,14 +240,20 @@ namespace DormitoryNotes.UI
             else
             {
                 // T44：PC 不再画移动端圆钮，改成右下角一行键位提示。
-                Label keyHints = HudTheme.MakeLabel("KeyHints", 14, HorizontalAlignment.Right);
-                keyHints.Text = "Shift 冲刺    C 蹲伏    V 视角";
-                HudTheme.PlaceBottomRight(keyHints, 18f, 26f, 300f, 22f);
-                // P1-2：键位提示统一走 HintColor token（原纯白 84%，与前景正文同亮度）
-                keyHints.AddThemeColorOverride("font_color", HudTheme.HintColor);
-                keyHints.AddThemeConstantOverride("outline_size", 4);
-                keyHints.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.65f));
+                // 2026-12-27（EXT-01）：接入 Playful Inputs 暗色键帽 SVG
+                // （assets/ui/input_icons/playful_keyboard_dark_svg）+ 文字；节点名 KeyHints 保留。
+                var keyHints = new HBoxContainer
+                {
+                    Name = "KeyHints",
+                    Alignment = BoxContainer.AlignmentMode.End,
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                };
+                keyHints.AddThemeConstantOverride("separation", 6);
+                HudTheme.PlaceBottomRight(keyHints, 18f, 26f, 300f, 24f);
                 hud.AddChild(keyHints);
+                AddKeyHint(keyHints, "Keyboard_Shift_vector.svg", "冲刺", false);
+                AddKeyHint(keyHints, "Keyboard_C_vector.svg", "蹲伏", true);
+                AddKeyHint(keyHints, "Keyboard_V_vector.svg", "视角", true);
             }
 
 
@@ -1468,6 +1474,44 @@ namespace DormitoryNotes.UI
             }
 
             return box;
+        }
+
+        /// <summary>Playful Inputs 暗色键帽 SVG 目录（docs/external-assets.md 首批 · CC0）。</summary>
+        public const string InputIconDir = "res://assets/ui/input_icons/playful_keyboard_dark_svg/";
+
+        /// <summary>T44 右下键位提示的一枚键帽 + 动作名（EXT-01，2026-12-27）。</summary>
+        private static void AddKeyHint(HBoxContainer bar, string iconFile, string text, bool withGap)
+        {
+            if (withGap)
+            {
+                bar.AddChild(new Control
+                {
+                    Name = "Gap",
+                    CustomMinimumSize = new Vector2(10f, 1f),
+                    MouseFilter = Control.MouseFilterEnum.Ignore,
+                });
+            }
+
+            bar.AddChild(new TextureRect
+            {
+                Name = "KeyCap",
+                Texture = GD.Load<Texture2D>(InputIconDir + iconFile),
+                CustomMinimumSize = new Vector2(24f, 24f),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+
+            Label label = HudTheme.MakeLabel("KeyHintLabel", 14, HorizontalAlignment.Left);
+            label.Text = text;
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            label.MouseFilter = Control.MouseFilterEnum.Ignore;
+            // P1-2：键位提示统一走 HintColor token（原纯白 84%，与前景正文同亮度）
+            label.AddThemeColorOverride("font_color", HudTheme.HintColor);
+            label.AddThemeConstantOverride("outline_size", 4);
+            label.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.65f));
+            bar.AddChild(label);
         }
     }
 }

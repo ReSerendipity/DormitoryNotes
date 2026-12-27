@@ -8049,6 +8049,27 @@ public partial class P1aSelfTest : Node
 
         await PushKey(Key.F1);
         Check(qaHelp.IsOpen, "QA-P2 F1 打开操作说明");
+
+        // —— EXT-01（2026-12-27）：首批外部素材接入（Gamepad Glyphs / Playful Inputs 键帽 / Debug Draw 3D）——
+        var padStrip = qaHelp.GetNodeOrNull<UI.GamepadGlyphStrip>("Panel/Body/GamepadGlyphStrip");
+        Check(padStrip != null, "EXT-01 操作说明面板含手柄图标条（Panel/Body/GamepadGlyphStrip）");
+        bool padProbeOk = UI.GamepadGlyphStrip.ProbeAddon(out string padProbeDetail);
+        Check(padProbeOk, $"EXT-01 Gamepad Glyphs 可从 C# 调用（{padProbeDetail}）");
+        var keyHints = GetNodeOrNull<HBoxContainer>("HUDCanvas/KeyHints");
+        var hintCaps = keyHints == null
+            ? new List<string>()
+            : keyHints.GetChildren().OfType<TextureRect>()
+                .Select(t => t.Texture?.ResourcePath ?? string.Empty).ToList();
+        var hintTexts = keyHints == null
+            ? new List<string>()
+            : keyHints.GetChildren().OfType<Label>().Select(l => l.Text).ToList();
+        bool hintsOk = hintCaps.Any(p => p.EndsWith("Keyboard_Shift_vector.svg"))
+                       && hintCaps.Any(p => p.EndsWith("Keyboard_C_vector.svg"))
+                       && hintCaps.Any(p => p.EndsWith("Keyboard_V_vector.svg"))
+                       && hintTexts.Contains("冲刺") && hintTexts.Contains("蹲伏") && hintTexts.Contains("视角");
+        Check(hintsOk, $"EXT-01 HUD 右下键位提示挂 3 枚 Playful 键帽 SVG + 文案（caps={hintCaps.Count}）");
+        Check(ClassDB.ClassExists("DebugDraw3D"), "EXT-01 Debug Draw 3D GDExtension 已注册（ClassDB）");
+
         await PushKey(Key.F1);
         Check(!qaHelp.IsOpen && game.CurrentState == GameState.Playing,
             "QA-P2 F1 再按关闭操作说明");

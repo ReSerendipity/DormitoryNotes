@@ -49,9 +49,9 @@
 
 | 日期 | 名称 | 类型 | 来源 URL | 作者 | 许可 | 版本/获取日 | SHA256 | 落点 | 用途 |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-12-27 | Gamepad Glyphs | 插件（GDScript） | https://godotengine.org/asset-library/asset/5688 | jeffrey-nz | MIT | v1.0.0 / 2026-12-27 | 源包 `230D71E8…F45F`；逐文件见 `addons/gamepad_glyphs/SHA256SUMS.txt` | `addons/gamepad_glyphs/` | 手柄按键图标（代码绘制，自动识别 Xbox / PlayStation / Switch）；待接入 HUD / 操作说明 |
-| 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；待接入 devtools |
-| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；待接入 HUD / 操作说明 |
+| 2026-12-27 | Gamepad Glyphs | 插件（GDScript） | https://godotengine.org/asset-library/asset/5688 | jeffrey-nz | MIT | v1.0.0 / 2026-12-27 | 源包 `230D71E8…F45F`；逐文件见 `addons/gamepad_glyphs/SHA256SUMS.txt` | `addons/gamepad_glyphs/` | 手柄按键图标（代码绘制，自动识别 Xbox / PlayStation / Switch）；已接入操作说明面板 `GamepadGlyphStrip`（EXT-01 · AUD-822） |
+| 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；GDExtension 已注册（`DebugDraw3D` · AUD-822），devtools 调用待接 |
+| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；已接入 HUD 右下 `KeyHints`（Shift / C / V 三枚 + 文案 · EXT-01 · AUD-822） |
 
 （历史批次不重登，见 `docs/cc0-surfaces.md`、`docs/cc0-nature.md`。）
 
@@ -69,8 +69,15 @@
 - **Playful Inputs UI Kit**：源包 4492 项 / 25.7 MB（Dark + Light 两主题 × 8 类 × 5 档 PNG + SVG）；
   本批只收 Dark Theme · Keyboard & Mouse · SVG（107 个中 5 个源包文件名损坏重名 `Keyboard_<U+FFFD>_vector.svg`，
   Windows 无法落盘，未收；实收 102 个）+ 许可与说明原文（`LICENSE-playful-inputs.txt`、`README-playful-inputs.txt`）。
-- **状态**：三件均已完成 §4 第 1–3 项（台账 / 许可 / LFS）并入库；**尚未接入运行时代码**，
-  HUD / devtools 调用与 AUD 判据留待接入批补（§4 第 4–5 项）。
+- **状态**：
+  - 2026-12-27 入库批：三件完成 §4 第 1–3 项（台账 / 许可 / LFS）并入库。
+  - 2026-12-27 接入批（EXT-01）：**Gamepad Glyphs** → 操作说明面板 `GamepadGlyphStrip`
+    （`src/UI/GamepadGlyphStrip.cs`，C# 经 `GDScript.Call` 调 `size_of` / `paint`；面板高 760 → 850 让位）；
+    **Playful Inputs** → HUD 右下 `KeyHints`（`HBoxContainer`：Shift / C / V 三枚键帽 + 冲刺 / 蹲伏 / 视角）；
+    **Debug Draw 3D** → GDExtension 已注册（`ClassDB.ClassExists("DebugDraw3D")`），devtools 调用待接。
+  - 审计：AUD-821（3 份 SHA256SUMS 清单哈希钉死 + 121 文件逐条重算 + 三份许可原文）、
+    AUD-822（键帽接入 + 手柄图标条在树/可调 + DebugDraw3D 注册）落 `devtools/Audit/SceneWiringAudit.cs`；
+    P1a 增 EXT-01 四条（1332 → 1336）。性能账（§4 第 4 项）随 devtools 接入批再补。
 
 ## 6. 历史文件说明
 
