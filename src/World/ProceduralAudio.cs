@@ -13,8 +13,8 @@ namespace DormitoryNotes.World
     /// 算法（固定种子、1ms 淡入淡出、环境声循环交叉淡化）与源仓逐行同构：
     /// Confirm/Notify/Quest/Pickup/Heartbeat/Whisper 为单发 SFX，
     /// DayCampus/NightCampus 为 8s 循环底噪。
-    /// 2026-12-27 外部素材规则放宽后：试水 6 槽（AmbDay/AmbNight/SfxStep/SfxStepRun/SfxJump/SfxLand）
-    /// 优先读 assets/audio/ 下的 CC0 OGG（见 FileOverrides），文件缺失自动回落本类程序化合成。
+    /// 2026-12-27 外部素材规则放宽后：12 槽全部优先读 assets/audio/ 下的 CC0 OGG（见 FileOverrides），
+    /// 文件缺失自动回落本类程序化合成（兜底路径保留可用）。
     /// </summary>
     public static class ProceduralAudio
     {
@@ -88,14 +88,21 @@ namespace DormitoryNotes.World
         };
 
         /// <summary>
-        /// 2026-12-27（EXT-01 续 · 音频试水批）：磁盘音频覆盖表（CC0，见 assets/audio/LICENSE-opengameart-cc0.txt）。
+        /// 2026-12-27（EXT-01 续 · 音频 CC0 批）：磁盘音频覆盖表（CC0，见 assets/audio/LICENSE-opengameart-cc0.txt）。
         /// 命中且资源在盘可载入 → 用文件流（循环槽置 Loop）；否则回落 <see cref="Build"/> 程序化合成。
-        /// 键 = Def.Id；值 = res:// 路径。试水 6 槽：AmbDay / AmbNight / SfxStep / SfxStepRun / SfxJump / SfxLand。
+        /// 键 = Def.Id；值 = res:// 路径。全量 12 槽：AmbDay / AmbNight / SfxConfirm / SfxNotify / SfxQuest /
+        /// SfxPickup / SfxHeartbeat / SfxWhisper / SfxStep / SfxStepRun / SfxJump / SfxLand。
         /// </summary>
         public static readonly IReadOnlyDictionary<string, string> FileOverrides = new Dictionary<string, string>
         {
             { "AmbDay", "res://assets/audio/ambience/amb_day_campus.ogg" },
             { "AmbNight", "res://assets/audio/ambience/amb_night_campus.ogg" },
+            { "SfxConfirm", "res://assets/audio/sfx/sfx_confirm.ogg" },
+            { "SfxNotify", "res://assets/audio/sfx/sfx_notify.ogg" },
+            { "SfxQuest", "res://assets/audio/sfx/sfx_quest.ogg" },
+            { "SfxPickup", "res://assets/audio/sfx/sfx_pickup.ogg" },
+            { "SfxHeartbeat", "res://assets/audio/sfx/sfx_heartbeat.ogg" },
+            { "SfxWhisper", "res://assets/audio/sfx/sfx_whisper.ogg" },
             { "SfxStep", "res://assets/audio/sfx/sfx_step.ogg" },
             { "SfxStepRun", "res://assets/audio/sfx/sfx_step_run.ogg" },
             { "SfxJump", "res://assets/audio/sfx/sfx_jump.ogg" },

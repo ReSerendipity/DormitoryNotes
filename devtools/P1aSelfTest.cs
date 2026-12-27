@@ -8112,27 +8112,22 @@ public partial class P1aSelfTest : Node
               && padDlgHint != null && padDlgHint.Text.StartsWith("点击 / [E] 继续"),
             "EXT-01 复位键鼠：KeyHints / 交互提示 / 对话提示都恢复键鼠原文");
 
-        // EXT-01 第二批（2026-12-27）：音频试水 6 槽 CC0 OGG 覆盖 + 程序化兜底 6 槽；水磨石走 CC0 覆盖；UI 字体 FontFile。
+        // EXT-01 第二批（2026-12-27）：音频 12 槽全量 CC0 OGG 覆盖 + 程序化兜底可用；水磨石走 CC0 覆盖；UI 字体 FontFile。
         var p1aExtAudio = new World.AudioManager { Name = "P2iExtAudio" };
         AddChild(p1aExtAudio);
         World.ProceduralAudio.BindAll(p1aExtAudio);
         int p1aOgg = 0;
-        int p1aSynth = 0;
         foreach (World.ProceduralAudio.Def def in World.ProceduralAudio.All)
         {
             AudioStream? extClip = p1aExtAudio.GetClip(def.Id);
-            if (World.ProceduralAudio.FileOverrides.ContainsKey(def.Id))
-            {
-                if (extClip is AudioStreamOggVorbis oggClip && oggClip.Loop == def.Loop)
-                    p1aOgg++;
-            }
-            else if (extClip is AudioStreamWav)
-            {
-                p1aSynth++;
-            }
+            if (World.ProceduralAudio.FileOverrides.ContainsKey(def.Id)
+                && extClip is AudioStreamOggVorbis oggClip && oggClip.Loop == def.Loop)
+                p1aOgg++;
         }
-        Check(p1aOgg == 6 && p1aSynth == 6,
-            $"EXT-01 音频试水批：FileOverrides 6 槽读 CC0 OGG（循环随 def）+ 6 槽程序化兜底（实 {p1aOgg}/{p1aSynth}）");
+        bool p1aFallback = World.ProceduralAudio.Build(World.ProceduralAudio.SfxConfirm) is AudioStreamWav fbWav
+                           && fbWav.Data.Length > 0;
+        Check(p1aOgg == 12 && World.ProceduralAudio.FileOverrides.Count == 12 && p1aFallback,
+            $"EXT-01 音频 CC0 全量批：12 槽读 OGG（循环随 def，实 {p1aOgg}/12）+ 程序化兜底 Build 可用");
         p1aExtAudio.QueueFree();
         bool terraOk = SurfaceTextures.TryGetOverridePath("T_Terrazzo", out string terraPath)
                        && terraPath == "res://assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg"

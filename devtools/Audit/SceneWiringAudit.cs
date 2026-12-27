@@ -2141,9 +2141,9 @@ namespace DormitoryNotes.Audit
             // 必须是 16bit/44.1k/单声道、字节长度等于 def.Seconds 对应采样数、
             // 环境声必须 Forward 循环且 LoopEnd 覆盖整段、峰值不得为静音、
             // 且 8 个槽不能是同一对象（防止一处生成后全槽复用冒充 8 个）。
-            // 2026-12-27（EXT-01 续 · 音频试水批）：FileOverrides 命中的 6 槽改由 CC0 OGG 文件流提供，
+            // 2026-12-27（EXT-01 续 · 音频 CC0 全量批）：FileOverrides 命中的 12 槽改由 CC0 OGG 文件流提供，
             // 这几槽改核「AudioStreamOggVorbis + Loop 随 def.Loop + 长度>0.05s」（在盘/SHA/许可见 AUD-821/825）；
-            // 其余 6 槽仍逐项核程序化合成的形状（16bit/44.1k/单声道/长度/循环/非静默），兜底不破。
+            // 程序化合成兜底（Build）保留，由 AUD-825 核对仍可用。
             World.AudioManager? audio = FindByType<World.AudioManager>(_spike);
             int bound = 0;
             int overridden = 0;
@@ -5037,9 +5037,9 @@ namespace DormitoryNotes.Audit
                     "470C8B98253588CC1EF238AE3CF743DC63A8B4E41B7874D3E46BE3E47E2D51A2"),
                 ("res://assets/ui/input_icons/SHA256SUMS.txt",
                     "0D253E6ADE4DE097F4B720989456BEAAFA55467EA76C41E25CCE174F50D31078"),
-                // 2026-12-27 第二批（音频试水 6 槽 / 水磨石 CC0 / Noto Sans SC OFL）
+                // 2026-12-27 第二批（音频 12 槽 CC0 / 水磨石 CC0 / Noto Sans SC OFL）
                 ("res://assets/audio/SHA256SUMS.txt",
-                    "74B0302C282D0E7FE0B92672EF4CD5F0739396F996372FF2F20EB28407CF0B36"),
+                    "259336BA34FC72C4481B1B2E06B93E9394CFB078F121A9143C38AD3E5D98A353"),
                 ("res://assets/art/surfaces/SHA256SUMS.txt",
                     "F231D536E1094826D43E203D1D281EAA2DEF3AD76E05E4C8E8BB54249D9661A0"),
                 ("res://assets/ui/fonts/SHA256SUMS.txt",
@@ -5127,7 +5127,7 @@ namespace DormitoryNotes.Audit
                              && oflLicense.Contains("SIL Open Font License", System.StringComparison.Ordinal)
                              && acgLicense.Contains("CC0 1.0 Universal", System.StringComparison.Ordinal);
 
-            Check(filesOk == filesTotal && filesTotal >= 130 && licenseOk, "AUD-821",
+            Check(filesOk == filesTotal && filesTotal >= 136 && licenseOk, "AUD-821",
                 $"EXT-01 外部素材磁盘账：6 份 SHA256SUMS 清单钉死 + 逐文件重算 " +
                 $"{filesOk}/{filesTotal} 一致；许可原文 MIT×2 + CC0×3 + OFL×1（实={licenseOk}）" +
                 (filesOk == filesTotal && licenseOk ? "" : $"｜异常：{firstFileBad}"));
@@ -5249,32 +5249,29 @@ namespace DormitoryNotes.Audit
                 $"EXT-01 运行期手柄提示：KeyHintsPad 4 枚图标+文案（tokens={padTokens.Count}）· 键鼠态（实={padIdleOk}）· " +
                 $"切手柄翻面（实={padSwitchedOk}）· 复位（实={restoredOk}）· 对话提示改写（实={hintTextOk}）");
 
-            // AUD-825（2026-12-27 第二批）：音频试水批 —— 6 槽 CC0 OGG 覆盖真的被 AudioManager 用上：
-            // 覆盖槽流是 AudioStreamOggVorbis 且 Loop == def.Loop；未覆盖 6 槽仍是程序化 AudioStreamWav（兜底保留）。
+            // AUD-825（2026-12-27 第二批）：音频 CC0 全量批 —— 12 槽 OGG 覆盖真的被 AudioManager 用上：
+            // 覆盖槽流是 AudioStreamOggVorbis 且 Loop == def.Loop；程序化兜底路径仍可用（Build(def) 产出非空 AudioStreamWav）。
             // 在盘 / SHA256 / 许可原文由 AUD-821 清单账核对。
             World.AudioManager? extAudio = FindByType<World.AudioManager>(_spike);
             int audioOverridesOk = 0;
-            int audioFallbackOk = 0;
             if (extAudio != null)
             {
                 foreach (World.ProceduralAudio.Def def in World.ProceduralAudio.All)
                 {
                     AudioStream? clip = extAudio.GetClip(def.Id);
-                    if (World.ProceduralAudio.FileOverrides.ContainsKey(def.Id))
+                    if (World.ProceduralAudio.FileOverrides.ContainsKey(def.Id)
+                        && clip is AudioStreamOggVorbis ogg && ogg.Loop == def.Loop && clip.GetLength() > 0.05f)
                     {
-                        if (clip is AudioStreamOggVorbis ogg && ogg.Loop == def.Loop && clip.GetLength() > 0.05f)
-                            audioOverridesOk++;
-                    }
-                    else if (clip is AudioStreamWav)
-                    {
-                        audioFallbackOk++;
+                        audioOverridesOk++;
                     }
                 }
             }
             int overrideCount = World.ProceduralAudio.FileOverrides.Count;
-            Check(overrideCount == 6 && audioOverridesOk == 6 && audioFallbackOk == 6, "AUD-825",
-                $"EXT-01 音频试水批：{overrideCount} 槽 CC0 OGG 覆盖在用（实={audioOverridesOk}/6，循环口径随 def）+ " +
-                $"程序化兜底 6 槽（实={audioFallbackOk}/6）");
+            bool fallbackOk = World.ProceduralAudio.Build(World.ProceduralAudio.AmbDay) is AudioStreamWav fbWav
+                              && fbWav.Data.Length > 0;
+            Check(overrideCount == 12 && audioOverridesOk == 12 && fallbackOk, "AUD-825",
+                $"EXT-01 音频 CC0 全量批：{overrideCount} 槽 OGG 覆盖在用（实={audioOverridesOk}/12，循环口径随 def）+ " +
+                $"程序化兜底 Build 可用（实={fallbackOk}）");
 
             // AUD-826（2026-12-27 第二批）：水磨石换 ambientCG CC0 Terrazzo011 ——
             // T_Terrazzo 覆盖路径指向 AC_Terrazzo011_Diffuse.jpg（在盘 / SHA256 由 AUD-821 钉），

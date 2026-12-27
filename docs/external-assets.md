@@ -52,7 +52,7 @@
 | 2026-12-27 | Gamepad Glyphs | 插件（GDScript） | https://godotengine.org/asset-library/asset/5688 | jeffrey-nz | MIT | v1.0.0 / 2026-12-27 | 源包 `230D71E8…F45F`；逐文件见 `addons/gamepad_glyphs/SHA256SUMS.txt` | `addons/gamepad_glyphs/` | 手柄按键图标（代码绘制，自动识别 Xbox / PlayStation / Switch）；已接入操作说明面板 `GamepadGlyphStrip`（EXT-01 · AUD-822）与运行期提示：HUD 手柄键位条 `KeyHintsPad`（A/X/B/Y）+ `[E]` 交互提示图标 + 对话继续提示（EXT-01 续 · AUD-824） |
 | 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；GDExtension 已注册（`DebugDraw3D` · AUD-822）；已接入 devtools：`--dd3d-shot` 取证工具（`Dd3dProbeShot`） |
 | 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；已接入 HUD 右下 `KeyHints`（Shift / C / V 三枚 + 文案 · AUD-822）与操作说明 `KeyGrid` 19 枚键帽（AUD-823） |
-| 2026-12-27 | OpenGameArt CC0 音频试水批（6 文件） | 音频（OGG） | https://opengameart.org/content/ambient-bird-sounds · /crickets-ambient-noise-loopable · /fantozzis-footsteps-grasssand-stone · /jump-landing · /jump-landing-sound | isaiah658；Wolfgang_；qubodup（Fantozzi 原录）；Macro；qubodup | CC0 1.0 | 2026-12-27 | 逐文件见 `assets/audio/SHA256SUMS.txt`；来源/处理见 `assets/audio/LICENSE-opengameart-cc0.txt` | `assets/audio/ambience/amb_day_campus.ogg`、`amb_night_campus.ogg`；`assets/audio/sfx/sfx_step.ogg`、`sfx_step_run.ogg`、`sfx_jump.ogg`、`sfx_land.ogg` | 试水 6 槽：白昼鸟鸣 / 夜晚虫鸣环境声 + 走 / 跑 / 跳 / 落脚步；已接入 `ProceduralAudio.FileOverrides`（文件优先、缺失回落程序化；AUD-512/825） |
+| 2026-12-27 | OpenGameArt CC0 音频（全量 12 槽） | 音频（OGG） | https://opengameart.org/content/ambient-bird-sounds · /crickets-ambient-noise-loopable · /fantozzis-footsteps-grasssand-stone · /jump-landing · /jump-landing-sound · /menu-choice · /completion-sound · /plingy-coin · /heartbeat-single-sound · /ghost-breath | isaiah658；Wolfgang_；qubodup（Fantozzi 原录）；Macro；qubodup；Sudocolon；HaelDB（双许可取 CC0）；Fupi；qubodup；qubodup | CC0 1.0 | 2026-12-27 | 逐文件见 `assets/audio/SHA256SUMS.txt`（12 条）；来源/处理见 `assets/audio/LICENSE-opengameart-cc0.txt` | `assets/audio/ambience/amb_day_campus.ogg`、`amb_night_campus.ogg`；`assets/audio/sfx/sfx_{step,step_run,jump,land,confirm,notify,quest,pickup,heartbeat,whisper}.ogg` | 全量 12 槽：白昼鸟鸣 / 夜晚虫鸣环境声 + 走 / 跑 / 跳 / 落 + 确认 / 通知 / 任务 / 拾取 / 心跳 / 低语气声；已接入 `ProceduralAudio.FileOverrides`（文件优先、缺失回落程序化；AUD-512/825） |
 | 2026-12-27 | Terrazzo 011 | 贴图（JPG，Color 通道） | https://ambientcg.com/view?id=Terrazzo011 | ambientCG | CC0 1.0 | 1K-JPG / 2026-12-27 | 源包 `Terrazzo011_1K-JPG.zip`；Color 1024→512 LANCZOS + 按旧 GEN 的 RGB 均值/标准差调平；逐文件见 `assets/art/surfaces/SHA256SUMS.txt` | `assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg`（512×512，62 KB） | 替换自生成 `GEN_Terrazzo_512.png`，`T_Terrazzo` 水磨石（SurfaceTextures 覆盖表 · AUD-826）；`GEN_Terrazzo_512.png` 与 `.import` 已删（历史从 git 取） |
 | 2026-12-27 | Noto Sans SC（variable） | 字体（TTF） | https://github.com/google/fonts/tree/main/ofl/notosanssc | Google · Adobe（Noto CJK） | SIL OFL 1.1 | `NotoSansSC[wght].ttf`（17,772,300 B）/ 2026-12-27 | 逐文件见 `assets/ui/fonts/SHA256SUMS.txt`；许可原文 `assets/ui/fonts/OFL.txt` | `assets/ui/fonts/NotoSansSC-VF.ttf` | UI 正文字体：`HudTheme.CreateUiFont()` 优先返回该 FontFile（缺失回落 SystemFont；AUD-571 字符覆盖仍过 · AUD-827） |
 
@@ -102,10 +102,13 @@
     （AUD-541 口径不变）；运行期提示新增 5 个 `GamepadGlyphView`（KeyHintsPad 4 + PromptGlyph 1，键鼠态隐藏、
     仅切换或提示刷新时重绘），纯代码 draw rect，零贴图、零额外材质。
   - 2026-12-27 第二批（盘点后收编，§6.3 的 1–3 项）：
-    **音频试水批** → `ProceduralAudio.FileOverrides`（6 槽：`AmbDay` / `AmbNight` / `SfxStep` / `SfxStepRun` /
-    `SfxJump` / `SfxLand` → `assets/audio/ambience|sfx/*.ogg`，全部转单声道 44.1kHz OGG 并做电平归一；
-    命中且可载入用 `AudioStreamOggVorbis`（循环槽 `Loop = def.Loop`），缺失/失败回落程序化 `Build`；
-    其余 6 槽维持程序化）。来源：isaiah658「Ambient Bird Sounds」（+4.5dB）、Wolfgang_「Crickets Ambient Noise -
+    **音频 CC0 全量批** → `ProceduralAudio.FileOverrides`（12 槽全量）。先试水 6 槽：`AmbDay` / `AmbNight` /
+    `SfxStep` / `SfxStepRun` / `SfxJump` / `SfxLand`；同日补齐其余 6 槽：`SfxConfirm` ← Sudocolon「Menu Choice」、
+    `SfxNotify` ← HaelDB「Completion sound」gmae.wav、`SfxQuest` ← HaelDB「Completion sound」completetask_0.mp3、
+    `SfxPickup` ← Fupi「Plingy Coin」、`SfxHeartbeat` ← qubodup「Heartbeat (single sound)」、
+    `SfxWhisper` ← qubodup「Ghost breath」。全部转单声道 44.1kHz OGG 并按槽位裁切/淡入淡出/电平归一（逐条处理见
+    `assets/audio/LICENSE-opengameart-cc0.txt`）；命中且可载入用 `AudioStreamOggVorbis`（循环槽 `Loop = def.Loop`），
+    缺失/失败回落程序化 `Build`（AUD-825 验证兜底仍可用）。来源：isaiah658「Ambient Bird Sounds」（+4.5dB）、Wolfgang_「Crickets Ambient Noise -
     loopable」（+13.5dB）、qubodup 上传的 Fantozzi 石面脚步 StoneL1 / StoneR1（走 / 跑，−3.8 / −2.8dB）、
     Macro「Jump Landing」Jump 3 取 0–0.30s 起跳段（−1.1dB，尾 70ms 淡出）、qubodup「Jump Landing Sound」
     jumpland.wav 作落地（−0.7dB，尾 45ms 淡出）；许可与处理详见 `assets/audio/LICENSE-opengameart-cc0.txt`。
@@ -115,14 +118,19 @@
     旧 `GEN_Terrazzo_512.png` 与 `.import` 删除（`tools/blender/gen_terrazzo.py` 留作历史生成脚本）。
     **字体** → `assets/ui/fonts/NotoSansSC-VF.ttf`（+ `OFL.txt`）；`HudTheme.CreateUiFont()` 首次调用加载
     FontFile 并缓存，资源缺失回落原 SystemFont 链；展示字体 `CreateDisplayFont` 未动（仍 SystemFont 宋体链）。
+    **Debug Draw 3D 常规调试叠加** → `devtools/Dd3dDebugOverlay.cs`（`--dd3d-debug` 常驻，`--dd3d-debug-shot`
+    稳定 4s 后存 `dd3d-debug.png` 并退出）：DispatchGui 先 `mountRuntimeSystems()` 再挂叠加，自动开新局、跳过
+    BootSplash、告辞序章对话；每帧（0.1s hold）画玩家胶囊（青色 + PLAYER）、相机交互射线 2.5m + 当前目标
+    （品红 TARGET）、自检走点路线（`CampusSpike.Waypoints` 5 点橙色球 + WP 编号 + 连线）、语义区
+    （Area3D 下 BoxShape3D 线框，名以 `Area_` 开头或含 `Zone`，实拍 14 个 Box；绿色 + 区名）。
     亮度回归（同构建同窗口 A/B：`--p10-shot --p10-tag=gen`（旧 GEN）vs `terra`（AC），每 24px 采样均值）：
     s2-0710 114.1→113.9（−0.2）、s2-1200 118.1→118.0（−0.1）、s3-1200 110.5→110.5（+0.1）、
     s3-1730 74.4→74.4（−0.1）、s1-0540 52.8→50.9（−1.9，破晓暗场）。
-  - 审计（第二批）：AUD-821 清单账扩到 6 份 SHA256SUMS / 130 文件 / 许可 MIT×2 + CC0×3 + OFL×1；
-    AUD-512 改口径「覆盖 6 槽 CC0 OGG（循环随 def）+ 程序化 6 槽逐项形状核对」；
-    新增 AUD-825（音频 6 槽 OGG 覆盖在用 + 6 槽程序化兜底）、AUD-826（`T_Terrazzo` 走覆盖且 512² 非纯色）、
+  - 审计（第二批）：AUD-821 清单账扩到 6 份 SHA256SUMS / 136 文件 / 许可 MIT×2 + CC0×3 + OFL×1；
+    AUD-512 改口径「12 槽 CC0 OGG 覆盖（循环随 def）逐槽核对」；
+    新增 AUD-825（音频 12 槽 OGG 覆盖在用 + 程序化兜底 `Build` 仍可用）、AUD-826（`T_Terrazzo` 走覆盖且 512² 非纯色）、
     AUD-827（`CreateUiFont()` 返回 Noto FontFile）；P1a 增 3 条（1341 → 1344）。
-    性能账：6 个 OGG 合计约 434 KB（磁盘）/ 解码由引擎原生 OGG 完成，替代 6 槽内存合成（省运行期合成开销）；
+    性能账：12 个 OGG 合计约 500 KB（磁盘）/ 解码由引擎原生 OGG 完成，替代 12 槽内存合成（省运行期合成开销）；
     `AC_Terrazzo011_Diffuse.jpg` 62 KB 替代原 `GEN_Terrazzo_512.png` 332 KB（同 512²）；字体 17 MB 走 LFS，
     仅 UI 字体加载（`CreateUiFont` 缓存单实例），无运行时每帧开销。
 
@@ -151,9 +159,9 @@
 | 贴图·模型配套 | `assets/art/textures/` 12 目录 / 41 PNG（另 41 个 `.import`），与 GLB 一一绑定 | 不单独替换（跟模型走） | — |
 | 模型 | `assets/art/models/` 228 GLB（190.6 MB）+ 18 FBX + 350 PNG + 207 JSON；`art/src` 65 个 `.blend` 源。外部 CC0 已有：Quaternius Nature 5 FBX + 12 贴图、Kenney BlockyCharacters 12 款（students） | 校园建筑 / 道具 / 人物为写实校园风，现成 CC0 库以 low-poly / 奇幻 / 像素为主，风格不搭；同源 Quaternius 包内仅剩 `CommonTree_3` 等少量未收项 | 低：继续自建；除非出现写实校园道具 / 建筑包 |
 | 字体 | 全走 `SystemFont` 运行时取系统黑体（SimHei → 微软雅黑 → Noto → 思源），无字体文件 | OFL 中文字体（Noto Sans SC / 思源黑体）固定字形，消除 Android 无黑体设备的回退差异 | 中低（可选）：体积 +20 MB 级 |
-| UI 图标 | HUD 7 种线性图标为 `HudGlyph` 代码画（背包 / 本子 / 地图 / 设置 / 跑 / 蹲 / 体力）+ boot 3 张 PNG；键帽 / 手柄图标已外部 | 现成线性图标库（Lucide ISC / Tabler MIT / game-icons CC-BY） | 低：`HudGlyph` 对齐参考图且桌面 / 移动同源，替换会动 parity 判据，不做 |
+| UI 图标 | HUD 7 种线性图标为 `HudGlyph` 代码画（背包 / 本子 / 地图 / 设置 / 跑 / 蹲 / 体力）+ boot 3 张 PNG；键帽 / 手柄图标已外部 | 现成线性图标库（Lucide ISC / Tabler MIT / game-icons CC-BY） | 低：`HudGlyph` 对齐参考图且桌面 / 移动同源，替换会动 parity 判据，不做。Playful Inputs 其余主题 / 类别（Light 主题、Joysticks 摇杆图形、PNG 档）经核对不适用：Light 与暗色 HUD 冲突、Joysticks 与 Gamepad Glyphs 重复，按「不得只落盘不用」不收 |
 
-### 6.3 建议下一步（2026-12-27 当日已执行：① 音频试水 6 槽、② Terrazzo011 换 CC0、③ Noto Sans SC OFL 收编接入，见 §5.1 第二批；剩余：音频扩到其余 6 槽、OFL 展示字体、HUD 图标 → 仍不做）
+### 6.3 建议下一步（2026-12-27 当日已执行：① 音频 12 槽全量（先试水 6 槽、同日补齐 6 槽）、② Terrazzo011 换 CC0、③ Noto Sans SC OFL 收编接入，见 §5.1 第二批；剩余：OFL 展示字体、HUD 图标 → 仍不做）
 
 1. **音频试水批**：先挑 2 条环境声（白昼 / 夜晚）+ 4 条脚步（走 / 跑 / 跳 / 落），做 `FileOverrides` 覆盖 + 程序化兜底与审计判据，再扩到全部 12 槽。
 2. **Terrazzo 替换**：ambientCG 选一张 CC0 Terrazzo albedo 替换 `GEN_Terrazzo_512`，重跑亮度对照与 AUD-551/552。

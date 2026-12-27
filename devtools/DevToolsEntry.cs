@@ -56,6 +56,13 @@ public static class DevToolsEntry
             // EXT-01（2026-12-27）：Debug Draw 3D 接入取证（--dd3d-shot，dev-only，窗口模式）
             host.AddChild(new Dd3dProbeShot());
         }
+        else if (Dd3dDebugOverlay.IsRequested())
+        {
+            // EXT-01（2026-12-27）：Debug Draw 3D 常规调试叠加（--dd3d-debug / --dd3d-debug-shot，dev-only，窗口模式）
+            // 挂真实运行栈（P3GuiEvidence 同款先例），画玩家胶囊 / 交互射线与目标 / 走点路线 / 语义区线框
+            mountRuntimeSystems();
+            host.AddChild(new Dd3dDebugOverlay { Name = "Dd3dDebugOverlay" });
+        }
         else if (GamepadPromptShot.IsRequested())
         {
             // EXT-01（2026-12-27）：运行期手柄提示取证（--gp-shot，dev-only，窗口模式）

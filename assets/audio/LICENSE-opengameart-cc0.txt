@@ -37,3 +37,41 @@ https://creativecommons.org/publicdomain/zero/1.0/
    作者：qubodup（源自 freesound MentalSanityOff #148796，CC0）
    页面：https://opengameart.org/content/jump-landing-sound
    处理：尾部 45ms 淡出，转单声道 44.1kHz OGG，-0.7dB
+
+—— 2026-12-27 同日补齐（其余 6 槽，全量 12 槽）——
+
+7) sfx/sfx_confirm.ogg
+   源：menu-choice / Menu Choice.mp3（"Menu Choice"）
+   作者：Sudocolon
+   页面：https://opengameart.org/content/menu-choice
+   处理：截 0–0.48s + 尾 80ms 淡出，转单声道 44.1kHz OGG，+4.8dB
+
+8) sfx/sfx_notify.ogg
+   源：completion-sound / gmae.wav（"Completion sound."）
+   作者：HaelDB（该页双许可 OGA-BY 3.0 / CC0，按 CC0 收）
+   页面：https://opengameart.org/content/completion-sound
+   处理：截 0.20–0.95s + 尾 200ms 淡出，转单声道 44.1kHz OGG，+8dB
+
+9) sfx/sfx_quest.ogg
+   源：completion-sound / completetask_0.mp3（"Completion sound."）
+   作者：HaelDB（该页双许可 OGA-BY 3.0 / CC0，按 CC0 收）
+   页面：https://opengameart.org/content/completion-sound
+   处理：截 0.69s 全段 + 尾 200ms 淡出，转单声道 44.1kHz OGG，+14dB
+
+10) sfx/sfx_pickup.ogg
+    源：plingy-coin / coin.wav（"Plingy Coin"）
+    作者：Fupi
+    页面：https://opengameart.org/content/plingy-coin
+    处理：截 0–0.34s + 尾 100ms 淡出，转单声道 44.1kHz OGG，+18dB
+
+11) sfx/sfx_heartbeat.ogg
+    源：heartbeat-single-sound / heartbeat.mp3_.flac（"Heartbeat (single sound)"）
+    作者：qubodup
+    页面：https://opengameart.org/content/heartbeat-single-sound
+    处理：截 0–0.95s（第一次“咚-咚”）+ 尾 170ms 淡出，转单声道 44.1kHz OGG，-1.2dB
+
+12) sfx/sfx_whisper.ogg
+    源：ghost-breath / ghostbreath.flac（"Ghost breath"）
+    作者：qubodup
+    页面：https://opengameart.org/content/ghost-breath
+    处理：截 0.6–1.9s（气声段）+ 头 80ms 淡入 / 尾 300ms 淡出，转单声道 44.1kHz OGG，+9dB
