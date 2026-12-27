@@ -51,8 +51,21 @@ def main() -> int:
     if args.commit:
         commits = [git("rev-parse", "--verify", f"{args.commit}^{{commit}}").strip()]
     else:
-        out = git("rev-list", "--reverse", "--no-merges", args.rev_range)
-        commits = [line.strip() for line in out.splitlines() if line.strip()]
+        rev_range = args.rev_range
+        left, right = rev_range.split("..", 1)
+        left = left or "HEAD"
+        found = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{left}^{{commit}}"],
+            capture_output=True,
+        )
+        if found.returncode != 0:
+            # force-push 后旧 tip 在新克隆里不可达（GitHub push 事件的 before 仍是旧 sha），
+            # rev-list 会直接 128 崩溃：回退为只检查本次推送的末尾提交。
+            print(f"DCO_NOTE 起始提交 {left[:12]} 不在当前克隆历史（疑似 force-push），回退只检查末尾提交")
+            commits = [git("rev-parse", "--verify", f"{right}^{{commit}}").strip()]
+        else:
+            out = git("rev-list", "--reverse", "--no-merges", rev_range)
+            commits = [line.strip() for line in out.splitlines() if line.strip()]
 
     failures = 0
     for sha in commits:

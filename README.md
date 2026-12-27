@@ -275,7 +275,7 @@ dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
 
 `.github/workflows/ci.yml`：
 - `dco` job：对 push/PR 新提交逐条校验 `Signed-off-by`（`tools/check_dco.py`；只约束新提交、
-  不回溯改写历史，merge commit 自动跳过）。
+  不回溯改写历史，merge commit 自动跳过；force-push 后旧 tip 在新克隆不可达时打印 `DCO_NOTE` 并回退只检查末尾提交）。
 - `verify` job（windows-latest）：Checkout 带 `lfs: true`（2026-12-27 起资产走 Git LFS，不拉实体会导致审计缺模型）+
   Rebuild（Debug 下自动构建 `devtools/DormitoryNotesDevTools.csproj`）+
   xUnit（含 addon 双副本哈希一致性）+ 代码几何门控（`art/tools/check_no_code_geom.py`）+
