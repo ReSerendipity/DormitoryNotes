@@ -83,3 +83,7 @@ assets/art/raw/ai_hero_v4_look_back.fbx
 assets/art/raw/ai_hero_v4_look_back2.fbx
 assets/art/raw/ai_hero_v4_sit.fbx
 assets/art/raw/ai_hero_v4_sit2.fbx
+
+# V7 真机 atrace 原始 trace（各约 58 MB，本地留档不入库）
+reports/blender-migration/v7/atrace-*.txt
+reports/blender-migration/v7/atrace-*.err
