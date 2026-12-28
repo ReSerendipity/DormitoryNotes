@@ -214,30 +214,10 @@ namespace DormitoryNotes.UI
             battery.HorizontalAlignment = HorizontalAlignment.Center;
             battery.AddThemeFontSizeOverride("font_size", 12);
 
-            // ── 右下：移动端保留跑/蹲圆钮；PC 按 T44 只显示键位提示 ──
-            if (OS.HasFeature("mobile"))
-            {
-                foreach ((HudGlyphKind kind, string label, float bottom) in new[]
-                         {
-                             (HudGlyphKind.Run, "SprintOrb", 102f),
-                             (HudGlyphKind.Crouch, "CrouchOrb", 28f),
-                         })
-                {
-                    Panel orb = HudTheme.MakeGlassPanel(label, new Vector2(64f, 64f), 32, 0.30f);
-                    HudTheme.PlaceBottomRight(orb, 110f, bottom, 64f, 64f);
-                    hud.AddChild(orb);
-
-                    var glyph = new HudGlyph
-                    {
-                        Name = label + "Icon",
-                        Kind = kind,
-                        Position = new Vector2(11f, 11f),
-                        Size = new Vector2(42f, 42f),
-                    };
-                    orb.AddChild(glyph);
-                }
-            }
-            else
+            // ── 右下：PC 按 T44 显示键位提示；移动端操作键由 MobileControls 统一绘制 ──
+            // 2026-12-28：移除旧移动端装饰圆钮 SprintOrb / CrouchOrb（不可点击、与 MobileControls 的
+            // 冲刺/蹲伏键重复）；触屏 6 键 + 摇杆标记现在都走 assets/ui/hud_icons/ 自绘 SVG。
+            if (!OS.HasFeature("mobile"))
             {
                 // T44：PC 不再画移动端圆钮，改成右下角一行键位提示。
                 // 2026-12-27（EXT-01）：接入 Playful Inputs 暗色键帽 SVG

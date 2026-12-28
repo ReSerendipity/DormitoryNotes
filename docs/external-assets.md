@@ -162,9 +162,9 @@
 | 贴图·模型配套 | `assets/art/textures/` 12 目录 / 41 PNG（另 41 个 `.import`），与 GLB 一一绑定 | 不单独替换（跟模型走） | — |
 | 模型 | `assets/art/models/` 228 GLB（190.6 MB）+ 18 FBX + 350 PNG + 207 JSON；`art/src` 65 个 `.blend` 源。外部 CC0 已有：Quaternius Nature 5 FBX + 12 贴图、Kenney BlockyCharacters 12 款（students） | 校园建筑 / 道具 / 人物为写实校园风，现成 CC0 库以 low-poly / 奇幻 / 像素为主，风格不搭；同源 Quaternius 包内仅剩 `CommonTree_3` 等少量未收项 | 低：继续自建；除非出现写实校园道具 / 建筑包 |
 | 字体 | 正文 Noto Sans SC、展示 Noto Serif SC 均已 OFL 收编（`assets/ui/fonts/`，AUD-827/828）；缺失时回落 SystemFont | OFL 中文字体 | 已完成（2026-12-27）：`CreateUiFont` / `CreateDisplayFont` 优先返回 FontFile，固定桌面与 Android 字形 |
-| UI 图标 | HUD 7 种线性图标为 `HudGlyph` 代码画（背包 / 本子 / 地图 / 设置 / 跑 / 蹲 / 体力）+ boot 3 张 PNG；键帽 / 手柄图标已外部 | 现成线性图标库（Lucide ISC / Tabler MIT / game-icons CC-BY） | 低：`HudGlyph` 对齐参考图且桌面 / 移动同源，替换会动 parity 判据，不做。Playful Inputs 其余主题 / 类别（Light 主题、Joysticks 摇杆图形、PNG 档）经核对不适用：Light 与暗色 HUD 冲突、Joysticks 与 Gamepad Glyphs 重复，按「不得只落盘不用」不收 |
+| UI 图标 | HUD 7 种线性图标（背包 / 本子 / 地图 / 设置 / 跑 / 蹲 / 体力）与安卓触屏 6 键（跳 / 交互 / 蹲 / 跑 / 视角 / 暂停）+ 摇杆 move 标记均已为**自绘 SVG**（`assets/ui/hud_icons/`，12 枚 96×96，24×24 viewBox，项目自有）；`HudGlyph` 读 SVG，`MobileControls` 由单字改贴 SVG 图标（2026-12-28）；键帽 / 手柄图标已外部；boot 3 张 PNG | 现成线性图标库（Lucide ISC / Tabler MIT / game-icons CC-BY） | 外部库仍不替换（参考图 alignment / parity 风险保留）；自绘补齐已落地：`HudGlyph` 7 枚 + `MobileControls` 6 枚圆键 + move 标记，AUD-829 / P1a EXT-01 核对（见 `assets/ui/hud_icons/README.md`）。Playful Inputs 其余主题 / 类别（Light 主题、Joysticks 摇杆图形、PNG 档）经核对不适用：Light 与暗色 HUD 冲突、Joysticks 与 Gamepad Glyphs 重复，按「不得只落盘不用」不收 |
 
-### 6.3 建议下一步（2026-12-27 当日已执行：① 音频 12 槽全量（先试水 6 槽、同日补齐 6 槽）、② Terrazzo011 换 CC0、③ Noto Sans SC OFL 收编接入，见 §5.1 第二批；后续又补收 Noto Serif SC 展示字体（AUD-828）；剩余：HUD 图标 → 仍不做）
+### 6.3 建议下一步（2026-12-27 当日已执行：① 音频 12 槽全量（先试水 6 槽、同日补齐 6 槽）、② Terrazzo011 换 CC0、③ Noto Sans SC OFL 收编接入，见 §5.1 第二批；后续又补收 Noto Serif SC 展示字体（AUD-828）；HUD 图标已于 2026-12-28 自绘 SVG 补齐，见 §6.2 UI 图标行）
 
 1. **音频试水批**：先挑 2 条环境声（白昼 / 夜晚）+ 4 条脚步（走 / 跑 / 跳 / 落），做 `FileOverrides` 覆盖 + 程序化兜底与审计判据，再扩到全部 12 槽。
 2. **Terrazzo 替换**：ambientCG 选一张 CC0 Terrazzo albedo 替换 `GEN_Terrazzo_512`，重跑亮度对照与 AUD-551/552。

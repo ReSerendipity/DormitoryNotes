@@ -17,6 +17,8 @@ namespace DormitoryNotes.UI
         {
             public string Id = string.Empty;
             public string Label = string.Empty;
+            public string Icon = string.Empty;
+            public Texture2D? Texture;
             public Vector2 Center;
             public float Radius;
         }
@@ -39,6 +41,7 @@ namespace DormitoryNotes.UI
         private int _lookPointer = -1;
         private int _sprintPointer = -1;
         private bool _visibleControls;
+        private Texture2D? _moveIcon;
 
         public override void _Ready()
         {
@@ -53,6 +56,7 @@ namespace DormitoryNotes.UI
             _visibleControls = GameManager.Instance != null &&
                                GameManager.Instance.CurrentState == GameState.Playing;
             Visible = _visibleControls;
+            _moveIcon = HudIcons.Load(HudIcons.Move);
             LayoutPads();
             CallDeferred(nameof(LayoutPads));
         }
@@ -88,17 +92,27 @@ namespace DormitoryNotes.UI
             _buttons.Clear();
             float x = size.X;
             float y = size.Y;
-            AddButton("jump", "跳", new Vector2(x - 190f, y - 310f), 66f);
-            AddButton("interact", "用", new Vector2(x - 340f, y - 310f), 58f);
-            AddButton("crouch", "蹲", new Vector2(x - 190f, y - 470f), 52f);
-            AddButton("sprint", "跑", new Vector2(x - 340f, y - 470f), 52f);
-            AddButton("view", "视", new Vector2(x - 480f, y - 310f), 50f);
-            AddButton("pause", "Ⅱ", new Vector2(x - 80f, 190f), 34f);
+            // 2026-12-28：触屏按键由单字（跳/用/蹲/跑/视/Ⅱ）改为自绘 SVG 图标；
+            // 圆底/命中半径/布局坐标不变，Label 只保留语义名供审计与后续提示使用。
+            AddButton("jump", "跳跃", HudIcons.Jump, new Vector2(x - 190f, y - 310f), 66f);
+            AddButton("interact", "交互", HudIcons.Interact, new Vector2(x - 340f, y - 310f), 58f);
+            AddButton("crouch", "蹲伏", HudIcons.Crouch, new Vector2(x - 190f, y - 470f), 52f);
+            AddButton("sprint", "冲刺", HudIcons.Run, new Vector2(x - 340f, y - 470f), 52f);
+            AddButton("view", "视角", HudIcons.View, new Vector2(x - 480f, y - 310f), 50f);
+            AddButton("pause", "暂停", HudIcons.Pause, new Vector2(x - 80f, 190f), 34f);
         }
 
-        private void AddButton(string id, string label, Vector2 center, float radius)
+        private void AddButton(string id, string label, string icon, Vector2 center, float radius)
         {
-            _buttons.Add(new PadButton { Id = id, Label = label, Center = center, Radius = radius });
+            _buttons.Add(new PadButton
+            {
+                Id = id,
+                Label = label,
+                Icon = icon,
+                Texture = HudIcons.Load(icon),
+                Center = center,
+                Radius = radius,
+            });
         }
 
         public override void _Input(InputEvent e)
@@ -265,9 +279,9 @@ namespace DormitoryNotes.UI
             Color baseRing = new(0.78f, 0.80f, 0.82f, 0.38f);
             Color knobFill = new(0.86f, 0.88f, 0.90f, 0.22f);
             Color knobRing = new(0.92f, 0.93f, 0.94f, 0.60f);
-            Color label = new(0.95f, 0.95f, 0.93f, 0.92f);
+            Color iconColor = new(0.95f, 0.95f, 0.93f, 0.92f);
+            Color iconPressed = new(0.98f, 0.88f, 0.62f, 1f);
             Color pressed = new(0.90f, 0.82f, 0.62f, 0.34f);
-            Font font = ThemeDB.FallbackFont;
 
             DrawCircle(_joyCenter, _joyRadius, baseFill);
             DrawArc(_joyCenter, _joyRadius, 0f, Mathf.Tau, 48, baseRing, 2f, true);
@@ -280,20 +294,23 @@ namespace DormitoryNotes.UI
                 DrawCircle(button.Center, button.Radius,
                     isPressed ? pressed : baseFill);
                 DrawArc(button.Center, button.Radius, 0f, Mathf.Tau, 36, baseRing, 2f, true);
-                if (font != null)
+                if (button.Texture != null)
                 {
-                    DrawString(font, new Vector2(button.Center.X - button.Radius,
-                            button.Center.Y + 9f), button.Label,
-                        HorizontalAlignment.Center, button.Radius * 2f, 22, label);
+                    float side = Mathf.Round(button.Radius * 0.78f);
+                    var dest = new Rect2(button.Center.X - side * 0.5f,
+                        button.Center.Y - side * 0.5f, side, side);
+                    DrawTextureRect(button.Texture, dest, false,
+                        isPressed ? iconPressed : iconColor);
                 }
             }
 
-            if (font != null)
+            if (_moveIcon != null)
             {
-                DrawString(font, new Vector2(_joyCenter.X - _joyRadius,
-                        _joyCenter.Y + _joyRadius + 28f), "移动",
-                    HorizontalAlignment.Center, _joyRadius * 2f, 15,
-                    new Color(0.86f, 0.88f, 0.90f, 0.55f));
+                const float moveSide = 24f;
+                var dest = new Rect2(_joyCenter.X - moveSide * 0.5f,
+                    _joyCenter.Y + _joyRadius + 20f, moveSide, moveSide);
+                DrawTextureRect(_moveIcon, dest, false,
+                    new Color(0.86f, 0.88f, 0.90f, 0.50f));
             }
         }
 

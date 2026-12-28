@@ -8142,6 +8142,35 @@ public partial class P1aSelfTest : Node
         Check(ResourceLoader.Exists(HudTheme.DisplayFontPath) && displayFont is FontFile displayFontFile
               && displayFontFile.ResourcePath == HudTheme.DisplayFontPath,
             $"EXT-01 展示字体为 Noto Serif SC FontFile（实={displayFont.ResourcePath}）");
+        // EXT-01 第三批（2026-12-28）：HUD 7 枚 + 触屏 6 枚 + move 自绘 SVG 图标（assets/ui/hud_icons/）。
+        var hudIconSpecs = new (string Path, HudGlyphKind Kind)[]
+        {
+            ("HUDCanvas/TopRight/Icon1", HudGlyphKind.Backpack),
+            ("HUDCanvas/TopRight/Icon2", HudGlyphKind.Quest),
+            ("HUDCanvas/TopRight/Icon3", HudGlyphKind.Map),
+            ("HUDCanvas/TopRight/Icon4", HudGlyphKind.Settings),
+            ("HUDCanvas/StaminaBar/StaminaIcon", HudGlyphKind.Stamina),
+        };
+        int hudIconsOk = 0;
+        foreach ((string path, HudGlyphKind kind) in hudIconSpecs)
+        {
+            if (GetNodeOrNull<HudGlyph>(path) is { TextureReady: true } glyph
+                && glyph.Kind == kind
+                && glyph.TexturePath.EndsWith(HudIcons.FileName(kind) + ".svg"))
+                hudIconsOk++;
+        }
+        int svgFilesOk = 0;
+        foreach (string name in HudIcons.AllNames)
+        {
+            Texture2D? iconTex = HudIcons.Load(name);
+            if (ResourceLoader.Exists(HudIcons.PathOf(name)) && iconTex != null
+                && iconTex.GetWidth() == 96 && iconTex.GetHeight() == 96)
+                svgFilesOk++;
+        }
+        bool touchIconsCovered = System.Array.TrueForAll(HudIcons.TouchNames,
+            name => System.Array.Exists(HudIcons.AllNames, n => n == name));
+        Check(hudIconsOk == hudIconSpecs.Length && svgFilesOk == HudIcons.AllNames.Length && touchIconsCovered,
+            $"EXT-01 HUD 图标 HudGlyph 改挂自绘 SVG（实 {hudIconsOk}/{hudIconSpecs.Length}）+ 12 枚图标在盘可加载（{svgFilesOk}/{HudIcons.AllNames.Length}，含触屏 6+move）");
         EventBus.Publish(new InteractionPromptChangedEvent(false, string.Empty));
         EventBus.Publish(new DialogueEndedEvent("ext01_p1a_test"));
 

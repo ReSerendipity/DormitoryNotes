@@ -118,6 +118,7 @@ namespace DormitoryNotes.Audit
             AuditV5dSignGlyphs();
             AuditV8CanteenSign();
             AuditExternalAssets();
+            AuditHudIcons();
             AuditV6TreeCrown();
             AuditLake();
             AuditPlayground();
@@ -5317,6 +5318,76 @@ namespace DormitoryNotes.Audit
                                    && displayFont.HasChar('0') && displayFont.HasChar('9');
             Check(displayFileOk && displayUsedOk && displayGlyphsOk, "AUD-828",
                 $"EXT-01 展示字体 Noto Serif SC（OFL）：在盘={displayFileOk}，CreateDisplayFont() 返回 FontFile={displayUsedOk}（{displayFont.ResourcePath}），字符覆盖={displayGlyphsOk}");
+        }
+
+        /// <summary>
+        /// AUD-829（2026-12-28）：HUD / 触屏自绘 SVG 图标集（assets/ui/hud_icons/，项目自有，无第三方许可）。
+        /// 12 枚 SVG 在盘且可加载为 96×96 Texture2D；HUD 树上 Icon1..4 + StaminaIcon 为 HudGlyph，
+        /// 纹理已加载且 Kind / 资源文件对应（Backpack / Quest / Map / Settings / Stamina）；
+        /// 触屏清单 HudIcons.TouchNames（jump / interact / crouch / run / view / pause / move）全部可加载。
+        /// 移动端专属按钮（MobileControls）不挂桌面树，按钮圆底/命中逻辑与贴图绑定由 P1a 安卓真机实拍复核。
+        /// </summary>
+        private void AuditHudIcons()
+        {
+            var bad = new List<string>();
+            var loadedPaths = new List<string>();
+            foreach (string name in UI.HudIcons.AllNames)
+            {
+                string resPath = UI.HudIcons.PathOf(name);
+                if (!System.IO.File.Exists(ProjectSettings.GlobalizePath(resPath)))
+                {
+                    bad.Add(name + " missing");
+                    continue;
+                }
+                Texture2D? tex = UI.HudIcons.Load(name);
+                if (tex == null)
+                {
+                    bad.Add(name + " load=null");
+                    continue;
+                }
+                if (tex.GetWidth() != 96 || tex.GetHeight() != 96)
+                    bad.Add($"{name}={tex.GetWidth()}x{tex.GetHeight()}");
+                loadedPaths.Add(tex.ResourcePath);
+            }
+            bool filesOk = bad.Count == 0 && loadedPaths.Count == UI.HudIcons.AllNames.Length;
+
+            bool hudGlyphsOk = true;
+            (string NodeName, UI.HudGlyphKind Kind)[] hudNodes =
+            {
+                ("Icon1", UI.HudGlyphKind.Backpack),
+                ("Icon2", UI.HudGlyphKind.Quest),
+                ("Icon3", UI.HudGlyphKind.Map),
+                ("Icon4", UI.HudGlyphKind.Settings),
+                ("StaminaIcon", UI.HudGlyphKind.Stamina),
+            };
+            foreach ((string nodeName, UI.HudGlyphKind kind) in hudNodes)
+            {
+                if (FindNodeByName(_spike, nodeName) is not UI.HudGlyph glyph
+                    || glyph.Kind != kind
+                    || !glyph.TextureReady
+                    || !glyph.TexturePath.EndsWith(UI.HudIcons.FileName(kind) + ".svg", StringComparison.Ordinal))
+                {
+                    hudGlyphsOk = false;
+                    bad.Add(nodeName + " glyph");
+                }
+            }
+
+            bool touchOk = true;
+            foreach (string name in UI.HudIcons.TouchNames)
+            {
+                bool found = loadedPaths.Exists(p => p.EndsWith("/" + name + ".svg", StringComparison.Ordinal));
+                if (!found)
+                {
+                    touchOk = false;
+                    bad.Add(name + " touch");
+                }
+            }
+
+            Check(filesOk && hudGlyphsOk && touchOk, "AUD-829",
+                $"HUD/触屏自绘 SVG 图标集：在盘+可加载+96×96（{loadedPaths.Count}/{UI.HudIcons.AllNames.Length}）· " +
+                $"HUD 树 {hudNodes.Length} 枚 HudGlyph 已挂 SVG（实={hudGlyphsOk}）· " +
+                $"触屏清单 {UI.HudIcons.TouchNames.Length} 枚覆盖（实={touchOk}）" +
+                (bad.Count == 0 ? "" : $"｜异常：{string.Join(",", bad)}"));
         }
 
         /// <summary>递归收集子树里 TextureRect 的非空贴图资源路径（AUD-823 用）。</summary>
