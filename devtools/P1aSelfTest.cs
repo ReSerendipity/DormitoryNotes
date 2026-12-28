@@ -8078,8 +8078,9 @@ public partial class P1aSelfTest : Node
         }
         Check(helpCaps == 19, $"EXT-01 操作说明电脑键位表键帽化：KeyGrid 键帽 {helpCaps}/19 枚");
 
-        // EXT-01 运行期手柄提示（2026-12-27 续）：键鼠态 KeyHints 在显 / KeyHintsPad 隐藏、交互提示无图标；
-        // 切手柄 → 键位条翻面、[E] 交互 → X 图标 + 「交互」、对话提示改「点击 / A 继续」；复位回键鼠。
+        // EXT-01 运行期手柄提示（2026-12-27 续；2026-12-28 桌面键鼠默认藏键位条）：键鼠态 KeyHints 隐藏 /
+        // KeyHintsPad 隐藏、交互提示无图标；切手柄 → 显示 KeyHintsPad、[E] 交互 → X 图标 + 「交互」、
+        // 对话提示改「点击 / A 继续」；复位回键鼠（键位条保持隐藏）。
         var keyHintsBar = GetNodeOrNull<HBoxContainer>("HUDCanvas/KeyHints");
         var keyHintsPad = GetNodeOrNull<HBoxContainer>("HUDCanvas/KeyHintsPad");
         var padTokens = keyHintsPad == null
@@ -8087,10 +8088,10 @@ public partial class P1aSelfTest : Node
             : keyHintsPad.GetChildren().OfType<HBoxContainer>()
                 .SelectMany(item => item.GetChildren().OfType<GamepadGlyphView>())
                 .Select(g => g.Token).ToList();
-        Check(keyHintsBar != null && keyHintsPad != null && keyHintsBar.Visible && !keyHintsPad.Visible
+        Check(keyHintsBar != null && keyHintsPad != null && !keyHintsBar.Visible && !keyHintsPad.Visible
               && padTokens.Count == 4 && padTokens.Contains("A") && padTokens.Contains("X")
               && padTokens.Contains("B") && padTokens.Contains("Y"),
-            $"EXT-01 HUD 手柄键位条（KeyHintsPad）初始隐藏、挂 A/X/B/Y 四枚手柄图标（tokens={padTokens.Count}）");
+            $"EXT-01 HUD 键位条键鼠默认隐藏（桌面不占屏）、KeyHintsPad 挂 A/X/B/Y 四枚手柄图标（tokens={padTokens.Count}）");
 
         GamepadHands.SetPad(true);
         var promptLabel = GetNodeOrNull<Label>("HUDCanvas/InteractionPrompt/PromptText");
@@ -8099,18 +8100,18 @@ public partial class P1aSelfTest : Node
         Check(keyHintsBar != null && !keyHintsBar.Visible && keyHintsPad != null && keyHintsPad.Visible
               && promptLabel != null && promptLabel.Text == "交互"
               && promptGlyph != null && promptGlyph.Visible,
-            "EXT-01 手柄操作：KeyHints 切 KeyHintsPad、[E] 交互提示变 X 图标 + 「交互」");
+            "EXT-01 手柄操作：键位条仅显示 KeyHintsPad、[E] 交互提示变 X 图标 + 「交互」");
         EventBus.Publish(new DialogueStartedEvent("林晓"));
         EventBus.Publish(new DialogueLineEvent("林晓", "……", false));
         var padDlgHint = GetNodeOrNull<Label>("PanelsCanvas/DialoguePanel/Box/Hint");
         Check(padDlgHint != null && padDlgHint.Text == "点击 / A 继续",
             $"EXT-01 手柄操作：对话继续提示改写（实={padDlgHint?.Text}）");
         GamepadHands.Reset();
-        Check(keyHintsBar != null && keyHintsBar.Visible && keyHintsPad != null && !keyHintsPad.Visible
+        Check(keyHintsBar != null && !keyHintsBar.Visible && keyHintsPad != null && !keyHintsPad.Visible
               && promptLabel != null && promptLabel.Text == "[E] 交互"
               && promptGlyph != null && !promptGlyph.Visible
               && padDlgHint != null && padDlgHint.Text.StartsWith("点击 / [E] 继续"),
-            "EXT-01 复位键鼠：KeyHints / 交互提示 / 对话提示都恢复键鼠原文");
+            "EXT-01 复位键鼠：键位条归隐 / 交互提示 / 对话提示都恢复键鼠原文");
 
         // EXT-01 第二批（2026-12-27）：音频 12 槽全量 CC0 OGG 覆盖 + 程序化兜底可用；水磨石走 CC0 覆盖；UI 字体 FontFile。
         var p1aExtAudio = new World.AudioManager { Name = "P2iExtAudio" };

@@ -92,14 +92,15 @@ namespace DormitoryNotes.UI
             _buttons.Clear();
             float x = size.X;
             float y = size.Y;
-            // 2026-12-28：触屏按键由单字（跳/用/蹲/跑/视/Ⅱ）改为自绘 SVG 图标；
-            // 圆底/命中半径/布局坐标不变，Label 只保留语义名供审计与后续提示使用。
-            AddButton("jump", "跳跃", HudIcons.Jump, new Vector2(x - 190f, y - 310f), 66f);
-            AddButton("interact", "交互", HudIcons.Interact, new Vector2(x - 340f, y - 310f), 58f);
-            AddButton("crouch", "蹲伏", HudIcons.Crouch, new Vector2(x - 190f, y - 470f), 52f);
-            AddButton("sprint", "冲刺", HudIcons.Run, new Vector2(x - 340f, y - 470f), 52f);
-            AddButton("view", "视角", HudIcons.View, new Vector2(x - 480f, y - 310f), 50f);
-            AddButton("pause", "暂停", HudIcons.Pause, new Vector2(x - 80f, 190f), 34f);
+            // 2026-12-28 真机游玩姿态调整：主操作区整体压到右下拇指热区（原簇偏高、跳跃离拇指远）。
+            // 跳跃最大且最靠右下；冲刺在其左侧（方便长按同时左摇杆移动）；交互/蹲伏排上方弧线；
+            // 视角缩小外移（低频切换）；暂停留在右上角。圆底/半径/坐标与命中判定共用同一份数据。
+            AddButton("jump", "跳跃", HudIcons.Jump, new Vector2(x - 155f, y - 175f), 72f);
+            AddButton("sprint", "冲刺", HudIcons.Run, new Vector2(x - 345f, y - 185f), 58f);
+            AddButton("interact", "交互", HudIcons.Interact, new Vector2(x - 165f, y - 375f), 58f);
+            AddButton("crouch", "蹲伏", HudIcons.Crouch, new Vector2(x - 360f, y - 370f), 52f);
+            AddButton("view", "视角", HudIcons.View, new Vector2(x - 520f, y - 280f), 46f);
+            AddButton("pause", "暂停", HudIcons.Pause, new Vector2(x - 72f, 170f), 34f);
         }
 
         private void AddButton(string id, string label, string icon, Vector2 center, float radius)

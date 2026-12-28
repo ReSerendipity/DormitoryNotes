@@ -5193,10 +5193,10 @@ namespace DormitoryNotes.Audit
                 $"EXT-01 操作说明电脑键位表键帽化：KeyGrid 键帽 {gridCaps.Count}/19 枚，全部指向 playful_keyboard_dark_svg，" +
                 $"W/A/S/D/Shift/Esc/空格/1 齐备" + (gridCapsOk ? "" : "｜异常：键帽缺失或路径不符"));
 
-            // AUD-824（2026-12-27 续）：运行期手柄提示（EXT-01）——
-            // 键鼠态：KeyHints 显示、KeyHintsPad（4 枚 GamepadGlyphView：A/X/B/Y + 跳跃/交互/蹲伏/视角）隐藏、
-            // 交互提示 PromptGlyph（X）隐藏；切手柄（GamepadHands.SetPad(true)）后键位条翻面、
-            // UpdatePrompt("[E] 交互", true) → PromptText 变「交互」且 PromptGlyph 显示；复位后恢复。
+            // AUD-824（2026-12-27 续；2026-12-28 改键鼠默认藏键位条）：运行期手柄提示（EXT-01）——
+            // 键鼠态：KeyHints 默认隐藏（桌面不占屏）、KeyHintsPad（4 枚 GamepadGlyphView：A/X/B/Y + 跳跃/交互/蹲伏/视角）隐藏、
+            // 交互提示 PromptGlyph（X）隐藏；切手柄（GamepadHands.SetPad(true)）后显示 KeyHintsPad、
+            // UpdatePrompt("[E] 交互", true) → PromptText 变「交互」且 PromptGlyph 显示；复位后键盘提示保持隐藏。
             // 对话提示 HintText：键鼠原文 / 手柄「点击 / A 继续」。
             var keyHintsPad = FindNodeByName(_spike, "KeyHintsPad") as HBoxContainer;
             var padTokens = new List<string>();
@@ -5219,7 +5219,7 @@ namespace DormitoryNotes.Audit
             var hud = FindByType<UI.HUDManager>(_spike);
             var promptGlyph = FindNodeByName(_spike, "PromptGlyph") as UI.GamepadGlyphView;
             var promptLabel = promptGlyph?.GetParent()?.GetNodeOrNull<Label>("PromptText");
-            bool padIdleOk = keyHints != null && keyHints.Visible
+            bool padIdleOk = keyHints != null && !keyHints.Visible
                              && keyHintsPad != null && !keyHintsPad.Visible
                              && promptGlyph != null && !promptGlyph.Visible
                              && padTokens.Count == 4
@@ -5251,13 +5251,13 @@ namespace DormitoryNotes.Audit
             finally
             {
                 GamepadHands.Reset();
-                restoredOk = keyHints != null && keyHints.Visible
+                restoredOk = keyHints != null && !keyHints.Visible
                              && keyHintsPad != null && !keyHintsPad.Visible
                              && (promptGlyph == null || !promptGlyph.Visible);
             }
             Check(padIdleOk && padSwitchedOk && restoredOk && hintTextOk, "AUD-824",
-                $"EXT-01 运行期手柄提示：KeyHintsPad 4 枚图标+文案（tokens={padTokens.Count}）· 键鼠态（实={padIdleOk}）· " +
-                $"切手柄翻面（实={padSwitchedOk}）· 复位（实={restoredOk}）· 对话提示改写（实={hintTextOk}）");
+                $"EXT-01 运行期手柄提示：KeyHints 键鼠默认隐藏（桌面不占屏）· KeyHintsPad 4 枚图标+文案（tokens={padTokens.Count}）· 键鼠态（实={padIdleOk}）· " +
+                $"切手柄显示 KeyHintsPad（实={padSwitchedOk}）· 复位隐藏（实={restoredOk}）· 对话提示改写（实={hintTextOk}）");
 
             // AUD-825（2026-12-27 第二批）：音频 CC0 全量批 —— 12 槽 OGG 覆盖真的被 AudioManager 用上：
             // 覆盖槽流是 AudioStreamOggVorbis 且 Loop == def.Loop；程序化兜底路径仍可用（Build(def) 产出非空 AudioStreamWav）。

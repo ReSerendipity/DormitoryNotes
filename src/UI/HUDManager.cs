@@ -50,8 +50,10 @@ namespace DormitoryNotes.UI
 
         private void ApplyPromptDevice(bool pad)
         {
+            // 2026-12-28：桌面键鼠不再常驻右下角键位条（默认隐藏，不占画面）；
+            // 仅检测到手柄输入时显示手柄键位条 KeyHintsPad，复位键鼠再隐藏。
             if (_keyHints != null)
-                _keyHints.Visible = !pad;
+                _keyHints.Visible = false;
             if (_keyHintsPad != null)
                 _keyHintsPad.Visible = pad;
         }

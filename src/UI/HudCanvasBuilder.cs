@@ -227,6 +227,8 @@ namespace DormitoryNotes.UI
                     Name = "KeyHints",
                     Alignment = BoxContainer.AlignmentMode.End,
                     MouseFilter = Control.MouseFilterEnum.Ignore,
+                    // 2026-12-28：桌面键鼠默认不显示右下角键位条（不占屏；操作说明 F1 仍有完整键位表）。
+                    Visible = false,
                 };
                 keyHints.AddThemeConstantOverride("separation", 6);
                 HudTheme.PlaceBottomRight(keyHints, 18f, 26f, 300f, 24f);

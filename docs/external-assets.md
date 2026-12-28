@@ -51,7 +51,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-27 | Gamepad Glyphs | 插件（GDScript） | https://godotengine.org/asset-library/asset/5688 | jeffrey-nz | MIT | v1.0.0 / 2026-12-27 | 源包 `230D71E8…F45F`；逐文件见 `addons/gamepad_glyphs/SHA256SUMS.txt` | `addons/gamepad_glyphs/` | 手柄按键图标（代码绘制，自动识别 Xbox / PlayStation / Switch）；已接入操作说明面板 `GamepadGlyphStrip`（EXT-01 · AUD-822）与运行期提示：HUD 手柄键位条 `KeyHintsPad`（A/X/B/Y）+ `[E]` 交互提示图标 + 对话继续提示（EXT-01 续 · AUD-824） |
 | 2026-12-27 | Debug Draw 3D (4.4.1+) | 插件（C++ GDExtension） | https://godotengine.org/asset-library/asset/1766 | DmitriySalnikov | MIT | v1.7.3 / 2026-12-27 | 源包 `E16C7E1B…4C70`；逐文件见 `addons/debug_draw_3d/SHA256SUMS.txt` | `addons/debug_draw_3d/`（裁剪：仅 Win 编辑器 dll + Android arm64 调试/发布 so） | devtools 3D 调试绘制（仅开发期；导出预设已排除）；GDExtension 已注册（`DebugDraw3D` · AUD-822）；已接入 devtools：`--dd3d-shot` 取证工具（`Dd3dProbeShot`） |
-| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；已接入 HUD 右下 `KeyHints`（Shift / C / V 三枚 + 文案 · AUD-822）与操作说明 `KeyGrid` 19 枚键帽（AUD-823） |
+| 2026-12-27 | Playful Inputs UI Kit | 2D UI 图标（SVG） | https://store.godotengine.org/asset/head-quarters/playful-inputs-ui-kit/ | Amaury Hauler x Head Quarters | CC0 1.0 | 1.0（2026-10-30）/ 2026-12-27 | 源包 `2824DEC7…E312`；逐文件见 `assets/ui/input_icons/SHA256SUMS.txt` | `assets/ui/input_icons/playful_keyboard_dark_svg/`（Dark Theme · Keyboard & Mouse · SVG 子集 102 个） | PC 键位图标（键帽 + 鼠标）；已接入操作说明 `KeyGrid` 19 枚键帽（AUD-823）；HUD `KeyHints`（Shift / C / V 三枚 + 文案 · AUD-822）自 2026-12-28 起桌面键鼠默认隐藏不占屏（节点保留作审计/资产挂载），仅手柄激活时显示 `KeyHintsPad` |
 | 2026-12-27 | OpenGameArt CC0 音频（全量 12 槽） | 音频（OGG） | https://opengameart.org/content/ambient-bird-sounds · /crickets-ambient-noise-loopable · /fantozzis-footsteps-grasssand-stone · /jump-landing · /jump-landing-sound · /menu-choice · /completion-sound · /plingy-coin · /heartbeat-single-sound · /ghost-breath | isaiah658；Wolfgang_；qubodup（Fantozzi 原录）；Macro；qubodup；Sudocolon；HaelDB（双许可取 CC0）；Fupi；qubodup；qubodup | CC0 1.0 | 2026-12-27 | 逐文件见 `assets/audio/SHA256SUMS.txt`（12 条）；来源/处理见 `assets/audio/LICENSE-opengameart-cc0.txt` | `assets/audio/ambience/amb_day_campus.ogg`、`amb_night_campus.ogg`；`assets/audio/sfx/sfx_{step,step_run,jump,land,confirm,notify,quest,pickup,heartbeat,whisper}.ogg` | 全量 12 槽：白昼鸟鸣 / 夜晚虫鸣环境声 + 走 / 跑 / 跳 / 落 + 确认 / 通知 / 任务 / 拾取 / 心跳 / 低语气声；已接入 `ProceduralAudio.FileOverrides`（文件优先、缺失回落程序化；AUD-512/825） |
 | 2026-12-27 | Terrazzo 011 | 贴图（JPG，Color 通道） | https://ambientcg.com/view?id=Terrazzo011 | ambientCG | CC0 1.0 | 1K-JPG / 2026-12-27 | 源包 `Terrazzo011_1K-JPG.zip`；Color 1024→512 LANCZOS + 按旧 GEN 的 RGB 均值/标准差调平；逐文件见 `assets/art/surfaces/SHA256SUMS.txt` | `assets/art/surfaces/AC_Terrazzo011_Diffuse.jpg`（512×512，62 KB） | 替换自生成 `GEN_Terrazzo_512.png`，`T_Terrazzo` 水磨石（SurfaceTextures 覆盖表 · AUD-826）；`GEN_Terrazzo_512.png` 与 `.import` 已删（历史从 git 取） |
 | 2026-12-27 | Noto Sans SC（variable） | 字体（TTF） | https://github.com/google/fonts/tree/main/ofl/notosanssc | Google · Adobe（Noto CJK） | SIL OFL 1.1 | `NotoSansSC[wght].ttf`（17,772,300 B）/ 2026-12-27 | 逐文件见 `assets/ui/fonts/SHA256SUMS.txt`；许可原文 `assets/ui/fonts/OFL.txt` | `assets/ui/fonts/NotoSansSC-VF.ttf` | UI 正文字体：`HudTheme.CreateUiFont()` 优先返回该 FontFile（缺失回落 SystemFont；AUD-571 字符覆盖仍过 · AUD-827） |
@@ -88,14 +88,14 @@
     `src/Core/GamepadHands.cs`（桥接 `GamepadKind`：`HUDManager._Input` 把每个输入事件转 `note(e)`，
     键鼠态鼠标移动与键盘回声直接跳过；`Changed` 广播键鼠 ↔ 手柄切换；`SetPad` / `Reset` 供自检与实拍）；
     `src/UI/GamepadGlyphView.cs`（单枚图标控件，家族自适应）；
-    HUD 右下新增 `KeyHintsPad`（A 跳跃 / X 交互 / B 蹲伏 / Y 视角，键鼠态隐藏，与 `KeyHints` 二选一）；
+    HUD 右下新增 `KeyHintsPad`（A 跳跃 / X 交互 / B 蹲伏 / Y 视角，键鼠态隐藏；2026-12-28 起键鼠 `KeyHints` 默认隐藏，仅手柄激活时显示 `KeyHintsPad`）；
     `InteractionPrompt` 由 builder 预建 `PromptGlyph`（Token X）：手柄时 `[E] 文案` → 图标 + 文案，键鼠原样；
     `DialoguePanel.HintText`：手柄时「点击 / A 继续」（选项句「点击选项 / 方向键选择」），切换时实时改写；
     devtools `--gp-shot`（`devtools/GamepadPromptShot.cs`）实拍 `_gp-hud.png` / `_gp-dialogue.png`。
     （手柄没有冲刺绑定：`KeyHintsPad` 只列 A/X/B/Y 四枚面键，冲刺仍为键盘 Shift。）
   - 审计：AUD-821（3 份 SHA256SUMS 清单哈希钉死 + 121 文件逐条重算 + 三份许可原文）、
     AUD-822（键帽接入 + 手柄图标条在树/可调 + DebugDraw3D 注册）、AUD-823（操作说明 KeyGrid 19 枚键帽）、
-    AUD-824（运行期手柄提示：KeyHintsPad 4 枚图标 + 文案、键鼠态默认、切手柄翻面 / 交互提示换图标、复位、
+    AUD-824（运行期手柄提示：KeyHintsPad 4 枚图标 + 文案、键鼠态 KeyHints/KeyHintsPad 均默认隐藏、切手柄显示 KeyHintsPad / 交互提示换图标、复位、
     对话提示改写）落 `devtools/Audit/SceneWiringAudit.cs`；P1a 增 EXT-01 九条（1332 → 1341）。
   - 性能账（§4 第 4 项）：Debug Draw 3D 只在 Debug devtools 程序集编译（主 / Release 程序集排除、
     导出预设排除），主线不挂任何节点或自动加载，Release 零开销；Playful Inputs 当前实际挂图 19 种键帽
