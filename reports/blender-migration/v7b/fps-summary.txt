@@ -1,0 +1,19 @@
+RMX5010 / Android 16 / arm64-v8a / Adreno 830 ; HEAD 70cb346 ; debug APK 1,176,943,886 B SHA-256 B9BC45D2ED7F02FD9A37E64D24E809A6482A9209B1861F9F67FEB639C5EB43B7
+atrace -b 65536 -t 15 gfx ; tool tools/atrace_fps.py ; device landscape 2780x1264 ; 3 consecutive samples per site (clean scene)
+[road] in-game 19:03
+#1 frames=891 fps=59.5 median=16.69ms p95=18.57ms max=30.76ms >20ms=2.2% >33ms=0.0% (>33 frames=0) Thermal=0 DRS=0.65 logcatErr=0
+#2 frames=895 fps=59.7 median=16.65ms p95=18.48ms max=31.64ms >20ms=1.8% >33ms=0.0% (>33 frames=0) Thermal=0 DRS=0.65 logcatErr=0
+#3 frames=895 fps=59.7 median=16.65ms p95=18.52ms max=32.82ms >20ms=1.5% >33ms=0.0% (>33 frames=0) Thermal=0 DRS=0.65 logcatErr=0
+[night] in-game 21:03
+#1 frames=897 fps=59.9 median=16.64ms p95=18.43ms max=36.68ms >20ms=0.9% >33ms=0.1% (>33 frames=1) Thermal=0 DRS=0.65 logcatErr=0
+#2 frames=894 fps=59.7 median=16.66ms p95=18.56ms max=31.44ms >20ms=1.6% >33ms=0.0% (>33 frames=0) Thermal=0 DRS=0.65 logcatErr=0
+#3 frames=895 fps=59.7 median=16.66ms p95=18.54ms max=29.99ms >20ms=1.9% >33ms=0.0% (>33 frames=0) Thermal=0 DRS=0.65 logcatErr=0
+[lib] in-game 21:03
+#1 frames=892 fps=59.5 median=16.67ms p95=18.72ms max=53.72ms >20ms=1.6% >33ms=0.2% (>33 frames=2) Thermal=0 DRS=0.85 logcatErr=0
+#2 frames=891 fps=59.5 median=16.68ms p95=18.71ms max=36.93ms >20ms=1.7% >33ms=0.2% (>33 frames=2) Thermal=0 DRS=0.85 logcatErr=0
+#3 frames=898 fps=59.9 median=16.65ms p95=18.65ms max=30.87ms >20ms=0.8% >33ms=0.0% (>33 frames=0) Thermal=0 DRS=0.85 logcatErr=0
+
+V7 baseline (same fixtures, c42d10e, single sample each):
+road  19:00 fps=59.7 median=16.64 p95=18.50 max=32.48 >20=1.5% >33=0.0% Thermal=0 DRS=0.85
+night 21:02 fps=59.9 median=16.64 p95=18.48 max=31.26 >20=1.2% >33=0.0% Thermal=0 DRS=0.65
+lib   21:02 fps=59.5 median=16.69 p95=18.72 max=34.77 >20=1.7% >33=0.1% Thermal=0 DRS=0.85

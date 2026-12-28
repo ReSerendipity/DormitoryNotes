@@ -87,3 +87,12 @@ assets/art/raw/ai_hero_v4_sit2.fbx
 # V7 真机 atrace 原始 trace（各约 58 MB，本地留档不入库）
 reports/blender-migration/v7/atrace-*.txt
 reports/blender-migration/v7/atrace-*.err
+
+# V7b 真机尖峰复看：9 段 atrace（约 57 MB/段）、logcat/thermal 明细与存档备份本地留档不入库
+reports/blender-migration/v7b/atrace-*.txt
+reports/blender-migration/v7b/atrace-*.err
+reports/blender-migration/v7b/logcat-*.txt
+reports/blender-migration/v7b/thermal-lib-*.txt
+reports/blender-migration/v7b/thermal-night*.txt
+reports/blender-migration/v7b/thermal-road*.txt
+reports/blender-migration/v7b/device-save-before.json

@@ -1,0 +1,94 @@
+{
+
+  "SaveVersion": 10,
+
+  "SaveTime": "2026-12-02 22:35",
+
+  "SaveName": "DormitoryNotes",
+
+  "CurrentDay": 1,
+
+  "CurrentWeek": 1,
+
+  "CurrentTime": 1260,
+
+  "CurrentDayOfWeek": 0,
+
+  "PressureValue": 0,
+
+  "FearValue": 0,
+
+  "SanityValue": 0,
+
+  "StaminaValue": 0,
+
+  "GradeScore": 51.09999,
+
+  "ViolationScore": 0,
+
+  "ConsecutiveLowSanityDays": 1,
+
+  "ActiveQuests": [],
+
+  "CompletedQuests": [],
+
+  "Items": [],
+
+  "TakenPickupIds": [],
+
+  "Punishment": {
+
+    "ServedTier": 0,
+
+    "FreeSlotLocks": 0,
+
+    "DayLocks": 0,
+
+    "PermanentLockdown": false
+
+  },
+
+  "DirtValue": 10,
+
+  "DirtyPenaltyDay": 0,
+
+  "DormScore": 100,
+
+  "MoneyBalance": 600,
+
+  "MoneyLastGrantMonth": 0,
+
+  "MoneyLedger": [],
+
+  "ExamHistory": [],
+
+  "DiaryEntries": [],
+
+  "LearnedInfoIds": [],
+
+  "NPCRelations": [],
+
+  "DiscoveredClues": [],
+
+  "CurrentScene": "Main",
+
+  "PlayerPosition": {
+
+    "X": -24.152117,
+
+    "Y": 0.8509404,
+
+    "Z": -52.334568
+
+  },
+
+  "PlayerRotationY": 0,
+
+  "BatteryValue": 100,
+
+  "FlashlightOn": false,
+
+  "TotalPlayTime": 0
+
+}
+
