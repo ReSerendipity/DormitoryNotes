@@ -19,9 +19,10 @@ namespace DormitoryNotes.UI
     /// 静音/全屏按钮 320×50 (0,150)/(0,90)；可访问性三键 (0,30)；视角三键 (0,-20)；
     /// AUD-02 三档音量滑杆 (0,-72/-108/-144)；画质 (0,-192)；提示 (0,-232)；关闭 (0,-300)。
     /// </summary>
-    public partial class SettingsPanel : Control
+    public partial class SettingsPanel : Control, IFontScaleAware
     {
         private Control? _panelRoot;
+        private Control? _scrim;
         private Button? _closeButton;
         private Button? _muteButton;
         private Button? _fullscreenButton;
@@ -107,6 +108,7 @@ namespace DormitoryNotes.UI
             Button quality, Button? keyBind = null, KeyBindPanel? keyBindPanel = null)
         {
             _panelRoot = panelRoot;
+            _scrim = panelRoot.GetParent()?.GetNodeOrNull<Control>(HudCanvasBuilder.ScrimName);
             _closeButton = close;
             _muteButton = mute;
             _fullscreenButton = fullscreen;
@@ -158,6 +160,7 @@ namespace DormitoryNotes.UI
                 _keyBindButton.Pressed += OnKeyBindClicked;
 
             Refresh();
+            ApplyFontScaleLayout(HudTheme.FontScale);
         }
 
         public void Open()
@@ -167,6 +170,8 @@ namespace DormitoryNotes.UI
 
             _isOpen = true;
             _panelRoot.Visible = true;
+            if (_scrim != null)
+                _scrim.Visible = true;
             Refresh();
 
             if (DisplayServer.GetName() != "headless")
@@ -182,6 +187,8 @@ namespace DormitoryNotes.UI
             _keyBindPanel?.Close();
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            if (_scrim != null)
+                _scrim.Visible = false;
 
             if (GameManager.Instance != null &&
                 GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState) &&
@@ -394,7 +401,8 @@ namespace DormitoryNotes.UI
             if (_fullscreenButton != null)
             {
                 bool fullscreen = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen;
-                _fullscreenButton.Text = fullscreen ? "全屏：开" : "全屏：关（窗口）";
+                // 2026-12-29：去掉双重括号的「关（窗口）」——窗口态只写「全屏：关」。
+                _fullscreenButton.Text = fullscreen ? "全屏：开" : "全屏：关";
                 // D2：每次打开/刷新都按当前设置值重算，不依赖按钮实例记住的状态。
                 PanelFactory.SetSelected(_fullscreenButton, fullscreen);
             }
@@ -454,6 +462,16 @@ namespace DormitoryNotes.UI
                 _sfxSlider.Value = AudioSettings.Sfx;
             _syncingAudio = false;
             UpdateAudioLabels();
+        }
+
+        /// <summary>
+        /// 字号档布局（2026-12-29）：设置窗 760×700 按档位整体等比缩放（150% → 1140×1050，
+        /// 16:9 1080 高内仍放得下），按钮/滑杆/文字不叠不越界；不改信号与选中态。
+        /// </summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            if (_panelRoot != null)
+                FontScaleLayout.ScaleSubtree(_panelRoot, scale);
         }
     }
 }

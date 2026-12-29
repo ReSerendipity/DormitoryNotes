@@ -65,6 +65,41 @@ namespace DormitoryNotesGodot.Tests
                 Assert.Contains(touch, new HashSet<string>(HudIcons.TouchNames));
         }
 
+        [Theory]
+        [InlineData(false, "Tab", "背包", "Tab 背包")]
+        [InlineData(false, "O", "设置", "O 设置")]
+        [InlineData(true, "Tab", "背包", "背包")]
+        [InlineData(true, "J", "本子", "本子")]
+        public void IconLabelText_DesktopShowsKey_MobileHidesKeyboardKeys(
+            bool mobile, string key, string name, string expected)
+        {
+            // 2026-12-29（UI 审查）：安卓真机 HUD 图标下不该再出现 Tab/J/M/O 这类键盘键名。
+            Assert.Equal(expected, HudCanvasBuilder.IconLabelText(mobile, key, name));
+        }
+
+        [Fact]
+        public void MapAndQuestLogHints_DesktopShowKeys_MobileOnlySayBackKey()
+        {
+            // 2026-12-29 导航审查·阶段 6：地图/任务本子浮层提示此前写死桌面键名（M / J / Esc）。
+            string mapDesktop = HudCanvasBuilder.MapHintText(false);
+            string mapMobile = HudCanvasBuilder.MapHintText(true);
+            Assert.StartsWith("M 关闭", mapDesktop);
+            Assert.Contains("红菱形是当前目标", mapDesktop);
+            Assert.StartsWith("返回键 关闭", mapMobile);
+            Assert.DoesNotContain("M ", mapMobile);
+            Assert.DoesNotContain("Esc", mapMobile);
+            Assert.Contains("红菱形是当前目标", mapMobile);
+
+            string logDesktop = HudCanvasBuilder.QuestLogHintText(false);
+            string logMobile = HudCanvasBuilder.QuestLogHintText(true);
+            Assert.StartsWith("J/Esc 合上本子", logDesktop);
+            Assert.StartsWith("返回键 合上本子", logMobile);
+            Assert.DoesNotContain("J/Esc", logMobile);
+            Assert.DoesNotContain("Esc", logMobile);
+            Assert.DoesNotContain("J", logMobile);
+            Assert.Contains("同一时间只想着一件事", logMobile);
+        }
+
         [Fact]
         public void AllSvgFiles_ExistOnDisk_AndAreWhiteStrokeVectorIcons()
         {

@@ -63,7 +63,7 @@ namespace DormitoryNotes.UI
         public void Build(CanvasLayer panels, QuestManager quests)
         {
             BuildShell(panels, "QuestLogPanel", "本子上记着的事", new Vector2(900f, 620f));
-            HintLabel!.Text = "J/Esc 合上本子 · 同一时间只想着一件事";
+            HintLabel!.Text = HudCanvasBuilder.QuestLogHintText(HudCanvasBuilder.MobileUi);
             _quests = quests;
             _body = AddBodyLabel(string.Empty, 22);
             _body.CustomMinimumSize = new Vector2(820f, 300f);

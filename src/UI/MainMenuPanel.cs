@@ -15,7 +15,7 @@ namespace DormitoryNotes.UI
     /// #if UNITY_EDITOR → OS.HasFeature("editor")；Application.Quit → GetTree().Quit()；
     /// Cursor → Input.MouseMode（headless 跳过）。
     /// </summary>
-    public partial class MainMenuPanel : Control
+    public partial class MainMenuPanel : Control, IFontScaleAware
     {
         private Control? _panelRoot;
         private Control? _host;
@@ -92,6 +92,31 @@ namespace DormitoryNotes.UI
                 ShowPanel();
             else
                 HidePanel();
+            ApplyFontScaleLayout(HudTheme.FontScale);
+        }
+
+        /// <summary>
+        /// 字号档布局（2026-12-29 UI 审查 P1）：主菜单标题 52pt 与副标题 18pt 的间距按档位拉开——
+        /// 旧版副标题钉死在 y=196，125% 起标题行高就把副标题压穿。100% 档与原坐标一致
+        /// （标题 120..200、副标题 196..228）。
+        /// </summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            float s = Mathf.Max(1f, scale);
+            if (_panelRoot == null)
+                return;
+
+            if (_panelRoot.GetNodeOrNull<Control>("Title") is Control title)
+            {
+                title.OffsetTop = 120f;
+                title.OffsetBottom = 120f + 80f * s;
+            }
+            if (_panelRoot.GetNodeOrNull<Control>("Subtitle") is Control subtitle)
+            {
+                float top = 116f + 80f * s; // 100%: 196
+                subtitle.OffsetTop = top;
+                subtitle.OffsetBottom = top + 32f * s;
+            }
         }
 
         public override void _ExitTree()

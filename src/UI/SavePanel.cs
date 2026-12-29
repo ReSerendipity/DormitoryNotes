@@ -19,9 +19,10 @@ namespace DormitoryNotes.UI
     /// 自动槽 20pt (0,225)；提示 14pt (0,185)；3 槽行 19pt (-50, 120-100i)+存入/读取
     /// 140×44 (360/520)；关闭 (0,-300)。
     /// </summary>
-    public partial class SavePanel : Control
+    public partial class SavePanel : Control, IFontScaleAware
     {
         private Control? _panelRoot;
+        private Control? _scrim;
         private Label? _autoSlotText;
         private readonly Label?[] _slotTexts = new Label?[3];
         private readonly Button?[] _saveButtons = new Button?[3];
@@ -82,6 +83,7 @@ namespace DormitoryNotes.UI
             Control confirmRoot, Label confirmText, Button confirmYes, Button confirmNo)
         {
             _panelRoot = panelRoot;
+            _scrim = panelRoot.GetParent()?.GetNodeOrNull<Control>(HudCanvasBuilder.ScrimName);
             _autoSlotText = autoSlot;
             _hintText = hint;
             _closeButton = close;
@@ -117,6 +119,8 @@ namespace DormitoryNotes.UI
                 if (_loadButtons[i] != null)
                     _loadButtons[i]!.Pressed += () => OnLoadClicked(slot);
             }
+
+            ApplyFontScaleLayout(HudTheme.FontScale);
         }
 
         public override void _Process(double delta)
@@ -153,6 +157,8 @@ namespace DormitoryNotes.UI
             _isOpen = true;
             _allowSave = allowSave;
             _panelRoot.Visible = true;
+            if (_scrim != null)
+                _scrim.Visible = true;
             HideConfirm();
             Refresh();
 
@@ -169,6 +175,8 @@ namespace DormitoryNotes.UI
             HideConfirm();
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            if (_scrim != null)
+                _scrim.Visible = false;
 
             if (GameManager.Instance != null &&
                 GameFlowRules.PlayerInputEnabled(GameManager.Instance.CurrentState) &&
@@ -181,6 +189,10 @@ namespace DormitoryNotes.UI
         private void Refresh()
         {
             SaveSystem? save = SaveSystem.Instance;
+            bool canManualSave = save != null && save.CanManualSave();
+            // 2026-12-29（UI 审查）：存入按钮改按 SaveSettingsRules.ManualSaveAllowed 判据置灰——
+            // 不在宿舍范围时不再让玩家点完「存入」→（覆盖确认）→ 才被提示失败。
+            bool saveAllowed = SaveSettingsRules.ManualSaveAllowed(_allowSave, canManualSave);
 
             if (_autoSlotText != null)
             {
@@ -199,7 +211,7 @@ namespace DormitoryNotes.UI
                     _slotTexts[i]!.Text = SaveSettingsRules.ManualSlotLabel(slot, hasSlot, summary);
 
                 if (i < _saveButtons.Length && _saveButtons[i] != null)
-                    _saveButtons[i]!.Disabled = !(_allowSave && save != null);
+                    _saveButtons[i]!.Disabled = !saveAllowed;
 
                 if (i < _loadButtons.Length && _loadButtons[i] != null)
                     _loadButtons[i]!.Disabled = !hasSlot;
@@ -209,10 +221,26 @@ namespace DormitoryNotes.UI
             {
                 if (!_allowSave)
                     _hintText.Text = "读档模式：主菜单只能读取存档。";
-                else if (save != null && save.CanManualSave())
+                else if (canManualSave)
                     _hintText.Text = "仅宿舍可手动存档（当前在宿舍范围内）。";
                 else
-                    _hintText.Text = "仅宿舍可手动存档（当前不在宿舍范围，保存会失败并提示）。";
+                    _hintText.Text = "仅宿舍可手动存档（当前不在宿舍范围，回到宿舍楼里或楼前广场再存）。";
+            }
+        }
+
+        /// <summary>字号档布局（2026-12-29）：存档窗 1200×760 在 150% 下仍容得下全部文字，
+        /// 只需把 60pt 大标题上移 6px，避免其行框压到下面的自动槽行。</summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            float s = Mathf.Max(1f, scale);
+            if (_panelRoot == null)
+                return;
+
+            if (_panelRoot.GetNodeOrNull<Control>("Title") is Control title)
+            {
+                float shift = 12f * (s - 1f); // 150%: 6px
+                title.OffsetTop = -330f - shift;
+                title.OffsetBottom = -270f - shift;
             }
         }
 
@@ -220,6 +248,8 @@ namespace DormitoryNotes.UI
         {
             SaveSystem? save = SaveSystem.Instance;
             if (save == null || !_allowSave)
+                return;
+            if (!SaveSettingsRules.ManualSaveAllowed(_allowSave, save.CanManualSave()))
                 return;
 
             if (SaveSettingsRules.NeedsOverwriteConfirm(save.HasManualSave(slot)))

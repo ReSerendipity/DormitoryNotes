@@ -15,12 +15,16 @@ namespace DormitoryNotes.UI
     /// 说话人 18pt 红 (0.85,0.3,0.3) 顶左 24/14；正文 16pt 顶左 24/46 1072×92；
     /// 选项 4 行 15pt 自 140 起每行 +24；提示 14pt 右下角（右缘内 16、底缘上 10）。
     /// </summary>
-    public partial class DialoguePanel : Control
+    public partial class DialoguePanel : Control, IFontScaleAware
     {
         private Control? _panelRoot;
         private Label? _speakerText;
         private Label? _bodyText;
         private Label? _hintText;
+        // 2026-12-29（UI 审查 P0）：上下黑边此前挂在常活宿主上、从未随对话显隐，
+        // 导致游戏内永远压暗 HUD 顶/底 5.5%（时刻读数被压到 28% 亮度）。现在随对话开关。
+        private Control? _letterboxTop;
+        private Control? _letterboxBottom;
         private readonly RichTextLabel?[] _choiceTexts = new RichTextLabel?[6];
         private readonly Button?[] _choiceButtons = new Button?[6];
         private Button? _farewellButton;
@@ -102,7 +106,8 @@ namespace DormitoryNotes.UI
         public void Bind(Control panelRoot, Label speaker, Label body, Label hint,
             RichTextLabel?[] choices, Button farewell,
             Control narrationRoot, Label narrationText,
-            Button history, Button auto, Button skip, DialogueHistoryPanel historyPanel)
+            Button history, Button auto, Button skip, DialogueHistoryPanel historyPanel,
+            Control? letterboxTop = null, Control? letterboxBottom = null)
         {
             _panelRoot = panelRoot;
             _speakerText = speaker;
@@ -114,6 +119,9 @@ namespace DormitoryNotes.UI
             _autoButton = auto;
             _skipButton = skip;
             _historyPanel = historyPanel;
+            _letterboxTop = letterboxTop;
+            _letterboxBottom = letterboxBottom;
+            SetLetterboxVisible(false);
 
             // DLG-02：点击对话框空白/正文继续；选项按钮与告辞按钮会先吃掉自己的点击。
             _panelRoot.GuiInput += OnPanelGuiInput;
@@ -281,6 +289,7 @@ namespace DormitoryNotes.UI
         {
             if (_panelRoot != null)
                 _panelRoot.Visible = true;
+            SetLetterboxVisible(true);
 
             // 对话面板带「告辞」鼠标按钮：与 PausePanel 同口径解除捕获，
             // 否则捕获态下第一次点击落在窗口中心、按钮不触发（需再点一次）。
@@ -363,6 +372,7 @@ namespace DormitoryNotes.UI
         {
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            SetLetterboxVisible(false);
 
             if (_narrationRoot != null)
                 _narrationRoot.Visible = false;
@@ -396,6 +406,120 @@ namespace DormitoryNotes.UI
                 label.Text = string.Empty;
                 label.Visible = false;
             }
+        }
+
+        /// <summary>上下黑边（2.35:1 观感）只在对话期间出现；非对话态必须完全隐藏。</summary>
+        private void SetLetterboxVisible(bool visible)
+        {
+            if (_letterboxTop != null)
+                _letterboxTop.Visible = visible;
+            if (_letterboxBottom != null)
+                _letterboxBottom.Visible = visible;
+        }
+
+        /// <summary>供自检/审计读取黑边可见态（非对话态必须为 false）。</summary>
+        public bool LetterboxVisible =>
+            (_letterboxTop != null && _letterboxTop.Visible)
+            || (_letterboxBottom != null && _letterboxBottom.Visible);
+
+        /// <summary>
+        /// 字号档布局重排（2026-12-29）：对话框宽高、正文区、6 行选项行距、右上四键与提示
+        /// 随 100/125/150 档重算，保证 150% 下选项不叠行、按钮文字不出框、第六行不越下缘。
+        /// 100% 档逐值与旧布局一致（AUD-262 几何钉 1120×370、底上 86）。
+        /// </summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            float s = Mathf.Max(1f, scale);
+            if (_panelRoot == null)
+                return;
+
+            float boxW = 1120f * s;
+            float boxH = 370f * s;
+            HudTheme.PlaceBottomCenter(_panelRoot, 86f, boxW, boxH);
+
+            if (_panelRoot.GetNodeOrNull<Control>("Background") is Control bg)
+                bg.Size = new Vector2(boxW, boxH);
+            if (_panelRoot.GetNodeOrNull<Control>("AccentBar") is Control accent)
+            {
+                accent.Position = new Vector2(22f * s, 18f * s);
+                accent.Size = new Vector2(4f * s, 26f * s);
+            }
+            if (_panelRoot.GetNodeOrNull<Control>("HeaderDivider") is Control divider)
+            {
+                divider.Position = new Vector2(24f * s, 50f * s);
+                divider.Size = new Vector2(1072f * s, 1f);
+            }
+
+            if (_speakerText != null)
+            {
+                _speakerText.Position = new Vector2(36f * s, 16f * s);
+                _speakerText.Size = new Vector2(500f * s, 32f * s);
+            }
+            if (_bodyText != null)
+            {
+                _bodyText.Position = new Vector2(24f * s, 54f * s);
+                _bodyText.Size = new Vector2(1072f * s, 110f * s);
+            }
+
+            // 6 行选项：150% 时 30pt 行高约 44px，行距必须大于行高；起始行相应上收，
+            // 保证第六行底缘仍高于右下角操作提示（370×s 框高内）。
+            float choicesTop = 170f * s - 16f * (s - 1f);
+            float pitch = 27f * s + 4f * (s - 1f);
+            float choiceH = 24f * s + 4f * (s - 1f);
+            for (int i = 0; i < _choiceTexts.Length; i++)
+            {
+                RichTextLabel? choice = _choiceTexts[i];
+                if (choice == null)
+                    continue;
+
+                choice.Position = new Vector2(40f * s, choicesTop + i * pitch);
+                choice.Size = new Vector2(1040f * s, choiceH);
+                if (_choiceButtons[i] != null)
+                {
+                    _choiceButtons[i]!.Position = choice.Position;
+                    _choiceButtons[i]!.Size = choice.Size;
+                }
+            }
+
+            // 右上四键：以右缘为基准缩放宽度与间距（150% 下「自动：关」22.5pt 需要更宽按钮）。
+            ScaleTopRightButton(_historyButton, 700f, 68f, boxW, s);
+            ScaleTopRightButton(_autoButton, 776f, 76f, boxW, s);
+            ScaleTopRightButton(_skipButton, 860f, 68f, boxW, s);
+            ScaleTopRightButton(_farewellButton, 996f, 96f, boxW, s);
+
+            if (_hintText != null)
+            {
+                _hintText.OffsetLeft = -16f - 260f * s;
+                _hintText.OffsetRight = -16f;
+                _hintText.OffsetTop = -(10f + 24f) * s;
+                _hintText.OffsetBottom = -10f * s;
+            }
+
+            if (_narrationRoot != null)
+            {
+                float narrH = 56f * s;
+                HudTheme.PlaceBottomCenter(_narrationRoot, 86f + boxH + 8f, boxW, narrH);
+                if (_narrationRoot.GetNodeOrNull<Control>("Background") is Control narrBg)
+                    narrBg.Size = new Vector2(boxW, narrH);
+                if (_narrationText != null)
+                {
+                    _narrationText.Position = new Vector2(24f * s, 8f * s);
+                    _narrationText.Size = new Vector2(boxW - 48f * s, 40f * s);
+                }
+            }
+        }
+
+        private static void ScaleTopRightButton(Button? button, float baseX,
+            float baseWidth, float boxWidth, float s)
+        {
+            if (button == null)
+                return;
+
+            float rightDistance = 1120f - (baseX + baseWidth);
+            float width = baseWidth * s;
+            float x = boxWidth - rightDistance * s - width;
+            button.Position = new Vector2(x, 10f * s);
+            button.Size = new Vector2(width, 30f * s);
         }
     }
 }

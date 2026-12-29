@@ -243,11 +243,14 @@ namespace DormitoryNotes.Quest
 
             // 文案口径：这是「今天该干什么」的一句提示，不是任务系统。
             // 不写「任务目标/抵达/结算/交互」这类词，也不写没有计数器的 (0/1)。
-            AddQuest(TimePeriod.Dawn, "起床", "先去水房洗漱，再到楼下集合",
+            // 导航审查 2026-12-29 阶段 6：描述的到达条件与真实判定对齐——日程任务完成在
+            // 门口/入口 2.5m（教室门在一号楼 1F 室内，阶段 5 起还要求进楼同层），
+            // 不再写「到教室坐下、把书翻开」这类到门口完成不了的动作。
+            AddQuest(TimePeriod.Dawn, "起床", "洗漱后到楼下集合",
                 "宿舍门口", _dormitoryDoor, _reachRadius);
             AddQuest(TimePeriod.MorningExercise, "早操", "去操场，跟班里的队伍站好",
                 "操场跑道", _trackCenter, _exerciseRadius);
-            AddQuest(TimePeriod.MorningStudy, "早自习", "到教室坐下，把书翻开",
+            AddQuest(TimePeriod.MorningStudy, "早自习", "进教学楼，到一楼教室门口",
                 "教室门口", _classroomDoor, _reachRadius);
             // 这些时段提示的真实判据是走到入口，不声称已经吃过饭/洗完澡/上完课；
             // 具体生活操作由食堂、水房、洗衣与床铺各自的交互结算。
@@ -257,11 +260,11 @@ namespace DormitoryNotes.Quest
                 "食堂门口", _canteenDoor, _reachRadius);
             AddQuest(TimePeriod.NoonBreak, "午休", "回宿舍躺一会儿；要睡就上床",
                 "宿舍门口", _dormitoryDoor, _reachRadius);
-            AddQuest(TimePeriod.MorningClass, "上午的课", "到教室；坐下听课就好",
+            AddQuest(TimePeriod.MorningClass, "上午的课", "进教学楼，到一楼教室门口",
                 "教室门口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.AfternoonClass, "下午的课", "到教室；坐下听课就好",
+            AddQuest(TimePeriod.AfternoonClass, "下午的课", "进教学楼，到一楼教室门口",
                 "教室门口", _classroomDoor, _reachRadius);
-            AddQuest(TimePeriod.EveningStudy, "晚自习", "到教室；坐下做题",
+            AddQuest(TimePeriod.EveningStudy, "晚自习", "进教学楼，到一楼教室门口",
                 "教室门口", _classroomDoor, _reachRadius);
             AddQuest(TimePeriod.DormitoryDuty, "晚自习以后", "回宿舍；洗澡、洗漱、洗衣各找各的地方",
                 "宿舍门口", _dormitoryDoor, _reachRadius);
@@ -273,13 +276,17 @@ namespace DormitoryNotes.Quest
             AddQuest(TimePeriod.LightsOut, "熄灯", "在 203 床边按 E 上床睡觉",
                 "203 床位", bed, _reachRadius, autoCompleteOnReach: false, completeOnSlept: true);
 
-            // 周六全天照常课程，下午课程时段的任务标注为周测（F-0005 AC：周六含周测类任务）
+            // 周六全天照常课程，下午课程时段的任务标注为周测（F-0005 AC：周六含周测类任务）。
+            // 阶段 6：目标名从「教学楼门口」改为「教室门口」——节点一直是 1F 教室门（室内），
+            // 旧名与真实目标点、与描述「去教室」都对不上。
             AddWeekendQuest(Weekday.Saturday, TimePeriod.AfternoonClass, "周测",
-                "去教室；周六下午的周测", "教学楼门口", _classroomDoor, _reachRadius);
+                "进教学楼，到一楼教室门口；周六下午的周测", "教室门口", _classroomDoor, _reachRadius);
 
-            // 周日下午为半休日（时段映射为自由活动）：不派课程类任务，改派自由探索目标
+            // 周日下午为半休日（时段映射为自由活动）：不派课程类任务，改派自由探索目标。
+            // 阶段 6：描述只保留与目标点（操场跑道）一致的去向，不再提「或者回宿舍躺着」
+            // 这个没有目标点、也和距离行/罗盘指向矛盾的备选项。
             AddWeekendQuest(Weekday.Sunday, TimePeriod.FreeTime, "周日下午",
-                "半休；去操场走走，或者回宿舍躺着", "操场跑道", _trackCenter, _exerciseRadius);
+                "半休；去操场走走、透透气", "操场跑道", _trackCenter, _exerciseRadius);
         }
 
         private void AddQuest(TimePeriod period, string title, string description,
@@ -393,11 +400,28 @@ namespace DormitoryNotes.Quest
                 return;
             _progressTimer = 0f;
 
-            float distance = player.GlobalPosition.DistanceTo(shown.Target.GlobalPosition);
+            // 导航审查 2026-12-29 阶段 5（2F/室内）：
+            //  • 距离改水平（XZ）距离——同层差一个脚底高差（≤0.85m），跨层不再把垂直距离算成"很近"；
+            //  • FloorDelta：目标在楼上/楼下（如 1F 床正下方看 2F 的 203 床位）——距离行带提示且不淡出；
+            //  • BlockedByWall：目标是 1F 教室门这类楼内目标时，站楼外隔墙不算到达（旧 3D 距离 1.8m 会自动完成）；
+            //  • 到达判定要求 同层 + 未隔墙 + 水平距离 ≤ 半径。
+            Vector3 playerPos = player.GlobalPosition;
+            Vector3 targetPos = shown.Target.GlobalPosition;
+            float distance = NavigationRules.HorizontalDistance(
+                playerPos.X, playerPos.Z, targetPos.X, targetPos.Z);
+            int floorDelta = NavigationRules.FloorDelta(playerPos.Y, targetPos.Y);
+            bool blockedByWall = NavigationRules.BlockedByIndoorWall(
+                playerPos.X, playerPos.Z, targetPos.X, targetPos.Z);
             bool withinDisplay = distance <= GameConstants.QuestDisplayRange;
-            EventBus.Publish(new QuestProgressedEvent(shown.TargetName, distance, withinDisplay));
+            // 导航审查（2026-12-29）：同包方位角，罗盘目标刻度常驻显示（50m 外也有方向）；
+            // 距离行仍按 50m 显示范围收口，不受影响。
+            float bearing = NavigationRules.BearingDegrees(
+                playerPos.X, playerPos.Z, targetPos.X, targetPos.Z);
+            EventBus.Publish(new QuestProgressedEvent(shown.TargetName, distance, withinDisplay,
+                true, bearing, floorDelta, blockedByWall));
 
-            if (shown.AutoCompleteOnReach && shown.Radius > 0f && distance <= shown.Radius)
+            if (shown.AutoCompleteOnReach && shown.Radius > 0f
+                && floorDelta == 0 && !blockedByWall && distance <= shown.Radius)
                 CompleteQuest();
         }
 
@@ -430,17 +454,19 @@ namespace DormitoryNotes.Quest
         {
             if (e.Active)
             {
+                // 目标名用跑腿事件带来的地点名（取物点/交付处）；空串回退标题（旧行为兼容）。
+                string targetName = string.IsNullOrEmpty(e.TargetName) ? e.Title : e.TargetName;
                 _errand = new QuestDef
                 {
                     Title = e.Title,
                     Description = e.Description,
-                    TargetName = e.Title,
+                    TargetName = targetName,
                     Target = e.Target,
                     Radius = 0f,
                     AutoCompleteOnReach = false
                 };
                 _progressTimer = 0f;
-                EventBus.Publish(new QuestStartedEvent(e.Title, e.Description, e.Title, isFake: false));
+                EventBus.Publish(new QuestStartedEvent(e.Title, e.Description, targetName, isFake: false));
                 return;
             }
 

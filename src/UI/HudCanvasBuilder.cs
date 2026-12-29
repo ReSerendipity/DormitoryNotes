@@ -12,8 +12,27 @@ namespace DormitoryNotes.UI
     public static class HudCanvasBuilder
     {
         // 触屏端不预设键盘/鼠标：底部提示换成返回键与右上暂停键，避免出现 Esc 误导。
-        private static bool MobileUi =>
+        // 2026-12-29 阶段 6：改 public，地图/任务本子浮层提示与右上图标同一判定口径。
+        public static bool MobileUi =>
             DisplayServer.GetName() == "android" || OS.HasFeature("mobile");
+
+        /// <summary>
+        /// 右上四图标下的标签文案（2026-12-29 UI 审查）：桌面显示「键名 动作」，
+        /// 移动端只显示动作名——安卓真机上不该再出现 Tab/J/M/O 这类键盘键名。
+        /// 纯函数，供 xUnit 直测。
+        /// </summary>
+        public static string IconLabelText(bool mobile, string key, string name) =>
+            mobile ? name : key + " " + name;
+
+        /// <summary>地图浮层底部提示（2026-12-29 导航审查·阶段 6）：桌面带 M 键名，移动端只说返回键。</summary>
+        public static string MapHintText(bool mobile) => mobile
+            ? "返回键 关闭 · 示意图，方位以左上罗盘为准 · 红菱形是当前目标"
+            : "M 关闭 · 示意图，方位以左上罗盘为准 · 红菱形是当前目标";
+
+        /// <summary>任务本子底部提示（2026-12-29 导航审查·阶段 6）：桌面 J/Esc，移动端只说返回键。</summary>
+        public static string QuestLogHintText(bool mobile) => mobile
+            ? "返回键 合上本子 · 同一时间只想着一件事"
+            : "J/Esc 合上本子 · 同一时间只想着一件事";
 
         /// <summary>建造整个 HUD（HUD 层 + Panels 层的 NoticePanel），返回总控。</summary>
         public static HUDManager Build(Node parent)
@@ -89,9 +108,9 @@ namespace DormitoryNotes.UI
             battery.Size = new Vector2(210f, 18f);
             topLeft.AddChild(battery);
 
-            // 源仓占位初始文本（建造段 AddText 的字面量）
-            sanity.Text = "理智: 100%";
-            staminaTop.Text = "体力: 100%";
+            // 源仓占位初始文本（建造段 AddText 的字面量）；2026-12-29 三格统一「名称 空格 数值」。
+            sanity.Text = "理智 100%";
+            staminaTop.Text = "体力 100%";
             battery.Text = "手电 100%";
             // P1-2：三行次级读数统一降一档为 HintColor（原默认 TextColor，与时刻主读数抢视线）
             sanity.AddThemeColorOverride("font_color", HudTheme.HintColor);
@@ -142,7 +161,9 @@ namespace DormitoryNotes.UI
             topRight.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(topRight);
 
-            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(320f, 118f), 12, 0.02f);
+            // 2026-12-29（UI 审查）：0.02 几乎等于没有底衬，白天亮天空前 11/12pt 小字全靠字影；
+            // 抬到 0.26 与其它暗玻璃同系（高对比档仍按 +0.30 叠加）。
+            Panel statusBack = HudTheme.MakeGlassPanel("StatusBack", new Vector2(320f, 118f), 12, 0.26f);
             statusBack.Position = Vector2.Zero;
             topRight.AddChild(statusBack);
 
@@ -165,10 +186,11 @@ namespace DormitoryNotes.UI
                 };
                 topRight.AddChild(glyph);
 
-                Label iconLabel = HudTheme.MakeLabel("IconLabel" + (i + 1), 11, HorizontalAlignment.Center);
+                Label iconLabel = HudTheme.MakeLabel("IconLabel" + (i + 1), 12, HorizontalAlignment.Center);
                 iconLabel.Position = new Vector2(x, 45f);
                 iconLabel.Size = new Vector2(66f, 20f);
-                iconLabel.Text = iconKinds[i].Item3 + " " + iconKinds[i].Item2;
+                // 桌面「Tab 背包」；移动端只显示「背包」（安卓没有 Tab/J/M/O）。
+                iconLabel.Text = IconLabelText(MobileUi, iconKinds[i].Item3, iconKinds[i].Item2);
                 topRight.AddChild(iconLabel);
 
                 // 整格透明按钮：图标和文字不再只是装饰；键盘快捷键仍由 HudHotkeys 处理。
@@ -180,7 +202,7 @@ namespace DormitoryNotes.UI
                     Position = new Vector2(x, 4f),
                     Size = new Vector2(66f, 64f),
                     FocusMode = Control.FocusModeEnum.None,
-                    TooltipText = iconKinds[i].Item3 + " " + iconKinds[i].Item2,
+                    TooltipText = IconLabelText(MobileUi, iconKinds[i].Item3, iconKinds[i].Item2),
                 };
                 hit.Pressed += () =>
                 {
@@ -303,6 +325,8 @@ namespace DormitoryNotes.UI
             Label questDesc = HudTheme.MakeLabel("QuestDesc", 14, HorizontalAlignment.Left);
             questDesc.Position = new Vector2(4f, 35f);
             questDesc.Size = new Vector2(360f, 38f);
+            // 2026-12-29：长任务描述（>25 字）在 360px 内自动换行，高度由 HUDManager 按实测行数增长。
+            questDesc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             // P1-2：描述行取次级正文 token（原 (0.84,0.86,0.88) 直译色）
             questDesc.AddThemeColorOverride("font_color", HudTheme.BodyText);
             questDesc.AddThemeConstantOverride("outline_size", 3);
@@ -397,9 +421,12 @@ namespace DormitoryNotes.UI
             // 源仓 CanvasGroup 在根物体上：淡入淡出必须作用于宿主根（背景+文本都在其下）
             notice.Bind(noticeText, noticeRoot);
 
-            // ── 距离指示（任务卡下缘、左对齐小字，随任务显隐）──
+            // ── 距离指示（任务卡下缘、与任务卡左缘对齐，随任务显隐）──
+            // 2026-12-29（UI 审查）：旧值 (20, 282) 贴屏幕最左缘、与左上 120 对齐的
+            // 时间/罗盘/任务卡错位；改为 x=120、y 留 288（任务卡 78 高 + 2px 间隙的初值，
+            // 运行时由 HUDManager.ApplyFontScaleLayout 按任务卡实际高度跟随）。
             var distRoot = new Control { Name = "DistanceIndicator" };
-            HudTheme.PlaceTopLeft(distRoot, 20f, 282f, 300f, 24f);
+            HudTheme.PlaceTopLeft(distRoot, 120f, 288f, 300f, 24f);
             distRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             hud.AddChild(distRoot);
 
@@ -456,6 +483,9 @@ namespace DormitoryNotes.UI
 
             // DLG-03：双人机位的 2.35:1 观感——上下各 5.5% 黑边，压在对话框之下，
             // 不挡正文/选项，只在对话面板显示时出现。鼠标穿透。
+            // 2026-12-29（UI 审查 P0）：可见性交给 DialoguePanel.Bind 统一管理——默认隐藏，
+            // 对话开始（OnStarted）显示、结束（OnEnded）隐藏；此前一直可见，把 HUD 顶/底 5.5%
+            // 永久压暗 72%（左上时刻读数 57/255、左下体力条、安卓 move 标记都被吃掉）。
             var letterboxTop = new ColorRect
             {
                 Name = "LetterboxTop",
@@ -478,38 +508,36 @@ namespace DormitoryNotes.UI
             letterboxBottom.OffsetTop = 0f;
             host.AddChild(letterboxBottom);
 
-            // DLG-01 / DLG-05：正文 22px / 选项 20px / 说话人 24px；框高按字号档缩放。
-            // 1080p 基准下 1120×370，150% 档 1120×555；6 行选项不压提示。
-            float s = Mathf.Max(1f, HudTheme.FontScale);
-            float boxHeight = 370f * s;
-
+            // 2026-12-29（UI 审查 P1）：一律按 100% 设计稿建造（1120×370、底上 86），
+            // 之后由 DialoguePanel.ApplyFontScaleLayout(HudTheme.FontScale) 按当前字号档重排
+            // （宽 1120×s、高 370×s；AUD-262 在 100% 档逐值不变）。
             var box = new Control { Name = "Box" };
-            HudTheme.PlaceBottomCenter(box, 86f, 1120f, boxHeight);
+            HudTheme.PlaceBottomCenter(box, 86f, 1120f, 370f);
             // D3：面板 Box 保持 STOP，按钮才能在同一层拿到点击；宿主仍为 Ignore。
             box.MouseFilter = Control.MouseFilterEnum.Stop;
             host.AddChild(box);
 
-            // P9-D2：圆角面板；DLG-01 把高度从 270 提到 340（150% 档 510）。
-            // 2026-12-19 UI 主题化：深海军蓝玻璃窗（原纯黑 78%）+ 暖橙强调条 + 头部细分隔线。
-            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, boxHeight), 16,
+            // P9-D2：圆角面板；2026-12-19 UI 主题化：深海军蓝玻璃窗（原纯黑 78%）+
+            // 暖橙强调条 + 头部细分隔线。
+            Panel bg = HudTheme.MakeRoundedPanel("Background", new Vector2(1120f, 370f), 16,
                 new Color(0.050f, 0.070f, 0.098f, 0.88f), borderAlpha: 0.42f);
             bg.MouseFilter = Control.MouseFilterEnum.Ignore;
             box.AddChild(bg);
-            HudTheme.MakeAccentBar(box, "AccentBar", 22f, 18f * s, 4f, 26f * s);
-            HudTheme.MakeDivider(box, "HeaderDivider", 24f, 50f * s, 1072f, 1f);
+            HudTheme.MakeAccentBar(box, "AccentBar", 22f, 18f, 4f, 26f);
+            HudTheme.MakeDivider(box, "HeaderDivider", 24f, 50f, 1072f, 1f);
 
             Label speaker = HudTheme.MakeLabel("Speaker", 24, HorizontalAlignment.Left);
             speaker.VerticalAlignment = VerticalAlignment.Top;
-            speaker.Position = new Vector2(36f, 16f * s);
-            speaker.Size = new Vector2(500f, 32f * s);
+            speaker.Position = new Vector2(36f, 16f);
+            speaker.Size = new Vector2(500f, 32f);
             speaker.MouseFilter = Control.MouseFilterEnum.Ignore;
             speaker.AddThemeColorOverride("font_color", HudTheme.AccentText);
             box.AddChild(speaker);
 
             Label body = HudTheme.MakeLabel("Body", 22, HorizontalAlignment.Left);
             body.VerticalAlignment = VerticalAlignment.Top;
-            body.Position = new Vector2(24f, 54f * s);
-            body.Size = new Vector2(1072f, 110f * s);
+            body.Position = new Vector2(24f, 54f);
+            body.Size = new Vector2(1072f, 110f);
             body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             body.ClipText = true;
             body.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -522,8 +550,8 @@ namespace DormitoryNotes.UI
             for (int i = 0; i < choiceLabels.Length; i++)
             {
                 RichTextLabel choice = HudTheme.MakeRichLabel("Choice_" + i, 20, HorizontalAlignment.Left);
-                choice.Position = new Vector2(40f, (170f + i * 27f) * s);
-                choice.Size = new Vector2(1040f, 24f * s);
+                choice.Position = new Vector2(40f, 170f + i * 27f);
+                choice.Size = new Vector2(1040f, 24f);
                 choice.MouseFilter = Control.MouseFilterEnum.Ignore;
                 box.AddChild(choice);
                 choiceLabels[i] = choice;
@@ -533,7 +561,7 @@ namespace DormitoryNotes.UI
             Label hint = HudTheme.MakeLabel("Hint", 16, HorizontalAlignment.Right);
             hint.AnchorLeft = 1f; hint.AnchorRight = 1f; hint.AnchorTop = 1f; hint.AnchorBottom = 1f;
             hint.OffsetLeft = -16f - 260f; hint.OffsetRight = -16f;
-            hint.OffsetTop = -(10f + 24f) * s; hint.OffsetBottom = -10f * s;
+            hint.OffsetTop = -(10f + 24f); hint.OffsetBottom = -10f;
             hint.MouseFilter = Control.MouseFilterEnum.Ignore;
             hint.Text = DialoguePanel.HintText(false, false);
             hint.AddThemeColorOverride("font_color", HudTheme.HintColor);
@@ -541,15 +569,15 @@ namespace DormitoryNotes.UI
 
             // D3 告辞：右上角，不压正文/选项；点击走 DialogueSystem.RequestFarewell → EndDialogue
             Button farewell = PanelFactory.MakeTopLeftButton(box, "FarewellButton", "告辞",
-                996f, 10f * s, 96f, 30f * s);
+                996f, 10f, 96f, 30f);
 
             // DLG-04：历史/自动/已读跳过三键排在告辞左侧（同一行，不压说话人 500px 区）。
             Button historyButton = PanelFactory.MakeTopLeftButton(box, "HistoryButton", "历史",
-                700f, 10f * s, 68f, 30f * s);
+                700f, 10f, 68f, 30f);
             Button autoButton = PanelFactory.MakeTopLeftButton(box, "AutoButton", "自动：关",
-                776f, 10f * s, 76f, 30f * s);
+                776f, 10f, 76f, 30f);
             Button skipButton = PanelFactory.MakeTopLeftButton(box, "SkipButton", "跳过",
-                860f, 10f * s, 68f, 30f * s);
+                860f, 10f, 68f, 30f);
             // 2026-12-19 UI 主题化：四键改幽灵按钮（透明底 + 细边，悬停暖橙描边）
             HudTheme.ApplyGhostButton(farewell, 15);
             HudTheme.ApplyGhostButton(historyButton, 15);
@@ -561,7 +589,7 @@ namespace DormitoryNotes.UI
             var narrationRoot = new Control { Name = "NarrationStrip" };
             narrationRoot.MouseFilter = Control.MouseFilterEnum.Ignore;
             narrationRoot.Visible = false;
-            HudTheme.PlaceBottomCenter(narrationRoot, 86f + boxHeight + 8f, 1120f, 56f);
+            HudTheme.PlaceBottomCenter(narrationRoot, 86f + 370f + 8f, 1120f, 56f);
             host.AddChild(narrationRoot);
 
             Panel narrationBg = HudTheme.MakeRoundedPanel("Background",
@@ -583,7 +611,10 @@ namespace DormitoryNotes.UI
             var panel = new DialoguePanel { Name = "DialoguePanelNode" };
             host.AddChild(panel);
             panel.Bind(box, speaker, body, hint, choiceLabels, farewell,
-                narrationRoot, narrationText, historyButton, autoButton, skipButton, historyPanel);
+                narrationRoot, narrationText, historyButton, autoButton, skipButton, historyPanel,
+                letterboxTop, letterboxBottom);
+            // 按当前字号档重排（100% 档与上面的基准逐值一致；持久化 125/150% 启动即生效）。
+            panel.ApplyFontScaleLayout(HudTheme.FontScale);
 
             // 源仓建造段末行 box.SetActive(false) 的直译：默认隐藏（Bind 后设，
             // 因 Godot _Ready 早于 Bind 跑、Awake 的隐藏不生效——时序差异注记）
@@ -639,6 +670,7 @@ namespace DormitoryNotes.UI
             // 拦截只由打开时的 Box 承担。宿主默认 STOP 会在关闭态吞掉全屏点击。
             host.MouseFilter = Control.MouseFilterEnum.Ignore;
             panels.AddChild(host);
+            AddScrim(host);
 
             // 缺陷 5：设置/存读档是叠在暂停层上的模态面板，源仓 96% 底板会让下层的
             // 「暂停」大字透出成重影（试玩 60/61/64、36/93）。模态底板改为不透明以遮住下层；
@@ -648,34 +680,34 @@ namespace DormitoryNotes.UI
 
             PanelFactory.MakeCenteredLabel(box, "Title", "设置", 40, 0f, 240f, 600f, 60f);
 
-            Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", 0f, 150f, 320f, 50f);
-            Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 90f, 320f, 50f);
-
-            // CTL-04：改键入口与静音/全屏同一行右侧，不挤压下方既有设置行。
-            Button keyBindButton = PanelFactory.MakeCenteredButton(box, "KeyBindButton", "改键",
-                270f, 90f, 160f, 50f);
+            // 2026-12-29（UI 审查）：首两行改回 3×200 栅格——静音 / 全屏 / 改键 同一行（y=150），
+            // 可访问性三键下行（y=90），视角三键再下行（y=30）。旧版「静音 320 独占一行 +
+            // 全屏 320 & 改键 160 偏右」与下方三列栅格错位。
+            Button mute = PanelFactory.MakeCenteredButton(box, "MuteButton", "静音：关", -215f, 150f, 200f, 50f);
+            Button fullscreen = PanelFactory.MakeCenteredButton(box, "FullscreenButton", "全屏：开", 0f, 150f, 200f, 50f);
+            Button keyBindButton = PanelFactory.MakeCenteredButton(box, "KeyBindButton", "改键", 215f, 150f, 200f, 50f);
 
             // P9-D3：可访问性三键（字号循环 / 高对比 / 动效），并排放在原音量行上方。
             Button fontScale = PanelFactory.MakeCenteredButton(box, "FontScaleButton",
                 Core.UiAccessibilityRules.FontScaleLabel(UI.HudTheme.FontScale),
-                -215f, 30f, 200f, 42f);
+                -215f, 90f, 200f, 42f);
             Button contrast = PanelFactory.MakeCenteredButton(box, "ContrastButton",
                 Core.UiAccessibilityRules.ContrastLabel(UI.HudTheme.HighContrast),
-                0f, 30f, 200f, 42f);
+                0f, 90f, 200f, 42f);
             Button motion = PanelFactory.MakeCenteredButton(box, "MotionButton",
                 Core.UiAccessibilityRules.MotionLabel(UI.HudTheme.MotionEnabled),
-                215f, 30f, 200f, 42f);
+                215f, 90f, 200f, 42f);
 
             // CTL-04：视角三键（灵敏度 / 第一人称 FOV / 反转 Y）。
             Button sensitivity = PanelFactory.MakeCenteredButton(box, "SensitivityButton",
                 Core.ViewSettings.SensitivityLabel(Core.ViewSettings.SensitivityScale),
-                -215f, -20f, 200f, 42f);
+                -215f, 30f, 200f, 42f);
             Button fov = PanelFactory.MakeCenteredButton(box, "FovButton",
                 Core.ViewSettings.FovLabel(Core.ViewSettings.FirstPersonFov),
-                0f, -20f, 200f, 42f);
+                0f, 30f, 200f, 42f);
             Button invert = PanelFactory.MakeCenteredButton(box, "InvertButton",
                 Core.ViewSettings.InvertLabel(Core.ViewSettings.InvertY),
-                215f, -20f, 200f, 42f);
+                215f, 30f, 200f, 42f);
 
             Label masterLabel = PanelFactory.MakeCenteredLabel(box, "MasterVolumeLabel",
                 Core.AudioMix.Label("主音量", World.AudioSettings.Master),
@@ -696,6 +728,10 @@ namespace DormitoryNotes.UI
             Button qualityButton = PanelFactory.MakeCenteredButton(box, "QualityButton",
                 World.VisualQualitySettings.ButtonLabel(World.VisualQualitySettings.Current),
                 0f, -192f, 420f, 42f);
+            // 2026-12-29（UI 审查）：三条音量滑杆换深色主题皮肤（暗轨 + 暖橙已填段 + 描边圆点）。
+            HudTheme.ApplySliderTheme(master);
+            HudTheme.ApplySliderTheme(music);
+            HudTheme.ApplySliderTheme(sfx);
 
             PanelFactory.MakeCenteredLabel(box, "Hint", "字号 / 对比 / 动效 / 视角 / 音量 / 画质 / 改键可调；Esc 或关闭按钮退出",
                 14, 0f, -232f, 680f, 24f);
@@ -731,6 +767,7 @@ namespace DormitoryNotes.UI
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             host.MouseFilter = Control.MouseFilterEnum.Ignore; // 关闭态放行，与 Settings/Save 同口径
             panels.AddChild(host);
+            AddScrim(host);
 
             Control box = MakeWindowBox(host, "Box", 760f, 640f,
                 new Color(0.050f, 0.070f, 0.098f, 1f), 16);
@@ -777,6 +814,7 @@ namespace DormitoryNotes.UI
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
+            AddScrim(host);
 
             // 缺陷 5：同 SettingsPanel——模态底板不透明，遮住下层暂停菜单文字。
             Control box = MakeWindowBox(host, "Box", 1200f, 760f,
@@ -855,7 +893,9 @@ namespace DormitoryNotes.UI
             box.AddChild(topRule);
             ColorRect bottomRule = HudTheme.MakeColorRect("BottomRule",
                 new Color(0.91f, 0.64f, 0.29f, 0.24f));
-            HudTheme.PlaceTopCenter(bottomRule, 1022f, 120f, 1f);
+            // 2026-12-29（UI 审查）：旧值 1022 正好横穿页脚英文行（center 1024）呈删除线观感；
+            // 下移到 1044，落在页脚下缘之外。
+            HudTheme.PlaceTopCenter(bottomRule, 1044f, 120f, 1f);
             box.AddChild(bottomRule);
             foreach (float x in new[] { 118f, 1801f })
             {
@@ -1110,6 +1150,7 @@ namespace DormitoryNotes.UI
             host.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             host.MouseFilter = Control.MouseFilterEnum.Ignore; // 同 SettingsPanel：关闭态放行
             panels.AddChild(host);
+            AddScrim(host);
 
             Control box = MakeWindowBox(host, "Box", 880f, 580f,
                 new Color(0.050f, 0.070f, 0.098f, 0.94f), 16, legacyBackground: false, topAccent: false);
@@ -1488,6 +1529,28 @@ namespace DormitoryNotes.UI
 
         /// <summary>Playful Inputs 暗色键帽 SVG 目录（docs/external-assets.md 首批 · CC0）。</summary>
         public const string InputIconDir = "res://assets/ui/input_icons/playful_keyboard_dark_svg/";
+
+        /// <summary>模态遮罩节点名（Settings/Save/KeyBind/Inventory 宿主下的全屏压暗层）。</summary>
+        public const string ScrimName = "Scrim";
+
+        /// <summary>
+        /// 2026-12-29（UI 审查）：模态窗口的全屏压暗层。挂在宿主最底层、MouseFilter=Ignore
+        /// 不参与命中（拦截仍由各面板 Box 承担）；打开时显示、关闭时隐藏。
+        /// 作用：压暗下层 HUD（Tab 背包时四周不再全亮）、主菜单标题（150% 下不再从设置窗上缘露出）。
+        /// </summary>
+        private static ColorRect AddScrim(Control host)
+        {
+            var scrim = new ColorRect
+            {
+                Name = ScrimName,
+                Color = new Color(0.01f, 0.02f, 0.03f, 0.55f),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Visible = false,
+            };
+            scrim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            host.AddChild(scrim);
+            return scrim;
+        }
 
         /// <summary>T44 右下键位提示的一枚键帽 + 动作名（EXT-01，2026-12-27）。</summary>
         private static void AddKeyHint(HBoxContainer bar, string iconFile, string text, bool withGap)

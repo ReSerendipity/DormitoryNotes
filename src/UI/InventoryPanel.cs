@@ -17,9 +17,10 @@ namespace DormitoryNotes.UI
     /// Button 的 StyleBoxFlat 四态覆写换色（源仓 Image.color 三态）；Cursor →
     /// Input.MouseMode（headless 跳过，P1b 先例）。
     /// </summary>
-    public partial class InventoryPanel : Control
+    public partial class InventoryPanel : Control, IFontScaleAware
     {
         private Control? _panelRoot;
+        private Control? _scrim;
         private Button[] _slotButtons = Array.Empty<Button>();
         private Label[] _slotNameTexts = Array.Empty<Label>();
         private Label[] _slotCountTexts = Array.Empty<Label>();
@@ -76,6 +77,7 @@ namespace DormitoryNotes.UI
             Button closeButton)
         {
             _panelRoot = panelRoot;
+            _scrim = panelRoot.GetParent()?.GetNodeOrNull<Control>(HudCanvasBuilder.ScrimName);
             _slotButtons = slotButtons;
             _slotNameTexts = slotNameTexts;
             _slotCountTexts = slotCountTexts;
@@ -104,6 +106,14 @@ namespace DormitoryNotes.UI
 
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            ApplyFontScaleLayout(HudTheme.FontScale);
+        }
+
+        /// <summary>字号档布局（2026-12-29）：背包窗 880×580 整体等比缩放（150% → 1320×870）。</summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            if (_panelRoot != null)
+                FontScaleLayout.ScaleSubtree(_panelRoot, scale);
         }
 
         public override void _UnhandledInput(InputEvent e)
@@ -197,7 +207,11 @@ namespace DormitoryNotes.UI
             gm?.ChangeState(GameState.Paused);
 
             if (_panelRoot != null)
+            {
                 _panelRoot.Visible = true;
+                if (_scrim != null)
+                    _scrim.Visible = true;
+            }
             if (DisplayServer.GetName() != "headless")
                 Input.MouseMode = Input.MouseModeEnum.Visible;
 
@@ -210,6 +224,8 @@ namespace DormitoryNotes.UI
             _selected = -1;
             if (_panelRoot != null)
                 _panelRoot.Visible = false;
+            if (_scrim != null)
+                _scrim.Visible = false;
             if (DisplayServer.GetName() != "headless")
                 Input.MouseMode = Input.MouseModeEnum.Captured;
 

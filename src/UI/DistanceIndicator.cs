@@ -6,9 +6,10 @@ namespace DormitoryNotes.UI
 {
     /// <summary>
     /// 目标距离提示。任务进行中且距离小于显示范围时，
-    /// 在屏幕右侧显示「教学楼入口 13m」。
+    /// 在左上任务卡下缘、与任务卡左缘对齐（x=120）显示「教学楼入口 13m」。
     /// Godot 迁移注记（P1e 第 12 批）：CanvasGroup.alpha → Modulate:A；
-    /// 布局直译：右缘内 15px、垂直中部上移 70px、250×30、18pt 右对齐。
+    /// 2026-12-29（UI 审查）：旧布局 (20, 282) 贴屏幕最左缘、与 120 对齐的左上簇错位；
+    /// 现由 HudCanvasBuilder / HUDManager 按任务卡实际高度跟随定位（类头注记同步修正）。
     /// </summary>
     public partial class DistanceIndicator : Control
     {
@@ -38,6 +39,7 @@ namespace DormitoryNotes.UI
         public override void _EnterTree()
         {
             EventBus.Subscribe<QuestProgressedEvent>(OnQuestProgressed);
+            EventBus.Subscribe<QuestStartedEvent>(OnQuestStarted);
             EventBus.Subscribe<QuestClearedEvent>(OnQuestCleared);
             EventBus.Subscribe<QuestCompletedEvent>(OnQuestCompleted);
         }
@@ -45,6 +47,7 @@ namespace DormitoryNotes.UI
         public override void _ExitTree()
         {
             EventBus.Unsubscribe<QuestProgressedEvent>(OnQuestProgressed);
+            EventBus.Unsubscribe<QuestStartedEvent>(OnQuestStarted);
             EventBus.Unsubscribe<QuestClearedEvent>(OnQuestCleared);
             EventBus.Unsubscribe<QuestCompletedEvent>(OnQuestCompleted);
         }
@@ -58,7 +61,11 @@ namespace DormitoryNotes.UI
 
         private void OnQuestProgressed(QuestProgressedEvent e)
         {
-            bool show = e.WithinDisplayRange && e.Distance > _arrivalDistance;
+            // 导航审查 2026-12-29 阶段 5：跨层（楼上/楼下）或隔墙（目标在楼内、人还在楼外）时，
+            // 距离数字再小也不算"已到达"，距离行不淡出并带提示后缀；同层直达仍是 ≤3m 淡出。
+            bool crossFloor = e.FloorDelta != 0;
+            bool arrived = !crossFloor && !e.BlockedByWall && e.Distance <= _arrivalDistance;
+            bool show = e.WithinDisplayRange && !arrived;
 
             if (show && _distanceText != null)
             {
@@ -70,11 +77,17 @@ namespace DormitoryNotes.UI
                 if (scale > 1.001f && e.Distance > GameConstants.DelusionWarpRecoverWithinMeters)
                     display = e.Distance * scale;
 
-                _distanceText.Text = $"{e.TargetName} {Mathf.RoundToInt(display)}m";
+                string suffix = NavigationRules.DistanceHintSuffix(e.FloorDelta, e.BlockedByWall);
+                _distanceText.Text = $"{e.TargetName}{suffix} {Mathf.RoundToInt(display)}m";
             }
 
             SetShown(show);
         }
+
+        // 导航审查 2026-12-29 阶段 6：新任务上台（含臆想假任务）先清掉上一条的距离读数。
+        // 假任务 Target=null、QuestManager 不发进度事件——旧文字曾在假任务期间挂满 20 游戏分钟；
+        // 真任务在 ≤0.25s 内会收到新的 QuestProgressedEvent 自然恢复显示。
+        private void OnQuestStarted(QuestStartedEvent e) => HidePanel();
 
         private void OnQuestCleared(QuestClearedEvent e) => HidePanel();
 

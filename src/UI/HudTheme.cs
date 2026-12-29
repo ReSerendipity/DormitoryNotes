@@ -138,12 +138,17 @@ namespace DormitoryNotes.UI
             return Mathf.Max(8, Mathf.RoundToInt(basePixels * FontScale));
         }
 
-        /// <summary>运行时切档：先改全局值，再刷新已建树的 Label/RichTextLabel/Button。</summary>
+        /// <summary>运行时切档：先改全局值，再刷新已建树的 Label/RichTextLabel/Button，
+        /// 最后派发 IFontScaleAware 重排布局（2026-12-29：只放大字号不重排会让 HUD 时间块/
+        /// 主菜单标题/结局正文在 125%/150% 档叠字）。</summary>
         public static void SetFontScale(Node? root, float scale)
         {
             FontScale = UiAccessibilityRules.SanitizeScale(scale);
             if (root != null)
+            {
                 ApplyFontScaleRecursive(root);
+                FontScaleLayout.ApplyRecursive(root, FontScale);
+            }
         }
 
         /// <summary>运行时切对比档：改全局值并刷新已建树面板的圆角底与边线。</summary>
@@ -321,6 +326,74 @@ namespace DormitoryNotes.UI
             button.AddThemeFontOverride("font", CreateUiFont());
             button.AddThemeFontSizeOverride("font_size", ScaledFontSize(fontSize));
             button.SetMeta("p9_base_font", fontSize);
+        }
+
+        /// <summary>
+        /// 2026-12-29（UI 审查收口）：音量滑杆统一深色主题皮肤。
+        /// Godot 默认 HSlider 是白细轨 + 白圆点，放在深海军蓝窗口里格格不入；
+        /// 这里只覆写 StyleBox（暗轨 + 暖橙已填段）与 grabber 图标，不改范围/步进/信号。
+        /// </summary>
+        public static void ApplySliderTheme(HSlider slider)
+        {
+            StyleBoxFlat track = new()
+            {
+                BgColor = new Color(1f, 1f, 1f, 0.10f),
+                BorderColor = new Color(PanelBorder.R, PanelBorder.G, PanelBorder.B, 0.26f),
+                BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4,
+                CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+                ContentMarginTop = 3f, ContentMarginBottom = 3f,
+            };
+            StyleBoxFlat fill = new()
+            {
+                BgColor = new Color(Accent.R, Accent.G, Accent.B, 0.82f),
+                CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4,
+                CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+            };
+            StyleBoxFlat fillHover = new()
+            {
+                BgColor = new Color(1f, 0.74f, 0.40f, 0.95f),
+                CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4,
+                CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+            };
+            slider.AddThemeStyleboxOverride("slider", track);
+            slider.AddThemeStyleboxOverride("grabber_area", fill);
+            slider.AddThemeStyleboxOverride("grabber_area_highlight", fillHover);
+            slider.AddThemeIconOverride("grabber",
+                MakeGrabberTexture(18, new Color(0.95f, 0.92f, 0.84f), Accent));
+            slider.AddThemeIconOverride("grabber_highlight",
+                MakeGrabberTexture(18, new Color(1f, 0.95f, 0.86f), new Color(1f, 0.74f, 0.40f)));
+            slider.AddThemeIconOverride("grabber_disabled",
+                MakeGrabberTexture(18, new Color(0.55f, 0.58f, 0.62f, 0.7f),
+                    new Color(0.55f, 0.58f, 0.62f, 0.7f)));
+        }
+
+        /// <summary>滑杆圆点：暖橙描边 + 米白实心的 18×18 抗锯齿圆片（运行时生成，无外部资源）。</summary>
+        private static ImageTexture MakeGrabberTexture(int size, Color fill, Color ring)
+        {
+            float center = (size - 1) * 0.5f;
+            float outer = size * 0.5f - 0.5f;
+            float inner = outer - 2.4f;
+            byte[] bytes = new byte[size * size * 4];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - center;
+                    float dy = y - center;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp(outer + 0.5f - d, 0f, 1f);
+                    float innerMix = Mathf.Clamp(inner + 0.5f - d, 0f, 1f);
+                    Color c = ring.Lerp(fill, innerMix);
+                    int i = (y * size + x) * 4;
+                    bytes[i + 0] = (byte)Mathf.RoundToInt(Mathf.Clamp(c.R, 0f, 1f) * 255f);
+                    bytes[i + 1] = (byte)Mathf.RoundToInt(Mathf.Clamp(c.G, 0f, 1f) * 255f);
+                    bytes[i + 2] = (byte)Mathf.RoundToInt(Mathf.Clamp(c.B, 0f, 1f) * 255f);
+                    bytes[i + 3] = (byte)Mathf.RoundToInt(Mathf.Clamp(alpha * c.A, 0f, 1f) * 255f);
+                }
+            }
+            Image image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, bytes);
+            return ImageTexture.CreateFromImage(image);
         }
 
         /// <summary>

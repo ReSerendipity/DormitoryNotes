@@ -39,7 +39,7 @@ public partial class P1aSelfTest : Node
     // 任务文案与 QuestManager.BuildQuestTable 同源；改剧情文案时只改这里，
     // 断言仍钉「标题/描述/目标点」三者一致，不把测试变成第二份剧情表。
     private const string DawnQuestTitle = "起床";
-    private const string DawnQuestDesc = "先去水房洗漱，再到楼下集合";
+    private const string DawnQuestDesc = "洗漱后到楼下集合";
     private const string CanteenQuestDesc = "到食堂；要打饭就在窗口排队";
 
     /// <summary>断言链完成标志（P1A_PASS/P1A_FAIL 打印后置位）。
@@ -109,6 +109,7 @@ public partial class P1aSelfTest : Node
         TestP4FakeQuest();
         await TestP4DormBed();
         await TestQaSleepQuestRequiresSleep();
+        await TestNavStage5IndoorAndFloor();
         await TestWiringRound();
         await TestP1gSavePlayerPosition();
         await TestP1gSouthBoundary();
@@ -1538,6 +1539,35 @@ public partial class P1aSelfTest : Node
         Check(view != null && view.HasTarget && view.TargetName == "操场跑道"
               && view.TargetPosition.DistanceTo(new Vector3(-36f, 0f, -28f)) < 0.01f,
             $"QA-MAPMARKER 时段切换后目标点跟随（实 name=「{view?.TargetName}」 pos={view?.TargetPosition}）");
+
+        // —— 阶段 6：假任务无真目标 → 地图不画红菱形；撤下后回到时段任务目标 ——
+        EventBus.Publish(new FakeQuestRequestedEvent("回宿舍", "走廊尽头有人在看着你"));
+        map.RefreshTargetMarker();
+        Check(view != null && !view.HasTarget,
+            "QA-MAPMARKER 假任务（Target=null）地图不画红菱形（指不到地方就不指）");
+        EventBus.Publish(new FakeQuestFinishedEvent());
+        map.RefreshTargetMarker();
+        Check(view != null && view.HasTarget && view.TargetName == "操场跑道",
+            "QA-MAPMARKER 假任务撤下后地图回到当前时段目标（操场跑道）");
+
+        // —— 阶段 6：浮层提示桌面/移动端同源 + 地图字号档重绘接口 ——
+        Check(map.GetNodeOrNull<Label>("Panel/Hint")?.Text
+                  == UI.HudCanvasBuilder.MapHintText(UI.HudCanvasBuilder.MobileUi)
+              && (UI.HudCanvasBuilder.MobileUi
+                  || map.GetNode<Label>("Panel/Hint").Text.StartsWith("M 关闭")),
+            "QA-MAPMARKER 地图底部提示走平台文案（桌面 M 关闭 / 移动端返回键）");
+        Check(map is UI.IFontScaleAware, "QA-MAPMARKER 地图面板实现 IFontScaleAware（150% 字号档重绘画布文字）");
+        (map as UI.IFontScaleAware)?.ApplyFontScaleLayout(1.5f); // 重绘入口不应抛错
+
+        // —— 阶段 6 真机复验补丁：Android 返回键（Key.Back）必须能关信息浮层 ——
+        // 提示写「返回键 关闭/合上本子」，真机返回键不保证映射进 ui_cancel（PausePanel 同口径）。
+        map.Open(resumeOnClose: false);
+        Check(map.IsOpen, "QA-MAPMARKER 返回键前置：地图已打开");
+        map._UnhandledInput(new InputEventKey { Keycode = Key.Back, Pressed = true });
+        Check(!map.IsOpen, "QA-MAPMARKER 返回键（Key.Back）关闭地图浮层（真机「返回键 关闭」成立）");
+        map.Open(resumeOnClose: false);
+        map._UnhandledInput(new InputEventKey { Keycode = Key.Escape, Pressed = true });
+        Check(!map.IsOpen, "QA-MAPMARKER Esc（ui_cancel）仍关闭地图浮层（桌面键不回归）");
 
         // 未注入 quest（自检/截图夹具路径）必须退回旧行为：不画任何目标
         var barePanels = new CanvasLayer { Name = "QaMapBarePanels" };
@@ -3275,9 +3305,10 @@ public partial class P1aSelfTest : Node
         Label staminaValueLabel = hud.GetNode<Label>("StaminaValue");
         ColorRect fill = hud.GetNode<ColorRect>("StaminaBar/Fill");
         EventBus.Publish(new StaminaChangedEvent(100f, 50f));
-        Check(staminaTopLabel.Text == "50%" && staminaValueLabel.Text == "50%"
+        // 2026-12-29（UI 审查）：右上三格统一「名称 空格 数值」——体力格不再只写裸百分比。
+        Check(staminaTopLabel.Text == "体力 50%" && staminaValueLabel.Text == "50%"
               && Mathf.IsEqualApprox(fill.Size.X, 220f * 0.5f, 0.1f),
-            "P1e 体力 50%：文本/条宽 110px");
+            "P1e 体力 50%：文本（带名称）/条宽 110px");
         EventBus.Publish(new StaminaChangedEvent(50f, 20f));
         Check(fill.Color.IsEqualApprox(new Color(1f, 0.84f, 0f)),
             "P1e 体力 20% 黄色警告档（0.15-0.30 区间）");
@@ -3285,8 +3316,8 @@ public partial class P1aSelfTest : Node
         Check(fill.Color.IsEqualApprox(new Color(1f, 0.27f, 0.27f)),
             "P1e 体力 0% 红色危险档");
         EventBus.Publish(new SanityChangedEvent(100f, 40f, 85f));
-        Check(sanityLabel.Text == "理智: 40%",
-            "P1e 理智文本刷新（40%）");
+        Check(sanityLabel.Text == "理智 40%",
+            "P1e 理智文本刷新（40%，与体力/手电统一空格分隔）");
         EventBus.Publish(new BatteryChangedEvent(70f, 55f, false));
         Check(batteryLabel.Text == "手电 55%（关）",
             "P1e 电池文本（关态后缀）");
@@ -3352,6 +3383,51 @@ public partial class P1aSelfTest : Node
         Check(Mathf.IsEqualApprox(distRoot.Modulate.A, 0f, 0.01f)
               && Mathf.IsEqualApprox(indicator.Modulate.A, 1f, 0.01f),
             "P1e 距离指示显隐落在文本根（驱动节点自身不再改 Modulate）");
+
+        // —— HudCompass 目标方位刻度（导航审查 2026-12-29 阶段 3）——
+        // >50m 时距离行隐藏（WithinDisplayRange=false），但罗盘目标刻度仍常驻指向；
+        // 假任务/清除/完成会先熄灭，防止旧目标或臆想任务残留错误方向。
+        UI.HudCompass compass = hud.GetNode<UI.HudCompass>("TopLeft/Compass");
+        Check(!compass.HasTargetBearing, "导航审查：罗盘初始无目标方位刻度");
+        EventBus.Publish(new QuestProgressedEvent("教室门口", 62f, false, true, 344.2f));
+        Check(distRoot.Modulate.A < 0.01f && compass.HasTargetBearing
+              && Mathf.Abs(Mathf.Wrap(compass.TargetBearingDegrees - 344.2f, -180f, 180f)) < 0.01f,
+            "导航审查：目标 62m>50m 距离行隐藏，罗盘仍点亮目标方位（344.2° 北偏西）");
+        // 导航审查 2026-12-29 阶段 6：假任务期间距离行不残留——先让距离行可见（13m），
+        // 再发假任务 QuestStartedEvent（DistanceIndicator 现已订阅 QuestStartedEvent 立即隐藏；
+        // 旧行为下旧目标文字会一直挂着，最长 20 游戏分钟）。
+        EventBus.Publish(new QuestProgressedEvent("教学楼入口", 13f, true));
+        Check(distRoot.Modulate.A > 0.99f, "P2 前置：假任务前距离行正显示（13m）");
+        EventBus.Publish(new QuestStartedEvent("回宿舍", "走廊尽头有人在看着你", "???", isFake: true));
+        Check(distRoot.Modulate.A < 0.01f && !compass.HasTargetBearing,
+            "导航审查+P2：假任务上台即隐藏旧距离行并熄灭罗盘方位（不再残留旧目标距离最长 20 游戏分钟）");
+        EventBus.Publish(new QuestProgressedEvent("食堂门口", 20f, true, true, 90f));
+        Check(distRoot.Modulate.A > 0.99f
+              && hud.GetNode<Label>("DistanceIndicator/DistanceText").Text == "食堂门口 20m"
+              && compass.HasTargetBearing
+              && Mathf.Abs(Mathf.Wrap(compass.TargetBearingDegrees - 90f, -180f, 180f)) < 0.01f,
+            "导航审查：新进度事件重新点亮目标方位（90° 正东）与距离行");
+
+        // —— 导航审查 2026-12-29 阶段 5：距离行跨层/隔墙提示 ——
+        // 203 床位在 2F：站 1F 正下方时水平距离 ≈0~2m（旧 3D 距离 2.2m≤3m 会淡出，看着像"到了"），
+        // 现在带（楼上）且不淡出；目标在楼下同理；1F 教室门口站楼外带（楼内）；同层普通近距离仍淡出。
+        EventBus.Publish(new QuestProgressedEvent("203 床位", 2f, true, false, 0f, 1, false));
+        Check(distRoot.Modulate.A > 0.99f
+              && hud.GetNode<Label>("DistanceIndicator/DistanceText").Text == "203 床位（楼上） 2m",
+            $"导航审查阶段5：跨层目标带（楼上）且 2m≤3m 不淡出（实=「{hud.GetNode<Label>("DistanceIndicator/DistanceText").Text}」）");
+        EventBus.Publish(new QuestProgressedEvent("203 床位", 20f, true, false, 0f, -1, false));
+        Check(hud.GetNode<Label>("DistanceIndicator/DistanceText").Text == "203 床位（楼下） 20m",
+            "导航审查阶段5：目标在楼下带（楼下）");
+        EventBus.Publish(new QuestProgressedEvent("教室门口", 1.6f, true, false, 0f, 0, true));
+        Check(distRoot.Modulate.A > 0.99f
+              && hud.GetNode<Label>("DistanceIndicator/DistanceText").Text == "教室门口（楼内） 2m",
+            "导航审查阶段5：室内目标站楼外带（楼内）、1.6m≤3m 不淡出（隔墙不算到达）");
+        EventBus.Publish(new QuestProgressedEvent("教室门口", 2f, true));
+        Check(distRoot.Modulate.A < 0.01f,
+            "导航审查阶段5：同层非隔墙 ≤3m 仍按已到达淡出（旧行为不变）");
+
+        EventBus.Publish(new QuestClearedEvent(true));
+        Check(!compass.HasTargetBearing, "导航审查：任务清除后罗盘目标方位熄灭");
 
         // —— NoticePanel：排队+淡入文本 ——
         EventBus.Publish(new NoticeEvent("第一条提示"));
@@ -3427,11 +3503,18 @@ public partial class P1aSelfTest : Node
         Check(dlgBox.Size.Y >= 339f,
             $"DLG-01 对话框高度 ≥340（实={dlgBox.Size.Y:F1}）");
         Check(!dlgBox.Visible, "P1e 对话框默认隐藏");
+        // 2026-12-29（UI 审查 P0）：上下黑边此前常驻可见，永久压暗 HUD 顶/底 5.5%（时刻读数 57/255）。
+        var letterboxTop = GetNode<Control>("PanelsCanvas/DialoguePanel/LetterboxTop");
+        var letterboxBottom = GetNode<Control>("PanelsCanvas/DialoguePanel/LetterboxBottom");
         var dlgNpc = MakeP1eDialogueNpc("roommate_a", "周晚", errandChoice: false);
         var dlgPanel = GetNode<UI.DialoguePanel>("PanelsCanvas/DialoguePanel/DialoguePanelNode");
+        Check(!letterboxTop.Visible && !letterboxBottom.Visible && !dlgPanel.LetterboxVisible,
+            "UI-P0 非对话态上下黑边隐藏（不再压暗 HUD 顶部时刻/底部体力条）");
         dialogue.StartDialogue(dlgNpc);
         Check(dlgBox.Visible && dlgSpeaker.Text == "周晚" && dlgBody.Text == "吃了没？",
             "P1e 对话开始：Box 显示+说话人+第一句已渲染（Started 清空后 StartDialogue 立即渲染首句，源仓同语义）");
+        Check(letterboxTop.Visible && letterboxBottom.Visible && dlgPanel.LetterboxVisible,
+            "UI-P0 对话开始显示上下黑边（2.35:1 观感只在对话期间出现）");
         Check(noticeRoot.OffsetBottom < -400f,
             $"DLG-01 对话时通知条上移，不压选项（实 offset={noticeRoot.OffsetBottom:F0}）");
         dlgPanel.ClickAdvance();
@@ -3458,6 +3541,8 @@ public partial class P1aSelfTest : Node
             "P1e 选「没什么事」：信任 +5（20→25）+线性句提示回「点击 / [E] 继续」");
         dialogue.DebugAdvance();
         Check(!dlgBox.Visible, "P1e 对话结束：Box 隐藏");
+        Check(!letterboxTop.Visible && !letterboxBottom.Visible && !dlgPanel.LetterboxVisible,
+            "UI-P0 对话结束隐藏上下黑边（HUD 顶/底 5.5% 恢复正常亮度）");
         Check(Mathf.IsEqualApprox(noticeRoot.OffsetBottom, -150f),
             $"DLG-01 对话结束通知条回原位（实 offset={noticeRoot.OffsetBottom:F0}）");
         // 跑腿选项过滤态（ErrandManager 候任务批：Request 选项不可见——源仓缺件路径语义）
@@ -3738,9 +3823,12 @@ public partial class P1aSelfTest : Node
             "P1e 自动槽文案（SaveSettingsRules.AutoSlotLabel 口径）");
         savePanel.Close();
         savePanel.Open(allowSave: true);
-        Check(!GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled
+        // 2026-12-29（UI 审查）：存入按钮按 SaveSettingsRules.ManualSaveAllowed 判据——
+        // 暂停面板允许保存、但不在宿舍范围时置灰（不再先点存入→覆盖确认→才提示失败）。
+        Check(GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled
+              == !Core.SaveSettingsRules.ManualSaveAllowed(true, saveSys.CanManualSave())
               && GetNode<Label>("PanelsCanvas/SavePanel/Box/Hint").Text.Contains("仅宿舍可手动存档"),
-            "P1e 可存模式：存入口启用+仅宿舍提示（CanManualSave 裁决文案）");
+            "P1e 可存模式：存入口按 ManualSaveAllowed 判据置灰（仅宿舍可存）+ 仅宿舍提示");
         // 覆盖确认卡：槽有档时存入→弹出确认→确定执行（SaveSystem absent 时按钮 Disabled，
         // 以面板私有路径验证确认卡的显隐协议）
         var confirmCard = GetNode<Control>("PanelsCanvas/SavePanel/Box/Confirm");
@@ -3770,6 +3858,28 @@ public partial class P1aSelfTest : Node
             "P1e 结局账本快照（四项数值+名次/总人数/社交）");
         Check(game.CurrentState == GameState.Cutscene, "P1e 结局展示切 Cutscene");
         Check(endingPanel.HasReached, "P1e Persist 写入结局标记（存档方案 A：独立小存档）");
+        // 2026-12-29（UI 审查 P1）：150% 字号重排后正文不压数值卡、卡内三层文字不互挤。
+        var endingTitle = GetNode<Control>("PanelsCanvas/EndingPanel/Box/Title");
+        var endingSubtitleBase = endingTitle.OffsetBottom;
+        UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
+        endingPanel.ShowEnding(EndingTrack.E4_Numb, 55f, 40f, 3, 61);
+        var eBody = GetNode<Control>("PanelsCanvas/EndingPanel/Box/Body");
+        var eCard = GetNode<Control>("PanelsCanvas/EndingPanel/Box/Pressure");
+        var eLabel = GetNode<Control>("PanelsCanvas/EndingPanel/Box/Pressure/PressureLabel");
+        var eValue = GetNode<Control>("PanelsCanvas/EndingPanel/Box/Pressure/PressureValue");
+        var eCaption = GetNode<Control>("PanelsCanvas/EndingPanel/Box/Pressure/PressureCaption");
+        Check(eBody.OffsetBottom <= eCard.OffsetTop + 0.01f
+              && eLabel.OffsetBottom <= eValue.OffsetTop + 0.01f
+              && eValue.OffsetBottom <= eCaption.OffsetTop + 0.01f
+              && eCaption.OffsetBottom <= eCard.Size.Y + 0.01f
+              && endingTitle.OffsetBottom - endingTitle.OffsetTop > 150f,
+            $"UI-01 150% 结局页重排不叠字（正文底 {eBody.OffsetBottom:F0} ≤ 卡顶 {eCard.OffsetTop:F0}；" +
+            $"卡内标签/数值/脚注 {eLabel.OffsetBottom:F0}/{eValue.OffsetBottom:F0}/{eCaption.OffsetBottom:F0} ≤ {eCard.Size.Y:F0}）");
+        UI.HudTheme.SetFontScale(GetTree().Root, 1f);
+        endingPanel.ShowEnding(EndingTrack.E4_Numb, 55f, 40f, 3, 61);
+        Check(Mathf.IsEqualApprox(endingTitle.OffsetBottom, endingSubtitleBase, 0.01f)
+              && Mathf.IsEqualApprox(eCard.Size.Y, 160f, 0.01f),
+            "UI-01 结局页切回 100%：标题/数值卡逐值还原基准布局");
         var continueButton = GetNode<Button>("PanelsCanvas/EndingPanel/Box/ContinueButton");
         ClickControl(continueButton); // 真实 GUI 命中/分发，不走 ContinueToMainMenu 直接调用
         Check(!endingBox.Visible && game.CurrentState == GameState.MainMenu,
@@ -3950,8 +4060,10 @@ public partial class P1aSelfTest : Node
         game.ChangeState(GameState.Paused);
         GetNode<Button>("PanelsCanvas/PausePanel/Box/SaveButton").EmitSignal(Button.SignalName.Pressed);
         Check(UI.SavePanel.Instance!.IsOpen
-              && !GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled,
-            "P1e 暂停「保存」拉起可存 SavePanel（真实可否写档仍由 CanManualSave 裁决）");
+              && GetNode<Button>("PanelsCanvas/SavePanel/Box/SaveButton_0").Disabled
+                  == !Core.SaveSettingsRules.ManualSaveAllowed(true,
+                      Core.SaveSystem.Instance?.CanManualSave() ?? false),
+            "P1e 暂停「保存」拉起可存 SavePanel（存入口启用＝ManualSaveAllowed(true, CanManualSave) 判据，不在宿舍则置灰）");
         UI.SavePanel.Instance!.Close();
         GetNode<Button>("PanelsCanvas/PausePanel/Box/LoadButton").EmitSignal(Button.SignalName.Pressed);
         Check(UI.SavePanel.Instance!.IsOpen
@@ -4041,11 +4153,32 @@ public partial class P1aSelfTest : Node
                   && time.GetThemeFontSize("font_size") == 45
                   && mute.GetThemeFontSize("font_size") == 30,
                 "P9-D3 150%：HUD 文本 30→45pt、按钮 20→30pt 已刷新");
+            // 2026-12-29（UI 审查 P1）：150% 必须同时重排布局，否则三行时间叠字。
+            Label day150 = hud.GetNode<Label>("TopLeft/DayDisplay");
+            var period150 = hud.GetNode<RichTextLabel>("TopLeft/PeriodDisplay");
+            Control topRight150 = hud.GetNode<Control>("TopRight");
+            Control dist150 = hud.GetNode<Control>("DistanceIndicator");
+            Check(time.Position.Y + 30f * 1.5f * 1.2f <= day150.Position.Y
+                  && day150.Position.Y + 16f * 1.5f * 1.2f <= period150.Position.Y,
+                $"UI-01 150% HUD 时间块三行不叠字（时刻/星期/时段行位 {time.Position.Y:F0}/{day150.Position.Y:F0}/{period150.Position.Y:F0}）");
+            Check(topRight150.Size.X >= 479f && topRight150.Size.Y >= 176f
+                  && dist150.Position.X >= 119f
+                  && dist150.Position.Y > 208f + 78f,
+                $"UI-01 150% 右上块等比放大（{topRight150.Size.X:F0}×{topRight150.Size.Y:F0}）+ 距离指示与任务卡左缘对齐");
+            var settingsBox150 = GetNode<Control>("PanelsCanvas/SettingsPanel/Box");
+            var kbBox150 = GetNode<Control>("PanelsCanvas/KeyBindPanel/Box");
+            Check(settingsBox150.Size.X > 940f && kbBox150.Size.Y > 940f,
+                $"UI-01 150% 整窗面板等比缩放（设置 {settingsBox150.Size.X:F0}×{settingsBox150.Size.Y:F0} · 改键 {kbBox150.Size.X:F0}×{kbBox150.Size.Y:F0}）");
 
             HudTheme.SetFontScale(GetTree().Root, 1f);
             Check(time.GetThemeFontSize("font_size") == 30
                   && mute.GetThemeFontSize("font_size") == 20,
                 "P9-D3 回到 100%：字号按源字号还原（往返无累计）");
+            Check(Mathf.IsEqualApprox(day150.Position.Y, 40f, 0.05f)
+                  && Mathf.IsEqualApprox(topRight150.Size.X, 320f, 0.05f)
+                  && Mathf.IsEqualApprox(settingsBox150.Size.X, 760f, 0.05f)
+                  && Mathf.IsEqualApprox(kbBox150.Size.Y, 640f, 0.05f),
+                "UI-01 回 100%：HUD 时间块/右上块/设置窗/改键窗逐值还原基准布局");
 
             HudTheme.SetHighContrast(GetTree().Root, true);
             var hiStyle = (StyleBoxFlat)timeBack.GetThemeStylebox("panel");
@@ -5284,9 +5417,10 @@ public partial class P1aSelfTest : Node
         dialogue.DebugSelectChoice(0);
         Check(_p2wQuestStarted.Count == 1
               && _p2wQuestStarted[^1].Title == "帮周晚带早餐"
+              && _p2wQuestStarted[^1].TargetName == "食堂早餐窗口"
               && _p2wQuestStarted[^1].Description == "早自习前答应了她：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给她。过了早餐时段就作废。"
               && !_p2wQuestStarted[^1].IsFake,
-            "P2w 接单占任务槽：QuestManager 发布真跑腿（帮周晚带早餐，真标题真描述）");
+            $"P2w 接单占任务槽：真跑腿（标题/描述/取物阶段地点名=食堂早餐窗口；实=「{_p2wQuestStarted[^1].TargetName}」）");
         Check(_p2wErrandChanged.Count == 1 && _p2wErrandChanged[^1].Active
               && _p2wErrandChanged[^1].ErrandId == "errand_breakfast"
               && _p2wErrandChanged[^1].Target == npcA,
@@ -5318,6 +5452,9 @@ public partial class P1aSelfTest : Node
 
         int trustBeforeDelivery = dialogue.GetTrust("roommate_a");
         inventory.Add(library.ItemById("canteen_breakfast")!, 1);
+        // 导航审查·阶段 4：取到物品后目标切到交付人，地点名随之从取物点切到交付处
+        Check(_p2wQuestStarted[^1].TargetName == "宿舍楼前广场·周晚",
+            $"P2w 取到早餐后任务目标名切交付地点「宿舍楼前广场·周晚」（实=「{_p2wQuestStarted[^1].TargetName}」）");
         dialogue.DebugSelectChoice(0);
         Check(_p2wNotices.Count == 3
               && _p2wNotices[^1].Message == "跑腿办妥：帮周晚带早餐 信任 +10 理智 +3",
@@ -5447,7 +5584,8 @@ public partial class P1aSelfTest : Node
     /// 数据锚点映射落位。前——跑腿物品只能靠背包 API 注入（headless 断言口径），
     /// 场景里无来源；后——取物点在场景可见可交互，时段门控真实生效，
     /// 接单→到点取物→交付整链走场景实体（不再靠测试注物）。
-    /// 摆位映射残差与命名 NPC 批同款（教学步道线退到主干道西缘，注记待拍板）。
+    /// 2026-12-29 导航审查·阶段 4：占座条/作业纸移教学楼前步道、值日表移二号楼南门口、
+    /// 包裹移传达室北墙外（与文案/提示语一致），对应坐标与两条提示语同步更新。
     /// </summary>
     private async Task TestP2ItemSources()
     {
@@ -5467,13 +5605,13 @@ public partial class P1aSelfTest : Node
         };
         Vector3[] positions =
         {
-            new(10.8f, 0, -41), new(11.2f, 0, -35), new(-4.5f, 0, -46.2f),
-            new(-4.5f, 0, -32.2f), new(-4.5f, 0, -24.2f), new(20, 0, -73.5f)
+            new(10.8f, 0, -41), new(11.2f, 0, -35), new(-5.6f, 0, -52.0f),
+            new(-17.6f, 0, -52.4f), new(-12.2f, 0, -66.8f), new(12.9f, 0, -5.4f)
         };
         string[] prompts =
         {
-            "从窗口要一份早餐", "从柜台上拿一份便当", "从讲台抽屉拿一张占座条",
-            "从作业本里抽一叠空白纸", "从教导处门口的夹板上抽一沓空白值日表", "跟传达室报名字领包裹"
+            "从窗口要一份早餐", "从柜台上拿一份便当", "从步道柜格里抽一张占座条",
+            "从步道柜格里抽一叠空白纸", "从教导处门口的夹板上抽一沓空白值日表", "跟传达室报名字领包裹"
         };
         string[] errandIds =
         {
@@ -5644,6 +5782,13 @@ public partial class P1aSelfTest : Node
         Check(qProgressed.Exists(e => e.TargetName == "食堂门口")
               && qCompleted.Count == 0,
             "复验#1 早餐窗口取餐位（距入口 4.0m>2.5m）不结算——源仓语义非取餐即完成");
+        // 导航审查（2026-12-29 阶段 3）：进度事件带目标方位角（取餐位 (9.3,-41) → 食堂门口 (10.5,-45)
+        // = atan2(1.2,4.0) ≈ 16.7° 北偏东），罗盘目标刻度靠它常驻显示；50m 外同样会发（WithinDisplayRange=false）。
+        QuestProgressedEvent firstCanteenProgress = qProgressed.Find(e => e.TargetName == "食堂门口");
+        Check(firstCanteenProgress.HasBearing
+              && firstCanteenProgress.BearingDegrees > 15f && firstCanteenProgress.BearingDegrees < 19f,
+            $"导航审查：QuestProgressed 带目标方位角（食堂门口≈16.7°，实=" +
+            $"{(firstCanteenProgress.HasBearing ? firstCanteenProgress.BearingDegrees.ToString("F1") : "无")}）");
 
         breakfastProbe.GlobalPosition = new Vector3(10.5f, 0f, -45); // 走到食堂入口
         await WaitP1b(0.4f);
@@ -5848,7 +5993,8 @@ public partial class P1aSelfTest : Node
         Check(booth.GetNodeOrNull<Label3D>("PhoneSign")?.Text == "公共电话",
             "场景件「PhoneBooth」招牌「公共电话」");
 
-        // 提案唯一冲突点实测：包裹柱 (20,-73.5) 与亭心 3.0m > 交互半径 2.5m
+        // 净空实测（2026-12-29 导航审查·阶段 4）：包裹柱已迁回传达室门口 (12.9,-5.4)，
+        // 与亭心仍 > 交互半径 2.5m——原「提案唯一冲突点」不再相邻，判据保留防回摆。
         Node3D? parcel = GetNodeOrNull<Node3D>("../Campus/T5bErrandSources/HelpSource_MailParcel");
         Check(parcel != null
               && parcel.GlobalPosition.DistanceTo(booth.GlobalPosition) > 2.5f,
@@ -8521,6 +8667,133 @@ public partial class P1aSelfTest : Node
             SpawnAnchors.Register(SpawnAnchors.PlayerKey, priorPlayer);
         if (priorBed != null && GodotObject.IsInstanceValid(priorBed))
             SpawnAnchors.Register(SpawnAnchors.BedKey, priorBed);
+    }
+
+    /// <summary>
+    /// 导航审查 2026-12-29 阶段 5：2F / 室内导航与判定（真实 QuestManager 读数链）。
+    /// 1) 「教室门口」= 一号楼 1F 室内门 (-16.82,0,-55.2)：旧 3D 距离判定让站南墙外
+    ///    (-16.8,根 y=0.85,-53.6) 的玩家以 1.8m ≤ 2.5m 隔墙自动完成早自习；现在：
+    ///    墙外 → BlockedByWall 拦截；门厅内 → 不拦但 >2.5m 不完成；2F 正上方 → FloorDelta=-1 拦截；
+    ///    进楼走到教室门口 → 同层室内 ≤2.5m 才完成。
+    /// 2) 23:30 熄灯看 2F「203 床位」：站 1F 正下方 → FloorDelta=+1（楼上）、水平距离≈0、
+    ///    WithinDisplayRange 仍真（距离行不淡出，不误判到达）。
+    /// </summary>
+    private async Task TestNavStage5IndoorAndFloor()
+    {
+        EventBus.ClearAll();
+        SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? priorPlayer);
+        SpawnAnchors.TryGet(SpawnAnchors.BedKey, out Node3D? priorBed);
+        SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, priorPlayer);
+        SpawnAnchors.Unregister(SpawnAnchors.BedKey, priorBed);
+
+        var game = new GameManager { Name = "Nav5Game" };
+        AddChild(game);
+        var clock = new TimeManager { Name = "Nav5Clock" };
+        AddChild(clock);
+        game.StartNewGame();
+        clock.RestoreTime(390); // 06:30 早自习：目标=教室门口
+
+        // 南墙外站位 (-16.8, 0.85, -53.6)：与室内门水平 1.6m、同层，但人在楼外
+        var probe = new Node3D { Name = "Nav5Probe", Position = new Vector3(-16.8f, 0.85f, -53.6f) };
+        AddChild(probe);
+        SpawnAnchors.Register(SpawnAnchors.PlayerKey, probe);
+        // 203 床位（CampusSpike.cs:8150 BedKey 站位）：y≈3.05 → 2F
+        var bed = new Node3D { Name = "Nav5Bed", Position = new Vector3(22.58f, 3.05f, -87.02f) };
+        AddChild(bed);
+        SpawnAnchors.Register(SpawnAnchors.BedKey, bed);
+
+        var classroom = new Node3D { Name = "Nav5ClassroomDoor", Position = new Vector3(-16.82f, 0f, -55.2f) };
+        var track = new Node3D { Name = "Nav5Track", Position = new Vector3(-36f, 0f, -28f) };
+        var dorm = new Node3D { Name = "Nav5DormDoor", Position = new Vector3(16f, 0f, -78.5f) };
+        var canteen = new Node3D { Name = "Nav5CanteenDoor", Position = new Vector3(10.5f, 0f, -45f) };
+        AddChild(classroom); AddChild(track); AddChild(dorm); AddChild(canteen);
+
+        var progress = new List<QuestProgressedEvent>();
+        var completed = new List<QuestCompletedEvent>();
+        void OnProgress(QuestProgressedEvent e) => progress.Add(e);
+        void OnCompleted(QuestCompletedEvent e) => completed.Add(e);
+        EventBus.Subscribe<QuestProgressedEvent>(OnProgress);
+        EventBus.Subscribe<QuestCompletedEvent>(OnCompleted);
+
+        var quest = new QuestManager { Name = "Nav5Quest" };
+        quest.ConfigureTargets(classroom, track, dorm, canteen);
+        AddChild(quest);
+        await WaitP1b(0.6f);
+
+        // 1) 南墙外：隔墙拦截
+        QuestProgressedEvent p1 = progress.FindLast(e => e.TargetName == "教室门口");
+        Check(p1.TargetName == "教室门口" && p1.BlockedByWall && p1.FloorDelta == 0
+              && p1.Distance > 1.2f && p1.Distance < 2.0f,
+            $"导航阶段5：站一号楼南墙外看「教室门口」——隔墙拦截 BlockedByWall={p1.BlockedByWall} " +
+            $"floorDelta={p1.FloorDelta} 水平距离={p1.Distance:F2}m（期望 1.6m）");
+        Check(quest.DisplayedTitle == "早自习"
+              && quest.DisplayedDescription == "进教学楼，到一楼教室门口"
+              && quest.DisplayedTargetName == "教室门口",
+            $"导航阶段6：早自习文案与 1F 教室门口（室内）判定对齐（不再写「到教室坐下，把书翻开」；实=「{quest.DisplayedDescription}」）");
+        await WaitP1b(0.4f);
+        Check(!completed.Exists(e => e.Title == "早自习") && quest.HasActiveQuest && quest.DisplayedTitle == "早自习",
+            "导航阶段5：南墙外站 1 秒不结算早自习（旧 3D 距离 1.8m≤2.5m 会隔墙自动完成）");
+
+        // 2) 进楼到门厅东侧 (-10,-56)：同层室内但不隔墙，距教室门 6.9m>2.5m → 不完成
+        probe.GlobalPosition = new Vector3(-10f, 0.85f, -56f);
+        await WaitP1b(0.5f);
+        QuestProgressedEvent p2 = progress.FindLast(e => e.TargetName == "教室门口");
+        Check(!p2.BlockedByWall && p2.FloorDelta == 0 && p2.Distance > 6f && p2.Distance < 8f
+              && !completed.Exists(e => e.Title == "早自习"),
+            $"导航阶段5：进楼到门厅不再隔墙、距离 {p2.Distance:F2}m>2.5m 不完成（BlockedByWall={p2.BlockedByWall}）");
+
+        // 3) 2F 教室门正上方 (-16.0, 3.85, -55.2)：同 x/z、水平 0.8m，但跨层 → 不完成
+        probe.GlobalPosition = new Vector3(-16.0f, 3.85f, -55.2f);
+        await WaitP1b(0.5f);
+        QuestProgressedEvent p3 = progress.FindLast(e => e.TargetName == "教室门口");
+        Check(p3.FloorDelta == -1 && !p3.BlockedByWall && !completed.Exists(e => e.Title == "早自习"),
+            $"导航阶段5：2F 正上方不判到达 1F 教室门口（floorDelta={p3.FloorDelta} 水平={p3.Distance:F2}m）");
+
+        // 4) 进楼走到 1F 教室门口（室内、同层、水平 0.8m ≤2.5m）→ 完成
+        probe.GlobalPosition = new Vector3(-16.0f, 0.85f, -55.2f);
+        await WaitP1b(0.5f);
+        Check(completed.Exists(e => e.Title == "早自习") && !quest.HasActiveQuest,
+            "导航阶段5：进楼走到 1F 教室门口（同层室内 ≤2.5m）早自习完成");
+
+        // 5) 23:30 熄灯：目标 203 床位 (22.58,3.05,-87.02)，人站 1F 正下方 (y=0.85)
+        clock.RestoreTime(1410);
+        probe.GlobalPosition = new Vector3(22.58f, 0.85f, -87.02f);
+        await WaitP1b(0.6f);
+        QuestProgressedEvent p5 = progress.FindLast(e => e.TargetName == "203 床位");
+        Check(quest.DisplayedTitle == "熄灯" && p5.TargetName == "203 床位"
+              && p5.FloorDelta == 1 && !p5.BlockedByWall
+              && p5.WithinDisplayRange && p5.Distance <= 0.01f,
+            $"导航阶段5：1F 床正下方看 203 床位——目标在楼上 floorDelta={p5.FloorDelta} " +
+            $"水平={p5.Distance:F2}m within={p5.WithinDisplayRange}（距离行不淡出，不误判到达）");
+        Check(!completed.Exists(e => e.Title == "熄灯") && quest.HasActiveQuest,
+            "导航阶段5：1F 床正下方不完成熄灯任务（须真的上床 SleptEvent）");
+
+        // 6) 走到 2F 床边站位 (y=3.85)：同层
+        probe.GlobalPosition = new Vector3(22.58f, 3.85f, -87.02f);
+        await WaitP1b(0.5f);
+        QuestProgressedEvent p6 = progress.FindLast(e => e.TargetName == "203 床位");
+        Check(p6.FloorDelta == 0 && !p6.BlockedByWall && p6.Distance <= 0.01f,
+            $"导航阶段5：上到 2F 床边同层（floorDelta={p6.FloorDelta} 水平={p6.Distance:F2}m）");
+
+        // —— 清理 ——
+        EventBus.Unsubscribe<QuestProgressedEvent>(OnProgress);
+        EventBus.Unsubscribe<QuestCompletedEvent>(OnCompleted);
+        EventBus.ClearAll();
+        quest.QueueFree();
+        canteen.QueueFree(); dorm.QueueFree(); track.QueueFree(); classroom.QueueFree();
+        bed.QueueFree(); probe.QueueFree();
+        clock.QueueFree(); game.QueueFree();
+        await WaitP1b(0.15f);
+        SpawnAnchors.Unregister(SpawnAnchors.PlayerKey, probe);
+        SpawnAnchors.Unregister(SpawnAnchors.BedKey, bed);
+        if (priorPlayer != null && GodotObject.IsInstanceValid(priorPlayer))
+            SpawnAnchors.Register(SpawnAnchors.PlayerKey, priorPlayer);
+        if (priorBed != null && GodotObject.IsInstanceValid(priorBed))
+            SpawnAnchors.Register(SpawnAnchors.BedKey, priorBed);
+        Check(GameManager.Instance == null
+              && SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out _) == (priorPlayer != null && GodotObject.IsInstanceValid(priorPlayer))
+              && SpawnAnchors.TryGet(SpawnAnchors.BedKey, out _) == (priorBed != null && GodotObject.IsInstanceValid(priorBed)),
+            "导航阶段5 清理：GameManager 置空、玩家/床位锚点按前置状态还回");
     }
 
     /// <summary>对话联测夹具：l1（线性）→ l2（选项）→ l3（收尾）；errandChoice=true 时第二项为跑腿。</summary>

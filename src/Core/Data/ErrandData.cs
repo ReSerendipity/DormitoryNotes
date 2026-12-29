@@ -49,6 +49,13 @@ namespace DormitoryNotes.Core.Data
         /// <summary>HUD 任务区描述：要写清楚去哪儿取、交给谁</summary>
         public string? Description;
 
+        /// <summary>取物阶段的地点显示名（导航审查 2026-12-29）：HUD 距离行 / J 本子「去哪儿」/
+        /// 地图红菱形标签用；空则回退到 Title。</summary>
+        public string? ItemPlaceName;
+
+        /// <summary>交付阶段的地点显示名（通常是委托人所在处）：取到物品后目标切到 NPC 时显示。</summary>
+        public string? DeliverPlaceName;
+
         /// <summary>要去取的物品稳定 id（与 ItemData.ItemId 同源）</summary>
         public string? ItemId;
 

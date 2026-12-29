@@ -72,8 +72,10 @@ namespace DormitoryNotes.UI
             string valueText = $"{Mathf.RoundToInt(e.NewValue)}%";
             if (_staminaValueText != null)
                 _staminaValueText.Text = valueText;
+            // 2026-12-29（UI 审查）：右上状态行三格统一带名称——旧版中间格只写裸百分比「62%」，
+            // 与「理智 100%」「手电 59%」并排时看不出是体力。
             if (_staminaValueTextTop != null)
-                _staminaValueTextTop.Text = valueText;
+                _staminaValueTextTop.Text = "体力 " + valueText;
         }
 
         private void OnSanityChanged(SanityChangedEvent e)
@@ -81,7 +83,8 @@ namespace DormitoryNotes.UI
             if (_sanityValueText == null)
                 return;
 
-            _sanityValueText.Text = $"理智: {Mathf.RoundToInt(e.NewValue)}%";
+            // 与「体力 62%」「手电 59%」统一为「名称 + 空格 + 数值」，不再用半角冒号。
+            _sanityValueText.Text = $"理智 {Mathf.RoundToInt(e.NewValue)}%";
 
             SanityTier tier = SanityManager.GetTier(e.NewValue);
             _sanityValueText.AddThemeColorOverride("font_color", tier switch

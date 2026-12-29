@@ -48,7 +48,7 @@ namespace DormitoryNotes.UI
     /// M7AM：页面视觉重排，判定/持久化/回主菜单逻辑零变化；ContinueButton 增加
     /// 真实 Viewport 点击自检与打开时聚焦，键盘/鼠标都能收尾。
     /// </summary>
-    public partial class EndingPanel : Control
+    public partial class EndingPanel : Control, IFontScaleAware
     {
         private EndingPanelView? _view;
 
@@ -90,6 +90,7 @@ namespace DormitoryNotes.UI
         public void Bind(EndingPanelView view)
         {
             _view = view;
+            ApplyFontScaleLayout(HudTheme.FontScale);
 
             // 信号订阅在 Bind 尾（_Ready 早于 Bind 的既证时序坑）；源仓 Awake 的
             // 默认隐藏由建造器 Bind 后补
@@ -302,6 +303,244 @@ namespace DormitoryNotes.UI
             }
 
             GameManager.Instance?.ReturnToMainMenu();
+        }
+
+        /// <summary>
+        /// 字号档布局（2026-12-29 UI 审查 P1）：100% 档保留建造器原布局（逐值不动，切换到
+        /// 其它档再切回来会按首次记录的基准矩形还原）；125%/150% 档按放大后的字号重排为
+        /// 「页眉—标题—编号—正文（按实测换行行数给高）—四张数值卡—线索—按钮—页脚」的
+        /// 自上而下栈，全部落在 1920×1080 内，正文不再压数值卡、卡片内三层文字不再互挤。
+        /// </summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            float s = Mathf.Max(1f, scale);
+            EndingPanelView? view = _view;
+            Control? box = view?.PanelRoot;
+            if (view == null || box == null)
+                return;
+
+            SnapshotBase(box);
+            if (s <= 1.001f)
+            {
+                RestoreBase(box);
+                return;
+            }
+
+            const float boxH = 1080f;
+            const float centerY = 540f;
+
+            // ① 页眉（18pt）→ 标题（80pt 展示体）→ 结局编号签（17pt）
+            float y = 44f;
+            float headerH = 18f * s * 1.45f;
+            PlaceBand(box.GetNodeOrNull<Control>("Header"), y, headerH, centerY);
+            y += headerH + 4f;
+
+            float titleH = 80f * s * 1.45f;
+            PlaceBand(box.GetNodeOrNull<Control>("Title"), y, titleH, centerY);
+            y += titleH + 2f;
+
+            float trackH = 17f * s * 1.45f;
+            PlaceBand(box.GetNodeOrNull<Control>("TrackTag"), y, trackH, centerY);
+            y += trackH + 8f;
+
+            if (box.GetNodeOrNull<Control>("TitleRule") is Control titleRule)
+            {
+                titleRule.OffsetTop = y;
+                titleRule.OffsetBottom = y + 2f;
+            }
+            y += 12f;
+
+            // ② 正文：宽度随档放大（125% 990 / 150% 1100），高度按实际换行行数实测
+            float bodyW = 880f + 440f * (s - 1f);
+            float bodyH = 24f * s * 1.45f;
+            Label? body = view.Body;
+            if (body != null)
+            {
+                int fontPx = body.GetThemeFontSize("font_size");
+                Font? font = body.GetThemeFont("font");
+                float lineH = font != null ? font.GetHeight(fontPx) : fontPx * 1.45f;
+                int lines = 1;
+                if (font != null && !string.IsNullOrEmpty(body.Text))
+                {
+                    Vector2 measured = font.GetMultilineStringSize(
+                        body.Text, HorizontalAlignment.Left, bodyW, fontPx);
+                    lines = Mathf.Max(1, Mathf.RoundToInt(measured.Y / Mathf.Max(1f, lineH)));
+                }
+                bodyH = lines * lineH + (lines - 1) * 8f + 8f;
+                body.OffsetLeft = -bodyW / 2f;
+                body.OffsetRight = bodyW / 2f;
+                PlaceBand(body, y, bodyH, centerY);
+            }
+            if (box.GetNodeOrNull<Control>("BodyAccent") is Control bodyAccent)
+            {
+                float left = 960f - bodyW / 2f - 12f;
+                bodyAccent.Position = new Vector2(left, y + 4f);
+                bodyAccent.Size = new Vector2(3f, Mathf.Max(24f, bodyH - 8f));
+            }
+            y += bodyH + 24f * s;
+
+            // ③ 四张数值卡：卡宽/间距随档放大，卡内「标签/数值/脚注」按字号分层排布
+            float cardH = 160f + 20f * (s - 1f);
+            float cardW = 210f * s;
+            float spacing = 234f * s;
+            string[] cardNames = { "Pressure", "Sanity", "Rank", "Social" };
+            float[] cardSlots = { -1.5f, -0.5f, 0.5f, 1.5f };
+            for (int i = 0; i < cardNames.Length; i++)
+            {
+                if (box.GetNodeOrNull<Control>(cardNames[i]) is not Control card)
+                    continue;
+
+                float cx = spacing * cardSlots[i];
+                card.OffsetLeft = cx - cardW / 2f;
+                card.OffsetRight = cx + cardW / 2f;
+                card.OffsetTop = y - centerY;
+                card.OffsetBottom = y + cardH - centerY;
+
+                // 卡内三行按实测字高逐行顺排：标签 → 4px 行距 → 数值 → 4px → 脚注
+                // （旧式 valueTop=37/captionTop=128 在 150% 时数值顶 37 < 标签底 39.1 会叠 2px）。
+                float labelTop = 12f + 2f * (s - 1f);
+                float labelH = 12f * s * 1.45f;
+                float valueTop = labelTop + labelH + 4f;
+                float valueH = 36f * s * 1.45f;
+                float captionTop = valueTop + valueH + 4f;
+                PlaceCardChild(card.GetNodeOrNull<Control>(cardNames[i] + "Label"),
+                    labelTop, labelH);
+                PlaceCardChild(card.GetNodeOrNull<Control>(cardNames[i] + "Value"),
+                    valueTop, valueH);
+                PlaceCardChild(card.GetNodeOrNull<Control>(cardNames[i] + "Caption"),
+                    captionTop, 11f * s * 1.45f);
+            }
+            y += cardH + 12f * s;
+
+            // ④ 线索脚注 → 主按钮
+            float clueH = 14f * s * 1.45f;
+            PlaceBand(view.ClueText, y, clueH, centerY);
+            y += clueH + 10f * s;
+
+            const float buttonH = 64f;
+            if (view.ContinueButton != null)
+            {
+                view.ContinueButton.OffsetLeft = -170f;
+                view.ContinueButton.OffsetRight = 170f;
+                view.ContinueButton.OffsetTop = y - centerY;
+                view.ContinueButton.OffsetBottom = y + buttonH - centerY;
+            }
+
+            // ⑤ 顶部/底部短横线、两侧竖线与页脚（页脚压在底部安全区）
+            if (box.GetNodeOrNull<Control>("TopRule") is Control topRule)
+            {
+                topRule.OffsetTop = 20f;
+                topRule.OffsetBottom = 21f;
+            }
+            if (box.GetNodeOrNull<Control>("BottomRule") is Control bottomRule)
+            {
+                bottomRule.OffsetTop = boxH - 18f;
+                bottomRule.OffsetBottom = boxH - 17f;
+            }
+            foreach (Node child in box.GetChildren())
+            {
+                if (child is ColorRect rect && rect.Name.ToString() == "SideRule")
+                {
+                    rect.Position = new Vector2(rect.Position.X, 56f);
+                    rect.Size = new Vector2(1f, boxH - 112f);
+                }
+            }
+            PlaceBand(box.GetNodeOrNull<Control>("Footer"), boxH - 58f, 12f * s * 1.45f, centerY);
+        }
+
+        private static void PlaceBand(Control? control, float top, float height, float centerY)
+        {
+            if (control == null)
+                return;
+
+            control.OffsetTop = top - centerY;
+            control.OffsetBottom = top + height - centerY;
+        }
+
+        private static void PlaceCardChild(Control? control, float top, float height)
+        {
+            if (control == null)
+                return;
+
+            control.OffsetTop = top;
+            control.OffsetBottom = top + height;
+        }
+
+        /// <summary>首次改排前记下整盒（含卡内三层）的 100% 基准偏移，便于切回 100% 档时逐值还原。</summary>
+        private static void SnapshotBase(Control box)
+        {
+            foreach (Node child in box.GetChildren())
+            {
+                if (child is not Control c)
+                    continue;
+
+                SnapshotOne(c);
+                if (c.Name.ToString() is "Pressure" or "Sanity" or "Rank" or "Social")
+                {
+                    foreach (Node grand in c.GetChildren())
+                    {
+                        if (grand is Control gc)
+                            SnapshotOne(gc);
+                    }
+                }
+            }
+        }
+
+        private static void SnapshotOne(Control control)
+        {
+            if (control.HasMeta("p9_end_base_t"))
+                return;
+
+            control.SetMeta("p9_end_base_l", control.OffsetLeft);
+            control.SetMeta("p9_end_base_r", control.OffsetRight);
+            control.SetMeta("p9_end_base_t", control.OffsetTop);
+            control.SetMeta("p9_end_base_b", control.OffsetBottom);
+            control.SetMeta("p9_end_base_sx", control.Size.X);
+            control.SetMeta("p9_end_base_sy", control.Size.Y);
+            if (control is ColorRect)
+            {
+                control.SetMeta("p9_end_base_px", control.Position.X);
+                control.SetMeta("p9_end_base_py", control.Position.Y);
+            }
+        }
+
+        private static void RestoreBase(Control box)
+        {
+            foreach (Node child in box.GetChildren())
+            {
+                if (child is not Control c)
+                    continue;
+
+                RestoreOne(c);
+                if (c.Name.ToString() is "Pressure" or "Sanity" or "Rank" or "Social")
+                {
+                    foreach (Node grand in c.GetChildren())
+                    {
+                        if (grand is Control gc)
+                            RestoreOne(gc);
+                    }
+                }
+            }
+        }
+
+        private static void RestoreOne(Control control)
+        {
+            if (!control.HasMeta("p9_end_base_t"))
+                return;
+
+            control.OffsetLeft = control.GetMeta("p9_end_base_l").AsSingle();
+            control.OffsetRight = control.GetMeta("p9_end_base_r").AsSingle();
+            control.OffsetTop = control.GetMeta("p9_end_base_t").AsSingle();
+            control.OffsetBottom = control.GetMeta("p9_end_base_b").AsSingle();
+            if (control is ColorRect && control.HasMeta("p9_end_base_px"))
+            {
+                control.Position = new Vector2(
+                    control.GetMeta("p9_end_base_px").AsSingle(),
+                    control.GetMeta("p9_end_base_py").AsSingle());
+                control.Size = new Vector2(
+                    control.GetMeta("p9_end_base_sx").AsSingle(),
+                    control.GetMeta("p9_end_base_sy").AsSingle());
+            }
         }
 
         /// <summary>新开局清掉上一轮结局标记与快照，避免旧结局串到新周目。</summary>

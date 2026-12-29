@@ -542,14 +542,18 @@ namespace DormitoryNotes.Core.Events
         public readonly string Title;
         public readonly string Description;
         public readonly Node3D? Target;
+        /// <summary>当前阶段的地点显示名（取物点 / 交付人所在处；导航审查 2026-12-29）。
+        /// 空串时 QuestManager 回退到 Title（旧行为）。</summary>
+        public readonly string TargetName;
         public ErrandChangedEvent(string errandId, bool active, string title,
-            string description, Node3D? target)
+            string description, Node3D? target, string targetName = "")
         {
             ErrandId = errandId;
             Active = active;
             Title = title;
             Description = description;
             Target = target;
+            TargetName = targetName;
         }
     }
 
@@ -621,13 +625,40 @@ namespace DormitoryNotes.Core.Events
     public readonly struct QuestProgressedEvent
     {
         public readonly string TargetName;
+        /// <summary>水平（XZ）距离（米）。导航审查 2026-12-29 阶段 5 起不再含垂直高差。</summary>
         public readonly float Distance;
         public readonly bool WithinDisplayRange;
+        /// <summary>目标相对玩家的罗盘方位角（0=正北，顺时针：东 90°/南 180°/西 270°）。
+        /// 2026-12-29 导航审查：罗盘目标刻度用，50m 外距离行隐藏时仍有常驻方位。</summary>
+        public readonly bool HasBearing;
+        public readonly float BearingDegrees;
+        /// <summary>目标相对玩家所在楼层：+1=楼上、-1=楼下、0=同层（导航审查阶段 5）。
+        /// 跨层时距离行带（楼上/楼下）且不按到达淡出。</summary>
+        public readonly int FloorDelta;
+        /// <summary>目标在室内（一号楼 1F）而玩家还在楼外：隔墙不算到达，距离行带（楼内）。</summary>
+        public readonly bool BlockedByWall;
+
         public QuestProgressedEvent(string targetName, float distance, bool withinDisplayRange)
+            : this(targetName, distance, withinDisplayRange, false, 0f, 0, false)
+        {
+        }
+
+        public QuestProgressedEvent(string targetName, float distance, bool withinDisplayRange,
+            bool hasBearing, float bearingDegrees)
+            : this(targetName, distance, withinDisplayRange, hasBearing, bearingDegrees, 0, false)
+        {
+        }
+
+        public QuestProgressedEvent(string targetName, float distance, bool withinDisplayRange,
+            bool hasBearing, float bearingDegrees, int floorDelta, bool blockedByWall)
         {
             TargetName = targetName;
             Distance = distance;
             WithinDisplayRange = withinDisplayRange;
+            HasBearing = hasBearing;
+            BearingDegrees = bearingDegrees;
+            FloorDelta = floorDelta;
+            BlockedByWall = blockedByWall;
         }
     }
 

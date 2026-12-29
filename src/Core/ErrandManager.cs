@@ -429,8 +429,14 @@ namespace DormitoryNotes.Core
                 ErrandAnchors.TryGet(fallback, out target);
             }
 
+            // 导航审查（2026-12-29）：目标名给"地点/人"而不是任务标题——
+            // 未取到 → 取物地点（ItemPlaceName）；已取到 → 交付地点·委托人（DeliverPlaceName）。
+            string? placeName = carrying ? def.DeliverPlaceName : def.ItemPlaceName;
+            if (string.IsNullOrEmpty(placeName))
+                placeName = def.Title ?? string.Empty;
+
             _displayedId = def.Id;
-            EventBus.Publish(new ErrandChangedEvent(def.Id!, true, def.Title!, def.Description!, target));
+            EventBus.Publish(new ErrandChangedEvent(def.Id!, true, def.Title!, def.Description!, target, placeName ?? string.Empty));
         }
 
         // ──────────────────────────────────────────────

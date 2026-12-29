@@ -49,8 +49,9 @@ namespace DormitoryNotes.Spike
 
             // 演示事件：让常驻隐藏的三件（alpha 初始 0）在截图里可见
             EventBus.Publish(new QuestStartedEvent("早自习",
-                "到教室坐下，把书翻开", "教室门口", isFake: false));
-            EventBus.Publish(new QuestProgressedEvent("教学楼入口", 13f, withinDisplayRange: true));
+                "进教学楼，到一楼教室门口", "教室门口", isFake: false));
+            EventBus.Publish(new QuestProgressedEvent("教学楼入口", 13f, withinDisplayRange: true,
+                hasBearing: true, bearingDegrees: 344.2f)); // 出生点→教室门口：北偏西约 16°
             EventBus.Publish(new InteractionPromptChangedEvent(true, "[E] 交互"));
             EventBus.Publish(new NoticeEvent("巡考老师从前门进来了，别东张西望。"));
             EventBus.Publish(new StaminaChangedEvent(86f, 62f));
@@ -112,12 +113,27 @@ namespace DormitoryNotes.Spike
                 .EmitSignal(Button.SignalName.Pressed);
 
             // P9-D3：同机位 150% + 高对比（只改本进程内存态，不写 user:// 配置）
-            UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
+            // 2026-12-29：补 125% 中间档实拍（三张），验证 125% 也不叠字。
+            UI.HudTheme.SetFontScale(GetTree().Root, 1.25f);
             UI.HudTheme.SetHighContrast(GetTree().Root, true);
+            settings.Close();
+            settings.Open();
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), A11yGameplay125Path);
+
+            UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
             settings.Close();
             settings.Open(); // Refresh 两键文案到 150%/高
             await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), A11yGameplayShotPath);
+            // 2026-12-29：150% 字号下的对话面板实拍（6 行选项行距/右上四键/旁白条的布局验证）。
+            settings.Close();
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            await CaptureDialogue(dialogueShot =>
+            {
+                dialogueShot.StartDialogue(MakeNpc("roommate_a", "周晚", makeErrandChoice: false));
+                dialogueShot.DebugAdvance();
+            }, DialogueA11y150Path);
             UI.HudTheme.SetFontScale(GetTree().Root, 1f);
             UI.HudTheme.SetHighContrast(GetTree().Root, false);
             await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
@@ -151,12 +167,15 @@ namespace DormitoryNotes.Spike
                 ItemId = "battery", DisplayName = "电池",
                 Description = "给手电筒补充 50% 电量。",
                 Effect = Core.Data.ItemUseEffect.Battery, EffectAmount = 50f, MaxStack = 4,
+                // 2026-12-29：与真实内容库一致挂程序化图标（旧夹具没挂 Icon，截图里是 44pt 首字回退）。
+                Icon = UI.ItemIconFactory.Get("battery"),
             }, 3);
             invSys.Add(new Core.Data.ItemData
             {
                 ItemId = "notebook", DisplayName = "笔记本",
                 Description = "封面写着\"值日记录\"。",
                 Effect = Core.Data.ItemUseEffect.None, MaxStack = 1,
+                Icon = UI.ItemIconFactory.Get("notebook"),
             }, 1);
             invShot.DebugOpen(); // Tab 语义：Playing→Paused
             await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
@@ -212,8 +231,22 @@ namespace DormitoryNotes.Spike
             await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
 
             // P9-D3 可访问性实拍：150% + 高对比（只改本进程内存态，不写 user:// 配置）
-            UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
+            // 2026-12-29：先拍 125% 档结局/设置/主菜单，再拍 150% 档。
+            UI.HudTheme.SetFontScale(GetTree().Root, 1.25f);
             UI.HudTheme.SetHighContrast(GetTree().Root, true);
+            endingShot.ShowEnding(Core.EndingTrack.E4_Numb, 40f, 55f, 3, 61);
+            await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), EndingA11y125ShotPath);
+            endingShot.ContinueToMainMenu();
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            settings.Open();
+            await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), A11ySettings125ShotPath);
+            settings.Close();
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            SaveShot(GetViewport().GetTexture().GetImage(), A11yMainMenu125ShotPath);
+
+            UI.HudTheme.SetFontScale(GetTree().Root, 1.5f);
             endingShot.ShowEnding(Core.EndingTrack.E4_Numb, 40f, 55f, 3, 61);
             await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
             SaveShot(GetViewport().GetTexture().GetImage(), EndingA11yShotPath);
@@ -237,11 +270,15 @@ namespace DormitoryNotes.Spike
         private static string SettingsShotPath => ReportPaths.ShotFile("p1e-settings-screenshot.png");
         private static string SavePanelShotPath => ReportPaths.ShotFile("p1e-savepanel-screenshot.png");
 
-        // P9-D3：150% 字号 + 高对比的固定实拍（报告引用，不入库）
+        // P9-D3：150% 字号 + 高对比的固定实拍（报告引用，不入库）；2026-12-29 补 125% 中间档
         private static string A11yGameplayShotPath => ReportPaths.ShotFile("p1e-a11y-hud-150.png");
         private static string A11ySettingsShotPath => ReportPaths.ShotFile("p1e-a11y-settings-150.png");
         private static string A11yMainMenuShotPath => ReportPaths.ShotFile("p1e-a11y-mainmenu-150.png");
         private static string EndingA11yShotPath => ReportPaths.ShotFile("p1e-a11y-ending-150.png");
+        private static string A11yGameplay125Path => ReportPaths.ShotFile("p1e-a11y-hud-125.png");
+        private static string A11ySettings125ShotPath => ReportPaths.ShotFile("p1e-a11y-settings-125.png");
+        private static string A11yMainMenu125ShotPath => ReportPaths.ShotFile("p1e-a11y-mainmenu-125.png");
+        private static string EndingA11y125ShotPath => ReportPaths.ShotFile("p1e-a11y-ending-125.png");
 
         private static void SaveShot(Godot.Image image, string path)
         {
@@ -250,6 +287,8 @@ namespace DormitoryNotes.Spike
                 ? $"P1E_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()}"
                 : $"P1E_SHOT_FAILED {err}");
         }
+
+        private static string DialogueA11y150Path => ReportPaths.ShotFile("p1e-a11y-dialogue-150.png");
 
         /// <summary>按控件当前屏幕矩形中心投递一次真实左键按下+抬起（M7AM 按钮回归）。</summary>
         private void ClickViewport(Vector2 position)

@@ -46,7 +46,13 @@ namespace DormitoryNotes.UI
 
         public override void _UnhandledInput(InputEvent e)
         {
-            if (_isOpen && e.IsActionPressed("ui_cancel") && e is InputEventKey key && !key.Echo)
+            // Android 返回键不保证映射进 ui_cancel（PausePanel 同口径）：Key.Back 也走同一条关闭。
+            // 2026-12-29 真机复验发现：地图/任务本子提示已改「返回键 关闭/合上本子」，
+            // 但此前只认 ui_cancel，真机按返回键面板不关。
+            bool isBack = e is InputEventKey back && back.Pressed && !back.Echo &&
+                          (back.Keycode == Key.Back || back.PhysicalKeycode == Key.Back);
+            if (_isOpen && (e.IsActionPressed("ui_cancel") || isBack)
+                && e is InputEventKey key && !key.Echo)
             {
                 CloseFromEscape();
                 GetViewport().SetInputAsHandled();

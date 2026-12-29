@@ -59,6 +59,25 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
+        public void SharedDefaultKeyE_CanBeRestored_ButThirdActionCannotStealIt()
+        {
+            KeyBindingRules.ResetDefaults();
+
+            // 2026-12-29（UI 审查）：交互 / 对话推进默认同为 E（上下文互斥）。
+            // 先把对话推进改到 F，再改回默认 E 必须放行——旧实现把它当冲突拒绝。
+            Assert.True(KeyBindingRules.TrySet(InputActions.DialogueAdvance, Key.F, out _));
+            Assert.True(KeyBindingRules.TrySet(InputActions.DialogueAdvance, Key.E, out string? conflict));
+            Assert.Null(conflict);
+            Assert.Equal(Key.E, KeyBindingRules.Get(InputActions.DialogueAdvance));
+            Assert.Equal(Key.E, KeyBindingRules.Get(InputActions.Interact));
+
+            // 其它动作（跳跃默认空格）不能抢 E：仍按与「交互」冲突拒绝。
+            Assert.False(KeyBindingRules.TrySet(InputActions.Jump, Key.E, out string? jumpConflict));
+            Assert.Equal(InputActions.Interact, jumpConflict);
+            Assert.Equal(Key.Space, KeyBindingRules.Get(InputActions.Jump));
+        }
+
+        [Fact]
         public void TrySetRejectsEscapeAndNone()
         {
             KeyBindingRules.ResetDefaults();

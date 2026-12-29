@@ -15,12 +15,17 @@ namespace DormitoryNotes.UI
     /// CreateTween().TweenProperty(modulate:a)（帧驱动等价）；WaitForSeconds →
     /// GetTree().CreateTimer；CanvasGroup → Modulate:A + MouseFilter.Ignore（不挡射线）。
     /// </summary>
-    public partial class NoticePanel : Control
+    public partial class NoticePanel : Control, IFontScaleAware
     {
         private Label? _noticeText;
         /// <summary>通知条根控件（用于对话时上移，避免压住对话框选项）。</summary>
         private Control? _panelRoot;
         private float _baseBottom = 150f;
+        /// <summary>2026-12-29 字号档：通知条当前尺寸（100% 为 620×40），随字号档一起放大。</summary>
+        private float _noticeWidth = 620f;
+        private float _noticeHeight = 40f;
+        /// <summary>对话进行中（通知条抬到顶部 110px）；字号档变化时据此重算位置。</summary>
+        private bool _atTop;
         /// <summary>淡入淡出的实际作用节点。源仓 CanvasGroup 挂在通知条根物体（背景+文本是其子），
         /// 故这里由 Bind 传入根控件；Godot 迁移初版把驱动节点建成了背景/文本的兄弟，
         /// 其 Modulate 只影响自身（空壳），背景与文案永远全亮——第三轮「自动存档提示常驻」根因。</summary>
@@ -79,17 +84,43 @@ namespace DormitoryNotes.UI
             _baseBottom = baseBottom;
             // 绑定即隐藏（源仓 CanvasGroup 初值 alpha=0，占位/背景不上屏）
             _fadeRoot.Modulate = new Color(1, 1, 1, 0f);
+            ApplyFontScaleLayout(HudTheme.FontScale);
+        }
+
+        /// <summary>
+        /// 字号档布局（2026-12-29）：通知条 620×40 随字号等比放大（150% → 930×60），
+        /// 长消息（如 26 字的"不在宿舍范围内…"）不会顶出胶囊底；对话抬顶态按新高度重算。
+        /// </summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            float s = Mathf.Max(1f, scale);
+            _noticeWidth = 620f * s;
+            _noticeHeight = 40f * s;
+            if (_panelRoot == null)
+                return;
+
+            if (_panelRoot.GetNodeOrNull<Control>("Background") is Control bg)
+                bg.Size = new Vector2(_noticeWidth, _noticeHeight);
+            if (_noticeText != null)
+                _noticeText.Size = new Vector2(_noticeWidth, _noticeHeight);
+
+            if (_atTop)
+                SetTop(110f * s);
+            else
+                SetBottom(_baseBottom);
         }
 
         /// <summary>对话时把通知条抬到屏幕上方，避免盖住对话框选项；结束后回原位。</summary>
         private void OnDialogueStarted(DialogueStartedEvent e)
         {
             // 顶部中央比“对话框正上方”更不挡人物/场景；对话框在底部 86–426px。
-            SetTop(110f);
+            _atTop = true;
+            SetTop(110f * Mathf.Max(1f, HudTheme.FontScale));
         }
 
         private void OnDialogueEnded(DialogueEndedEvent e)
         {
+            _atTop = false;
             SetBottom(_baseBottom);
         }
 
@@ -98,9 +129,8 @@ namespace DormitoryNotes.UI
             if (_panelRoot == null)
                 return;
 
-            float height = Mathf.Max(40f, _panelRoot.Size.Y);
             float viewportHeight = _panelRoot.GetViewportRect().Size.Y;
-            SetBottom(Mathf.Max(0f, viewportHeight - top - height));
+            SetBottom(Mathf.Max(0f, viewportHeight - top - _noticeHeight));
         }
 
         private void SetBottom(float bottom)
@@ -108,9 +138,10 @@ namespace DormitoryNotes.UI
             if (_panelRoot == null)
                 return;
 
-            float height = Mathf.Max(40f, _panelRoot.Size.Y);
-            _panelRoot.OffsetTop = -(bottom + height);
+            _panelRoot.OffsetTop = -(bottom + _noticeHeight);
             _panelRoot.OffsetBottom = -bottom;
+            _panelRoot.OffsetLeft = -_noticeWidth / 2f;
+            _panelRoot.OffsetRight = _noticeWidth / 2f;
         }
 
         private void OnItemPickedUp(ItemPickedUpEvent e)

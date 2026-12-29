@@ -43,7 +43,7 @@ namespace DormitoryNotes.Spike
             UI.HUDManager hud = UI.HudCanvasBuilder.Build(this);
 
             EventBus.Publish(new QuestStartedEvent("早自习",
-                "到教室坐下，把书翻开", "教室门口", isFake: false));
+                "进教学楼，到一楼教室门口", "教室门口", isFake: false));
             EventBus.Publish(new QuestProgressedEvent("教学楼入口", 13f, withinDisplayRange: true));
             EventBus.Publish(new InteractionPromptChangedEvent(true, "[E] 交互"));
             EventBus.Publish(new StaminaChangedEvent(86f, 62f));

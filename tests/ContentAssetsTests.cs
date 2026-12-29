@@ -145,6 +145,9 @@ namespace DormitoryNotesGodot.Tests
             Assert.Equal(expected.RequesterNpcId, actual.RequesterNpcId);
             Assert.Equal(expected.Title, actual.Title);
             Assert.Equal(expected.Description, actual.Description);
+            // 导航审查 2026-12-29：取物/交付阶段的地点显示名
+            Assert.Equal(expected.ItemPlaceName, actual.ItemPlaceName);
+            Assert.Equal(expected.DeliverPlaceName, actual.DeliverPlaceName);
             Assert.Equal(expected.ItemId, actual.ItemId);
             Assert.Equal(expected.ItemCount, actual.ItemCount);
             Assert.Equal(expected.AcceptFrom, actual.AcceptFrom);
@@ -169,6 +172,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 Id = "errand_breakfast", RequesterNpcId = "roommate_a", Title = "帮周晚带早餐",
                 Description = "早自习前答应了她：早餐时段内去食堂窗口取一份早餐，再回宿舍楼前广场交给她。过了早餐时段就作废。",
+                ItemPlaceName = "食堂早餐窗口", DeliverPlaceName = "宿舍楼前广场·周晚",
                 ItemId = "canteen_breakfast", ItemCount = 1,
                 AcceptFrom = TimePeriod.Dawn, AcceptTo = TimePeriod.MorningStudy,
                 DeadlinePeriod = TimePeriod.Breakfast,
@@ -182,6 +186,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 Id = "errand_bring_meal", RequesterNpcId = "roommate_a", Title = "帮周晚带午饭",
                 Description = "周晚中午被组长留住帮忙，托你午餐时段去食堂窗口取一份便当，再交给她。过了午餐时段就作废。",
+                ItemPlaceName = "食堂便当柜", DeliverPlaceName = "宿舍楼前广场·周晚",
                 ItemId = "lunch_box", ItemCount = 1,
                 AcceptFrom = TimePeriod.Lunch, AcceptTo = TimePeriod.Lunch, DeadlinePeriod = TimePeriod.Lunch,
                 TrustReward = 8, SanityReward = 2f,
@@ -193,6 +198,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 Id = "errand_reserve_seat", RequesterNpcId = "roommate_a", Title = "帮周晚占座",
                 Description = "午休时周晚要去自习室，托你趁午休去教学楼步道取一张占座条，再交给她。过了午休时段就作废。",
+                ItemPlaceName = "教学楼步道", DeliverPlaceName = "宿舍楼前广场·周晚",
                 ItemId = "seat_tag", ItemCount = 1,
                 AcceptFrom = TimePeriod.NoonBreak, AcceptTo = TimePeriod.NoonBreak,
                 DeadlinePeriod = TimePeriod.NoonBreak,
@@ -205,6 +211,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 Id = "errand_copy_homework", RequesterNpcId = "roommate_a", Title = "帮周晚抄作业",
                 Description = "晚自习后周晚要补作业，托你自由活动时段取一叠作业纸，再交给她。过了自由活动时段就作废。",
+                ItemPlaceName = "教学楼步道", DeliverPlaceName = "宿舍楼前广场·周晚",
                 ItemId = "homework_sheet", ItemCount = 1,
                 AcceptFrom = TimePeriod.FreeTime, AcceptTo = TimePeriod.FreeTime,
                 DeadlinePeriod = TimePeriod.FreeTime,
@@ -218,6 +225,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 Id = "errand_roster", RequesterNpcId = "roommate_c", Title = "替赵蕾领值日表",
                 Description = "教务重印值日表，赵蕾托你清晨去教导处领一沓空白表，晨练前交到她手里。过了晨练就作废——表头等着填名字。",
+                ItemPlaceName = "二号楼（教务处）门口", DeliverPlaceName = "宿舍楼前广场·赵蕾",
                 ItemId = "duty_roster", ItemCount = 1,
                 AcceptFrom = TimePeriod.Dawn, AcceptTo = TimePeriod.Dawn,
                 DeadlinePeriod = TimePeriod.MorningExercise,
@@ -230,6 +238,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 Id = "errand_parcel", RequesterNpcId = "roommate_b", Title = "替李笑取包裹",
                 Description = "李笑的家里寄了包裹到传达室，扣了两天。她托你下了晚自习顺路捎回来，熄灯前交给她。过了时段传达室落锁，这趟作废。",
+                ItemPlaceName = "传达室门口", DeliverPlaceName = "宿舍楼前广场·李笑",
                 ItemId = "mail_parcel", ItemCount = 1,
                 AcceptFrom = TimePeriod.EveningStudy, AcceptTo = TimePeriod.EveningStudy,
                 DeadlinePeriod = TimePeriod.DormitoryDuty,
@@ -237,6 +246,30 @@ namespace DormitoryNotesGodot.Tests
                 ExpireNotice = "传达室落了锁，包裹还压在架子上——这趟作废。",
                 Repeatable = true
             }, Resolve(library, "errand_parcel"));
+        }
+
+        // 导航审查（2026-12-29）阶段 4：每趟跑腿都有取物/交付两段地点名，
+        // 且取物地点名与任务描述里的去向一致（文案-位置冲突回归门禁）。
+        [Theory]
+        [InlineData("errand_breakfast", "食堂")]
+        [InlineData("errand_bring_meal", "食堂")]
+        [InlineData("errand_reserve_seat", "教学楼步道")]
+        [InlineData("errand_copy_homework", "教学楼步道")]
+        [InlineData("errand_roster", "二号楼")]
+        [InlineData("errand_parcel", "传达室")]
+        public void Errands_PlaceNames_PresentAndMatchDescription(string errandId, string itemPlaceKeyword)
+        {
+            var (library, _, errors) = BuildStandard();
+            Assert.Empty(errors);
+
+            ErrandDef def = Resolve(library, errandId);
+            Assert.False(string.IsNullOrWhiteSpace(def.ItemPlaceName));
+            Assert.False(string.IsNullOrWhiteSpace(def.DeliverPlaceName));
+            Assert.NotEqual(def.Title, def.ItemPlaceName);
+            Assert.NotEqual(def.Title, def.DeliverPlaceName);
+            Assert.Contains(itemPlaceKeyword, def.ItemPlaceName);
+            Assert.Contains("宿舍楼前广场", def.DeliverPlaceName);
+            Assert.Contains("·", def.DeliverPlaceName);
         }
 
         private static ErrandDef Resolve(ContentLibrary library, string errandId)

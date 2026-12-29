@@ -1177,12 +1177,20 @@ public partial class CampusSpike : Node3D
     /// (−28.5,0,16/30/38) 沿教学楼东侧步道（间距 14/8）；包裹 (6,0,38) 宿舍广场东南
     /// （离主楼门 >5m、不压主干道）。
     /// spike 映射：食堂西墙（朝主干道，Unity 同侧语义）↔ spike 食堂西脸 x=11，
-    /// 沿墙 z 由 Unity 门 z=26 ↔ spike 墙中心 z=−45 推得（22→−41、16→−35）；
-    /// 教学步道线 x=−28.5 ↔ spike 主干道西缘 x=−4.5（中心对齐 x=−0.5 会落路心挡
-    /// 走点动线，退到路缘——与课代表右向残差同款待拍板注记），沿路 z 由教学楼门
-    /// z≈10.2 ↔ spike 门前 z=−52 推得（16→−46.2、30→−32.2、38→−24.2，间距 14/8 保持）；
-    /// 包裹柱按宿舍门局部系（前 5m/右 −4m）→ (20,0,−73.5)。
-    /// 提示语/时段门控/关闭文案全部逐字（见各行）；构造=Unity 各 Box 尺寸/颜色直译。
+    /// 沿墙 z 由 Unity 门 z=26 ↔ spike 墙中心 z=−45 推得（22→−41、16→−35）。
+    /// 2026-12-29 任务指引审查·阶段 4（文案-位置冲突）改四处立柱摆位：
+    ///   • 占座条 / 作业纸：原沿主干道西缘 (−4.5,−46.2 / −32.2)，文案却写"教学楼步道 /
+    ///     讲台抽屉"；改立教学楼南门前步道 Path_Teaching（x −24..−4、z −54..−50）内：
+    ///     占座条 (−5.6,−52.0)、作业纸 (−17.6,−52.4)，避开活动点 Rec_Reading (−22,−51.5)、
+    ///     配电箱 (−14,−53.4) 与南门 (x≈−14)；提示语由"讲台抽屉 / 作业本"改为"步道柜格"
+    ///     （模型是钢柱+木柜 help_source_kit_s61，不是讲台/作业本）。
+    ///   • 值日表：文案写"教导处门口"，原柱却在主干道 (−4.5,−24.2)；教导处=二号楼（序章
+    ///     "进门左手第二栋楼"），新柱 (−12.2,−66.8) 立二号楼南门口（南墙 z=−68.5 外 1.7m、
+    ///     门廊东柱 (−10.75,−67.1) 西 1.4m、门洞东 2m）。
+    ///   • 包裹：文案写"去传达室领"，原柱却在宿舍广场 (20,−73.5)（离传达室约 71m）；新柱
+    ///     (12.9,−5.4) 贴传达室北墙外（北墙 z=−4.5 外 0.9m、北门洞 x 10.55..11.45 东侧
+    ///     1.5m，柜台/领件窗一侧）。
+    /// 提示语/时段门控/关闭文案其余逐字（见各行）；构造=Unity 各 Box 尺寸/颜色直译。
     /// </summary>
     private void BuildErrandSources(Node3D campus)
     {
@@ -1254,20 +1262,22 @@ public partial class CampusSpike : Node3D
         BuildOneHelpSource(help, "HelpSource_LunchBox", new Vector3(11.2f, 0, -35),
             library.ItemById("lunch_box")!, 1, Core.Data.ContentAssets.ErrandBringMealId,
             TimePeriod.Lunch, "从柜台上拿一份便当", "便当柜收了。明天午休再来。");
-        BuildOneHelpSource(help, "HelpSource_SeatTag", new Vector3(-4.5f, 0, -46.2f),
+        // 2026-12-29 阶段 4：占座条/作业纸移到教学楼前步道（见方法注释），提示语从讲台/作业本改为步道柜格
+        BuildOneHelpSource(help, "HelpSource_SeatTag", new Vector3(-5.6f, 0, -52.0f),
             library.ItemById("seat_tag")!, 1, Core.Data.ContentAssets.ErrandReserveSeatId,
-            TimePeriod.NoonBreak, "从讲台抽屉拿一张占座条", "占座条发完了。明天午休再来。");
-        BuildOneHelpSource(help, "HelpSource_Homework", new Vector3(-4.5f, 0, -32.2f),
+            TimePeriod.NoonBreak, "从步道柜格里抽一张占座条", "占座条发完了。明天午休再来。");
+        BuildOneHelpSource(help, "HelpSource_Homework", new Vector3(-17.6f, 0, -52.4f),
             library.ItemById("homework_sheet")!, 1, Core.Data.ContentAssets.ErrandCopyHomeworkId,
-            TimePeriod.FreeTime, "从作业本里抽一叠空白纸", "作业纸用完了。明天自由活动再来。");
+            TimePeriod.FreeTime, "从步道柜格里抽一叠空白纸", "作业纸用完了。明天自由活动再来。");
 
         // ── T5b 两柱（值日表 Dawn / 包裹 EveningStudy；Unity BuildT5bErrandSources 直译）──
         var t5b = new Node3D { Name = "T5bErrandSources" };
         campus.AddChild(t5b);
-        BuildOneHelpSource(t5b, "HelpSource_DutyRoster", new Vector3(-4.5f, 0, -24.2f),
+        // 2026-12-29 阶段 4：值日表回二号楼南门口、包裹回传达室北墙外（与文案"教导处/传达室"一致）
+        BuildOneHelpSource(t5b, "HelpSource_DutyRoster", new Vector3(-12.2f, 0, -66.8f),
             library.ItemById("duty_roster")!, 1, Core.Data.ContentAssets.ErrandRosterId,
             TimePeriod.Dawn, "从教导处门口的夹板上抽一沓空白值日表", "表领完了。明儿早起再来。");
-        BuildOneHelpSource(t5b, "HelpSource_MailParcel", new Vector3(20, 0, -73.5f),
+        BuildOneHelpSource(t5b, "HelpSource_MailParcel", new Vector3(12.9f, 0, -5.4f),
             library.ItemById("mail_parcel")!, 1, Core.Data.ContentAssets.ErrandParcelId,
             TimePeriod.EveningStudy, "跟传达室报名字领包裹", "传达室落了锁。明儿下了晚自习再来。");
     }
@@ -1417,8 +1427,8 @@ public partial class CampusSpike : Node3D
     /// 源仓：组 (3,0,37.6) yaw0，Shell 0.9×2.2×0.9 @ 局部 (0,1.1,0)（唯一碰撞体），
     /// 招牌「公共电话」@ (0,2.5,0.46)，组件 World.PhoneBooth，提示「给家里打个电话」。
     /// 提案落位：宿舍门锚 (16,-78.5) 的局部系 Δx=+1、Δz=−5.4（门前 5.4m、东偏 1m）
-    /// → (17,0,-73.1)，在广场水磨石内盘（装饰层无碰撞），距包裹柱 (20,-73.5) 3.0m
-    /// （>交互半径 2.5m）。
+    /// → (17,0,-73.1)，在广场水磨石内盘（装饰层无碰撞）。
+    /// （2026-12-29：包裹柱已从宿舍广场迁回传达室门口，与本亭不再相邻。）
     /// </summary>
     private void BuildPhoneBooth(Node3D group)
     {

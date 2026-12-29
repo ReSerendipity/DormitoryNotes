@@ -120,12 +120,22 @@ namespace DormitoryNotes.Core
         /// <summary>除 <paramref name="action"/> 外，是否有动作已占用该键。</summary>
         public static string? ConflictingAction(string action, Key key)
         {
+            Key actionDefault = Find(action)?.Default ?? Key.None;
             foreach (KeyBindingDef def in Definitions)
             {
                 if (def.Action == action)
                     continue;
-                if (CurrentBindings.TryGetValue(def.Action, out Key bound) && bound == key)
-                    return def.Action;
+                if (!CurrentBindings.TryGetValue(def.Action, out Key bound) || bound != key)
+                    continue;
+
+                // 2026-12-29（UI 审查）：默认表共享同一键的上下文互斥动作不算冲突——
+                // 「交互」与「对话推进」默认同为 E（游戏里一个只在探索态、一个只在对话态）。
+                // 仅当本次绑定就是该动作自己的默认键时放行（改回默认/恢复默认不再被拒）；
+                // 其它动作想抢 E（如把跳跃改到 E）仍按冲突拒绝。
+                if (actionDefault == key && def.Default == key)
+                    continue;
+
+                return def.Action;
             }
             return null;
         }

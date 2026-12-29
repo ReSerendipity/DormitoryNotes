@@ -15,7 +15,7 @@ namespace DormitoryNotes.UI
     /// Awake/OnEnable 订阅 → Bind 尾 + _ExitTree 退订（既证时序坑）；
     /// Cursor → Input.MouseMode（headless 无法观测，另以 CursorReleased 暴露同一决策）。
     /// </summary>
-    public partial class PausePanel : Control
+    public partial class PausePanel : Control, IFontScaleAware
     {
         private Control? _panelRoot;
         private Button? _resumeButton;
@@ -71,6 +71,27 @@ namespace DormitoryNotes.UI
             // 源仓 Start 的「启动即 Paused 时 Show」直译（建造期等价）
             if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Paused)
                 ShowPanel();
+            ApplyFontScaleLayout(HudTheme.FontScale);
+        }
+
+        /// <summary>
+        /// 字号档布局（2026-12-29 UI 审查 P1）：暂停标题 46pt 在 125%/150% 下会压到第一颗按钮
+        /// （「继续游戏」顶缘固定在偏移 130）——按档位把标题上移并同步放大其行框。
+        /// 100% 档与原坐标一致。
+        /// </summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            float s = Mathf.Max(1f, scale);
+            if (_panelRoot == null)
+                return;
+
+            if (_panelRoot.GetNodeOrNull<Control>("Title") is Control title)
+            {
+                float offsetY = 180f + 80f * (s - 1f);
+                float half = 32f * s;
+                title.OffsetTop = -offsetY - half;
+                title.OffsetBottom = -offsetY + half;
+            }
         }
 
         public override void _ExitTree()

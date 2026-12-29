@@ -42,6 +42,8 @@ namespace DormitoryNotes.UI
         public void Show(string title, string description, bool isFake)
         {
             SetText(title, description);
+            // 2026-12-29：描述换行后卡片高度随实测行数增长（HUDManager 负责重排）。
+            (GetParent() as IFontScaleAware)?.ApplyFontScaleLayout(HudTheme.FontScale);
             StartFadeIn();
 
             if (isFake)
@@ -56,6 +58,7 @@ namespace DormitoryNotes.UI
         public void ShowCompleted(string title)
         {
             SetText(title, string.Empty);
+            (GetParent() as IFontScaleAware)?.ApplyFontScaleLayout(HudTheme.FontScale);
             StartFadeIn();
             ScheduleAutoHide(_completedVisibleDuration);
         }

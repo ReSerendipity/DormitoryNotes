@@ -12,9 +12,10 @@ namespace DormitoryNotes.UI
     /// 与 SettingsPanel 的关系：作为设置页的二级模态由「改键」按钮打开；
     /// 打开期间 SettingsPanel 不响应 Esc，Esc 先取消捕获、再关本面板。
     /// </summary>
-    public partial class KeyBindPanel : Control
+    public partial class KeyBindPanel : Control, IFontScaleAware
     {
         private Control? _root;
+        private Control? _scrim;
         private Label? _status;
         private Button? _closeButton;
         private Button? _resetButton;
@@ -53,6 +54,7 @@ namespace DormitoryNotes.UI
             IReadOnlyDictionary<string, Button> rows)
         {
             _root = root;
+            _scrim = root.GetParent()?.GetNodeOrNull<Control>(HudCanvasBuilder.ScrimName);
             _closeButton = close;
             _resetButton = reset;
             _status = status;
@@ -72,6 +74,7 @@ namespace DormitoryNotes.UI
                 _resetButton.Pressed += OnResetPressed;
 
             RefreshRows();
+            ApplyFontScaleLayout(HudTheme.FontScale);
         }
 
         public void Open()
@@ -82,6 +85,8 @@ namespace DormitoryNotes.UI
             _isOpen = true;
             _capturing = null;
             _root.Visible = true;
+            if (_scrim != null)
+                _scrim.Visible = true;
             SetStatus("点动作行后按新键；Esc 取消", new Color(0.78f, 0.80f, 0.84f));
             RefreshRows();
         }
@@ -95,6 +100,16 @@ namespace DormitoryNotes.UI
             _capturing = null;
             if (_root != null)
                 _root.Visible = false;
+            if (_scrim != null)
+                _scrim.Visible = false;
+        }
+
+        /// <summary>字号档布局（2026-12-29）：未改键窗 760×640 整体等比缩放（150% → 1140×960），
+        /// 10 行动作行距与按钮高度随字号放大，不再 40px 行距挤 30pt 文字。</summary>
+        public void ApplyFontScaleLayout(float scale)
+        {
+            if (_root != null)
+                FontScaleLayout.ScaleSubtree(_root, scale);
         }
 
         /// <summary>开始捕获某个动作的新键（面板按钮与自检共用）。</summary>

@@ -261,7 +261,9 @@ namespace DormitoryNotes.Core
                 if (data == null)
                     return "损坏";
 
-                return $"第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)} 压抑{data.PressureValue:F0}";
+                // 2026-12-29（UI 审查）：旧文案「第1天 12:30 压抑0」把机制数值裸拼在时间后（缺空格/缺单位），
+                // 与槽位「第N天 HH:MM · 地点」的摘要风格不统一 → 统一为「第N天 HH:MM · 压抑 X」。
+                return $"第{data.CurrentDay}天 {TimeRules.FormatTime(data.CurrentTime)} · 压抑 {data.PressureValue:0.#}";
             }
             catch (Exception e)
             {
