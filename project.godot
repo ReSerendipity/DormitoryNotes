@@ -14,8 +14,8 @@ config/name="DormitoryNotes"
 config/version="0.1.0"
 run/main_scene="res://src/Main.tscn"
 config/features=PackedStringArray("4.7", "C#")
-boot_splash/bg_color=Color(0.031, 0.043, 0.071, 1)
-boot_splash/image="res://assets/boot/splash.png"
+boot_splash/bg_color=Color(0.012, 0.016, 0.03, 1)
+boot_splash/image="res://assets/boot/splash_hero.png"
 
 [autoload]
 

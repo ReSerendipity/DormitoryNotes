@@ -40,6 +40,10 @@ namespace DormitoryNotes.UI
 
         private Tween? _introTween;
 
+        // 启动画面在位时，本菜单的封面推镜要等它淡出那一刻起算（见 ResolveBootIntro）。
+        private bool _bootCheckPending;
+        private bool _bootPending;
+
         public bool IsOpen => _panelRoot != null && _panelRoot.Visible;
 
         public void Bind(Control panelRoot, Button newGame, Button continueGame, Button load,
@@ -93,12 +97,41 @@ namespace DormitoryNotes.UI
             else
                 HidePanel();
             ApplyFontScaleLayout(HudTheme.FontScale);
+
+            // 启动画面在 Bind 之后才装（CampusSpike 的建造序），此刻读不到它的在位状态；
+            // 推到本帧末再判：启动画面还在位就等它的退场信号再播封面推镜。
+            CallDeferred(nameof(ResolveBootIntro));
         }
 
         /// <summary>
-        /// 字号档布局（2026-12-29 UI 审查 P1）：主菜单标题 52pt 与副标题 18pt 的间距按档位拉开——
-        /// 旧版副标题钉死在 y=196，125% 起标题行高就把副标题压穿。100% 档与原坐标一致
-        /// （标题 120..200、副标题 196..228）。
+        /// 判定启动画面是否在位：在位则本菜单的封面推镜等启动画面淡出那一刻起算
+        /// （两处动画各自跑的话，主菜单推镜会被启动画面整段盖住）；
+        /// 不在位（headless / 截图模式）则直接播，不留空窗。
+        /// </summary>
+        public void ResolveBootIntro()
+        {
+            _bootCheckPending = false;
+            if (BootSplash.IsActive)
+            {
+                _bootPending = true;
+                BootSplash.FadeOutStarted += OnBootFadeOutStarted;
+                return;
+            }
+            if (IsOpen)
+                PlayIntro();
+        }
+
+        private void OnBootFadeOutStarted()
+        {
+            _bootPending = false;
+            if (IsOpen)
+                PlayIntro();
+        }
+
+        /// <summary>
+        /// 字号档布局（2026-12-31 重构）：标题块改为「金条 + 大标题 + 副标题」的容器构件，
+        /// 内部绝对版式随字号档重排——标题行高按字号放大，副标题跟在标题下方（旧版副标题钉死在
+        /// y=196，125% 起标题行高就会把副标题压穿）。
         /// </summary>
         public void ApplyFontScaleLayout(float scale)
         {
@@ -106,16 +139,20 @@ namespace DormitoryNotes.UI
             if (_panelRoot == null)
                 return;
 
-            if (_panelRoot.GetNodeOrNull<Control>("Title") is Control title)
+            Control? block = _panelRoot.GetNodeOrNull<Control>("TitleBlock");
+            if (block == null)
+                return;
+
+            if (block.GetNodeOrNull<Label>("Title") is Label title)
             {
-                title.OffsetTop = 120f;
-                title.OffsetBottom = 120f + 80f * s;
-            }
-            if (_panelRoot.GetNodeOrNull<Control>("Subtitle") is Control subtitle)
-            {
-                float top = 116f + 80f * s; // 100%: 196
-                subtitle.OffsetTop = top;
-                subtitle.OffsetBottom = top + 32f * s;
+                title.AddThemeFontSizeOverride("font_size", HudTheme.ScaledFontSize(MenuSkin.TitleSize));
+                float titleH = MenuSkin.TitleSize * s * 1.55f;
+                HudTheme.PlaceTopLeft(title, 0f, 24f, 900f, titleH);
+                if (block.GetNodeOrNull<Label>("Subtitle") is Label subtitle)
+                {
+                    subtitle.AddThemeFontSizeOverride("font_size", HudTheme.ScaledFontSize(MenuSkin.SubtitleSize));
+                    HudTheme.PlaceTopLeft(subtitle, 6f, 24f + titleH + 8f, 900f, 30f * s);
+                }
             }
         }
 
@@ -123,6 +160,7 @@ namespace DormitoryNotes.UI
         {
             EventBus.Unsubscribe<GameStateChangedEvent>(OnGameStateChanged);
             EventBus.Unsubscribe<SaveCompletedEvent>(OnSaveCompleted);
+            BootSplash.FadeOutStarted -= OnBootFadeOutStarted;
         }
 
         private void OnGameStateChanged(GameStateChangedEvent e)
@@ -152,7 +190,9 @@ namespace DormitoryNotes.UI
                 _host.Visible = true;
             HideConfirm();
             RefreshContinue();
-            PlayIntro();
+            // 启动画面还在位（或尚未判定）时先不播：等退场信号，避免两段动画各跑各的。
+            if (!_bootCheckPending && !_bootPending)
+                PlayIntro();
 
             if (DisplayServer.GetName() != "headless")
                 Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -198,14 +238,16 @@ namespace DormitoryNotes.UI
 
             var items = new Control?[]
             {
-                _panelRoot.GetNodeOrNull<Control>("Title"),
-                _panelRoot.GetNodeOrNull<Control>("Subtitle"),
+                _panelRoot.GetNodeOrNull<Control>("TitleBlock/Accent"),
+                _panelRoot.GetNodeOrNull<Control>("TitleBlock/Title"),
+                _panelRoot.GetNodeOrNull<Control>("TitleBlock/Subtitle"),
                 _newGameButton,
                 _continueButton,
                 _loadButton,
                 _settingsButton,
                 _quitButton,
                 _panelRoot.GetNodeOrNull<Control>("Hint"),
+                _panelRoot.GetNodeOrNull<Control>("Version"),
             };
 
             foreach (Control? item in items)
@@ -232,8 +274,9 @@ namespace DormitoryNotes.UI
 
             if (cover != null)
             {
+                // 推镜 3.2s：启动画面淡出后接着推，7s 会让玩家对着静止画面发呆。
                 cover.Scale = new Vector2(1.035f, 1.035f);
-                _introTween.TweenProperty(cover, "scale", Vector2.One, 7f)
+                _introTween.TweenProperty(cover, "scale", Vector2.One, 3.2f)
                     .SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
             }
 

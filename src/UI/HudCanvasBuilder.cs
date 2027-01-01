@@ -1288,10 +1288,10 @@ namespace DormitoryNotes.UI
             backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             host.AddChild(backdrop);
 
-            Control box = MakeBox(host, "Box", 1920f, 1080f, new Color(0.04f, 0.04f, 0.05f, 0.96f));
+            // 墨底 Box：封面页底衬（1920×1080，aspect=expand 下必须整屏）。
+            Control box = MakeBox(host, "Box", 1920f, 1080f, MenuSkin.Ink);
 
-            // P1e 之后的封面修补：不再是一整块黑底 + 五颗按钮。
-            // 底图用当前版本的一张干净夜景取景（无 HUD），上面压暗保证标题可读。
+            // 封面：AI 夜景校门（斜侧构图——门楼偏右、左侧是空旷的湿沥青广场与远山灯火）。
             var cover = new TextureRect
             {
                 Name = "Cover",
@@ -1304,58 +1304,55 @@ namespace DormitoryNotes.UI
             };
             box.AddChild(cover);
 
+            // 统一色调：极轻的冷蓝压色，把画面往 UI 的墨蓝夜底靠。
             var tint = new ColorRect
             {
                 Name = "CoverTint",
-                Color = new Color(0.015f, 0.02f, 0.03f, 0.58f),
+                Color = new Color(0.015f, 0.020f, 0.030f, 0.22f),
                 Position = Vector2.Zero,
                 Size = new Vector2(1920f, 1080f),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
             };
             box.AddChild(tint);
 
-            Label title = HudTheme.MakeLabel("Title", 52, HorizontalAlignment.Center);
-            HudTheme.PlaceTopCenter(title, 120f, 900f, 80f);
-            title.Text = "住校手记";
-            title.AddThemeConstantOverride("outline_size", 10);
-            title.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.62f));
-            box.AddChild(title);
+            // 暗角层：上暗 → 中透 → 下暗。标题与菜单落在稳定的暗底上，画面中心保持通透。
+            MenuSkin.MakeVignette(box, "Vignette");
 
-            Label subtitle = HudTheme.MakeLabel("Subtitle", 18, HorizontalAlignment.Center);
-            HudTheme.PlaceTopCenter(subtitle, 196f, 900f, 32f);
-            subtitle.Text = "一个学期，一点一点渗进来的日常";
-            subtitle.AddThemeConstantOverride("outline_size", 6);
-            subtitle.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.55f));
-            box.AddChild(subtitle);
+            // 底部暗带：把底部横排菜单与巨幅标题压到一条稳定的暗带上（电影片尾字幕的压法）。
+            MenuSkin.MakeBottomScrim(box, "BottomScrim", 0.80f);
 
-            // 按钮栈底衬：封面是亮窗教学楼，浅色按钮直接压上去文字发灰。
-            // 加一块半透明深色圆角卡，把五个按钮从背景里“托”出来。
-            Panel menuCard = HudTheme.MakeRoundedPanel("MenuCard",
-                new Vector2(360f, 380f), 20, new Color(0.028f, 0.040f, 0.060f, 0.62f), borderAlpha: 0.38f);
-            HudTheme.PlaceCenter(menuCard, 56f, 360f, 380f);
-            box.AddChild(menuCard);
+            // 巨幅标题：落左下，与开机启动画面同一构件（MenuSkin.MakeTitleBlock）。
+            // 画面上方那四个真实金色校名是主角，UI 不去压它。
+            Control titleBlock = MenuSkin.MakeTitleBlock(box, "TitleBlock",
+                "住校手记", "一个学期，一点一点渗进来的日常", MenuSkin.TitleSizeLarge);
+            HudTheme.PlaceBottomLeft(titleBlock, 120f, 176f, 900f, 190f);
 
-            Button newGame = PanelFactory.MakeCenteredButton(box, "NewGameButton", "新开局",
-                0f, 80f, 260f, 52f);
-            Button continueGame = PanelFactory.MakeCenteredButton(box, "ContinueButton", "继续",
-                0f, 12f, 260f, 52f);
-            Button loadGame = PanelFactory.MakeCenteredButton(box, "LoadButton", "读档",
-                0f, -56f, 260f, 52f);
-            Button settings = PanelFactory.MakeCenteredButton(box, "SettingsButton", "设置",
-                0f, -124f, 260f, 52f);
-            Button quit = PanelFactory.MakeCenteredButton(box, "QuitButton", "退出",
-                0f, -192f, 260f, 52f);
-            foreach (Button button in new[] { newGame, continueGame, loadGame, settings, quit })
-                LightenMainMenuButton(button);
+            // 底部横排菜单：五项一字排开，各带一条金色下划线（悬停时自左铺满）。
+            MenuItem newGame = MenuSkin.MakeTab(box, "NewGameButton", "新开局");
+            MenuItem continueGame = MenuSkin.MakeTab(box, "ContinueButton", "继续");
+            MenuItem loadGame = MenuSkin.MakeTab(box, "LoadButton", "读档");
+            MenuItem settings = MenuSkin.MakeTab(box, "SettingsButton", "设置");
+            MenuItem quit = MenuSkin.MakeTab(box, "QuitButton", "退出");
+            MenuItem[] menuItems = { newGame, continueGame, loadGame, settings, quit };
+            for (int i = 0; i < menuItems.Length; i++)
+            {
+                MenuItem item = menuItems[i];
+                HudTheme.PlaceBottomLeft(item, 120f + i * 232f, 28f, 200f, MenuSkin.ItemHeight);
+            }
 
-            Label hint = HudTheme.MakeLabel("Hint", 14, HorizontalAlignment.Center);
-            HudTheme.PlaceBottomCenter(hint, 30f, 1540f, 24f);
-            hint.Text = MobileUi
+            // 脚注：操作提示贴在菜单行上方靠右，版本号落在菜单行最右端。
+            Label hint = MenuSkin.MakeFootnote("Hint", MobileUi
                 ? "左侧摇杆移动 · 右侧拖动转视角 · 右下按钮 跑/蹲/视/用/跳 · 返回键 暂停"
-                : "WASD 移动 · 鼠标转视角 · E 交互 · Tab 背包 · J 任务 · M 地图 · O 设置 · F1 操作说明 · Esc 暂停";
-            hint.AddThemeConstantOverride("outline_size", 6);
-            hint.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.6f));
+                : "WASD 移动 · 鼠标转视角 · E 交互 · Tab 背包 · J 任务 · M 地图 · O 设置 · F1 操作说明 · Esc 暂停",
+                HorizontalAlignment.Right);
+            HudTheme.PlaceBottomRight(hint, 120f, 104f, 1000f, 22f);
             box.AddChild(hint);
+
+            Label version = MenuSkin.MakeFootnote("Version",
+                "v" + ProjectSettings.GetSetting("application/config/version", "0.0.0").ToString(),
+                HorizontalAlignment.Right);
+            HudTheme.PlaceBottomRight(version, 120f, 28f, 200f, 22f);
+            box.AddChild(version);
 
             // 二次确认（覆盖自动档/退出）：源仓 Confirm 同款，PanelFactory 统一实现
             (Control confirmRoot, Label confirmText, Button yes, Button no) confirm =
@@ -1378,15 +1375,6 @@ namespace DormitoryNotes.UI
             return panel;
         }
 
-        private static void LightenMainMenuButton(Button button)
-        {
-            button.AddThemeColorOverride("font_color", new Color(0.96f, 0.94f, 0.88f));
-            button.AddThemeColorOverride("font_hover_color", new Color(1f, 0.86f, 0.56f));
-            button.AddThemeColorOverride("font_pressed_color", new Color(1f, 0.78f, 0.42f));
-            button.AddThemeColorOverride("font_focus_color", new Color(1f, 0.86f, 0.56f));
-            button.AddThemeConstantOverride("outline_size", 3);
-            button.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.72f));
-        }
 
         /// <summary>暂停面板（源仓 CreatePausePanel 段逐值直译）：
         /// 全屏 Box 1920×1080 黑 90%；标题 46pt (0,180)；按钮×5 260×52 y=130/62/-6/-74/-142；

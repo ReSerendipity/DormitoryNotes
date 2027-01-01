@@ -62,7 +62,8 @@ namespace DormitoryNotes.Spike
             GameManager? game = _spike.GetNodeOrNull<GameManager>("GameManager") ?? GameManager.Instance;
             if (game != null && game.CurrentState != GameState.Playing)
                 game.StartNewGame();
-            // 跳过开机启动画面（BootSplash 约 13s）：任一按键即淡出（0.35s）；发一次空格模拟“按任意键”。
+            // 跳过开机启动画面（BootSplash 约 6.1s：黑场淡出 0.9s → 标题编排 → 停留到 5.2s → 淡出 0.85s）：
+            // 任一按键即淡出（0.35s）；发一次空格模拟“按任意键”。
             Input.ParseInputEvent(new InputEventKey
             {
                 Keycode = Key.Space, PhysicalKeycode = Key.Space, Pressed = true,
