@@ -74,8 +74,8 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
   正面朝 -Z、禁止非均匀缩放。
 - 材质走 glTF PBR，单件 ≤2 槽、实例共享；重复件「单 mesh 单材质」以便 MultiMesh。
 - 碰撞不用 trimesh：代码包围盒/凸包表驱动 `StaticBody3D`。
-- 存量盘点与迁移批次：`reports/modeling-audit-2026-11-28.md`、
-  `reports/blender-migration/`（进行中，产物由对应会话提交）。
+- 存量盘点与迁移批次：`reports/archive/legacy/modeling-audit-2026-11-28.md`、
+  `reports/archive/blender-migration/`（进行中，产物由对应会话提交）。
 - AI 资产工具链（团结 Cowork，与团结引擎无关）：口径、价格与坑见
   `docs/tuanjie-cowork-ai-asset-guide.md`；现行主角资产 `assets/art/ai_avatar_v2_*.glb`
   即该链路产物（绑骨/动作/贴图迁移细节见指南 §4/§7）。

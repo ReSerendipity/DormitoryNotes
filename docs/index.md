@@ -1,6 +1,7 @@
 # DormitoryNotes 文档总索引（整理于 2027-01-01）
 
 > 本文件是仓库 Markdown 的**统一入口与权威顺序说明**。新会话开工前按顺序读：`docs/agent-contract.md` → 本文件 → `docs/north-campus-only.md` → `docs/art-style.md` → 当前阶段计划/冻结表/提示词/验收报告。
+> 全仓目录、产物与归档分层另见 [ARCHIVE-MAP.md](../ARCHIVE-MAP.md)（逻辑归档总表，不移动任何文件）；本文仍管 Markdown 权威顺序。
 > 仓库内 Markdown 数量多（约 300 篇）：**只读当前权威文档；历史报告仅作存档与考据，不得覆盖当前口径**。`reports/README.md` 说明报告目录的分层。
 
 ## 1. 权威优先级（冲突时自上而下）
@@ -44,15 +45,15 @@
 | [`relayout-coordinates-freeze-2026-12-30.md`](../reports/relayout-coordinates-freeze-2026-12-30.md) | 数值唯一真源（v1.1 口径；§9 裁决） |
 | [`relayout-prompts/00-index.md`](../reports/relayout-prompts/00-index.md) | 39 子阶段提示词总表、状态与派单日志 |
 | [`relayout-prompts/ACCEPTANCE.md`](../reports/relayout-prompts/ACCEPTANCE.md) | 验收流程与硬红线 |
-| [`relayout-stages/`](../reports/relayout-stages/) | 各子阶段执行报告与 MainAgent 独立验收结论 |
+| [`relayout-stages/`](../reports/relayout-stages) | 各子阶段执行报告与 MainAgent 独立验收结论 |
 
 ## 4. 资产与美术相关文档
 
 - **当前有效**：`docs/art-style.md`、`docs/external-assets.md`、`README.md` §建模政策、`ARCHITECTURE.md` §7、`reports/boot-splash-cover-impl-2026-12-31.md`（启动画面最终实现；§1.8 为最终采用的 AI 夜景校门版，早期路线仅过程记录）。
 - **历史/仅考据**（其中涉及低模画风/旧布局者不再作为当前依据）：
-  - `reports/p11-art-direction-2026-11-21.md`（旧「C 方案：风格化低模」——**已作废**）
-  - `reports/p13-art-acceptance-2026-11-21.md`（旧低模验收基线——**已作废**）
-  - `reports/p9-visual-upgrade-proposal-2026-11-18.md` 及 P9–P22 各 closeout、`reports/blender-migration/**`、`reports/hero-quality/**`、`docs/hero-*.md`、`docs/tuanjie-cowork-ai-asset-guide.md` 等（资产迁移/角色质量/工具链历史记录）。
+  - `reports/archive/legacy/p11-art-direction-2026-11-21.md`（旧「C 方案：风格化低模」——**已作废**）
+  - `reports/archive/legacy/p13-art-acceptance-2026-11-21.md`（旧低模验收基线——**已作废**）
+  - `reports/archive/legacy/p9-visual-upgrade-proposal-2026-11-18.md` 及 P9–P22 各 closeout、`reports/archive/blender-migration/**`、`reports/archive/hero-quality/**`、`docs/hero-*.md`、`docs/tuanjie-cowork-ai-asset-guide.md` 等（资产迁移/角色质量/工具链历史记录）。
 - 所有旧布局（南门主轴、未名湖、停车场等）的描述均被 2026-12-30 北校区重排口径覆盖；`reports/boot-splash-cover-*.md` 与 `reports/shangyou-north-campus-research-2026-12-31.md` 属当前参考，但启动画面只作画风基准不作布局依据。
 
 ## 5. 目录分层
@@ -60,12 +61,12 @@
 | 目录/文件 | 性质 | 说明 |
 |---|---|---|
 | `docs/` | 当前规则与索引 | 治理、北校区、画风、外部素材、审计、资产指南；本索引在此 |
-| `README.md` / `ARCHITECTURE.md` / `SECURITY.md` / `CODE_OF_CONDUCT.md` | 根文档 | 入口、架构、安全与行为规范 |
+| `README.md` / `ARCHIVE-MAP.md` / `ARCHITECTURE.md` / `SECURITY.md` / `CODE_OF_CONDUCT.md` | 根文档 | 入口、全仓归档地图、架构、安全与行为规范 |
 | `reports/relayout-prompts/` | **当前执行** | 39 份提示词 + `00-index.md` + `ACCEPTANCE.md` |
 | `reports/relayout-stages/` | **当前验收** | P0-1 … P3-1 报告（后续按阶段追加） |
 | `reports/old-campus-relayout-plan...` / `relayout-coordinates-freeze...` / `relayout-baseline...` | **当前重排权威** | 计划、冻结表、基线 |
 | `reports/boot-splash-*` / `shangyou-north-campus-research-2026-12-31.md` | 当前参考 | 画风基准来源/北校区调研 |
-| `reports/*.md` 其余、`reports/blender-migration/**`、`reports/hero-quality/**` | **历史存档** | 2026-11～12 的迁移/视觉/玩法/验收记录；只做考据，不作当前口径 |
+| `reports/*.md` 其余、`reports/archive/blender-migration/**`、`reports/archive/hero-quality/**` | **历史存档** | 2026-11～12 的迁移/视觉/玩法/验收记录；只做考据，不作当前口径 |
 | `local/agents/` | 跨会话坑清单 | `GOTCHAS.md` / `REVISION_LOG.md`（按治理白名单入库） |
 | `addons/**/README.md`、`assets/ui/**/README.md`、`.codely-cli/`、`.trae/`、`art/` | 第三方/工作区说明 | 第三方插件自带文档不动；非当前项目规范 |
 

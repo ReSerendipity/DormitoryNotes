@@ -14,7 +14,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
-OUT_DIR = ROOT / "reports/hero-quality"
+OUT_DIR = ROOT / "reports/archive/hero-quality"
 
 
 def make_material(name, color):

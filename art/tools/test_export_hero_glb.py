@@ -7,7 +7,7 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
-OUT = ROOT / "reports/hero-quality/_test_export.glb"
+OUT = ROOT / "reports/archive/hero-quality/_test_export.glb"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.render.fps = 60

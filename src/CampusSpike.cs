@@ -1659,7 +1659,7 @@ public partial class CampusSpike : Node3D
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// 场景件摆位组。摆位坐标全部来自 reports/scene-props-placement-proposal-2026-11-05.md
+    /// 场景件摆位组。摆位坐标全部来自 reports/archive/legacy/scene-props-placement-proposal-2026-11-05.md
     /// （Unity PropBuilder 源仓数据 + 锚点映射 + 楼宽夹紧），本批只做「摆进场景 +
     /// 挂到运行栈 + 触发体接线」，不引资源、不改美术数值。
     /// </summary>
@@ -9271,7 +9271,7 @@ public partial class CampusSpike : Node3D
 
     /// <summary>
     /// 宿舍 2F·阶段 2（203 房与床位）。
-    /// 房壳数值按提案（`reports/scene-props-placement-proposal-2026-11-05.md`）：
+    /// 房壳数值按提案（`reports/archive/legacy/scene-props-placement-proposal-2026-11-05.md`）：
     /// 内空 5.3×3.4（x∈[20.55,25.85]、z∈[-88.1,-84.7]）、门洞 1.0×2.1（中心 x=23.2）。
     /// 床位/床头柜/外部床覆层坐标逐项照提案：
     /// 床 (21.30,3.41,-87.02)、床边站位 (22.58,3.05,-87.02) yaw90、

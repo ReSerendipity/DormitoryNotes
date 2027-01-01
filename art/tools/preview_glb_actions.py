@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GLB = Path(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else ROOT / "assets/art/models/avatar/ai_hero_v3_all.glb"
 TAG = sys.argv[sys.argv.index("--") + 2] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 2 else "v3"
 CLIPS = sys.argv[sys.argv.index("--") + 3].split(",") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 3 else ["walk", "run"]
-OUT = ROOT / "reports/hero-quality" / f"locomotion-{TAG}"
+OUT = ROOT / "reports/archive/hero-quality" / f"locomotion-{TAG}"
 OUT.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

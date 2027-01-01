@@ -12,7 +12,7 @@
     assets/art/models/avatar/hero_v4_hq/body_normal_{res}.png
     assets/art/models/avatar/hero_v4_hq/body_ao_2k.png
     assets/art/models/avatar/hero_v4_hq/body_orm_2k.png
-    reports/hero-quality/body-bake-preview-front.png / back.png
+    reports/archive/hero-quality/body-bake-preview-front.png / back.png
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
 FBX = ROOT / "assets/art/raw/ai_hero_v4_headed_rigged.fbx"
 TEX = ROOT / "assets/art/models/avatar/hero_v4_hq"
-OUT = ROOT / "reports/hero-quality"
+OUT = ROOT / "reports/archive/hero-quality"
 TEX.mkdir(parents=True, exist_ok=True)
 OUT.mkdir(parents=True, exist_ok=True)
 

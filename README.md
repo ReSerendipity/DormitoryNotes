@@ -48,21 +48,21 @@
 - **视觉几何走 Blender 收编**：自建件与现成外部 3D 素材都先在 Blender 整理（口径见下）再导出 GLB 进 `assets/art/models/<category>/`；外部素材的许可、登记与收编流程见 [docs/external-assets.md](docs/external-assets.md)。C# 只保留碰撞体、语义区、锚点、合批与灯光。
 - **收口现状（2026-12-24 复核，含未提交的 B0–B6）**：223 件 GLB / 187.5 MB / 60 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 38 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
 - **剩余代码几何 1 处 / 1 个文件**（`src/CampusSpike.cs` 1 = `SouthGate_BeamMesh` 不可见贴图载体；`src/PlayerAvatar.cs` 0；B1 后 39 处，B2 立面收口、B3a/B3b/B3c/B3d、B4a 操场跑道/草皮、B4b 广场圆盘、B4c 湖面/芦苇、B4d 南门柱/名碑/灯头、B4e 铺地/地坪逐步重冻；B6 删 `WGlowD_0/1`、`WGlowT_0..13`、`DuskPane_<i>`、`Canteen_RoofTrim` 共 5 处 `GeometryKit.Box(` 构造点（换 `facade_residual_s72.glb`），hits 6→1，仅剩承载 `GateConcrete`(CC0 Concrete030) 使用账的不可见梁体；B3a 删的 CapsuleMesh/SphereMesh/CylinderMesh/BoxMesh 四件套、B3b 的 8 个 BoxMesh、B3c 的 19 个 BoxMesh、B3d 的 22 个 Cylinder/Sphere/Torus、B4b 的 3 个 `GeometryKit.Cylinder(`、B4c 的 `WaterSurface`/汀步石 `SphereMesh`/18 株 `Reed_` 均不在旧护栏 `GeometryKit.Box(` 口径内），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `devtools/P1aSelfTest.cs`、`devtools/P22GateShot.cs`、`src/World/PropColliders.cs`（前两项已随工具拆出到 `devtools/`）。
-- **B0 全量视觉代码几何基线（2026-12-24，B6 后读数）**：旧护栏只覆盖 `GeometryKit.Box(`（B0 时 44 处，B1 后 39 处，B2/B3a/B3b/B3c/B3d 后 34 处，B4a 后 28 处，B4d 后 26 处，B4e 后 20 处，B5a/B5b 后 8 处，B5d 后 6 处，B6 后 1 处）。全量扫描 `src/**/*.cs` 命中 **79 处**（B0 时 173 处，B4a 后 130，B4b 后 127，B4c 后 124，B4d 后 122，B4e 后 115，B5a 后 104，B5b/B5c 后 99，B5e 后 98，B5d 后 84，B6 后 79）＝`GeometryKit.StaticBox(` 碰撞 66（不算缺陷）＋非碰撞 13＝内容/锁定/兜底/特效 **8 处**（B0 时 101 处，B1 后 96，B3a 后 80，B3b 后 74，B3c 后 70，B3d 后 64，B4a 后 58，B4b 后 55，B4c 后 52，B4d 后 50，B4e 后 43，B5a 后 33，B5b/B5c 后 28，B5e 后 27，B5d 后 13，B6 后 8）＋工厂/合批器/占位排除 5 处；8 处分类：可见低质模型 **0**、降级/兜底 **0**、被审计锁定 **1**（`SouthGate_BeamMesh` 不可见贴图载体，B6 固化保留）、有意特效/贴花 **7**（逐条见 `reports/blender-migration/B0-visual-geometry-baseline.json`；B6 后重冻值见 `art/tools/code_geometry_baseline_v2.json`）。**报告模式复跑 `python art\tools\audit_code_geometry.py`**（默认恒 exit 0，不破坏旧 CI；`--check` 才按新基线 `art/tools/code_geometry_baseline_v2.json` 判红，`--update-baseline` 重冻）。统计口径、全量清单、审计锁与各批验收建议见 `reports/blender-migration/B0-visual-geometry-baseline.md`、`B0-audit-locks.md`、`B0-acceptance-plan.md`，执行记录见 `B1-dorm-vertical-slice.md`、`B2-teachings-and-facade.md`、`B3a-indoor-guards.md`、`B3b-breakfast-window.md`、`B3c-errand-posts.md`、`B3d-supplies-flagpole-battery.md`、`B4a-playground-track.md`、`B4b-plaza-terrazzo.md`、`B4c-lake-water-stones-reeds.md`、`B4d-south-gate.md`、`B4e-paving-forecourt.md`、`B5a-outside-ring.md`、`B5b-south-edge-dirt-bands.md`、`B5c-classroom-pilot-props.md`、`B5e-wing-glow-panes.md`、`B5d-dead-fallback-cleanup.md`、`B6-legacy-audit-lock.md`。
+- **B0 全量视觉代码几何基线（2026-12-24，B6 后读数）**：旧护栏只覆盖 `GeometryKit.Box(`（B0 时 44 处，B1 后 39 处，B2/B3a/B3b/B3c/B3d 后 34 处，B4a 后 28 处，B4d 后 26 处，B4e 后 20 处，B5a/B5b 后 8 处，B5d 后 6 处，B6 后 1 处）。全量扫描 `src/**/*.cs` 命中 **79 处**（B0 时 173 处，B4a 后 130，B4b 后 127，B4c 后 124，B4d 后 122，B4e 后 115，B5a 后 104，B5b/B5c 后 99，B5e 后 98，B5d 后 84，B6 后 79）＝`GeometryKit.StaticBox(` 碰撞 66（不算缺陷）＋非碰撞 13＝内容/锁定/兜底/特效 **8 处**（B0 时 101 处，B1 后 96，B3a 后 80，B3b 后 74，B3c 后 70，B3d 后 64，B4a 后 58，B4b 后 55，B4c 后 52，B4d 后 50，B4e 后 43，B5a 后 33，B5b/B5c 后 28，B5e 后 27，B5d 后 13，B6 后 8）＋工厂/合批器/占位排除 5 处；8 处分类：可见低质模型 **0**、降级/兜底 **0**、被审计锁定 **1**（`SouthGate_BeamMesh` 不可见贴图载体，B6 固化保留）、有意特效/贴花 **7**（逐条见 `reports/archive/blender-migration/B0-visual-geometry-baseline.json`；B6 后重冻值见 `art/tools/code_geometry_baseline_v2.json`）。**报告模式复跑 `python art\tools\audit_code_geometry.py`**（默认恒 exit 0，不破坏旧 CI；`--check` 才按新基线 `art/tools/code_geometry_baseline_v2.json` 判红，`--update-baseline` 重冻）。统计口径、全量清单、审计锁与各批验收建议见 `reports/archive/blender-migration/B0-visual-geometry-baseline.md`、`B0-audit-locks.md`、`B0-acceptance-plan.md`，执行记录见 `B1-dorm-vertical-slice.md`、`B2-teachings-and-facade.md`、`B3a-indoor-guards.md`、`B3b-breakfast-window.md`、`B3c-errand-posts.md`、`B3d-supplies-flagpole-battery.md`、`B4a-playground-track.md`、`B4b-plaza-terrazzo.md`、`B4c-lake-water-stones-reeds.md`、`B4d-south-gate.md`、`B4e-paving-forecourt.md`、`B5a-outside-ring.md`、`B5b-south-edge-dirt-bands.md`、`B5c-classroom-pilot-props.md`、`B5e-wing-glow-panes.md`、`B5d-dead-fallback-cleanup.md`、`B6-legacy-audit-lock.md`。
 - **贴图导入**：`assets/art/models/**` 全部 `compress/mode=2`（VRAM 压缩 / BC7，法线图 `normal_map=1` 走 BC5，mipmap 保持开）；`assets/art/surfaces/AC_*` 6 张 CC0 地面图按 AUD-551 保持**无损**（压缩会在整片路面/广场上出带状）。改口径：`python art\tools\set_tex_import.py --apply` 再 `godot --headless --path . --import`，源图不动、可 `git checkout` 回退。收口实测显存 5535 → **1922 MB**（models 297 张 → 2026，再 `assets/art/textures/**` 33 张图集 → 1922）。
-- 口径总账与风险（S00–S18）：[reports/blender-migration/FINAL.md](reports/blender-migration/FINAL.md)；**B0–B6 全阶段最终验收摘要与提交前检查清单**：[reports/blender-migration/B0-B6-final-summary.md](reports/blender-migration/B0-B6-final-summary.md)。
+- 口径总账与风险（S00–S18）：[reports/archive/blender-migration/FINAL.md](reports/archive/blender-migration/FINAL.md)；**B0–B6 全阶段最终验收摘要与提交前检查清单**：[reports/archive/blender-migration/B0-B6-final-summary.md](reports/archive/blender-migration/B0-B6-final-summary.md)。
 - Blender 源文件必须入库 `art/src/<category>/*.blend`（60 个，逐批复现命令见各批 `Sxx-report.md`/`B*.md` §可重跑命令）。
 - 单位 1 unit = 1 m、pivot 在底面中心、正面朝 -Z、**禁止非均匀缩放**（教学楼 `_teachingScaleRoot` 1.25× 在资产化时撤掉）。
 - 材质走 glTF PBR（albedo/normal/roughness/metallic/AO），单件 ≤2 槽、实例共享（AUD-541）；重复件须"单 mesh 单材质"以便 MultiMesh。
 - 碰撞不用 trimesh：由代码包围盒/凸包表驱动 `StaticBody3D`；AUD 计数判据随批次按实测改口径。
-- 存量盘点与迁移批次：[reports/modeling-audit-2026-11-28.md](reports/modeling-audit-2026-11-28.md)（436 处代码调用点 / 1979 mesh）。
-- 迁移执行：[reports/blender-migration/README.md](reports/blender-migration/README.md)（19 个会话的派工包，先读 `PIPELINE.md`）。
+- 存量盘点与迁移批次：[reports/archive/legacy/modeling-audit-2026-11-28.md](reports/archive/legacy/modeling-audit-2026-11-28.md)（436 处代码调用点 / 1979 mesh）。
+- 迁移执行：[reports/archive/blender-migration/README.md](reports/archive/blender-migration/README.md)（19 个会话的派工包，先读 `PIPELINE.md`）。
 
 ## 历史阶段记录（2026-11～12 月，按时间倒序，仅存档；当前口径见文首「当前进度」）
 
 > 以下为旧迁移/体验批的流水记录，其中旧布局（南门主轴/未名湖/停车场）与旧低模画风描述均已被 2026-12-30 北校区重排及 2027-01-01 画风基准覆盖；保留仅作考据，不再作为当前执行依据。
 
-- **M7CG 质量样板间·教室（2026-11-28）**：按 [质量样板间决策](reports/quality-bar-and-classroom-pilot-2026-11-28.md) §4
+- **M7CG 质量样板间·教室（2026-11-28）**：按 [质量样板间决策](reports/archive/legacy/quality-bar-and-classroom-pilot-2026-11-28.md) §4
   阶段 1–3 落地教学楼 1F 西端教室——楼壳上切两跨**真窗洞**（局部 1.9×1.6，窗心 y=2.4）与 1.0×2.1 教室门，
   三面隔墙/吊顶/横梁/绿墙裙/黑板+木框+粉笔槽/投影幕（深色幕框）/讲台/24 座 4 列×6 排课桌椅/窗下书包柜/
   教师柜/清扫柜/板报/课程表/荣誉栏/挂钟/生活件；座位子件走 VisualMeshBatcher 合批（2 draw），
@@ -100,7 +100,7 @@
   `CLASSROOM_WALK`/门洞断言换算为真实坐标（隔墙视觉盒撤除、`_Body` 碰撞保留）。
   门禁：build 0 错 / xUnit 605 / audit `211·48 组 na=1 failures=0` /
   `SPIKE_PASS built=1939` / `P1A_PASS checks=1094`（CLASSROOM_WALK 4/4）；
-  取证 `--p1t-teach`（南立面 09:00 / 门厅内 / 走廊内）。详见 `reports/blender-migration/S10-report.md`。
+  取证 `--p1t-teach`（南立面 09:00 / 门厅内 / 走廊内）。详见 `reports/archive/blender-migration/S10-report.md`。
 
 - **P7 批 1（2026-11-17）**：Kenney Blocky 学生真模型 12 款（命名 NPC 主分支轮转+胶囊兜底）
   + FBX 动画库解扣（walk/idle 驱动）；判据 AUD-255~259。
@@ -111,69 +111,69 @@
 - 候用户：Play 亲手走一圈（新校区观感/翻墙交互/帧率）；批 3 剧情量产候拍板另立。（2026-12-30 起该布局已作废，改按北校区平面图重排，见文首口径）
 - 2026-11-17：**批 3 立项计划书立卷**（剧情内容量产：3a 关系系统+日常钩子 / 3b 种群调度 /
   3c 线索系统 / 3d 学期口径 / 3e 主线+E5 / 3f 场景内容件，候拍板 P8-1~P8-7）：
-  [reports/p7-batch3-narrative-proposal-2026-11-17.md](reports/p7-batch3-narrative-proposal-2026-11-17.md)。
+  [reports/archive/legacy/p7-batch3-narrative-proposal-2026-11-17.md](reports/archive/legacy/p7-batch3-narrative-proposal-2026-11-17.md)。
 - 2026-11-18：**批 3 机制三批落地**（P8-1/2/3/6 立项执行；3d 定 A 保持 8 天压缩、3e 候拍板）：
   3a 关系系统+12 段台词初稿（候审改）、3b 种群 22 人+疏离三表现收敛版、3c 线索系统（真 4+假 4+
   佐证行）、3f 场景内容件（车辆×7/宣传栏/单杠/电池×4）；built 1864、P1a 1065、审计 186/48 组。
   详见验收报告 §二十三。
-- 2026-11-20：**批 3e 主线+E5 收口**（并行会话完成+本会话验证，验收报告 [p7-3e-closeout-2026-11-20.md](reports/p7-3e-closeout-2026-11-20.md)）：
+- 2026-11-20：**批 3e 主线+E5 收口**（并行会话完成+本会话验证，验收报告 [p7-3e-closeout-2026-11-20.md](reports/archive/legacy/p7-3e-closeout-2026-11-20.md)）：
   结局判定对齐 GDD §12 五轨制（有人陪着→崩溃边缘→臆想回响→正常发挥→麻木收束，E2 逃离降级佐证）、
   E5《回响》正式轨、考前夜三选一（day7 熄灯）、压抑事件表 ×4；四条基线复跑全绿
   （Rebuild 0 错 / xUnit 573 / audit 210·48 组 na=1 / SPIKE built=1873+P1A 1074）。
   **未决**：Replay 路径 E5 挡回残留（缺口 E5-R1，一行修）；台词初稿候审改。
 - 2026-11-18：**P9 视觉升级立项拍板**（P9-A 环境/后期、B 材质、C 几何、D HUD 全部立项；
   风格 A+B 混合；默认高档；高度雾+高档体积雾；开局 05:30 不改；P9-E CC0 资产与 A 并行）：
-  [reports/p9-visual-upgrade-proposal-2026-11-18.md](reports/p9-visual-upgrade-proposal-2026-11-18.md)。
+  [reports/archive/legacy/p9-visual-upgrade-proposal-2026-11-18.md](reports/archive/legacy/p9-visual-upgrade-proposal-2026-11-18.md)。
 - 2026-11-18：**P9-A1/A2 首收口**：程序化 Sky shader（渐变/太阳/月亮/星点/薄云）+ AgX tonemap
   + SSAO/SSIL + 4 splits 软阴影 + 高度雾/体积雾；默认高档实测约 51 fps；四时段截图
-  `reports/p1f-lighting-*.png`。详见 [首收口报告](reports/p9-a1a2-closeout-2026-11-18.md)。
+  `reports/p1f-lighting-*.png`。详见 [首收口报告](reports/archive/legacy/p9-a1a2-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-B1 首收口**：三栋楼壳换世界空间程序化外墙（颗粒/潮渍/雨痕），
   主路补沥青修补块与井盖；AUD-541 扩认共享 ShaderCache，新增 AUD-706（192 checks）。
-  详见 [材质批报告](reports/p9-b1-materials-closeout-2026-11-18.md)。
+  详见 [材质批报告](reports/archive/legacy/p9-b1-materials-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-C1 首收口**：三栋楼开窗 47 樘（正面 19 + 山墙 28，玻璃/框/中梃/窗台，
   纯视觉零碰撞），按材质合成 3 个 MultiMesh；4 片夜间窗光缩到窗洞内；默认高档实测
   47.2 fps（<45 自动降中档的 tuner 同批落地）；新增 AUD-707/708（194 checks）。详见
-  [开窗批报告](reports/p9-c1-facade-windows-closeout-2026-11-18.md)。
+  [开窗批报告](reports/archive/legacy/p9-c1-facade-windows-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-D1 首收口**：HUD 暗玻璃底衬（时间/状态/交互提示）、文字投影、
   任务面板暖橙强调条、屏幕中心准星、体力条圆角外框；新增 AUD-709（195 checks）。
-  详见 [HUD 主题报告](reports/p9-d1-hud-theme-closeout-2026-11-18.md)。
+  详见 [HUD 主题报告](reports/archive/legacy/p9-d1-hud-theme-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-C2 首收口**：主路两侧 + 湖岸补 10 棵程序化树（复用旧树形/
   Bark004，树干碰撞保留），叶色两档交替；新增 AUD-710（196 checks）。详见
-  [校园树报告](reports/p9-c2-campus-trees-closeout-2026-11-18.md)。
+  [校园树报告](reports/archive/legacy/p9-c2-campus-trees-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-C3 首收口**：三栋楼山墙补 6 台空调外机 + 2 个消防栓，长椅金属件
   改深铁灰并减薄；新增 AUD-711/712（198 checks）。详见
-  [立面设备报告](reports/p9-c3-facade-equipment-closeout-2026-11-18.md)。
+  [立面设备报告](reports/archive/legacy/p9-c3-facade-equipment-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-D2 收口**：设置/存读档/背包窗口、对话框、提示条、二次确认卡
   全部圆角化（`MakeRoundedPanel`）；新增 AUD-713（199 checks）。详见
-  [窗口面板报告](reports/p9-d2-window-panels-closeout-2026-11-18.md)。
+  [窗口面板报告](reports/archive/legacy/p9-d2-window-panels-closeout-2026-11-18.md)。
 - 2026-11-18：**P9-D3 收口**：字号 100/125/150%、高对比、动效开关三键进设置面板，
   `user://ui_settings.cfg` 持久化；新增 AUD-714（200 checks）。详见
-  [可访问性报告](reports/p9-d3-accessibility-closeout-2026-11-18.md)。
+  [可访问性报告](reports/archive/legacy/p9-d3-accessibility-closeout-2026-11-18.md)。
 - 2026-11-19：**P9-B2 收口**：草地/主路改世界空间 shader（大尺度色差、路缘磨白、
   轮迹带），运行时 128² 噪声图；AUD-401/402/552 销账重定 + AUD-715（201 checks）。
   同场景 A/B 40.0→40.7 fps。详见
-  [地面/主路报告](reports/p9-b2-ground-road-closeout-2026-11-19.md)。
+  [地面/主路报告](reports/archive/legacy/p9-b2-ground-road-closeout-2026-11-19.md)。
 - 2026-11-19：**P9-B3 收口**：路灯杆/灯臂与长椅铁架改金属磨损 shader（底部锈迹/
   雨痕），南门内补斑马线 6 道 + 停止线；新增 AUD-716/717（203 checks）。
   同机位 39.9 fps（B2 40.7，抖动内）。详见
-  [金属/标线报告](reports/p9-b3-metal-road-markings-closeout-2026-11-19.md)。
+  [金属/标线报告](reports/archive/legacy/p9-b3-metal-road-markings-closeout-2026-11-19.md)。
 - 2026-11-19：**P9-E 收口**：Quaternius CC0 自然资产 4 模型 × 7 实例（5 树 + 2 灌木），
   只读复制自家 Unity 源仓；D16 六项核对 + AUD-718/719（205 checks）。同机位 40.6 fps。
-  详见 [CC0 自然资产报告](reports/p9-e-cc0-nature-closeout-2026-11-19.md)。
+  详见 [CC0 自然资产报告](reports/archive/legacy/p9-e-cc0-nature-closeout-2026-11-19.md)。
 - 2026-11-19：**P9-E2 收口**：追加 3 张树皮法线、Pine ×3、碎石 ×24、花 ×36、
   草 ×110；源包无岩石/花草网格，用同一批 CC0 贴图驱动程序化低模/卡片。
   AUD-718 从 10 文件扩到 18 文件，新增 AUD-721/722（208 checks），AUD-719 不动。
   前台 probe 49.4–55.0 fps、auto 48.4–51.3（3/3 保持高档）；0.95/TAA/FSR2 均未
   在保住 45 余量的前提下胜出，FSR1 0.9 与 AUD-720 保持。详见
-  [E2 收口](reports/p9-e-addon-closeout-2026-11-19.md)。
+  [E2 收口](reports/archive/legacy/p9-e-addon-closeout-2026-11-19.md)。
 - 2026-11-19：**P9-PERF 收口**：高档关 SSIL（SSAO 保留）+ FSR1 0.9，保留体积雾/
   4 splits/2× MSAA；正常启动 auto 48.1–55.0 fps，5/5 保持高档。AUD-704 销账 +
-  AUD-720（206 checks）。详见 [性能批报告](reports/p9-perf-high45-closeout-2026-11-19.md)。
+  AUD-720（206 checks）。详见 [性能批报告](reports/archive/legacy/p9-perf-high45-closeout-2026-11-19.md)。
 - 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2/B3、C1/C2/C3、D1/D2/D3、E/E2、PERF 已落地）：
-  [reports/p9-progress-2026-11-18.md](reports/p9-progress-2026-11-18.md)。
+  [reports/archive/legacy/p9-progress-2026-11-18.md](reports/archive/legacy/p9-progress-2026-11-18.md)。
 
 **P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。（历史口径；2026-12-30 起布局按计划重排，见文首「校园布局口径」）
-当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
+当前已收口：迁移系统清单见 [交付前验收报告](reports/archive/legacy/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
 
 **P0 范围（spike 级，非还原级）**：
 
@@ -204,7 +204,7 @@
   D22 拍板落地 `config/name="DormitoryNotes"`（窗口标题实测无 DEBUG 标记）；
   出货包重导出并实机 Play 取证 8/8（截图 `builds/windows/shot-final-*.png`，不入库）。
 - 2026-11-16：**P7 还原级升级提案立卷**（「建模简陋/剧情简陋」的解法与资产放行边界，
-  候拍板 P7-1~P7-5）：[reports/p7-restoration-proposal-2026-11-16.md](reports/p7-restoration-proposal-2026-11-16.md)。
+  候拍板 P7-1~P7-5）：[reports/archive/legacy/p7-restoration-proposal-2026-11-16.md](reports/archive/legacy/p7-restoration-proposal-2026-11-16.md)。
 - 2026-11-17 **P7 批 1 落地**（还原级升级·资产批）：Kenney Blocky 学生真模型 12 款从源仓只读
   复制入库（P7-1 放行，哈希逐文件判据 AUD-255），命名 NPC 主分支按名稳定哈希轮转实例化
   （proto.114 同构：自适应缩放 1.45m、脚底贴地、胶囊降级兜底保留、FBX 动画库闲置候批）；
@@ -220,7 +220,7 @@
 - AUD-402（D16）与 AUD-551（本轮）均已转真：前者判磁盘哈希/尺寸/材质指向/实际使用，
   后者判 6 张 `.import` 规格账 + 导入材质账（AUD-552），判据均做过注入负向验证；
   D17/D18 已决定不做并归档，NA 仅剩 AUD-501/582 两条。
-- 逐项收口读数与剩余 2 条 NA（已定案不做）见 [交付前验收报告](reports/acceptance-2026-11-07.md)。
+- 逐项收口读数与剩余 2 条 NA（已定案不做）见 [交付前验收报告](reports/archive/legacy/acceptance-2026-11-07.md)。
 
 ## 运行
 
@@ -277,7 +277,7 @@ dotnet test tests/Integration/DormitoryNotesGodot.Integration.Tests.csproj
 
 - 版本（三件锁死于 csproj，2026-11-18 实测 3/3 过）：`gdUnit4.api 5.1.0-rc7` / `gdUnit4.test.adapter 3.2.0`
   / `gdUnit4.analyzers 1.1.0`——master 线为唯一官方同时支持 Godot v4.7.2 mono + .NET 8/10 的版本线；
-  升 stable 候上游发版。依赖依据 [wheels-survey](reports/wheels-survey-2026-11-18.md) §6 第 2 项。
+  升 stable 候上游发版。依赖依据 [wheels-survey](reports/archive/legacy/wheels-survey-2026-11-18.md) §6 第 2 项。
 - 未设 `GODOT_BIN` 时 `[RequireGodotRuntime]` 用例被适配器跳过，LogicOnly 用例仍可跑（官方降级语义）。
 - 判据铁律：本轨只证「框架 × 引擎」链路可用（当前 4 个用例：1 纯逻辑 + 3 Godot 运行时冒烟），不新增域判据——域判据归属仍在
   xUnit 双轨与 P1a（判据只增不减）。
@@ -422,12 +422,12 @@ builds/windows/
 - P5 视觉批已落地：雾（`b6f11a2`）、主干道路灯 10 盏（`ae18760`）、其余 11 盏可见件（`33fdce9`）、
   水面 UV 漂移 + tint（`fa69898`）、水房晾衣绳/门牌（`b6dc54b`）、南端中性土坎收边（`6f17101`）。
 - 缺陷：首轮 8 条 + 复测 6 条已按严重度处理；7（贴墙纯色）复核为源仓语义一致、不修；
-  旧档槽 3 偶发极远坐标登记 D15 待观察。决策记录见 [D12/D13](reports/open-decisions-2026-11-04.md)。
-- 明细与未验证项：[acceptance-2026-11-07.md](reports/acceptance-2026-11-07.md)。
+  旧档槽 3 偶发极远坐标登记 D15 待观察。决策记录见 [D12/D13](reports/archive/legacy/open-decisions-2026-11-04.md)。
+- 明细与未验证项：[acceptance-2026-11-07.md](reports/archive/legacy/acceptance-2026-11-07.md)。
 - D16：源仓 6 张 CC0 贴图只复制落地（[docs/cc0-surfaces.md](docs/cc0-surfaces.md)），AUD-402 转真；
   P9-E/E2 按同一口径追加 Quaternius 自然模型与贴图 18 文件
   （[docs/cc0-nature.md](docs/cc0-nature.md)），AUD-718/719/721/722 转真；D17/D18 已决定不做并归档
-  （[open-decisions-2026-11-04.md](reports/open-decisions-2026-11-04.md)）。
+  （[open-decisions-2026-11-04.md](reports/archive/legacy/open-decisions-2026-11-04.md)）。
 - 下一步：D11（SDK 8 网络受阻）、D15 旧档观察、AUD-501/582 已定案不做；AUD-551 已于本轮转真（判据见验收报告 §十六），
   P5 坏灯态已补齐（判据见验收报告 §十七）。
 

@@ -356,14 +356,14 @@ bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB',
 
 - 11-27 已把 `tuanjie_avatar_v2_*` 中性改名为 `ai_avatar_v2_*`，下文历史记录中的旧名按此对应。
 - `ai_avatar_v2_uni.glb`（7,205,396 B）：M7BG 规格 3 材质槽 `tripo_tex_material` / `pack_shell` / `head_skin`；**旁挂 6 张贴图**（`*_tripo_model_basecolor.jpg / normal.jpg / roughness.png` + `*_head_basecolor.jpg / normal.jpg / roughness.png`）必须与 GLB 一起入库。
-- v2 历次更新（详细读数见 `reports/M7AU-avatar-compare-and-repo-tidy-2026-11-25.md` 与 git log `M7A*/M7B*`）：
+- v2 历次更新（详细读数见 `reports/archive/legacy/M7AU-avatar-compare-and-repo-tidy-2026-11-25.md` 与 git log `M7A*/M7B*`）：
   - M7AV/M7AW：顶点色近似版 `ai_avatar_v2_walk.glb` 与 Tripo 贴图迁移版 `ai_avatar_v2_texwalk.glb`；按 §5 第 7 条在两次 FBX 导入后设 30fps 重导，引擎读数回到 `len=2.0 / 52 骨 / 19,846 tris`。
   - M7AX：校服配色 + 硬壳双肩包（`paint_uniform_v2.py`），`pack_shell` 第二材质槽；`VertexColorUseAsAlbedo` 只在运行时覆写材质后生效，`tools/inspect_uni.gd` 复刻同一套覆写才看得到配色；顶点色与贴图线性相乘，只能压暗不能提亮（白鞋、裤侧白条做不到）。
   - M7AZ：背包拆 8 件（主壳 0.185×0.105×0.265 + 左右侧袋 + 顶提手 + 上盖分缝 + 前袋贴片）+ 手改肤色；新规格 19,142 tris body + 480 tris pack / 52 骨 / 3,871,552 B。
   - M7BA/M7BB：人群换同款；发壳加 13 片锥形发梢去头盔感（`hair_shell`）。整圈双层发片判废。`pack_shell` 深色写在 `albedo_color`（无贴图），覆写要乘不能赋值。
   - M7BE/M7BF：发尾加密到 19 片 + 背包壳压镜面；几何眉毛/上睫毛 + `face_skin` 哑光。
   - M7BG：头部整体换成 Tripo H3.1 写实头颈肩半身像（原始 1,477,996 面，DECIMATE 到 44,999 后并入，`merge_v26.py`），新增 `head_skin` 材质槽（运行时 roughness 0.78 / specular 0.16），收颈 + 领口内衬封 V 区；`hair_shell / face_line / face_skin` 三个旧槽面数归零，旧 3 槽变为 `tripo_tex_material / pack_shell / head_skin`。
-- v2 历史证据：`reports/p22-m7au-over-shoulder-dusk.png`、`reports/M7AZ-contact-sheet-2026-11-26.png`、`reports/M7BB-contact-sheet-2026-11-26.png` 等；v2 完整合成过程见 git 历史 `M7AS` 起各提交与 `reports/M7AU-avatar-compare-and-repo-tidy-2026-11-25.md`。
+- v2 历史证据：`reports/p22-m7au-over-shoulder-dusk.png`、`reports/M7AZ-contact-sheet-2026-11-26.png`、`reports/M7BB-contact-sheet-2026-11-26.png` 等；v2 完整合成过程见 git 历史 `M7AS` 起各提交与 `reports/archive/legacy/M7AU-avatar-compare-and-repo-tidy-2026-11-25.md`。
 - v2 已知限制（当前已被 v4/v6 取代）：裤侧白条/鞋色无法靠顶点色提亮；背包越肩偏宽；白毛/花衣问题在 2026-12-19 由 `build_crowd_v5.py` 从 `ai_hero_v4_hq.glb` 重烘人群修复（提交 `6da4881`）。
 
 ## 10. 快速操作清单（给下一个 Agent 的 TL;DR）

@@ -3,7 +3,7 @@
 用法：
     blender -b --factory-startup -P art/tools/render_hero_head_pbr_test.py
 输出：
-    reports/hero-quality/head-pbr-test-front.png / back.png / side.png
+    reports/archive/hero-quality/head-pbr-test-front.png / back.png / side.png
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
 TEX = ROOT / "assets/art/models/avatar/hero_v4_hq"
-OUT = ROOT / "reports/hero-quality"
+OUT = ROOT / "reports/archive/hero-quality"
 OUT.mkdir(parents=True, exist_ok=True)
 
 

@@ -3,7 +3,7 @@
 用法：
     blender -b --factory-startup -P art/tools/audit_hero_v4_blender.py
 输出：
-    reports/hero-quality/blender-audit.json
+    reports/archive/hero-quality/blender-audit.json
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import bpy
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
 FBX = ROOT / "assets/art/raw/ai_hero_v4_headed_rigged.fbx"
-OUT = ROOT / "reports/hero-quality/blender-audit.json"
+OUT = ROOT / "reports/archive/hero-quality/blender-audit.json"
 HIST = 64
 
 

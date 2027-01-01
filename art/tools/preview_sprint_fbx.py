@@ -8,7 +8,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 FBX = ROOT / "assets/art/raw/ai_hero_v4_sprint.fbx"
-OUT = ROOT / "reports/hero-quality/sprint-fbx-preview"
+OUT = ROOT / "reports/archive/hero-quality/sprint-fbx-preview"
 OUT.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

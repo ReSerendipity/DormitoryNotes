@@ -3,7 +3,7 @@
 用法：
     python art/tools/audit_hero_v4_glb.py
 输出：
-    reports/hero-quality/glb-audit.json
+    reports/archive/hero-quality/glb-audit.json
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageStat
 
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
-OUT = ROOT / "reports/hero-quality/glb-audit.json"
+OUT = ROOT / "reports/archive/hero-quality/glb-audit.json"
 
 COMPONENT = {
     5120: ("b", 1),

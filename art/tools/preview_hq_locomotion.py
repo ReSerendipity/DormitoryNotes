@@ -8,7 +8,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_hq.glb"
-OUT = ROOT / "reports/hero-quality/hq-locomotion-side"
+OUT = ROOT / "reports/archive/hero-quality/hq-locomotion-side"
 OUT.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

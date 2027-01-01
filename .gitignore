@@ -61,7 +61,7 @@ reports/_*.json
 reports/_*.err
 reports/_*.md
 # 主角试验导出（非交付资产；正式件在 assets/art/models/avatar/）
-reports/hero-quality/*.glb
+reports/archive/hero-quality/*.glb
 
 # 校门贴图导出中间副本（assets/art/gate/ 下原件已入库；运行时走 gate_campus.glb 内嵌贴图）
 assets/art/gate_campus_*.png
@@ -84,15 +84,21 @@ assets/art/raw/ai_hero_v4_look_back2.fbx
 assets/art/raw/ai_hero_v4_sit.fbx
 assets/art/raw/ai_hero_v4_sit2.fbx
 
+# 2027-01-01 物理归档：历史报告整体移入 reports/archive/（详见 ARCHIVE-MAP.md）
+reports/archive/legacy/_*.md
+# S18 收口最终实拍图原已 force-add 入库，归档后继续保留可跟踪状态
+!reports/archive/blender-migration/final/s18-*.png
+!reports/archive/blender-migration/final/_sheet_final.jpg
+
 # V7 真机 atrace 原始 trace（各约 58 MB，本地留档不入库）
-reports/blender-migration/v7/atrace-*.txt
-reports/blender-migration/v7/atrace-*.err
+reports/archive/blender-migration/v7/atrace-*.txt
+reports/archive/blender-migration/v7/atrace-*.err
 
 # V7b 真机尖峰复看：9 段 atrace（约 57 MB/段）、logcat/thermal 明细与存档备份本地留档不入库
-reports/blender-migration/v7b/atrace-*.txt
-reports/blender-migration/v7b/atrace-*.err
-reports/blender-migration/v7b/logcat-*.txt
-reports/blender-migration/v7b/thermal-lib-*.txt
-reports/blender-migration/v7b/thermal-night*.txt
-reports/blender-migration/v7b/thermal-road*.txt
-reports/blender-migration/v7b/device-save-before.json
+reports/archive/blender-migration/v7b/atrace-*.txt
+reports/archive/blender-migration/v7b/atrace-*.err
+reports/archive/blender-migration/v7b/logcat-*.txt
+reports/archive/blender-migration/v7b/thermal-lib-*.txt
+reports/archive/blender-migration/v7b/thermal-night*.txt
+reports/archive/blender-migration/v7b/thermal-road*.txt
+reports/archive/blender-migration/v7b/device-save-before.json

@@ -3,7 +3,7 @@
 用法（无头）：
 
     blender -b --factory-startup -P art/tools/render_teach_previews.py -- \
-        --models assets/art/models/teach --out reports/blender-migration/previews/S09
+        --models assets/art/models/teach --out reports/archive/blender-migration/previews/S09
 
 把 6 个 glb 按 build_teach.py 的 pivot 落回教学楼局部坐标后再渲染
 （glb 坐标 = 局部坐标 − pivot；Blender 导入映射 glTF(x,y,z) → Blender(x,−z,y)）。

@@ -9,7 +9,7 @@ from mathutils import Vector
 ROOT = Path(__file__).resolve().parents[2]
 V4 = ROOT / "assets/art/models/avatar/ai_hero_v4_hq.glb"
 V3 = ROOT / "assets/art/models/avatar/ai_hero_v3_all.glb"
-OUT = ROOT / "reports/hero-quality/v4-with-v3-walk"
+OUT = ROOT / "reports/archive/hero-quality/v4-with-v3-walk"
 OUT.mkdir(parents=True, exist_ok=True)
 
 

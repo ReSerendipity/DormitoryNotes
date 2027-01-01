@@ -10,7 +10,7 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
-  <!-- gdUnit4Net 集成测试层（工程四件套 2/4；依据 reports/wheels-survey-2026-11-18.md §6 第 2 项，
+  <!-- gdUnit4Net 集成测试层（工程四件套 2/4；依据 reports/archive/legacy/wheels-survey-2026-11-18.md §6 第 2 项，
        用户 2026-11-18「开始动工」授权）。与既有 xUnit 双轨（迁移计划 §8-6）并存为第三轨：
        xUnit 管纯逻辑（引擎外），gdUnit4Net 管引擎内集成（SceneRunner/节点操作），互不迁移。
        布局约定（官方 Example.MultiProject 口径，2026-11-18 实测踩坑后对齐）：

@@ -8,7 +8,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_hq.glb"
-OUT = ROOT / "reports/hero-quality/hero-hq-clay-back.png"
+OUT = ROOT / "reports/archive/hero-quality/hero-hq-clay-back.png"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(GLB))

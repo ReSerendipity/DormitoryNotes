@@ -1,6 +1,6 @@
 # reports/ 报告目录说明（整理于 2027-01-01）
 
-> 本目录同时存放**当前校园重排执行材料**与 2026-11～12 月的历史迁移/视觉/玩法报告。**只有下列「当前有效」文件可作规范依据**，其余仅作考古与证据存档；历史报告里出现的旧布局（南门主轴、未名湖、停车场、旧尺寸）与旧「风格化低模」画风一律不再执行。完整权威顺序见 [`docs/index.md`](../docs/index.md)。
+> 本目录顶层存放**当前校园重排执行材料**，2026-11～12 月的历史迁移/视觉/玩法报告已物理归档至 [`archive/`](archive/README.md)。**只有下列「当前有效」文件可作规范依据**，其余仅作考古与证据存档；历史报告里出现的旧布局（南门主轴、未名湖、停车场、旧尺寸）与旧「风格化低模」画风一律不再执行。完整权威顺序见 [`docs/index.md`](../docs/index.md)，全仓目录与归档分层见 [`ARCHIVE-MAP.md`](../ARCHIVE-MAP.md)。
 
 ## 当前有效（校园重排）
 
@@ -22,10 +22,10 @@
 
 ## 历史存档（仅考据，不作当前依据）
 
-- `reports/blender-migration/**`（含 `FINAL.md`、B0–B6、Sxx 报告与 prompt）— 资产迁移历史；布局/画风/坐标曾被 2026-12-30 重排与 2027-01-01 画风指令覆盖
-- `reports/hero-quality/**`、`reports/char/**` — 历史角色质量批次
-- `reports/p*.md`、`reports/M*.md`、`reports/wo*.md`、`reports/review-*.md`、`reports/acceptance-*.md`、`reports/TODO-*.md`、`reports/NEXT-SESSION-PROMPT-*.md` 等 — 2026-11～12 月历史工作记录
-- 其中 `p11-art-direction-2026-11-21.md` 的「风格化低模（C 方案）」与 `p13-art-acceptance-2026-11-21.md` 的低模验收基线**已于 2027-01-01 作废**，画风一律以 `docs/art-style.md` 为准（启动画面/启动动画的电影感写实 3D 夜景校园）
+- `archive/blender-migration/**`（含 `FINAL.md`、B0–B6、Sxx 报告与 prompt）— 资产迁移历史；布局/画风/坐标曾被 2026-12-30 重排与 2027-01-01 画风指令覆盖
+- `archive/hero-quality/**` — 历史角色质量批次；`reports/char/` 为本地忽略的未归档角色取证目录
+- `archive/legacy/p*.md`、`archive/legacy/M*.md`、`archive/legacy/wo*.md`、`archive/legacy/review-*.md`、`archive/legacy/acceptance-*.md`、`archive/legacy/TODO-*.md`、`archive/legacy/NEXT-SESSION-PROMPT-*.md` 等 — 2026-11～12 月历史工作记录（原 `reports/` 顶层 83 篇）
+- 其中 `p11-art-direction-2026-11-21.md` 的「风格化低模（C 方案）」与 `p13-art-acceptance-2026-11-21.md` 的低模验收基线**已于 2027-01-01 作废**，画风一律以 `docs/art-style.md` 为准（启动画面/启动动画的电影感写实 3D 夜景校园）；2027-01-01 逻辑归档另为 `p10-lighting-test-plan-2026-11-21.md`、`p10-lighting-test-closeout-2026-11-21.md`、`p11-closeout-2026-11-21.md`、`p19-release-candidate-2026-11-22.md`（仅美术口径）、`visual-parity-taskbook-2026-11-30.md` 补标作废横幅，正文证据原样保留，明细见 [`ARCHIVE-MAP.md`](../ARCHIVE-MAP.md) §4
 - `reports/relayout-P2-7-library*.png`、`relayout-P3-1-road*.png` 等阶段取证图仍为对应阶段有效证据
 
 ## 命名与维护约定

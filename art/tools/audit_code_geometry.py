@@ -649,7 +649,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="B0 全量视觉代码几何审计 / 新基线")
     ap.add_argument("--list", action="store_true", help="逐条打印构造点")
     ap.add_argument("--json", nargs="?", const=str(REPORT_JSON), default=None,
-                    help="写全量 JSON（默认 reports/blender-migration/B0-visual-geometry-baseline.json）")
+                    help="写全量 JSON（默认 reports/archive/blender-migration/B0-visual-geometry-baseline.json）")
     ap.add_argument("--update-baseline", action="store_true", help="重写新基线 art/tools/code_geometry_baseline_v2.json")
     ap.add_argument("--check", action="store_true", help="护栏模式：超过新基线或存在未分类/失配 → 非 0 退出")
     args = ap.parse_args()

@@ -4,9 +4,9 @@
 > 状态：执行中（2026-12-07）。HQ-01 完成；HQ-02/03 收口为「只保留 basecolor + 头部亮度着色器」，烘焙 normal/AO 均判弃；HQ-06 已落地零积分前片修复（删除胸前重复背包 + 弧形拉链前片 + 背侧旧包缩比），领口/肩带边缘与方正背包仍未达参考；HQ-09 已完成 HQ GLB 首选加载与头部材质；HQ-10 已落地默认 Medium、设置面板 Low/Medium/High 循环与 quality 持久化，自动调档只提示不强制。配件/LOD 仍未接。未消耗 Cowork 积分。
 > 范围：只做主角。人群、NPC、场景、道具、音频不在本单。
 > 关联验收：[hero-quality-acceptance-2026-12-06.md](hero-quality-acceptance-2026-12-06.md)
-> 关联任务书：[visual-parity-taskbook-2026-11-30.md](../reports/visual-parity-taskbook-2026-11-30.md) P3
-> 关联报告：[wo08-hero-v3-firstpass-2026-11-30.md](../reports/wo08-hero-v3-firstpass-2026-11-30.md) §10–§11
-> 阶段收口：[reports/hero-quality/hq02-03-closeout.md](../reports/hero-quality/hq02-03-closeout.md)
+> 关联任务书：[visual-parity-taskbook-2026-11-30.md](../reports/archive/legacy/visual-parity-taskbook-2026-11-30.md) P3
+> 关联报告：[wo08-hero-v3-firstpass-2026-11-30.md](../reports/archive/legacy/wo08-hero-v3-firstpass-2026-11-30.md) §10–§11
+> 阶段收口：[reports/archive/hero-quality/hq02-03-closeout.md](../reports/archive/hero-quality/hq02-03-closeout.md)
 
 ## 0. 复核结论：先纠正三个事实
 
@@ -70,7 +70,7 @@
 
 | ID | 任务 | 产物 | 负责 | 积分 | 依赖 | 完成判据 |
 |---|---|---|---|---|---|---|
-| HQ-01 | 资产/PBR/骨骼事实锁定 | `reports/hero-quality/asset-audit.md` | Code/QA | 0 | 无 | 数字、贴图尺寸、骨骼名与 GLB 解析一致 |
+| HQ-01 | 资产/PBR/骨骼事实锁定 | `reports/archive/hero-quality/asset-audit.md` | Code/QA | 0 | 无 | 数字、贴图尺寸、骨骼名与 GLB 解析一致 |
 | HQ-02 | 身体 PBR 接回 + 4K normal 烘培 | `body_basecolor` / `body_normal` / `body_orm` | Blender | 0 | HQ-01 | normal 有布料/接缝细节；无接缝；metallic=0 |
 | HQ-03 | 头部 PBR + 4K 近景贴图 | `head_basecolor` / `head_normal` / `head_roughness` | Blender | 0 | HQ-01 | 1 米脸不糊、不塑料；颈缝隐藏 |
 | HQ-04 | 近景面部：注视/眨眼/下颌 | GLB morph targets + `FaceController.cs` | Blender + Code | 0 | HQ-03 | 眨眼 0.15–0.2 s；下颌 8–12°；注视 ±8° |
@@ -181,12 +181,12 @@
 - `VisualQualityAutoTuner` 改为只提示：进入 Playing 后预热 2.5s、采样 3s，低于 45 fps 只发一次 `NoticeEvent`“帧率偏低，可在设置中降低画质”，不写 `Current`、不改渲染比例。
 - `VisualQualitySettings.ApplyRuntime()` 统一切换环境/太阳；PC 3D 比例 Low=0.8、Medium/High=0.9，移动端仍交给 `DynamicResolution`。
 - 同步更新 `src/P1aSelfTest.cs` 的画质按钮循环/持久化断言，并新增 `tests/VisualQualitySettingsTests.cs`。
-- 证据：`reports/p1e-settings-screenshot.png`、`reports/p1e-a11y-settings-150.png`、`reports/hero-quality/hq10-headless-30000.log`。
+- 证据：`reports/p1e-settings-screenshot.png`、`reports/p1e-a11y-settings-150.png`、`reports/archive/hero-quality/hq10-headless-30000.log`。
 
 ### HQ-11 证据与回归（零积分）
 
 - 新增 `--hero-closeup-shot`（窗口模式）：固定 1.0 m / 50 mm 机位，拍 `closeup-1m`、`closeup-blink`、`closeup-jaw`、`closeup-gaze`；如果来不及新增，先用 P1e 截图流程临时拍，但正式验收必须固定机位。
-- 证据包按验收清单 §10 落 `reports/hero-quality/`：正/侧/背三视图、越肩、背包侧面、鞋底接触、领口、LOD0/1/2、画质设置面板。
+- 证据包按验收清单 §10 落 `reports/archive/hero-quality/`：正/侧/背三视图、越肩、背包侧面、鞋底接触、领口、LOD0/1/2、画质设置面板。
 - 跑 `dotnet build`、`dotnet test`、headless P1A、`--p22-stride`、`--p22-perf`、`--ui-panels-shot`、`--p1e-shot`，全部留日志。
 - 性能采样预热 60 帧，Low/Medium/High 交替至少两轮，避免单次漂移。
 - 更新 README 当前阶段、`ARCHITECTURE.md` §7、AUD-255～260 / AUD-541、任务书 P3 状态。
@@ -237,7 +237,7 @@
 - 贴图：`assets/art/models/avatar/hero_v4_hq/` 下 body/head/hair/accessory 贴图与 `.import`
 - Blender 源：`art/src/hero/hero_v4_hq.blend`
 - 代码：`src/PlayerAvatar.cs`、`src/UI/SettingsPanel.cs`、`src/Core/SaveSettingsRules.cs`、`src/UI/UiSettings.cs`、`src/World/VisualQualityAutoTuner.cs`、`src/World/VisualQualitySettings.cs`、`src/P1aSelfTest.cs`、新增 `src/Player/FaceController.cs`、`src/HeroQualityShot.cs`
-- 报告：`reports/hero-quality/` 下资产审计、对比图、步态日志、性能日志、P1A 日志
+- 报告：`reports/archive/hero-quality/` 下资产审计、对比图、步态日志、性能日志、P1A 日志
 - 文档：README 当前阶段、`ARCHITECTURE.md` §7、AUD-255～260 / AUD-541 口径、任务书 P3 状态
 
 ## 9. 一句话交接

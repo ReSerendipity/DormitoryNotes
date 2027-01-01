@@ -8,14 +8,14 @@
 
 | 模块 | 结论（通过/不通过/未测） | 证据 | 备注 |
 |---|---|---|---|
-| 资产与几何 | 部分通过 | `reports/hero-quality/hq06-frontfix-closeout.md` | 104,330 tris、2 材质、67 骨、7 clip；LOD1/2 未测 |
+| 资产与几何 | 部分通过 | `reports/archive/hero-quality/hq06-frontfix-closeout.md` | 104,330 tris、2 材质、67 骨、7 clip；LOD1/2 未测 |
 | 身体/头部 PBR | 部分通过 | `hq02-03-closeout.md` | 只保留 basecolor；头部亮度着色器；normal/ORM 判弃 |
 | 1 米近景脸 | 部分通过 | `reports/hero-closeup-front.png` | 五官可读；下巴竖线/贴图眼仍在 |
 | 头发/背包/鞋/领口 | 部分通过 | `reports/hero-full-body.png`、`hero-backpack-closeup.png` | 胸前重复背包已移除；领口/肩带边缘、方正背包、鞋/藏青领口未完成 |
-| 动作与步态 | 部分通过 | `reports/hero-quality/hq07b-locomotion-walk-jump-closeout.md` | 正常 W 已改播 walk、Shift 播 run；walk/run/crouch 0.01/0.12/0.04；跳跃补空中收腿；代价是走速降至 2.0、冲刺 3.2 |
-| LOD 与性能 | 部分通过 | `reports/hero-quality/hq07-posefix-perf-medium.log` | Medium 18.66 ms / 53.6 fps；LOD1/2 未做，Low/High 两轮未跑 |
+| 动作与步态 | 部分通过 | `reports/archive/hero-quality/hq07b-locomotion-walk-jump-closeout.md` | 正常 W 已改播 walk、Shift 播 run；walk/run/crouch 0.01/0.12/0.04；跳跃补空中收腿；代价是走速降至 2.0、冲刺 3.2 |
+| LOD 与性能 | 部分通过 | `reports/archive/hero-quality/hq07-posefix-perf-medium.log` | Medium 18.66 ms / 53.6 fps；LOD1/2 未做，Low/High 两轮未跑 |
 | 运行时与画质设置 | 部分通过 | `src/PlayerAvatar.cs`、`reports/p1e-settings-screenshot.png` | HQ GLB 首选 + 头部着色器；HQ-10 画质按钮/持久化已接；配件/LOD 未接 |
-| 回归与交付 | 部分通过 | `reports/hero-quality/hq07b-headless-final3.log` | 构建 0 错误、613/613、P1A_PASS checks=1130、SPIKE_PASS built=1699；LOD 未做 |
+| 回归与交付 | 部分通过 | `reports/archive/hero-quality/hq07b-headless-final3.log` | 构建 0 错误、613/613、P1A_PASS checks=1130、SPIKE_PASS built=1699；LOD 未做 |
 
 ## 1. 一票否决（任一不过，整单不交付）
 
@@ -137,7 +137,7 @@
 
 ## 10. 证据包
 
-放在 `reports/hero-quality/`：
+放在 `reports/archive/hero-quality/`：
 
 - `asset-audit.md`：GLB 解析、贴图尺寸、骨骼清单、UV 对齐结论
 - `compare-front.png`、`compare-side.png`、`compare-back.png`：参考 vs 游戏内

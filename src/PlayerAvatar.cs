@@ -196,7 +196,7 @@ void fragment() {
     RIM_TINT = 0.42;
 }
 ";
-        // HQ 实测（reports/hero-quality/hq07b-stride-walkrun2.log）：
+        // HQ 实测（reports/archive/hero-quality/hq07b-stride-walkrun2.log）：
         // 正常 walk 的脚相对身体行程 0.67m/周期，run 0.88m；蹲姿把步幅压到 0.45m，
         // 所以蹲行必须单独用 CrouchClipGroundSpeed，不能跟站姿 walk 共用。
         // run 的「0.88m/周期」不再当地速用：clip 只有 0.533s，见 RunCycleMetersV3。

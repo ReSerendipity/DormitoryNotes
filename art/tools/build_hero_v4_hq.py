@@ -6,7 +6,7 @@
 输出：
     assets/art/models/avatar/ai_hero_v4_hq.glb
     assets/art/models/avatar/hero_v4_hq/hero_backpack_hq.glb
-    reports/hero-quality/hero-hq-backpack-preview-*.png
+    reports/archive/hero-quality/hero-hq-backpack-preview-*.png
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_all.glb"
 OUT_GLB = ROOT / "assets/art/models/avatar/ai_hero_v4_hq.glb"
 PACK_GLB = ROOT / "assets/art/models/avatar/hero_v4_hq/hero_backpack_hq.glb"
-OUT = ROOT / "reports/hero-quality"
+OUT = ROOT / "reports/archive/hero-quality"
 OUT.mkdir(parents=True, exist_ok=True)
 PACK_GLB.parent.mkdir(parents=True, exist_ok=True)
 

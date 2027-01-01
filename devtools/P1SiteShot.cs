@@ -1080,10 +1080,10 @@ public partial class P1SiteShot : Node
 
     private bool _finalSink;
 
-    /// <summary>S18 收口图统一落到 reports/blender-migration/final/（其余模式仍进 reports/）。</summary>
+    /// <summary>S18 收口图统一落到 reports/archive/blender-migration/final/（其余模式仍进 reports/）。</summary>
     private static string FinalShotPath(string fileName)
     {
-        string dir = ProjectSettings.GlobalizePath("res://reports/blender-migration/final");
+        string dir = ProjectSettings.GlobalizePath("res://reports/archive/blender-migration/final");
         DirAccess.MakeDirRecursiveAbsolute(dir);
         return System.IO.Path.Combine(dir, fileName);
     }

@@ -81,5 +81,5 @@ CC0 资产**（Quaternius Stylized Nature MegaKit，FREE 版 68/116 模型）：
   共享材质、贴地 ±5cm、树干碰撞 3。
 - **AUD-722**：碎石 24 / 草丛 110 / 花丛 3 批 × 36，逐组核对共享材质与
   `albedo_tex` uniform。
-- 报告：[P9-E 收口](../reports/p9-e-cc0-nature-closeout-2026-11-19.md)、
-  [P9-E 追加收口](../reports/p9-e-addon-closeout-2026-11-19.md)。
+- 报告：[P9-E 收口](../reports/archive/legacy/p9-e-cc0-nature-closeout-2026-11-19.md)、
+  [P9-E 追加收口](../reports/archive/legacy/p9-e-addon-closeout-2026-11-19.md)。

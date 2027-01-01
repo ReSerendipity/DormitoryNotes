@@ -1,6 +1,6 @@
 # art/ · Blender 资产管线（PIPELINE v1）
 
-> 规范全文见 [reports/blender-migration/PIPELINE.md](../reports/blender-migration/PIPELINE.md)。
+> 规范全文见 [reports/archive/blender-migration/PIPELINE.md](../reports/archive/blender-migration/PIPELINE.md)。
 > C# 从此只负责碰撞、语义区、锚点、合批、灯光与交互；视觉几何一律走本目录建 → `assets/art/` 导。
 
 ## 1. 目录约定

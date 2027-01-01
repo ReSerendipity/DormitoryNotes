@@ -5,7 +5,7 @@
     blender -b --factory-startup -P art/tools/build_lib.py -- \
         --out art/src/lib/lib.blend --textures assets/art/textures/lib
 
-S12a 七件（尺寸口径见 reports/blender-migration/S12a-report.md；坐标：Blender +Y = Godot -Z
+S12a 七件（尺寸口径见 reports/archive/blender-migration/S12a-report.md；坐标：Blender +Y = Godot -Z
 资产正面，pivot 底面中心，Metric / Scale 1.0）：
 - lib_shelf_double  双面书架 1.20 × 0.62 × 2.20（6 层 × 两面，含立板/层板/顶板/踢脚 + 低模书脊条）
 - lib_shelf_wall    靠墙书架 1.00 × 0.30 × 2.00（5 层，含书脊条）
