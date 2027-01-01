@@ -1,5 +1,10 @@
 # 场景接线审计（Godot headless 等价物）
 
+> **布局口径（2026-12-30 起）**：校园按上犹中学北校区平面示意图重排，见 [reports/old-campus-relayout-plan-2026-12-30.md](../reports/old-campus-relayout-plan-2026-12-30.md)（v1.3）；数值真源＝[reports/relayout-coordinates-freeze-2026-12-30.md](../reports/relayout-coordinates-freeze-2026-12-30.md) v1.1（§9 用户裁决：扩界 188m、全建筑含进深按图）。本文此前关于旧布局（南门 / 未名湖 / 停车场及旧坐标）的描述已作废、仅作现状存档；P5 按计划逐条重接审计判据。
+> **当前审计基线（2027-01-01，P3-1 独立验收后）**：`SCENE_AUDIT_PASS checks=241 na=1 failures=9 groups=48/48 unimplemented=0`（总项 251＝241 pass＋1 na＋9 fail）。8 条旧主轴/S15 旧账（`AUD-402/715/724/725/717/451/552/732`）已由 P3-1 全部转绿；`AUD-452` 判据已迁冻结教学南步道 rect 保持 PASS；剩余 9 条全部为旧宿舍旧账（`AUD-281×2/283/284/286/291/301×2/809`，挂 P5-1）；`AUD-582` 永久 NA。详见 [reports/relayout-stages/P3-1.md](../reports/relayout-stages/P3-1.md) §4。
+> ⛔ **北校区专属硬规则（2026-12-31 补充）**：只做北校区（老校区）；**南校区（迎宾大道 199 号/2022 新校区）不参与**——禁止以南校区任何图片、航拍、平面图、楼名、数据作参考/对照/调研依据或生图提示词；详见 [north-campus-only.md](north-campus-only.md)。
+> 🎨 **画风基准（2027-01-01）**：启动画面的电影感写实 3D 夜景校园为画风目标（[art-style.md](art-style.md)）；画风调整不得为过审删改断言或放宽判据，仍按本文铁律执行。
+
 Unity 源仓 `Assets/Scripts/Editor/SceneWiringAudit.cs` 的 Godot 等价物。
 分组与 Unity `AuditXxx()` **1:1 同名（42 组）**；判定只落在 Godot 可判真伪的事实上，
 不可等价项显式记 `NA`，不伪造 PASS。

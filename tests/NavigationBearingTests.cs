@@ -1,6 +1,7 @@
 using Xunit;
 using DormitoryNotes.Core;
 using DormitoryNotes.UI;
+using DormitoryNotes.World;
 
 namespace DormitoryNotesGodot.Tests
 {
@@ -28,19 +29,29 @@ namespace DormitoryNotesGodot.Tests
         }
 
         [Fact]
-        public void Bearing_FromSpawnToDormDoor_IsNorthNortheast()
+        public void Bearing_FromSpawnToDormDoor_IsNorthNorthwest()
         {
-            // 出生点 (0,4) → 宿舍门口 (16,-78.5)：北偏东约 11°
-            float bearing = NavigationRules.BearingDegrees(0f, 4f, 16f, -78.5f);
-            Assert.InRange(bearing, 9f, 13f);
+            // P1-4 重钉（冻结表 §3.4/§3.1）：出生点 (46.98,31) 东门内龙门路 →
+            // 光明院南缘门口 (39.11,-32.69)：dx=-7.87、dz=-63.69 → 北偏西约 7.0°（≈352.96°）。
+            // 旧布局 (0,4)→(16,-78.5) 为北偏东约 11° 的断言作废。
+            float doorX = CampusLayout.GuangMing.CenterX;
+            float doorZ = CampusLayout.GuangMing.MaxZ + 0.5f;
+            Assert.Equal(39.11f, doorX, 3);
+            Assert.Equal(-32.69f, doorZ, 3);
+            float bearing = NavigationRules.BearingDegrees(CampusLayout.SpawnX, CampusLayout.SpawnZ, doorX, doorZ);
+            Assert.InRange(bearing, 350f, 356f);
         }
 
         [Fact]
         public void Bearing_FromDormDoorToTrack_IsSouthwest()
         {
-            // 宿舍门口 (16,-78.5) → 操场跑道 (-36,-28)：西南约 225.8°
-            float bearing = NavigationRules.BearingDegrees(16f, -78.5f, -36f, -28f);
-            Assert.InRange(bearing, 220f, 232f);
+            // P1-4 重钉：光明院门口 (39.11,-32.69) → 田径场中心 (0,20)：dx=-39.11、dz=+52.69
+            // → 西南约 216.6°（旧 (16,-78.5)→(-36,-28) 约 225.8° 作废）。
+            float doorX = CampusLayout.GuangMing.CenterX;
+            float doorZ = CampusLayout.GuangMing.MaxZ + 0.5f;
+            float bearing = NavigationRules.BearingDegrees(doorX, doorZ,
+                CampusLayout.Track.CenterX, CampusLayout.Track.CenterZ);
+            Assert.InRange(bearing, 212f, 222f);
         }
 
         [Fact]

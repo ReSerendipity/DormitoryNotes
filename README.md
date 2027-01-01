@@ -3,10 +3,22 @@
 > 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance)
 
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
-- docs 索引：[agent-contract.md](docs/agent-contract.md) · [scene-wiring-audit.md](docs/scene-wiring-audit.md)。
+- docs 总索引：[docs/index.md](docs/index.md) · 画风基准：[docs/art-style.md](docs/art-style.md) · 治理契约：[agent-contract.md](docs/agent-contract.md) · 场景审计：[scene-wiring-audit.md](docs/scene-wiring-audit.md) · 重排进度：[00-index.md](reports/relayout-prompts/00-index.md)。
 - 许可：[LICENSE](LICENSE)（专有，All rights reserved；第三方组件按各自许可文件独立授权）。
 
-## 当前读数（2026-12-19 桌面端复核）
+> **⚠️ 校园布局口径（2026-12-30 起，覆盖此前全部校园布局文档与描述）**
+> 校园按**上犹中学北校区（老校区）平面示意图**重排：**楼名、位置、相对比例、尺寸（含建筑进深）一律照图**（含田径场、食堂按图放大）；**只做北校区**。唯一计划：[reports/old-campus-relayout-plan-2026-12-30.md](reports/old-campus-relayout-plan-2026-12-30.md)（**v1.3**，P0–P6 逐阶段停等确认）；**数值唯一真源**：[reports/relayout-coordinates-freeze-2026-12-30.md](reports/relayout-coordinates-freeze-2026-12-30.md) v1.1（§9 用户裁决：地面扩至 x[−112,76]×z[−135,44]，全建筑含进深按图，东门 (48.04,36.89)、西门 (−76.38,35.72)、田径场 76.87×25.23 @(0,20)、服务大楼 14.75×12.03 L 形 @(64.64,−15.91)）。**此前本仓关于校园布局的文档 / 描述（南门主轴、未名湖、停车场等）一律作废，仅作历史存档**；实现阶段按计划逐条重接。
+> ⛔ **北校区专属（2026-12-31 补充硬规则）**：**只做北校区（老校区，上西村路 66 号）；南校区（迎宾大道 199 号，2022 新校区）不参与项目**——禁止把南校区的平面图、航拍、照片、楼名、面积/层数数据用作参考、对照、调研结论或生图提示词；联网调研与所有子代理同样必须剔除南校区内容，不得写「用南校区做外观参考」。详见 [docs/north-campus-only.md](docs/north-campus-only.md)。
+> 🎨 **画风基准（2027-01-01 用户指令）**：游戏画风以**启动画面/启动动画**为准——`assets/boot/splash_hero.png` / `assets/boot/menu_bg.png` 呈现的电影感写实 3D 夜景校园（深墨蓝夜空、暖金校名与灯带、暖黄路灯、湿沥青反光、薄雾暗角、写实 PBR 材质与树冠）；**旧「风格化低模（C 方案）」画风作废**（`docs/art-style.md`）。启动画面只作画风/质感/光影参考，**不作布局/建筑形制依据**（布局仍以冻结表+北校区图为准）；**2027-01-01 已拍板**：应用范围＝后续阶段＋已验收全部返工（P2-1~P2-7 建筑、P3-1 路面纳入）；**保留昼夜循环**，只提升材质/光照/后期写实度，不固定全夜景。返工按阶段专项批次排期。
+
+## 当前进度与读数（2027-01-01）
+
+- **校园按北校区重排**：P0 3/3、P1 4/4、P2 8 行（含 P2-4R）全部 PASS、**P3-1 主路网+标线 PASS**；实际 39 子阶段（原计划 38，P2-4R 为修订增补）。当前停在 P3 段内，下一步 **P3-2 田径场按图放大（待用户确认）**；详见 [reports/relayout-prompts/00-index.md](reports/relayout-prompts/00-index.md)。
+- **最新验收读数（P3-1，2027-01-01）**：Rebuild **0 error / 31 warning**；xUnit **907/907**；定向 headless **116/116、0 失败**；`SPIKE_PASS built=1800 waypoints=11`；`DORM2FR 6/6`、`CANTEEN 5/5`、`LIBRARY 7/7`、`DORM2F_ROOM 2/2`、`CLASSROOM 4/4`；审计 **`SCENE_AUDIT_PASS checks=241 na=1 failures=9`**（仅剩旧宿舍 9 条旧账挂 P5-1；旧主轴/S15 8 条旧账已由 P3-1 清绿）；几何/本地路径门控绿。
+- **全量 P1a 挂账**：并行 UI 改动导致 `TestP1eHud` NRE（非重排阶段引入）；各阶段用临时定向门控 + 恢复原文件验收，最终树无门控残留；待并行 UI 修复后由 MainAgent 复跑全量 `P1A_PASS`。未回滚/未修改并行 UI 文件。
+- **文档分层**：[docs/index.md](docs/index.md)（权威顺序/总索引）、[reports/README.md](reports/README.md)（报告目录：当前重排 vs 历史存档）。
+
+## 历史读数（2026-12-19 桌面端复核，仅存档，非当前状态）
 
 - 构建：`dotnet build DormitoryNotesGodot.csproj -t:Rebuild` → 0 错误 / 30 条 addon 警告（`addons/dialogue_manager` 第三方可空性；`src/` 与 `devtools/` 均 0 条）。
 - xUnit：772/772（`tests/DormitoryNotesGodot.Tests.csproj`；含 addon 双副本哈希一致性与 `.bak` 备份恢复测试）。
@@ -30,8 +42,9 @@
 - 一键复跑四条链：`powershell -File tools/verify.ps1`（详见本文「运行」节）。
 
 
-## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口；2026-12-27 外部素材口径修订）
+## 建模政策（2026-11-28 起，硬约束；2026-12-02 S18 收口；2026-12-27 外部素材口径修订；2027-01-01 画风基准见 [docs/art-style.md](docs/art-style.md)）
 
+- **画风基准**：所有新建/返工的模型、贴图、材质与灯光以 [docs/art-style.md](docs/art-style.md) 为准（启动画面的电影感写实 3D 夜景校园）；旧「风格化低模」C 方案已作废；面数仍按移动端预算控制，不把低面数等同于平涂低模。
 - **视觉几何走 Blender 收编**：自建件与现成外部 3D 素材都先在 Blender 整理（口径见下）再导出 GLB 进 `assets/art/models/<category>/`；外部素材的许可、登记与收编流程见 [docs/external-assets.md](docs/external-assets.md)。C# 只保留碰撞体、语义区、锚点、合批与灯光。
 - **收口现状（2026-12-24 复核，含未提交的 B0–B6）**：223 件 GLB / 187.5 MB / 60 个 `.blend` 源文件（cls·dorm·hall·npc·teach·lib·cant·gate·veg·site·_sample 等）/ 38 张图集，覆盖教室、宿舍 203、水房·门厅、教学楼壳与立面、图书馆、食堂·门卫·校门、植被、场地道路广场、围墙操场停车场、湖与市政件。
 - **剩余代码几何 1 处 / 1 个文件**（`src/CampusSpike.cs` 1 = `SouthGate_BeamMesh` 不可见贴图载体；`src/PlayerAvatar.cs` 0；B1 后 39 处，B2 立面收口、B3a/B3b/B3c/B3d、B4a 操场跑道/草皮、B4b 广场圆盘、B4c 湖面/芦苇、B4d 南门柱/名碑/灯头、B4e 铺地/地坪逐步重冻；B6 删 `WGlowD_0/1`、`WGlowT_0..13`、`DuskPane_<i>`、`Canteen_RoofTrim` 共 5 处 `GeometryKit.Box(` 构造点（换 `facade_residual_s72.glb`），hits 6→1，仅剩承载 `GateConcrete`(CC0 Concrete030) 使用账的不可见梁体；B3a 删的 CapsuleMesh/SphereMesh/CylinderMesh/BoxMesh 四件套、B3b 的 8 个 BoxMesh、B3c 的 19 个 BoxMesh、B3d 的 22 个 Cylinder/Sphere/Torus、B4b 的 3 个 `GeometryKit.Cylinder(`、B4c 的 `WaterSurface`/汀步石 `SphereMesh`/18 株 `Reed_` 均不在旧护栏 `GeometryKit.Box(` 口径内），按文件计数冻结在 `art/tools/code_geom_baseline.json`。**提交前跑 `python art\tools\check_no_code_geom.py`**：只许降不许升；白名单（纯碰撞/自检/取证）为 `devtools/P1aSelfTest.cs`、`devtools/P22GateShot.cs`、`src/World/PropColliders.cs`（前两项已随工具拆出到 `devtools/`）。
@@ -45,7 +58,9 @@
 - 存量盘点与迁移批次：[reports/modeling-audit-2026-11-28.md](reports/modeling-audit-2026-11-28.md)（436 处代码调用点 / 1979 mesh）。
 - 迁移执行：[reports/blender-migration/README.md](reports/blender-migration/README.md)（19 个会话的派工包，先读 `PIPELINE.md`）。
 
-## 当前阶段：2026-12-13 体验批（DLG/CTL/ART/VIS 代码切片；剩余资产/真机/真人验证见总账）
+## 历史阶段记录（2026-11～12 月，按时间倒序，仅存档；当前口径见文首「当前进度」）
+
+> 以下为旧迁移/体验批的流水记录，其中旧布局（南门主轴/未名湖/停车场）与旧低模画风描述均已被 2026-12-30 北校区重排及 2027-01-01 画风基准覆盖；保留仅作考据，不再作为当前执行依据。
 
 - **M7CG 质量样板间·教室（2026-11-28）**：按 [质量样板间决策](reports/quality-bar-and-classroom-pilot-2026-11-28.md) §4
   阶段 1–3 落地教学楼 1F 西端教室——楼壳上切两跨**真窗洞**（局部 1.9×1.6，窗心 y=2.4）与 1.0×2.1 教室门，
@@ -93,7 +108,7 @@
   围墙+校门+翻墙交互（E2 实机路径）/二三号楼+走廊体积+室内门卫 6 名（AUD-501 转真）/
   玩家房间家具/路灯语义真位（D14 替位撤销）；built 933→1488；审计 43→48 组
   （na 2→1，仅剩 AUD-582 永久 NA）；落位残差与销账清单见验收报告 §二十一/§二十二。
-- 候用户：Play 亲手走一圈（新校区观感/翻墙交互/帧率）；批 3 剧情量产候拍板另立。
+- 候用户：Play 亲手走一圈（新校区观感/翻墙交互/帧率）；批 3 剧情量产候拍板另立。（2026-12-30 起该布局已作废，改按北校区平面图重排，见文首口径）
 - 2026-11-17：**批 3 立项计划书立卷**（剧情内容量产：3a 关系系统+日常钩子 / 3b 种群调度 /
   3c 线索系统 / 3d 学期口径 / 3e 主线+E5 / 3f 场景内容件，候拍板 P8-1~P8-7）：
   [reports/p7-batch3-narrative-proposal-2026-11-17.md](reports/p7-batch3-narrative-proposal-2026-11-17.md)。
@@ -157,13 +172,13 @@
 - 2026-11-19：**P9 进度总览**（A1/A2/A3、B1/B2/B3、C1/C2/C3、D1/D2/D3、E/E2、PERF 已落地）：
   [reports/p9-progress-2026-11-18.md](reports/p9-progress-2026-11-18.md)。
 
-**P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。
+**P0 目标**：验证唯一结构性赌注——"校园 100% 程序化构建在 Godot 运行时成立"。验收口径：第一人称能从南门走到宿舍楼走一圈。（历史口径；2026-12-30 起布局按计划重排，见文首「校园布局口径」）
 当前已收口：迁移系统清单见 [交付前验收报告](reports/acceptance-2026-11-07.md)，四条基线全绿（D16 落地后读数见下）。
 
 **P0 范围（spike 级，非还原级）**：
 
 - `src/GeometryKit.cs` —— Unity 仓同名基元的 Godot 移植（Solid 纯色盒/柱，`GeometryKit.Solid(name,color)` 按名复用语义保留）
-- `src/CampusSpike.cs` —— 简化校园布局（南门→主干道→教学楼→宿舍楼），坐标为 spike 自定，**不**对应 Unity 场景真实坐标
+- `src/CampusSpike.cs` —— 简化校园布局（南门→主干道→教学楼→宿舍楼），坐标为 spike 自定，**不**对应 Unity 场景真实坐标（2026-12-30 起该布局作废，按北校区平面图重排，见文首）
 - `src/FirstPersonController.cs` —— CharacterBody3D 第一人称（WASD/鼠标/跳跃），手感候选 P1b 正式校准
 - headless 自检 —— 程序化建校 + 脚本化走点 + 退出码判定，`godot --headless` 可跑
 

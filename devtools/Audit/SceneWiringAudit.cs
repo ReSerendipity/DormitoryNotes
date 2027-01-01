@@ -5,6 +5,7 @@ using System.Reflection;
 using DormitoryNotes.Core;
 using DormitoryNotes.Core.Data;
 using DormitoryNotes.Spike;
+using DormitoryNotes.World;
 
 namespace DormitoryNotes.Audit
 {
@@ -391,26 +392,33 @@ namespace DormitoryNotes.Audit
             Check(CountByType<World.CanteenWindow>(_spike) == 1 && window != null, "AUD-221",
                 $"CanteenWindow 恰好 1 个（实={CountByType<World.CanteenWindow>(_spike)}）");
 
+            // P2-6（2027-01-01）：打饭窗迁服务大楼（食堂）南墙西竖腿，局部 x=-2.4 → 世界 (62.24,0,-10.095)，
+            // 组 yaw +90（贴南墙，局部 -X 朝南）；与西墙早餐取物点不再同面 8m，改按 CampusLayout 精确算间距。
             Check(window != null
-                  && window.GlobalPosition.DistanceTo(new Vector3(11.2f, 0, -49)) < 0.01f
-                  && Mathf.Abs(Mathf.Wrap(window.RotationDegrees.Y, -180f, 180f)) < 0.01f,
-                "AUD-222", "CanteenWindow 摆位钉 (11.2,0,-49) yaw0（贴食堂西墙口径）");
+                  && window.GlobalPosition.DistanceTo(new Vector3(CampusLayout.ServiceDiningWindowX,
+                      0f, CampusLayout.ServiceDiningWindowZ)) < 0.01f
+                  && Mathf.Abs(Mathf.Wrap(window.RotationDegrees.Y - CampusLayout.ServiceDiningWindowYaw,
+                      -180f, 180f)) < 0.01f,
+                "AUD-222", "CanteenWindow 摆位钉服务大楼南墙打饭窗口 (62.24,0,-10.095) yaw+90（贴南墙西竖腿）");
 
             Label3D? sign = node?.GetNodeOrNull<Label3D>("WindowSign");
             Check(window?.PromptText == "在食堂打饭" && sign?.Text == "食堂打饭"
                   && Mathf.Abs(Mathf.Wrap(sign!.RotationDegrees.Y, -180f, 180f) + 90f) < 0.01f,
-                "AUD-223", "提示「在食堂打饭」+ 招牌「食堂打饭」yaw−90（源仓逐字）");
+                "AUD-223", "提示「在食堂打饭」+ 招牌「食堂打饭」局部 yaw−90（组 yaw+90 → 世界 yaw0 朝南）");
 
             StaticBody3D? body = node?.GetNodeOrNull<StaticBody3D>("WindowBody");
             CollisionShape3D? shape = body?.GetNodeOrNull<CollisionShape3D>("BodyShape");
             Check(shape?.Shape is BoxShape3D box
                   && box.Size.IsEqualApprox(new Vector3(0.3f, 1.8f, 1f)),
-                "AUD-224", "独立射线命中体 1.0×1.8×0.3（贴窗面外，Frame 保持无碰撞）");
+                "AUD-224", "独立射线命中体 0.3×1.8×1.0（贴窗面外，Frame 保持无碰撞）");
 
             Node3D? breakfast = FindNodeByName(_spike, "ErrandSource_CanteenWindow") as Node3D;
+            float dxW = CampusLayout.ServiceDiningWindowX - CampusLayout.ServiceBreakfastWindowX;
+            float dzW = CampusLayout.ServiceDiningWindowZ - CampusLayout.ServiceBreakfastWindowZ;
+            float expectDist = Mathf.Sqrt(dxW * dxW + dzW * dzW);
             Check(window != null && breakfast != null
-                  && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - 8f) < 0.01f,
-                "AUD-225", "与早餐取物点净空 8.00m（两窗分工，交互半径不重叠）");
+                  && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - expectDist) < 0.01f,
+                "AUD-225", $"与早餐取物点净空 {expectDist:F2}m（南墙打饭窗 vs 西墙早餐窗，按 CampusLayout 派生）");
         }
 
         private void AuditNamedNpc()
@@ -1292,10 +1300,19 @@ namespace DormitoryNotes.Audit
             // S15（2026-11-30）：场地/道路视觉全部换 Blender 模块（assets/art/models/site/），
             // 代码侧只留碰撞盒 + 按网格铺。判据落在「实例数 / 共享 atlas 材质 / 落位高度 /
             // 旧盒子与假缝清账」上，不看单块 BoxMesh 尺寸。
+            // P3-1（2027-01-01 主路网 + 标线）：判据按新路网（冻结表 §3.3）迁移——Ground 扩为
+            // 188×179=47×45 件；MainRoad 名沿用=龙门路（1×5 件）；新增 蓝田路 14 / 继春路 6 /
+            // 风通路 3 件（后两条示意路）；Path_Teaching=三栋教学楼南侧步道 30 件；新增校友广场
+            // 20 件与示意环线步道（>0 件）；路缘石 230 件、篦子 20 件按新路网重排。
             MultiMeshInstance3D? s15Ground = FindNodeByName(_spike, "Ground") as MultiMeshInstance3D;
             MultiMeshInstance3D? s15Road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15LanTian = FindNodeByName(_spike, "LanTianRoad") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15JiChun = FindNodeByName(_spike, "JiChunRoad") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15FengTong = FindNodeByName(_spike, "FengTongRoad") as MultiMeshInstance3D;
             MultiMeshInstance3D? s15Walk = FindNodeByName(_spike, "Path_Teaching") as MultiMeshInstance3D;
             MultiMeshInstance3D? s15Plaza = FindNodeByName(_spike, "Vis_WetForecourt") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Alumni = FindNodeByName(_spike, "AlumniPlaza_Paving") as MultiMeshInstance3D;
+            MultiMeshInstance3D? s15Ring = FindNodeByName(_spike, "RingRoad_Paving") as MultiMeshInstance3D;
             MultiMeshInstance3D? s15Curb = FindNodeByName(_spike, "Site_CurbLine") as MultiMeshInstance3D;
             MultiMeshInstance3D? s15Grate = FindNodeByName(_spike, "Site_DrainGrates") as MultiMeshInstance3D;
 
@@ -1303,39 +1320,80 @@ namespace DormitoryNotes.Audit
             static float AabbTop(MultiMeshInstance3D m) => m.Multimesh.CustomAabb.Position.Y
                 + m.Multimesh.CustomAabb.Size.Y * 0.5f;
             Material? s15Trim = DormitoryNotes.World.SiteTiles.Trim();
+            Material? s15MainAsphalt = GeometryKit.GetShaderCached("MainRoadSurface");
+            Material? s15Asphalt = GeometryKit.GetShaderCached("RelayoutRoadSurface");
             bool trimOk = s15Trim != null
                 && s15Walk?.MaterialOverride == s15Trim
                 && s15Plaza?.MaterialOverride == s15Trim
+                && s15Alumni?.MaterialOverride == s15Trim
+                && s15Ring?.MaterialOverride == s15Trim
                 && s15Curb?.MaterialOverride == s15Trim
                 && s15Grate?.MaterialOverride == s15Trim;
-            Check(Inst(s15Ground) == 1260 && Inst(s15Road) == 15 && Inst(s15Walk) == 16
-                  && Inst(s15Plaza) == 578 && Inst(s15Curb) == 178 && Inst(s15Grate) == 16
-                  && trimOk,
+            bool asphaltOk = s15MainAsphalt != null && s15Road?.MaterialOverride == s15MainAsphalt
+                && s15Asphalt != null
+                && s15LanTian?.MaterialOverride == s15Asphalt
+                && s15JiChun?.MaterialOverride == s15Asphalt
+                && s15FengTong?.MaterialOverride == s15Asphalt;
+            int expGround = CampusLayout.GroundTileCols * CampusLayout.GroundTileRows;
+            int expLongMen = CampusLayout.LongMenRoadCols * CampusLayout.LongMenRoadRows;
+            int expAlumni = CampusLayout.AlumniPlazaSlabCols * CampusLayout.AlumniPlazaSlabRows;
+            Check(Inst(s15Ground) == expGround && Inst(s15Road) == expLongMen
+                  && Inst(s15LanTian) == CampusLayout.LanTianRoadCols
+                  && Inst(s15JiChun) == CampusLayout.JiChunRoadCols
+                  && Inst(s15FengTong) == CampusLayout.FengTongRoadRows
+                  && Inst(s15Walk) == CampusLayout.TeachingSouthWalkCols
+                  && Inst(s15Plaza) == 578 && Inst(s15Alumni) == expAlumni
+                  && Inst(s15Ring) > 0 && Inst(s15Curb) == 230 && Inst(s15Grate) == 20
+                  && trimOk && asphaltOk,
                 "AUD-724",
-                $"S15 场地模块铺装：4m 地砖 {Inst(s15Ground)}/1260、6m 沥青 {Inst(s15Road)}/15、" +
-                $"2.5×2 透水砖 {Inst(s15Walk)}/16、2m 广场板 {Inst(s15Plaza)}/578、" +
-                $"路缘石 {Inst(s15Curb)}/178、篦子 {Inst(s15Grate)}/16" +
-                $"（步道/广场/缘石/篦子共用 SiteGroundTrim：{(trimOk ? "OK" : "未共用")}）");
+                $"S15 场地模块铺装（P3-1 新路网）：4m 地砖 {Inst(s15Ground)}/{expGround}、" +
+                $"龙门路 6m 沥青 {Inst(s15Road)}/{expLongMen}、蓝田路 {Inst(s15LanTian)}/{CampusLayout.LanTianRoadCols}、" +
+                $"继春路 {Inst(s15JiChun)}/{CampusLayout.JiChunRoadCols}、风通路 {Inst(s15FengTong)}/{CampusLayout.FengTongRoadRows}、" +
+                $"2.5×2 透水砖 {Inst(s15Walk)}/{CampusLayout.TeachingSouthWalkCols}、2m 广场板 {Inst(s15Plaza)}/578、" +
+                $"校友广场板 {Inst(s15Alumni)}/{expAlumni}、环线步道 {Inst(s15Ring)}>0、" +
+                $"路缘石 {Inst(s15Curb)}/230、篦子 {Inst(s15Grate)}/20" +
+                $"（步道/广场/校友广场/环线/缘石/篦子共用 SiteGroundTrim：{(trimOk ? "OK" : "未共用")}；" +
+                $"龙门路/蓝田路/继春路/风通路共用 GroundAsphalt 共享 shader：{(asphaltOk ? "OK" : "未共用")}）");
 
             bool s15Heights = s15Ground != null && Mathf.Abs(AabbTop(s15Ground) - 0f) < 0.005f
-                && s15Road != null && Mathf.Abs(AabbTop(s15Road) - 0.06f) < 0.005f
-                && s15Walk != null && Mathf.Abs(AabbTop(s15Walk) - 0.03f) < 0.005f
-                && s15Plaza != null && Mathf.Abs(AabbTop(s15Plaza) - 0.022f) < 0.005f;
-            // 前庭不得盖住步道：广场板北缘正好收在步道南缘 z=-50，且顶面低 8mm。
+                && s15Road != null && Mathf.Abs(AabbTop(s15Road) - CampusLayout.RoadVisualTopY) < 0.005f
+                && s15LanTian != null && Mathf.Abs(AabbTop(s15LanTian) - CampusLayout.RoadVisualTopY) < 0.005f
+                && s15JiChun != null && Mathf.Abs(AabbTop(s15JiChun) - CampusLayout.SchematicRoadTopY) < 0.005f
+                && s15FengTong != null && Mathf.Abs(AabbTop(s15FengTong) - CampusLayout.SchematicRoadTopY) < 0.005f
+                && s15Walk != null && Mathf.Abs(AabbTop(s15Walk) - CampusLayout.RoadVisualTopY) < 0.005f
+                && s15Plaza != null && Mathf.Abs(AabbTop(s15Plaza) - 0.022f) < 0.005f
+                && s15Alumni != null && Mathf.Abs(AabbTop(s15Alumni) - CampusLayout.AlumniPlazaPavingTopY) < 0.005f
+                && s15Ring != null && Mathf.Abs(AabbTop(s15Ring) - CampusLayout.RingPathTopY) < 0.005f;
+            bool RectIs(Aabb b, float minX, float minZ, float maxX, float maxZ)
+                => Mathf.Abs(b.Position.X - minX) < 0.02f && Mathf.Abs(b.Position.Z - minZ) < 0.02f
+                   && Mathf.Abs(b.Size.X - (maxX - minX)) < 0.02f && Mathf.Abs(b.Size.Z - (maxZ - minZ)) < 0.02f;
+            // 前庭不得盖住步道：广场板北缘正好收在步道南缘 z=-50，且顶面低于步道。
             bool s15NoCover = s15Plaza != null
                 && s15Plaza.Multimesh.CustomAabb.Position.Z >= -50.01f
                 && s15Walk != null
                 && AabbTop(s15Walk) > AabbTop(s15Plaza);
+            CampusRect s15Lm = CampusLayout.LongMenRoad.Bounds;
+            CampusRect s15Lt = CampusLayout.LanTianRoad.Bounds;
+            CampusRect s15Tw = CampusLayout.TeachingSouthWalk.Bounds;
+            CampusRect s15Pl = CampusLayout.AlumniPlaza.Bounds;
+            CampusRect s15Jc = CampusLayout.JiChunRoad.Bounds;
+            CampusRect s15Ft = CampusLayout.FengTongRoad.Bounds;
             bool s15Extent = s15Plaza != null
                 && Mathf.Abs(s15Plaza.Multimesh.CustomAabb.Size.X - 34f) < 0.01f
                 && Mathf.Abs(s15Plaza.Multimesh.CustomAabb.Size.Z - 68f) < 0.01f
-                && s15Road != null
-                && Mathf.Abs(s15Road.Multimesh.CustomAabb.Position.Z - (-87f)) < 0.01f
-                && Mathf.Abs(s15Road.Multimesh.CustomAabb.Size.Z - 89f) < 0.01f;
+                && s15Ground != null && RectIs(s15Ground.Multimesh.CustomAabb,
+                    CampusLayout.GroundXMin, CampusLayout.GroundZMin, CampusLayout.GroundXMax, CampusLayout.GroundZMax)
+                && s15Road != null && RectIs(s15Road.Multimesh.CustomAabb, s15Lm.MinX, s15Lm.MinZ, s15Lm.MaxX, s15Lm.MaxZ)
+                && s15LanTian != null && RectIs(s15LanTian.Multimesh.CustomAabb, s15Lt.MinX, s15Lt.MinZ, s15Lt.MaxX, s15Lt.MaxZ)
+                && s15JiChun != null && RectIs(s15JiChun.Multimesh.CustomAabb, s15Jc.MinX, s15Jc.MinZ, s15Jc.MaxX, s15Jc.MaxZ)
+                && s15FengTong != null && RectIs(s15FengTong.Multimesh.CustomAabb, s15Ft.MinX, s15Ft.MinZ, s15Ft.MaxX, s15Ft.MaxZ)
+                && s15Walk != null && RectIs(s15Walk.Multimesh.CustomAabb, s15Tw.MinX, s15Tw.MinZ, s15Tw.MaxX, s15Tw.MaxZ)
+                && s15Alumni != null && RectIs(s15Alumni.Multimesh.CustomAabb, s15Pl.MinX, s15Pl.MinZ, s15Pl.MaxX, s15Pl.MaxZ);
             Check(s15Heights && s15NoCover && s15Extent, "AUD-725",
-                $"S15 场地落位：顶面 地 0.00 / 路 0.06 / 步道 0.03 / 前庭 0.022（" +
+                $"S15 场地落位（P3-1 新路网）：顶面 地 0.00 / 主路 0.06 / 示意路 0.02 / 步道 0.06 / 前庭 0.022 / 校友广场 0.022 / 环线 0.022（" +
                 $"{(s15Heights ? "OK" : "高度不符")}；前庭不盖步道 {(s15NoCover ? "OK" : "盖住")}；" +
-                $"前庭 34×68、主路 z-87 起 89m {(s15Extent ? "OK" : "覆盖不符")}）");
+                $"地 188×179、龙门路 3.11×32.61、蓝田路 86.57×3.11、继春路 33.77×4.08、风通路 5.44×18.25、" +
+                $"教学南步道 76.10×2.72、校友广场 10.68×7.57、前庭 34×68 {(s15Extent ? "OK" : "覆盖不符")}）");
 
             // 旧视觉清账：四个节点不能再留 MeshInstance3D（盒子视觉），前庭 4m/2m 假缝整组已删，
             // 但碰撞真源（Ground_Collider / MainRoad_Collider）必须还在——S15 只换视觉不动碰撞。
@@ -1414,28 +1472,61 @@ namespace DormitoryNotes.Audit
 
             MeshInstance3D? cross0 = FindNodeByName(_spike, "Vis_Crosswalk_00") as MeshInstance3D;
             MeshInstance3D? stopLine = FindNodeByName(_spike, "Vis_StopLine") as MeshInstance3D;
-            // S17：标线几何换成 glb 板（6mm 厚、抬离路面），尺寸从 mesh AABB 读，
-            // 停止线靠节点 scale.x=5.2 拉满 5.2m（AABB 是网格局部，不带 scale）。
+            // P3-1（2027-01-01）：标线迁东门门线内侧（冻结表 §3.4 东门 z=36.89）；S17 模块
+            // 几何不变（site_road_mark 0.45×0.70×0.006），斑马线 x 向缩 0.667→实宽 0.300、
+            // 节距 0.500，6 道以龙门路中心线 46.98 对称，中心 z=34.90；停止线跨 2.80m、
+            // 厚 0.18（scale.z 1.2）位于斑马线南侧 1.45m（z=36.35）。
             Vector3 crossSize = cross0?.Mesh?.GetAabb().Size ?? Vector3.Zero;
-            bool markingGeom = Mathf.Abs(crossSize.X - 0.45f) < 0.01f
-                               && Mathf.Abs(crossSize.Z - 0.70f) < 0.01f
+            float[] crossXs = CampusLayout.EastGateCrosswalkCenterXs();
+            bool markingGeom = Mathf.Abs(crossSize.X - CampusLayout.EastGateCrosswalkBarModuleWidth) < 0.01f
+                               && Mathf.Abs(crossSize.Z - CampusLayout.EastGateCrosswalkBarModuleLength) < 0.01f
                                && crossSize.Y > 0.004f
+                               && cross0 != null
+                               && Mathf.Abs(cross0.Scale.X - CampusLayout.EastGateCrosswalkBarScaleX) < 0.002f
                                && stopLine?.Mesh != null
-                               && Mathf.Abs(stopLine.Scale.X - 5.2f) < 0.01f;
+                               && Mathf.Abs(stopLine.Scale.X - CampusLayout.EastGateStopLineSpanX) < 0.01f
+                               && Mathf.Abs(stopLine.Scale.Z - CampusLayout.EastGateStopLineScaleZ) < 0.01f;
             bool markingPlacement = cross0 != null
                                     && cross0.GlobalPosition.Y > 0.064f
-                                    && Mathf.Abs(cross0.GlobalPosition.Z + 6f) < 0.01f
+                                    && Mathf.Abs(cross0.GlobalPosition.Y - CampusLayout.RoadMarkTopY) < 0.005f
+                                    && Mathf.Abs(cross0.GlobalPosition.X - crossXs[0]) < 0.01f
+                                    && Mathf.Abs(cross0.GlobalPosition.Z - CampusLayout.EastGateCrosswalkCenterZ) < 0.01f
                                     && stopLine != null
-                                    && Mathf.Abs(stopLine.GlobalPosition.Z + 4.55f) < 0.01f;
+                                    && Mathf.Abs(stopLine.GlobalPosition.X - CampusLayout.LongMenRoad.CenterLine) < 0.01f
+                                    && Mathf.Abs(stopLine.GlobalPosition.Z - CampusLayout.EastGateStopLineCenterZ) < 0.01f;
             bool markingShared = cross0?.MaterialOverride != null
                                  && GeometryKit.IsSharedMaterial(cross0.MaterialOverride)
                                  && cross0.MaterialOverride == stopLine?.MaterialOverride;
-            Check(CountByPrefix(_spike, "Vis_Crosswalk_") == 6
+            bool markingAllAtEastGate = true;
+            Material? cross0Mat = cross0?.MaterialOverride;
+            for (int i = 0; i < crossXs.Length; i++)
+            {
+                if (cross0Mat == null
+                    || FindNodeByName(_spike, $"Vis_Crosswalk_{i:00}") is not MeshInstance3D bar
+                    || Mathf.Abs(bar.GlobalPosition.X - crossXs[i]) > 0.01f
+                    || Mathf.Abs(bar.GlobalPosition.Z - CampusLayout.EastGateCrosswalkCenterZ) > 0.01f
+                    || Mathf.Abs(bar.GlobalPosition.Y - CampusLayout.RoadMarkTopY) > 0.005f
+                    || bar.MaterialOverride != cross0Mat)
+                    markingAllAtEastGate = false;
+            }
+            // 旧南门标线（x≈0 / z≈0、z≈−6 / −4.55）无残留：全部标线节点必须在 z>30（东门内侧）。
+            bool oldSouthMarkingsGone = true;
+            foreach (Node n in AllNodes(_spike))
+            {
+                string nn = n.Name.ToString();
+                if ((nn.StartsWith("Vis_Crosswalk_", StringComparison.Ordinal) || nn == "Vis_StopLine")
+                    && n is Node3D n3 && n3.GlobalPosition.Z < 30f)
+                    oldSouthMarkingsGone = false;
+            }
+            Check(CountByPrefix(_spike, "Vis_Crosswalk_") == CampusLayout.EastGateCrosswalkBarCount
                   && markingGeom && markingPlacement && markingShared
+                  && markingAllAtEastGate && oldSouthMarkingsGone
                   && CountCollidersUnderPrefixes(_spike, "Vis_Crosswalk") == 0
                   && CountCollidersUnderPrefixes(_spike, "Vis_StopLine") == 0,
                 "AUD-717",
-                $"P9 路面标线：斑马线 6 道 + 停止线 1 条（贴路顶、共享白漆、零碰撞）");
+                $"P9/P3-1 路面标线：东门内侧斑马线 6 道（x 对称 46.98、实宽 {CampusLayout.EastGateCrosswalkBarWidth:F3}、" +
+                $"中心 z={CampusLayout.EastGateCrosswalkCenterZ:F2}）+ 停止线 1 条（跨 {CampusLayout.EastGateStopLineSpanX:F2}m、" +
+                $"z={CampusLayout.EastGateStopLineCenterZ:F2}、贴路顶 y={CampusLayout.RoadMarkTopY:F3}、共享白漆、零碰撞；旧南门无残留）");
         }
 
         /// <summary>P9-B2：指定地面网格必须是共享 ShaderMaterial，且贴图/噪声 uniform 真指向。</summary>
@@ -1708,13 +1799,14 @@ namespace DormitoryNotes.Audit
                 ?.Multimesh?.InstanceCount ?? -1;
             int tbSurroundN = (FindNodeByName(_spike, "Vis_TBWinSurroundBatch") as MultiMeshInstance3D)
                 ?.Multimesh?.InstanceCount ?? -1;
+            // P2-6（2027-01-01）：食堂服务大楼新壳 22 樘真模窗（W16×2 主批 + W18×20 _Gable 批；sill 22）。
             Check(teachFrameN == 84 && teachGlassN == 76 && teachOpenN == 8
-                  && glassN == 7 && frameN == 7 && sillN == 7
+                  && glassN == 22 && frameN == 22 && sillN == 22
                   && dormFrameN == 20 && dormGlassN == 20
                   && tbFrameN == 56 && tbGlassN == 50 && tbOpenN == 6
                   && tbBackdropN == 56 && tbSurroundN == 56,
-                "AUD-707", $"S11/D/B2 立面开窗：主楼 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
-                $"食堂 7 樘真模窗模块（框{frameN}/玻璃{glassN}/台{sillN}），" +
+                "AUD-707", $"S11/D/B2/P2-6 立面开窗：主楼 84 樘（框{teachFrameN}/玻璃{teachGlassN}+内倒{teachOpenN}），" +
+                $"食堂 22 樘真模窗模块（框{frameN}/玻璃{glassN}/台{sillN}），" +
                 $"宿舍 20 樘真模窗模块（框{dormFrameN}/玻璃{dormGlassN}），" +
                 $"教学楼二/三 56 樘真模窗（框{tbFrameN}/玻璃{tbGlassN}+内倒{tbOpenN}/背板{tbBackdropN}/套{tbSurroundN}）");
             Check(CountCollidersUnderPrefixes(_spike, "Vis_Win", "Vis_TeachWin", "Vis_TBWin") == 0, "AUD-708",
@@ -1887,26 +1979,36 @@ namespace DormitoryNotes.Audit
 
         private void AuditRoadClearance()
         {
-            // S15：主路视觉＝`site_road_straight` 6m 模块 15 件（MultiMesh）。
-            // 判据同步换口径：模块数 ≥15、合成足迹 6×89、南端仍在 z=+2。
+            // P3-1（2027-01-01）：主干道视觉＝龙门路（`MainRoad` 名沿用、语义已变；site_road_straight
+            // 6m 模块 1×5=5 件，冻结 rect x[45.425,48.535] z[4.28,36.89]，南端=东门门线 36.89）。
             MultiMeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
             Aabb roadBox = road?.Multimesh?.CustomAabb ?? new Aabb();
-            Check(road?.Multimesh != null && road.Multimesh.InstanceCount >= 15
-                  && Mathf.Abs(roadBox.Size.Z - 89f) < 0.6f
-                  && Mathf.Abs(roadBox.Size.X - 6f) < 0.2f
-                  && Mathf.Abs(roadBox.Position.Z + 87f) < 0.6f, "AUD-451",
-                $"主干道贯通南门→湖岸（6m 模块 ×{road?.Multimesh?.InstanceCount ?? 0}，" +
-                $"足迹 {roadBox.Size.Z:F0}m ≥85，南端 z=+2）");
+            CampusRect lmRoad = CampusLayout.LongMenRoad.Bounds;
+            Check(road?.Multimesh != null
+                  && road.Multimesh.InstanceCount == CampusLayout.LongMenRoadCols * CampusLayout.LongMenRoadRows
+                  && Mathf.Abs(roadBox.Size.Z - lmRoad.Depth) < 0.05f
+                  && Mathf.Abs(roadBox.Size.X - lmRoad.Width) < 0.05f
+                  && Mathf.Abs(roadBox.Position.X - lmRoad.MinX) < 0.05f
+                  && Mathf.Abs(roadBox.Position.Z - lmRoad.MinZ) < 0.05f
+                  && Mathf.Abs(roadBox.End.Z - CampusLayout.EastGateLineZ) < 0.05f, "AUD-451",
+                $"主干道贯通东门→校友广场（MainRoad 名沿用=龙门路 {lmRoad.Width:F2}×{lmRoad.Depth:F2}m，" +
+                $"6m 模块 ×{road?.Multimesh?.InstanceCount ?? 0}，足迹 x[{roadBox.Position.X:F2},{roadBox.End.X:F2}] " +
+                $"z[{roadBox.Position.Z:F2},{roadBox.End.Z:F2}]）");
 
-            // 教学楼前步道（源仓 Path_Teaching，5m 宽×0.08 厚、无碰撞）
-            // S15：`site_pave_walk` 2.5×2m 模块 8×2=16 件铺满 20×4。
+            // P3-1：三栋教学楼南侧步道=冻结带 z[4.66,7.38]×x[−42.32,33.78]（2.72m，U4）；
+            // `site_pave_walk` 2.5×2m 模块 30×1=30 件，顶 0.06 与碰撞盒 TeachingSouthWalk_Collider 一致。
             MultiMeshInstance3D? path = FindNodeByName(_spike, "Path_Teaching") as MultiMeshInstance3D;
             Aabb pathBox = path?.Multimesh?.CustomAabb ?? new Aabb();
-            Check(path?.Multimesh != null && path.Multimesh.InstanceCount == 16
-                  && Mathf.Abs(pathBox.Size.X - 20f) < 0.1f
-                  && Mathf.Abs(pathBox.Size.Z - 4f) < 0.1f
-                  && Mathf.Abs(pathBox.Position.Z + 54f) < 0.1f, "AUD-452",
-                "教学楼前步道在树（20×4m @ z=-52，贴楼正面；2.5×2 模块 16 件）");
+            CampusRect twRoad = CampusLayout.TeachingSouthWalk.Bounds;
+            Check(path?.Multimesh != null
+                  && path.Multimesh.InstanceCount == CampusLayout.TeachingSouthWalkCols
+                  && Mathf.Abs(pathBox.Size.X - twRoad.Width) < 0.1f
+                  && Mathf.Abs(pathBox.Size.Z - twRoad.Depth) < 0.1f
+                  && Mathf.Abs(pathBox.Position.X - twRoad.MinX) < 0.1f
+                  && Mathf.Abs(pathBox.Position.Z - twRoad.MinZ) < 0.1f
+                  && Mathf.Abs(pathBox.Position.Y + pathBox.Size.Y * 0.5f - CampusLayout.RoadVisualTopY) < 0.02f, "AUD-452",
+                $"三栋教学楼南侧步道（P3-1 冻结带 {twRoad.Width:F2}×{twRoad.Depth:F2}m @ x{twRoad.MinX:F2} z{twRoad.MinZ:F2}，" +
+                $"2.5×2 模块 ×{path?.Multimesh?.InstanceCount ?? 0}/{CampusLayout.TeachingSouthWalkCols}，顶 0.06）");
             Check(CountCollidersUnderPrefixes(_spike, "Path_") == 0, "AUD-453",
                 "步道装饰件零碰撞");
         }
@@ -3370,9 +3472,10 @@ namespace DormitoryNotes.Audit
                   && CountByPrefix(lib, "DoorFrame_") == 3
                   && CountByPrefix(lib, "DoorHandle_") == 2, "AUD-619b",
                 "图书馆门框三边 + 双开门扇 + 把手（源仓 V25 配方）");
+            // P2-7（2027-01-01）：图书馆按冻结 L 形重导后，南北长墙各 6 樘高窗（2.2×2.4）= 12 片占位壳；判据 8→12。
             Check(lib != null && CountByPrefix(lib, "Pillar_") == 2
-                  && CountByPrefix(lib, "LibWin_") == 8, "AUD-619c",
-                $"门廊双柱 + 高窗片 8（正/背各 4，实={(lib == null ? -1 : CountByPrefix(lib, "Pillar_"))}"
+                  && CountByPrefix(lib, "LibWin_") == 12, "AUD-619c",
+                $"门廊双柱 + 高窗片 12（南/北长墙各 6，实={(lib == null ? -1 : CountByPrefix(lib, "Pillar_"))}"
                 + $"/{(lib == null ? -1 : CountByPrefix(lib, "LibWin_"))}）");
             var sign = FindNodeByName(_spike, "LibrarySign") as Label3D;
             Check(sign != null && sign.Text == "图书馆", "AUD-619d",
@@ -4154,21 +4257,24 @@ namespace DormitoryNotes.Audit
                     wallTris = MeshTriCount(wall.Mesh);
             }
 
-            // AABB 锁定（±1cm）：证明没有任何 mesh 撑出旧盒（dc 结构红线）。
+            // AABB 锁定（±1cm）：P2-6 起 wall = 冻结 L 形外包 14.75×12.03×8.0（墙厚 0.20）；
+            // trim = 外包 + 西/南外挑 3cm（57.235,-21.925 → 14.78×9.91×12.06，屋面设备顶 9.91）。
             const float tol = 0.01f;
             Aabb trimBox = trim == null ? new Aabb() : WorldAabbOf(trim);
             Aabb wallBox = wall == null ? new Aabb() : WorldAabbOf(wall);
-            // V8b：trim 西界由 10.92 收到 10.913（旧外框板拆除后背衬前脸 -7.087），
-            // 其余边界不变；wall/counter 逐值不动。
+            CampusRect sf = CampusLayout.ServiceFootprintRect;
             bool aabbOk = trim != null && wall != null
-                && AabbIs(trimBox, new Vector3(10.913f, 0f, -49.85f),
-                    new Vector3(13.887f, 6.16f, 9.65f), tol)
-                && AabbIs(wallBox, new Vector3(11.0f, 0f, -50.0f),
-                    new Vector3(14.0f, 4.2f, 10.0f), tol);
+                && AabbIs(trimBox,
+                    new Vector3(CampusLayout.ServiceTrimMinX, 0f, sf.MinZ),
+                    new Vector3(sf.MaxX - CampusLayout.ServiceTrimMinX, CampusLayout.ServiceRoofEquipTopY,
+                        CampusLayout.ServiceTrimMaxZ - sf.MinZ), tol)
+                && AabbIs(wallBox,
+                    new Vector3(sf.MinX, 0f, sf.MinZ),
+                    new Vector3(sf.Width, CampusLayout.ServiceShellHeight, sf.Depth), tol);
 
             int colliders = shell == null ? -1 : CountCollisionObjects(shell);
 
-            // 打饭窗口雨棚：并入 cant_counter（surf=2 含玻璃挡板），AABB 亦不胀。
+            // 打饭窗口雨棚：并入 cant_counter（surf=2 含玻璃挡板），AABB 随窗组 yaw+90 旋转（±1cm）。
             var window = FindNodeByName(_spike, "CanteenWindow") as Node3D;
             var counter = window?.GetNodeOrNull<MeshInstance3D>("SvcWin_Counter/cant_counter")
                           ?? FindNodeByName(_spike, "cant_counter") as MeshInstance3D;
@@ -4180,19 +4286,21 @@ namespace DormitoryNotes.Audit
             int counterTris = counter?.Mesh != null ? MeshTriCount(counter.Mesh) : 0;
             Aabb counterBox = counter == null ? new Aabb() : WorldAabbOf(counter);
             bool counterAabbOk = counter != null
-                && AabbIs(counterBox, new Vector3(10.32f, 0f, -49.79f),
-                    new Vector3(0.70f, 1.84f, 1.58f), tol);
+                && AabbIs(counterBox,
+                    new Vector3(CampusLayout.ServiceCounterMinX, 0f, CampusLayout.ServiceCounterMinZ),
+                    new Vector3(CampusLayout.ServiceCounterLength, CampusLayout.ServiceCounterHeight,
+                        CampusLayout.ServiceCounterDepth), tol);
 
             bool ok = nodesOk && surfOk && matsOk && shadowOk && namesOk && aabbOk
-                      && colliders == 0 && trimTris == 4588 && wallTris == 1320
+                      && colliders == 0 && trimTris == 3792 && wallTris == 2596
                       && counterNodesOk && counterMatsOk && counterShadowOk
                       && counterTris == 1368 && counterAabbOk;
             Check(ok, "AUD-808",
-                $"V2c 食堂立面+屋顶设备层：cant_shell 组/2 mesh（实={nodesOk}）/" +
+                $"P2-6 服务大楼（食堂）立体外壳：cant_shell 组/2 mesh（实={nodesOk}）/" +
                 $"单 surface+共享材质（实={surfOk}/{matsOk}）/mesh 名（实={namesOk}）/" +
-                $"零碰撞（实={colliders}）/阴影口径未变 On（实={shadowOk}）/" +
-                $"AABB 逐值锁定（trim/wall 实={aabbOk}）/三角面 trim {trimTris}（期望 4588）" +
-                $"wall {wallTris}（期望 1320）/counter surf=2+共享材质（实={counterNodesOk}/{counterMatsOk}）" +
+                $"零碰撞（实={colliders}）/阴影口径 On（实={shadowOk}）/" +
+                $"AABB 冻结 14.75×12.03×8.0 + trim 外挑 3cm（实={aabbOk}）/三角面 trim {trimTris}（期望 3792）" +
+                $"wall {wallTris}（期望 2596）/counter surf=2+共享材质（实={counterNodesOk}/{counterMatsOk}）" +
                 $"counter tris {counterTris}（期望 1368）counter AABB 未胀（实={counterAabbOk}）");
         }
 
@@ -4944,11 +5052,12 @@ namespace DormitoryNotes.Audit
             var shell = kit?.GetNodeOrNull<Node3D>("cant_shell");
             var sign = shell?.GetNodeOrNull<MeshInstance3D>("cant_shell_sign");
 
-            // GLB 侧：mesh 名齐备、单 surface、tris 区间、局部尺寸（0.02 × 0.60 × 1.40）。
+            // GLB 侧：mesh 名齐备、单 surface、tris 区间、局部尺寸（P2-6 南墙横排 1.40×0.60×0.022）。
             var glb = ScanHeroGlb("res://assets/art/models/cant/cant_shell.glb");
             ok &= HeroMeshCount(glb, 3, "cant_shell", ref detail);
             ok &= HeroCheck(glb, "cant_shell", "cant_shell_sign",
-                500, 4000, new Vector3(0.020f, 0.60f, 1.40f), 0.010f, ref detail);
+                500, 4000, new Vector3(CampusLayout.ServiceSignWidth, CampusLayout.ServiceSignHeight,
+                    CampusLayout.ServiceSignThickness), 0.010f, ref detail);
 
             bool nodesOk = sign != null && sign.Mesh != null;
             int signTris = sign?.Mesh != null ? MeshTriCount(sign.Mesh) : 0;
@@ -4959,23 +5068,28 @@ namespace DormitoryNotes.Audit
             if (!shadowOk)
                 detail += "阴影口径非 On ";
 
-            // 世界 AABB 落在批准盒内（±1cm），且前脸距批准盒西界 10.92 留 ≥1cm。
+            // 世界 AABB 落在批准盒内（±1cm）：服务大楼南墙打饭窗口正上方（x 61.54..62.94, y 1.85..2.45,
+            // z -9.895..-9.873），板背贴南墙外皮、前脸朝 +Z（南）外挑 2.2cm。
             const float tol = 0.01f;
             Aabb box = sign == null ? new Aabb() : WorldAabbOf(sign);
             bool aabbOk = sign != null
-                && box.Position.X >= 10.88f - tol && box.End.X <= 10.92f + tol
-                && box.Position.Y >= 1.84f - tol && box.End.Y <= 2.46f + tol
-                && box.Position.Z >= -49.76f - tol && box.End.Z <= -48.24f + tol;
-            bool frontOk = sign != null && box.Position.X <= 10.92f - 0.01f;
+                && box.Position.X >= CampusLayout.ServiceSignMinX - tol
+                && box.End.X <= CampusLayout.ServiceSignMinX + CampusLayout.ServiceSignWidth + tol
+                && box.Position.Y >= CampusLayout.ServiceSignBottomY - tol
+                && box.End.Y <= CampusLayout.ServiceSignTopY + tol
+                && box.Position.Z >= CampusLayout.ServiceSouthFaceZ - tol
+                && box.End.Z <= CampusLayout.ServiceSignFrontZ + tol;
+            bool frontOk = sign != null
+                && Mathf.Abs(box.End.Z - CampusLayout.ServiceSignFrontZ) <= tol;
             if (!aabbOk)
                 detail += $"世界 AABB=({box.Position.X:F3},{box.Position.Y:F3},{box.Position.Z:F3})" +
                            $"..({box.End.X:F3},{box.End.Y:F3},{box.End.Z:F3}) 越出批准盒 ";
             if (!frontOk)
-                detail += $"前脸 x={box.Position.X:F3} 未与批准盒西界 10.92 留 1cm ";
+                detail += $"前脸 z={box.End.Z:F3} 未落 ServiceSignFrontZ={CampusLayout.ServiceSignFrontZ:F3} ";
 
-            // 字面朝 -X：前脸平面存在朝 -X 的法线（板面/凹槽底同向）。
-            bool faceXOk = false;
-            int negXFaces = 0;
+            // 字面朝 +Z：前脸平面存在朝 +Z 的法线（板面/凹槽底同向）。
+            bool faceZOk = false;
+            int posZFaces = 0;
             if (sign?.Mesh != null)
             {
                 var arr = sign.Mesh.SurfaceGetArrays(0);
@@ -4983,17 +5097,17 @@ namespace DormitoryNotes.Audit
                 {
                     var normals = arr[(int)Mesh.ArrayType.Normal].AsVector3Array();
                     var verts = arr[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-                    float localMinX = sign.GetAabb().Position.X;
+                    float localMaxZ = sign.GetAabb().End.Z;
                     for (int i = 0; i < normals.Length && i < verts.Length; i++)
                     {
-                        if (normals[i].X < -0.9f && verts[i].X <= localMinX + 0.002f)
-                            negXFaces++;
+                        if (normals[i].Z > 0.9f && verts[i].Z >= localMaxZ - 0.002f)
+                            posZFaces++;
                     }
                 }
-                faceXOk = negXFaces > 0;
+                faceZOk = posZFaces > 0;
             }
-            if (!faceXOk)
-                detail += "未找到朝 -X 的字面法线 ";
+            if (!faceZOk)
+                detail += "未找到朝 +Z 的字面法线 ";
 
             // 顶点色墨 + 白底 VC 共享材质（走 GeometryKit.Solid 缓存）。
             bool vcOk = sign?.Mesh is Mesh signMesh
@@ -5010,18 +5124,20 @@ namespace DormitoryNotes.Audit
             var label = window?.GetNodeOrNull<Label3D>("WindowSign");
             bool labelOk = label != null && label.Text == "食堂打饭" && !label.Visible
                            && Mathf.Abs(label.RotationDegrees.Y - (-90f)) < 0.01f
-                           && (label.GlobalPosition - new Vector3(10.90f, 2.15f, -49f)).Length() < 0.01f;
+                           && (label.GlobalPosition - new Vector3(CampusLayout.ServiceDiningWindowX,
+                               CampusLayout.ServiceDiningLabelY,
+                               CampusLayout.ServiceDiningLabelZ)).Length() < 0.01f;
             if (!labelOk)
                 detail += "WindowSign 节点/文案/位置/朝向/可见性异常 ";
 
-            Check(ok && nodesOk && shadowOk && aabbOk && frontOk && faceXOk && vcOk && labelOk,
+            Check(ok && nodesOk && shadowOk && aabbOk && frontOk && faceZOk && vcOk && labelOk,
                 "AUD-820",
-                $"V8 食堂打饭实体字牌：cant_shell_sign 存在·单 surface·tris∈[500,4000]·" +
-                $"尺寸 0.02×0.60×1.40（实={nodesOk}/{glb.Count}/{signTris}）·" +
-                $"世界 AABB 批准盒内·前脸≥1cm（实={aabbOk}/{frontOk}）·" +
-                $"字面朝 -X（-negX 法线 {negXFaces}）·COLOR_0+白底 VC 共享材质（实={vcOk}）·" +
+                $"P2-6 服务大楼凹刻字牌：cant_shell_sign 存在·单 surface·tris∈[500,4000]·" +
+                $"尺寸 1.40×0.60×0.022（实={nodesOk}/{glb.Count}/{signTris}）·" +
+                $"世界 AABB 批准盒内·前脸外挑 2.2cm（实={aabbOk}/{frontOk}）·" +
+                $"字面朝 +Z（+posZ 法线 {posZFaces}）·COLOR_0+白底 VC 共享材质（实={vcOk}）·" +
                 $"阴影 On（实={shadowOk}）·WindowSign 文案/朝向保留且隐藏（实={labelOk}）" +
-                (ok && nodesOk && shadowOk && aabbOk && frontOk && faceXOk && vcOk && labelOk
+                (ok && nodesOk && shadowOk && aabbOk && frontOk && faceZOk && vcOk && labelOk
                     ? "" : $"｜异常：{detail}"));
         }
 
@@ -5684,19 +5800,26 @@ namespace DormitoryNotes.Audit
             Check(clearance >= 0.3f, "AUD-731",
                 $"驳岸外缘 r={bankOuter:F2} 与宿舍楼体净空≥0.3m（实={clearance:F2}m）");
 
-            // S15：主路视觉是 MultiMesh 铺装，北端从模块 CustomAabb 取（节点无偏移）。
+            // P3-1（2027-01-01）：旧湖已不在新路网终点（P3-4/P3-5 重排场地），MainRoad 名沿用=龙门路：
+            // 北端 z=4.28 接校友广场（z[−3.10,4.47] 内），南端 z=36.89=东门门线，与 P1-3 碰撞盒同坐标。
             MultiMeshInstance3D? road = FindNodeByName(_spike, "MainRoad") as MultiMeshInstance3D;
             bool roadOk = false;
-            float roadNorth = 0f, waterSouth = 0f;
-            if (road?.Multimesh != null && water?.Mesh is ArrayMesh && lake != null)
+            float roadNorth = 0f, roadSouth = 0f;
+            if (road?.Multimesh != null)
             {
                 Aabb rb = road.Multimesh.CustomAabb;
                 roadNorth = road.GlobalPosition.Z + rb.Position.Z;
-                waterSouth = lake.GlobalPosition.Z + Mathf.Max(waterSize.X, waterSize.Z) * 0.5f;
-                roadOk = roadNorth > waterSouth && roadNorth - waterSouth <= 2f;
+                roadSouth = roadNorth + rb.Size.Z;
+                CampusRect lmEnds = CampusLayout.LongMenRoad.Bounds;
+                CampusRect plazaEnds = CampusLayout.AlumniPlaza.Bounds;
+                roadOk = Mathf.Abs(roadNorth - lmEnds.MinZ) < 0.05f
+                         && Mathf.Abs(roadSouth - lmEnds.MaxZ) < 0.05f
+                         && roadNorth >= plazaEnds.MinZ && roadNorth <= plazaEnds.MaxZ
+                         && Mathf.Abs(roadSouth - CampusLayout.EastGateLineZ) < 0.05f;
             }
             Check(roadOk, "AUD-732",
-                $"主路北端收在岸前（路端 {roadNorth:F1} / 水面南缘 {waterSouth:F1}）");
+                $"龙门路两端接校友广场/东门门线（MainRoad 名沿用：北端 z={roadNorth:F2} ∈ 校友广场 z[{CampusLayout.AlumniPlaza.Bounds.MinZ:F2},{CampusLayout.AlumniPlaza.Bounds.MaxZ:F2}]，" +
+                $"南端 z={roadSouth:F2} = 东门门线 {CampusLayout.EastGateLineZ:F2}）");
 
             StaticBody3D? blocker = FindNodeByName(_spike, "LakeWaterZone") as StaticBody3D;
             BoxShape3D? blockerShape = null;

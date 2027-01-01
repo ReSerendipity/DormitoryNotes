@@ -84,33 +84,33 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void ClassroomDoorIsIndoor_OutsideSouthWallIsNot()
         {
-            // 1F 教室门锚点 (-16.82,0,-55.2) 在一号楼 1F 室内
-            Assert.True(NavigationRules.IsInIndoorZone(-16.82f, -55.2f));
-            // 南墙外站位 (-16.8,-53.6)：墙外，不属于室内区
-            Assert.False(NavigationRules.IsInIndoorZone(-16.8f, -53.6f));
-            // 楼外南门锚点 (-14,-52) 在楼外
-            Assert.False(NavigationRules.IsInIndoorZone(-14f, -52f));
-            // 门厅内 (-10,-56) 在楼内
-            Assert.True(NavigationRules.IsInIndoorZone(-10f, -56f));
+            // P2-3：1F 教室门内侧锚点 (21.68,0,2.66) 在汇文楼 1F 室内（冻结 AABB x[9.68,33.68] z[0.39,4.63]）
+            Assert.True(NavigationRules.IsInIndoorZone(21.68f, 2.66f));
+            // 新南门外站位 (21.68,5.0)：墙外（冻结 maxZ 4.63 之外），不属于室内区
+            Assert.False(NavigationRules.IsInIndoorZone(21.68f, 5.0f));
+            // 楼外南门锚点 (21.68,5.15) 在楼外
+            Assert.False(NavigationRules.IsInIndoorZone(21.68f, 5.15f));
+            // 门厅内 (21.68,3.33) 在楼内
+            Assert.True(NavigationRules.IsInIndoorZone(21.68f, 3.33f));
         }
 
         [Fact]
         public void BlockedByIndoorWall_ClassroomDoor_BlocksOnlyWhenPlayerOutside()
         {
-            const float tx = -16.82f, tz = -55.2f;
-            // 站南墙外 1.6m：隔墙 → 拦截（旧 3D 距离 1.8m 会隔墙自动完成）
-            Assert.True(NavigationRules.BlockedByIndoorWall(-16.8f, -53.6f, tx, tz));
+            const float tx = 21.68f, tz = 2.66f;
+            // 站新南门外 2.34m：隔墙 → 拦截（旧 3D 距离 ≤2.5m 会隔墙自动完成）
+            Assert.True(NavigationRules.BlockedByIndoorWall(21.68f, 5.0f, tx, tz));
             Assert.Equal("（楼内）", NavigationRules.DistanceHintSuffix(0, true));
             // 已进楼到门厅：不拦（距离由半径单独把关）
-            Assert.False(NavigationRules.BlockedByIndoorWall(-10f, -56f, tx, tz));
+            Assert.False(NavigationRules.BlockedByIndoorWall(21.68f, 3.33f, tx, tz));
             // 走到 1F 教室门口：不拦
-            Assert.False(NavigationRules.BlockedByIndoorWall(-16.0f, -55.2f, tx, tz));
+            Assert.False(NavigationRules.BlockedByIndoorWall(21.0f, 2.66f, tx, tz));
         }
 
         [Fact]
         public void BlockedByIndoorWall_LeavesOutdoorTargetsAlone()
         {
-            // 室外任务/跑腿锚点都不在一号楼 1F 室内：不管玩家站哪儿都不隔墙
+            // 室外任务/跑腿锚点都不在汇文楼 1F 室内：玩家站新南门外不管看哪儿都不隔墙
             (float x, float z, string what)[] outdoor =
             {
                 (16f, -78.5f, "宿舍门口"),
@@ -125,8 +125,8 @@ namespace DormitoryNotesGodot.Tests
             };
             foreach ((float x, float z, string what) in outdoor)
             {
-                Assert.False(NavigationRules.IsInIndoorZone(x, z), $"{what} 不应被算作一号楼 1F 室内");
-                Assert.False(NavigationRules.BlockedByIndoorWall(-16.8f, -53.6f, x, z),
+                Assert.False(NavigationRules.IsInIndoorZone(x, z), $"{what} 不应被算作汇文楼 1F 室内");
+                Assert.False(NavigationRules.BlockedByIndoorWall(21.68f, 5.0f, x, z),
                     $"{what} 是室外目标，不应被隔墙拦截");
             }
         }
@@ -134,11 +134,12 @@ namespace DormitoryNotesGodot.Tests
         [Fact]
         public void IndoorGate_IsWiredThroughFloodedClassroomGeometryConstants()
         {
-            // 一号楼 1F 室内矩形 = 一号楼足迹 x[-26,-2]、z[-66,-54]（CampusSpike.cs:961 / MapRules.Teaching1*）
-            Assert.Equal(MapRules.Teaching1X, NavigationRules.Teach1MinX, 3);
-            Assert.Equal(MapRules.Teaching1Z, NavigationRules.Teach1MinZ, 3);
-            Assert.Equal(MapRules.Teaching1X + MapRules.Teaching1Width, NavigationRules.Teach1MaxX, 3);
-            Assert.Equal(MapRules.Teaching1Z + MapRules.Teaching1Depth, NavigationRules.Teach1MaxZ, 3);
+            // 汇文楼 1F 室内矩形 = 汇文楼冻结 AABB x[9.68,33.68]、z[0.39,4.63]（CampusLayout.HuiWen /
+            // MapRules.Teaching1*）；P2-3 已把 NavigationRules.Teach1* 从旧主楼 x[-26,-2] z[-66,-54] 重钉到同源值。
+            Assert.Equal(NavigationRules.Teach1MinX, MapRules.Teaching1X, 3);
+            Assert.Equal(NavigationRules.Teach1MinZ, MapRules.Teaching1Z, 3);
+            Assert.Equal(NavigationRules.Teach1MaxX, MapRules.Teaching1X + MapRules.Teaching1Width, 3);
+            Assert.Equal(NavigationRules.Teach1MaxZ, MapRules.Teaching1Z + MapRules.Teaching1Depth, 3);
         }
 
         // ── HUD 距离行后缀 ──

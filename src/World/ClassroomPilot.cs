@@ -8,65 +8,81 @@ using Godot;
 namespace DormitoryNotes.Spike;
 
 /// <summary>
-/// M7CG 教室样板间（2026-11-28，质量样板间 §4 阶段 1–2）：教学楼 1F 西端一间，
-/// 净 7.8×11.2m（局部）/ 9.75×11.2m（世界，X/Y 经 1.25× 换算）、净高 3.6m（局部 4.5m 世界）。
+/// 教室样板间（M7CG 2026-11-28 立项；P2-3 2026-12-31 迁入 P2-2 汇文楼新薄壳）。
 ///
-/// 结构口径（世界坐标，挂在 Campus 下、不继承教学楼 1.25× 缩放——家具按真人尺度做）：
-/// - 南墙真窗洞×2 由 <c>BuildingWithDoor</c> 在楼壳上切（局部 x=-22/-19.4，1.9×1.6，
-///   窗心 y=2.4），本文件只补洞内侧壁/窗套/窗台，玻璃与窗框仍用立面既有单元（同坐标）；
-/// - 北/东/西三面隔墙 0.2m 厚、到吊顶 4.5m；东墙靠南开 1.0×2.1 教室门（门扇开 95° 贴墙，
-///   不挡门洞净宽），门厅隔墙在 <c>BuildingWithDoor</c> 内只留东侧 14m 门厅段；
-/// - 吊顶 4.5m（局部 3.6m）+ 两根横梁；南墙窗下 0.85–2.0m 绿色墙裙（旧教室口径）。
-///
-/// 灰模口径：24 座 4 列×6 排面北，列距 1.9 / 排距 1.3，东西各留 1.65m 通道、
-/// 南侧后排留 1.3m 通道（贴窗书包柜 0.35m 深，净 0.95m）；讲台/黑板/投影幕/储物柜/
-/// 清扫柜/板报/课程表/挂钟/雨伞等生活件按 §2 清单落位。座椅子件走 VisualMeshBatcher
-/// 合批（两种共享材质→2 个 draw），碰撞逐桌逐椅单独留名，供 AUD 计数与 P1a 行走判据。
+/// 布局口径（room-local：<c>Teach1F_ClassroomPilot</c> 节点 Position = CampusLayout.TeachClassroomAnchor
+/// = 汇文楼 1F 净空中心 (21.68, 0, 2.315)，室内件/碰撞/语义区/锚点全用局部坐标，世界 = 局部 + 锚点）：
+/// - 净空（薄壳视觉主体内缩一个墙厚 0.30）：x[10.11,33.25] × z[0.85,3.78] = **23.14×2.93**，吊顶底 2.85、2F 楼面 3.10；
+///   旧 7.8×11.2m 独立教室（西墙/北墙/东墙 3.6m 吊顶）整体作废，改为**整层 1F 一间长条大教室**；
+/// - 门：汇文楼南立面正中既有 1.2×2.4 大门（x=21.68，楼壳切真洞）→ 贴南墙内侧的 0.9m 深小门厅
+///   （净 2.0×0.9，隔墙厚 0.2，teach_partition.glb）→ 北隔墙 1.0×2.1 内门（门套 cls_door_frame、门扇开 90°
+///   贴隔墙北面）→ 教室；<c>BuildingWithDoor</c> 的 3.2m 全宽隔墙已按 hallDepth:0 停建；
+/// - 窗：南墙两跨真窗洞（新 1F 窗阵最西两跨：x 11.08 / 13.68，1.9×1.6，窗台 1.6；楼壳 frontOpenings 切真洞，
+///   本文件补洞内衬/墙裙/窗下碰撞，玻璃与窗框仍由立面窗模块 teach_window_module 承担）；
+/// - 家具：24 桌 + 24 椅 = 12 列 × 2 排面北（各 1 个 MultiMesh、各 24 个碰撞盒，逐件留名
+///   ClassroomDeskCol_00..23 / ClassroomChairCol_00..23）；黑板/讲台居中贴北墙（与南门同轴），
+///   挂钟/荣誉栏/课程表/投影幕/板报/窗下书包柜/教师柜/清扫柜/吊灯/补光全部按新房间边界重落位。
 /// </summary>
 public partial class CampusSpike
 {
-    // ── 教室边界（世界坐标 = 教学楼真实坐标；S10 已撤销 1.25× 缩放根）──
-    public const float ClassroomWestX = -24.6f;
-    public const float ClassroomEastX = -16.8f;
-    public const float ClassroomSouthZ = -54.3f;                        // 楼壳南墙内face
-    public const float ClassroomNorthZ = -65.5f;
-    public const float ClassroomCeilingY = 3.6f;
-    public const float ClassroomWallThickness = 0.2f;
+    // ── 教室边界（世界坐标；由 CampusLayout 汇文楼 1F 净空派生，无手写旧主楼坐标）──
+    public static readonly float ClassroomWestX = CampusLayout.TeachInteriorRect(CampusLayout.HuiWen).MinX;   // 10.11
+    public static readonly float ClassroomEastX = CampusLayout.TeachInteriorRect(CampusLayout.HuiWen).MaxX;   // 33.25
+    public static readonly float ClassroomSouthZ = CampusLayout.TeachInteriorRect(CampusLayout.HuiWen).MaxZ;  // 3.78
+    public static readonly float ClassroomNorthZ = CampusLayout.TeachInteriorRect(CampusLayout.HuiWen).MinZ;  // 0.85
+    public static readonly float ClassroomAnchorX = CampusLayout.TeachClassroomAnchor.X;                     // 21.68
+    public static readonly float ClassroomAnchorZ = CampusLayout.TeachClassroomAnchor.Z;                     // 2.315
+    public const float ClassroomCeilingY = CampusLayout.TeachInteriorCeilingBottomY;                         // 2.85
+    public const float ClassroomWallThickness = CampusLayout.TeachHallWallThickness;                         // 0.20（门厅隔墙）
+    public const float ClassroomOuterDoorWidth = 1.2f;   // = BuildingWithDoor doorHalf 0.6 × 2（南立面大门）
+    public const float ClassroomDoorWidth = CampusLayout.TeachClassroomDoorWidth;                            // 1.0（内门）
+    public const float ClassroomDoorHeight = CampusLayout.TeachClassroomDoorHeight;                          // 2.1
 
-    // 南墙两跨真窗洞：中心 x、洞宽、窗台高、洞高
-    public static readonly float[] ClassroomWindowCenterX = { -22f, -19.4f };
-    public const float ClassroomWindowWidth = 1.9f;
-    public const float ClassroomWindowSillY = 1.6f;
-    public const float ClassroomWindowHeight = 1.6f;
+    /// <summary>内门中心世界 z（门厅北隔墙中面）：2.78。</summary>
+    public static float ClassroomDoorCenterZ => CampusLayout.TeachClassroomDoorZ;
 
-    // 同上的教学楼局部口径（立面窗阵/门头压梁按局部坐标建，须共用一个真值）
-    public static readonly float[] ClassroomWindowCenterLocalX = { -22f, -19.4f };
-    public const float ClassroomWindowWidthLocal = 1.9f;
-    public const float ClassroomWindowSillLocalY = 1.6f;
-    public const float ClassroomWindowHeightLocal = 1.6f;
+    // 南墙两跨真窗洞：中心 x、洞宽、窗台高、洞高（由汇文楼新 1F 窗阵派生 → 11.08 / 13.68）
+    public static readonly float[] ClassroomWindowCenterX = CampusLayout.TeachClassroomWindowCenters();
+    public const float ClassroomWindowWidth = CampusLayout.TeachWindowWidth;
+    public const float ClassroomWindowSillY = CampusLayout.TeachClassroomWindowSillY;
+    public const float ClassroomWindowHeight = CampusLayout.TeachClassroomWindowHeight;
 
-    /// <summary>门头压梁要避让的两段（局部 x 区间）：与 <c>frontOpenings</c> 同源。</summary>
+    /// <summary>门头压梁要避让的两段（世界 x 区间 = 楼壳局部 x）：与汇文楼 <c>frontOpenings</c> 同源。</summary>
     public static (float A, float B)[] ClassroomLintelSkipLocalX()
         => new (float, float)[]
         {
-            (ClassroomWindowCenterLocalX[0] - ClassroomWindowWidthLocal / 2f,
-                ClassroomWindowCenterLocalX[0] + ClassroomWindowWidthLocal / 2f),
-            (ClassroomWindowCenterLocalX[1] - ClassroomWindowWidthLocal / 2f,
-                ClassroomWindowCenterLocalX[1] + ClassroomWindowWidthLocal / 2f),
+            (ClassroomWindowCenterX[0] - ClassroomWindowWidth / 2f,
+                ClassroomWindowCenterX[0] + ClassroomWindowWidth / 2f),
+            (ClassroomWindowCenterX[1] - ClassroomWindowWidth / 2f,
+                ClassroomWindowCenterX[1] + ClassroomWindowWidth / 2f),
         };
 
-    // 教室门（世界）
-    public const float ClassroomDoorWidth = 1.0f;
-    public const float ClassroomDoorHeight = 2.1f;
-    public const float ClassroomDoorCenterZ = -55.2f;
-
-    // 课桌阵（世界 = 真实坐标；由原缩放值 ÷1.25 去偏移换算）
-    public static readonly float[] ClassroomDeskColumnsX = { -22.98f, -21.46f, -19.94f, -18.42f };
-    public static readonly float[] ClassroomDeskRowsZ = { -62.9f, -61.6f, -60.3f, -59.0f, -57.7f, -56.4f };
+    // 课桌阵（世界坐标）：12 列 × 2 排面北，列距 1.52；中央为门厅外廓对齐的通道带（带宽 2.4 + 两侧各留 1.01）；
+    // 行中心 z = 1.25 / 2.55（桌 z 1.0–1.5 / 2.30–2.80，椅在桌南 +0.55）。
+    public const int ClassroomDeskColumnCount = 12;
+    public const int ClassroomDeskRowCount = 2;
+    public const float ClassroomDeskColumnPitch = 1.52f;
+    public const float ClassroomDeskSideMargin = 1.01f;   // 净空西/东缘到首列桌边
+    public static readonly float[] ClassroomDeskColumnsX = BuildClassroomDeskColumnsX();
+    public static readonly float[] ClassroomDeskRowsZ = { 1.25f, 2.55f };
     public const float ClassroomDeskWidth = 0.75f;
     public const float ClassroomDeskDepth = 0.5f;
     public const float ClassroomDeskHeight = 0.76f;
     public const float ClassroomChairOffsetZ = 0.55f;
+
+    private static float[] BuildClassroomDeskColumnsX()
+    {
+        int perSide = ClassroomDeskColumnCount / 2;                          // 6
+        float firstWest = ClassroomWestX + ClassroomDeskSideMargin + ClassroomDeskWidth * 0.5f;  // 11.495
+        float firstEast = ClassroomEastX - ClassroomDeskSideMargin - ClassroomDeskWidth * 0.5f;  // 31.865
+        var xs = new float[ClassroomDeskColumnCount];
+        for (int i = 0; i < perSide; i++)
+        {
+            xs[i] = firstWest + i * ClassroomDeskColumnPitch;                // 11.495 … 19.095
+            xs[ClassroomDeskColumnCount - 1 - i] = firstEast - i * ClassroomDeskColumnPitch;     // 31.865 … 24.265
+        }
+        return xs;
+    }
 
     /// <summary>S04：教室家具资产目录（S01–S03 的 cls kit；glb 与同名 .colliders.json 同放）。</summary>
     public const string ClassroomAssetDir = "res://assets/art/models/cls/";
@@ -84,11 +100,18 @@ public partial class CampusSpike
     private void BuildClassroomPilot(Node3D campus)
     {
         float wx0 = ClassroomWestX, wx1 = ClassroomEastX;
-        float cx = (wx0 + wx1) / 2f;
         float ceil = ClassroomCeilingY;
-        float halfT = ClassroomWallThickness / 2f;
+        float halfW = (wx1 - wx0) * 0.5f;                               // 11.57
+        float halfD = (ClassroomSouthZ - ClassroomNorthZ) * 0.5f;       // 1.465（净深 2.93 一半）
+        float roomW = wx1 - wx0;                                        // 23.14
+        float roomD = ClassroomSouthZ - ClassroomNorthZ;                // 2.93
 
-        var room = new Node3D { Name = "Teach1F_ClassroomPilot" };
+        // P2-3：房间根落在汇文楼 1F 净空中心；室内件全部 room-local（世界 = 局部 + 锚点）。
+        var room = new Node3D
+        {
+            Name = "Teach1F_ClassroomPilot",
+            Position = new Vector3(ClassroomAnchorX, 0f, ClassroomAnchorZ),
+        };
         campus.AddChild(room);
         ClassroomRoom = room;
 
@@ -102,10 +125,9 @@ public partial class CampusSpike
         Material paper = GeometryKit.Solid("ClassroomPaper", new Color(0.93f, 0.91f, 0.84f));
         Material dust = GeometryKit.Solid("ClassroomDust", new Color(0.80f, 0.80f, 0.76f));
 
-        // S35：吊顶（1）+ 横梁（2）+ 墙裙（3）共 6 个运行时盒（5 处源码调用）
-        // → classroom_shell_trim.glb（2 mesh；位置已按世界坐标烘焙，room 根在原点）。
-        // S40：南墙内衬 4 个运行时盒（1 处源码调用）也并进同件，新增 ClassroomSouthLiner mesh。
-        // 运行期按 mesh 名覆盖回共享 ceilingMat / greenPaint / plaster，不引新贴图。
+        // S35/S40：吊顶（含两道横梁）/墙裙/南墙内衬 → classroom_shell_trim.glb（3 mesh）。
+        // P2-3 重导为 room-local（23.14×2.93×2.85 薄壳尺寸，吊顶 2.85..3.10）；运行期按 mesh 名覆盖回
+        // 共享 ceilingMat / greenPaint / plaster，不引新贴图。
         var classroomShell = InstantiateSiteAsset(SiteAssetDir, "classroom_shell_trim", room,
             "Vis_ClassroomShellTrim", Vector3.Zero);
         if (classroomShell != null)
@@ -113,10 +135,16 @@ public partial class CampusSpike
             OverrideSiteAssetMaterial(classroomShell, "ClassroomCeiling", ceilingMat);
             OverrideSiteAssetMaterial(classroomShell, "ClassroomWainscot", greenPaint);
             OverrideSiteAssetMaterial(classroomShell, "ClassroomSouthLiner", plaster);
+            // P2-3 新增：门槛石（门洞 1.2 宽 × 0.84 深，穿过 0.30 外墙厚 + 外门斗 0.54，z 3.78..4.62 仍在冻结 AABB 内）
+            // 顶 0.01 与室内地板齐平 → 换回与 Teach1F_Floor 同一个共享 T_Terrazzo 实例（"Teach1FFloor"，已由
+            // BuildGroundFloorInterior 先建；同名缓存直接返回同一实例）。
+            OverrideSiteAssetMaterial(classroomShell, "ClassroomThreshold",
+                GeometryKit.Textured("Teach1FFloor", SurfaceTextures.Terrazzo, Vector3.One,
+                    new Color(0.92f, 0.90f, 0.86f)));
         }
 
-        // S37：讲台上的教案本 + 黑板下的粉笔灰带（2 处代码盒体）→ classroom_props.glb
-        // （2 mesh / 0 collider，位置已烘焙）。两件无人按名/尺寸取用，只换几何来源。
+        // S37：讲台上的教案本 + 黑板下的粉笔灰带 → classroom_props.glb（2 mesh / 0 collider）。
+        // P2-3 重导为 room-local（讲台 (0,0,1.35) 世界 21.68 / 黑板槽下方）。
         var classroomProps = InstantiateSiteAsset(SiteAssetDir, "classroom_props", room,
             "Vis_ClassroomProps", Vector3.Zero);
         if (classroomProps != null)
@@ -126,101 +154,107 @@ public partial class CampusSpike
         }
 
         // S11：两跨真窗洞不再单独摆 cls_window（比洞口大、会与立面窗模块重影）；
-        // 整樘由教学楼立面的 teach_window_module 承担，其 teach_glass Alpha=0.12 双面半透，
-        // G4「窗外看内」口径不变（同为 0.12，未改洞口尺寸）。
+        // 整樘由教学楼立面的 teach_window_module 承担（teach_glass Alpha=0.12 双面半透）。
 
-        // ── 1. 三面隔墙碰撞（视觉由 teach_partition.glb 承担，S10 资产化）──
-        // 红线：碰撞盒逐值不动，只去掉代码视觉盒（否则与资产双面重合 z-fighting）。
-        float wallLenZ = ClassroomSouthZ - ClassroomNorthZ; // 11.2
-        float wallLenX = wx1 - wx0;                          // 7.8
-        float wallMidZ = (ClassroomSouthZ + ClassroomNorthZ) / 2f;
+        // ── 1. 门厅隔墙 + 壳内衬墙 碰撞（视觉由 teach_partition.glb / 楼壳承担；P2-3 新尺寸）──
+        // 1a. 门厅（贴南墙内皮居中：净 2.0×0.9，隔墙厚 0.2；local x ±1.2 外廓、z 0.365..1.465）
+        float hallHalfW = CampusLayout.TeachHallHalfWidth + CampusLayout.TeachHallWallThickness;   // 1.2
+        float hallWallT = CampusLayout.TeachHallWallThickness;                                     // 0.2
+        float hallZ0 = CampusLayout.TeachHallOuterRect.MinZ - ClassroomAnchorZ;                    // 0.365 北隔墙外皮
+        float hallZN = hallZ0 + hallWallT;                                                         // 0.565 北隔墙内皮（门厅净空北缘）
+        float hallZ1 = CampusLayout.TeachHallInnerRect.MaxZ - ClassroomAnchorZ;                    // 1.465 南墙内皮
+        float doorHalf = CampusLayout.TeachClassroomDoorWidth * 0.5f;                              // 0.5
+        // 两侧墙（贴南墙内皮）
+        AddRoomWall(room, "ClassroomWall_W", new Vector3(hallWallT, ceil, hallZ1 - hallZ0),
+            new Vector3(-(CampusLayout.TeachHallHalfWidth + hallWallT * 0.5f), ceil * 0.5f, (hallZ0 + hallZ1) * 0.5f));
+        AddRoomWall(room, "ClassroomWall_E", new Vector3(hallWallT, ceil, hallZ1 - hallZ0),
+            new Vector3(CampusLayout.TeachHallHalfWidth + hallWallT * 0.5f, ceil * 0.5f, (hallZ0 + hallZ1) * 0.5f));
+        // 北隔墙：门洞 1.0×2.1 两侧门垛 + 门楣
+        float nMidZ = (hallZ0 + hallZN) * 0.5f;                                                    // 0.465
+        float nSideLen = hallHalfW - doorHalf;                                                     // 0.70
+        float nSideCX = doorHalf + nSideLen * 0.5f;                                                // 0.85
+        AddRoomWall(room, "ClassroomWall_N_W", new Vector3(nSideLen, ceil, hallWallT),
+            new Vector3(-nSideCX, ceil * 0.5f, nMidZ));
+        AddRoomWall(room, "ClassroomWall_N_E", new Vector3(nSideLen, ceil, hallWallT),
+            new Vector3(nSideCX, ceil * 0.5f, nMidZ));
+        float lintelH = ceil - ClassroomDoorHeight;                                                // 0.75
+        AddRoomWall(room, "ClassroomWall_N_Lintel", new Vector3(ClassroomDoorWidth, lintelH, hallWallT),
+            new Vector3(0f, ClassroomDoorHeight + lintelH * 0.5f, nMidZ));
 
-        AddRoomWall(room, "ClassroomWall_W", new Vector3(ClassroomWallThickness, ceil, wallLenZ),
-            new Vector3(wx0 - halfT, ceil / 2f, wallMidZ));
-        AddRoomWall(room, "ClassroomWall_N", new Vector3(wallLenX + ClassroomWallThickness, ceil,
-                ClassroomWallThickness),
-            new Vector3(cx, ceil / 2f, ClassroomNorthZ - halfT));
+        // 1b. 壳内衬碰撞：楼壳碰撞墙厚 0.30（= 冻结外廓）与 P2-2 视觉壳内表面差 0.55m（旧壳前墙
+        //     z 4.325..4.625 vs 视觉墙 3.78..4.08）；在净空四面内侧补 0.30 内衬盒让碰撞面 = 视觉内皮，
+        //     南墙内衬按 大门洞 1.2×2.4 + 教室两跨窗洞 1.9×1.6 切分。全部落在 TeachingBodyBounds 内。
+        float wallT = CampusLayout.TeachShellWallThickness;                                        // 0.30
+        AddRoomWall(room, "ClassroomLiner_W", new Vector3(wallT, ceil, roomD),
+            new Vector3(-(halfW + wallT * 0.5f), ceil * 0.5f, 0f));
+        AddRoomWall(room, "ClassroomLiner_E", new Vector3(wallT, ceil, roomD),
+            new Vector3(halfW + wallT * 0.5f, ceil * 0.5f, 0f));
+        AddRoomWall(room, "ClassroomLiner_N", new Vector3(roomW, ceil, wallT),
+            new Vector3(0f, ceil * 0.5f, -(halfD + wallT * 0.5f)));
+        float winHalf = ClassroomWindowWidth * 0.5f;                                               // 0.95
+        float w0L = ClassroomWindowCenterX[0] - ClassroomAnchorX - winHalf;                       // -11.55
+        float w0R = ClassroomWindowCenterX[0] - ClassroomAnchorX + winHalf;                       // -9.65
+        float w1L = ClassroomWindowCenterX[1] - ClassroomAnchorX - winHalf;                       // -8.95
+        float w1R = ClassroomWindowCenterX[1] - ClassroomAnchorX + winHalf;                       // -7.05
+        float odHalf = ClassroomOuterDoorWidth * 0.5f;                                             // 0.60
+        float sMidZ = halfD + wallT * 0.5f;                                                        // 1.615（world 3.93）
+        void SouthLiner(string name, float x0, float x1, float y0, float y1)
+            => AddRoomWall(room, name, new Vector3(x1 - x0, y1 - y0, wallT),
+                new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, sMidZ));
+        SouthLiner("ClassroomLinerS_Pier0", w0R, w1L, 0f, ceil);                                   // 两窗间垛 0.70
+        SouthLiner("ClassroomLinerS_Mid", w1R, -odHalf, 0f, ceil);                                 // 东窗至大门 6.45
+        SouthLiner("ClassroomLinerS_East", odHalf, halfW, 0f, ceil);                               // 大门至东墙 10.97
+        SouthLiner("ClassroomLinerS_OverDoor", -odHalf, odHalf, 2.4f, ceil);                       // 大门门楣 2.4..2.85
+        SouthLiner("ClassroomLinerS_UnderWin0", w0L, w0R, 0f, ClassroomWindowSillY);               // 窗台以下 0..1.6
+        SouthLiner("ClassroomLinerS_UnderWin1", w1L, w1R, 0f, ClassroomWindowSillY);
+        // 西角 10.11..10.13 只有 2cm 垛（窗洞自 10.13 起），放不下人，不单列碰撞盒。
 
-        // 东墙：北段 + 南段 + 门楣（门洞 1.0×2.1，靠南）
-        float d0 = ClassroomDoorCenterZ - ClassroomDoorWidth / 2f; // -55.70
-        float d1 = ClassroomDoorCenterZ + ClassroomDoorWidth / 2f; // -54.70
-        float eWallX = wx1 + halfT;
-        float northPier = d0 - ClassroomNorthZ;                    // 9.80
-        AddRoomWall(room, "ClassroomWall_E_N", new Vector3(ClassroomWallThickness, ceil, northPier),
-            new Vector3(eWallX, ceil / 2f, ClassroomNorthZ + northPier / 2f));
-        float southPier = ClassroomSouthZ - d1;                    // 0.40
-        AddRoomWall(room, "ClassroomWall_E_S", new Vector3(ClassroomWallThickness, ceil, southPier),
-            new Vector3(eWallX, ceil / 2f, d1 + southPier / 2f));
-        AddRoomWall(room, "ClassroomWall_E_Lintel",
-            new Vector3(ClassroomWallThickness, ceil - ClassroomDoorHeight, ClassroomDoorWidth),
-            new Vector3(eWallX, ClassroomDoorHeight + (ceil - ClassroomDoorHeight) / 2f,
-                ClassroomDoorCenterZ));
+        // ── 2. 教室门：门套/门扇 cls kit 资产（P2-3：内门改在北隔墙，1.0×2.1）──
+        //    cls_door_frame 宽 1.12×高 2.16×深 0.20（墙厚）→ yaw 0 贴北隔墙中面 local z 0.465（world 2.78）；
+        //    门扇开 90° 贴隔墙北面（hinge 在西门垛外沿 local x -0.525、z=hallZ0-0.025=0.34），不占门洞净宽。
+        Vector3 doorFramePos = new(0f, 0f, nMidZ);
+        PlaceCls(room, "cls_door_frame", "ClassroomDoorFrame", doorFramePos, 0f, "ClassroomDoorFrameMat");
+        Vector3 doorLeafPos = new(-(doorHalf + 0.025f), 0f, hallZ0 - 0.025f);
+        PlaceCls(room, "cls_door_leaf", "ClassroomDoorLeaf", doorLeafPos, 180f, "ClassroomDoorLeafMat");
+        AttachPropColliders(room, "ClassroomDoor", "cls_door_leaf", doorLeafPos, 180f);
 
-        // ── 2. 吊顶 + 两道横梁（S35 已随 classroom_shell_trim 资产）──
-
-        // ── 3. 南墙真窗洞：S11 起由教学楼立面窗模块（teach_window_module，84 樘含这两格）
-        //        承担，本文件不再重复摆窗（红线：不动教室家具/设备，只去重）。──
-
-        // ── 3b. 南墙内衬：楼壳内表面是蓝灰 BuildingWall，两窗之间/窗上直接露出来
-        //         会读成"室外墙"。贴一层米白内衬（窗洞四周留结构性窗套，见上），
-        //         0–1.6m 由窗下柜+绿墙裙盖住，内衬做 1.6–3.6m。
-        // S40：4 段内衬（1 处源码调用 / 4 个运行时盒）→ classroom_shell_trim.glb 的
-        // `ClassroomSouthLiner` mesh，位置按世界坐标烘焙，运行期覆盖回 plaster。
-
-        // ── 4. 墙裙：南墙窗下 0.85–2.0m + 东西墙 0–1.1m（S35 已随 classroom_shell_trim 资产）──
-
-        // ── 5. 教室门：门套/门扇改为 cls kit 资产（门扇开 90° 贴东墙北侧门垛，不占门洞净宽）──
-        //     铰链在 (wx1, d0-0.025)、yaw 180°：扇面 x∈[wx1-0.98, wx1]、厚 0.049，与灰模 box 同足迹。
-        PlaceCls(room, "cls_door_frame", "ClassroomDoorFrame",
-            new Vector3(eWallX, 0f, ClassroomDoorCenterZ), 90f, "ClassroomDoorFrameMat");
-        PlaceCls(room, "cls_door_leaf", "ClassroomDoorLeaf",
-            new Vector3(wx1, 0f, d0 - 0.025f), 180f, "ClassroomDoorLeafMat");
-        AttachPropColliders(room, "ClassroomDoor", "cls_door_leaf",
-            new Vector3(wx1, 0f, d0 - 0.025f), 180f);
-
-        // ── 6. 黑板（cls_blackboard 一体件：板面+木框+粉笔槽）+ 板面文字 ──
+        // ── 3. 黑板（cls_blackboard 一体件，宽 5.12 × 高 1.54，居中贴北墙，与南门同轴）+ 板面文字 ──
         float boardH = 1.4f, boardY = 1.7f;
-        float boardBottomY = boardY - boardH / 2f - 0.055f;  // 与灰模粉笔槽底对齐
-        float boardFrontZ = ClassroomNorthZ + 0.165f;          // 资产前表面（yaw180 后朝 +Z）
+        float boardBottomY = boardY - boardH / 2f - 0.055f;         // 0.945：与资产粉笔槽底对齐
+        float boardWallZ = -(halfD - 0.0825f);                      // -1.3825：贴北墙内皮（-1.465）
+        float boardFrontZ = -halfD + 0.165f;                        // -1.30：资产前表面（yaw180 后朝 +Z）
         PlaceCls(room, "cls_blackboard", "ClassroomBoard",
-            new Vector3(cx, boardBottomY, ClassroomNorthZ + 0.0825f), 180f, "ClassroomBoardMat");
+            new Vector3(0f, boardBottomY, boardWallZ), 180f, "ClassroomBoardMat");
         room.AddChild(ChalkLabel("ClassroomBoardTitle", "第七课　荷塘月色",
-            new Vector3(cx, boardY + 0.32f, boardFrontZ + 0.01f), 0.0032f,
+            new Vector3(0f, boardY + 0.32f, boardFrontZ + 0.01f), 0.0032f,
             new Color(0.93f, 0.95f, 0.90f), 64));
-        // P0-07：原来写死"10月28日 周三"，与开局第 1 天星期一直接打脸。
-        // 黑板只留值日生——日期由日历系统说，不在场景里另写一份。
+        // P0-07：黑板只留值日生——日期由日历系统说，不在场景里另写一份。
         room.AddChild(ChalkLabel("ClassroomBoardNote", "值日：周晚　李笑",
-            new Vector3(cx + 1.72f, boardY - 0.26f, boardFrontZ + 0.01f), 0.0022f,
+            new Vector3(1.72f, boardY - 0.26f, boardFrontZ + 0.01f), 0.0022f,
             new Color(0.86f, 0.90f, 0.86f), 40));
-        // 粉笔盒 / 板擦：坐在资产粉笔槽顶面（槽底=boardBottomY，槽高 0.05）——S20 起为 cls 资产
+        // 粉笔盒 / 板擦：坐在资产粉笔槽顶面（槽底=boardBottomY，槽高 0.05）
         PlaceCls(room, "cls_chalk_box", "ClassroomChalkBox",
-            new Vector3(cx - 1.9f, boardBottomY + 0.05f, ClassroomNorthZ + 0.13f), 0f,
-            "ClassroomChalkBoxMat");
+            new Vector3(-1.9f, boardBottomY + 0.05f, -halfD + 0.13f), 0f, "ClassroomChalkBoxMat");
         PlaceCls(room, "cls_eraser", "ClassroomEraser",
-            new Vector3(cx + 1.2f, boardBottomY + 0.05f, ClassroomNorthZ + 0.13f), 0f,
-            "ClassroomEraserMat");
+            new Vector3(1.2f, boardBottomY + 0.05f, -halfD + 0.13f), 0f, "ClassroomEraserMat");
 
-        // ── 7. 投影幕（黑板正上方，卷降到位；S20 起为 cls_screen 一体件）──
-        // 幕面原色 0.86 与白墙 0.95 只差 9%，G3 里读成一整片白。加深色幕框托一层，
-        // 幕面压到冷白，才在第一排/最后一排都读得出"幕降下来了"。
-        // pivot 在幕底（2.54m），吊箱/幕框/幕面的前后层次由资产内部还原。
+        // ── 4. 投影幕（cls_screen：资产高 1.82，幕顶 2.85 贴吊顶 → 幕底 1.03；北墙东坡、黑板东侧净墙，
+        //      不与 2.485 顶的黑板叠放——新吊顶 2.85 放不下「黑板正上方 1.82m 幕」）──
         PlaceCls(room, "cls_screen", "ClassroomScreen",
-            new Vector3(cx, 2.54f, ClassroomNorthZ), 0f, "ClassroomScreenMat");
+            new Vector3(4.6f, ceil - 1.82f, -halfD), 0f, "ClassroomScreenMat");
 
-        // ── 8. 讲台（cls_podium 一体件，抽屉面朝 +Z）+ 教案本 + 水杯 ──
-        Vector3 podiumPos = new Vector3(cx - 2.2f, 0f, -64.62f);
+        // ── 5. 讲台（cls_podium，面朝南 +Z 对全班）+ 水杯；教案本走 classroom_props.glb ──
+        Vector3 podiumPos = new(0f, 0f, 1.35f - ClassroomAnchorZ);  // local z -0.965 → 世界 z 1.35（占 0.95..1.75）
         PlaceCls(room, "cls_podium", "ClassroomPodium", podiumPos, 180f, "ClassroomPodiumMat");
         AttachPropColliders(room, "ClassroomPodium", "cls_podium", podiumPos, 180f);
-        // 水杯：讲台面 0.97（旧值 0.792/0.824 同属缩放期残留，埋在台体里）；
-        // S37：教案本已进 classroom_props.glb。
-        // B5c（2026-12-24）：水杯换 Blender 真模 classroom_pilot_props_s70.glb。
+        // B5c（2026-12-24）：水杯换 Blender 真模 classroom_pilot_props_s70.glb（讲台面 0.97，杯底随台面）。
         var cupKit = InstantiateKitAsset(TeachAssetDir, room, "classroom_pilot_props_s70",
             "ClassroomPropsKit");
         AdoptKitMesh(cupKit, "ClassroomTeacherCup", room, paper,
-            new Vector3(cx - 2.02f, 1.03f, -64.70f));
+            new Vector3(podiumPos.X + 0.18f, 1.03f, podiumPos.Z - 0.08f));
         ReleaseKitRoot(cupKit);
 
-        // ── 9. 24 座课桌椅（S04 资产化：glb 实例取 mesh+共享材质建 MultiMesh；碰撞读 .colliders.json）──
+        // ── 6. 24 座课桌椅（12 列 × 2 排面北；S04 资产化：glb 实例取 mesh+共享材质建 MultiMesh）──
         var seating = new Node3D { Name = "ClassroomSeating" };
         room.AddChild(seating);
         IReadOnlyList<ColliderBox> deskBoxes = LoadClsColliders("cls_desk_student_a");
@@ -234,13 +268,13 @@ public partial class CampusSpike
         {
             foreach (float dz in ClassroomDeskRowsZ)
             {
-                Vector3 deskPos = new Vector3(dx, 0f, dz);
-                Vector3 chairPos = new Vector3(dx, 0f, dz + ClassroomChairOffsetZ);
+                Vector3 deskPos = new(dx - ClassroomAnchorX, 0f, dz - ClassroomAnchorZ);
+                Vector3 chairPos = new(dx - ClassroomAnchorX, 0f, dz + ClassroomChairOffsetZ - ClassroomAnchorZ);
                 deskPositions.Add(deskPos);
                 chairPositions.Add(chairPos);
 
                 deskColliderAll.AddRange(PlacedPropBoxes(deskBoxes, deskPos, 0f));
-                // 椅子座+靠两个盒并成一个世界系 AABB 单盒：保持每椅一个 ClassroomChairCol_i（灰模口径）。
+                // 椅子座+靠两个盒并成一个 AABB 单盒：保持每椅一个 ClassroomChairCol_i（灰模口径）。
                 chairColliderAll.Add(MergedWorldBox(PlacedPropBoxes(chairBoxes, chairPos, 0f)));
                 deskIdx++;
                 chairIdx++;
@@ -253,103 +287,97 @@ public partial class CampusSpike
 
         ClassroomDeskCount = deskIdx;
         ClassroomChairCount = chairIdx;
-        // 桌 1 draw + 椅 1 draw：两类各一个 MultiMesh（ArrayMesh 不能走 VisualMeshBatcher
-        // 的 PrimitiveMesh 合并路径，故按同一合批目标自建 MultiMesh）。
+        // 桌 1 draw + 椅 1 draw：两类各一个 MultiMesh。
         seating.AddChild(BuildPropMultiMesh("ClassroomDeskBatch", "cls_desk_student_a",
             "ClassroomDeskStudentMat", deskPositions));
         seating.AddChild(BuildPropMultiMesh("ClassroomChairBatch", "cls_chair_student",
             "ClassroomChairStudentMat", chairPositions));
-        VisualMeshBatcher.Batch(seating); // 剩余原生 PrimitiveMesh 仍走既有合批（本批已无）
+        VisualMeshBatcher.Batch(seating);
 
-        // ── 10. 柜体：窗下书包柜（南墙通长）+ 教师储物柜（北墙东）+ 清扫柜（西南角）──
-        float cabX0 = -23.24f, cabX1 = -18.28f, cabCX = (cabX0 + cabX1) / 2f;
-        Vector3 bookPos = new Vector3(cabCX, 0f, ClassroomSouthZ - 0.19f);
+        // ── 7. 柜体：窗下书包柜（南墙西段两窗下）+ 教师储物柜（西墙北段）+ 清扫柜（西墙南段）──
+        // 窗下书包柜 6.24×0.89×0.392 背贴南墙内皮（local z 1.465）、面朝北
+        Vector3 bookPos = new(-6.0f, 0f, halfD - 0.196f);
         PlaceCls(room, "cls_cabinet_book", "ClassroomWindowCabinet", bookPos, 0f, "ClassroomWindowCabinetMat");
         AttachPropColliders(room, "ClassroomWindowCabinet", "cls_cabinet_book", bookPos, 0f);
 
-        Vector3 teacherPos = new Vector3(-17.52f, 0f, ClassroomNorthZ + 0.2355f);
-        PlaceCls(room, "cls_cabinet_teacher", "ClassroomTeacherCabinet", teacherPos, 180f, "ClassroomTeacherCabinetMat");
-        AttachPropColliders(room, "ClassroomTeacherCabinet", "cls_cabinet_teacher", teacherPos, 180f);
+        // 教师储物柜 1.64×1.95×0.471：yaw -90 面朝 +X（室内），背贴西墙（留 0.02 墙裙厚）
+        Vector3 teacherPos = new(-(halfW - 0.02f - 0.2355f), 0f, -0.415f);
+        PlaceCls(room, "cls_cabinet_teacher", "ClassroomTeacherCabinet", teacherPos, -90f, "ClassroomTeacherCabinetMat");
+        AttachPropColliders(room, "ClassroomTeacherCabinet", "cls_cabinet_teacher", teacherPos, -90f);
 
-        // 清扫柜门朝 +X（yaw -90°）：旋转后 0.422 深变 x 向，贴西墙留 0.02 缝
-        Vector3 cleanPos = new Vector3(wx0 + 0.231f, 0f, -56.3f);
+        // 清扫柜 0.66×1.55×0.422：yaw -90 面朝 +X，贴西墙南段
+        Vector3 cleanPos = new(-(halfW - 0.02f - 0.211f), 0f, 0.885f);
         PlaceCls(room, "cls_cabinet_clean", "ClassroomCleaningCabinet", cleanPos, -90f, "ClassroomCleaningCabinetMat");
         AttachPropColliders(room, "ClassroomCleaningCabinet", "cls_cabinet_clean", cleanPos, -90f);
 
-        // 扫帚（S20 起为 cls_broom 一体件：鬃头 + 木柄）
-        // 原坐标 (wx0+0.26, -55.98) 落在清扫柜体内（柜 0.66×0.42、z -56.63..-55.97），
-        // 挪到柜南侧贴西墙，才看得见。
+        // 扫帚（cls_broom 一体件）：清扫柜南侧贴西墙
         PlaceCls(room, "cls_broom", "ClassroomBroom",
-            new Vector3(wx0 + 0.22f, 0f, -55.55f), 0f, "ClassroomBroomMat");
+            new Vector3(-(halfW - 0.22f), 0f, halfD - 0.12f), 0f, "ClassroomBroomMat");
 
-        // ── 11. 后墙板报（东墙北段）+ 课程表/荣誉栏（西墙）+ 挂钟（东墙）——S20 起全部 cls 资产 ──
-        // 板报 pivot 在底边中心、正面朝 -Y；yaw -90 后正面朝 -X（室内）。
+        // ── 8. 后墙板报（东墙中段）+ 课程表/荣誉栏（北墙西/东段）+ 挂钟（北墙东段）—— 全部 cls 资产 ──
+        // 板报 pivot 在底边中心、正面 +Z；yaw -90 后正面朝 -X（室内），贴东墙内皮（local x 11.57）内 3cm。
         PlaceCls(room, "cls_notice_board", "ClassroomNoticeBoard",
-            new Vector3(wx1 - 0.03f, 1.52f - 0.73f, -60.4f), -90f, "ClassroomNoticeBoardMat");
-        // Cowork 2D：后墙板报内容（1024²，粉笔/剪纸边框）。板报资产原生正面朝 -X，
-        // 图像贴在板面前 5cm，尺寸略小于板框，避免盖住木框。
+            new Vector3(halfW - 0.03f, 1.52f - 0.73f, 0f), -90f, "ClassroomNoticeBoardMat");
+        // Cowork 2D：后墙板报内容（1024²，粉笔/剪纸边框），图像贴在板面前 5cm。
         var boardArt = new MeshInstance3D
         {
             Name = "ClassroomBoardArt",
             Mesh = new QuadMesh { Size = new Vector2(1.10f, 0.72f) },
-            Position = new Vector3(wx1 - 0.085f, 1.50f, -60.4f),
+            Position = new Vector3(halfW - 0.085f, 1.50f, 0f),
             RotationDegrees = new Vector3(0f, -90f, 0f),
             MaterialOverride = GeometryKit.PngAsset("ClassroomBoardPoster",
                 "res://assets/art/textures/cls/classroom_board_poster.png",
                 Vector3.One, Colors.White),
         };
         room.AddChild(boardArt);
-        // 课程表 / 荣誉栏在西墙，正面朝 +X → yaw +90。
+        // 课程表 / 荣誉栏在北墙（正面 +Z 朝教室，yaw 0）：课程表在板报西侧段（x -9.8），荣誉栏在黑板东段（x 9.8）。
         PlaceCls(room, "cls_timetable", "ClassroomTimetable",
-            new Vector3(wx0 + 0.03f, 1.296f - 0.63f, -60.55f), 90f, "ClassroomTimetableMat");
+            new Vector3(-9.8f, 0.83f, -(halfD - 0.02f)), 0f, "ClassroomTimetableMat");
         room.AddChild(WallLabel("ClassroomTimetableText",
             "课程表\n周一　语文 数学 英语\n周二　数学 语文 科学\n周三　英语 语文 体育\n周四　语文 数学 音乐",
-            new Vector3(wx0 + 0.075f, 1.28f, -60.55f), 0.0016f, 34, 90f,
+            new Vector3(-9.8f, 1.444f, -(halfD - 0.075f)), 0.0016f, 34, 0f,
             new Color(0.18f, 0.20f, 0.24f)));
 
         PlaceCls(room, "cls_honor_board", "ClassroomHonorBoard",
-            new Vector3(wx0 + 0.03f, 1.376f - 0.43f, -58.55f), 90f, "ClassroomHonorBoardMat");
+            new Vector3(9.8f, 0.946f, -(halfD - 0.02f)), 0f, "ClassroomHonorBoardMat");
         room.AddChild(WallLabel("ClassroomHonorText", "十月学习标兵\n周晚　李笑　赵蕾",
-            new Vector3(wx0 + 0.075f, 1.376f, -58.55f), 0.0017f, 34, 90f,
+            new Vector3(9.8f, 1.376f, -(halfD - 0.075f)), 0.0017f, 34, 0f,
             new Color(0.32f, 0.20f, 0.16f)));
 
-        // 挂钟：pivot 在盘底，yaw -90 后盘面朝 -X。
+        // 挂钟：pivot 在盘底，yaw 0 盘面朝 +Z（北墙东段、投影幕与荣誉栏之间）。
         PlaceCls(room, "cls_clock", "ClassroomClock",
-            new Vector3(wx1 - 0.03f, 2.68f - 0.34f, -57.35f), -90f, "ClassroomClockMat");
+            new Vector3(7.5f, 2.0f, -(halfD - 0.03f)), 0f, "ClassroomClockMat");
 
-        // ── 12. 生活层：偶发杂物（作业本/书包/雨伞/粉笔灰）──
-        // 桌面/座面高 0.76：旧值 0.628/0.544 是 1.25× 缩放期的桌面高，S10 撤缩放后
-        // 作业本和书包一直埋在学生桌里。S20 起摆回桌面（本厚 0.03 → 底 0.76）。
+        // ── 9. 生活层：偶发杂物（作业本/书包/雨伞/粉笔灰）──
+        // 桌面高 0.76：作业本/书包底 0.76 放桌面（第 2/3/4 列第 1/2 排桌上；书包第 1 列第 2 排）。
         PlaceCls(room, "cls_notebook", "ClassroomNotebookA",
-            new Vector3(-21.44f, 0.76f, -61.62f), 8f, "ClassroomNotebookMat");
+            new Vector3(13.035f - ClassroomAnchorX, 0.76f, 1.23f - ClassroomAnchorZ), 8f, "ClassroomNotebookMat");
         PlaceCls(room, "cls_notebook", "ClassroomNotebookB",
-            new Vector3(-19.904f, 0.76f, -59.02f), -6f, "ClassroomNotebookMat");
+            new Vector3(14.57f - ClassroomAnchorX, 0.76f, 2.53f - ClassroomAnchorZ), -6f, "ClassroomNotebookMat");
         PlaceCls(room, "cls_notebook", "ClassroomNotebookC",
-            new Vector3(-18.448f, 0.76f, -57.72f), 12f, "ClassroomNotebookMat");
+            new Vector3(16.03f - ClassroomAnchorX, 0.76f, 1.23f - ClassroomAnchorZ), 12f, "ClassroomNotebookMat");
         PlaceCls(room, "cls_schoolbag", "ClassroomSchoolbag",
-            new Vector3(-22.928f, 0.76f, -56.42f), -18f, "ClassroomSchoolbagMat");
-        // B5c（2026-12-24）：雨伞杆换同套件真模（倾斜 Rotation 保留）。
+            new Vector3(11.547f - ClassroomAnchorX, 0.76f, 2.53f - ClassroomAnchorZ), -18f, "ClassroomSchoolbagMat");
+        // B5c（2026-12-24）：雨伞杆换同套件真模（倾斜 Rotation 保留）——靠门厅东侧隔墙北角。
         var shaftKit = InstantiateKitAsset(TeachAssetDir, room, "classroom_pilot_props_s70",
             "ClassroomPropsKit");
         MeshInstance3D? umbrella = AdoptKitMesh(shaftKit, "ClassroomUmbrellaShaft", room,
             GeometryKit.Solid("ClassroomUmbrella", new Color(0.30f, 0.18f, 0.20f)),
-            new Vector3(wx1 - 0.18f, 0.46f, -56.05f));
+            new Vector3(1.45f, 0.46f, 0.28f));
         if (umbrella != null)
             umbrella.Rotation = new Vector3(0.12f, 0f, 0.10f);
         ReleaseKitRoot(shaftKit);
 
-        // S37：粉笔灰带已随 classroom_props.glb 一起实例化（见 §共享材质后）。
+        // ── 10. 灯：2 盏教室吊灯（cls_lamp_pendant，吊顶 2.85 下挂）+ 1 盏门厅壁灯（都进 DayNightLighting 教学楼组）──
+        float pendantBaseY = ceil - 1.305f; // 资产匀光板底→吊顶 2.85（资产高 1.305 顶贴吊顶）
+        AddClassroomPendant(room, "教学楼_教室灯_00", new Vector3(-6.385f, pendantBaseY, 0f));
+        AddClassroomPendant(room, "教学楼_教室灯_01", new Vector3(6.385f, pendantBaseY, 0f));
+        // 门厅壁灯：挂门厅北隔墙南面（world z = 2.68 + 0.28 = 2.96），yaw -90 → 灯面朝 +Z（门厅内）。
+        AddClassroomWallLamp(room, "教学楼_门厅灯_02",
+            new Vector3(0f, 2.36f, hallZ0 + CampusLayout.TeachHallWallThickness + 0.08f), -90f);
 
-        // ── 13. 灯：2 盏教室吊灯（cls_lamp_pendant 资产，吊杆+灯罩+匀光板一体）+ 1 盏门厅壁灯（都进 DayNightLighting 教学楼组）──
-        float pendantBaseY = ceil - 1.305f; // 资产匀光板底→吊顶 3.6m（资产尺寸不随缩放根变）
-        AddClassroomPendant(room, "教学楼_教室灯_00", new Vector3(-22.32f, pendantBaseY, -61.2f));
-        AddClassroomPendant(room, "教学楼_教室灯_01", new Vector3(-19.04f, pendantBaseY, -57.4f));
-        AddClassroomWallLamp(room, "教学楼_门厅灯_02", new Vector3(wx1 + 0.30f, 2.36f, ClassroomDoorCenterZ));
-
-        // 13b. 白天补光：教室只有两扇南窗，正午光全打在窗下柜上，桌椅/黑板都在阴影里
-        //      （G1–G3 首轮整体发暗发蓝就是这个原因）。两盏无阴影弱光当"室内天光"，
-        //      白天满档、入夜归零（夜里只有两盏吊灯，G5 的暖调不被冲平）。
-        //      名字不含"教学楼"→ 不进 DayNight 走廊灯收集，自己按时钟走。
+        // 10b. 白天补光：薄壳两跨南窗 + 2.85 低吊顶，正午直射光只落窗下柜；两盏无阴影弱光当「室内天光」，
+        //      白天满档、入夜归零（名字不含"教学楼"→ 不进 DayNight 走廊灯收集，自己按时钟走）。
         var dayFill = new ClassroomDayFill { Name = "ClassroomDayFill" };
         room.AddChild(dayFill);
         var fills = new Light3D[2];
@@ -358,7 +386,7 @@ public partial class CampusSpike
             var fill = new OmniLight3D
             {
                 Name = "ClassroomDayFill_" + i,
-                Position = i == 0 ? new Vector3(-22.32f, 3.2f, -62.0f) : new Vector3(-19.28f, 3.2f, -57.2f),
+                Position = i == 0 ? new Vector3(-6.385f, 2.3f, -0.2f) : new Vector3(6.385f, 2.3f, -0.2f),
                 OmniRange = 11f,
                 LightEnergy = 0f,
                 LightColor = new Color(1f, 0.92f, 0.82f),
@@ -369,34 +397,35 @@ public partial class CampusSpike
         }
         dayFill.Bind(fills);
 
-        // ── 14. 教室语义区（AreaVolume / TeachingBuildingClassroom / floor 0）──
-        var area = new Area3D { Name = "Area_Teach1F_Classroom" };
-        area.Position = new Vector3(cx, ceil / 2f, wallMidZ);
+        // ── 11. 教室语义区（AreaVolume / TeachingBuildingClassroom / floor 0）──
+        // P2-3：整层 1F 净空单盒（23.14×2.85×2.93，体积 ≈192.6 → Priority≈5192）；与 1F 门厅（净 2.0×2.85×0.9，
+        // 体积 5.13 → ≈194931）和 1F 走廊脊线（2.4×2.85×1.83，体积 12.5 → ≈79904）在 XZ 重叠处按
+        // AreaStack「Priority 最大者胜」让小体积门厅/走廊胜出（同旧「大盒 ⊃ 小盒」口径，不删不缩教室体积）。
+        var area = new Area3D { Name = "Area_Teach1F_Classroom", Position = new Vector3(0f, ceil * 0.5f, 0f) };
         area.AddChild(new CollisionShape3D
         {
-            Shape = new BoxShape3D { Size = new Vector3(wallLenX, ceil, wallLenZ) },
+            Shape = new BoxShape3D { Size = new Vector3(roomW, ceil, roomD) },
         });
         var volume = new World.AreaVolume { Name = "Teach1F_ClassroomVolume" };
         area.AddChild(volume);
         volume.Configure(AreaKind.TeachingBuildingClassroom, 0, "教学楼");
         room.AddChild(area);
 
-        // ── 15. 教室门锚点（交互/任务距离都读 SpawnAnchors，不硬编码坐标）──
+        // ── 12. 教室门锚点（交互/任务距离都读 SpawnAnchors，不硬编码坐标）──
+        // ClassroomDoorKey = 新内门内侧（北隔墙北面外 2cm，world (21.68, 0, 2.66)）。
         var doorAnchor = new Node3D
         {
             Name = "ClassroomDoorInner",
-            Position = new Vector3(wx1 - 0.02f, 0f, ClassroomDoorCenterZ),
+            Position = new Vector3(0f, 0f, CampusLayout.TeachClassroomDoorInner.Z - ClassroomAnchorZ),
         };
         room.AddChild(doorAnchor);
         SpawnAnchors.Register(SpawnAnchors.ClassroomDoorKey, doorAnchor);
 
-        // S10：隔墙 5 个代码视觉盒撤掉（由 teach_partition.glb 承担），只留 _Body 碰撞。
         BuiltCount += 50; // S04 重算 55 − 隔墙视觉 5；碰撞盒仍在位（逐值不动）
     }
 
-    /// <summary>室内隔墙：只建同尺寸静态碰撞（名字加 _Body 后缀防重名）。
-    /// S10：视觉由 teach_partition.glb 承担；S40 删掉已无调用方传入的 visual 分支，
-    /// 碰撞盒尺寸/位置逐值不变。</summary>
+    /// <summary>室内隔墙/内衬：只建同尺寸静态碰撞（名字加 _Body 后缀防重名）。
+    /// S10：视觉由 teach_partition.glb 承担；P2-3 起门厅隔墙与壳内衬碰撞按新房间尺寸由本函数建。</summary>
     private static void AddRoomWall(Node3D room, string name, Vector3 size, Vector3 pos)
     {
         room.AddChild(GeometryKit.StaticBox(name + "_Body", size, pos));
@@ -543,7 +572,7 @@ public partial class CampusSpike
         return PropColliders.Parse(file.GetAsText());
     }
 
-    /// <summary>把资产局部碰撞盒按 pivot/偏航摆到世界（中心随 yaw 旋转，rotY 叠加；尺寸不变，形状自身带转角）。</summary>
+    /// <summary>把资产局部碰撞盒按 pivot/偏航摆到父节点局部（中心随 yaw 旋转，rotY 叠加；尺寸不变）。</summary>
     private static ColliderBox[] PlacedPropBoxes(IReadOnlyList<ColliderBox> boxes,
         Vector3 pos, float yawDeg)
     {
@@ -559,7 +588,7 @@ public partial class CampusSpike
         return result.ToArray();
     }
 
-    /// <summary>把一组已摆到世界的碰撞盒并成一个轴对齐大盒（用于椅座+靠背这类多盒道具保持单节点计数）。</summary>
+    /// <summary>把一组已摆到父节点局部的碰撞盒并成一个轴对齐大盒（用于椅座+靠背这类多盒道具保持单节点计数）。</summary>
     private static ColliderBox MergedWorldBox(IReadOnlyList<ColliderBox> boxes)
     {
         bool first = true;
@@ -655,10 +684,11 @@ public partial class CampusSpike
         lamp.AddChild(light);
     }
 
-    /// <summary>门厅壁灯：贴教室东墙外侧、门楣上方，白天 0、夜间由 DayNight 点亮。</summary>
-    private static void AddClassroomWallLamp(Node3D room, string name, Vector3 pos)
+    /// <summary>门厅壁灯：挂门厅北隔墙南面、内门门楣上方，白天 0、夜间由 DayNight 点亮；
+    /// <paramref name="yawDeg"/> 把灯面（资产 +X）转向门厅（-90 → +Z 朝南）。</summary>
+    private static void AddClassroomWallLamp(Node3D room, string name, Vector3 pos, float yawDeg = 0f)
     {
-        var lamp = new Node3D { Name = name, Position = pos };
+        var lamp = new Node3D { Name = name, Position = pos, RotationDegrees = new Vector3(0f, yawDeg, 0f) };
         room.AddChild(lamp);
         Material shell = GeometryKit.Solid("ClassroomLampShell", new Color(0.30f, 0.32f, 0.32f));
         Material glow = GeometryKit.Solid("ClassroomLampGlow", new Color(0.92f, 0.90f, 0.82f));
@@ -719,7 +749,7 @@ public partial class CampusSpike
 
 /// <summary>
 /// 教室"白天补光"开关：07:30–17:30 满档、日出/黄昏半档、夜里归零。
-/// 教室只有两扇南窗，Godot Forward+ 没有室内反弹光，没有这层补光时桌椅/黑板
+/// 薄壳教室只有两扇南窗，Godot Forward+ 没有室内反弹光，没有这层补光时桌椅/黑板
 /// 全落在阴影里（G1–G3 首轮判废口径）。只读时钟，不改 DayNight 的任何档位。
 /// </summary>
 public partial class ClassroomDayFill : Node
@@ -754,5 +784,3 @@ public partial class ClassroomDayFill : Node
         }
     }
 }
-
-

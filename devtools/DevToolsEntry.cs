@@ -51,6 +51,11 @@ public static class DevToolsEntry
         {
             host.AddChild(new UiPanelsShot());
         }
+        else if (RelayoutBeforeShot.IsRequested())
+        {
+            // P0-3（2026-12-30）：校园重排前现状对照 6 机位只读取证（--relayout-before-shot，dev-only，窗口模式）
+            host.AddChild(new RelayoutBeforeShot());
+        }
         else if (Dd3dProbeShot.IsRequested())
         {
             // EXT-01（2026-12-27）：Debug Draw 3D 接入取证（--dd3d-shot，dev-only，窗口模式）
@@ -163,6 +168,36 @@ public static class DevToolsEntry
         else if (P22GateShot.IsRequested())
         {
             host.AddChild(new P22GateShot());
+        }
+        else if (P23ClassroomShot.IsRequested())
+        {
+            // P2-3（2026-12-31 校园重排）：汇文楼 1F 教室样板间两联取证（--p23-shot，dev-only 窗口模式）
+            host.AddChild(new P23ClassroomShot());
+        }
+        else if (P24DormShot.IsRequested())
+        {
+            // P2-4（2026-12-31 校园重排）：光明院（可进入宿舍）新薄壳两联取证（--p24-shot，dev-only 窗口模式）
+            host.AddChild(new P24DormShot());
+        }
+        else if (P24RDormShot.IsRequested())
+        {
+            // P2-4R（2026-12-31）：光明院方案 A 修订（楼梯贴北墙 + 南带）两联取证（--p24r-shot，dev-only 窗口模式）
+            host.AddChild(new P24RDormShot());
+        }
+        else if (P25DormShot.IsRequested())
+        {
+            // P2-5（2027-01-01）：光明院 203 房与水房新址（5.235×1.92）两联取证（--p25-shot，dev-only 窗口模式）
+            host.AddChild(new P25DormShot());
+        }
+        else if (P26CanteenShot.IsRequested())
+        {
+            // P2-6（2027-01-01）：服务大楼（食堂按图放大）西南体量 + 1F 室内两联取证（--p26-shot，dev-only 窗口模式）
+            host.AddChild(new P26CanteenShot());
+        }
+        else if (P31RoadShot.IsRequested())
+        {
+            // P3-1（2027-01-01）：主路网 + 标线取证（--p31-road-shot，dev-only 窗口模式）
+            host.AddChild(new P31RoadShot());
         }
         else if (P10LightingShot.IsRequested())
         {

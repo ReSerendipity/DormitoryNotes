@@ -73,21 +73,24 @@ namespace DormitoryNotes.Core
             return blockedByWall ? "（楼内）" : string.Empty;
         }
 
-        // 一号教学楼 1F 室内平面范围（24×12 @ (-14,0,-60) → x[-26,-2]、z[-66,-54]；CampusSpike.cs:961）。
-        // 全楼足迹矩形，墙厚由碰撞体把玩家挡在外面——站在南墙外 z≈-53.6 不在矩形内。
-        public const float Teach1MinX = -26f;
-        public const float Teach1MaxX = -2f;
-        public const float Teach1MinZ = -66f;
-        public const float Teach1MaxZ = -54f;
+        // 汇文楼 1F 室内平面范围（P2-3 2026-12-31 重钉：冻结表 §3.1 汇文楼 AABB x[9.68,33.68]、z[0.39,4.63]，
+        // 与 CampusLayout.HuiWen / MapRules.Teaching1* 同源；旧主楼 24×12 @ (-14,0,-60) 的 x[-26,-2] z[-66,-54] 作废）。
+        // 全楼足迹矩形，墙厚由碰撞体把玩家挡在外面——站在新南门外 (21.68, 5.0/5.15) 不在矩形内。
+        // 注：MaxZ 取 MinZ + Depth（0.39 + 4.23 = 4.62，与 MapRules.Teaching1Z + Teaching1Depth 逐位一致；
+        // 冻结表 MaxZ 4.63 是中心 2.51 + 2.115 的进位值，差 1cm 不影响「南墙外不算室内」）。
+        public const float Teach1MinX = 9.68f;
+        public const float Teach1MaxX = Teach1MinX + 24.00f;   // 33.68
+        public const float Teach1MinZ = 0.39f;
+        public const float Teach1MaxZ = Teach1MinZ + 4.23f;    // 4.62
 
-        /// <summary>点 (x,z) 是否在一号楼 1F 室内（需要进楼才够得着的那片室内区）。</summary>
+        /// <summary>点 (x,z) 是否在汇文楼 1F 室内（需要进楼才够得着的那片室内区）。</summary>
         public static bool IsInIndoorZone(float x, float z)
             => x >= Teach1MinX && x <= Teach1MaxX && z >= Teach1MinZ && z <= Teach1MaxZ;
 
         /// <summary>
-        /// 隔墙判定：目标是"必须进楼才够得着"的室内目标（一号楼 1F 室内，如 1F 教室门
-        /// (-16.82,0,-55.2)），而玩家还在楼外——站在南墙外 1.6m 不能算到了教室门口。
-        /// 玩家已进楼（哪怕在门厅）或目标在室外 → false。是否跨层由 <see cref="FloorDelta"/> 另行把关。
+        /// 隔墙判定：目标是"必须进楼才够得着"的室内目标（汇文楼 1F 室内，如 1F 教室门内侧
+        /// (21.68,0,2.66)），而玩家还在楼外——站在南门外 (21.68,5.0) 不能算到了教室门口。
+        /// 玩家已进楼（哪怕在门厅/教室任一区）或目标在室外 → false。是否跨层由 <see cref="FloorDelta"/> 另行把关。
         /// </summary>
         public static bool BlockedByIndoorWall(float playerX, float playerZ, float targetX, float targetZ)
             => IsInIndoorZone(targetX, targetZ) && !IsInIndoorZone(playerX, playerZ);

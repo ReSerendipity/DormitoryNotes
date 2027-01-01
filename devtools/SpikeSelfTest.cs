@@ -3,9 +3,11 @@ using Godot;
 namespace DormitoryNotes.Spike;
 
 /// <summary>
-/// P0 headless 自检 —— 程序化建校 + 脚本化走点（南门→主干道→教学楼→宿舍）。
-/// 判定：全部走点到达 + 未坠地 + 累计步行距离达标 → SPIKE_PASS 退出码 0；
-/// 超时/坠地/未达 → SPIKE_FAIL 退出码 1。对应 Unity 仓 verify 链的 spike 等价物。
+/// P0 headless 自检 —— 程序化建校 + 脚本化走点。
+/// P1-4 起走点表为校园重排新主线：出生点 → 东门内 → 龙门路 → 校友广场 → 蓝田路 →
+/// 图书馆 → 三栋教学楼南侧步道 → 田径场（CampusSpike.Waypoints，取 CampusLayout 冻结值）。
+/// 判定：全部走点到达 + 未坠地 + 终点在地面（on_floor）+ 累计步行距离达标 → SPIKE_PASS
+/// 退出码 0；超时/坠地/未达/终点离地 → SPIKE_FAIL 退出码 1。
 /// </summary>
 public partial class SpikeSelfTest : Node
 {
@@ -110,6 +112,12 @@ public partial class SpikeSelfTest : Node
         if (_walked < MinWalkedMeters)
         {
             Fail($"walked_too_short {_walked:F1}m < {MinWalkedMeters}m");
+            return;
+        }
+        // P1-4：新主线末点（田径场北缘）判定必须落在地面（不放宽 on_floor；旧实现只打印不拦截）
+        if (!_player.IsOnFloor())
+        {
+            Fail($"end_not_on_floor pos={pos}");
             return;
         }
 

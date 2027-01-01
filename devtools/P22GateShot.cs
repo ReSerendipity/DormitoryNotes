@@ -58,6 +58,19 @@ namespace DormitoryNotes.Spike
             return fallback;
         }
 
+        private static float ParseFloatArg(string prefix, float fallback)
+        {
+            foreach (string arg in OS.GetCmdlineUserArgs())
+            {
+                if (arg.StartsWith(prefix) && arg.Length > prefix.Length
+                    && float.TryParse(arg.Substring(prefix.Length),
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out float value))
+                    return value;
+            }
+            return fallback;
+        }
+
         private static bool HasUserArg(string flag)
         {
             foreach (string arg in OS.GetCmdlineUserArgs())
@@ -180,6 +193,18 @@ namespace DormitoryNotes.Spike
             if (HasUserArg("--p22-crowdperf"))
             {
                 _ = RunCrowdPerfProbe();
+                return;
+            }
+            if (HasUserArg("--p22-eastgate"))
+            {
+                // P2-1（2026-12-30）：东门新位取证（机位取 CampusLayout）→ reports/relayout-P2-1-gate.png
+                _ = RunEastGateShot();
+                return;
+            }
+            if (HasUserArg("--p22-teach"))
+            {
+                // P2-2（2026-12-31）：三栋教学楼同框同排取证 → reports/relayout-P2-2-teach.png
+                _ = RunTeachP2Shot();
                 return;
             }
             _ = Run();
@@ -1850,6 +1875,193 @@ namespace DormitoryNotes.Spike
                 : $"P22_BROW_FAILED {stem} {err}");
         }
 
+        /// <summary>
+        /// P2-1（2026-12-30 校园重排）东门取证：`--p22-shot --p22-eastgate`。
+        /// 只移动玩家/相机、推进时钟、隐藏玩家可视子树、冻结；不改场景几何/节点名/玩法状态。
+        /// 与 P0-3 RelayoutBeforeShot 同口径（相机 TopLevel、眼高 +1.45、ForceDraw 后存图）：
+        /// 机位全部取 CampusLayout（EastGate* / Gatehouse*），输出 reports/relayout-P2-1-gate.png
+        /// （本机窗口 1564×1021）。相机不隐藏 GuardRoom（要拍它）。
+        /// </summary>
+        private async Task RunEastGateShot()
+        {
+            var game = new GameManager { Name = "EastGateShotGameManager" };
+            var clock = new TimeManager { Name = "EastGateShotClock" };
+            AddChild(game);
+            AddChild(clock);
+            game.StartNewGame();
+
+            var lighting = new World.DayNightLighting { Name = "EastGateShotLighting" };
+            var environment = new World.EnvironmentManager { Name = "EastGateShotEnvironment" };
+            AddChild(lighting);
+            AddChild(environment);
+
+            FirstPersonController player = GetNode<FirstPersonController>("../Player");
+            Camera3D camera = player.GetNode<Camera3D>("Camera3D");
+
+            // 门外看东门：略偏西 + 右偏 4.5°，让开口、门楼与东侧传达室同框，门内方向可见。
+            await ShootEastGate(clock, player, camera, 600,
+                new Vector3(CampusLayout.EastGateCenterX - 1.1f, 0f, CampusLayout.EastGateLineZ + 9f),
+                -4.5f, 0.03f, "relayout-P2-1-gate.png");
+            // 门内看成形开口与传达室（第二视角：写临时目录，报告里与第一张合成两联图）。
+            await ShootEastGate(clock, player, camera, 600,
+                new Vector3(CampusLayout.EastGateCenterX - 4.4f, 0f, CampusLayout.EastGateLineZ - 9.4f),
+                213f, 0.02f, null);
+            GetTree().Quit(0);
+        }
+
+        private async Task ShootEastGate(TimeManager clock, FirstPersonController player, Camera3D camera,
+            int minute, Vector3 position, float yaw, float pitch, string? fileName)
+        {
+            int step = minute - clock.CurrentTime;
+            if (step > 0)
+                clock.AdvanceMinutes(step);
+            player.ProbeTeleport(position, yaw);
+            if (player.ThirdPerson)
+                player.SetThirdPerson(false);
+            foreach (Node c in player.GetChildren())
+                if (c is Node3D n3 && c != camera && c is not Light3D)
+                    n3.Visible = false;
+            camera.Rotation = new Vector3(pitch, 0f, 0f);
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            player.SetPhysicsProcess(false);
+            player.SetProcess(false);
+            player.SetProcessInput(false);
+            FreezeEastGateSubtree(player);
+            // 0.8s 沉降期间第一人称控制器会把 PlayerAvatar 重新显出来；相机 TopLevel 后它正好贴在
+            // 镜头里，会拍到衣料/头发背面的大片暗红碎片（首拍踩坑）。冻结后必须再压一次可见性。
+            foreach (Node c in player.GetChildren())
+                if (c is Node3D n3 && c != camera && c is not Light3D)
+                    n3.Visible = false;
+            camera.TopLevel = true;
+            camera.GlobalPosition = new Vector3(position.X, position.Y + 1.45f, position.Z);
+            camera.RotationDegrees = new Vector3(Mathf.RadToDeg(pitch), yaw, 0f);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            string path = fileName == null
+                ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "relayout-P2-1-gate-in.png")
+                : ReportPaths.ShotFile(fileName);
+            RenderingServer.ForceDraw();
+            Image image = GetViewport().GetTexture().GetImage();
+            Error err = image.SavePng(path);
+            GD.Print(err == Error.Ok
+                ? $"EASTGATE_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()} " +
+                  $"minute={clock.CurrentTime} yaw={yaw} pitch={pitch}"
+                : $"EASTGATE_SHOT_FAILED {path} {err}");
+        }
+
+        private static void FreezeEastGateSubtree(Node node)
+        {
+            node.SetProcess(false);
+            node.SetProcessInput(false);
+            node.SetPhysicsProcess(false);
+            foreach (Node child in node.GetChildren())
+                FreezeEastGateSubtree(child);
+        }
+
+        /// <summary>
+        /// P2-2（2026-12-31 校园重排）三栋教学楼同框取证：`--p22-shot --p22-teach`。
+        /// 默认两联（左 1564×1021 / 12px 竖条 / 右 1564×1021 → 3140×1021）：
+        ///   左联 = 站在田径场内南侧 (x=-4.31,z=32.12,y=1.45,FOV88) 朝北看三栋同排（P1 旧 V1_Trees 树列
+        ///          仅用相机选位避让、不删旧物；两侧树列仍会压部分立面）；
+        ///   右联 = 同朝向北、机位抬高到田径场南沿上空 y=22（仍只动相机选位），跨过现有树冠，三栋
+        ///          腾文/鸿文/汇文 + 楼名牌 + 薄壳顶面同框可辨。
+        /// 只移动玩家/相机、推进时钟、隐藏玩家可视子树、冻结；不改场景/玩法状态。
+        /// 带自定义 `--p22-tag=xxx --p22-camx/camy/camz/yaw/pitch/fov/minute` 时只出单幅诊断图。
+        /// </summary>
+        private async Task RunTeachP2Shot()
+        {
+            var game = new GameManager { Name = "TeachP2ShotGameManager" };
+            var clock = new TimeManager { Name = "TeachP2ShotClock" };
+            AddChild(game);
+            AddChild(clock);
+            game.StartNewGame();
+
+            var lighting = new World.DayNightLighting { Name = "TeachP2ShotLighting" };
+            var environment = new World.EnvironmentManager { Name = "TeachP2ShotEnvironment" };
+            AddChild(lighting);
+            AddChild(environment);
+
+            FirstPersonController player = GetNode<FirstPersonController>("../Player");
+            Camera3D camera = player.GetNode<Camera3D>("Camera3D");
+
+            float midX = (CampusLayout.TengWen.MinX + CampusLayout.HuiWen.MaxX) * 0.5f;
+            float groundZ = CampusLayout.Track.MaxZ - 0.5f;
+            player.ProbeTeleport(new Vector3(midX, 0f, groundZ), 0f);
+            if (player.ThirdPerson)
+                player.SetThirdPerson(false);
+            foreach (Node c in player.GetChildren())
+                if (c is Node3D n3 && c != camera && c is not Light3D)
+                    n3.Visible = false;
+            await ToSignal(GetTree().CreateTimer(0.8f), SceneTreeTimer.SignalName.Timeout);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            player.SetPhysicsProcess(false);
+            player.SetProcess(false);
+            player.SetProcessInput(false);
+            FreezeEastGateSubtree(player);
+            // P2-1 踩坑复压：0.8s 沉降期间 FirstPersonController 会把 PlayerAvatar 重显，冻结后再隐藏一次。
+            foreach (Node c in player.GetChildren())
+                if (c is Node3D n3 && c != camera && c is not Light3D)
+                    n3.Visible = false;
+            camera.TopLevel = true;
+            camera.KeepAspect = Camera3D.KeepAspectEnum.Height;
+
+            async Task<Image> Capture(float cx, float cy, float cz, float yaw, float pitch, float fov, int minute)
+            {
+                int step = minute - clock.CurrentTime;
+                if (step > 0)
+                    clock.AdvanceMinutes(step);
+                camera.Fov = fov;
+                camera.GlobalPosition = new Vector3(cx, cy, cz);
+                camera.RotationDegrees = new Vector3(Mathf.RadToDeg(pitch), yaw, 0f);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                RenderingServer.ForceDraw();
+                return GetViewport().GetTexture().GetImage();
+            }
+
+            string outName = ParseTag();
+            if (outName != "shot")
+            {
+                float cx = ParseFloatArg("--p22-camx=", midX);
+                float cz = ParseFloatArg("--p22-camz=", groundZ);
+                float cy = ParseFloatArg("--p22-camy=", 1.45f);
+                float yaw = ParseFloatArg("--p22-yaw=", 0f);
+                float pitch = ParseFloatArg("--p22-pitch=", 0.05f);
+                float fov = ParseFloatArg("--p22-fov=", 88f);
+                int minute = ParseIntArg("--p22-minute=", 600);
+                Image image = await Capture(cx, cy, cz, yaw, pitch, fov, minute);
+                string path = ReportPaths.ShotFile($"relayout-P2-2-teach-{outName}.png");
+                Error err = image.SavePng(path);
+                GD.Print(err == Error.Ok
+                    ? $"TEACH_P2_SHOT_SAVED {path} size={image.GetWidth()}x{image.GetHeight()} " +
+                      $"cam=({cx:0.00},{cy:0.00},{cz:0.00}) yaw={yaw:0.0} pitch={pitch:0.00} fov={fov:0.0} minute={clock.CurrentTime}"
+                    : $"TEACH_P2_SHOT_FAILED {path} {err}");
+                GetTree().Quit(0);
+                return;
+            }
+
+            Image ground = await Capture(midX, 1.45f, groundZ, 0f, 0.05f, 88f, 600);
+            Image aerial = await Capture(midX, 22f, 32.5f, 0f, -0.43f, 86f, 600);
+            int gap = 12;
+            int tw = ground.GetWidth() + aerial.GetWidth() + gap;
+            int th = Mathf.Max(ground.GetHeight(), aerial.GetHeight());
+            Image combined = Image.CreateEmpty(tw, th, false, Image.Format.Rgb8);
+            combined.Fill(new Color(0.07f, 0.08f, 0.09f));
+            combined.BlitRect(ground, new Rect2I(0, 0, ground.GetWidth(), ground.GetHeight()), new Vector2I(0, 0));
+            combined.BlitRect(aerial, new Rect2I(0, 0, aerial.GetWidth(), aerial.GetHeight()),
+                new Vector2I(ground.GetWidth() + gap, 0));
+            string finalPath = ReportPaths.ShotFile("relayout-P2-2-teach.png");
+            Error saveErr = combined.SavePng(finalPath);
+            GD.Print(saveErr == Error.Ok
+                ? $"TEACH_P2_SHOT_SAVED {finalPath} size={combined.GetWidth()}x{combined.GetHeight()} " +
+                  $"ground=({midX:0.00},1.45,{groundZ:0.00}) fov=88 aerial=({midX:0.00},22.00,32.50) pitch=-0.43 fov=86 minute={clock.CurrentTime}"
+                : $"TEACH_P2_SHOT_FAILED {finalPath} {saveErr}");
+            GetTree().Quit(0);
+        }
+
         private async Task Run()
         {
             // 等父场景 _Ready 把运行栈（GameManager/Time/HUD/NPC）装完；子节点 _Ready 先于父。
@@ -1912,8 +2124,12 @@ namespace DormitoryNotes.Spike
             FirstPersonController player = GetNode<FirstPersonController>("../Player");
             Camera3D camera = player.GetNode<Camera3D>("Camera3D");
 
-            // M2b 取证：从校门内向北看主教学楼主楼（参考图同轴）
-            await Shoot(clock, player, camera, 720, new Vector3(-2f, 1.65f, 12f), 0f, 0.05f, "campus-approach");
+            // M2b 取证：从东门内向北看主教学楼主楼（参考图同轴）
+            // P2-1：机位按东门新位（CampusLayout.EastGate*）换算——旧南门 (0,0)/(0,51) 机位作废。
+            float eastGateX = CampusLayout.EastGateCenterX;
+            float eastGateZ = CampusLayout.EastGateLineZ;
+            await Shoot(clock, player, camera, 720,
+                new Vector3(eastGateX, 1.65f, eastGateZ + 12f), 0f, 0.05f, "campus-approach");
 
             await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -30f), 0f, 0.09f, "mainblock-view");
 
@@ -1923,7 +2139,8 @@ namespace DormitoryNotes.Spike
             {
                 avatar.EnableThirdPerson(true);
                 avatar.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 720, new Vector3(-2f, 0.85f, 9f), 0f, 0.20f, "over-shoulder");
+                await Shoot(clock, player, camera, 720,
+                    new Vector3(eastGateX - 2f, 0.85f, eastGateZ + 9f), 0f, 0.20f, "over-shoulder");
                 avatar.ClearEvidenceWalkPose();
                 avatar.EnableThirdPerson(false);
             }
@@ -1931,21 +2148,27 @@ namespace DormitoryNotes.Spike
             // M2 取证：教学楼南立面（站位在楼前步道，朝北看；放在最前，保证正午光）
             await Shoot(clock, player, camera, 720, new Vector3(-14f, 1.7f, -26f), 0f, 0.06f, "teach-facade");
 
-            await Shoot(clock, player, camera, 720, new Vector3(0f, 0.85f, 42f), 180f, 0.03f, "in-noon");
-            await Shoot(clock, player, camera, 1070, new Vector3(0f, 0.85f, 40f), 180f, 0.03f, "in-dusk");
+            // P2-1：校门正面三时段由旧围墙门 (0, 38..42) 改到东门内侧向北/向南看东门新位。
+            await Shoot(clock, player, camera, 720,
+                new Vector3(eastGateX, 0.85f, eastGateZ - 9f), 180f, 0.03f, "in-noon");
+            await Shoot(clock, player, camera, 1070,
+                new Vector3(eastGateX, 0.85f, eastGateZ - 11f), 180f, 0.03f, "in-dusk");
             // M3 参考同构：黄昏越肩，人物左、校门右、教学楼在中
             var avatarDusk = player.GetNodeOrNull<PlayerAvatar>("PlayerAvatar");
             if (avatarDusk != null)
             {
                 avatarDusk.EnableThirdPerson(true);
                 avatarDusk.ApplyEvidenceWalkPose(1.15f);
-                await Shoot(clock, player, camera, 1070, new Vector3(-2f, 0.85f, 9f), 0f, 0.20f, "over-shoulder-dusk");
+                await Shoot(clock, player, camera, 1070,
+                    new Vector3(eastGateX - 2f, 0.85f, eastGateZ + 9f), 0f, 0.20f, "over-shoulder-dusk");
                 avatarDusk.ClearEvidenceWalkPose();
                 avatarDusk.EnableThirdPerson(false);
             }
             // 参考图同构：站在校门内侧朝北看教学楼（黄昏），校门在画面前景
-            await Shoot(clock, player, camera, 1070, new Vector3(-2f, 1.70f, 9f), 0f, 0.05f, "dusk-campus");
-            await Shoot(clock, player, camera, 1290, new Vector3(0f, 0.85f, 38f), 180f, 0.04f, "in-night");
+            await Shoot(clock, player, camera, 1070,
+                new Vector3(eastGateX - 2f, 1.70f, eastGateZ + 9f), 0f, 0.05f, "dusk-campus");
+            await Shoot(clock, player, camera, 1290,
+                new Vector3(eastGateX, 0.85f, eastGateZ - 13f), 180f, 0.04f, "in-night");
             // M7BD：夜景主楼机位。原 in-night 是校门机位（楼体不在画内），
             // 窗玻璃加了常量自发光后一直没在夜里验过——需要一张同轴夜景才能判断
             // 111 樘窗是「亮着的教室」还是「一排蓝色屏幕」。
@@ -2179,11 +2402,3 @@ namespace DormitoryNotes.Spike
         }
     }
 }
-
-
-
-
-
-
-
-

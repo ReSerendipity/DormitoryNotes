@@ -93,6 +93,9 @@ public partial class P1aSelfTest : Node
         await TestScenePropsCanteenWindow();
         await TestScenePropsOutdoorProps();
         await TestDormStairsTo2F();
+        await TestDormRelayoutStairWalk();
+        await TestCanteenRelayoutWalk();
+        await TestLibraryRelayoutWalk();
         await TestDorm2FRoom203Bed();
         await TestDorm2FWaterRoomWash();
         await TestDorm2FCorridorLights();
@@ -113,6 +116,7 @@ public partial class P1aSelfTest : Node
         await TestWiringRound();
         await TestP1gSavePlayerPosition();
         await TestP1gSouthBoundary();
+        await TestRelayoutSkeleton();
         EventBus.ClearAll(); // 自检专用事件清理，不影响后续走点自检
 
         if (_failures > 0)
@@ -1509,7 +1513,7 @@ public partial class P1aSelfTest : Node
         var classroom = new Node3D { Name = "QaMapClassroomDoor", Position = new Vector3(-17.2f, 0f, -55.2f) };
         var track = new Node3D { Name = "QaMapTrackCenter", Position = new Vector3(-36f, 0f, -28f) };
         var dorm = new Node3D { Name = "QaMapDormDoor", Position = new Vector3(16f, 0f, -78.5f) };
-        var canteen = new Node3D { Name = "QaMapCanteenDoor", Position = new Vector3(10.5f, 0f, -45f) };
+        var canteen = new Node3D { Name = "QaMapCanteenDoor", Position = new Vector3(CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceDoorAnchorZ) };
         AddChild(classroom); AddChild(track); AddChild(dorm); AddChild(canteen);
 
         var quest = new Quest.QuestManager { Name = "QaMapQuestManager" };
@@ -1967,6 +1971,1808 @@ public partial class P1aSelfTest : Node
         EventBus.ClearAll();
     }
 
+    // ── P1-4（2026-12-30 校园重排）：布局真源 / 新骨架碰撞 / 新走点表只读对账 ──
+
+    private sealed class RelayoutCol
+    {
+        public string Body = "";
+        public string RelPath = "";
+        public Vector3 Min;
+        public Vector3 Max;
+        public bool Active;
+    }
+
+    private static bool TryRelayoutShapeAabb(CollisionShape3D cs, out Vector3 min, out Vector3 max)
+    {
+        min = max = Vector3.Zero;
+        Transform3D t = cs.GlobalTransform;
+        switch (cs.Shape)
+        {
+            case BoxShape3D box:
+                return RelayoutBoxAabb(t, box.Size, out min, out max);
+            case CylinderShape3D cyl:
+                return RelayoutBoxAabb(t, new Vector3(cyl.Radius * 2f, cyl.Height, cyl.Radius * 2f), out min, out max);
+            case CapsuleShape3D cap:
+                return RelayoutBoxAabb(t, new Vector3(cap.Radius * 2f, cap.Height, cap.Radius * 2f), out min, out max);
+            case SphereShape3D sp:
+                return RelayoutBoxAabb(t, new Vector3(sp.Radius * 2f, sp.Radius * 2f, sp.Radius * 2f), out min, out max);
+            case ConcavePolygonShape3D poly:
+            {
+                Vector3[] faces = poly.GetFaces();
+                if (faces == null || faces.Length == 0) return false;
+                min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+                max = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+                foreach (Vector3 v in faces)
+                {
+                    Vector3 w = t * v;
+                    min = new Vector3(Mathf.Min(min.X, w.X), Mathf.Min(min.Y, w.Y), Mathf.Min(min.Z, w.Z));
+                    max = new Vector3(Mathf.Max(max.X, w.X), Mathf.Max(max.Y, w.Y), Mathf.Max(max.Z, w.Z));
+                }
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    private static bool RelayoutBoxAabb(Transform3D t, Vector3 size, out Vector3 min, out Vector3 max)
+    {
+        Vector3 h = size * 0.5f;
+        min = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        max = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 local = new(
+                (i & 1) == 0 ? -h.X : h.X,
+                (i & 2) == 0 ? -h.Y : h.Y,
+                (i & 4) == 0 ? -h.Z : h.Z);
+            Vector3 w = t * local;
+            min = new Vector3(Mathf.Min(min.X, w.X), Mathf.Min(min.Y, w.Y), Mathf.Min(min.Z, w.Z));
+            max = new Vector3(Mathf.Max(max.X, w.X), Mathf.Max(max.Y, w.Y), Mathf.Max(max.Z, w.Z));
+        }
+        return true;
+    }
+
+    private static void CollectRelayoutCols(Node root, List<RelayoutCol> cols)
+    {
+        foreach (Node child in root.GetChildren())
+        {
+            if (child is CollisionShape3D) continue;
+            if (child is StaticBody3D body)
+            {
+                bool layerActive = body.CollisionLayer != 0;
+                foreach (Node c in body.GetChildren())
+                {
+                    if (c is not CollisionShape3D cs || cs.Shape == null) continue;
+                    if (!TryRelayoutShapeAabb(cs, out Vector3 min, out Vector3 max)) continue;
+                    cols.Add(new RelayoutCol
+                    {
+                        Body = body.Name.ToString(),
+                        RelPath = root.GetPathTo(body).ToString(),
+                        Min = min,
+                        Max = max,
+                        Active = layerActive && !cs.Disabled,
+                    });
+                }
+            }
+            CollectRelayoutCols(child, cols);
+        }
+    }
+
+    private static int CountRelayoutStaticBodies(Node n)
+    {
+        int count = n is StaticBody3D ? 1 : 0;
+        foreach (Node c in n.GetChildren()) count += CountRelayoutStaticBodies(c);
+        return count;
+    }
+
+    private static bool RelayoutBlocks(RelayoutCol c, float xmin, float xmax, float zmin, float zmax,
+        float yLo = 0.30f, float yHi = 1.80f)
+        => c.Active && c.Max.X > xmin && c.Min.X < xmax && c.Max.Z > zmin && c.Min.Z < zmax
+           && c.Max.Y > yLo && c.Min.Y < yHi;
+
+    private static int RelayoutBlockers(List<RelayoutCol> cols, float xmin, float xmax, float zmin, float zmax)
+    {
+        int n = 0;
+        foreach (RelayoutCol c in cols)
+            if (RelayoutBlocks(c, xmin, xmax, zmin, zmax)) n++;
+        return n;
+    }
+
+    private static bool RelayoutBoxMatches(Node root, string name, CampusRect r, float expectTop,
+        float minTop, out string detail)
+    {
+        detail = "missing";
+        Node? n = root.FindChild(name, true, false);
+        if (n is not StaticBody3D sb) return false;
+        foreach (Node c in sb.GetChildren())
+        {
+            if (c is not CollisionShape3D cs || cs.Shape is not BoxShape3D box) continue;
+            Vector3 p = sb.GlobalPosition;
+            float mnx = p.X - box.Size.X * 0.5f, mxx = p.X + box.Size.X * 0.5f;
+            float mnz = p.Z - box.Size.Z * 0.5f, mxz = p.Z + box.Size.Z * 0.5f;
+            float top = p.Y + box.Size.Y * 0.5f;
+            bool topOk = float.IsNaN(expectTop) ? top >= minTop : Mathf.Abs(top - expectTop) < 0.02f;
+            bool ok = Mathf.Abs(mnx - r.MinX) < 0.02f && Mathf.Abs(mxx - r.MaxX) < 0.02f
+                      && Mathf.Abs(mnz - r.MinZ) < 0.02f && Mathf.Abs(mxz - r.MaxZ) < 0.02f
+                      && topOk && sb.CollisionLayer != 0;
+            detail = $"x[{mnx:F3},{mxx:F3}] z[{mnz:F3},{mxz:F3}] top={top:F2}";
+            return ok;
+        }
+        detail = "no_box_shape";
+        return false;
+    }
+
+    /// <summary>
+    /// P1-4/P2-1：把新骨架碰撞（P1a 可运行期对账）与 P1-4 新走点表钉在 CampusLayout 真源上：
+    /// Ground_Collider 扩界、MainRoad_Collider=龙门路主段（名沿用）、蓝田路双盒扣角、教学南步道 2.72m、
+    /// 21 栋 23 盒占位、东西门洞净空 + 4 侧柱、环线无碰撞、旧东西墙 6 体停用、南界保留、
+    /// 新主线走点表覆盖 东门内→龙门路→校友广场→蓝田路→图书馆→教学南步道→田径场；
+    /// P2-1：东门组/传达室/柜台/家书/包裹已迁 CampusLayout.Gatehouse* 与 EastGate* 派生新址并恢复碰撞，
+    /// 门柱/柱脚/传达室/柜台 AABB 不压开口/龙门路/校友广场，旧南门位残留=0。
+    /// 只读：不改场景、不改玩家、不改布局。
+    /// </summary>
+    private async Task TestRelayoutSkeleton()
+    {
+        await WaitFrames(3); // 让 P1g 临时行走体彻底离树
+        var spike = GetParent<CampusSpike>();
+        var cols = new List<RelayoutCol>();
+        CollectRelayoutCols(spike, cols);
+        int activeCols = 0;
+        foreach (RelayoutCol c in cols) if (c.Active) activeCols++;
+
+        // (1) Ground_Collider 扩界（U1 / P1-2）：x[-112,76]×z[-135,44]（188×179 @(-18,-0.1,-45.5)）
+        bool groundOk = false;
+        if (spike.FindChild("Ground_Collider", true, false) is StaticBody3D ground)
+        {
+            foreach (Node c in ground.GetChildren())
+            {
+                if (c is CollisionShape3D gcs && gcs.Shape is BoxShape3D gbox)
+                {
+                    Vector3 gp = ground.GlobalPosition;
+                    groundOk = Mathf.Abs(gbox.Size.X - 188f) < 0.01f
+                               && Mathf.Abs(gbox.Size.Z - 179f) < 0.01f
+                               && Mathf.Abs(gp.X + 18f) < 0.01f
+                               && Mathf.Abs(gp.Z + 45.5f) < 0.01f
+                               && Mathf.Abs(gp.Y + 0.1f) < 0.01f;
+                }
+            }
+        }
+        Check(groundOk, "P1-4 Ground_Collider 扩界 x[-112,76]×z[-135,44]（188×179 @(-18,-0.1,-45.5)）");
+
+        // (2) 道路 / 步道骨架名盒
+        CampusRect lm = CampusLayout.LongMenRoad.Bounds;
+        Check(RelayoutBoxMatches(spike, "MainRoad_Collider", lm, CampusLayout.RoadColliderTopY, 0f, out string dMain),
+            $"P1-4 MainRoad_Collider=龙门路主段（名沿用）{dMain}");
+        Node? mainRoadNode = spike.FindChild("MainRoad_Collider", true, false);
+        Check(mainRoadNode != null && mainRoadNode.GetParent()?.Name == "Campus",
+            "P1-4 MainRoad_Collider 仍直挂 Campus");
+
+        CampusLayout.GetLanTianRoadCollisionRects(out CampusRect ltMain, out CampusRect ltNorth);
+        Check(RelayoutBoxMatches(spike, "LanTianRoad_Collider", ltMain, CampusLayout.RoadColliderTopY, 0f, out string dLtMain),
+            $"P1-4 LanTianRoad_Collider 扣角主段 {dLtMain}");
+        Check(RelayoutBoxMatches(spike, "LanTianRoad_North_Collider", ltNorth, CampusLayout.RoadColliderTopY, 0f, out string dLtNorth),
+            $"P1-4 LanTianRoad_North_Collider 扣角北条 {dLtNorth}");
+        Check(RelayoutBoxMatches(spike, "TeachingSouthWalk_Collider", CampusLayout.TeachingSouthWalk.Bounds,
+                CampusLayout.RoadColliderTopY, 0f, out string dWalk),
+            $"P1-4 TeachingSouthWalk_Collider 2.72 m 按图宽 {dWalk}");
+
+        // (3) 21 栋建筑占位：23 盒（L 形 Library / ServiceBuilding 各 2 块）
+        //     P2-3：三栋教学楼（HuiWen/HongWen/TengWen）已由 P2-2 真壳碰撞（TeachingBuilding*_Collider）
+        //     接管，P1-3 的 20m 实心占位盒会把 1F 教室/门厅/走廊堵死 → 按 P1-3 停用旧布局碰撞口径停用
+        //     （节点留在树、CollisionLayer=0、CollisionShape3D.Disabled=true）。
+        //     P2-4：光明院（GuangMing）真壳碰撞 DormitoryBuilding_Collider 已落冻结位（24.65×12×2.52）
+        //     → RelayoutBld_GuangMing_Collider 同法停用；此处对剩余非教学非宿舍非服务大楼非图书馆 15 盒照旧钉 AABB，
+        //     另分别核对 3 个教学占位盒 + 1 个光明院占位盒 + 2 个服务大楼 L 形占位盒 + 2 个图书馆 L 形占位盒「在树 + 已停用」。
+        int found = 0, bad = 0, teachDisabled = 0, teachBad = 0, gmDisabled = 0, gmBad = 0;
+        int serviceDisabled = 0, serviceBad = 0;
+        int libDisabled = 0, libBad = 0;
+        foreach (CampusBuilding b in CampusLayout.Buildings)
+        {
+            if (b.Id == BuildingId.HuiWen || b.Id == BuildingId.HongWen || b.Id == BuildingId.TengWen
+                || b.Id == BuildingId.GuangMing)
+            {
+                bool off = false;
+                if (spike.FindChild($"RelayoutBld_{b.Id}_Collider", true, false) is StaticBody3D tsb
+                    && tsb.CollisionLayer == 0 && tsb.CollisionMask == 0)
+                {
+                    off = true;
+                    foreach (Node c in tsb.GetChildren())
+                    {
+                        if (c is CollisionShape3D tcs && !tcs.Disabled)
+                            off = false;
+                    }
+                }
+                if (b.Id == BuildingId.GuangMing)
+                {
+                    if (off) gmDisabled++; else gmBad++;
+                }
+                else
+                {
+                    if (off) teachDisabled++; else teachBad++;
+                }
+                continue;
+            }
+            if (b.Id == BuildingId.ServiceBuilding || b.Id == BuildingId.Library)
+            {
+                // P2-6：服务大楼（L 形 2 盒 20m 实心占位）已由 Canteen_Collider 接管 → 两盒均停用、节点留树。
+                // P2-7：图书馆（L 形 2 盒 20m 实心占位）已由 Library_Collider 接管 → 两盒均停用、节点留树。
+                for (int i = 0; i < b.SubRects!.Count; i++)
+                {
+                    bool off = false;
+                    if (spike.FindChild($"RelayoutBld_{b.Id}_Collider_{i}", true, false) is StaticBody3D ssb
+                        && ssb.CollisionLayer == 0 && ssb.CollisionMask == 0)
+                    {
+                        off = true;
+                        foreach (Node c in ssb.GetChildren())
+                        {
+                            if (c is CollisionShape3D scs && !scs.Disabled)
+                                off = false;
+                        }
+                    }
+                    if (b.Id == BuildingId.Library)
+                    {
+                        if (off) libDisabled++; else libBad++;
+                    }
+                    else
+                    {
+                        if (off) serviceDisabled++; else serviceBad++;
+                    }
+                }
+                continue;
+            }
+            if (b.SubRects != null && b.SubRects.Count > 0)
+            {
+                for (int i = 0; i < b.SubRects.Count; i++)
+                {
+                    if (RelayoutBoxMatches(spike, $"RelayoutBld_{b.Id}_Collider_{i}", b.SubRects[i],
+                            float.NaN, 1.8f, out _)) found++; else bad++;
+                }
+            }
+            else
+            {
+                if (RelayoutBoxMatches(spike, $"RelayoutBld_{b.Id}_Collider", b.Bounds,
+                        float.NaN, 1.8f, out _)) found++; else bad++;
+            }
+        }
+        Node? bldGroup = spike.FindChild("RelayoutBld", true, false);
+        int bldBodies = bldGroup == null ? 0 : CountRelayoutStaticBodies(bldGroup);
+        Check(bad == 0 && found == 15 && teachDisabled == 3 && teachBad == 0
+              && gmDisabled == 1 && gmBad == 0 && serviceDisabled == 2 && serviceBad == 0
+              && libDisabled == 2 && libBad == 0
+              && bldBodies == 23,
+            $"P1-4 建筑占位 21 栋 23 盒（非教学非宿舍非服务大楼非图书馆 15 盒 == CampusLayout found={found} bad={bad}；" +
+            $"教学 3 占位已停用 {teachDisabled}/3 bad={teachBad}；光明院占位已停用 {gmDisabled}/1 bad={gmBad}；" +
+            $"服务大楼 2 占位已停用 {serviceDisabled}/2 bad={serviceBad}；图书馆 2 占位已停用 {libDisabled}/2 bad={libBad}；bodies={bldBodies}）");
+
+        // (4) 门洞净空 + 4 侧柱 + 环线无碰撞
+        CampusGate east = CampusLayout.EastGate;
+        CampusGate west = CampusLayout.WestGate;
+        int eHits = RelayoutBlockers(cols, east.MinX, east.MaxX, east.LineZ - 0.75f, east.LineZ + 0.75f);
+        int wHits = RelayoutBlockers(cols, west.MinX, west.MaxX, west.LineZ - 0.75f, west.LineZ + 0.75f);
+        Check(eHits == 0 && wHits == 0,
+            $"P1-4 东西门洞口净空（east blockers={eHits} opening=5.24, west blockers={wHits} opening=3.30）");
+        float jw = CampusLayout.GateJambPlaceholderWidth, jd = CampusLayout.GateJambPlaceholderDepth;
+        float jh = CampusLayout.GateJambPlaceholderHeight;
+        Check(RelayoutBoxMatches(spike, "EastGate_JambWest_Collider",
+                new CampusRect(east.MinX - jw, east.LineZ - jd * 0.5f, east.MinX, east.LineZ + jd * 0.5f), jh, 0f, out _)
+              && RelayoutBoxMatches(spike, "EastGate_JambEast_Collider",
+                new CampusRect(east.MaxX, east.LineZ - jd * 0.5f, east.MaxX + jw, east.LineZ + jd * 0.5f), jh, 0f, out _)
+              && RelayoutBoxMatches(spike, "WestGate_JambWest_Collider",
+                new CampusRect(west.MinX - jw, west.LineZ - jd * 0.5f, west.MinX, west.LineZ + jd * 0.5f), jh, 0f, out _)
+              && RelayoutBoxMatches(spike, "WestGate_JambEast_Collider",
+                new CampusRect(west.MaxX, west.LineZ - jd * 0.5f, west.MaxX + jw, west.LineZ + jd * 0.5f), jh, 0f, out _),
+            "P1-4 东西门 4 个侧柱占位盒在开口外（1.2×0.6×2.6）");
+        Check(spike.FindChild("EastGate_Placeholder", true, false) != null
+              && spike.FindChild("WestGate_Placeholder", true, false) != null,
+            "P1-4 EastGate_Placeholder / WestGate_Placeholder 在树");
+        Node? ring = spike.FindChild("RingRoad_Placeholder", true, false);
+        Check(ring != null && CountRelayoutStaticBodies(ring) == 0,
+            "P1-4 RingRoad_Placeholder 仅参考节点、无 StaticBody3D（U3 不穿 0.78 m 缝）");
+
+        // (5) 主线走廊整带无阻挡（与 P1-3 探针同一口径：地面/6 cm 面层不计）
+        int lmHits = RelayoutBlockers(cols, lm.MinX, lm.MaxX, lm.MinZ, lm.MaxZ);
+        int plazaHits = RelayoutBlockers(cols, CampusLayout.AlumniPlaza.MinX, CampusLayout.AlumniPlaza.MaxX,
+            CampusLayout.AlumniPlaza.MinZ, CampusLayout.AlumniPlaza.MaxZ);
+        CampusRect lt = CampusLayout.LanTianRoad.Bounds;
+        int ltHits = RelayoutBlockers(cols, lt.MinX + 0.02f, lt.MaxX - 0.02f, lt.MinZ + 0.02f, lt.MaxZ - 0.02f);
+        CampusRect tw = CampusLayout.TeachingSouthWalk.Bounds;
+        int twHits = RelayoutBlockers(cols, tw.MinX, tw.MaxX, tw.MinZ + 0.02f, tw.MaxZ);
+        CampusRect lib = CampusLayout.Library.Bounds;
+        int libHits = RelayoutBlockers(cols, lib.MinX, lib.MaxX, lib.MaxZ, lib.MaxZ + 1.2f);
+        CampusRect conf = CampusLayout.ConfuciusBase.Bounds;
+        int notchHits = RelayoutBlockers(cols, conf.MinX, Mathf.Min(conf.MaxX, lt.MaxX),
+            lt.MinZ, Mathf.Min(conf.MaxZ, lt.MaxZ));
+        Check(lmHits + plazaHits + ltHits + twHits + libHits + notchHits == 0,
+            $"P1-4 主线走廊无阻挡（龙门路={lmHits} 广场={plazaHits} 蓝田路={ltHits} 教学南步道={twHits} " +
+            $"图书馆南前={libHits} 孔子底座扣角区={notchHits}）");
+
+        // (6) 旧碰撞停用过渡态：旧西/东墙 6 体停用（P3-6 复位）；南界 SouthBoundary 保留。
+        // P2-1（2026-12-30）：旧南门传达室组 4 体（GuardRoom_Collider / Gatehouse_Counter_Body /
+        // Comfort_FamilyLetter_Body / HelpSource_MailParcel/Post）已随东门迁到 CampusLayout.Gatehouse*
+        // 新址并恢复 active —— 旧「4 体全停用」断言改为「4 体在新址 active + 不压开口/龙门路/广场」。
+        int oldWallActive = 0, oldWallDisabled = 0;
+        foreach (RelayoutCol c in cols)
+        {
+            bool oldWe = c.Body.StartsWith("WallCollider_West_", StringComparison.Ordinal)
+                         || c.Body.StartsWith("WallCollider_East_", StringComparison.Ordinal)
+                         || c.Body == "LowWallCollider_West" || c.Body == "LowWallCollider_East";
+            if (!oldWe) continue;
+            if (c.Active) oldWallActive++; else oldWallDisabled++;
+        }
+        Check(oldWallActive == 0 && oldWallDisabled == 6,
+            $"P1-4 旧西/东墙碰撞停用过渡态（active={oldWallActive} disabled={oldWallDisabled}，P3-6 复位）");
+
+        RelayoutCol? guardBody = null, counterBody = null, letterBody = null, parcelPost = null;
+        foreach (RelayoutCol c in cols)
+        {
+            if (c.Body == "GuardRoom_Collider") guardBody = c;
+            else if (c.Body == "Gatehouse_Counter_Body") counterBody = c;
+            else if (c.Body == "Comfort_FamilyLetter_Body") letterBody = c;
+            // 注：RelayoutCol.RelPath 是相对当前递归父节点的短路径（Post 只是 "Post"），不能按父路径筛；
+            // 按新址 AABB 中心（CampusLayout.GatehouseParcel*）认包裹立柱 Post。
+            else if (c.Body == "Post"
+                     && Mathf.Abs((c.Min.X + c.Max.X) * 0.5f - CampusLayout.GatehouseParcelX) < 0.05f
+                     && Mathf.Abs((c.Min.Z + c.Max.Z) * 0.5f - CampusLayout.GatehouseParcelZ) < 0.05f)
+                parcelPost = c;
+        }
+        static bool ColBoxMatches(RelayoutCol? c, CampusRect r, float tol = 0.02f)
+            => c != null && c.Active
+               && Mathf.Abs(c.Min.X - r.MinX) < tol && Mathf.Abs(c.Max.X - r.MaxX) < tol
+               && Mathf.Abs(c.Min.Z - r.MinZ) < tol && Mathf.Abs(c.Max.Z - r.MaxZ) < tol;
+
+        CampusRect openingStrip = new(east.MinX, east.LineZ - 1.5f, east.MaxX, east.LineZ + 1.5f);
+        CampusRect plaza = CampusLayout.AlumniPlaza.Bounds;
+        CampusRect gb = CampusLayout.GatehouseBounds;
+
+        float gMinX = guardBody?.Min.X ?? float.NaN, gMaxX = guardBody?.Max.X ?? float.NaN;
+        float gMinZ = guardBody?.Min.Z ?? float.NaN, gMaxZ = guardBody?.Max.Z ?? float.NaN;
+        float gMaxY = guardBody?.Max.Y ?? float.NaN;
+        bool guardOk = ColBoxMatches(guardBody, gb)
+                       && Mathf.Abs(gMaxY - CampusLayout.GatehouseHeight) < 0.02f
+                       && !gb.Overlaps(openingStrip) && !gb.Overlaps(lm) && !gb.Overlaps(plaza);
+        Check(guardOk,
+            $"P2-1 传达室 GuardRoom_Collider 新址 active 且不压开口/龙门路/校友广场 " +
+            $"(active={guardBody?.Active} x[{gMinX:0.00},{gMaxX:0.00}] z[{gMinZ:0.00},{gMaxZ:0.00}] yTop={gMaxY:0.00})");
+
+        CampusRect cb = CampusLayout.GatehouseCounterBounds;
+        float cMinX = counterBody?.Min.X ?? float.NaN, cMaxX = counterBody?.Max.X ?? float.NaN;
+        float cMinZ = counterBody?.Min.Z ?? float.NaN, cMaxZ = counterBody?.Max.Z ?? float.NaN;
+        bool counterOk = ColBoxMatches(counterBody, cb)
+                         && cb.MinX >= gb.MinX - 0.001f && cb.MaxX <= gb.MaxX + 0.001f
+                         && cb.MinZ >= gb.MinZ - 0.001f && cb.MaxZ <= gb.MaxZ + 0.001f
+                         && !cb.Overlaps(openingStrip) && !cb.Overlaps(lm) && !cb.Overlaps(plaza);
+        Check(counterOk,
+            $"P2-1 传达室柜台 Gatehouse_Counter_Body 新址 active 且在传达室内（不压开口/龙门路/广场） " +
+            $"(active={counterBody?.Active} x[{cMinX:0.00},{cMaxX:0.00}] z[{cMinZ:0.00},{cMaxZ:0.00}])");
+
+        float lx = letterBody == null ? float.NaN : (letterBody.Min.X + letterBody.Max.X) * 0.5f;
+        float lz = letterBody == null ? float.NaN : (letterBody.Min.Z + letterBody.Max.Z) * 0.5f;
+        float px = parcelPost == null ? float.NaN : (parcelPost.Min.X + parcelPost.Max.X) * 0.5f;
+        float pz = parcelPost == null ? float.NaN : (parcelPost.Min.Z + parcelPost.Max.Z) * 0.5f;
+        bool letterOk = letterBody is { Active: true }
+                        && Mathf.Abs(lx - CampusLayout.GatehouseLetterX) < 0.02f
+                        && Mathf.Abs(lz - CampusLayout.GatehouseLetterZ) < 0.02f
+                        && gb.MinX <= lx && lx <= gb.MaxX && lz < gb.MinZ && lz > gb.MinZ - 0.6f;
+        bool parcelOk = parcelPost is { Active: true }
+                        && Mathf.Abs(px - CampusLayout.GatehouseParcelX) < 0.02f
+                        && Mathf.Abs(pz - CampusLayout.GatehouseParcelZ) < 0.02f
+                        && px > east.MaxX && pz > 25f && pz < gb.MinZ;
+        Check(letterOk && parcelOk,
+            $"P2-1 家书/包裹随传达室迁新址并恢复碰撞（家书 active={letterBody?.Active} @({lx:0.00},{lz:0.00})，" +
+            $"包裹 active={parcelPost?.Active} @({px:0.00},{pz:0.00})；旧南门/蓝田路已空）");
+
+        // P2-1 东门门柱/柱脚不侵入开口净宽：南门组柱/碑/横梁碰撞按 EastGate* 派生锚点落位。
+        CampusRect postLRect = new(CampusLayout.SouthGatePostLX - 0.41f, CampusLayout.SouthGatePostLZ - 0.41f,
+            CampusLayout.SouthGatePostLX + 0.41f, CampusLayout.SouthGatePostLZ + 0.41f);
+        CampusRect postRRect = new(CampusLayout.SouthGatePostRX - 0.40f, CampusLayout.SouthGatePostRZ - 0.40f,
+            CampusLayout.SouthGatePostRX + 0.40f, CampusLayout.SouthGatePostRZ + 0.40f);
+        CampusRect pylonRect = new(CampusLayout.SouthGateNamePylonX - 0.85f, CampusLayout.SouthGateNamePylonZ - 0.85f,
+            CampusLayout.SouthGateNamePylonX + 0.85f, CampusLayout.SouthGateNamePylonZ + 0.85f);
+        CampusRect beamRect = new(CampusLayout.SouthGateBeamX - 5.4f, CampusLayout.SouthGateBeamZ - 0.4f,
+            CampusLayout.SouthGateBeamX + 5.4f, CampusLayout.SouthGateBeamZ + 0.4f);
+        bool gateColOk = RelayoutBoxMatches(spike, "SouthGate_PostL_Collider", postLRect, 3.30f, 0f, out _)
+                         && RelayoutBoxMatches(spike, "SouthGate_PostR_Collider", postRRect, 3.20f, 0f, out _)
+                         && RelayoutBoxMatches(spike, "SouthGate_NamePylon_Collider", pylonRect, 4.90f, 0f, out _)
+                         && RelayoutBoxMatches(spike, "SouthGate_Beam_Collider", beamRect, 3.80f, 0f, out _)
+                         && postLRect.MaxX <= east.MinX + 0.001f && postRRect.MinX > east.MaxX
+                         && pylonRect.MinX > east.MaxX && !pylonRect.Overlaps(openingStrip)
+                         && CampusLayout.SouthGateBeamY - 0.3f > 1.8f;
+        Check(gateColOk,
+            $"P2-1 东门门柱/名碑碰撞在开口净宽之外（PostL maxX={postLRect.MaxX:0.00} ≤ 开口西缘 {east.MinX:0.00}；" +
+            $"PostR minX={postRRect.MinX:0.00} > 东缘；名碑 minX={pylonRect.MinX:0.00}；Beam 底 " +
+            $"{CampusLayout.SouthGateBeamY - 0.3f:0.00} > 1.8 不挡人）");
+
+        bool archOk = CampusLayout.EastGateCenterX - CampusLayout.EastGateArchClearHalfWidth <= east.MinX + 0.001f
+                      && CampusLayout.EastGateCenterX + CampusLayout.EastGateArchClearHalfWidth >= east.MaxX - 0.001f
+                      && CampusLayout.EastGateCenterX - CampusLayout.EastGateArchHalfWidth < east.MinX
+                      && CampusLayout.EastGateCenterX + CampusLayout.EastGateArchHalfWidth > east.MaxX;
+        Check(archOk,
+            $"P2-1 门楼石柱净开口（±{CampusLayout.EastGateArchClearHalfWidth:0.00} → 7.48 m）包住冻结开口 5.24 m，" +
+            $"柱脚不侵入 x[{east.MinX:0.00},{east.MaxX:0.00}]");
+
+        // P2-1 节点实测落位：东门组 + 传达室 + 家书/包裹全部在东门新址（旧南门 x≈0/z≈0 与 z=51 残留=0）。
+        int movedOk = 0, movedTotal = 0;
+        void CheckPos(string name, Vector3 expect, float tol = 0.08f)
+        {
+            movedTotal++;
+            if (spike.FindChild(name, true, false) is Node3D n
+                && n.GlobalPosition.DistanceTo(expect) <= tol)
+                movedOk++;
+        }
+        CheckPos("GateModelP22", new Vector3(CampusLayout.EastGateModelX, 0f, CampusLayout.EastGateModelZ));
+        CheckPos("GateLamp_L", new Vector3(CampusLayout.EastGateCenterX - CampusLayout.EastGateLampOffsetX,
+            CampusLayout.EastGateLampY, CampusLayout.EastGateLineZ));
+        CheckPos("GateLamp_R", new Vector3(CampusLayout.EastGateCenterX + CampusLayout.EastGateLampOffsetX,
+            CampusLayout.EastGateLampY, CampusLayout.EastGateLineZ));
+        CheckPos("GateApronKit", new Vector3(CampusLayout.EastGateApronCenterX, CampusLayout.EastGateApronY,
+            CampusLayout.EastGateApronCenterZ));
+        CheckPos("Vis_GateApronRoad", new Vector3(CampusLayout.EastGateApronCenterX, CampusLayout.EastGateApronRoadY,
+            CampusLayout.EastGateApronCenterZ));
+        CheckPos("Vis_GateOuterGround", new Vector3(CampusLayout.EastGateApronCenterX, CampusLayout.EastGateOuterGroundY,
+            CampusLayout.EastGateOuterGroundCenterZ));
+        CheckPos("SchoolSign", new Vector3(CampusLayout.EastGateCenterX, 3.9f, CampusLayout.EastGateLineZ - 0.45f));
+        CheckPos("SouthGate_PostL", new Vector3(CampusLayout.SouthGatePostLX, 1.65f, CampusLayout.SouthGatePostLZ));
+        CheckPos("SouthGate_NamePylon", new Vector3(CampusLayout.SouthGateNamePylonX, 2.45f, CampusLayout.SouthGateNamePylonZ));
+        CheckPos("SouthGate_PostL_Lamp", new Vector3(CampusLayout.SouthGatePostLX, 3.60f, CampusLayout.SouthGatePostLZ));
+        CheckPos("SouthGate_PostL_Light", new Vector3(CampusLayout.SouthGatePostLX, 3.48f, CampusLayout.SouthGatePostLZ));
+        CheckPos("SouthGate_PostR", new Vector3(CampusLayout.SouthGatePostRX, 1.6f, CampusLayout.SouthGatePostRZ));
+        CheckPos("SouthGate_Beam", new Vector3(CampusLayout.SouthGateBeamX, CampusLayout.SouthGateBeamY, CampusLayout.SouthGateBeamZ));
+        CheckPos("SouthGate_BeamMesh", new Vector3(CampusLayout.SouthGateBeamX, CampusLayout.SouthGateBeamY, CampusLayout.SouthGateBeamZ));
+        CheckPos("SouthGate_IronPanel", new Vector3(CampusLayout.SouthGateIronX, 0f, CampusLayout.SouthGateIronZ));
+        CheckPos("SouthGateCoolFill", new Vector3(CampusLayout.SouthGateCoolFillX, CampusLayout.SouthGateCoolFillY,
+            CampusLayout.SouthGateCoolFillZ));
+        CheckPos("GuardRoom", new Vector3(CampusLayout.GatehouseCenterX, 0f, CampusLayout.GatehouseCenterZ));
+        CheckPos("Gatehouse_Light", new Vector3(CampusLayout.GatehouseCenterX, CampusLayout.GatehouseLightY,
+            CampusLayout.GatehouseCenterZ));
+        CheckPos("Gatehouse_Sign", new Vector3(CampusLayout.GatehouseSignX, CampusLayout.GatehouseSignY,
+            CampusLayout.GatehouseSignZ));
+        CheckPos("Comfort_FamilyLetter", new Vector3(CampusLayout.GatehouseLetterX, CampusLayout.GatehouseLetterY,
+            CampusLayout.GatehouseLetterZ));
+        CheckPos("HelpSource_MailParcel", new Vector3(CampusLayout.GatehouseParcelX, 0f, CampusLayout.GatehouseParcelZ));
+        Check(movedOk == movedTotal && movedTotal >= 21,
+            $"P2-1 东门组/传达室/家书/包裹节点已迁东门新位（{movedOk}/{movedTotal}）；旧南门 x≈0 / z≈0 与 z=51 位残留=0");
+
+        int southBoundaryActive = 0;
+        foreach (RelayoutCol c in cols)
+            if (c.Body == "SouthBoundary" && c.Active) southBoundaryActive++;
+        Check(southBoundaryActive == 1, $"P1-4 旧南界隐形墙 SouthBoundary 保留（active={southBoundaryActive}）");
+
+        // (7) P1-4 新主线走点表 = CampusLayout 真源覆盖（SpikeSelfTest 用它实走）
+        Vector3[] wps = spike.Waypoints;
+        bool allInView = true;
+        foreach (Vector3 wp in wps) allInView &= CampusLayout.InsideView(wp.X, wp.Z);
+        bool hasGateIn = wps.Any(w => w.Z > 33f && w.Z < east.LineZ && east.OpeningContainsX(w.X));
+        bool hasLongMen = wps.Any(w => lm.Contains(w.X, w.Z) && w.Z < 30f);
+        bool hasPlaza = wps.Any(w => CampusLayout.AlumniPlaza.Contains(w.X, w.Z));
+        bool hasLanTian = wps.Any(w => Mathf.Abs(w.Z - CampusLayout.LanTianRoad.CenterLine) < 0.1f
+                                       && w.X < 10f && w.X > -30f);
+        bool hasLib = wps.Any(w => w.X > lib.MinX && w.X < lib.MaxX
+                                   && w.Z > lib.MaxZ && w.Z < lib.MaxZ + 1.5f);
+        bool hasWalk = wps.Any(w => Mathf.Abs(w.Z - CampusLayout.TeachingSouthWalk.CenterLine) < 0.1f
+                                    && w.X > tw.MinX && w.X < tw.MaxX);
+        bool hasTrack = wps.Any(w => CampusLayout.Track.Contains(w.X, w.Z));
+        bool routeOk = wps.Length >= 8 && allInView && hasGateIn && hasLongMen && hasPlaza
+                       && hasLanTian && hasLib && hasWalk && hasTrack;
+        Check(routeOk,
+            $"P1-4 新主线走点表覆盖 东门内/龙门路/校友广场/蓝田路/图书馆/教学南步道/田径场 " +
+            $"(n={wps.Length} inView={allInView} gate={hasGateIn} longmen={hasLongMen} plaza={hasPlaza} " +
+            $"lantian={hasLanTian} lib={hasLib} walk={hasWalk} track={hasTrack})");
+        Check(wps.Length > 0 && Mathf.Abs(wps[wps.Length - 1].Z - 10f) < 0.01f
+              && CampusLayout.Track.Contains(wps[wps.Length - 1].X, wps[wps.Length - 1].Z),
+            "P1-4 新主线末点落在田径场北缘 (-17.44, 10.00)");
+        GD.Print($"RELAYOUT_SKELETON colliders={cols.Count} active={activeCols} " +
+                 $"road_boxes=3 building_boxes={found}/{bldBodies} (teach_placeholders_disabled={teachDisabled} " +
+                 $"guangming_placeholder_disabled={gmDisabled} service_placeholders_disabled={serviceDisabled} " +
+                 $"library_placeholders_disabled={libDisabled}) " +
+                 $"jambs=4 south_boundary=1 route_waypoints={wps.Length} route_ok={routeOk}");
+
+        // ── P2-2（2026-12-31）：三栋教学楼冻结落位 / 薄壳压缩 / 碰撞 / 顺序 / 路径 ──
+        static bool TryInstanceWorldAabb(Node? node, out Vector3 mn, out Vector3 mx)
+        {
+            mn = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            mx = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            if (node is not MeshInstance3D mi || mi.Mesh == null)
+                return false;
+            Aabb local = mi.GetAabb();
+            Transform3D xf = mi.GlobalTransform;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = new((i & 1) == 0 ? local.Position.X : local.End.X,
+                    (i & 2) == 0 ? local.Position.Y : local.End.Y,
+                    (i & 4) == 0 ? local.Position.Z : local.End.Z);
+                Vector3 w = xf * c;
+                mn = new Vector3(Mathf.Min(mn.X, w.X), Mathf.Min(mn.Y, w.Y), Mathf.Min(mn.Z, w.Z));
+                mx = new Vector3(Mathf.Max(mx.X, w.X), Mathf.Max(mx.Y, w.Y), Mathf.Max(mx.Z, w.Z));
+            }
+            return true;
+        }
+
+        static bool UnionWith(Node? node, ref Vector3 mn, ref Vector3 mx, ref int count)
+        {
+            if (!TryInstanceWorldAabb(node, out Vector3 a, out Vector3 b))
+                return false;
+            mn = new Vector3(Mathf.Min(mn.X, a.X), Mathf.Min(mn.Y, a.Y), Mathf.Min(mn.Z, a.Z));
+            mx = new Vector3(Mathf.Max(mx.X, b.X), Mathf.Max(mx.Y, b.Y), Mathf.Max(mx.Z, b.Z));
+            count++;
+            return true;
+        }
+
+        static bool InsideFrozen(Vector3 mn, Vector3 mx, CampusRect r, float tol = 0.02f)
+            => mn.X >= r.MinX - tol && mx.X <= r.MaxX + tol
+               && mn.Z >= r.MinZ - tol && mx.Z <= r.MaxZ + tol;
+
+        CampusBuilding[] teachBlds = { CampusLayout.HuiWen, CampusLayout.HongWen, CampusLayout.TengWen };
+        string[] teachColNames = { "TeachingBuilding_Collider", "TeachingBuilding2_Collider", "TeachingBuilding3_Collider" };
+        bool teachColOk = true;
+        var teachColDetail = new List<string>();
+        for (int bi = 0; bi < teachBlds.Length; bi++)
+        {
+            CampusBuilding b = teachBlds[bi];
+            Vector3 cmn = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 cmx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            int hits = 0;
+            foreach (RelayoutCol c in cols)
+            {
+                if (c.Body != teachColNames[bi] || !c.Active) continue;
+                cmn = new Vector3(Mathf.Min(cmn.X, c.Min.X), Mathf.Min(cmn.Y, c.Min.Y), Mathf.Min(cmn.Z, c.Min.Z));
+                cmx = new Vector3(Mathf.Max(cmx.X, c.Max.X), Mathf.Max(cmx.Y, c.Max.Y), Mathf.Max(cmx.Z, c.Max.Z));
+                hits++;
+            }
+            bool ok = hits > 0
+                      && Mathf.Abs(cmn.X - b.MinX) < 0.02f && Mathf.Abs(cmx.X - b.MaxX) < 0.02f
+                      && Mathf.Abs(cmn.Z - b.MinZ) < 0.02f && Mathf.Abs(cmx.Z - b.MaxZ) < 0.02f
+                      && Mathf.Abs(cmn.Y - 0f) < 0.02f && Mathf.Abs(cmx.Y - CampusLayout.TeachShellHeight) < 0.02f;
+            teachColOk &= ok;
+            teachColDetail.Add($"{b.Name} x[{cmn.X:0.00},{cmx.X:0.00}] z[{cmn.Z:0.00},{cmx.Z:0.00}] y[{cmn.Y:0.00},{cmx.Y:0.00}] hits={hits}");
+        }
+        Check(teachColOk,
+            $"P2-2 三栋教学楼碰撞盒=冻结 AABB（{string.Join("；", teachColDetail)}）");
+
+        // 主楼视觉外壳 = 6 件壳 kit 的联合 AABB（`TeachingBuilding` 本身是 AUD-706 零三角 Shader 壳占位）。
+        Vector3 hmn = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 hmx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        int hCount = 0;
+        foreach (string part in new[]
+                 {
+                     "Teach1F_ShellSouth", "Teach1F_ShellEast", "Teach1F_ShellWest",
+                     "Teach1F_ShellNorth", "Teach1F_ShellSlabEdges", "Teach1F_ShellCanopy",
+                 })
+            UnionWith(spike.FindChild(part, true, false), ref hmn, ref hmx, ref hCount);
+        CampusRect huiBounds = CampusLayout.HuiWen.Bounds;
+        bool huiShellOk = hCount == 6 && InsideFrozen(hmn, hmx, huiBounds)
+                          && Mathf.Abs(hmn.Y) < 0.03f
+                          && Mathf.Abs(hmx.Y - CampusLayout.TeachShellHeight) < 0.05f
+                          && (hmx.Z - hmn.Z) > 3.4f && (hmx.Z - hmn.Z) < 4.35f;
+        Check(huiShellOk,
+            $"P2-2 汇文楼外壳视觉联合 AABB 在冻结内且为薄壳 x[{hmn.X:0.000},{hmx.X:0.000}] " +
+            $"y[{hmn.Y:0.00},{hmx.Y:0.00}] z[{hmn.Z:0.000},{hmx.Z:0.000}] parts={hCount} " +
+            $"冻结 x[{huiBounds.MinX:0.00},{huiBounds.MaxX:0.00}] z[{huiBounds.MinZ:0.00},{huiBounds.MaxZ:0.00}]");
+
+        // 2/3 号楼真模外壳节点（世界坐标烘死，节点在原点）。
+        bool tbShellOk = true;
+        var tbShellDetail = new List<string>();
+        foreach (CampusBuilding b in new[] { CampusLayout.HongWen, CampusLayout.TengWen })
+        {
+            Node? node = spike.FindChild(b.Id == BuildingId.HongWen ? "TeachingBuilding2" : "TeachingBuilding3",
+                true, false);
+            CampusRect r = b.Bounds;
+            bool got = TryInstanceWorldAabb(node, out Vector3 mn, out Vector3 mx);
+            bool ok = got && InsideFrozen(mn, mx, r)
+                      && Mathf.Abs(mn.Y) < 0.03f
+                      && Mathf.Abs(mx.Y - CampusLayout.TeachShellHeight) < 0.05f
+                      && (mx.Z - mn.Z) > 3.3f && (mx.Z - mn.Z) < r.Depth - 0.15f;
+            tbShellOk &= ok;
+            tbShellDetail.Add($"{b.Name} x[{mn.X:0.00},{mx.X:0.00}] y[{mn.Y:0.00},{mx.Y:0.00}] z[{mn.Z:0.00},{mx.Z:0.00}]");
+        }
+        Check(tbShellOk, $"P2-2 鸿文/腾文楼外壳 AABB 在冻结内且 4m 级薄壳（{string.Join("；", tbShellDetail)}）");
+
+        // 顺序腾→鸿→汇、窄缝不堵、不压田径场、南步道 2.72m。
+        CampusBuilding teng = CampusLayout.TengWen, hong = CampusLayout.HongWen, hui = CampusLayout.HuiWen;
+        float gapTH = hong.MinX - teng.MaxX, gapHH = hui.MinX - hong.MaxX;
+        float walkW = CampusLayout.TeachingSouthWalk.Bounds.Depth;
+        bool layoutOk = teng.MaxX < hong.MinX && hong.MaxX < hui.MinX
+                        && Mathf.Abs(gapTH - 1.72f) < 0.02f && Mathf.Abs(gapHH - 1.84f) < 0.02f
+                        && Mathf.Abs(walkW - 2.72f) < 0.01f
+                        && hui.MaxZ < CampusLayout.Track.MinZ
+                        && hong.MaxZ < CampusLayout.Track.MinZ
+                        && teng.MaxZ < CampusLayout.Track.MinZ
+                        && Mathf.Abs(hui.CenterX - 21.68f) < 0.01f && Mathf.Abs(hong.CenterX + 4.37f) < 0.01f
+                        && Mathf.Abs(teng.CenterX + 30.30f) < 0.01f
+                        && Mathf.Abs(hui.Depth - 4.23f) < 0.01f && Mathf.Abs(hong.Depth - 4.31f) < 0.01f
+                        && Mathf.Abs(teng.Depth - 4.23f) < 0.01f;
+        Check(layoutOk,
+            $"P2-2 顺序腾→鸿→汇 缝腾/鸿={gapTH:0.00}m 鸿/汇={gapHH:0.00}m 南步道 {walkW:0.00}m，" +
+            $"三栋 maxZ={teng.MaxZ:0.00}/{hong.MaxZ:0.00}/{hui.MaxZ:0.00} < 田径场北缘 {CampusLayout.Track.MinZ:0.00}");
+
+        bool rootIdentity = spike.FindChild("TeachingScaleRoot", true, false) is Node3D tsRoot
+                            && tsRoot.Position.Length() < 1e-4f
+                            && tsRoot.Scale.DistanceTo(Vector3.One) < 1e-4f
+                            && tsRoot.Rotation.Length() < 1e-4f;
+        Check(rootIdentity, "P2-2 TeachingScaleRoot 保持单位阵（Position=0 / Scale=1 / Rotation=0）");
+
+        // 门前路径：TB2/TB3 节点落新址；P3-1 起 Path_Teaching 名沿用＝三栋教学楼南侧步道
+        // 冻结带 x[−42.32,33.78] z[4.66,7.38]（30 件，顶 0.06，超过原 16 件范围）。
+        bool tb2PathOk = spike.FindChild("Path_TB2", true, false) is Node3D p2
+                         && Mathf.Abs(p2.GlobalPosition.X - hong.CenterX) < 0.03f
+                         && Mathf.Abs(p2.GlobalPosition.Z - CampusLayout.TeachPathCenterZ) < 0.03f;
+        bool tb3PathOk = spike.FindChild("Path_TB3", true, false) is Node3D p3
+                         && Mathf.Abs(p3.GlobalPosition.X - teng.CenterX) < 0.03f
+                         && Mathf.Abs(p3.GlobalPosition.Z - CampusLayout.TeachPathCenterZ) < 0.03f
+                         && Mathf.Abs(p3.Scale.X - CampusLayout.TeachTb3PathScaleX) < 0.002f;
+        int pathInst = 0;
+        bool pathNodeOk = false;
+        bool pathAabbOk = false;
+        if (spike.FindChild("Path_Teaching", true, false) is MultiMeshInstance3D pt && pt.Multimesh != null)
+        {
+            pathInst = pt.Multimesh.InstanceCount;
+            pathNodeOk = pt.Multimesh.Mesh != null && pt.MaterialOverride == DormitoryNotes.World.SiteTiles.Trim();
+            Aabb pb = pt.Multimesh.CustomAabb;
+            CampusRect pw = CampusLayout.TeachingSouthWalk.Bounds;
+            // P3-1 注意：headless dummy 渲染器读 MultiMesh 实例变换为 0，故只读
+            // 节点级 CustomAabb（SiteTiles.Field 按 rect 写入）与材质/实例数，不读实例缓冲。
+            pathAabbOk = Mathf.Abs(pb.Position.X - pw.MinX) < 0.02f
+                         && Mathf.Abs(pb.Position.Z - pw.MinZ) < 0.02f
+                         && Mathf.Abs(pb.Size.X - pw.Width) < 0.02f
+                         && Mathf.Abs(pb.Size.Z - pw.Depth) < 0.02f
+                         && Mathf.Abs(pb.Position.Y + pb.Size.Y * 0.5f - CampusLayout.RoadVisualTopY) < 0.01f;
+        }
+        bool mainPathOk = pathInst == CampusLayout.TeachingSouthWalkCols && pathNodeOk && pathAabbOk;
+        Check(tb2PathOk && tb3PathOk && mainPathOk,
+            $"P2-2/P3-1 南侧步道落冻结带（TB2={tb2PathOk} TB3={tb3PathOk} Path_Teaching 实例={pathInst}/{CampusLayout.TeachingSouthWalkCols} " +
+            $"nodeOk={pathNodeOk} aabbOk={pathAabbOk} 冻结 rect x[{CampusLayout.TeachingSouthWalk.Bounds.MinX:0.00},{CampusLayout.TeachingSouthWalk.Bounds.MaxX:0.00}] " +
+            $"z[{CampusLayout.TeachingSouthWalk.Bounds.MinZ:0.00},{CampusLayout.TeachingSouthWalk.Bounds.MaxZ:0.00}] 顶={CampusLayout.RoadVisualTopY:0.00}）");
+
+        GD.Print($"P2-2_TEACH colliders=[{string.Join("；", teachColDetail)}] " +
+                 $"shell_hui=x[{hmn.X:0.000},{hmx.X:0.000}] y[{hmn.Y:0.00},{hmx.Y:0.00}] z[{hmn.Z:0.000},{hmx.Z:0.000}] " +
+                 $"shell_tb=[{string.Join("；", tbShellDetail)}] gaps={gapTH:0.00}/{gapHH:0.00} walk={walkW:0.00} " +
+                 $"root_identity={rootIdentity} paths={mainPathOk}/{tb2PathOk}/{tb3PathOk} inst={pathInst}");
+
+        // ── P2-3（2026-12-31）：三栋教学楼 1F 室内与锚点（净空 / 走廊体积 6 / 门卫 6 / 语义区 / 室内资产落位）──
+        CampusRect huiInner = CampusLayout.TeachInteriorRect(CampusLayout.HuiWen);
+        CampusRect hongInner = CampusLayout.TeachInteriorRect(CampusLayout.HongWen);
+        CampusRect tengInner = CampusLayout.TeachInteriorRect(CampusLayout.TengWen);
+        Check(Mathf.Abs(huiInner.Width - 23.14f) < 0.01f && Mathf.Abs(huiInner.Depth - 2.93f) < 0.01f
+              && Mathf.Abs(huiInner.MinX - 10.11f) < 0.01f && Mathf.Abs(huiInner.MaxX - 33.25f) < 0.01f
+              && Mathf.Abs(huiInner.MinZ - 0.85f) < 0.01f && Mathf.Abs(huiInner.MaxZ - 3.78f) < 0.01f
+              && Mathf.Abs(hongInner.Width - 23.56f) < 0.01f && Mathf.Abs(hongInner.Depth - 3.00f) < 0.01f
+              && Mathf.Abs(tengInner.Width - 23.14f) < 0.01f && Mathf.Abs(tengInner.Depth - 2.93f) < 0.01f
+              && Mathf.Abs(CampusSpike.ClassroomAnchorX - 21.68f) < 0.01f
+              && Mathf.Abs(CampusSpike.ClassroomAnchorZ - 2.315f) < 0.01f,
+            $"P2-3 三栋 1F 净空 = TeachingBodyBounds 内缩 0.30：汇文 x[{huiInner.MinX:0.00},{huiInner.MaxX:0.00}] " +
+            $"z[{huiInner.MinZ:0.00},{huiInner.MaxZ:0.00}]={huiInner.Width:0.00}×{huiInner.Depth:0.00}；" +
+            $"鸿文 {hongInner.Width:0.00}×{hongInner.Depth:0.00}；腾文 {tengInner.Width:0.00}×{tengInner.Depth:0.00}；" +
+            $"锚点 ({CampusSpike.ClassroomAnchorX:0.00},{CampusSpike.ClassroomAnchorZ:0.000})");
+
+        // 走廊语义体积 6 个：中心/尺寸 = CampusLayout 派生（高 2.85；1F 0..2.85 / 2F 3.10..5.95），XZ 全在各自 1F 净空内。
+        CampusRect spineR = CampusLayout.TeachHuiWenSpineRect;
+        CampusRect hongCorR = CampusLayout.TeachCorridorRect(CampusLayout.HongWen);
+        CampusRect tengCorR = CampusLayout.TeachCorridorRect(CampusLayout.TengWen);
+        (string name, Vector3 pos, Vector3 size, int floor, CampusRect host)[] corSpec =
+        {
+            ("TB1Corridor_F1", new(spineR.CenterX, 1.425f, spineR.CenterZ), new(spineR.Width, 2.85f, spineR.Depth), 0, huiInner),
+            ("TB1Corridor_F2", new(spineR.CenterX, 4.525f, spineR.CenterZ), new(spineR.Width, 2.85f, spineR.Depth), 1, huiInner),
+            ("TB2Corridor_F1", new(hongCorR.CenterX, 1.425f, hongCorR.CenterZ), new(hongCorR.Width, 2.85f, hongCorR.Depth), 0, hongInner),
+            ("TB2Corridor_F2", new(hongCorR.CenterX, 4.525f, hongCorR.CenterZ), new(hongCorR.Width, 2.85f, hongCorR.Depth), 1, hongInner),
+            ("TB3Corridor_F1", new(tengCorR.CenterX, 1.425f, tengCorR.CenterZ), new(tengCorR.Width, 2.85f, tengCorR.Depth), 0, tengInner),
+            ("TB3Corridor_F2", new(tengCorR.CenterX, 4.525f, tengCorR.CenterZ), new(tengCorR.Width, 2.85f, tengCorR.Depth), 1, tengInner),
+        };
+        bool corOk = true;
+        var corLog = new List<string>();
+        foreach (var e in corSpec)
+        {
+            Area3D? ca = spike.FindChild("Area_" + e.name, true, false) as Area3D;
+            BoxShape3D? cbox = null;
+            if (ca != null)
+            {
+                foreach (Node c in ca.GetChildren())
+                {
+                    if (c is CollisionShape3D ccs && ccs.Shape is BoxShape3D bb) { cbox = bb; break; }
+                }
+            }
+            var cvol = ca?.GetNodeOrNull<World.AreaVolume>(e.name + "Volume");
+            Vector3 cp = ca != null ? ca.GlobalPosition : new Vector3(999f, 0f, 0f);
+            CampusRect cr = cbox != null ? CampusRect.FromCenterSize(cp.X, cp.Z, cbox.Size.X, cbox.Size.Z) : default;
+            bool ok = ca != null && cbox != null && cvol != null
+                      && cvol.Kind == AreaKind.TeachingBuildingCorridor && cvol.FloorIndex == e.floor
+                      && cp.DistanceTo(e.pos) < 0.01f && cbox.Size.DistanceTo(e.size) < 0.01f
+                      && cr.MinX >= e.host.MinX - 0.001f && cr.MaxX <= e.host.MaxX + 0.001f
+                      && cr.MinZ >= e.host.MinZ - 0.001f && cr.MaxZ <= e.host.MaxZ + 0.001f;
+            corOk &= ok;
+            corLog.Add($"{e.name}@({cp.X:0.00},{cp.Y:0.00},{cp.Z:0.00}) " +
+                       $"{cbox?.Size.X ?? 0:0.00}×{cbox?.Size.Y ?? 0:0.00}×{cbox?.Size.Z ?? 0:0.00}");
+        }
+        Check(corOk, $"P2-3 走廊语义体积 6 个按 CampusLayout 落三栋新薄壳内（{string.Join("；", corLog)}）");
+
+        // 室内门卫 6 名：根位 = path[0]、两条 waypoint 都落对应楼层走廊体积 XZ 内且 y 在楼层带（1F 0..2.85 / 2F 3.10..5.95）。
+        string[] guardNames = { "Guard_TB1_F1", "Guard_TB1_F2", "Guard_TB2_F1", "Guard_TB2_F2", "Guard_TB3_F1", "Guard_TB3_F2" };
+        bool indoorGuardOk = true;
+        var guardLog = new List<string>();
+        foreach (string gn in guardNames)
+        {
+            var g = spike.FindChild(gn, true, false) as NPC.SecurityGuardNPC;
+            bool ok = g != null && g.IsIndoorGuard && g.Path.Length == 2;
+            if (ok && g != null)
+            {
+                int gf = gn.EndsWith("_F2") ? 1 : 0;
+                float yLo = gf == 0 ? 0f : 3.10f, yHi = gf == 0 ? 2.85f : 5.95f;
+                ok &= g.GlobalPosition.DistanceTo(g.Path[0]) < 0.01f;
+                foreach (Vector3 wp in g.Path)
+                {
+                    bool inCor = false;
+                    foreach (var e in corSpec)
+                    {
+                        if (e.floor == gf && Mathf.Abs(wp.X - e.pos.X) <= e.size.X * 0.5f
+                            && Mathf.Abs(wp.Z - e.pos.Z) <= e.size.Z * 0.5f)
+                            inCor = true;
+                    }
+                    ok &= inCor && wp.Y >= yLo && wp.Y <= yHi;
+                }
+                guardLog.Add($"{gn}=({g.Path[0].X:0.00},{g.Path[0].Y:0.00},{g.Path[0].Z:0.00})→" +
+                             $"({g.Path[1].X:0.00},{g.Path[1].Y:0.00},{g.Path[1].Z:0.00})");
+            }
+            else
+            {
+                guardLog.Add($"{gn}=MISSING");
+            }
+            indoorGuardOk &= ok;
+        }
+        Check(indoorGuardOk, $"P2-3 室内门卫 6 名 waypoint 落新走廊体积 + 楼层带内（{string.Join("；", guardLog)}）");
+
+        // 1F 语义区优先级：门厅（净 2.0×2.85×0.9=5.13）> 走廊脊线（2.4×2.85×1.83=12.5）> 整层教室（192.6）。
+        var vHall = spike.FindChild("TeachHallVolume", true, false) as World.AreaVolume;
+        var vCls = spike.FindChild("Teach1F_ClassroomVolume", true, false) as World.AreaVolume;
+        var vSpine = spike.FindChild("TB1Corridor_F1Volume", true, false) as World.AreaVolume;
+        Check(vHall != null && vCls != null && vSpine != null
+              && vHall.Priority > vSpine.Priority && vSpine.Priority > vCls.Priority && vCls.Priority > 0,
+            $"P2-3 1F 语义区 Priority：门厅 {vHall?.Priority} > 走廊脊线 {vSpine?.Priority} > 教室 {vCls?.Priority}（小体积胜）");
+
+        // 室内专用资产落位：teach_partition @教室锚点、teach_hall_ceiling 底 2.62 @门厅中心；旧 teach_stairs 不再实例化。
+        Node3D? partitionNode = spike.FindChild("Teach1F_Partition", true, false) as Node3D;
+        Node3D? hallCeil = spike.FindChild("Teach1F_HallCeiling", true, false) as Node3D;
+        Check(partitionNode != null
+              && partitionNode.GlobalPosition.DistanceTo(new Vector3(CampusSpike.ClassroomAnchorX, 0f, CampusSpike.ClassroomAnchorZ)) < 0.01f
+              && hallCeil != null
+              && Mathf.Abs(hallCeil.GlobalPosition.X - CampusLayout.TeachHallCenter.X) < 0.01f
+              && Mathf.Abs(hallCeil.GlobalPosition.Y - CampusLayout.TeachHallSoffitBottomY) < 0.01f
+              && Mathf.Abs(hallCeil.GlobalPosition.Z - CampusLayout.TeachHallCenter.Z) < 0.01f
+              && spike.FindChild("Teach1F_Stairs", true, false) == null,
+            "P2-3 门厅隔墙/吊顶按新锚点落位（teach_partition @教室锚点 21.68,2.315；teach_hall_ceiling 底 2.62 @21.68,3.33），旧 teach_stairs 不再实例化");
+
+        // ── P2-4（2026-12-31）：光明院（可进入宿舍）冻结落位 / 薄壳 / 四层楼板 / 三段楼梯 / 走廊 / 外立面 ──
+        static (bool ok, Vector3 c, Vector3 s) BodyInfo(Node? n)
+        {
+            if (n is StaticBody3D sb && sb.GetChildCount() > 0
+                && sb.GetChild(0) is CollisionShape3D bcs && bcs.Shape is BoxShape3D bb)
+                return (true, sb.GlobalPosition, bb.Size);
+            return (false, Vector3.Zero, Vector3.Zero);
+        }
+        static void UnionAll(Node? n, ref Vector3 mn, ref Vector3 mx, ref int count, bool visibleOnly = true)
+        {
+            if (n == null) return;
+            if (n is MeshInstance3D self && (!visibleOnly || self.IsVisibleInTree()))
+                UnionWith(self, ref mn, ref mx, ref count);
+            foreach (Node c in n.FindChildren("*", "MeshInstance3D", true, false))
+            {
+                if (c is MeshInstance3D cmi && (!visibleOnly || cmi.IsVisibleInTree()))
+                    UnionWith(cmi, ref mn, ref mx, ref count);
+            }
+        }
+
+        CampusRect gm = CampusLayout.GuangMing.Bounds;       // 26.785..51.435 × -35.71..-33.19
+        CampusRect gmIn = CampusLayout.DormInteriorRect;     // 24.05×1.92 → 27.085..51.135 × -35.41..-33.49
+        float gmCx = CampusLayout.GuangMing.CenterX, gmCz = CampusLayout.GuangMing.CenterZ;
+
+        // (1) 碰撞盒 = 冻结 AABB（24.65×12×2.52 @(39.11,-34.45)）
+        Vector3 dcmn = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 dcmx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        int dHits = 0;
+        foreach (RelayoutCol c in cols)
+        {
+            if (c.Body != "DormitoryBuilding_Collider" || !c.Active) continue;
+            dcmn = new Vector3(Mathf.Min(dcmn.X, c.Min.X), Mathf.Min(dcmn.Y, c.Min.Y), Mathf.Min(dcmn.Z, c.Min.Z));
+            dcmx = new Vector3(Mathf.Max(dcmx.X, c.Max.X), Mathf.Max(dcmx.Y, c.Max.Y), Mathf.Max(dcmx.Z, c.Max.Z));
+            dHits++;
+        }
+        bool dormColOk = dHits > 0
+                         && Mathf.Abs(dcmn.X - gm.MinX) < 0.02f && Mathf.Abs(dcmx.X - gm.MaxX) < 0.02f
+                         && Mathf.Abs(dcmn.Z - gm.MinZ) < 0.02f && Mathf.Abs(dcmx.Z - gm.MaxZ) < 0.02f
+                         && Mathf.Abs(dcmn.Y - 0f) < 0.02f && Mathf.Abs(dcmx.Y - 12f) < 0.02f;
+        Check(dormColOk, $"P2-4 光明院碰撞盒 DormitoryBuilding_Collider = 冻结 AABB " +
+                         $"x[{dcmn.X:0.000},{dcmx.X:0.000}] y[{dcmn.Y:0.00},{dcmx.Y:0.00}] z[{dcmn.Z:0.000},{dcmx.Z:0.000}] " +
+                         $"size=({dcmx.X - dcmn.X:0.00}×{dcmx.Y - dcmn.Y:0.00}×{dcmx.Z - dcmn.Z:0.00}) hits={dHits}" +
+                         $"（冻结 24.65×12×2.52 @(39.11,-34.45)）");
+
+        // (1b) 净空 = 冻结内缩墙厚 0.30 → 24.05×1.92；旧 20m 进深净空 19.4×11.4 不再存在
+        Check(Mathf.Abs(gmIn.Width - 24.05f) < 0.01f && Mathf.Abs(gmIn.Depth - 1.92f) < 0.01f
+              && Mathf.Abs(gmIn.MinX - 27.085f) < 0.01f && Mathf.Abs(gmIn.MaxX - 51.135f) < 0.01f
+              && Mathf.Abs(gmIn.MinZ + 35.41f) < 0.01f && Mathf.Abs(gmIn.MaxZ + 33.49f) < 0.01f,
+            $"P2-4 光明院净空 = 冻结内缩 0.30 → 24.05×1.92 x[{gmIn.MinX:0.000},{gmIn.MaxX:0.000}] z[{gmIn.MinZ:0.00},{gmIn.MaxZ:0.00}]");
+
+        // (2) 外壳视觉：DormitoryBuilding AABB 精确 = 冻结包络 24.65×12×2.52；RoofTrim 24.65×0.6×2.52 @(39.11,12.3,-34.45)
+        bool shellGot = TryInstanceWorldAabb(spike.FindChild("DormitoryBuilding", true, false), out Vector3 smn, out Vector3 smx);
+        bool shellOk = shellGot
+                       && Mathf.Abs(smn.X - gm.MinX) < 0.02f && Mathf.Abs(smx.X - gm.MaxX) < 0.02f
+                       && Mathf.Abs(smn.Y) < 0.02f && Mathf.Abs(smx.Y - 12f) < 0.02f
+                       && Mathf.Abs(smn.Z - gm.MinZ) < 0.02f && Mathf.Abs(smx.Z - gm.MaxZ) < 0.02f;
+        Node? roofTrimNode = spike.FindChild("DormitoryBuilding_RoofTrim", true, false);
+        bool rtGot = TryInstanceWorldAabb(roofTrimNode, out Vector3 rmn, out Vector3 rmx);
+        bool roofOk = rtGot
+                      && Mathf.Abs(rmn.X - gm.MinX) < 0.03f && Mathf.Abs(rmx.X - gm.MaxX) < 0.03f
+                      && Mathf.Abs(rmn.Y - 12f) < 0.03f && Mathf.Abs(rmx.Y - 12.6f) < 0.03f
+                      && Mathf.Abs(rmn.Z - gm.MinZ) < 0.03f && Mathf.Abs(rmx.Z - gm.MaxZ) < 0.03f
+                      && roofTrimNode is Node3D rt3
+                      && rt3.GlobalPosition.DistanceTo(new Vector3(gmCx, 12.3f, gmCz)) < 0.01f;
+        Check(shellOk && roofOk,
+            $"P2-4 光明院外壳视觉 AABB=冻结包络：DormitoryBuilding x[{smn.X:0.000},{smx.X:0.000}] " +
+            $"y[{smn.Y:0.00},{smx.Y:0.00}] z[{smn.Z:0.000},{smx.Z:0.000}] size=({smx.X - smn.X:0.00}×{smx.Y - smn.Y:0.00}×{smx.Z - smn.Z:0.00})；" +
+            $"RoofTrim x[{rmn.X:0.000},{rmx.X:0.000}] y[{rmn.Y:0.00},{rmx.Y:0.00}] z[{rmn.Z:0.000},{rmx.Z:0.000}]");
+
+        // (3) 2F 四板 _Body（P2-4R 方案 A，应急梯宽 1.10）：南带通长 24.05×0.82 + 西段北带 3.30×1.10
+        //     + 东翼北带 16.95×1.10 + 平台北带 0.72×1.10；除井口 3.08×1.10 外拼满净空（W+S=西段全进深，N+S=东翼全进深，E+S=平台全进深）
+        Node? dorm2F = spike.FindChild("Dorm2F_Interior", true, false);
+        Node? dorm2FStair = spike.FindChild("Dorm2F_Stair", true, false);
+        bool slab2Ok = true;
+        var slabLog = new List<string>();
+        (string n, float cx, float sx, float cz, float sz)[] slab2Exp =
+        {
+            ("Dorm2F_Slab_S_Body", gmIn.CenterX, 24.05f, -33.90f, 0.82f),
+            ("Dorm2F_Slab_W_Body", 28.735f, 3.30f, -34.86f, 1.10f),
+            ("Dorm2F_Slab_N_Body", 42.66f, 16.95f, -34.86f, 1.10f),
+            ("Dorm2F_Slab_E_Body", 33.825f, 0.72f, -34.86f, 1.10f),
+        };
+        slab2Ok = true;
+        foreach (var e in slab2Exp)
+        {
+            Node? bn = spike.FindChild(e.n, true, false);
+            var bi = BodyInfo(bn);
+            Vector3 bc = bi.c, bs = bi.s;
+            bool ok = bi.ok
+                      && Mathf.Abs(bc.X - e.cx) < 0.02f && Mathf.Abs(bs.X - e.sx) < 0.02f
+                      && Mathf.Abs(bc.Y - 2.9f) < 0.02f && Mathf.Abs(bs.Y - 0.20f) < 0.02f
+                      && Mathf.Abs(bc.Z - e.cz) < 0.02f && Mathf.Abs(bs.Z - e.sz) < 0.02f
+                      && bn?.GetParent() == dorm2F;
+            slab2Ok &= ok;
+            slabLog.Add($"{e.n}={ok}@({bc.X:0.00},{bc.Y:0.00},{bc.Z:0.000}) {bs.X:0.00}×{bs.Y:0.00}×{bs.Z:0.00}");
+        }
+        Check(slab2Ok, $"P2-4R 2F 四板 _Body 按方案 A（梯宽 1.10）重切（板厚 0.20、顶 3.0，南带通长 0.82；井口 x[30.385,33.465] z[-35.41,-34.31]；{string.Join("；", slabLog)}）");
+
+        // 井口护栏（3/4F）核验在 (5)；此处先核 2F 井口四边开/合：井口处 2F 板边 = 净空地
+        bool wellClear = Mathf.Abs((33.465f - 30.385f) - CampusLayout.DormStairWellWidth) < 0.01f
+                         && Mathf.Abs((-34.31f + 35.41f) - CampusLayout.DormStairWellDepth) < 0.01f
+                         && Mathf.Abs(CampusLayout.DormStairWellMinZ - gmIn.MinZ) < 0.01f
+                         && Mathf.Abs(CampusLayout.DormSouthStripWidth - 0.82f) < 0.01f;
+        Check(wellClear, "P2-4R 楼梯井 3.08×1.10 贴北内墙（x 30.385..33.465 / z -35.41..-34.31），南带 z[-34.31,-33.49] 0.82m");
+
+        // (4) 2F 楼梯：11 级可见踏步（Step_i 摘到 Dorm2F_Stair 直接子级，AABB=0.28×h×1.2）+ 11 碰撞盒 StairStepBody_i
+        int stepVis = 0, stepBody = 0;
+        float step11Top = -1f, step1MinX = 999f, step11MaxX = -999f, step1MinZ = 999f, step1MaxZ = -999f;
+        if (dorm2FStair != null)
+        {
+            foreach (Node c in dorm2FStair.GetChildren())
+            {
+                string cn = c.Name.ToString();
+                if (c is MeshInstance3D && cn.StartsWith("Step_"))
+                {
+                    stepVis++;
+                    int idx = int.Parse(cn.Substring(5));
+                    if (TryInstanceWorldAabb(c, out Vector3 a, out Vector3 b))
+                    {
+                        if (idx == 1) { step1MinX = a.X; step1MinZ = a.Z; step1MaxZ = b.Z; }
+                        if (idx == 11) { step11Top = b.Y; step11MaxX = b.X; }
+                        if (Mathf.Abs((b.X - a.X) - 0.28f) > 0.01f || Mathf.Abs((b.Z - a.Z) - 1.10f) > 0.01f)
+                            stepVis += 100;
+                    }
+                }
+                else if (c is StaticBody3D && cn.StartsWith("StairStepBody_"))
+                {
+                    stepBody++;
+                }
+            }
+        }
+        Check(stepVis == 11 && stepBody == 11 && Mathf.Abs(step1MinX - 30.385f) < 0.01f
+              && Mathf.Abs(step11MaxX - 33.465f) < 0.01f && Mathf.Abs(step11Top - 2.75f) < 0.01f
+              && Mathf.Abs(step1MinZ + 35.41f) < 0.01f && Mathf.Abs(step1MaxZ + 34.31f) < 0.01f,
+            $"P2-4R 2F 楼梯可见 {stepVis} 级 / 碰撞 StairStepBody×{stepBody}，x0={step1MinX:0.000} x11max={step11MaxX:0.000} " +
+            $"z[{step1MinZ:0.00},{step1MaxZ:0.00}] 第 11 级顶 y={step11Top:0.000}（期望 z 带 -35.41..-34.31；run 0.28 / rise 0.25 / 宽 1.10）");
+
+        // 2F 斜面 Dorm2F_StairRamp（P2-4R 方案 A，梯宽 1.10）：长 sqrt(3.38²+3.0²)=4.52、41.59°、z 心 -34.86（贴北内墙）
+        Node? ramp2 = spike.FindChild("Dorm2F_StairRamp", true, false);
+        var r2 = BodyInfo(ramp2);
+        Vector3 r2c = r2.c, r2s = r2.s;
+        float ramp2Deg = (ramp2 as Node3D)?.RotationDegrees.Z ?? 0f;
+        bool ramp2Ok = r2.ok && ramp2 is Node3D
+                       && Mathf.Abs(r2c.X - 31.841f) < 0.02f && Mathf.Abs(r2c.Y - 1.425f) < 0.02f
+                       && Mathf.Abs(r2c.Z + 34.86f) < 0.02f
+                       && Mathf.Abs(r2s.Y - 0.2f) < 0.01f && Mathf.Abs(r2s.Z - 1.10f) < 0.01f
+                       && ramp2Deg > 40f && ramp2Deg < 45f
+                       && Mathf.Abs(ramp2Deg - 41.59f) < 0.15f;
+        Check(ramp2Ok, $"P2-4R 2F 斜面 Dorm2F_StairRamp 中心 ({r2c.X:0.000},{r2c.Y:0.000},{r2c.Z:0.00}) 长 {r2s.X:0.000}×厚 {r2s.Y:0.00}×宽 {r2s.Z:0.00} 倾角 {ramp2Deg:0.00}° <45°（z 心期望 -34.86）");
+
+        // 2F 栏板：Dorm2F_RailSeg_00..05 六段可见 + Dorm2F_Rail_{0,1}_Body 两碰撞盒收在梯带内（z -35.38 / -34.34，外侧面 = -35.41/-34.31）
+        int railSeg = 0;
+        for (int i = 0; i < 6; i++)
+            if (spike.FindChild($"Dorm2F_RailSeg_{i:00}", true, false) != null) railSeg++;
+        var r0 = BodyInfo(spike.FindChild("Dorm2F_Rail_0_Body", true, false));
+        var r1 = BodyInfo(spike.FindChild("Dorm2F_Rail_1_Body", true, false));
+        Vector3 r0c = r0.c, r0s = r0.s, r1c = r1.c, r1s = r1.s;
+        bool rail2Ok = railSeg == 6 && r0.ok && r1.ok
+                       && Mathf.Abs(r0c.X - 31.59f) < 0.02f && Mathf.Abs(r1c.X - 31.59f) < 0.02f
+                       && Mathf.Abs(r0s.Z - 0.06f) < 0.01f && Mathf.Abs(r1s.Z - 0.06f) < 0.01f
+                       && Mathf.Abs(r0c.Z + 35.38f) < 0.02f && Mathf.Abs(r1c.Z + 34.34f) < 0.02f
+                       && Mathf.Abs(r0c.Z - r0s.Z * 0.5f + 35.41f) < 0.01f
+                       && Mathf.Abs(r1c.Z + r1s.Z * 0.5f + 34.31f) < 0.01f
+                       && Mathf.Abs(r0s.X - 4.129f) < 0.02f;
+        Check(rail2Ok, $"P2-4R 2F 栏板 Seg×{railSeg} + Rail_0/1_Body 位于 z={r0c.Z:0.00}/{r1c.Z:0.00} x={r0c.X:0.00} 长 {r0s.X:0.00}（收在梯带 -35.41..-34.31）");
+
+        // (5) 3F/4F：Dorm3F/4F_Slab_N Position.Y=5.9/8.9（P1a 判据）；四板+平台 _Body E 16.95 自 34.185 起；WellRail 2/层
+        bool upOk = true;
+        var upLog = new List<string>();
+        foreach (float top in new[] { 6f, 9f })
+        {
+            int fl = (int)(top / 3f) + 1;
+            Node3D? slabN = spike.FindChild($"Dorm{fl}F_Slab_N", true, false) as Node3D;
+            bool nOk = slabN != null && Mathf.Abs(slabN.Position.Y - (top - 0.1f)) < 0.001f;
+            // P2-4R 方案 A（梯宽 1.10）3F/4F 五块板：W=西段全进深 3.30×1.92；S=井南带 3.08×0.82；
+            // E=东翼北带 16.95×1.10；N=东翼南带 16.95×0.82；StairPlatform=平台全进深 0.72×1.92。
+            bool slabsOk = true;
+            var slabsUpLog = new List<string>();
+            (string n, float cx, float sx, float cz, float sz)[] upExp =
+            {
+                ($"Dorm{fl}F_Slab_W_Body", 28.735f, 3.30f, -34.45f, 1.92f),
+                ($"Dorm{fl}F_Slab_S_Body", 31.925f, 3.08f, -33.90f, 0.82f),
+                ($"Dorm{fl}F_Slab_E_Body", 42.66f, 16.95f, -34.86f, 1.10f),
+                ($"Dorm{fl}F_Slab_N_Body", 42.66f, 16.95f, -33.90f, 0.82f),
+            };
+            foreach (var ue in upExp)
+            {
+                var ub = BodyInfo(spike.FindChild(ue.n, true, false));
+                bool uok = ub.ok
+                           && Mathf.Abs(ub.c.X - ue.cx) < 0.02f && Mathf.Abs(ub.s.X - ue.sx) < 0.02f
+                           && Mathf.Abs(ub.c.Y - (top - 0.1f)) < 0.02f && Mathf.Abs(ub.s.Y - 0.20f) < 0.02f
+                           && Mathf.Abs(ub.c.Z - ue.cz) < 0.02f && Mathf.Abs(ub.s.Z - ue.sz) < 0.02f;
+                slabsOk &= uok;
+                slabsUpLog.Add($"{ue.n}={uok}@({ub.c.X:0.00},{ub.c.Z:0.00}) {ub.s.X:0.00}×{ub.s.Z:0.00}");
+            }
+            var pB = BodyInfo(spike.FindChild($"Dorm{fl}F_StairPlatform_Body", true, false));
+            Vector3 pc = pB.c, ps = pB.s;
+            bool pOk = pB.ok
+                       && Mathf.Abs(pc.X - 33.825f) < 0.02f && Mathf.Abs(ps.X - 0.72f) < 0.02f
+                       && Mathf.Abs(pc.Z + 34.45f) < 0.02f && Mathf.Abs(ps.Z - 1.92f) < 0.02f
+                       && Mathf.Abs(pc.Y - (top - 0.1f)) < 0.02f && Mathf.Abs(ps.Y - 0.20f) < 0.02f;
+            var wRails = spike.FindChildren($"Dorm{fl}F_WellRail_*", "StaticBody3D", true, false);
+            var wBodies = new List<(Vector3 c, Vector3 s)>();
+            foreach (Node wr in wRails)
+            {
+                var wi = BodyInfo(wr);
+                if (wi.ok) wBodies.Add((wi.c, wi.s));
+            }
+            bool wOk = wBodies.Count == 2;
+            Vector3 w0c = Vector3.Zero, w0s = Vector3.Zero, w1c = Vector3.Zero, w1s = Vector3.Zero;
+            foreach (var (wc, ws) in wBodies)
+            {
+                if (Mathf.Abs(wc.Z + 35.37f) < 0.02f) { w0c = wc; w0s = ws; }
+                if (Mathf.Abs(wc.Z + 34.35f) < 0.02f) { w1c = wc; w1s = ws; }
+            }
+            wOk = wOk
+                  && Mathf.Abs(w0c.X - 31.925f) < 0.02f && Mathf.Abs(w0s.X - 3.08f) < 0.02f
+                  && Mathf.Abs(w0c.Z + 35.37f) < 0.02f && Mathf.Abs(w1c.Z + 34.35f) < 0.02f
+                  && Mathf.Abs(w0s.Z - 0.08f) < 0.01f && Mathf.Abs(w1s.Z - 0.08f) < 0.01f
+                  && w0c.Z - w0s.Z * 0.5f >= -35.411f && w1c.Z + w1s.Z * 0.5f <= -34.309f
+                  && Mathf.Abs(w0c.Y - (top + 0.45f)) < 0.02f;
+            upOk &= nOk && slabsOk && pOk && wOk;
+            upLog.Add($"{fl}F slabN.Y={slabN?.Position.Y ?? -1:0.000} {string.Join("/", slabsUpLog)} " +
+                      $"platform@({pc.X:0.000},{pc.Y:0.00},{pc.Z:0.00}) {ps.X:0.00}×{ps.Z:0.00} wellrail×{wBodies.Count}@z={w0c.Z:0.00}/{w1c.Z:0.00} x={w0c.X:0.00} {w0s.X:0.00}");
+            // 3F/4F 楼梯：11 StepBody + Ramp + 2 Rail body，visual 子节点 13（Step_1..11 + Rail_0/1）
+            Node? flt = spike.FindChild($"Dorm{fl}F_Stair", true, false);
+            int sb = 0, rl = 0, vs = 0;
+            Node? fltVis = flt?.FindChild($"Dorm{fl}F_StairVisual", true, false);
+            if (flt != null)
+            {
+                foreach (Node c in flt.GetChildren())
+                {
+                    if (c is StaticBody3D && c.Name.ToString().Contains("_StepBody_")) sb++;
+                    if (c is StaticBody3D && c.Name.ToString().Contains("_Rail_")) rl++;
+                }
+                if (fltVis != null)
+                {
+                    foreach (Node c in fltVis.FindChildren("Dorm" + $"{fl}F_Stair_Step_*", "MeshInstance3D", true, false)) vs++;
+                    foreach (Node c in fltVis.FindChildren("Dorm" + $"{fl}F_Stair_Rail_*", "MeshInstance3D", true, false)) vs++;
+                }
+            }
+            var fB = BodyInfo(spike.FindChild($"Dorm{fl}F_Stair_Ramp", true, false));
+            bool rmpOk = fB.ok
+                         && Mathf.Abs(fB.c.X - 31.841f) < 0.02f
+                         && Mathf.Abs(fB.c.Y - (top - 3f + 1.425f)) < 0.02f
+                         && Mathf.Abs(fB.c.Z + 34.86f) < 0.02f;
+            bool fltOk = sb == 11 && rl == 2 && vs == 13 && rmpOk;
+            upOk &= fltOk;
+            upLog.Add($"{fl}F stair StepBody×{sb} RailBody×{rl} visual={vs} ramp={rmpOk}");
+        }
+        Check(upOk, $"P2-4 3F/4F 楼板/平台/井口护栏/楼梯（{string.Join("；", upLog)}）");
+
+        // (6) 4F 走廊细节：#Label3D 新坐标（南内墙 z=-33.49）+ GLB 11 mesh 全落新走廊（x ≥ 34）
+        CampusRect inU = gmIn;
+        float southIn = inU.MaxZ;
+        Label3D? sign = spike.FindChild("Dorm4F_FloorSign", true, false) as Label3D;
+        Label3D? notice = spike.FindChild("Dorm4F_Notice_Text", true, false) as Label3D;
+        Label3D? fire = spike.FindChild("Dorm4F_FireBox_Label", true, false) as Label3D;
+        bool lblOk = sign != null && notice != null && fire != null
+                     && sign.Position.DistanceTo(new Vector3(35.08f, 10.9f, southIn - 0.02f)) < 0.01f
+                     && notice.Position.DistanceTo(new Vector3(41.35f, 10.55f, southIn - 0.064f)) < 0.01f
+                     && fire.Position.DistanceTo(new Vector3(37.08f, 10.12f, southIn - 0.175f)) < 0.01f;
+        Vector3 c4mn = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 c4mx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        int c4Count = 0;
+        UnionAll(spike.FindChild("Dorm4FCorridorDetailsKit", true, false), ref c4mn, ref c4mx, ref c4Count);
+        bool c4Ok = lblOk && c4Count == 11 && InsideFrozen(c4mn, c4mx, inU, 0.03f) && c4mn.X > 34.0f && c4mx.Y < 12.0f && c4mx.Y > 9.0f;
+        Check(c4Ok, $"P2-4 4F 走廊细节：标签 (35.08,10.90,{southIn - 0.02f:0.000})/(41.35,10.55,{southIn - 0.064f:0.000})/(37.08,10.12,{southIn - 0.175f:0.000})；" +
+                    $"GLB {c4Count} mesh 联合 AABB x[{c4mn.X:0.00},{c4mx.X:0.00}] y[{c4mn.Y:0.00},{c4mx.Y:0.00}] z[{c4mn.Z:0.00},{c4mx.Z:0.00}] ⊂ 净空");
+
+        // (7) 走廊素材：踢脚 CorridorSkirt_N/S @(42.66,3.06,-35.395/-33.505)；公告板 P2-4R 迁到 2F 平台东侧南内墙
+        //     CorridorBoard_Frame @(33.825,3.95,-33.51) yaw 180（原西墙 (27.105,3.95,-34.45) 改后落在 203 房内）
+        Node3D? skN = spike.FindChild("CorridorSkirt_N", true, false) as Node3D;
+        Node3D? skS = spike.FindChild("CorridorSkirt_S", true, false) as Node3D;
+        Node3D? board = spike.FindChild("CorridorBoard_Frame", true, false) as Node3D;
+        bool trimOk = skN != null && skS != null && board != null
+                      && skN.GlobalPosition.DistanceTo(new Vector3(42.66f, 3.06f, -35.395f)) < 0.02f
+                      && skS.GlobalPosition.DistanceTo(new Vector3(42.66f, 3.06f, -33.505f)) < 0.02f
+                      && Mathf.Abs(board.GlobalPosition.DistanceTo(new Vector3(33.825f, 3.95f, -33.51f))) < 0.02f
+                      && Mathf.Abs(Mathf.Abs(Mathf.Wrap(board.GlobalRotationDegrees.Y, -180f, 180f)) - 180f) < 0.5f;
+        Check(trimOk, $"P2-4R 2F 走廊踢脚 N/S @({skN?.GlobalPosition.X:0.00},{skN?.GlobalPosition.Y:0.00},{skN?.GlobalPosition.Z:0.000})/" +
+                      $"({skS?.GlobalPosition.X:0.00},{skS?.GlobalPosition.Y:0.00},{skS?.GlobalPosition.Z:0.000})；" +
+                      $"公告板 @({board?.GlobalPosition.X:0.000},{board?.GlobalPosition.Y:0.00},{board?.GlobalPosition.Z:0.00}) yaw={board?.GlobalRotationDegrees.Y ?? 0f:0.0}");
+
+        // (8) 走廊灯：2F 宿舍楼_F2_Bulb_00/01 + 3F/4F Dorm{n}F_CorridorBulb_00/01，x=42.66±5.2545 y=top+2.66 z=-34.45
+        bool bulbOk = true;
+        var bulbLog = new List<string>();
+        for (int b = 0; b < 2; b++)
+        {
+            float ex = 42.66f + (b == 0 ? -5.2545f : 5.2545f);
+            foreach (var (bn, ey) in new (string, float)[] { ($"宿舍楼_F2_Bulb_{b:00}", 5.66f), ($"Dorm3F_CorridorBulb_{b:00}", 8.66f), ($"Dorm4F_CorridorBulb_{b:00}", 11.66f) })
+            {
+                Node3D? bul = spike.FindChild(bn, true, false) as Node3D;
+                bool ok = bul != null && Mathf.Abs(bul.GlobalPosition.X - ex) < 0.01f
+                          && Mathf.Abs(bul.GlobalPosition.Y - ey) < 0.01f && Mathf.Abs(bul.GlobalPosition.Z + 34.45f) < 0.01f
+                          && bul.FindChild("Light", true, false) is OmniLight3D;
+                bulbOk &= ok;
+                bulbLog.Add($"{bn}=({bul?.GlobalPosition.X:0.000},{bul?.GlobalPosition.Y:0.00},{bul?.GlobalPosition.Z:0.00})");
+            }
+        }
+        Check(bulbOk, $"P2-4 走廊吸顶灯 6 盏落新走廊长轴（{string.Join("；", bulbLog)}）");
+
+        // (9) 窗光/WGlowD：WGlowD_0 (36.66,6.4,-33.3575) / WGlowD_1 (41.56,6.4,-33.3575) = 南 3F 排中两跨窗心
+        Node3D? glow0 = spike.FindChild("WGlowD_0", true, false) as Node3D;
+        Node3D? glow1 = spike.FindChild("WGlowD_1", true, false) as Node3D;
+        Check(glow0 != null && glow1 != null
+              && glow0.GlobalPosition.DistanceTo(new Vector3(36.66f, 6.4f, CampusLayout.DormGlowPaneZ)) < 0.01f
+              && glow1.GlobalPosition.DistanceTo(new Vector3(41.56f, 6.4f, CampusLayout.DormGlowPaneZ)) < 0.01f,
+            $"P2-4 WGlowD_0/1 对齐南 3F 排中两跨窗心 ({glow0?.GlobalPosition.X:0.00},{glow0?.GlobalPosition.Y:0.00},{glow0?.GlobalPosition.Z:0.000})/" +
+            $"({glow1?.GlobalPosition.X:0.00},{glow1?.GlobalPosition.Y:0.00},{glow1?.GlobalPosition.Z:0.000})");
+
+        // (10) 窗阵：Vis_DormWinFrameBatch / Vis_DormWinGlassBatch 各 20 实例（南 16 + 北 16 排布 = 8 跨 ×2 排 + 山墙 2 跨 ×2 排）
+        MultiMeshInstance3D? wf = spike.FindChild("Vis_DormWinFrameBatch", true, false) as MultiMeshInstance3D;
+        MultiMeshInstance3D? wg = spike.FindChild("Vis_DormWinGlassBatch", true, false) as MultiMeshInstance3D;
+        int wfInst = wf?.Multimesh?.InstanceCount ?? -1, wgInst = wg?.Multimesh?.InstanceCount ?? -1;
+        int holeChecks = CampusLayout.DormWindowRowY.Length * (CampusLayout.DormWindowOffsetsX.Length * 2 + 2);
+        Check(wfInst == 20 && wgInst == 20 && holeChecks == 20,
+            $"P2-4 宿舍窗阵 MultiMesh 实例数 Frame={wfInst} Glass={wgInst}（期望 20 = 长边 4 跨×2 排×南北 + 山墙 1 跨×2 排×东西）");
+
+        // (11) 外立面件全部收在冻结 AABB 内（XZ）：女儿墙 8 / 勒脚 5 / 雨棚 3 / 落水管 2 / 门牌 / 屋顶水箱 / 屋顶 AC 6 / 门套线槽（dorm_dressing 14）
+        Vector3 fmn = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 fmx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        var facadeLog = new List<string>();
+        bool facadeOk = true;
+        foreach (var (fn, want) in new (string, int)[]
+                 {
+                     ("Vis_DormPlinthLintel", 5), ("Vis_DoorCanopy_Dorm", 3),
+                     ("Vis_DormDressing", 14), ("Vis_RoofTank_Dorm", 9),
+                 })
+        {
+            Node? fnNode = spike.FindChild(fn, true, false);
+            Vector3 a = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 b = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            int cnt = 0;
+            UnionAll(fnNode, ref a, ref b, ref cnt);
+            bool ok = fnNode != null && (want < 0 || cnt == want) && cnt > 0 && InsideFrozen(a, b, gm);
+            facadeOk &= ok;
+            facadeLog.Add($"{fn}=n{cnt} x[{a.X:0.00},{b.X:0.00}] y[{a.Y:0.00},{b.Y:0.00}] z[{a.Z:0.00},{b.Z:0.00}] {(ok ? "OK" : "BAD")}");
+        }
+        // 女儿墙 8 件（Parapet_Dorm_F/B/L/R + ParapetCap_Dorm_F/B/L/R）被提升为立面组直接子级、按名逐件收冻结
+        {
+            var par8 = new List<(Vector3 mn, Vector3 mx)>();
+            int parCnt = 0;
+            Vector3 pa = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 pb = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            foreach (string pn in new[] { "Parapet_Dorm_F", "Parapet_Dorm_B", "Parapet_Dorm_L", "Parapet_Dorm_R",
+                                           "ParapetCap_Dorm_F", "ParapetCap_Dorm_B", "ParapetCap_Dorm_L", "ParapetCap_Dorm_R" })
+            {
+                Node? pnode = spike.FindChild(pn, true, false);
+                if (pnode is not MeshInstance3D) { parCnt -= 100; continue; }
+                if (TryInstanceWorldAabb(pnode, out Vector3 qa, out Vector3 qb))
+                {
+                    parCnt++;
+                    pa = new Vector3(Mathf.Min(pa.X, qa.X), Mathf.Min(pa.Y, qa.Y), Mathf.Min(pa.Z, qa.Z));
+                    pb = new Vector3(Mathf.Max(pb.X, qb.X), Mathf.Max(pb.Y, qb.Y), Mathf.Max(pb.Z, qb.Z));
+                }
+            }
+            bool ok = parCnt == 8 && InsideFrozen(pa, pb, gm) && pb.Y > 13.0f && pb.Y < 13.5f && pa.Y < 12.9f;
+            facadeOk &= ok;
+            facadeLog.Add($"Parapet_Dorm×{parCnt} x[{pa.X:0.00},{pb.X:0.00}] y[{pa.Y:0.00},{pb.Y:0.00}] z[{pa.Z:0.00},{pb.Z:0.00}] {(ok ? "OK" : "BAD")}");
+        }
+        foreach (string dn in new[] { "DrainPipe_Dorm_L", "DrainPipe_Dorm_R", "NamePlaque_Dorm" })
+        {
+            Node? dnNode = spike.FindChild(dn, true, false);
+            Vector3 a = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 b = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            int cnt = 0;
+            UnionAll(dnNode, ref a, ref b, ref cnt);
+            bool ok = dnNode != null && cnt > 0 && InsideFrozen(a, b, gm);
+            facadeOk &= ok;
+            facadeLog.Add($"{dn}=n{cnt} x[{a.X:0.00},{b.X:0.00}] y[{a.Y:0.00},{b.Y:0.00}] z[{a.Z:0.00},{b.Z:0.00}] {(ok ? "OK" : "BAD")}");
+        }
+        // 屋顶 AC 6 台（D_E/D_W/D_S1..S4）：根位 y=12.995，AABB XZ 收在冻结内、z 居中 -34.45
+        foreach (string ac in new[] { "D_E", "D_W", "D_S1", "D_S2", "D_S3", "D_S4" })
+        {
+            Node? acN = spike.FindChild("Vis_AC_" + ac, true, false);
+            Vector3 a = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 b = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            int cnt = 0;
+            UnionAll(acN, ref a, ref b, ref cnt);
+            bool ok = acN is Node3D ac3 && cnt == 3 && InsideFrozen(a, b, gm)
+                      && ac3.GlobalPosition.Y > 12.9f && ac3.GlobalPosition.Y < 13.05f
+                      && Mathf.Abs(ac3.GlobalPosition.Z + 34.45f) < 0.01f;
+            facadeOk &= ok;
+            facadeLog.Add($"Vis_AC_{ac}=n{cnt} y[{a.Y:0.00},{b.Y:0.00}] z[{a.Z:0.00},{b.Z:0.00}] {(ok ? "OK" : "BAD")}");
+        }
+        Check(facadeOk, $"P2-4 外立面件全部收在冻结 AABB 内（{string.Join("；", facadeLog)}）");
+        GD.Print("P2-4_DORM " + string.Join(" | ", facadeLog));
+
+        // ── P2-6（2027-01-01）：服务大楼（食堂）冻结落位 / L 形壳碰撞 / 室内 / 窗阵 / 锚点 ──
+        CampusRect sf = CampusLayout.ServiceFootprintRect;
+        float sfCx = CampusLayout.ServiceBuilding.CenterX, sfCz = CampusLayout.ServiceBuilding.CenterZ;
+        float sfT = CampusLayout.ServiceWallThickness, sfH = CampusLayout.ServiceShellHeight;
+        // (1) Canteen_Collider：8 个 BoxShape 子形状（campus 原点），union AABB = 冻结 L 外包 × [0,8.0]；
+        //     南墙正门 1.6×2.4 @x=59.14 无任何碰撞盒侵入（可穿门进 1F）。
+        StaticBody3D? p26Col = spike.FindChild("Canteen_Collider", true, false) as StaticBody3D;
+        Vector3 p26Cm = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 p26Cx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        int p26Shapes = 0, p26DoorBlocked = 0;
+        float p26DoorMinX = CampusLayout.ServiceDoorCenterX - CampusLayout.ServiceDoorWidth * 0.5f;
+        float p26DoorMaxX = CampusLayout.ServiceDoorCenterX + CampusLayout.ServiceDoorWidth * 0.5f;
+        float p26DoorZ0 = CampusLayout.ServiceSouthFaceZ - sfT, p26DoorZ1 = CampusLayout.ServiceSouthFaceZ;
+        if (p26Col != null)
+        {
+            foreach (Node ch in p26Col.GetChildren())
+            {
+                if (ch is not CollisionShape3D cs || cs.Shape is not BoxShape3D bs)
+                    continue;
+                p26Shapes++;
+                Vector3 cPos = cs.Position;
+                Vector3 half = bs.Size * 0.5f;
+                Vector3 mn = cPos - half, mx = cPos + half;
+                p26Cm = new Vector3(Mathf.Min(p26Cm.X, mn.X), Mathf.Min(p26Cm.Y, mn.Y), Mathf.Min(p26Cm.Z, mn.Z));
+                p26Cx = new Vector3(Mathf.Max(p26Cx.X, mx.X), Mathf.Max(p26Cx.Y, mx.Y), Mathf.Max(p26Cx.Z, mx.Z));
+                if (mn.X < p26DoorMaxX - 0.01f && mx.X > p26DoorMinX + 0.01f
+                    && mn.Y < CampusLayout.ServiceDoorHeight - 0.01f && mx.Y > 0.01f
+                    && mn.Z < p26DoorZ1 - 0.01f && mx.Z > p26DoorZ0 + 0.01f)
+                    p26DoorBlocked++;
+            }
+        }
+        bool p26ColOk = p26Col != null && p26Col.Position.Length() < 0.01f && p26Shapes == 8
+            && p26DoorBlocked == 0
+            && Mathf.Abs(p26Cm.X - sf.MinX) < 0.02f && Mathf.Abs(p26Cx.X - sf.MaxX) < 0.02f
+            && Mathf.Abs(p26Cm.Z - sf.MinZ) < 0.02f && Mathf.Abs(p26Cx.Z - sf.MaxZ) < 0.02f
+            && Mathf.Abs(p26Cm.Y) < 0.02f && Mathf.Abs(p26Cx.Y - sfH) < 0.02f;
+
+        // (2) Canteen 墙体视觉 mesh（= cant_shell_wall 改名）世界 AABB = 冻结 L 外包 14.75×12.03×8.0。
+        MeshInstance3D? p26Wall = spike.FindChild("Canteen", true, false) as MeshInstance3D;
+        bool p26WallGot = TryInstanceWorldAabb(p26Wall, out Vector3 p26Wm, out Vector3 p26Wx);
+        bool p26WallOk = p26WallGot
+            && Mathf.Abs(p26Wm.X - sf.MinX) < 0.01f && Mathf.Abs(p26Wx.X - sf.MaxX) < 0.01f
+            && Mathf.Abs(p26Wm.Y) < 0.01f && Mathf.Abs(p26Wx.Y - sfH) < 0.01f
+            && Mathf.Abs(p26Wm.Z - sf.MinZ) < 0.01f && Mathf.Abs(p26Wx.Z - sf.MaxZ) < 0.01f;
+
+        // (3) 外壳根 / 屋面女儿墙压顶 / 落水管 / 字牌新址（旧 (18,0,-45) 无残留）。
+        Node3D? p26Root = spike.FindChild("CanteenShellRoot", true, false) as Node3D;
+        bool p26RootOk = p26Root != null
+            && p26Root.GlobalPosition.DistanceTo(new Vector3(sfCx, 0f, sfCz)) < 0.01f;
+        MeshInstance3D? p26Sign = spike.FindChild("cant_shell_sign", true, false) as MeshInstance3D;
+        bool p26SignGot = TryInstanceWorldAabb(p26Sign, out Vector3 p26Sm, out Vector3 p26Sx);
+        bool p26SignOk = p26SignGot
+            && Mathf.Abs(p26Sm.X - CampusLayout.ServiceSignMinX) < 0.01f
+            && Mathf.Abs(p26Sx.X - (CampusLayout.ServiceSignMinX + CampusLayout.ServiceSignWidth)) < 0.01f
+            && Mathf.Abs(p26Sm.Y - CampusLayout.ServiceSignBottomY) < 0.01f
+            && Mathf.Abs(p26Sx.Y - CampusLayout.ServiceSignTopY) < 0.01f
+            && Mathf.Abs(p26Sm.Z - CampusLayout.ServiceSouthFaceZ) < 0.01f
+            && Mathf.Abs(p26Sx.Z - CampusLayout.ServiceSignFrontZ) < 0.01f;
+        var p26ShellNames = new[] { "Parapet_Canteen_F", "Parapet_Canteen_B", "Parapet_Canteen_L",
+            "Parapet_Canteen_R", "ParapetCap_Canteen_F", "ParapetCap_Canteen_B", "ParapetCap_Canteen_L",
+            "ParapetCap_Canteen_R", "Canteen_RoofTrim", "DrainPipe_Canteen_L", "DrainPipe_Canteen_R" };
+        bool p26TrimNamesOk = true;
+        foreach (string sn in p26ShellNames)
+            if (spike.FindChild(sn, true, false) is not MeshInstance3D)
+                p26TrimNamesOk = false;
+        bool p26TrimInside = true;
+        foreach (string sn in p26ShellNames)
+        {
+            if (spike.FindChild(sn, true, false) is not MeshInstance3D smi || !TryInstanceWorldAabb(smi, out var a, out var b))
+            { p26TrimInside = false; continue; }
+            // 冻结包络 ±0.03（窗台/门套外挑 3cm；落水管/压顶/屋面板全在包络内）
+            if (a.X < sf.MinX - 0.035f || b.X > sf.MaxX + 0.005f
+                || a.Z < sf.MinZ - 0.005f || b.Z > sf.MaxZ + 0.035f || a.Y < -0.005f)
+                p26TrimInside = false;
+        }
+        Check(p26ColOk && p26WallOk && p26RootOk && p26SignOk && p26TrimNamesOk && p26TrimInside,
+            $"P2-6 服务大楼 L 形壳碰撞+墙体 AABB：collider shapes={p26Shapes} 门洞阻挡={p26DoorBlocked} " +
+            $"union x[{p26Cm.X:0.000},{p26Cx.X:0.000}] y[{p26Cm.Y:0.000},{p26Cx.Y:0.000}] z[{p26Cm.Z:0.000},{p26Cx.Z:0.000}]；" +
+            $"Canteen wall x[{p26Wm.X:0.000},{p26Wx.X:0.000}] y[{p26Wm.Y:0.000},{p26Wx.Y:0.000}] z[{p26Wm.Z:0.000},{p26Wx.Z:0.000}]；" +
+            $"root={p26RootOk} sign={p26SignOk} 11 外装件={p26TrimNamesOk}/{p26TrimInside}");
+
+        // (4) 22 樘真模窗：W16×2 主批（Vis_WinFrameBatch/Vis_WinGlassBatch），W18×20 _Gable 批，窗台 22。
+        int p26F16 = (spike.FindChild("Vis_WinFrameBatch", true, false) as MultiMeshInstance3D)?.Multimesh?.InstanceCount ?? -1;
+        int p26G16 = (spike.FindChild("Vis_WinGlassBatch", true, false) as MultiMeshInstance3D)?.Multimesh?.InstanceCount ?? -1;
+        int p26F18 = (spike.FindChild("Vis_WinFrameBatch_Gable", true, false) as MultiMeshInstance3D)?.Multimesh?.InstanceCount ?? -1;
+        int p26G18 = (spike.FindChild("Vis_WinGlassBatch_Gable", true, false) as MultiMeshInstance3D)?.Multimesh?.InstanceCount ?? -1;
+        int p26Sill = (spike.FindChild("Vis_WinSillBatch", true, false) as MultiMeshInstance3D)?.Multimesh?.InstanceCount ?? -1;
+        int p26W18Def = CampusLayout.ServiceWindowsW18().Length, p26W16Def = CampusLayout.ServiceWindowsW16().Length;
+        bool p26WinOk = p26W18Def == CampusLayout.ServiceWindowCountW18 && p26W16Def == CampusLayout.ServiceWindowCountW16
+            && p26W18Def + p26W16Def == CampusLayout.ServiceWindowCountTotal
+            && p26F16 == p26W16Def && p26G16 == p26W16Def
+            && p26F18 == p26W18Def && p26G18 == p26W18Def
+            && p26Sill == CampusLayout.ServiceWindowCountTotal;
+
+        // (5) 入口/窗口/跑腿点/长椅/垃圾桶/高三办公室锚点。
+        Node3D? p26Cw = spike.FindChild("CanteenWindow", true, false) as Node3D;
+        Node3D? p26CwBody = p26Cw?.GetNodeOrNull<Node3D>("WindowBody");
+        bool p26CwOk = p26Cw != null
+            && p26Cw.GlobalPosition.DistanceTo(new Vector3(CampusLayout.ServiceDiningWindowX, 0f,
+                CampusLayout.ServiceDiningWindowZ)) < 0.01f
+            && Mathf.Abs(Mathf.Wrap(p26Cw.GlobalRotationDegrees.Y - CampusLayout.ServiceDiningWindowYaw,
+                -180f, 180f)) < 0.01f
+            && p26CwBody != null
+            && p26CwBody.GlobalPosition.DistanceTo(new Vector3(CampusLayout.ServiceDiningWindowX, 0.9f,
+                CampusLayout.ServiceSouthFaceZ + 0.25f)) < 0.01f; // 组 z -10.095 + 0.45 = -9.645 = SouthFace+0.25
+        Node3D? p26Door = spike.FindChild("CanteenDoor", true, false) as Node3D;
+        Node3D? p26Break = spike.FindChild("ErrandSource_CanteenWindow", true, false) as Node3D;
+        Node3D? p26Lunch = spike.FindChild("HelpSource_LunchBox", true, false) as Node3D;
+        Node3D? p26Bench = spike.FindChild("Bench_5", true, false) as Node3D;
+        Node3D? p26Can = spike.FindChild("TrashCan_3", true, false) as Node3D;
+        Node3D? p26Office = spike.FindChild("TeachersOffice", true, false) as Node3D;
+        Node3D? p26OfficeSign = spike.FindChild("Office_Sign", true, false) as Node3D;
+        bool p26AnchorsOk = p26CwOk
+            && p26Door != null && p26Door.GlobalPosition.DistanceTo(new Vector3(
+                CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceDoorAnchorZ)) < 0.01f
+            && p26Break != null && p26Break.GlobalPosition.DistanceTo(new Vector3(
+                CampusLayout.ServiceBreakfastWindowX, 0f, CampusLayout.ServiceBreakfastWindowZ)) < 0.01f
+            && p26Lunch != null && p26Lunch.GlobalPosition.DistanceTo(new Vector3(
+                CampusLayout.ServiceLunchBoxX, 0f, CampusLayout.ServiceLunchBoxZ)) < 0.01f
+            && p26Bench != null && p26Bench.GlobalPosition.DistanceTo(new Vector3(
+                CampusLayout.CanteenBenchX, 0f, CampusLayout.CanteenBenchZ)) < 0.01f
+            && p26Can != null && p26Can.GlobalPosition.DistanceTo(new Vector3(
+                CampusLayout.CanteenTrashCanX, 0f, CampusLayout.CanteenTrashCanZ)) < 0.01f
+            && p26Office != null && p26Office.Position.DistanceTo(new Vector3(
+                CampusLayout.TeachersOfficeOffsetX, 0f, CampusLayout.TeachersOfficeOffsetZ)) < 0.01f
+            && p26OfficeSign != null && p26OfficeSign.GlobalPosition.DistanceTo(new Vector3(
+                CampusLayout.TeachersOfficeCenterX - 2.52f, 2.40f,
+                CampusLayout.TeachersOfficeCenterZ)) < 0.01f;
+
+        // (6) 1F 就餐区：4 桌 + 8 凳 + 12 个 StaticBox 碰撞 + 3 盏灯（CanteenFill_14/18/22），全部落在 L 形净空内。
+        Node3D? p26Dining = spike.FindChild("CanteenDining", true, false) as Node3D;
+        int p26Tables = 0, p26Benches = 0, p26Bodies = 0, p26Outside = 0;
+        foreach (Node ch in p26Dining?.GetChildren() ?? new Godot.Collections.Array<Node>())
+        {
+            string cn = ch.Name.ToString();
+            if (ch is Node3D dn && (cn.StartsWith("CanteenTable_", StringComparison.Ordinal)
+                || cn.StartsWith("CanteenBench_", StringComparison.Ordinal)))
+            {
+                if (cn.StartsWith("CanteenTable_", StringComparison.Ordinal)) p26Tables++; else p26Benches++;
+                Vector3 gp = dn.GlobalPosition;
+                bool inWestLeg = gp.X >= sf.MinX + sfT && gp.X <= CampusLayout.ServiceNotchX - sfT
+                    && gp.Z >= CampusLayout.ServiceNotchZ - sfT && gp.Z <= sf.MaxZ - sfT;
+                bool inNorthBar = gp.X >= sf.MinX + sfT && gp.X <= sf.MaxX - sfT
+                    && gp.Z >= sf.MinZ + sfT && gp.Z <= CampusLayout.ServiceNotchZ - sfT;
+                if (!inWestLeg && !inNorthBar) p26Outside++;
+            }
+            else if (cn.StartsWith("CanteenTableBody_", StringComparison.Ordinal)
+                     || cn.StartsWith("CanteenBenchBody_", StringComparison.Ordinal))
+            {
+                p26Bodies++;
+            }
+        }
+        bool p26LightsOk = true;
+        foreach (var (ln, lp) in new (string, Vector3)[]
+                 {
+                     ("CanteenFill_14", new(sfCx - 4.5f, 3.4f, sfCz - 3.2f)),
+                     ("CanteenFill_18", new(sfCx + 2.8f, 3.4f, sfCz - 3.2f)),
+                     ("CanteenFill_22", new(sfCx - 3.9f, 3.4f, sfCz + 2.8f)),
+                 })
+        {
+            if (p26Dining?.FindChild(ln, true, false) is not OmniLight3D ol
+                || ol.Position.DistanceTo(lp) > 0.01f)
+                p26LightsOk = false;
+        }
+        bool p26DiningOk = p26Tables == 4 && p26Benches == 8 && p26Bodies == 12
+            && p26Outside == 0 && p26LightsOk;
+
+        // (7) 旧食堂位无残留：壳根/打饭窗/食堂门/办公室不再在旧 (18,-45)/(11.2,-49)/(10.5,-45)/(20,-27.5)。
+        bool p26OldGone = p26Root != null
+            && p26Root.GlobalPosition.DistanceTo(new Vector3(18f, 0f, -45f)) > 1f
+            && p26Cw != null && p26Cw.GlobalPosition.DistanceTo(new Vector3(11.2f, 0f, -49f)) > 1f
+            && p26Door != null && p26Door.GlobalPosition.DistanceTo(new Vector3(10.5f, 0f, -45f)) > 1f
+            && p26OfficeSign != null
+            && p26OfficeSign.GlobalPosition.DistanceTo(new Vector3(17.48f, 2.4f, -27.5f)) > 1f;
+
+        Check(p26WinOk, $"P2-6 服务大楼窗阵：W16 主批 框{p26F16}/玻璃{p26G16}（期望 {p26W16Def}）；" +
+            $"W18 _Gable 批 框{p26F18}/玻璃{p26G18}（期望 {p26W18Def}）；窗台 {p26Sill}（期望 {CampusLayout.ServiceWindowCountTotal}）");
+        Check(p26AnchorsOk, $"P2-6 服务大楼锚点：打饭窗({p26Cw?.GlobalPosition.X:0.00},{p26Cw?.GlobalPosition.Z:0.000}) " +
+            $"yaw{p26Cw?.GlobalRotationDegrees.Y:0}；CanteenDoor({p26Door?.GlobalPosition.X:0.00},{p26Door?.GlobalPosition.Z:0.000})；" +
+            $"早餐窗({p26Break?.GlobalPosition.X:0.00},{p26Break?.GlobalPosition.Z:0.000})；" +
+            $"便当柜({p26Lunch?.GlobalPosition.X:0.00},{p26Lunch?.GlobalPosition.Z:0.000})；" +
+            $"Bench_5({p26Bench?.GlobalPosition.X:0.00},{p26Bench?.GlobalPosition.Z:0.000})；" +
+            $"TrashCan_3({p26Can?.GlobalPosition.X:0.00},{p26Can?.GlobalPosition.Z:0.000})；" +
+            $"办公室平移({p26Office?.Position.X:0.00},{p26Office?.Position.Z:0.000})；Office_Sign({p26OfficeSign?.GlobalPosition.X:0.00},{p26OfficeSign?.GlobalPosition.Z:0.000})");
+        Check(p26DiningOk, $"P2-6 服务大楼 1F 就餐区：桌{p26Tables}/4 凳{p26Benches}/8 碰撞盒{p26Bodies}/12 " +
+            $"出净空={p26Outside} 灯 3={p26LightsOk}");
+        Check(p26OldGone, "P2-6 旧食堂 (18,-45)/打饭窗 (11.2,-49)/食堂门 (10.5,-45)/高三办公室 (20,-27.5) 旧址无残留");
+        bool p26OldEastWallHidden = true;
+        foreach (string hv in new[] { "Wall_East_-78", "Wall_East_16", "Pillar_E_Field", "BreachShell_East" })
+            if (spike.FindChild(hv, true, false) is not Node3D hvn || hvn.Visible)
+                p26OldEastWallHidden = false;
+        Check(p26OldEastWallHidden,
+            "P2-6 旧东围墙视觉（x=60 墙段/柱列/残墙）已隐藏，不再纵穿服务大楼 1F（P3-6 围墙重建复位）");
+
+        // ── P2-7（2027-01-01）：图书馆按冻结 L 形重导落位 / Library_Collider / 外壳 / 门窗 / 匾 / 家具 ──
+        CampusRect lf = CampusLayout.LibraryFootprintRect;
+        float lcx = CampusLayout.Library.CenterX, lcz = CampusLayout.Library.CenterZ;
+        float lT = CampusLayout.LibraryWallThickness, lH = CampusLayout.LibraryWallTopY;
+        float lMidZ = CampusLayout.LibraryMainBarSouthZ;
+        float lFloor = CampusLayout.LibraryFloorTopY;
+        // (1) Library_Collider：12 个 BoxShape，union AABB = 冻结 L 外包 × y[0,9.3]（坡道底可略低于 0）；
+        //     正门 3.2×3.7 @x=−23.585 通道无碰撞盒阻挡（Floor_Threshold 顶 0.6 是楼面不算阻挡）。
+        StaticBody3D? p27Col = spike.FindChild("Library_Collider", true, false) as StaticBody3D;
+        Vector3 p27Cm = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 p27Cx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        int p27Shapes = 0, p27DoorBlocked = 0;
+        float p27Dx0 = CampusLayout.LibraryDoorHoleMinX, p27Dx1 = CampusLayout.LibraryDoorHoleMaxX;
+        float p27DoorTop = CampusLayout.LibraryWallBaseY + CampusLayout.LibraryDoorHeight;
+        float p27DoorZ0 = lMidZ - lT, p27DoorZ1 = lMidZ;
+        if (p27Col != null)
+        {
+            foreach (Node ch in p27Col.GetChildren())
+            {
+                if (ch is not CollisionShape3D cs || cs.Shape is not BoxShape3D bs)
+                    continue;
+                p27Shapes++;
+                // 旋转形状（PorchRamp 绕 X 19.50°）按变换后 AABB 计（parent = campus 原点单位阵）。
+                Transform3D l27T = cs.Transform;
+                Basis l27B = l27T.Basis;
+                Vector3 l27He = bs.Size * 0.5f;
+                Vector3 l27Ext = new(
+                    Mathf.Abs(l27B.X.X) * l27He.X + Mathf.Abs(l27B.Y.X) * l27He.Y + Mathf.Abs(l27B.Z.X) * l27He.Z,
+                    Mathf.Abs(l27B.X.Y) * l27He.X + Mathf.Abs(l27B.Y.Y) * l27He.Y + Mathf.Abs(l27B.Z.Y) * l27He.Z,
+                    Mathf.Abs(l27B.X.Z) * l27He.X + Mathf.Abs(l27B.Y.Z) * l27He.Y + Mathf.Abs(l27B.Z.Z) * l27He.Z);
+                Vector3 l27Cp = l27T.Origin;
+                Vector3 l27Mn = l27Cp - l27Ext, l27Mx = l27Cp + l27Ext;
+                p27Cm = new Vector3(Mathf.Min(p27Cm.X, l27Mn.X), Mathf.Min(p27Cm.Y, l27Mn.Y), Mathf.Min(p27Cm.Z, l27Mn.Z));
+                p27Cx = new Vector3(Mathf.Max(p27Cx.X, l27Mx.X), Mathf.Max(p27Cx.Y, l27Mx.Y), Mathf.Max(p27Cx.Z, l27Mx.Z));
+                if (l27Mn.X < p27Dx1 - 0.02f && l27Mx.X > p27Dx0 + 0.02f
+                    && l27Mn.Y < p27DoorTop - 0.02f && l27Mx.Y > lFloor + 0.05f
+                    && l27Mn.Z < p27DoorZ1 - 0.02f && l27Mx.Z > p27DoorZ0 + 0.02f)
+                    p27DoorBlocked++;
+            }
+        }
+        bool p27ColOk = p27Col != null && p27Col.Position.Length() < 0.01f && p27Shapes == 12
+            && p27DoorBlocked == 0
+            && Mathf.Abs(p27Cm.X - lf.MinX) < 0.02f && Mathf.Abs(p27Cx.X - lf.MaxX) < 0.02f
+            && Mathf.Abs(p27Cm.Z - lf.MinZ) < 0.02f && Mathf.Abs(p27Cx.Z - lf.MaxZ) < 0.02f
+            && p27Cm.Y <= 0.001f && p27Cm.Y > -0.2f && Mathf.Abs(p27Cx.Y - lH) < 0.02f;
+
+        // (2) 外壳 6 件（L 形）+ 开门态门：union AABB = 冻结 L 外包 × [0,10.81]；门收在门廊内；Library 根在冻结中心。
+        bool p27ShellOk = true;
+        Vector3 p27Sm = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+        Vector3 p27Sx = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+        int p27ShellMeshes = 0;
+        foreach (string sn in new[] { "LibKit_ShellSlab", "LibKit_ShellNorth", "LibKit_ShellSouth",
+                     "LibKit_ShellEast", "LibKit_ShellWest", "LibKit_Canopy" })
+        {
+            if (spike.FindChild(sn, true, false) is not MeshInstance3D smi || !TryInstanceWorldAabb(smi, out var a, out var b))
+            { p27ShellOk = false; continue; }
+            p27ShellMeshes++;
+            p27Sm = new Vector3(Mathf.Min(p27Sm.X, a.X), Mathf.Min(p27Sm.Y, a.Y), Mathf.Min(p27Sm.Z, a.Z));
+            p27Sx = new Vector3(Mathf.Max(p27Sx.X, b.X), Mathf.Max(p27Sx.Y, b.Y), Mathf.Max(p27Sx.Z, b.Z));
+            if (!InsideFrozen(a, b, lf)) p27ShellOk = false;
+        }
+        bool p27ShellBounds = p27ShellMeshes == 6
+            && Mathf.Abs(p27Sm.X - lf.MinX) < 0.01f && Mathf.Abs(p27Sx.X - lf.MaxX) < 0.01f
+            && Mathf.Abs(p27Sm.Z - lf.MinZ) < 0.01f && Mathf.Abs(p27Sx.Z - lf.MaxZ) < 0.01f
+            && Mathf.Abs(p27Sm.Y) < 0.01f && Mathf.Abs(p27Sx.Y - CampusLayout.LibraryCapTopY) < 0.01f;
+        MeshInstance3D? p27Door = spike.FindChild("LibKit_Door", true, false) as MeshInstance3D;
+        bool p27DoorGot = TryInstanceWorldAabb(p27Door, out Vector3 p27Dm, out Vector3 p27Dx);
+        bool p27DoorOk = p27DoorGot && InsideFrozen(p27Dm, p27Dx, lf)
+            && Mathf.Abs(p27Dm.Y - 0.3f) < 0.01f && Mathf.Abs(p27Dx.Y - 4.02f) < 0.01f;
+        Node3D? p27Lib = spike.FindChild("Library", true, false) as Node3D;
+        bool p27LibOk = p27Lib != null && p27Lib.GlobalPosition.DistanceTo(new Vector3(lcx, 0f, lcz)) < 0.01f;
+
+        // (3) 匾 + 招牌：NamePlaque_Lib 世界 AABB = x[门中±1.05] y[6.975,7.825] z[南墙皮, +0.06]；LibrarySign 在南墙门上方。
+        Node? p27PlaqueNode = spike.FindChild("NamePlaque_Lib", true, false);
+        MeshInstance3D? p27Plaque = p27PlaqueNode as MeshInstance3D;
+        if (p27Plaque == null && p27PlaqueNode != null)
+            foreach (Node pn in p27PlaqueNode.FindChildren("*", "MeshInstance3D", true, false))
+                if (pn is MeshInstance3D pm2) { p27Plaque = pm2; break; }
+        bool p27PlaqueGot = TryInstanceWorldAabb(p27Plaque, out Vector3 p27Pm, out Vector3 p27Px);
+        bool p27PlaqueOk = p27PlaqueGot
+            && Mathf.Abs(p27Pm.X - (CampusLayout.LibraryDoorCenterX - 1.05f)) < 0.01f
+            && Mathf.Abs(p27Px.X - (CampusLayout.LibraryDoorCenterX + 1.05f)) < 0.01f
+            && Mathf.Abs(p27Pm.Y - 6.975f) < 0.01f && Mathf.Abs(p27Px.Y - 7.825f) < 0.01f
+            && Mathf.Abs(p27Pm.Z - lf.MaxZ) < 0.01f && Mathf.Abs(p27Px.Z - (lf.MaxZ + 0.06f)) < 0.01f;
+        var p27Sign = spike.FindChild("LibrarySign", true, false) as Label3D;
+        bool p27SignOk = p27Sign != null && p27Sign.Text == "图书馆"
+            && p27Sign.GlobalPosition.DistanceTo(new Vector3(CampusLayout.LibraryDoorCenterX,
+                CampusLayout.LibraryPlaqueY, lcz + CampusLayout.LibraryPlaqueLabelZ)) < 0.01f;
+
+        // (4) 12 樘高窗（南 F 6 + 北 B 6）：世界 AABB 落在对应窗洞（2.24×2.4×0.20，洞底 y=4.2）。
+        int p27WinF = 0, p27WinB = 0, p27WinBad = 0;
+        foreach (var (wx, wy, wz, wyaw) in CampusLayout.LibraryWindows())
+        {
+            bool front = wyaw < 90f;
+            string wn = (front ? "LibKit_WinF_" : "LibKit_WinB_") + WindowIdxOf(lcx, wx);
+            Node? wnode = spike.FindChild(wn, true, false);
+            Vector3 wa = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 wb = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            bool wgot = false;
+            if (wnode != null)
+            {
+                if (wnode is MeshInstance3D miSelf && TryInstanceWorldAabb(miSelf, out var sa, out var sb))
+                { wgot = true; wa = sa; wb = sb; }
+                foreach (Node cn in wnode.FindChildren("*", "MeshInstance3D", true, false))
+                {
+                    if (cn is MeshInstance3D cmi && TryInstanceWorldAabb(cmi, out var ca, out var cb2))
+                    {
+                        wa = new Vector3(Mathf.Min(wa.X, ca.X), Mathf.Min(wa.Y, ca.Y), Mathf.Min(wa.Z, ca.Z));
+                        wb = new Vector3(Mathf.Max(wb.X, cb2.X), Mathf.Max(wb.Y, cb2.Y), Mathf.Max(wb.Z, cb2.Z));
+                        wgot = true;
+                    }
+                }
+            }
+            if (!wgot)
+            { p27WinBad++; continue; }
+            if (front) p27WinF++; else p27WinB++;
+            if (Mathf.Abs((wa.X + wb.X) * 0.5f - wx) > 0.02f || Mathf.Abs((wa.Z + wb.Z) * 0.5f - wz) > 0.02f
+                || Mathf.Abs(wa.Y - wy) > 0.02f || Mathf.Abs(wb.Y - (wy + 2.4f)) > 0.02f)
+                p27WinBad++;
+        }
+        bool p27WinOk = p27WinF == 6 && p27WinB == 6 && p27WinBad == 0
+            && CountByPrefix(p27Lib, "LibWin_F_") == 6 && CountByPrefix(p27Lib, "LibWin_B_") == 6;
+
+        // (5) 室内家具：37 件旧资产实例（名沿用）+ 14 个 StaticBox 碰撞盒，全落主条净空 20.37×4.06 内；
+        //     逐类核落位（书架/借阅台/转角书架/4 桌/8 椅/4 台灯/6 吊灯/5 灯）。
+        int p27Furn = 0, p27Bodies = 0, p27Out = 0, p27BodiesOut = 0;
+        int p27ShelfD = 0, p27ShelfW = 0, p27Counter = 0, p27Corner = 0, p27Table = 0, p27Chair = 0, p27Lamp = 0, p27Pend = 0, p27Light = 0;
+        if (p27Lib != null)
+        {
+            foreach (Node ch in p27Lib.GetChildren())
+            {
+                string cn = ch.Name.ToString();
+                if (ch is StaticBody3D sb2 && cn.StartsWith("LibKit_", StringComparison.Ordinal) && cn.EndsWith("_Body", StringComparison.Ordinal))
+                {
+                    p27Bodies++;
+                    if (sb2.Position.X < CampusLayout.LibraryInteriorLocalMinX - 0.01f
+                        || sb2.Position.X > CampusLayout.LibraryInteriorLocalMaxX + 0.01f
+                        || sb2.Position.Z < CampusLayout.LibraryInteriorLocalMinZ - 0.01f
+                        || sb2.Position.Z > CampusLayout.LibraryInteriorLocalMaxZ + 0.01f)
+                        p27BodiesOut++;
+                    continue;
+                }
+                if (ch is not Node3D en || ch is Light3D)
+                    continue;
+                if (!cn.StartsWith("LibKit_", StringComparison.Ordinal))
+                    continue;
+                if (cn.StartsWith("LibKit_Shell", StringComparison.Ordinal) || cn.StartsWith("LibKit_Win", StringComparison.Ordinal)
+                    || cn == "LibKit_Canopy" || cn == "LibKit_Door")
+                    continue;
+                p27Furn++;
+                Vector3 lp = en.Position;
+                if (lp.X < CampusLayout.LibraryInteriorLocalMinX - 0.01f || lp.X > CampusLayout.LibraryInteriorLocalMaxX + 0.01f
+                    || lp.Z < CampusLayout.LibraryInteriorLocalMinZ - 0.01f || lp.Z > CampusLayout.LibraryInteriorLocalMaxZ + 0.01f)
+                    p27Out++;
+                if (cn.StartsWith("LibKit_ShelfDouble_", StringComparison.Ordinal)) p27ShelfD++;
+                else if (cn.StartsWith("LibKit_ShelfWall_", StringComparison.Ordinal)) p27ShelfW++;
+                else if (cn == "LibKit_Counter") p27Counter++;
+                else if (cn == "LibKit_ShelfCorner") p27Corner++;
+                else if (cn.StartsWith("LibKit_Table_", StringComparison.Ordinal)) p27Table++;
+                else if (cn.StartsWith("LibKit_Chair_", StringComparison.Ordinal)) p27Chair++;
+                else if (cn.StartsWith("LibKit_LampDesk_", StringComparison.Ordinal)) p27Lamp++;
+                else if (cn.StartsWith("LibKit_Pendant_", StringComparison.Ordinal)) p27Pend++;
+            }
+            foreach (Node ch in p27Lib.GetChildren())
+                if (ch is OmniLight3D && ch.Name.ToString().StartsWith("LibKit_InteriorLight_", StringComparison.Ordinal))
+                    p27Light++;
+        }
+        bool p27FurnOk = p27Furn == 32 && p27Light == 5 && p27Bodies == 14 && p27Out == 0 && p27BodiesOut == 0
+            && p27ShelfD == 6 && p27ShelfW == 2 && p27Counter == 1 && p27Corner == 1
+            && p27Table == 4 && p27Chair == 8 && p27Lamp == 4 && p27Pend == 6;
+
+        // (6) 旧址无残留：Library 根不再在 (−50.5, 0, −54)。
+        bool p27OldGone = p27Lib != null
+            && p27Lib.GlobalPosition.DistanceTo(new Vector3(-50.5f, 0f, -54f)) > 5f;
+
+        Check(p27ColOk, $"P2-7 图书馆 L 形壳碰撞：shapes={p27Shapes}/12 门洞阻挡={p27DoorBlocked} " +
+            $"union x[{p27Cm.X:0.000},{p27Cx.X:0.000}] y[{p27Cm.Y:0.000},{p27Cx.Y:0.000}] z[{p27Cm.Z:0.000},{p27Cx.Z:0.000}]");
+        Check(p27ShellOk && p27ShellBounds && p27DoorOk && p27LibOk,
+            $"P2-7 图书馆外壳 6 件+门：meshes={p27ShellMeshes}/6 union x[{p27Sm.X:0.000},{p27Sx.X:0.000}] " +
+            $"y[{p27Sm.Y:0.000},{p27Sx.Y:0.000}] z[{p27Sm.Z:0.000},{p27Sx.Z:0.000}] inside={p27ShellOk} " +
+            $"door=[{p27Dm.X:0.00},{p27Dx.X:0.00}]×y[{p27Dm.Y:0.00},{p27Dx.Y:0.00}]×z[{p27Dm.Z:0.00},{p27Dx.Z:0.00}] root={p27LibOk}");
+        Check(p27PlaqueOk && p27SignOk,
+            $"P2-7 图书馆匾/招牌：NamePlaque_Lib x[{p27Pm.X:0.000},{p27Px.X:0.000}] y[{p27Pm.Y:0.000},{p27Px.Y:0.000}] " +
+            $"z[{p27Pm.Z:0.000},{p27Px.Z:0.000}]；LibrarySign @({p27Sign?.GlobalPosition.X:0.00},{p27Sign?.GlobalPosition.Y:0.00},{p27Sign?.GlobalPosition.Z:0.000})");
+        Check(p27WinOk, $"P2-7 图书馆高窗：南 F {p27WinF}/6 北 B {p27WinB}/6 bad={p27WinBad} 占位壳 {CountByPrefix(p27Lib, "LibWin_F_")}+{CountByPrefix(p27Lib, "LibWin_B_")}");
+        Check(p27FurnOk, $"P2-7 图书馆室内家具：件{p27Furn}+灯{p27Light}/37 出净空={p27Out} 碰撞盒{p27Bodies}/14 出净空={p27BodiesOut} " +
+            $"[双面架{p27ShelfD} 靠墙架{p27ShelfW} 借阅台{p27Counter} 转角架{p27Corner} 桌{p27Table} 椅{p27Chair} 台灯{p27Lamp} 吊灯{p27Pend} 灯{p27Light}]");
+        Check(p27OldGone, "P2-7 图书馆旧址 (−50.5, 0, −54) 无残留（Library 根已在新冻结中心）");
+
+        // ── P3-1（2027-01-01）：主路网 + 标线（视觉面与 P1-3 碰撞同坐标；冻结表 §3.3/§3.4/§9）──
+        // headless dummy 渲染器读 MultiMesh 实例变换为 0，故只断言节点级事实：
+        // 实例数 / CustomAabb / MaterialOverride / 共享 shader 参数 / Mesh 尺寸与节点坐标。
+        static bool P31Rect(MultiMeshInstance3D? m, CampusRect r, float topY, float tol = 0.02f)
+        {
+            if (m?.Multimesh == null) return false;
+            Aabb b = m.Multimesh.CustomAabb;
+            return Mathf.Abs(b.Position.X - r.MinX) < tol && Mathf.Abs(b.Position.Z - r.MinZ) < tol
+                && Mathf.Abs(b.Size.X - r.Width) < tol && Mathf.Abs(b.Size.Z - r.Depth) < tol
+                && Mathf.Abs(b.Position.Y + b.Size.Y * 0.5f - topY) < 0.01f;
+        }
+        static float P31Top(MultiMeshInstance3D? m) => m?.Multimesh == null ? float.NaN
+            : m.Multimesh.CustomAabb.Position.Y + m.Multimesh.CustomAabb.Size.Y * 0.5f;
+        static int P31Inst(MultiMeshInstance3D? m) => m?.Multimesh?.InstanceCount ?? -1;
+
+        Material? p31Trim = DormitoryNotes.World.SiteTiles.Trim();
+        Material? p31GrassMat = GeometryKit.GetShaderCached("GroundGrass");
+        Material? p31MainMat = GeometryKit.GetShaderCached("MainRoadSurface");
+        Material? p31RoadMat = GeometryKit.GetShaderCached("RelayoutRoadSurface");
+
+        // (1) Ground 全幅 188×179（4m 地砖 47×45=2115 件，顶 0），补齐 x60–76 / z35–44 缺口；旧补丁已删。
+        MultiMeshInstance3D? p31Ground = spike.FindChild("Ground", true, false) as MultiMeshInstance3D;
+        ShaderMaterial? p31GrassSm = p31GrassMat as ShaderMaterial;
+        bool p31GrassParams = p31GrassSm != null
+            && Mathf.Abs(p31GrassSm.GetShaderParameter("road_center_x").AsSingle() - CampusLayout.LongMenRoad.CenterLine) < 0.01f
+            && Mathf.Abs(p31GrassSm.GetShaderParameter("road_half_width").AsSingle() - CampusLayout.LongMenRoad.Bounds.Width * 0.5f) < 0.01f
+            && Mathf.Abs(p31GrassSm.GetShaderParameter("road_z_min").AsSingle() - CampusLayout.LongMenRoad.Bounds.MinZ) < 0.01f
+            && Mathf.Abs(p31GrassSm.GetShaderParameter("road_z_max").AsSingle() - CampusLayout.LongMenRoad.Bounds.MaxZ) < 0.01f
+            && Mathf.Abs(p31GrassSm.GetShaderParameter("road_wear_width").AsSingle() - 1.8f) < 0.01f;
+        bool p31GroundOk = P31Rect(p31Ground, CampusLayout.GroundBounds, 0f, 0.05f)
+            && P31Inst(p31Ground) == CampusLayout.GroundTileCols * CampusLayout.GroundTileRows
+            && p31Ground?.MaterialOverride == p31GrassMat && p31GrassParams
+            && spike.FindChild("EastGateGroundPatch", true, false) == null;
+        Check(p31GroundOk, $"P3-1 Ground 扩铺 188×179：{P31Inst(p31Ground)}/{CampusLayout.GroundTileCols * CampusLayout.GroundTileRows} 件 " +
+            $"rect x[{CampusLayout.GroundBounds.MinX},{CampusLayout.GroundBounds.MaxX}] z[{CampusLayout.GroundBounds.MinZ},{CampusLayout.GroundBounds.MaxZ}] 顶 {P31Top(p31Ground):0.00} " +
+            $"grassParams={p31GrassParams} EastGateGroundPatch={(spike.FindChild("EastGateGroundPatch", true, false) == null ? "已删" : "残留")}");
+
+        // (2) 龙门路：MainRoad 名沿用（语义已变为龙门路主段），5 件，rect/顶 0.06 与 MainRoad_Collider 同坐标。
+        MultiMeshInstance3D? p31Lm = spike.FindChild("MainRoad", true, false) as MultiMeshInstance3D;
+        bool p31LmOk = P31Rect(p31Lm, CampusLayout.LongMenRoad.Bounds, CampusLayout.RoadVisualTopY)
+            && P31Inst(p31Lm) == CampusLayout.LongMenRoadCols * CampusLayout.LongMenRoadRows
+            && p31Lm?.MaterialOverride == p31MainMat && p31MainMat != null
+            && RelayoutBoxMatches(spike, "MainRoad_Collider", CampusLayout.LongMenRoad.Bounds,
+                CampusLayout.RoadVisualTopY, 0f, out _);
+        Check(p31LmOk, $"P3-1 龙门路 MainRoad（名沿用）：{P31Inst(p31Lm)}/{CampusLayout.LongMenRoadCols * CampusLayout.LongMenRoadRows} 件 " +
+            $"rect x[{CampusLayout.LongMenRoad.Bounds.MinX:0.000},{CampusLayout.LongMenRoad.Bounds.MaxX:0.000}] " +
+            $"z[{CampusLayout.LongMenRoad.Bounds.MinZ:0.00},{CampusLayout.LongMenRoad.Bounds.MaxZ:0.00}] 顶 {P31Top(p31Lm):0.000} " +
+            $"共享 MainRoadSurface={p31Lm?.MaterialOverride == p31MainMat} 碰撞同 rect={RelayoutBoxMatches(spike, "MainRoad_Collider", CampusLayout.LongMenRoad.Bounds, CampusLayout.RoadVisualTopY, 0f, out _)}");
+
+        // (3) 蓝田路（14 件/顶 0.06）+ 继春路（6 件）/风通路（3 件，示意薄铺顶 0.02，U5 暂记「风通路」）。
+        MultiMeshInstance3D? p31Lt = spike.FindChild("LanTianRoad", true, false) as MultiMeshInstance3D;
+        MultiMeshInstance3D? p31Jc = spike.FindChild("JiChunRoad", true, false) as MultiMeshInstance3D;
+        MultiMeshInstance3D? p31Ft = spike.FindChild("FengTongRoad", true, false) as MultiMeshInstance3D;
+        ShaderMaterial? p31MainSm = p31MainMat as ShaderMaterial;
+        ShaderMaterial? p31RoadSm = p31RoadMat as ShaderMaterial;
+        bool p31ShaderNeutral = p31MainSm != null && p31RoadSm != null
+            && Mathf.Abs(p31MainSm.GetShaderParameter("half_width").AsSingle() - 60f) < 0.01f
+            && Mathf.Abs(p31MainSm.GetShaderParameter("edge_strength").AsSingle()) < 0.001f
+            && Mathf.Abs(p31RoadSm.GetShaderParameter("half_width").AsSingle() - 60f) < 0.01f
+            && Mathf.Abs(p31RoadSm.GetShaderParameter("edge_strength").AsSingle()) < 0.001f;
+        bool p31LtOk = P31Rect(p31Lt, CampusLayout.LanTianRoad.Bounds, CampusLayout.RoadVisualTopY)
+            && P31Inst(p31Lt) == CampusLayout.LanTianRoadCols && p31Lt?.MaterialOverride == p31RoadMat
+            && p31RoadMat != null && p31ShaderNeutral;
+        Check(p31LtOk, $"P3-1 蓝田路：{P31Inst(p31Lt)}/{CampusLayout.LanTianRoadCols} 件 " +
+            $"rect x[{CampusLayout.LanTianRoad.Bounds.MinX:0.00},{CampusLayout.LanTianRoad.Bounds.MaxX:0.00}] " +
+            $"z[{CampusLayout.LanTianRoad.Bounds.MinZ:0.000},{CampusLayout.LanTianRoad.Bounds.MaxZ:0.000}] 顶 {P31Top(p31Lt):0.000} " +
+            $"共享 RelayoutRoadSurface={p31Lt?.MaterialOverride == p31RoadMat} shaderNeutral={p31ShaderNeutral}");
+        bool p31SchematicOk = P31Rect(p31Jc, CampusLayout.JiChunRoad.Bounds, CampusLayout.SchematicRoadTopY)
+            && P31Inst(p31Jc) == CampusLayout.JiChunRoadCols && p31Jc?.MaterialOverride == p31RoadMat
+            && P31Rect(p31Ft, CampusLayout.FengTongRoad.Bounds, CampusLayout.SchematicRoadTopY)
+            && P31Inst(p31Ft) == CampusLayout.FengTongRoadRows && p31Ft?.MaterialOverride == p31RoadMat;
+        Check(p31SchematicOk, $"P3-1 继春路/风通路（示意路，顶 {CampusLayout.SchematicRoadTopY:0.00}）：" +
+            $"继春路 {P31Inst(p31Jc)}/{CampusLayout.JiChunRoadCols} 件 z[{CampusLayout.JiChunRoad.Bounds.MinZ:0.00},{CampusLayout.JiChunRoad.Bounds.MaxZ:0.00}]；" +
+            $"风通路 {P31Inst(p31Ft)}/{CampusLayout.FengTongRoadRows} 件 x[{CampusLayout.FengTongRoad.Bounds.MinX:0.00},{CampusLayout.FengTongRoad.Bounds.MaxX:0.00}] z[{CampusLayout.FengTongRoad.Bounds.MinZ:0.00},{CampusLayout.FengTongRoad.Bounds.MaxZ:0.00}]");
+
+        // (4) 三栋教学楼南侧步道：Path_Teaching 名沿用＝冻结带 30 件（顶 0.06，与 TeachingSouthWalk_Collider 同 rect）+
+        //     6 条门前后基座收口 TeachApron_<Id>_L/R（避 1.2m 门洞，落 body.MaxZ→步道北缘）。
+        MultiMeshInstance3D? p31Walk = spike.FindChild("Path_Teaching", true, false) as MultiMeshInstance3D;
+        bool p31WalkOk = P31Rect(p31Walk, CampusLayout.TeachingSouthWalk.Bounds, CampusLayout.RoadVisualTopY)
+            && P31Inst(p31Walk) == CampusLayout.TeachingSouthWalkCols
+            && p31Walk?.MaterialOverride == p31Trim && p31Walk?.GetParent()?.Name == "TeachingScaleRoot"
+            && RelayoutBoxMatches(spike, "TeachingSouthWalk_Collider", CampusLayout.TeachingSouthWalk.Bounds,
+                CampusLayout.RoadVisualTopY, 0f, out _);
+        Check(p31WalkOk, $"P3-1 教学南步道 Path_Teaching（名沿用）：{P31Inst(p31Walk)}/{CampusLayout.TeachingSouthWalkCols} 件 " +
+            $"rect x[{CampusLayout.TeachingSouthWalk.Bounds.MinX:0.00},{CampusLayout.TeachingSouthWalk.Bounds.MaxX:0.00}] " +
+            $"z[{CampusLayout.TeachingSouthWalk.Bounds.MinZ:0.00},{CampusLayout.TeachingSouthWalk.Bounds.MaxZ:0.00}] 顶 {P31Top(p31Walk):0.000} " +
+            $"Trim={p31Walk?.MaterialOverride == p31Trim} parent={p31Walk?.GetParent()?.Name} 碰撞同 rect={RelayoutBoxMatches(spike, "TeachingSouthWalk_Collider", CampusLayout.TeachingSouthWalk.Bounds, CampusLayout.RoadVisualTopY, 0f, out _)}");
+
+        int p31ApronOk = 0;
+        int p31ApronInst = 0;
+        float p31DoorHalf = CampusLayout.TeachDoorWidth * 0.5f;
+        foreach (CampusBuilding b in new[] { CampusLayout.HuiWen, CampusLayout.HongWen, CampusLayout.TengWen })
+        {
+            CampusRect body = CampusLayout.TeachingBodyBounds(b);
+            for (int i = 0; i < 2; i++)
+            {
+                string sfx = i == 0 ? "L" : "R";
+                if (spike.FindChild($"TeachApron_{b.Id}_{sfx}", true, false) is not MultiMeshInstance3D ap
+                    || ap.Multimesh == null)
+                    continue;
+                Aabb ab = ap.Multimesh.CustomAabb;
+                float top = P31Top(ap);
+                bool zOk = Mathf.Abs(ab.Position.Z - body.MaxZ) < 0.03f
+                    && ab.End.Z <= CampusLayout.TeachingSouthWalk.Bounds.MinZ + 0.03f
+                    && ab.End.Z >= CampusLayout.TeachingSouthWalk.Bounds.MinZ - 0.03f;
+                bool sideOk = i == 0
+                    ? ab.End.X <= b.CenterX - p31DoorHalf + 0.03f && ab.Position.X >= body.MinX - 0.03f
+                    : ab.Position.X >= b.CenterX + p31DoorHalf - 0.03f && ab.End.X <= body.MaxX + 0.03f;
+                if (zOk && sideOk && Mathf.Abs(top - CampusLayout.RoadVisualTopY) < 0.01f
+                    && ap.MaterialOverride == p31Trim && ap.Multimesh.InstanceCount >= 1)
+                {
+                    p31ApronOk++;
+                    p31ApronInst += ap.Multimesh.InstanceCount;
+                }
+            }
+        }
+        Check(p31ApronOk == 6, $"P3-1 教学楼门前基座收口 TeachApron_<Id>_L/R：{p31ApronOk}/6 条 " +
+            $"（共 {p31ApronInst} 件，z [body.MaxZ={CampusLayout.TeachingBodyBounds(CampusLayout.HuiWen).MaxZ:0.000}, 步道北缘 {CampusLayout.TeachingSouthWalk.Bounds.MinZ:0.00}]，" +
+            $"避 {CampusLayout.TeachDoorWidth:0.0}m 门洞，顶 {CampusLayout.RoadVisualTopY:0.00}，共享 Trim）");
+
+        // (5) 校友广场铺装 20 件（顶 0.022）+ 示意环线步道（0.90m 宽，跳过 0.78m 西缝段 4 与蓝田路重合段 8/9）。
+        MultiMeshInstance3D? p31Alumni = spike.FindChild("AlumniPlaza_Paving", true, false) as MultiMeshInstance3D;
+        bool p31AlumniOk = P31Rect(p31Alumni, CampusLayout.AlumniPlaza.Bounds, CampusLayout.AlumniPlazaPavingTopY)
+            && P31Inst(p31Alumni) == CampusLayout.AlumniPlazaSlabCols * CampusLayout.AlumniPlazaSlabRows
+            && p31Alumni?.MaterialOverride == p31Trim;
+        Check(p31AlumniOk, $"P3-1 校友广场铺装：{P31Inst(p31Alumni)}/{CampusLayout.AlumniPlazaSlabCols * CampusLayout.AlumniPlazaSlabRows} 件 " +
+            $"rect x[{CampusLayout.AlumniPlaza.Bounds.MinX:0.00},{CampusLayout.AlumniPlaza.Bounds.MaxX:0.00}] " +
+            $"z[{CampusLayout.AlumniPlaza.Bounds.MinZ:0.00},{CampusLayout.AlumniPlaza.Bounds.MaxZ:0.00}] 顶 {P31Top(p31Alumni):0.000} Trim={p31Alumni?.MaterialOverride == p31Trim}");
+
+        MultiMeshInstance3D? p31Ring = spike.FindChild("RingRoad_Paving", true, false) as MultiMeshInstance3D;
+        int p31RingExpected = 0;
+        var p31Pts = CampusLayout.RingRoad.Points;
+        foreach (int s in CampusLayout.RingPathPavedSegmentStarts)
+        {
+            if (s < 0 || s + 1 >= p31Pts.Count) continue;
+            float dx = p31Pts[s + 1].X - p31Pts[s].X, dz = p31Pts[s + 1].Z - p31Pts[s].Z;
+            float len = Mathf.Sqrt(dx * dx + dz * dz);
+            if (len < 0.05f) continue;
+            p31RingExpected += Mathf.Max(1, Mathf.RoundToInt(len / 2.5f));
+        }
+        bool p31RingOk = P31Inst(p31Ring) == p31RingExpected && p31RingExpected > 0
+            && Mathf.Abs(P31Top(p31Ring) - CampusLayout.RingPathTopY) < 0.01f
+            && p31Ring?.MaterialOverride == p31Trim
+            && CountCollisionDescendants(p31Ring!) == 0
+            && !Array.Exists(CampusLayout.RingPathPavedSegmentStarts, s => s == CampusLayout.RingPathGapSegmentStart);
+        Check(p31RingOk, $"P3-1 示意环线步道 RingRoad_Paving：{P31Inst(p31Ring)}/{p31RingExpected} 件 " +
+            $"顶 {P31Top(p31Ring):0.000} Trim={p31Ring?.MaterialOverride == p31Trim} 跳过西缝段 {CampusLayout.RingPathGapSegmentStart} " +
+            $"（铺 {string.Join("/", CampusLayout.RingPathPavedSegmentStarts)} 段）零碰撞={p31Ring != null && CountCollisionDescendants(p31Ring) == 0}");
+
+        // (6) 路缘石 230 / 雨水篦子 20（节点名沿用，共享 Trim，零碰撞）。
+        MultiMeshInstance3D? p31Curb = spike.FindChild("Site_CurbLine", true, false) as MultiMeshInstance3D;
+        MultiMeshInstance3D? p31Grate = spike.FindChild("Site_DrainGrates", true, false) as MultiMeshInstance3D;
+        bool p31CurbOk = P31Inst(p31Curb) == 230 && p31Curb?.MaterialOverride == p31Trim
+            && p31Curb != null && CountCollisionDescendants(p31Curb) == 0
+            && P31Inst(p31Grate) == 20 && p31Grate?.MaterialOverride == p31Trim
+            && p31Grate != null && CountCollisionDescendants(p31Grate) == 0
+            && p31Grate.CastShadow == GeometryInstance3D.ShadowCastingSetting.Off;
+        Check(p31CurbOk, $"P3-1 路缘石/雨水篦子：Site_CurbLine {P31Inst(p31Curb)}/230 件、Site_DrainGrates {P31Inst(p31Grate)}/20 件" +
+            $"（顶 {CampusLayout.RoadCurbTopY:0.000}/{CampusLayout.RoadGrateTopY:0.000}，共享 Trim，零碰撞，篦子不投影）");
+
+        // (7) 东门标线：斑马线 6 道 + 停止线 1 条（全部 z>30，旧南门/旧主轴无残留）；零碰撞。
+        Node? p31MarkGroup = spike.FindChild("Vis_RoadMarkings", true, false);
+        MeshInstance3D? p31Stop = spike.FindChild("Vis_StopLine", true, false) as MeshInstance3D;
+        float[] p31CrossXs = CampusLayout.EastGateCrosswalkCenterXs();
+        int p31BarsOk = 0;
+        Material? p31Paint = null;
+        bool p31BarsZOk = true;
+        for (int i = 0; i < p31CrossXs.Length; i++)
+        {
+            if (spike.FindChild($"Vis_Crosswalk_{i:00}", true, false) is MeshInstance3D bar && bar.Mesh != null)
+            {
+                Vector3 bs = bar.Mesh.GetAabb().Size;
+                if (Mathf.Abs(bar.GlobalPosition.X - p31CrossXs[i]) < 0.01f
+                    && Mathf.Abs(bar.GlobalPosition.Z - CampusLayout.EastGateCrosswalkCenterZ) < 0.01f
+                    && Mathf.Abs(bar.GlobalPosition.Y - CampusLayout.RoadMarkTopY) < 0.005f
+                    && Mathf.Abs(bar.Scale.X - CampusLayout.EastGateCrosswalkBarScaleX) < 0.002f
+                    && Mathf.Abs(bs.X - CampusLayout.EastGateCrosswalkBarModuleWidth) < 0.01f
+                    && Mathf.Abs(bs.Z - CampusLayout.EastGateCrosswalkBarModuleLength) < 0.01f
+                    && bs.Y > 0.004f)
+                    p31BarsOk++;
+                if (p31Paint == null) p31Paint = bar.MaterialOverride;
+                if (bar.MaterialOverride != p31Paint) p31BarsZOk = false;
+                if (bar.GlobalPosition.Z < 30f) p31BarsZOk = false;
+            }
+        }
+        bool p31StopOk = p31Stop != null && p31Stop.Mesh != null
+            && Mathf.Abs(p31Stop.GlobalPosition.X - CampusLayout.LongMenRoad.CenterLine) < 0.01f
+            && Mathf.Abs(p31Stop.GlobalPosition.Z - CampusLayout.EastGateStopLineCenterZ) < 0.01f
+            && Mathf.Abs(p31Stop.GlobalPosition.Y - CampusLayout.RoadMarkTopY) < 0.005f
+            && Mathf.Abs(p31Stop.Scale.X - CampusLayout.EastGateStopLineSpanX) < 0.01f
+            && Mathf.Abs(p31Stop.Scale.Z - CampusLayout.EastGateStopLineScaleZ) < 0.01f
+            && p31Stop.MaterialOverride == p31Paint && p31Paint != null
+            && GeometryKit.IsSharedMaterial(p31Paint)
+            && p31Stop.GlobalPosition.Z > 30f;
+        bool p31OldMarksGone = true;
+        foreach (Node n in spike.FindChildren("*", "", true, false))
+        {
+            string nn = n.Name.ToString();
+            if ((nn.StartsWith("Vis_Crosswalk_", StringComparison.Ordinal) || nn == "Vis_StopLine")
+                && n is Node3D n3 && n3.GlobalPosition.Z < 30f)
+                p31OldMarksGone = false;
+        }
+        bool p31MarksOk = CountByPrefix(spike, "Vis_Crosswalk_") == CampusLayout.EastGateCrosswalkBarCount
+            && p31BarsOk == CampusLayout.EastGateCrosswalkBarCount && p31BarsZOk
+            && p31StopOk && p31OldMarksGone
+            && p31MarkGroup != null && CountCollisionDescendants(p31MarkGroup) == 0;
+        Check(p31MarksOk, $"P3-1 东门标线：斑马线 {p31BarsOk}/{CampusLayout.EastGateCrosswalkBarCount} 道（实宽 {CampusLayout.EastGateCrosswalkBarWidth:0.000}m，" +
+            $"中心 z={CampusLayout.EastGateCrosswalkCenterZ:0.00}，x 对称 {CampusLayout.LongMenRoad.CenterLine:0.00}）" +
+            $"停止线 x={p31Stop?.GlobalPosition.X:0.00} z={p31Stop?.GlobalPosition.Z:0.00} 跨 {p31Stop?.Scale.X:0.00}m " +
+            $"共享白漆={p31Paint != null && GeometryKit.IsSharedMaterial(p31Paint)} 旧南门无残留={p31OldMarksGone} 零碰撞={p31MarkGroup != null && CountCollisionDescendants(p31MarkGroup) == 0}");
+
+        // (8) 路面天气化：4 修补块 + 4 井盖全部落在新路网两条沥青路带内，零碰撞。
+        Node? p31WeatherGroup = spike.FindChild("Vis_RoadWeathering", true, false);
+        static bool P31InAsphalt(float x, float z)
+        {
+            CampusRect lmR = CampusLayout.LongMenRoad.Bounds, ltR = CampusLayout.LanTianRoad.Bounds;
+            return (x >= lmR.MinX - 0.05f && x <= lmR.MaxX + 0.05f && z >= lmR.MinZ - 0.05f && z <= lmR.MaxZ + 0.05f)
+                || (x >= ltR.MinX - 0.05f && x <= ltR.MaxX + 0.05f && z >= ltR.MinZ - 0.05f && z <= ltR.MaxZ + 0.05f);
+        }
+        int p31PatchOk = 0, p31ManholeOk = 0;
+        Material? p31PatchMat = null;
+        for (int i = 0; i < 4; i++)
+        {
+            if (spike.FindChild($"Vis_RoadPatch_{i:00}", true, false) is MeshInstance3D patch)
+            {
+                Vector3 p = patch.GlobalPosition;
+                if (P31InAsphalt(p.X, p.Z) && Mathf.Abs(p.Y - (CampusLayout.RoadVisualTopY + 0.004f)) < 0.006f)
+                    p31PatchOk++;
+                if (p31PatchMat == null) p31PatchMat = patch.MaterialOverride;
+                if (patch.MaterialOverride != p31PatchMat) p31PatchOk = -99;
+            }
+            if (spike.FindChild($"Vis_Manhole_{i:00}", true, false) is MeshInstance3D cover)
+            {
+                Vector3 p = cover.GlobalPosition;
+                // ApplySharedKitMaterial 把材质写在共享 mesh surface 上（MaterialOverride=null）。
+                bool coverMatOk = cover.MaterialOverride != null
+                    || (cover.Mesh != null && cover.Mesh.GetSurfaceCount() > 0
+                        && cover.Mesh.SurfaceGetMaterial(0) != null);
+                if (P31InAsphalt(p.X, p.Z) && Mathf.Abs(p.Y - CampusLayout.RoadVisualTopY) < 0.006f
+                    && coverMatOk)
+                    p31ManholeOk++;
+            }
+        }
+        bool p31WeatherOk = p31PatchOk == 4 && p31ManholeOk == 4 && p31PatchMat != null
+            && p31WeatherGroup != null && CountCollisionDescendants(p31WeatherGroup) == 0;
+        Check(p31WeatherOk, $"P3-1 路面天气化：修补块 {p31PatchOk}/4（共享 Vis_RoadPatchAsphalt={p31PatchMat != null}）、" +
+            $"井盖 {p31ManholeOk}/4，全部落在龙门路/蓝田路带内，零碰撞={p31WeatherGroup != null && CountCollisionDescendants(p31WeatherGroup) == 0}");
+        GD.Print($"[P3-1] P1a road checks: ground={p31GroundOk} longmen={p31LmOk} lantian={p31LtOk} schematic={p31SchematicOk} " +
+            $"walk={p31WalkOk} aprons={p31ApronOk}/6 alumni={p31AlumniOk} ring={p31RingOk}({P31Inst(p31Ring)}/{p31RingExpected}) " +
+            $"curb/grate={p31CurbOk}({P31Inst(p31Curb)}/{P31Inst(p31Grate)}) marks={p31MarksOk}({p31BarsOk}/6) weathering={p31WeatherOk}");
+
+        await Task.CompletedTask;
+    }
+
+    private static int WindowIdxOf(float centerX, float worldX)
+    {
+        for (int i = 0; i < CampusLayout.LibraryWindowLocalXs.Length; i++)
+            if (Mathf.Abs(worldX - (centerX + CampusLayout.LibraryWindowLocalXs[i])) < 1e-3f)
+                return i;
+        return 0;
+    }
+
     private void TestP1bAnchors()
     {
         // —— SpawnAnchors：登记/查询/注销覆盖保护（源仓 SpawnAnchors 语义）——
@@ -2061,14 +3867,18 @@ public partial class P1aSelfTest : Node
         Check(broadcast != null && broadcast.Position.X > 5f,
             "P0-18：广播室在主干道东侧（门牌在位）");
         Node3D? office = GetTree().Root.FindChild("Office_Sign", true, false) as Node3D;
-        Check(office != null && office.Position.X > 17f,
-            "P0-18：高三办公室在食堂北侧（门牌在位）");
+        Check(office != null
+              && office.GlobalPosition.DistanceTo(new Vector3(
+                  CampusLayout.TeachersOfficeCenterX - 2.5f - 0.02f, 2.40f,
+                  CampusLayout.TeachersOfficeCenterZ)) < 0.01f,
+            $"P0-18/P2-6：高三办公室迁服务大楼北侧（门牌全局位置 " +
+            $"({office?.GlobalPosition.X:0.00},{office?.GlobalPosition.Y:0.00},{office?.GlobalPosition.Z:0.000})）");
 
         // T7 #2（2026-12-16）：「领东西」场后勤老师实体站位 + 宿舍楼前领被褥摊位
         var logisticsNpc = GetTree().Root.FindChild("NPC_Logistics", true, false) as NPC.NpcDialogueInteractable;
         Check(logisticsNpc != null && logisticsNpc.NpcData?.NpcId == "logistics"
-              && logisticsNpc.GlobalPosition.DistanceTo(new Vector3(23.45f, 0.85f, -76.35f)) < 0.01f,
-            "T7 #2：后勤老师 NPC_Logistics 站宿舍楼前摊位（logistics / (23.45,0.85,-76.35)）");
+              && logisticsNpc.GlobalPosition.DistanceTo(new Vector3(45.65f, 0.85f, -29.65f)) < 0.01f,
+            "T7 #2/P2-5：后勤老师 NPC_Logistics 站光明院新南门外摊位（logistics / (45.65,0.85,-29.65)）");
         Node3D? desk = GetTree().Root.FindChild("DormSupplies_Desk_0_Top", true, false) as Node3D;
         Check(desk != null, "T7 #2：领被褥长桌 DormSupplies_Desk_0_Top 在位");
     }
@@ -2099,7 +3909,9 @@ public partial class P1aSelfTest : Node
         var flashlight = player.GetNode<Flashlight>("Flashlight");
         var interaction = new InteractionSystem { Name = "InteractionSystem", SelfTestDrive = true };
         player.AddChild(interaction);
-        player.Position = new Vector3(3f, 1.5f, 6f);
+        // P1-4 夹具坐标重钉：旧 (3,1.5,6) 落在 P1-3 新鸿文楼占位内/步道北缘，前进 1 m 即被挡停
+        // （力竭走速采样≈0）；挪到新田径场内空地 (0,1.5,20)（CampusLayout.Track 内，四周无占位）。
+        player.Position = new Vector3(0f, 1.5f, 20f);
         AddChild(player);
 
         Check(SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out Node3D? reg) && reg == player,
@@ -4544,6 +6356,7 @@ public partial class P1aSelfTest : Node
         EventBus.Subscribe<DormitoryZoneChangedEvent>(e => { zoneEvents++; lastInside = e.Inside; });
 
         Node3D spikePlayer = GetNode<Node3D>("../Player");
+        if (spikePlayer is FirstPersonController p1fDrive) { p1fDrive.SelfTestDrive = false; p1fDrive.SelfTestMoveInput = Vector2.Zero; p1fDrive.Velocity = Vector3.Zero; }
         SpawnAnchors.Register(SpawnAnchors.PlayerKey, spikePlayer); // 前段清理误伤恢复
         // P1c 段尾 SpawnAnchors.Clear() 同样清掉了 spike 生产门——重登记（场景节点仍在）
         SpawnAnchors.Register(SpawnAnchors.DoorKey, GetNode<Node3D>("../Campus/DormitoryDoor"));
@@ -4558,8 +6371,8 @@ public partial class P1aSelfTest : Node
         spikePlayer.GlobalPosition = new Vector3(0, 1, 4);
         await WaitP1b(0.3f);
 
-        // —— 宿舍楼门厅内（源仓几何：贴墙内侧进深 3.2m；触发盒+语义区双路 OR → 可手动存档） ——
-        spikePlayer.GlobalPosition = new Vector3(16, 1, -80.6f);
+        // —— 宿舍楼门厅内（P2-5：光明院 1F 南带走道东段 x[37.0,40.9] z[-34.31,-33.49]；触发盒+语义区双路 OR） ——
+        spikePlayer.GlobalPosition = new Vector3(38.95f, 1f, -33.90f);
         await WaitP1b(0.3f); // Area3D 传送检测需多帧 broadphase 同步（P1c 实触发链同款实秒等待）
         Check(lastInside == true,
             "P1f 进宿舍楼前：DormitoryZoneChangedEvent(true)（触发盒半边）");
@@ -4575,7 +6388,7 @@ public partial class P1aSelfTest : Node
                  $"zone={registry?.IsInDormitorySaveZone()} canSave={saveSys.CanManualSave()}");
 
         // —— 终版补验 #7：1F 楼梯前室（y≈1）应判室内，不落 Outside ——
-        spikePlayer.GlobalPosition = new Vector3(8, 1, -83.2f);
+        spikePlayer.GlobalPosition = new Vector3(32.10f, 1f, -33.90f);
         await WaitP1b(0.3f);
         Check(registry != null && registry.CurrentKind == AreaKind.DormitoryStairwell
               && registry.CurrentFloor == 0 && registry.IsInDormitorySaveZone(),
@@ -4588,7 +6401,7 @@ public partial class P1aSelfTest : Node
         // —— 终版复验 #4：相邻体积边界（胶囊同时压住门厅与楼梯前室）取更小/更具体体积 ——
         // 门厅 z∈[-82.2,-79.0]、前室 z∈[-84.0,-82.25]；胶囊半径 0.35，站在 z=-82.3 时
         // 前沿 -81.95 同时压住门厅。按体积反比优先级（前室 27777 > 门厅 5405），应判前室。
-        spikePlayer.GlobalPosition = new Vector3(8, 1, -82.3f);
+        spikePlayer.GlobalPosition = new Vector3(37.0f, 1f, -33.90f);   // P2-5 门厅/楼梯语义区 x=37.0 交界，胶囊同时压两盒
         if (spikePlayer is FirstPersonController boundaryPlayer)
         {
             // 前序走点若留下水平速度，0.3s 内会从 -82.3 漂回门厅，误判成 Hall；
@@ -4598,14 +6411,14 @@ public partial class P1aSelfTest : Node
             boundaryPlayer.Velocity = Vector3.Zero;
         }
         await WaitP1b(0.3f);
-        Check(registry != null && registry.CurrentKind == AreaKind.DormitoryStairwell
+        Check(registry != null && registry.CurrentKind == AreaKind.DormitoryHall
               && registry.CurrentFloor == 0,
-            $"P1f 边界重叠取更具体体积（kind={registry?.CurrentKind}，应 Stairwell 而非 Hall）");
+            $"P1f 边界重叠取更具体体积（kind={registry?.CurrentKind}，P2-5 应更小体积门厅 Hall 而非 Stairwell）");
         GD.Print($"S4_SAVEZONE 1F stair-boundary kind={registry?.CurrentKind} floor={registry?.CurrentFloor} " +
                  $"pos={spikePlayer.GlobalPosition} vel={(spikePlayer as FirstPersonController)?.Velocity}");
 
         // —— 宿舍 2F 走廊（阶段 4）：同一存档判定在 floor=1 生效，1F 语义不变 ——
-        spikePlayer.GlobalPosition = new Vector3(16, 3.9f, -83f);
+        spikePlayer.GlobalPosition = new Vector3(36.0f, 3.9f, -33.90f);
         await WaitP1b(0.3f);
         Check(registry != null && registry.CurrentKind == AreaKind.DormitoryCorridor
               && registry.CurrentFloor == 1 && registry.IsInDormitorySaveZone(),
@@ -4619,7 +6432,7 @@ public partial class P1aSelfTest : Node
         // P1f 摆放批曾把门厅盒 (10,5,6) 居中在 (16,2.5,-78)，z=-79..-75 这 4m 在墙体之外。
         // 玩家胶囊半径 0.35，被墙挡住的最近站立点是 z=-78.65（胶囊前沿 -79.0 恰好贴面），
         // 故取 z=-78.6（胶囊前沿 -78.95，实际在墙面外 0.05m）——这才是"贴墙外"的真实可达位。
-        spikePlayer.GlobalPosition = new Vector3(16, 1, -78.6f);
+        spikePlayer.GlobalPosition = new Vector3(39.11f, 1f, -33.09f);   // P2-5 南墙外 10cm，胶囊不压门厅语义盒
         await WaitP1b(0.3f);
         Check(registry!.CurrentKind == AreaKind.Outside,
             $"P1f 贴墙外不再误判门厅（CurrentKind={registry.CurrentKind}，应 Outside）");
@@ -4630,14 +6443,14 @@ public partial class P1aSelfTest : Node
         Check(lastInside == false,
             "P1f 回南门：出区事件(false)（进出两态事件都收到）");
         float distFar = saveSys.DistanceToDormitoryDoor;
-        Check(distFar > 60f && distFar > distNear,
-            "P1f 门距随位置变化（南门 >60m）");
+        Check(distFar > 40f && distFar > distNear,
+            $"P1f 门距随位置变化（南门至光明院新门 ≈{distFar:F1}m > 40m）");
         Check(registry!.CurrentKind == AreaKind.Outside
               && !saveSys.CanManualSave(),
             "P1f 南门：语义区出栈+不可手动存档（仅宿舍口径）");
 
-        // —— 教学楼门厅：语义区入栈但非宿舍 → 仍不可存档 ——
-        spikePlayer.GlobalPosition = new Vector3(-14, 1, -55.6f);
+        // —— 教学楼门厅：语义区入栈但非宿舍 → 仍不可存档（P2-3：汇文楼新门厅净空中心 (21.68,1,3.33)）——
+        spikePlayer.GlobalPosition = new Vector3(21.68f, 1f, 3.33f);
         await WaitP1b(0.3f);
         Check(registry.CurrentKind == AreaKind.TeachingBuildingHall
               && registry.CurrentBuildingName == "教学楼"
@@ -5605,8 +7418,13 @@ public partial class P1aSelfTest : Node
         };
         Vector3[] positions =
         {
-            new(10.8f, 0, -41), new(11.2f, 0, -35), new(-5.6f, 0, -52.0f),
-            new(-17.6f, 0, -52.4f), new(-12.2f, 0, -66.8f), new(12.9f, 0, -5.4f)
+            // P2-6：早餐窗口 → 服务大楼西墙南段（局部 z=+4.4）；便当柜 → 服务大楼南墙西角外 5m 广场。
+            new(CampusLayout.ServiceBreakfastWindowX, 0, CampusLayout.ServiceBreakfastWindowZ),
+            new(CampusLayout.ServiceLunchBoxX, 0, CampusLayout.ServiceLunchBoxZ),
+            new(-5.6f, 0, -52.0f),
+            new(-17.6f, 0, -52.4f), new(-12.2f, 0, -66.8f),
+            // P2-1：包裹柱随传达室迁东门新址北墙外（CampusLayout.GatehouseParcel* 非冻结语义锚）
+            new(CampusLayout.GatehouseParcelX, 0, CampusLayout.GatehouseParcelZ)
         };
         string[] prompts =
         {
@@ -5669,8 +7487,10 @@ public partial class P1aSelfTest : Node
         var breakfastProbe = new Node3D
         {
             Name = "BreakfastProbe",
-            Position = new Vector3(9.3f, 1.7f, -41), // 窗框西面外 1.35m（2.5m 半径内）
-            RotationDegrees = new Vector3(0, -90, 0), // 相机 −Z 前向旋转为 +x（朝食堂西墙）
+            // P2-6：服务大楼西墙早餐窗口组原点 (57.065,0,-11.51)，窗框西面 x=56.915 外 1.5m → x=55.565
+            Position = new Vector3(CampusLayout.ServiceBreakfastWindowX - 1.5f, 1.7f,
+                CampusLayout.ServiceBreakfastWindowZ),
+            RotationDegrees = new Vector3(0, -90, 0), // 相机 −Z 前向旋转为 +x（朝服务大楼西墙）
         };
         var breakfastCam = new Camera3D { Name = "ProbeCamera" };
         breakfastProbe.AddChild(breakfastCam);
@@ -5759,11 +7579,16 @@ public partial class P1aSelfTest : Node
         var canteenDoorAnchor = new Node3D
         {
             Name = "P2wCanteenDoor",
-            Position = new Vector3(10.5f, 0, -45), // 与 SceneRegistration 的食堂入口锚点同坐标
+            // P2-6：与 SceneRegistration 的 CanteenDoor 同源（服务大楼南墙正门外 0.50m：59.14,0,-9.395）
+            Position = new Vector3(CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceDoorAnchorZ),
         };
         AddChild(canteenDoorAnchor);
         SpawnAnchors.Register(SpawnAnchors.CanteenDoorKey, canteenDoorAnchor);
-        // 取餐位即早餐窗口前 (9.3,1.7,-41)：已在上文真实 E 取到「一份早餐」。
+        // 取餐位即早餐窗口前 (55.565,1.7,-11.51)：上文真实 E 取到「一份早餐」。
+        Vector3 probeAtWindow = breakfastProbe.GlobalPosition;
+        float windowToDoor = probeAtWindow.DistanceTo(canteenDoorAnchor.Position);
+        float expectBearing = NavigationRules.BearingDegrees(probeAtWindow.X, probeAtWindow.Z,
+            canteenDoorAnchor.Position.X, canteenDoorAnchor.Position.Z);
         // 临时让任务管理器读探针位置；先摘掉 P1f 段登记的 spike 玩家，避免同 key 接管告警。
         Node3D? priorPlayer = null;
         SpawnAnchors.TryGet(SpawnAnchors.PlayerKey, out priorPlayer);
@@ -5781,16 +7606,17 @@ public partial class P1aSelfTest : Node
             $"复验#1 07:00 下发早餐任务：文案「{CanteenQuestDesc}」与到达食堂入口判据一致（只承诺到入口）");
         Check(qProgressed.Exists(e => e.TargetName == "食堂门口")
               && qCompleted.Count == 0,
-            "复验#1 早餐窗口取餐位（距入口 4.0m>2.5m）不结算——源仓语义非取餐即完成");
-        // 导航审查（2026-12-29 阶段 3）：进度事件带目标方位角（取餐位 (9.3,-41) → 食堂门口 (10.5,-45)
-        // = atan2(1.2,4.0) ≈ 16.7° 北偏东），罗盘目标刻度靠它常驻显示；50m 外同样会发（WithinDisplayRange=false）。
+            $"复验#1 早餐窗口取餐位（距入口 {windowToDoor:F2}m>2.5m）不结算——源仓语义非取餐即完成");
+        // P2-6：方位角改由 NavigationRules.BearingDegrees 对取餐位→CanteenDoor 新锚动态计算（容差 ±0.5°），
+        // 不再钉旧 16.7°（旧西墙取餐位与新南门锚方位已变）。
         QuestProgressedEvent firstCanteenProgress = qProgressed.Find(e => e.TargetName == "食堂门口");
         Check(firstCanteenProgress.HasBearing
-              && firstCanteenProgress.BearingDegrees > 15f && firstCanteenProgress.BearingDegrees < 19f,
-            $"导航审查：QuestProgressed 带目标方位角（食堂门口≈16.7°，实=" +
+              && Mathf.Abs(Mathf.Wrap(firstCanteenProgress.BearingDegrees - expectBearing, -180f, 180f)) < 0.5f,
+            $"导航审查：QuestProgressed 带目标方位角（新锚期望≈{expectBearing:F1}°，实=" +
             $"{(firstCanteenProgress.HasBearing ? firstCanteenProgress.BearingDegrees.ToString("F1") : "无")}）");
 
-        breakfastProbe.GlobalPosition = new Vector3(10.5f, 0f, -45); // 走到食堂入口
+        breakfastProbe.GlobalPosition = new Vector3(CampusLayout.ServiceDoorAnchorX, 0f,
+            CampusLayout.ServiceDoorAnchorZ); // 走到服务大楼正门入口锚
         await WaitP1b(0.4f);
         Check(qCompleted.Count == 1 && qCleared.Exists(e => e.Completed)
               && !questManager.HasActiveQuest,
@@ -5806,8 +7632,12 @@ public partial class P1aSelfTest : Node
 
         // 终版复验 #8：午餐同一判据（食堂入口 2.5m）。先离开入口避免任务一置就结算。
         // 晚餐不是时段任务：FreeTime 不派任务，晚餐由 CanteenWindow 真实食用结算，故无文案可脱节。
-        breakfastProbe.GlobalPosition = new Vector3(15f, 0f, -60f);
+        // P2-6：远点改到新门锚正北 15m（仍 >2.5m，且不压新楼体）。
+        float farX = CampusLayout.ServiceDoorAnchorX;
+        float farZ = CampusLayout.ServiceDoorAnchorZ - 15f;
+        breakfastProbe.GlobalPosition = new Vector3(farX, 0f, farZ);
         await WaitP1b(0.3f);
+        float farToDoor = new Vector3(farX, 0f, farZ).DistanceTo(canteenDoorAnchor.Position);
         int completedBeforeLunch = qCompleted.Count;
         clock.AdvanceMinutes(720 - clock.CurrentTime); // 12:00 → 午餐
         await WaitP1b(0.4f);
@@ -5815,8 +7645,9 @@ public partial class P1aSelfTest : Node
                                    && e.TargetName == "食堂门口").Count == 2,
             $"复验#8 12:00 午餐任务文案「{CanteenQuestDesc}」与食堂入口到达判据一致（只承诺到入口）");
         Check(qCompleted.Count == completedBeforeLunch,
-            "复验#8 午餐未到食堂入口前不结算（距入口 15.6m>2.5m）");
-        breakfastProbe.GlobalPosition = new Vector3(10.5f, 0f, -45);
+            $"复验#8 午餐未到食堂入口前不结算（距入口 {farToDoor:F1}m>2.5m）");
+        breakfastProbe.GlobalPosition = new Vector3(CampusLayout.ServiceDoorAnchorX, 0f,
+            CampusLayout.ServiceDoorAnchorZ);
         await WaitP1b(0.4f);
         Check(qCompleted.Count == completedBeforeLunch + 1,
             "复验#8 抵达食堂入口（≤2.5m）午餐任务完成 1/1");
@@ -5993,8 +7824,9 @@ public partial class P1aSelfTest : Node
         Check(booth.GetNodeOrNull<Label3D>("PhoneSign")?.Text == "公共电话",
             "场景件「PhoneBooth」招牌「公共电话」");
 
-        // 净空实测（2026-12-29 导航审查·阶段 4）：包裹柱已迁回传达室门口 (12.9,-5.4)，
-        // 与亭心仍 > 交互半径 2.5m——原「提案唯一冲突点」不再相邻，判据保留防回摆。
+        // 净空实测（2026-12-29 导航审查·阶段 4）：包裹柱曾迁回传达室门口 (12.9,-5.4)，
+        // P2-1 随传达室再迁东门新址（CampusLayout.GatehouseParcel*）；与亭心仍 > 交互半径 2.5m，
+        // 判据保留防回摆。
         Node3D? parcel = GetNodeOrNull<Node3D>("../Campus/T5bErrandSources/HelpSource_MailParcel");
         Check(parcel != null
               && parcel.GlobalPosition.DistanceTo(booth.GlobalPosition) > 2.5f,
@@ -6179,17 +8011,20 @@ public partial class P1aSelfTest : Node
             return;
         }
 
-        Check(window.GlobalPosition.DistanceTo(new Vector3(11.2f, 0, -49)) < 0.01f,
-            "场景件「CanteenWindow」落位提案坐标 (11.2,0,-49)（食堂中心锚 Δx=−6.7/Δz=+4）");
-        Check(Mathf.Abs(Mathf.Wrap(window.RotationDegrees.Y, -180f, 180f)) < 0.01f,
-            "场景件「CanteenWindow」组朝向 yaw0（贴西墙，与早餐窗同一口径）");
+        Check(window.GlobalPosition.DistanceTo(new Vector3(CampusLayout.ServiceDiningWindowX,
+                  0f, CampusLayout.ServiceDiningWindowZ)) < 0.01f,
+            $"场景件「CanteenWindow」落位服务大楼南墙打饭窗口 " +
+            $"({CampusLayout.ServiceDiningWindowX:0.00},0,{CampusLayout.ServiceDiningWindowZ:0.000})（局部 x=-2.4）");
+        Check(Mathf.Abs(Mathf.Wrap(window.RotationDegrees.Y - CampusLayout.ServiceDiningWindowYaw,
+                  -180f, 180f)) < 0.01f,
+            "场景件「CanteenWindow」组朝向 yaw+90（贴服务大楼南墙西竖腿，局部 −X 朝南）");
         Check(window.PromptText == "在食堂打饭",
             "场景件「CanteenWindow」提示「在食堂打饭」（源仓逐字）");
 
         Label3D? sign = window.GetNodeOrNull<Label3D>("WindowSign");
         Check(sign != null && sign.Text == "食堂打饭"
               && Mathf.Abs(Mathf.Wrap(sign.RotationDegrees.Y, -180f, 180f) + 90f) < 0.01f,
-            "场景件「CanteenWindow」招牌「食堂打饭」yaw−90（朝西/主干道）");
+            "场景件「CanteenWindow」招牌「食堂打饭」局部 yaw−90（组 yaw+90 → 世界 yaw0 朝南）");
 
         StaticBody3D? body = window.GetNodeOrNull<StaticBody3D>("WindowBody");
         CollisionShape3D? shape = body?.GetNodeOrNull<CollisionShape3D>("BodyShape");
@@ -6198,13 +8033,15 @@ public partial class P1aSelfTest : Node
             "场景件「CanteenWindow」独立命中体 0.3×1.8×1.0（Frame 保持无碰撞）");
 
         Node3D? breakfast = GetNodeOrNull<Node3D>("../Campus/ErrandSources/ErrandSource_CanteenWindow");
-        // 早餐窗按源仓贴墙口径落 x=10.8（Frame 在墙外 5cm），与打饭窗 (11.2,-49)
-        // 平面净空 = √(8²+0.4²) ≈ 8.01m（z 向仍 8m 两窗分工）。
+        // P2-6：打饭窗（南墙）与早餐窗（西墙）按 CampusLayout 精确算平面间距 ≈5.365m（不再同面 8m）。
+        float expectDiningBreakfast = Mathf.Sqrt(
+            Mathf.Pow(CampusLayout.ServiceDiningWindowX - CampusLayout.ServiceBreakfastWindowX, 2f)
+            + Mathf.Pow(CampusLayout.ServiceDiningWindowZ - CampusLayout.ServiceBreakfastWindowZ, 2f));
         Check(breakfast != null
-              && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - 8.01f) < 0.01f,
+              && Mathf.Abs(window.GlobalPosition.DistanceTo(breakfast.GlobalPosition) - expectDiningBreakfast) < 0.01f,
             $"场景件「CanteenWindow」与早餐取物点净空 " +
             $"{(breakfast == null ? -1f : window.GlobalPosition.DistanceTo(breakfast.GlobalPosition)):F2}m" +
-            "（z 向 8m 两窗分工：早餐=取物、三餐=吃饭）");
+            $"（CampusLayout 派生期望 {expectDiningBreakfast:F2}m：早餐=西墙取物、三餐=南墙吃饭）");
 
         // —— 运行栈：真实 GameManager + TimeManager + MoneySystem ——
         var game = new GameManager { Name = "CanteenGameManager" };
@@ -6219,12 +8056,15 @@ public partial class P1aSelfTest : Node
         MealState.LastLunchDay = -1;
         MealState.LastDinnerDay = -1;
 
-        // —— 真实物理射线：站在窗口前（眼高 1.7m、朝 +x）命中独立命中体 ——
+        // —— 真实物理射线：站在窗口前南侧（眼高 1.7m、朝 −Z 北）命中独立命中体 ——
+        // P2-6：WindowBody 世界中心 (ServiceDiningWindowX, 0.9, SouthFaceZ+0.25=-9.645)，
+        // 体厚 0.3（南面 z=-9.495）；探针站南面外 1.3m → z=SouthFaceZ+1.70=-8.195。
         var probe = new Node3D
         {
             Name = "CanteenProbe",
-            Position = new Vector3(9.3f, 1.7f, -49),
-            RotationDegrees = new Vector3(0, -90, 0),
+            Position = new Vector3(CampusLayout.ServiceDiningWindowX, 1.7f,
+                CampusLayout.ServiceSouthFaceZ + 1.70f),
+            RotationDegrees = new Vector3(0, 0, 0),
         };
         var probeCam = new Camera3D { Name = "ProbeCamera" };
         probe.AddChild(probeCam);
@@ -6320,12 +8160,17 @@ public partial class P1aSelfTest : Node
         {
             (new Vector3(-6, 0, -86), 180f), (new Vector3(2, 0, -86), 180f),
             (new Vector3(-12, 0, -46), 90f), (new Vector3(5, 0, -20), 270f),
-            (new Vector3(12, 0, -70), 90f), (new Vector3(8, 0, -36), 90f),
+            (new Vector3(12, 0, -70), 90f),
+            // P2-6：食堂前长椅随服务大楼迁南侧广场（CampusLayout.CanteenBench*）
+            (new Vector3(CampusLayout.CanteenBenchX, 0, CampusLayout.CanteenBenchZ),
+                CampusLayout.CanteenBenchYaw),
         };
         Vector3[] cans =
         {
             new(3.5f, 0, -2), new(-3.5f, 0, -2), new(12.5f, 0, -72),
-            new(4.5f, 0, -46), new(-24, 0, -50),
+            // P2-6：食堂旁垃圾桶随服务大楼迁凹口前广场（CampusLayout.CanteenTrashCan*）
+            new(CampusLayout.CanteenTrashCanX, 0, CampusLayout.CanteenTrashCanZ),
+            new(-24, 0, -50),
         };
 
         bool benchesOk = true, cansOk = true;
@@ -6466,24 +8311,38 @@ public partial class P1aSelfTest : Node
         // 改判 Mesh 非空 + Mesh AABB 尺寸/覆盖/板面高度，材质与零碰撞判据保持并加严（tint 逐通道）。
         Aabb dormAabb = dormFloor?.Mesh?.GetAabb() ?? default;
         Aabb teachAabb = teachFloor?.Mesh?.GetAabb() ?? default;
+        // P2-4：光明院迁冻结新址（24.65×2.52 @(39.11,-34.45)）→ 1F 地板随薄壳压成 24.05×0.10×1.92（净空）；
+        // 旧 19.4×0.1×11.4（@16,-85）作废。
         Check(dormFloor != null && dormFloor.Mesh != null
-              && dormAabb.Size.DistanceTo(new Vector3(19.4f, 0.1f, 11.4f)) < 0.01f,
-            $"复验#6 宿舍 1F 地板节点在位（Dorm1F_Floor，AABB 19.4×0.1×11.4，实={dormAabb.Size}）");
+              && dormAabb.Size.DistanceTo(new Vector3(24.05f, 0.1f, 1.92f)) < 0.01f
+              && dormFloor.GlobalPosition.DistanceTo(new Vector3(39.11f, -0.04f, -34.45f)) < 0.01f,
+            $"复验#6 宿舍 1F 地板节点在位（Dorm1F_Floor，AABB 24.05×0.1×1.92 新薄壳净空，实={dormAabb.Size} " +
+            $"@({dormFloor?.GlobalPosition.X:0.00},{dormFloor?.GlobalPosition.Y:0.00},{dormFloor?.GlobalPosition.Z:0.00})）");
+        // P2-3：教学楼 1F 地板换 teach_floor_1f.glb（23.14×0.10×2.93 = 汇文楼 1F 净空；旧 23.4×11.4 作废）
         Check(teachFloor != null && teachFloor.Mesh != null
-              && teachAabb.Size.DistanceTo(new Vector3(23.4f, 0.1f, 11.4f)) < 0.01f,
-            $"复验#6 教学楼 1F 地板节点在位（Teach1F_Floor，AABB 23.4×0.1×11.4，实={teachAabb.Size}）");
+              && teachAabb.Size.DistanceTo(new Vector3(23.14f, 0.1f, 2.93f)) < 0.01f,
+            $"复验#6 教学楼 1F 地板节点在位（Teach1F_Floor，AABB 23.14×0.1×2.93 汇文楼净空，实={teachAabb.Size}）");
 
         Check(!float.IsNaN(dormTop) && dormTop >= 0f && dormTop <= 0.02f,
             $"复验#6 宿舍 1F 板面 y=0.01（草地顶+1cm 防共面，实={dormTop:F3}）");
         Check(!float.IsNaN(teachTop) && teachTop >= 0f && teachTop <= 0.02f,
             $"复验#6 教学楼 1F 板面 y=0.01（实={teachTop:F3}）");
 
-        Check(FloorCovers(dormFloor, 16f, -80.7f),
-            "复验#6 1F 门厅 (16,-80.7) 位于地板面内");
-        Check(FloorCovers(dormFloor, 9.75f, -83.2f),
-            "复验#6 1F 楼梯前室 (9.75,-83.2) 位于地板面内");
-        Check(FloorCovers(teachFloor, -14f, -55.6f),
-            "复验#6 教学楼门厅 (-14,-55.6) 位于地板面内");
+        // P2-4：新地板覆盖光明院净空 x[27.085,51.135] z[-35.41,-33.49]（门口 / 西端 / 东端 / 走廊中点），
+        // 旧宿舍位 (16,-80.7)/(9.75,-83.2) 不再被覆盖（旧 20×12 足迹清零）。
+        Check(FloorCovers(dormFloor, 39.11f, -33.6f) && FloorCovers(dormFloor, 28.0f, -34.45f)
+              && FloorCovers(dormFloor, 50.0f, -34.45f) && FloorCovers(dormFloor, 39.11f, -34.45f),
+            "复验#6 光明院 1F 门口/西端/东端/中点 (39.11,-33.6)/(28,-34.45)/(50,-34.45)/(39.11,-34.45) 位于地板面内");
+        Check(!FloorCovers(dormFloor, 16f, -80.7f) && !FloorCovers(dormFloor, 9.75f, -83.2f)
+              && !FloorCovers(dormFloor, 39.11f, -37.0f),
+            "复验#6 旧宿舍 1F 门厅 (16,-80.7)/前室 (9.75,-83.2) 与新址北墙外 (39.11,-37) 不在新地板面内（旧 19.4×11.4 残留=0）");
+        // P2-3：新地板覆盖整个汇文楼 1F 净空 x[10.11,33.25] z[0.85,3.78]（门厅中心 / 教室西段 / 东段三点）
+        Check(FloorCovers(teachFloor, 21.68f, 2.315f) && FloorCovers(teachFloor, 11.0f, 1.0f)
+              && FloorCovers(teachFloor, 32.0f, 3.5f),
+            "复验#6 汇文楼 1F 门厅/教室西段/东段 (21.68,2.315)/(11,1)/(32,3.5) 位于地板面内");
+        Check(FloorCovers(teachFloor, 21.68f, 2.315f)
+              && !FloorCovers(teachFloor, -14f, -60f) && !FloorCovers(teachFloor, 21.68f, 5.0f),
+            "复验#6 旧主楼地板位 (-14,-60) 与汇文楼外 (21.68,5.0) 不在新地板面内（旧 23.4×11.4 残留=0）");
 
         Check(dormFloor != null && CountCollisionDescendants(dormFloor) == 0
               && GetNodeOrNull<Node3D>("../Campus/Dorm1F_Floor_Collider") == null
@@ -6500,23 +8359,35 @@ public partial class P1aSelfTest : Node
         Check(IsTerrazzoFloor(teachFloor, "Teach1FFloor"),
             "复验#6 教学楼 1F 地板材质入 GeometryKit.Textured 共享缓存（T_Terrazzo，tint 0.92/0.90/0.86）");
 
-        // 2F：走廊 / 203 / 水房各自楼板面（既有四块楼板，只换水磨石材质、几何与碰撞不动）
+        // 2F：P2-4R 方案 A（梯宽 1.10）四块楼板（S 南带通长 24.05×0.82；W 西段北带 3.30×1.10；N 东翼北带 16.95×1.10；
+        // E 平台北带 0.72×1.10；井口 x 30.385..33.465 × z -35.41..-34.31）
         var slabE = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_E");
         var slabN = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_N");
         var slabS = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_S");
         var slabW = GetNodeOrNull<MeshInstance3D>("../Campus/Dorm2F_Interior/Dorm2F_Slab_W");
-        Check(FloorCovers(slabE, 16f, -83.0f) && Mathf.Abs(FloorTop(slabE) - 3.0f) < 0.03f
+        Check(FloorCovers(slabE, 33.825f, -34.86f) && Mathf.Abs(FloorTop(slabE) - 3.0f) < 0.03f
               && IsTerrazzoFloor(slabE, "Dorm2F_Slab_E_Mat"),
-            "复验#7 2F 走廊 (16,-83.0) 楼板面 y=3.0 且统一到 1F 水磨石口径");
-        Check(FloorCovers(slabN, 23.2f, -86.4f) && Mathf.Abs(FloorTop(slabN) - 3.0f) < 0.03f
+            "复验#7 2F 平台北带 (33.825,-34.86) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabN, 42.66f, -34.86f) && Mathf.Abs(FloorTop(slabN) - 3.0f) < 0.03f
               && IsTerrazzoFloor(slabN, "Dorm2F_Slab_N_Mat"),
-            "复验#7 2F 203 房 (23.2,-86.4) 楼板面 y=3.0 且统一到 1F 水磨石口径");
-        Check(FloorCovers(slabS, 23.0f, -81.5f) && Mathf.Abs(FloorTop(slabS) - 3.0f) < 0.03f
+            "复验#7 2F 东翼北带 (42.66,-34.86) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabS, 39.0f, -33.90f) && Mathf.Abs(FloorTop(slabS) - 3.0f) < 0.03f
               && IsTerrazzoFloor(slabS, "Dorm2F_Slab_S_Mat"),
-            "复验#7 2F 水房 (23,-81.5) 楼板面 y=3.0 且统一到 1F 水磨石口径");
-        Check(FloorCovers(slabW, 8.0f, -83.2f) && Mathf.Abs(FloorTop(slabW) - 3.0f) < 0.03f
+            "复验#7 2F 南带通长 (39.0,-33.90) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabW, 28.735f, -34.86f) && Mathf.Abs(FloorTop(slabW) - 3.0f) < 0.03f
               && IsTerrazzoFloor(slabW, "Dorm2F_Slab_W_Mat"),
-            "复验#7 2F 走廊西段 (8.0,-83.2) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+            "复验#7 2F 西段北带 (28.735,-34.86) 楼板面 y=3.0 且统一到 1F 水磨石口径");
+        Check(FloorCovers(slabS, 28.735f, -33.90f) && FloorCovers(slabW, 28.735f, -34.86f)
+              && !FloorCovers(slabW, 28.735f, -33.90f) && !FloorCovers(slabN, 42.66f, -33.90f)
+              && !FloorCovers(slabE, 42.66f, -34.86f),
+            "复验#7 2F 分区无重叠：西段全进深=W北带+S南带，东翼全进深=N北带+S南带，E 仅平台北带");
+        // 井口留空 + 旧宿舍 2F 四点 (16,-86.4)/(23.2,-86.4)/(23,-81.5)/(8,-83.2) 全部不再被楼板覆盖
+        Check(!FloorCovers(slabN, 31.925f, -34.45f) && !FloorCovers(slabS, 31.925f, -34.45f)
+              && !FloorCovers(slabW, 31.925f, -34.45f) && !FloorCovers(slabE, 31.925f, -34.45f)
+              && FloorCovers(slabS, 31.925f, -33.90f)
+              && !FloorCovers(slabN, 16f, -86.4f) && !FloorCovers(slabE, 23.2f, -86.4f)
+              && !FloorCovers(slabS, 23.0f, -81.5f) && !FloorCovers(slabW, 8.0f, -83.2f),
+            "复验#7 2F 楼梯井心 (31.925,-34.45) 四板皆不覆盖、井南带 (31.925,-33.90) 由 S 覆盖；旧 2F 四点不再被覆盖（旧 19.4×11.4 残留=0）");
     }
 
     /// <summary>2F 楼板面材质：GeometryKit.Textured 共享缓存、T_Terrazzo、与 1F 同 tint。</summary>
@@ -6613,75 +8484,76 @@ public partial class P1aSelfTest : Node
         Check(desks == 24 && chairs == 24,
             $"教室样板间：24 桌 24 椅逐件碰撞（实 桌{desks}/椅{chairs}）");
 
-        // ② 两跨真窗洞：窗心射线穿到室外，窗间垛射线必须被楼壳挡住
+        // ② 两跨真窗洞（P2-3：汇文楼新址 x 11.08 / 13.68，洞 y 1.6..3.2；射线取 y=2.2 走洞中段、
+        //    从室内 z 2.2 打到楼外 z 5.2）：窗心射线穿到室外，窗间垛（12.38，0.70m 宽）射线必须被南墙挡住
         var space = GetViewport().FindWorld3D().DirectSpaceState;
+        const float winRayY = 2.2f;
         int openCount = 0, blockedCount = 0;
         foreach (float wx in CampusSpike.ClassroomWindowCenterX)
         {
             var q = PhysicsRayQueryParameters3D.Create(
-                new Vector3(wx, 3.0f, -57.5f), new Vector3(wx, 3.0f, -52.5f));
+                new Vector3(wx, winRayY, 2.2f), new Vector3(wx, winRayY, 5.2f));
             if (space.IntersectRay(q).Count == 0)
                 openCount++;
         }
-        // 窗间垛（两洞之间 0.87m 宽的墙垛）必须挡光
+        // 窗间垛（两洞之间 0.70m 宽的墙垛 12.03..12.73）必须挡光
         float midPier = (CampusSpike.ClassroomWindowCenterX[0] + CampusSpike.ClassroomWindowCenterX[1]) / 2f;
         var pierQuery = PhysicsRayQueryParameters3D.Create(
-            new Vector3(midPier, 3.0f, -57.5f), new Vector3(midPier, 3.0f, -52.5f));
+            new Vector3(midPier, winRayY, 2.2f), new Vector3(midPier, winRayY, 5.2f));
         if (space.IntersectRay(pierQuery).Count > 0)
             blockedCount++;
 
-        Check(openCount == 2, $"教室样板间：两跨窗洞在楼壳上是真洞（射线穿出 {openCount}/2）");
+        Check(openCount == 2,
+            $"教室样板间：两跨窗洞在楼壳上是真洞（射线穿出 {openCount}/2，x={CampusSpike.ClassroomWindowCenterX[0]:0.00}/{CampusSpike.ClassroomWindowCenterX[1]:0.00} @y={winRayY}）");
         Check(blockedCount == 1, "教室样板间：窗间垛仍是实墙（对照射线被挡）");
 
-        // ③ 教室门洞净宽 1.0 / 净高 2.1。S10：东墙视觉已由 teach_partition.glb 承担，
-        //    原代码盒节点 ClassroomWall_E_N/_E_S/_Lintel 已撤（碰撞 _Body 仍在），
-        //    故判据改为「资产在位 + 设计常量 + 门洞实测射线」：
-        //    门洞中心射线必须空；两垛内侧射线必须被挡；门楣高度射线必须被挡。
+        // ③ 教室内门洞净宽 1.0 / 净高 2.1（P2-3：门改在门厅北隔墙——world 中心 (21.68, 2.78)、洞 x 21.18..22.18、
+        //    y 0..2.1）。资产在位 + 设计常量 + 门洞实测射线：门洞中心射线（门厅内 z 3.20 → 教室侧 z 2.45）必须空；
+        //    两垛外 2cm 射线（x 21.16 / 22.20）必须被挡；门楣上方 y 2.15 射线必须被挡。
         Node3D? partition = GetNodeOrNull<Node3D>("../Campus/Teach1F_Partition");
         bool doorSpec = Mathf.Abs(CampusSpike.ClassroomDoorWidth - 1.0f) < 0.001f
             && Mathf.Abs(CampusSpike.ClassroomDoorHeight - 2.1f) < 0.001f;
         var doorSpace = GetViewport().FindWorld3D().DirectSpaceState;
-        float d0 = CampusSpike.ClassroomDoorCenterZ - CampusSpike.ClassroomDoorWidth / 2f; // -55.7
-        float d1 = CampusSpike.ClassroomDoorCenterZ + CampusSpike.ClassroomDoorWidth / 2f; // -54.7
+        float doorCX = CampusSpike.ClassroomAnchorX;
+        float jambDX = CampusSpike.ClassroomDoorWidth * 0.5f + 0.02f;               // 0.52 → 21.16 / 22.20
+        float zRayIn = CampusLayout.TeachHallInnerRect.CenterZ - 0.13f;            // 3.20（门厅内）
+        float zRayOut = CampusLayout.TeachHallOuterRect.MinZ - 0.23f;              // 2.45（教室内、讲台南侧）
         var doorOpenRay = PhysicsRayQueryParameters3D.Create(
-            new Vector3(-16.5f, 1.0f, CampusSpike.ClassroomDoorCenterZ),
-            new Vector3(-17.05f, 1.0f, CampusSpike.ClassroomDoorCenterZ));
-        // 碰撞盒在门洞内侧收头：E_N 到 d0、E_S 从 d1 起，故探针往墙侧各让 2cm。
-        var jambNRay = PhysicsRayQueryParameters3D.Create(
-            new Vector3(-16.5f, 1.0f, d0 - 0.02f), new Vector3(-17.05f, 1.0f, d0 - 0.02f));
-        var jambSRay = PhysicsRayQueryParameters3D.Create(
-            new Vector3(-16.5f, 1.0f, d1 + 0.02f), new Vector3(-17.05f, 1.0f, d1 + 0.02f));
+            new Vector3(doorCX, 1.0f, zRayIn), new Vector3(doorCX, 1.0f, zRayOut));
+        var jambWRay = PhysicsRayQueryParameters3D.Create(
+            new Vector3(doorCX - jambDX, 1.0f, zRayIn), new Vector3(doorCX - jambDX, 1.0f, zRayOut));
+        var jambERay = PhysicsRayQueryParameters3D.Create(
+            new Vector3(doorCX + jambDX, 1.0f, zRayIn), new Vector3(doorCX + jambDX, 1.0f, zRayOut));
         var headRay = PhysicsRayQueryParameters3D.Create(
-            new Vector3(-16.5f, CampusSpike.ClassroomDoorHeight + 0.05f, CampusSpike.ClassroomDoorCenterZ),
-            new Vector3(-17.05f, CampusSpike.ClassroomDoorHeight + 0.05f, CampusSpike.ClassroomDoorCenterZ));
+            new Vector3(doorCX, CampusSpike.ClassroomDoorHeight + 0.05f, zRayIn),
+            new Vector3(doorCX, CampusSpike.ClassroomDoorHeight + 0.05f, zRayOut));
         bool doorOpen = doorSpace.IntersectRay(doorOpenRay).Count == 0;
-        bool jambsHit = doorSpace.IntersectRay(jambNRay).Count > 0
-            && doorSpace.IntersectRay(jambSRay).Count > 0;
+        bool jambsHit = doorSpace.IntersectRay(jambWRay).Count > 0
+            && doorSpace.IntersectRay(jambERay).Count > 0;
         bool lintelHit = doorSpace.IntersectRay(headRay).Count > 0;
         Check(partition != null && partition is MeshInstance3D && doorSpec && doorOpen && jambsHit && lintelHit,
-            $"教室样板间：隔墙资产在位 + 门洞 1.0×2.1（中心射线空={doorOpen}、两垛挡={jambsHit}、门楣挡={lintelHit}）");
+            $"教室样板间：隔墙资产在位 + 内门洞 1.0×2.1（中心射线空={doorOpen}、两垛挡={jambsHit}、门楣挡={lintelHit}）");
 
-        // 门扇贴东墙北侧门垛、离门洞净宽（扇面在 z<=d0 一侧）
+        // 门扇开 90° 贴北隔墙北面、离门洞净宽（扇面在 x ≤ 西垛 21.18 一侧、z ≈ 2.68 墙面外 2.5cm）
         MeshInstance3D? leaf = GetNodeOrNull<MeshInstance3D>($"{roomPath}/ClassroomDoorLeaf");
-        Check(leaf != null && leaf.GlobalPosition.Z <= d0 + 0.01f,
-            "教室样板间：门扇开 90° 贴门垛，不占门洞净宽");
+        Check(leaf != null
+              && leaf.GlobalPosition.X <= doorCX - CampusSpike.ClassroomDoorWidth * 0.5f + 0.01f
+              && Mathf.Abs(leaf.GlobalPosition.Z - CampusLayout.TeachHallOuterRect.MinZ) < 0.06f,
+            $"教室样板间：门扇开 90° 贴隔墙北面，不占门洞净宽（leaf=({leaf?.GlobalPosition.X:0.000},{leaf?.GlobalPosition.Z:0.000})）");
 
-        // ④ 真实物理帧行走：门厅 → 门洞 → 绕开敞开门扇 → 东通道 → 讲台前
-        //    S04 起门扇带真实碰撞（cls_door_leaf body 盒，贴在 z≈-55.725 的东墙北侧），
-        //    原直线走廊 x=-18.35 会被敞开的门挡住（门开 90° 后扇面正压在东侧通道上），
-        //    故路线改为进门后先西移绕过门扇尖（-18.83 以西），再北行、贴讲台南侧西行。
+        // ④ 真实物理帧行走（P2-3 新路线 4 段）：南步道（面层顶 0.06）→ 1.2×2.4 南大门 → 0.9m 小门厅 →
+        //    1.0×2.1 内门 → 讲台前 → 西移绕开讲台与贴墙门扇 → 讲台西侧/黑板前。
         var walker = new StairWalker
         {
             Name = "Classroom_Walker",
-            // S10：撤 1.25× 后按真实坐标换算（x 去偏移 ÷1.25，z 不变）。
-            Position = new Vector3(-16.32f, 0.9f, -55.2f),
+            Position = new Vector3(CampusSpike.ClassroomAnchorX, 0.9f, 5.30f),
             FloorSnapLength = 0.5f,
             Waypoints = new[]
             {
-                new Vector3(-17.48f, 0, -55.20f),  // 穿 1.0×2.1 教室门
-                new Vector3(-19.28f, 0, -55.15f),  // 西移绕开敞开门扇（椅/柜净空带内）
-                new Vector3(-19.28f, 0, -63.65f),  // 沿桌阵中空通道北行
-                new Vector3(-22.48f, 0, -63.65f),  // 沿讲台前通道西行
+                new Vector3(21.68f, 0, 3.35f),  // 穿南大门入 0.9m 小门厅（净空 z 2.88..3.78）
+                new Vector3(21.68f, 0, 1.95f),  // 穿 1.0×2.1 内门到讲台前（讲台南面 1.75，胶囊留 0.2）
+                new Vector3(20.25f, 0, 2.10f),  // 西移绕开讲台与贴墙门扇（门扇碰撞 z 2.63..2.68）
+                new Vector3(20.25f, 0, 1.42f),  // 讲台西侧 / 黑板前
             },
         };
         walker.AddChild(new CollisionShape3D
@@ -6690,10 +8562,21 @@ public partial class P1aSelfTest : Node
             Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
         });
         AddChild(walker);
+        // P2-3：前段 TestP1fAreas 把场景玩家留在新门厅 (21.68,1,3.33)，其胶囊正好堵住进门路线
+        // （实测 walker 停在 z=4.03 = 3.33+0.35+0.35，射线命中 /root/Main/Player）→ 走点期间临时把
+        // 玩家挪到田径场北缘空地，走完原样挪回（不动玩家节点/锚点/状态）。
+        Node3D? scenePlayer = GetNodeOrNull<Node3D>("../Player");
+        Vector3 savedPlayerPos = scenePlayer?.GlobalPosition ?? Vector3.Zero;
+        if (scenePlayer != null)
+            scenePlayer.GlobalPosition = new Vector3(-17.44f, 0.85f, 10.0f);
+
         Vector3 start = walker.GlobalPosition;
 
         for (int i = 0; i < 48 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
             await WaitP1b(0.25f);
+
+        if (scenePlayer != null)
+            scenePlayer.GlobalPosition = savedPlayerPos;
 
         Vector3 end = walker.GlobalPosition;
         GD.Print($"CLASSROOM_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
@@ -6702,9 +8585,9 @@ public partial class P1aSelfTest : Node
 
         Check(!walker.Fell, "教室样板间：通行全程未掉落");
         Check(walker.Index >= walker.Waypoints.Length,
-            $"教室样板间：走完 门厅→穿门→绕门扇→东通道→讲台前 4 段（实到 {walker.Index}/4）");
-        Check(Mathf.Abs(end.X + 22.48f) < 0.5f && Mathf.Abs(end.Z + 63.6f) < 0.5f,
-            $"教室样板间：终点落在讲台前 (-22.48,-63.60)，实测 ({end.X:F2},{end.Z:F2})");
+            $"教室样板间：走完 南门→门厅→内门→讲台前→黑板前 4 段（实到 {walker.Index}/4）");
+        Check(Mathf.Abs(end.X - 20.25f) < 0.5f && Mathf.Abs(end.Z - 1.42f) < 0.5f,
+            $"教室样板间：终点落在讲台西侧/黑板前 (20.25,1.42)，实测 ({end.X:F2},{end.Z:F2})");
 
         walker.QueueFree();
         await WaitP1b(0.05f);
@@ -6723,9 +8606,10 @@ public partial class P1aSelfTest : Node
         bool hasDoor = SpawnAnchors.TryGet(SpawnAnchors.ClassroomDoorKey, out Node3D? door) && door != null;
         GD.Print($"CLASSROOM_DOOR_ANCHOR has={hasDoor} pos={(door == null ? "null" : door.GlobalPosition.ToString())}");
         Check(hasDoor
-              && Mathf.Abs(door!.GlobalPosition.Z + 55.2f) < 0.15f
+              && Mathf.Abs(door!.GlobalPosition.Z - CampusLayout.TeachClassroomDoorInner.Z) < 0.15f
+              && Mathf.Abs(door.GlobalPosition.X - CampusSpike.ClassroomAnchorX) < 0.15f
               && door.GlobalPosition.X > CampusSpike.ClassroomWestX && door.GlobalPosition.X < CampusSpike.ClassroomEastX + 0.3f,
-            "教室样板间：ClassroomDoorKey 指向真教室门内侧");
+            $"教室样板间：ClassroomDoorKey 指向新教室内门内侧（{door?.GlobalPosition}，期望 ({CampusSpike.ClassroomAnchorX:0.00},0,{CampusLayout.TeachClassroomDoorInner.Z:0.00})）");
 
         // ⑥ S04 资产化对账：桌/椅各一个 MultiMesh（合计 2 draw），源网格 ResourcePath 必须指回 cls kit，
         //    防止有人把盒体视觉改回代码盒还能蒙混过计数。
@@ -6776,14 +8660,17 @@ public partial class P1aSelfTest : Node
         var walker = new StairWalker
         {
             Name = "Dorm2F_Walker",
-            Position = new Vector3(8.0f, 0.9f, -80.8f),
+            Position = new Vector3(39.11f, 0.90f, -33.90f),
             FloorSnapLength = 0.5f,
             Waypoints = new[]
             {
-                new Vector3(8.0f, 0, -83.3f),   // 穿过 1F 隔墙 1.2×2.4 门洞进前室
-                new Vector3(12.9f, 0, -83.3f),  // 沿 +x 上 11 级楼梯到 2F 板面
-                new Vector3(14.5f, 0, -83.0f),  // 2F 走廊起段
-                new Vector3(20.5f, 0, -83.0f),  // 走廊东行（203 门前）
+                new Vector3(36.50f, 0, -33.90f),   // 1F 南门内沿 0.82m 南带向西
+                new Vector3(29.25f, 0, -33.90f),   // 1F 西段（楼梯南侧）
+                new Vector3(29.25f, 0, -35.00f),   // 西段折北到梯脚
+                new Vector3(34.00f, 0, -34.86f),   // 沿 +x 上 11 级到 2F 平台
+                new Vector3(34.00f, 0, -33.90f),   // 2F 平台转到南带中线
+                new Vector3(29.25f, 0, -33.90f),   // 2F 南带跨井→穿 0.82×2.10 房门入 203
+                new Vector3(28.15f, 0, -34.00f),   // 203 可站立带（床南侧）
             },
         };
         walker.AddChild(new CollisionShape3D
@@ -6794,22 +8681,183 @@ public partial class P1aSelfTest : Node
         AddChild(walker);
         Vector3 start = walker.GlobalPosition;
 
-        for (int i = 0; i < 48 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+        for (int i = 0; i < 120 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
             await WaitP1b(0.25f);
 
         Vector3 end = walker.GlobalPosition;
         GD.Print($"DORM2F_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
                  $"end=({end.X:F2},{end.Y:F2},{end.Z:F2}) max_y={walker.MaxY:F2} " +
-                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell} last_hit={walker.LastHit}");
 
-        Check(!walker.Fell, "宿舍 2F 阶段 1：通行过程未掉落（全程 y>=-2）");
+        Check(!walker.Fell, "P2-5 宿舍 2F 新路线：通行过程未掉落（全程 y>=-2）");
         Check(walker.Index >= walker.Waypoints.Length,
-            $"宿舍 2F 阶段 1：真实物理帧走完 4 段路径（实到 {walker.Index}/4）");
+            $"P2-5 宿舍 2F 新路线：真实物理帧走完 7 段（1F 南带→梯脚→2F 平台→南带跨井→203 门→房内），实到 {walker.Index}/7");
         Check(walker.MaxY > 3.5f,
-            $"宿舍 2F 阶段 1：确实走上 2F（最高脚底≈{walker.MaxY:F2}m，2F 板面 y=3.0）");
-        Check(Mathf.Abs(end.X - 20.5f) < 0.45f && Mathf.Abs(end.Z + 83f) < 0.45f
+            $"P2-5 宿舍 2F 新路线：确实走上 2F（最高脚底≈{walker.MaxY:F2}m，2F 板面 y=3.0）");
+        Check(Mathf.Abs(end.X - 28.15f) < 0.45f && Mathf.Abs(end.Z + 34.00f) < 0.45f
               && Mathf.Abs(end.Y - 3.85f) < 0.3f,
-            $"宿舍 2F 阶段 1：终点落在 2F 走廊 (20.5,-83.0)，实测 ({end.X:F2},{end.Y:F2},{end.Z:F2})");
+            $"P2-5 宿舍 2F 新路线：终点落在 203 可站立带 (28.15,-34.00)，实测 ({end.X:F2},{end.Y:F2},{end.Z:F2})");
+
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+    }
+
+    /// <summary>
+    /// P2-4R（方案 A）真实物理走点：1F 南门内 → 沿南带 0.72m 向西 → 西段折北到梯脚 → 上 11 级到 2F 平台
+    /// → 2F 南带向西跨井到西段(203 前) → 沿南带向东跨井/平台进东翼。胶囊 r0.35/h1.7、MoveAndSlide，不删段不绕行。
+    /// </summary>
+    private async Task TestDormRelayoutStairWalk()
+    {
+        var walker = new StairWalker
+        {
+            Name = "Dorm2FR_Walker",
+            Position = new Vector3(39.11f, 0.90f, -33.90f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(36.50f, 0f, -33.90f),   // 1F 南门内沿南带向西（先离门洞）
+                new Vector3(29.25f, 0f, -33.90f),   // 1F 南带跨井南侧 0.82m 窄段到西段（x 留足绕楼梯栏板西端）
+                new Vector3(29.25f, 0f, -35.00f),   // 西段折北到梯脚前（略过中心，保证对正梯带）
+                new Vector3(34.00f, 0f, -34.86f),   // 向东上 11 级/斜面到 2F 平台
+                new Vector3(34.00f, 0f, -33.90f),   // 2F 平台转 2F 南带中线
+                new Vector3(44.50f, 0f, -33.90f),   // 2F 南带向东跨井/平台进东翼（至水房西墙前止步）
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "Dorm2FRWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        Vector3 start = walker.GlobalPosition;
+
+        for (int i = 0; i < 150 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+
+        Vector3 end = walker.GlobalPosition;
+        GD.Print($"DORM2FR_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
+                 $"end=({end.X:F2},{end.Y:F2},{end.Z:F2}) max_y={walker.MaxY:F2} " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell} last_hit={walker.LastHit}");
+
+        Check(!walker.Fell, "P2-4R 光明院新路线：通行过程未掉落（全程 y>=-2）");
+        Check(walker.Index >= walker.Waypoints.Length,
+            $"P2-4R/P2-5 光明院新路线：真实物理帧走完 6 段（南带 0.82m→梯脚→上 2F→南带→东翼），实到 {walker.Index}/6");
+        Check(walker.MaxY > 3.5f,
+            $"P2-4R 光明院新路线：确实走上 2F（最高脚底≈{walker.MaxY:F2}m，2F 板面 y=3.0）");
+        Check(Mathf.Abs(end.X - 44.50f) < 0.45f && Mathf.Abs(end.Z + 33.90f) < 0.45f
+              && Mathf.Abs(end.Y - 3.85f) < 0.3f,
+            $"P2-4R/P2-5 光明院新路线：终点落在 2F 东翼南带水房前 (44.50,-33.90)，实测 ({end.X:F2},{end.Y:F2},{end.Z:F2})");
+
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+    }
+
+    /// <summary>
+    /// P2-6（2027-01-01）服务大楼（食堂）真实物理走点：南侧广场 → CanteenDoor 锚 → 正门 1.6×2.4 门洞
+    /// → 1F 西竖腿（进门）→ 北行入北横条 → 东行至就餐区东侧；胶囊 r0.35/h1.7、MoveAndSlide。
+    /// 验证 Canteen_Collider 门洞可通行且 1F 桌凳碰撞不挡主通道。
+    /// </summary>
+    private async Task TestCanteenRelayoutWalk()
+    {
+        var walker = new StairWalker
+        {
+            Name = "CanteenWalkWalker",
+            Position = new Vector3(CampusLayout.ServiceDoorAnchorX, 0.90f,
+                CampusLayout.ServiceDoorAnchorZ + 0.60f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceDoorAnchorZ), // 门口锚
+                new Vector3(CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceSouthFaceZ - 0.70f), // 穿 1.6×2.4 正门入 1F
+                new Vector3(CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceSouthFaceZ - 2.70f), // 西竖腿内
+                new Vector3(CampusLayout.ServiceDoorAnchorX + 0.06f, 0f, CampusLayout.ServiceNotchZ - 0.90f), // 北行入北横条
+                new Vector3(CampusLayout.ServiceBuilding.CenterX + 1.36f, 0f, CampusLayout.ServiceNotchZ - 0.90f), // 东行就餐区东侧
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "CanteenWalkWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        Vector3 start = walker.GlobalPosition;
+
+        for (int i = 0; i < 80 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+
+        Vector3 end = walker.GlobalPosition;
+        float ex = CampusLayout.ServiceBuilding.CenterX + 1.36f;
+        float ez = CampusLayout.ServiceNotchZ - 0.90f;
+        GD.Print($"CANTEEN_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
+                 $"end=({end.X:F2},{end.Y:F2},{end.Z:F2}) max_y={walker.MaxY:F2} " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell} last_hit={walker.LastHit}");
+
+        Check(!walker.Fell, "P2-6 服务大楼新路线：穿门入 1F 过程未掉落（全程 y>=-2）");
+        Check(walker.Index >= walker.Waypoints.Length,
+            $"P2-6 服务大楼新路线：真实物理帧走完 5 段（门外→正门 1.6×2.4→1F 西竖腿→北横条→就餐区东侧），实到 {walker.Index}/5");
+        Check(walker.MaxY < 1.4f,
+            $"P2-6 服务大楼新路线：全程停留 1F 地面（最高脚底≈{walker.MaxY:F2}m）");
+        Check(Mathf.Abs(end.X - ex) < 0.45f && Mathf.Abs(end.Z - ez) < 0.45f
+              && Mathf.Abs(end.Y - 0.90f) < 0.3f,
+            $"P2-6 服务大楼新路线：终点落在 1F 北横条就餐区东侧 ({ex:F2},{ez:F2})，实测 ({end.X:F2},{end.Y:F2},{end.Z:F2})");
+
+        walker.QueueFree();
+        await WaitP1b(0.05f);
+    }
+
+    /// <summary>
+    /// P2-7（2027-01-01）图书馆真实物理走点：蓝田路北缘门前 → 南门廊台阶坡道（19.50°，地面 0 → 0.6 平台）
+    /// → 穿过南墙正门洞 3.2×3.7（x=−23.585）入馆 → 南侧通道西行至阅览区 → 折返中段 → 北行到双面书架前。
+    /// 胶囊 r0.35/h1.7、MoveAndSlide；验证 Library_Collider 台阶坡道/门洞可通行、家具碰撞不挡主通道。
+    /// </summary>
+    private async Task TestLibraryRelayoutWalk()
+    {
+        float cx = CampusLayout.Library.CenterX, cz = CampusLayout.Library.CenterZ;
+        float doorX = CampusLayout.LibraryDoorCenterX;
+        float aisleZ = cz + 0.40f;      // 馆内南侧通道（局部 z=0.40 → 世界 −9.01）
+        float shelfStopZ = cz - 2.0f;   // 双面书架前（局部 z=−2.0 → 世界 −11.41）
+        float endX = cx - 0.5f;
+        var walker = new StairWalker
+        {
+            Name = "LibraryWalkWalker",
+            Position = new Vector3(doorX, 0.90f, CampusLayout.LibrarySouthFaceZ + 1.10f),
+            FloorSnapLength = 0.5f,
+            Waypoints = new[]
+            {
+                new Vector3(doorX, 0f, CampusLayout.LibrarySouthFaceZ),        // 蓝田路北缘·门廊前
+                new Vector3(doorX, 0f, cz + 2.55f),                            // 台阶坡道中段
+                new Vector3(doorX, 0f, cz + 1.05f),                            // 墙心门口（正门洞 3.2×3.7）
+                new Vector3(doorX, 0f, cz + 0.35f),                            // 馆内门厅
+                new Vector3(cx - 4.3f, 0f, aisleZ),                            // 南侧通道西行至阅览区
+                new Vector3(endX, 0f, aisleZ),                                 // 折返中段（书架 E 列前）
+                new Vector3(endX, 0f, shelfStopZ),                             // 北行到双面书架前
+            },
+        };
+        walker.AddChild(new CollisionShape3D
+        {
+            Name = "LibraryWalkWalkerShape",
+            Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
+        });
+        AddChild(walker);
+        Vector3 start = walker.GlobalPosition;
+
+        for (int i = 0; i < 160 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+            await WaitP1b(0.25f);
+
+        Vector3 end = walker.GlobalPosition;
+        GD.Print($"LIBRARY_WALK start=({start.X:F2},{start.Y:F2},{start.Z:F2}) " +
+                 $"end=({end.X:F2},{end.Y:F2},{end.Z:F2}) max_y={walker.MaxY:F2} " +
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell} last_hit={walker.LastHit}");
+
+        Check(!walker.Fell, "P2-7 图书馆新路线：上台阶入馆/馆内走动未掉落（全程 y>=-2）");
+        Check(walker.Index >= walker.Waypoints.Length,
+            "P2-7 图书馆新路线：真实物理帧走完 7 段（门前→坡道→正门洞→门厅→南通道→折返→书架前），" +
+            $"实到 {walker.Index}/7");
+        Check(walker.MaxY > 1.3f,
+            $"P2-7 图书馆新路线：确实登上 0.6 平台入馆（最高脚底≈{walker.MaxY - 0.88f:F2}m，平台顶 0.6）");
+        Check(Mathf.Abs(end.X - endX) < 0.45f && Mathf.Abs(end.Z - shelfStopZ) < 0.45f
+              && Mathf.Abs(end.Y - 1.48f) < 0.3f,
+            $"P2-7 图书馆新路线：终点落在馆内双面书架前 ({endX:F2},{shelfStopZ:F2})，实测 ({end.X:F2},{end.Y:F2},{end.Z:F2})");
 
         walker.QueueFree();
         await WaitP1b(0.05f);
@@ -6825,28 +8873,27 @@ public partial class P1aSelfTest : Node
         Node3D? room = GetNodeOrNull<Node3D>(roomPath);
         Check(room != null, "宿舍 2F 阶段 2：203 房节点在树");
 
-        // 房壳：三面墙 + 走廊侧门洞墙垛/门楣均在树，门洞净宽 1.0、净高 2.1
+        // P2-5 房壳：六段均在树；东墙实测门洞净宽 0.82（1.92 - 实体北段 1.10）、净高 2.10（门楣底 5.10）
         bool shellOk = true;
         foreach (string n in new[] { "Dorm2F_RoomL0_WA", "Dorm2F_RoomL0_WB", "Dorm2F_RoomL0_WN",
                      "Dorm2F_RoomL0_WS_P0", "Dorm2F_RoomL0_WS_P1", "Dorm2F_RoomL0_WS_Lintel" })
             shellOk &= GetNodeOrNull<Node3D>($"{roomPath}/{n}") != null;
-        Check(shellOk, "宿舍 2F 阶段 2：房壳 6 段墙件在树（两墙/里墙/两垛/门楣）");
+        Check(shellOk, "P2-5 宿舍 2F 阶段 2：房壳 6 段墙件在树（西/北/东实墙/门框/门槛/门楣）");
+        Check(CountByPrefix(room, "Dorm2F_RoomL0_DoorTrim_") == 4,
+            $"P2-5 宿舍 2F 阶段 2：203 门套 4 件在树（实={CountByPrefix(room, "Dorm2F_RoomL0_DoorTrim_")}）");
 
         MeshInstance3D? lintel = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_Lintel");
-        MeshInstance3D? pier0 = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_P0");
+        MeshInstance3D? wb = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WB");
         MeshInstance3D? pier1 = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_RoomL0_WS_P1");
-        // S43：墙壳已换 dorm_room203_shell.glb，不再是 BoxMesh；尺寸统一取 mesh AABB，
-        // 判据仍是「节点位移 ± 半尺寸」反算的门洞净宽 1.0 / 净高 2.1，未放宽。
         Vector3? lintelSize = lintel?.Mesh?.GetAabb().Size;
-        Vector3? pier0Size = pier0?.Mesh?.GetAabb().Size;
-        Vector3? pier1Size = pier1?.Mesh?.GetAabb().Size;
+        Vector3? wbSize = wb?.Mesh?.GetAabb().Size;
+        float doorWidth = wbSize.HasValue ? 1.92f - wbSize.Value.Z : 0f;
         float doorTop = lintel != null ? lintel.GlobalPosition.Y - (lintelSize?.Y ?? 0) / 2f : 0f;
-        float doorLeft = pier0 != null ? pier0.GlobalPosition.X + (pier0Size?.X ?? 0) / 2f : 0f;
-        float doorRight = pier1 != null ? pier1.GlobalPosition.X - (pier1Size?.X ?? 0) / 2f : 0f;
-        Check(lintelSize != null && pier0Size != null && pier1Size != null
-              && Mathf.Abs(doorRight - doorLeft - 1.0f) < 0.001f
+        Check(lintelSize != null && wbSize != null && pier1 != null
+              && Mathf.Abs(doorWidth - 0.82f) < 0.01f
+              && Mathf.Abs(lintelSize.Value.Z - 0.82f) < 0.01f
               && Mathf.Abs(doorTop - 5.1f) < 0.001f,
-            $"宿舍 2F 阶段 2：门洞净宽 {doorRight - doorLeft:F2}m、净高 {doorTop - 3f:F2}m（1.0×2.1）");
+            $"P2-5 宿舍 2F 阶段 2：东墙门洞净宽 {doorWidth:F2}m、净高 {doorTop - 3f:F2}m（0.82×2.10）");
 
         // 语义区
         World.AreaVolume? volume = GetNodeOrNull<World.AreaVolume>(
@@ -6862,9 +8909,9 @@ public partial class P1aSelfTest : Node
             "宿舍 2F 阶段 2：被褥 BedQuilt 在床下（AuditProps 口径）");
         Node3D? wake = bed?.WakeSpot;
         Check(wake != null
-              && wake.GlobalPosition.DistanceTo(new Vector3(22.58f, 3.05f, -87.02f)) < 0.01f
-              && Mathf.Abs(Mathf.Wrap(wake.RotationDegrees.Y - 90f, -180f, 180f)) < 0.01f,
-            "宿舍 2F 阶段 2：床边站位 (22.58,3.05,-87.02) yaw90");
+              && wake.GlobalPosition.DistanceTo(new Vector3(28.15f, 3.05f, -34.055f)) < 0.01f
+              && Mathf.Abs(Mathf.Wrap(wake.GlobalRotationDegrees.Y, -180f, 180f)) < 0.01f,
+            "P2-5 宿舍 2F 阶段 2：床边站位 (28.15,3.05,-34.055) 世界 yaw0（床沿 x 靠北墙，wake 位移 0.88）");
         // 前序 P1b/P1c/P1d 段的 SpawnAnchors.Clear() 是测试静态表清理，连场景床的注册一并清掉；
         // 这里按场景真源（bed.WakeSpot）重登记后判解析，audit 进程另判首次登记。
         if (wake != null)
@@ -6882,16 +8929,16 @@ public partial class P1aSelfTest : Node
         Check(GetNodeOrNull<Node3D>($"{roomPath}/ExtFurniture_Nightstand_1") != null,
             "宿舍 2F 阶段 2：外部 Kit 床头柜在树");
 
-        // 真实物理入场：2F 走廊 (23.2,-83.0) → 穿门洞 → 房内中心 (23.2,-86.4)
+        // 真实物理入场（P2-5）：2F 南带 (31.2,-33.90) → 东墙 0.82×2.10 门洞 → 203 可站立带 (28.15,-34.00)
         var walker = new StairWalker
         {
             Name = "Dorm2F_Room203Walker",
-            Position = new Vector3(23.2f, 3.9f, -83.0f),
+            Position = new Vector3(31.2f, 3.9f, -33.90f),
             FloorSnapLength = 0.5f,
             Waypoints = new[]
             {
-                new Vector3(23.2f, 0, -84.0f), // 穿 1.0×2.1 门洞
-                new Vector3(23.2f, 0, -86.4f), // 房内中心（床/柜不挡）
+                new Vector3(30.2f, 0, -33.90f), // 穿 0.82×2.10 东墙门洞
+                new Vector3(28.15f, 0, -34.00f), // 203 可站立带（床南侧走道）
             },
         };
         walker.AddChild(new CollisionShape3D
@@ -6900,15 +8947,15 @@ public partial class P1aSelfTest : Node
             Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
         });
         AddChild(walker);
-        for (int i = 0; i < 28 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+        for (int i = 0; i < 40 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
             await WaitP1b(0.25f);
         Vector3 walkEnd = walker.GlobalPosition;
         GD.Print($"DORM2F_ROOM_WALK end=({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2}) " +
-                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell} last_hit={walker.LastHit}");
         Check(!walker.Fell && walker.Index >= walker.Waypoints.Length
-              && Mathf.Abs(walkEnd.X - 23.2f) < 0.45f && Mathf.Abs(walkEnd.Z + 86.4f) < 0.45f
+              && Mathf.Abs(walkEnd.X - 28.15f) < 0.45f && Mathf.Abs(walkEnd.Z + 34.00f) < 0.45f
               && Mathf.Abs(walkEnd.Y - 3.85f) < 0.3f,
-            $"宿舍 2F 阶段 2：真实物理穿门入 203 房并到房心，实测 ({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2})");
+            $"P2-5 宿舍 2F 阶段 2：真实物理穿 0.82m 东墙房门入 203 并到床南可站立带，实测 ({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2})");
         walker.QueueFree();
         await WaitP1b(0.05f);
 
@@ -6962,19 +9009,19 @@ public partial class P1aSelfTest : Node
         Check(CountByPrefix(room, "Dorm2F_Water_TileBand_") == 5,
             "宿舍 2F 阶段 3 修正：瓷砖墙裙 5 段（背墙 + 左右 + 门洞侧 2 段跳开口）");
 
-        // 门套 4 件纯视觉（子树零碰撞体），几何反算净宽/净高仍 1.8×2.4
+        // P2-5 门套 4 件：西墙 z 向门洞，净宽 1.60、净高 2.40；纯视觉零碰撞
         int waterTrims = CountByPrefix(room, "Dorm2F_Water_DoorTrim_");
-        Check(waterTrims == 4, $"宿舍 2F 阶段 3 修正：水房门套 4 件（实={waterTrims}）");
+        Check(waterTrims == 4, $"P2-5 宿舍 2F 阶段 3：水房门套 4 件（实={waterTrims}）");
         Node3D? trimT = GetNodeOrNull<Node3D>($"{roomPath}/Dorm2F_Water_DoorTrim_0");
         Node3D? trimL = GetNodeOrNull<Node3D>($"{roomPath}/Dorm2F_Water_DoorTrim_1");
         Node3D? trimR = GetNodeOrNull<Node3D>($"{roomPath}/Dorm2F_Water_DoorTrim_2");
         float clearW = (trimL != null && trimR != null)
-            ? (trimR.GlobalPosition.X - 0.04f) - (trimL.GlobalPosition.X + 0.04f) : 0f;
+            ? (trimR.GlobalPosition.Z - 0.045f) - (trimL.GlobalPosition.Z + 0.045f) : 0f;
         float clearH = trimT != null ? (trimT.GlobalPosition.Y - 0.04f) - 3.0f : 0f;
-        Check(trimL != null && trimR != null && Mathf.Abs(clearW - 1.8f) < 0.01f,
-            $"宿舍 2F 阶段 3 修正：门套反算净宽 1.8m（实={clearW:F3}）");
+        Check(trimL != null && trimR != null && Mathf.Abs(clearW - 1.60f) < 0.01f,
+            $"P2-5 水房门套反算净宽 1.60m（实={clearW:F3}）");
         Check(trimT != null && Mathf.Abs(clearH - 2.4f) < 0.01f,
-            $"宿舍 2F 阶段 3 修正：门套反算净高 2.4m（实={clearH:F3}）");
+            $"P2-5 水房门套反算净高 2.4m（实={clearH:F3}）");
         bool trimVisualOnly = true;
         foreach (Node3D? t in new[] { trimT, trimL, trimR })
         {
@@ -6989,31 +9036,31 @@ public partial class P1aSelfTest : Node
 
         MeshInstance3D? frontL = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_Water_TileBand_Front_L");
         MeshInstance3D? frontR = GetNodeOrNull<MeshInstance3D>($"{roomPath}/Dorm2F_Water_TileBand_Front_R");
-        float openLx = 23.05f - 0.9f, openRx = 23.05f + 0.9f;
+        float openZ0 = -35.25f, openZ1 = -33.65f;   // P2-5 门洞 z 范围
         bool frontOk = false;
         if (frontL != null && frontR != null && frontL.Mesh != null && frontR.Mesh != null)
         {
-            frontOk = frontL.GlobalPosition.X + frontL.Mesh.GetAabb().Size.X / 2f <= openLx + 0.001f
-                      && frontR.GlobalPosition.X - frontR.Mesh.GetAabb().Size.X / 2f >= openRx - 0.001f
+            frontOk = frontL.GlobalPosition.Z + frontL.Mesh.GetAabb().Size.Z / 2f <= openZ0 + 0.001f
+                      && frontR.GlobalPosition.Z - frontR.Mesh.GetAabb().Size.Z / 2f >= openZ1 - 0.001f
                       && Mathf.Abs(frontL.Mesh.GetAabb().Size.Y - 1.5f) < 0.01f;
         }
-        Check(frontOk, "宿舍 2F 阶段 3 修正：门洞侧墙裙在树、跳过 1.8m 开口、高 1.5m");
+        Check(frontOk, "P2-5 水房门洞侧墙裙在树、跳过 1.60m 西墙开口、高 1.5m");
 
         World.AreaVolume? volume = GetNodeOrNull<World.AreaVolume>(
             "../Campus/Area_Dorm2F_WaterRoom/Dorm2FWaterRoomVolume");
         Check(volume != null && volume.Kind == AreaKind.DormitoryShared && volume.FloorIndex == 1,
             "宿舍 2F 阶段 3：水房语义区 DormitoryShared / floor=1");
 
-        // 真实物理入场：2F 走廊 (23.05,-83.0) → 穿 1.8×2.4 常开门洞 → 水房心 (23.05,-81.0)
+        // 真实物理入场（P2-5）：2F 东翼南带 (45.0,-34.45) → 穿 1.60×2.40 西墙门洞 → 水房槽前 (48.3,-34.20)
         var walker = new StairWalker
         {
             Name = "Dorm2F_WaterWalker",
-            Position = new Vector3(23.05f, 3.9f, -83.0f),
+            Position = new Vector3(45.0f, 3.9f, -34.45f),
             FloorSnapLength = 0.5f,
             Waypoints = new[]
             {
-                new Vector3(23.05f, 0, -82.0f),
-                new Vector3(23.05f, 0, -81.0f),
+                new Vector3(46.6f, 0, -34.45f),
+                new Vector3(48.3f, 0, -34.20f),
             },
         };
         walker.AddChild(new CollisionShape3D
@@ -7022,14 +9069,15 @@ public partial class P1aSelfTest : Node
             Shape = new CapsuleShape3D { Radius = 0.35f, Height = 1.7f },
         });
         AddChild(walker);
-        for (int i = 0; i < 28 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
+        for (int i = 0; i < 60 && walker.Index < walker.Waypoints.Length && !walker.Fell; i++)
             await WaitP1b(0.25f);
         Vector3 walkEnd = walker.GlobalPosition;
         GD.Print($"DORM2F_WATER_WALK end=({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2}) " +
-                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell}");
+                 $"waypoints={walker.Index}/{walker.Waypoints.Length} fell={walker.Fell} last_hit={walker.LastHit}");
         Check(!walker.Fell && walker.Index >= walker.Waypoints.Length
-              && Mathf.Abs(walkEnd.X - 23.05f) < 0.45f && Mathf.Abs(walkEnd.Z + 81.0f) < 0.45f,
-            $"宿舍 2F 阶段 3：真实物理穿门入水房，实测 ({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2})");
+              && Mathf.Abs(walkEnd.X - 48.3f) < 0.45f && Mathf.Abs(walkEnd.Z + 34.20f) < 0.45f
+              && Mathf.Abs(walkEnd.Y - 3.85f) < 0.3f,
+            $"P2-5 宿舍 2F 阶段 3：真实物理穿 1.60m 西门入水房并到槽前，实测 ({walkEnd.X:F2},{walkEnd.Y:F2},{walkEnd.Z:F2})");
         walker.QueueFree();
         await WaitP1b(0.05f);
 
@@ -7093,14 +9141,14 @@ public partial class P1aSelfTest : Node
         if (player != null)
         {
             Vector3 playerBefore = player.GlobalPosition;
-            await AssertAreaAt(player, new Vector3(16f, 1f, -80.6f),
-                AreaKind.DormitoryHall, 0, "区域回归：1F 门厅原位仍判 DormitoryHall / floor=0");
-            await AssertAreaAt(player, new Vector3(23.05f, 4.0f, -81.0f),
-                AreaKind.DormitoryShared, 1, "区域回归：2F 水房中心判 DormitoryShared / floor=1（1F 门厅不再越层压顶）");
-            await AssertAreaAt(player, new Vector3(23.2f, 4.0f, -86.4f),
-                AreaKind.DormitoryRoom, 1, "区域回归：203 房中心判 DormitoryRoom / floor=1");
-            await AssertAreaAt(player, new Vector3(16f, 4.0f, -83.0f),
-                AreaKind.DormitoryCorridor, 1, "区域回归：2F 走廊中心判 DormitoryCorridor / floor=1");
+            await AssertAreaAt(player, new Vector3(38.95f, 1f, -33.90f),
+                AreaKind.DormitoryHall, 0, "P2-5 区域回归：1F 南带门厅语义区判 DormitoryHall / floor=0");
+            await AssertAreaAt(player, new Vector3(48.0f, 4.0f, -34.20f),
+                AreaKind.DormitoryShared, 1, "P2-5 区域回归：2F 水房新址判 DormitoryShared / floor=1（1F 门厅不越层）");
+            await AssertAreaAt(player, new Vector3(28.15f, 4.0f, -34.00f),
+                AreaKind.DormitoryRoom, 1, "P2-5 区域回归：203 新址可站立带判 DormitoryRoom / floor=1");
+            await AssertAreaAt(player, new Vector3(36.0f, 4.0f, -33.90f),
+                AreaKind.DormitoryCorridor, 1, "P2-5 区域回归：2F 东翼南带走廊判 DormitoryCorridor / floor=1");
             player.GlobalPosition = playerBefore;
             await WaitP1b(0.2f);
         }
@@ -7131,6 +9179,7 @@ public partial class P1aSelfTest : Node
         public float Speed = 2.0f;
         public float MaxY;
         public bool Fell;
+        public string LastHit = "";
 
         public override void _PhysicsProcess(double delta)
         {
@@ -7151,6 +9200,11 @@ public partial class P1aSelfTest : Node
             Vector3 dir = flat.Length() > 0.001f ? flat.Normalized() : Vector3.Zero;
             Velocity = dir * Speed + new Vector3(0, Velocity.Y - 9.8f * (float)delta, 0);
             MoveAndSlide();
+            for (int ci = 0; ci < GetSlideCollisionCount(); ci++)
+            {
+                if (GetSlideCollision(ci).GetCollider() is Node cn)
+                    LastHit = cn.GetPath().ToString();
+            }
         }
     }
 
@@ -7393,7 +9447,7 @@ public partial class P1aSelfTest : Node
         // 玩家传送进宿舍门厅语义区（Area_Dorm1F_Hall → AreaRegistry.DormitoryHall；源仓几何贴墙内侧）
         Node3D walkPlayer = GetNode<FirstPersonController>("../Player");
         Vector3 playerBefore = walkPlayer.GlobalPosition;
-        walkPlayer.GlobalPosition = new Vector3(16, 1, -80.6f);
+        walkPlayer.GlobalPosition = new Vector3(38.95f, 1f, -33.90f);
         await WaitP1b(0.3f); // Area3D 触发帧
         Check(AreaRegistry.Instance != null && AreaRegistry.Instance!.IsInsideDormitory(),
             "P2c 前置：玩家在宿舍门厅语义区内（AreaVolume 触发接管）");
@@ -7508,7 +9562,7 @@ public partial class P1aSelfTest : Node
 
         // 室内豁免：传送进宿舍门厅（非 Outside）→ 不结算且进度清零
         EventBus.Publish(new Core.Events.BatteryChangedEvent(70f, 65f, false));
-        walkPlayer.GlobalPosition = new Vector3(16, 1, -80.6f);
+        walkPlayer.GlobalPosition = new Vector3(38.95f, 1f, -33.90f);
         await WaitP1b(0.3f);
         Check(AreaRegistry.Instance!.CurrentKind != Core.AreaKind.Outside,
             "P2d 前置：玩家已进宿舍门厅（非 Outside）");
@@ -8693,8 +10747,8 @@ public partial class P1aSelfTest : Node
         game.StartNewGame();
         clock.RestoreTime(390); // 06:30 早自习：目标=教室门口
 
-        // 南墙外站位 (-16.8, 0.85, -53.6)：与室内门水平 1.6m、同层，但人在楼外
-        var probe = new Node3D { Name = "Nav5Probe", Position = new Vector3(-16.8f, 0.85f, -53.6f) };
+        // 新南门外站位 (21.68, 0.85, 5.00)：与室内门 (21.68, 2.66) 水平 2.34m、同层，但人在楼外（P2-3 重钉）
+        var probe = new Node3D { Name = "Nav5Probe", Position = new Vector3(21.68f, 0.85f, 5.0f) };
         AddChild(probe);
         SpawnAnchors.Register(SpawnAnchors.PlayerKey, probe);
         // 203 床位（CampusSpike.cs:8150 BedKey 站位）：y≈3.05 → 2F
@@ -8702,10 +10756,10 @@ public partial class P1aSelfTest : Node
         AddChild(bed);
         SpawnAnchors.Register(SpawnAnchors.BedKey, bed);
 
-        var classroom = new Node3D { Name = "Nav5ClassroomDoor", Position = new Vector3(-16.82f, 0f, -55.2f) };
+        var classroom = new Node3D { Name = "Nav5ClassroomDoor", Position = new Vector3(21.68f, 0f, 2.66f) };
         var track = new Node3D { Name = "Nav5Track", Position = new Vector3(-36f, 0f, -28f) };
         var dorm = new Node3D { Name = "Nav5DormDoor", Position = new Vector3(16f, 0f, -78.5f) };
-        var canteen = new Node3D { Name = "Nav5CanteenDoor", Position = new Vector3(10.5f, 0f, -45f) };
+        var canteen = new Node3D { Name = "Nav5CanteenDoor", Position = new Vector3(CampusLayout.ServiceDoorAnchorX, 0f, CampusLayout.ServiceDoorAnchorZ) };
         AddChild(classroom); AddChild(track); AddChild(dorm); AddChild(canteen);
 
         var progress = new List<QuestProgressedEvent>();
@@ -8720,37 +10774,37 @@ public partial class P1aSelfTest : Node
         AddChild(quest);
         await WaitP1b(0.6f);
 
-        // 1) 南墙外：隔墙拦截
+        // 1) 南门外：隔墙拦截（水平 2.34m）
         QuestProgressedEvent p1 = progress.FindLast(e => e.TargetName == "教室门口");
         Check(p1.TargetName == "教室门口" && p1.BlockedByWall && p1.FloorDelta == 0
-              && p1.Distance > 1.2f && p1.Distance < 2.0f,
-            $"导航阶段5：站一号楼南墙外看「教室门口」——隔墙拦截 BlockedByWall={p1.BlockedByWall} " +
-            $"floorDelta={p1.FloorDelta} 水平距离={p1.Distance:F2}m（期望 1.6m）");
+              && p1.Distance > 2.0f && p1.Distance < 2.5f,
+            $"导航阶段5：站汇文楼南门外看「教室门口」——隔墙拦截 BlockedByWall={p1.BlockedByWall} " +
+            $"floorDelta={p1.FloorDelta} 水平距离={p1.Distance:F2}m（期望 2.34m）");
         Check(quest.DisplayedTitle == "早自习"
               && quest.DisplayedDescription == "进教学楼，到一楼教室门口"
               && quest.DisplayedTargetName == "教室门口",
             $"导航阶段6：早自习文案与 1F 教室门口（室内）判定对齐（不再写「到教室坐下，把书翻开」；实=「{quest.DisplayedDescription}」）");
         await WaitP1b(0.4f);
         Check(!completed.Exists(e => e.Title == "早自习") && quest.HasActiveQuest && quest.DisplayedTitle == "早自习",
-            "导航阶段5：南墙外站 1 秒不结算早自习（旧 3D 距离 1.8m≤2.5m 会隔墙自动完成）");
+            "导航阶段5：南门外站 1 秒不结算早自习（旧 3D 距离 2.34m≤2.5m 会隔墙自动完成）");
 
-        // 2) 进楼到门厅东侧 (-10,-56)：同层室内但不隔墙，距教室门 6.9m>2.5m → 不完成
-        probe.GlobalPosition = new Vector3(-10f, 0.85f, -56f);
+        // 2) 进楼到教室东段 (29.0,2.3)：同层室内但不隔墙，距教室门 7.33m>2.5m → 不完成
+        probe.GlobalPosition = new Vector3(29.0f, 0.85f, 2.3f);
         await WaitP1b(0.5f);
         QuestProgressedEvent p2 = progress.FindLast(e => e.TargetName == "教室门口");
         Check(!p2.BlockedByWall && p2.FloorDelta == 0 && p2.Distance > 6f && p2.Distance < 8f
               && !completed.Exists(e => e.Title == "早自习"),
-            $"导航阶段5：进楼到门厅不再隔墙、距离 {p2.Distance:F2}m>2.5m 不完成（BlockedByWall={p2.BlockedByWall}）");
+            $"导航阶段5：进楼到教室东段不再隔墙、距离 {p2.Distance:F2}m>2.5m 不完成（BlockedByWall={p2.BlockedByWall}）");
 
-        // 3) 2F 教室门正上方 (-16.0, 3.85, -55.2)：同 x/z、水平 0.8m，但跨层 → 不完成
-        probe.GlobalPosition = new Vector3(-16.0f, 3.85f, -55.2f);
+        // 3) 2F 教室门正上方 (21.0, 3.85, 2.66)：同 x/z 邻位、水平 0.68m，但跨层 → 不完成
+        probe.GlobalPosition = new Vector3(21.0f, 3.85f, 2.66f);
         await WaitP1b(0.5f);
         QuestProgressedEvent p3 = progress.FindLast(e => e.TargetName == "教室门口");
         Check(p3.FloorDelta == -1 && !p3.BlockedByWall && !completed.Exists(e => e.Title == "早自习"),
             $"导航阶段5：2F 正上方不判到达 1F 教室门口（floorDelta={p3.FloorDelta} 水平={p3.Distance:F2}m）");
 
-        // 4) 进楼走到 1F 教室门口（室内、同层、水平 0.8m ≤2.5m）→ 完成
-        probe.GlobalPosition = new Vector3(-16.0f, 0.85f, -55.2f);
+        // 4) 进楼走到 1F 教室门口（室内、同层、水平 0.68m ≤2.5m）→ 完成
+        probe.GlobalPosition = new Vector3(21.0f, 0.85f, 2.66f);
         await WaitP1b(0.5f);
         Check(completed.Exists(e => e.Title == "早自习") && !quest.HasActiveQuest,
             "导航阶段5：进楼走到 1F 教室门口（同层室内 ≤2.5m）早自习完成");

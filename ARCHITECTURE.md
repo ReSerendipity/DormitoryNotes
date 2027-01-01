@@ -1,13 +1,18 @@
 # 架构 — DormitoryNotes-Godot
 
 > 治理定位：`delivery=service`、`lifecycle=active`（`governance/desired-state.json`）。
-> 本文按 2026-11-03 的目录结构生成；2026-12-12 / 2026-12-18 / 2026-12-19 复核并重算了 §2 文件计数（含 `.uid` 侧车）。
-> 数据流与边界须由维护者在实现变更时同步复核。
-> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策）；2026-12-18 增补 §8 发布边界拆分（`devtools/` 独立程序集）。
+> 本文按 2026-11-03 的目录结构生成；2026-12-12 / 2026-12-18 / 2026-12-19 / 2027-01-01 复核（2027-01-01 增补 docs 总索引、画风基准与画风返工交接提示词，docs/ 文件数 9→14）。
+> 数据流与边界须由维护者在实现变更时同步复核；文档权威顺序见 [docs/index.md](docs/index.md)。
+> 2026-11-29 增补 §7 资产管线（对齐 2026-11-28 建模政策）；2026-12-18 增补 §8 发布边界拆分（`devtools/` 独立程序集）；2027-01-01 增补画风基准引文。
 
 ## 1. 定位
 
 《住校手记》Godot 引擎迁移线。立项依据与长线计划见 Unity 仓 `docs/GodotMigration-Plan.md`（拍板结果 §8：P0 先行 / 全量后冻结 Unity 线 / 不要求旧档兼容 / 独立仓库）。
+
+> 校园布局口径（2026-12-30 起）：按上犹中学北校区平面示意图重排（只做北校区；楼名 / 位置 / 相对比例 / 尺寸含进深一律照图），见 [reports/old-campus-relayout-plan-2026-12-30.md](reports/old-campus-relayout-plan-2026-12-30.md)（v1.3）与**数值真源 [reports/relayout-coordinates-freeze-2026-12-30.md](reports/relayout-coordinates-freeze-2026-12-30.md) v1.1 §9 裁决**（地面 x[−112,76]×z[−135,44]、取景 x[−112,76]×z[−58,44]、出生点 (46.98,1.0,31.0)）。此前关于校园布局的描述一律作废（仅作历史存档）。
+> ⛔ **北校区专属硬规则（2026-12-31 补充）**：**只做北校区（老校区）；南校区（迎宾大道 199 号/2022 新校区）不参与**——禁止以南校区任何图片、航拍、平面图、楼名、数据作参考/对照/调研依据或生图提示词；子代理与联网调研必须剔除南校区内容。详见 [docs/north-campus-only.md](docs/north-campus-only.md)。
+> 🎨 **画风基准（2027-01-01）**：以启动画面/启动动画（`assets/boot/splash_hero.png` / `menu_bg.png`）的电影感写实 3D 夜景校园为全游戏画风目标；旧「风格化低模」C 方案作废。启动画面只作画风/质感/光影参考，不作布局/形制依据；已拍板（2027-01-01）：应用范围＝后续阶段＋已验收全部返工（P2-1~P2-7 建筑、P3-1 路面纳入），保留昼夜循环、只提升材质/光照/后期写实度。详见 [docs/art-style.md](docs/art-style.md)。
+> 当前重排进度与验收读数见 [docs/index.md](docs/index.md) §2（2027-01-01：P0–P2 全过、P3-1 PASS；审计失败仅余旧宿舍 9 条挂 P5-1；全量 P1a 挂并行 UI 修复）。
 
 ## 2. 组件与依赖方向
 
@@ -15,7 +20,7 @@
 应用层：src/ (417；其中 .cs 195)
 开发工具层：devtools/ (79；其中 .cs 39) — 独立程序集，仅 Debug/编辑器构建产出
 测试层：tests/ (298；其中 .cs 61)
-支撑层：.github/ (3)、docs/ (9)
+支撑层：.github/ (3)、docs/ (14)
 根级层：根级文件 (13)
 ```
 
@@ -25,7 +30,7 @@
 | `devtools` | `devtools/` | 79 | `devtools/DevToolsEntry.cs`, `devtools/P1aSelfTest.cs`, `devtools/Audit/SceneWiringAudit.cs` |
 | `tests` | `tests/` | 298 | `tests/SaveRulesTests.cs`, `tests/Integration/` |
 | 根级文件 | `/` | 13 | `.editorconfig`, `.gitattributes`, `.gitignore`, `DormitoryNotesGodot.csproj` |
-| `docs` | `docs/` | 9 | `docs/agent-contract.md`, `docs/scene-wiring-audit.md` |
+| `docs` | `docs/` | 14 | `docs/index.md`, `docs/art-style.md`, `docs/handover-art-rework.md`, `docs/agent-contract.md`, `docs/scene-wiring-audit.md` |
 
 依赖方向：入口层（应用 / 页面）调用领域层（业务模块），领域层依赖基础设施层（脚本、配置、模型资产）；反向引用不允许。
 开发工具层 `devtools/` 只做单向依赖：它编译期引用主程序集并可见其 `internal`（`InternalsVisibleTo`），主程序集不引用它——
@@ -61,6 +66,7 @@ Godot 引擎加载场景与剧本资源 → 运行时按存档分支推进对话
 
 ## 7. 资产管线（2026-11-28 建模政策，硬约束）
 
+- **画风基准**：以 [docs/art-style.md](docs/art-style.md) 为准（启动画面/启动动画的电影感写实 3D 夜景校园；深蓝夜空、暖金灯光、湿路面反射、PBR 写实材质）；旧「风格化低模」画风作废，面数仍按移动端预算控制。
 - **视觉几何走 Blender 收编**：自建件与现成外部 3D 素材都先在 Blender 整理后导出 GLB 进 `assets/art/models/<category>/`
   （2026-12-27 起允许现成外部素材，规则见 `docs/external-assets.md`）；
   C# 只保留碰撞体、语义区、锚点、合批与灯光（细则见 README「建模政策」节）。

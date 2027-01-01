@@ -1,3 +1,5 @@
+using DormitoryNotes.World;
+
 namespace DormitoryNotes.Core
 {
     /// <summary>
@@ -71,12 +73,23 @@ namespace DormitoryNotes.Core
         public const float SanityMonsterContact = 25f; // 被黑影接触
         public const float SanityDarkDrainPerMin = 1f; // 黑暗环境
 
-        // 玩家出生点（南门外起步，面向 -Z）。唯一真源：场景搭建与「新开局」周目重置都读这里，
-        // 避免两处各写一份坐标导致新周目把玩家放回上一周目的位置。
-        public const float PlayerSpawnX = 0f;
-        public const float PlayerSpawnY = 1f;
-        public const float PlayerSpawnZ = 4f;
-        public const float PlayerSpawnYawDegrees = 0f;
+        // 玩家出生点（2026-12-30 校园重排 P1-2）：东门内龙门路中心线上 (46.98, 1.0, 31.0)、
+        // yaw 0（面向北 / 校园内；东门门线 z=36.89 内约 5.9 m）。唯一真源 = World.CampusLayout.Spawn*。
+        // 场景搭建与「新开局」周目重置都读这里，避免两处各写一份坐标导致新周目把玩家放回上一周目的位置。
+        public const float PlayerSpawnX = CampusLayout.SpawnX;
+        public const float PlayerSpawnY = CampusLayout.SpawnY;
+        public const float PlayerSpawnZ = CampusLayout.SpawnZ;
+        public const float PlayerSpawnYawDegrees = CampusLayout.SpawnYaw;
+
+        // ── 东门（2026-12-30 校园重排 P1-2；冻结表 v1.1 §3.4）──
+        // 开口 x[45.42, 50.66]（宽 5.24 m）、门线 z=36.89、开口中心 (48.04, 36.89)。
+        // 派生自 World.CampusLayout.EastGate*，供后续阶段（P2-1 东门 / P3-6 围墙 / P5 锚点）引用。
+        public const float EastGateMinX = CampusLayout.EastGateMinX;
+        public const float EastGateMaxX = CampusLayout.EastGateMaxX;
+        public const float EastGateWidth = CampusLayout.EastGateWidth;
+        public const float EastGateLineZ = CampusLayout.EastGateLineZ;
+        public const float EastGateCenterX = CampusLayout.EastGateCenterX;
+        public const float EastGateCenterZ = CampusLayout.EastGateCenterZ;
 
         // 各系统开局值（新周目重置与旧档迁移共用同一口径，不在第二处重述）
         public const float SanityStart = 100f;
