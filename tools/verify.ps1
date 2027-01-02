@@ -127,9 +127,10 @@ if (-not $SkipHeadless) {
     $text = (Get-Content $log -Raw) + "`n" + (Get-Content $errLog -Raw)
     $spike = $text -match 'SPIKE_PASS built=\d+ waypoints=\d+'
     $p1a = $text -match 'P1A_PASS checks=\d+'
-    $dormWalk = $text -match 'DORM2F_WALK .*waypoints=4/4'
+    # 2027-01-02 跟更：北校区重排 P2-5 起宿舍走点扩为 7 个路标（原 4/4）——匹配任意 N/N 全过口径
+    $dormWalk = $text -match 'DORM2F_WALK .*waypoints=(\d+)/\1'
     if (-not ($spike -and $p1a -and $dormWalk)) {
-        Write-Host "[verify] FAIL: headless 缺 SPIKE_PASS/P1A_PASS/DORM2F_WALK 4/4（exit=$selfTestExit，日志 $log）" -ForegroundColor Red
+        Write-Host "[verify] FAIL: headless 缺 SPIKE_PASS/P1A_PASS/DORM2F_WALK（exit=$selfTestExit，日志 $log）" -ForegroundColor Red
         Select-String -Path $log -Pattern 'P1A_FAIL|DORM2F_WALK|FAIL|ERROR' | Select-Object -Last 10
         exit 1
     }
@@ -144,12 +145,24 @@ if (-not $SkipHeadless) {
         -RedirectStandardOutput $auditLog -RedirectStandardError $auditErr
     $auditExit = $auditProc.ExitCode
     $auditText = (Get-Content $auditLog -Raw) + "`n" + (Get-Content $auditErr -Raw)
-    if ($auditExit -ne 0 -or $auditText -notmatch 'SCENE_AUDIT_PASS .*failures=0') {
+    # 2027-01-02 销账制白名单（与 ci.yml「Scene wiring audit」同口径，用户拍板）：
+    # P5-1 清账前旧宿舍 9 条旧账挂账，audit 退出码恒为 1——改断言
+    # PASS 行在 + na=1（仅 AUD-582 永久 NA）+ failures 与 FAIL 行数一致 +
+    # 无挂账清单（AUD-281/283/284/286/291/301/809）之外的新失败。
+    # **P5-1 清账后收回为 failures=0 退出码门控，并删除本段白名单。**
+    $knownFailIds = @('AUD-281', 'AUD-283', 'AUD-284', 'AUD-286', 'AUD-291', 'AUD-301', 'AUD-809')
+    $failIds = [regex]::Matches($auditText, 'SCENE_AUDIT_FAIL\s+(AUD-\d+)') | ForEach-Object { $_.Groups[1].Value }
+    $auditOk = $auditText -match 'SCENE_AUDIT_PASS checks=\d+ na=1 failures=(\d+)' `
+        -and $failIds.Count -gt 0 `
+        -and @($failIds | Where-Object { $knownFailIds -notcontains $_ }).Count -eq 0 `
+        -and $failIds.Count -eq [int]$Matches[1]
+    if (-not $auditOk) {
         Write-Host "[verify] FAIL: 场景审计（exit=$auditExit，日志 $auditLog）" -ForegroundColor Red
         Select-String -Path $auditLog -Pattern 'SCENE_AUDIT' | Select-Object -Last 5
         exit 1
     }
     Select-String -Path $auditLog -Pattern 'SCENE_AUDIT_PASS' | ForEach-Object { Write-Host $_.Line }
+    Write-Host "[verify] audit 白名单断言 OK（known deferrals=$($failIds.Count) 条，P5-1 清账后收回）"
 }
 
 Write-Host "`n[verify] ALL PASS" -ForegroundColor Green

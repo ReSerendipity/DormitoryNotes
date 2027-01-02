@@ -5798,8 +5798,9 @@ public partial class P1aSelfTest : Node
         Check(!mmBox.Visible && !mainMenu.IsOpen, "P1e 主菜单默认隐藏（当前 Playing）");
         game.ChangeState(GameState.MainMenu);
         Check(mmBox.Visible && mainMenu.IsOpen, "P1e 切 MainMenu：主菜单覆盖层显示");
-        Check(GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Title").Text == "住校手记"
-              && GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/Subtitle").Text == "一个学期，一点一点渗进来的日常",
+        // 2027-01-02 夹具跟更：ee8a563 主菜单重制后标题走 MenuSkin.MakeTitleBlock（Box/TitleBlock/Title|Subtitle）
+        Check(GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/TitleBlock/Title").Text == "住校手记"
+              && GetNode<Label>("PanelsCanvas/MainMenuPanel/Box/TitleBlock/Subtitle").Text == "一个学期，一点一点渗进来的日常",
             "P1e 主菜单标题/副标题文案直译");
         // RefreshContinue 动态断言：磁盘自动档的真实存在与否两路都成立
         bool expectContinue = mmEnding.HasReached
@@ -9363,10 +9364,12 @@ public partial class P1aSelfTest : Node
         Check(game.CurrentState == GameState.Paused && pauseBox.Visible,
             "P2g Esc 同款 TogglePause：Paused 态暂停面板自动打开");
         // 走点玩家被 P1f 分层断言的传送停在了别处（P1f 段「传送+容差」惯例的遗留位，
-        // 实测距宿舍门 38.7m）——存档判定按同款先例临时传送至门侧、事后还原
+        // 实测距宿舍门 38.7m）——存档判定按同款先例临时传送至门侧、事后还原。
+        // 2027-01-02 夹具跟更：北校区重排后宿舍门锚迁至光明院新南门外广场 (39.11,0,-32.70)
+        // （P2-5），旧 (16,1,-77) 已不在 16m 存档半径内。
         Node3D walkPlayer = GetNode<FirstPersonController>("../Player");
         Vector3 playerBefore = walkPlayer.GlobalPosition;
-        walkPlayer.GlobalPosition = new Vector3(16, 1, -77);
+        walkPlayer.GlobalPosition = new Vector3(39.11f, 1.0f, -31.2f);
         Check(save.SaveToManualSlot(2) && save.HasManualSave(2),
             "P2g 暂停态手动存档真写档：玩家在宿舍门前广场，半径判定通过、槽 2 落盘");
         walkPlayer.GlobalPosition = playerBefore;

@@ -16,7 +16,7 @@
 
 - **校园按北校区重排**：P0 3/3、P1 4/4、P2 8 行（含 P2-4R）全部 PASS、**P3-1 主路网+标线 PASS**；实际 39 子阶段（原计划 38，P2-4R 为修订增补）。当前停在 P3 段内，下一步 **P3-2 田径场按图放大（待用户确认）**；详见 [reports/relayout-prompts/00-index.md](reports/relayout-prompts/00-index.md)。
 - **最新验收读数（P3-1，2027-01-01）**：Rebuild **0 error / 31 warning**；xUnit **907/907**；定向 headless **116/116、0 失败**；`SPIKE_PASS built=1800 waypoints=11`；`DORM2FR 6/6`、`CANTEEN 5/5`、`LIBRARY 7/7`、`DORM2F_ROOM 2/2`、`CLASSROOM 4/4`；审计 **`SCENE_AUDIT_PASS checks=241 na=1 failures=9`**（仅剩旧宿舍 9 条旧账挂 P5-1；旧主轴/S15 8 条旧账已由 P3-1 清绿）；几何/本地路径门控绿。
-- **全量 P1a 挂账**：并行 UI 改动导致 `TestP1eHud` NRE（非重排阶段引入）；各阶段用临时定向门控 + 恢复原文件验收，最终树无门控残留；待并行 UI 修复后由 MainAgent 复跑全量 `P1A_PASS`。未回滚/未修改并行 UI 文件。
+- **全量 P1a（2027-01-02 已解除挂账）**：原 `TestP1eHud` NRE 为两处夹具漂移（主菜单重制后的标题节点路径、北校区重排后的手动存档传送位），已修复；全量 headless `P1A_PASS checks=1471`，`tools/verify.ps1` ALL PASS（四条基线 + 门控）；后续阶段验收直接跑全量 P1a，无需临时定向门控。`verify.ps1` 审计门已与 ci.yml 同步为销账制白名单（P5-1 清账后收回）。
 - **文档分层**：[docs/index.md](docs/index.md)（权威顺序/总索引）、[reports/README.md](reports/README.md)（报告目录：当前重排 vs 历史存档）。
 
 ## 历史读数（2026-12-19 桌面端复核，仅存档，非当前状态）

@@ -25,7 +25,7 @@
 - 下一步：**P3-2 田径场按图放大**（等待用户确认后再派新对话）。
 - 最新验收读数（`P3-1.md`）：Rebuild **0 error / 31 warning**；xUnit **907/907**；定向 headless **116/116、0 失败**；`SPIKE_PASS built=1800 waypoints=11`；审计 **`SCENE_AUDIT_PASS checks=241 na=1 failures=9`**（仅剩旧宿舍 9 条旧账挂 P5-1；旧主轴/S15 8 条已由 P3-1 清绿）；门控 `CHECK_NO_CODE_GEOM_PASS`、`CHECK_LOCAL_PATHS_PASS`。
 - 当前已知阻塞/挂账：
-  - 全量 P1a 仍被并行 UI 改动 `TestP1eHud` NRE 阻塞（非重排阶段引入）；各阶段以临时定向门控 + 恢复原文件方式验收，最终树无门控残留；待并行 UI 修复后由 MainAgent 复跑全量 P1a。
+  - ~~全量 P1a 被 `TestP1eHud` NRE 阻塞~~ **已解除（2027-01-02）**：两处夹具漂移随根因修复——①主菜单标题节点 `Box/Title`→`Box/TitleBlock/Title|Subtitle`（ee8a563 主菜单重制）；②手动存档传送位 (16,1,-77)→(39.11,1,-31.2)（P2-5 光明院新门锚，16m 半径判定）。全量 headless `P1A_PASS checks=1471`、`verify.ps1 ALL PASS`；**后续阶段验收可直接跑全量 P1a，无需临时定向门控**。
   - 旧布局视觉残留（旧前庭格子铺装、水磨石广场、旧田径场、旧停车场与白车、旧人工湖等）按计划交后续 P3-2/P3-4/P3-5/P3-7/P6 清理。
   - 蓝田路东北角待 P4-5 孔子底座落位覆盖；风通路名称按 U5 暂记。
   - **校名拍板（2027-01-02 已决）**：校名与北校区蓝本统一为「上犹中学」——`GameConstants.SchoolName` 已改（此前虚构「临江县第一中学」作废）、`ChapterRules` 章首过场与 `NarrativeLintTests` 禁用词同步，xUnit 907/907 全绿；门资产校训刻字未重导。剧情/世界观口径见 [`story-canon.md`](story-canon.md) §1。
