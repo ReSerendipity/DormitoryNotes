@@ -29,7 +29,7 @@
 | `addons/` | 第三方插件：Dialogue Manager、Debug Draw 3D、Gamepad Glyphs（210 文件） | 是 | **第三方**；自带文档不动，升级走外部件闸门登记 |
 | `tools/` | 验证、路径/几何门控、LFS 迁移等脚本（67 文件） | 是 | **当前有效**；`tools/verify.ps1` 为一键复跑入口 |
 | `.github/` | CI（DCO、verify）、Dependabot 配置（3 文件） | 是 | **当前有效**；治理正文在治理仓，本仓不复制 |
-| `docs/` | 现行规则、画风基准、索引与资产指南（14 篇 md） | 是 | **当前有效**；`agent-contract.md` 不得修改 |
+| `docs/` | 现行规则、画风基准、剧情口径、索引与资产指南（15 篇 md） | 是 | **当前有效**；`agent-contract.md` 不得修改 |
 | `reports/` | 当前重排执行材料（顶层 + `relayout-prompts/` + `relayout-stages/`）+ `archive/` 历史归档 + 取证（约 310 篇 md，共 14k+ 文件 / 11 GB） | 部分是 | **分层**：历史已物理归入 `archive/`，见 §3 与 [reports/archive/README.md](reports/archive/README.md)；截图/日志/import/一次性 `_*.md` 等一般不入库 |
 | `local/` | 本地容器：Agent 上下文、实验记录、历史（44 文件 / 102 MB） | 仅 2 篇 | **不入库**；白名单仅 `local/agents/GOTCHAS.md`、`REVISION_LOG.md` |
 | `builds/` | Windows / Android 导出包与验机产物（301 文件 / 7.9 GB） | 否 | **可再生产物**；`.gitignore` 排除，不作为归档依据 |
@@ -39,12 +39,12 @@
 
 根级文件：`README.md`、`ARCHIVE-MAP.md`、`ARCHITECTURE.md`、`SECURITY.md`、`CODE_OF_CONDUCT.md`、`LICENSE`、`project.godot`、`export_presets.cfg`、`DormitoryNotesGodot.csproj` / `.sln` / `.slnx`、`.editorconfig`、`.gitattributes`、`.gitignore`。构建以 `.csproj` 为真源（`.slnx` 为空解决方案，Godot 导出认 `.sln`）。
 
-## 3. Markdown 文档归档分层（309 篇，物理归档后）
+## 3. Markdown 文档归档分层（310 篇，物理归档后；2027-01-02 增补 story-canon）
 
 | 位置 | 篇数 | 档位 | 内容 |
 |---|---:|---|---|
 | 根目录 | 5 | 当前有效 | README、ARCHIVE-MAP、ARCHITECTURE、SECURITY、CODE_OF_CONDUCT |
-| `docs/` | 14 | 当前有效 | 总索引、治理契约、北校区/画风硬规则、场景审计、外部素材与 AI 工具链、返工交接 |
+| `docs/` | 15 | 当前有效 | 总索引、治理契约、北校区/画风硬规则、剧情口径速览、场景审计、外部素材与 AI 工具链、返工交接 |
 | `reports/old-campus-relayout-plan-2026-12-30.md` 等 3 份 | 3 | 当前有效 | 重排计划 v1.3、坐标冻结表 v1.1、P0 基线实测 |
 | `reports/relayout-prompts/` | 41 | 当前执行 | 39 子阶段提示词 + `00-index.md` 状态总表 + `ACCEPTANCE.md` 验收红线 |
 | `reports/relayout-stages/` | 16 | 当前验收 | 已完成 P0-1～P3-1 的执行报告与独立验收结论 |
@@ -73,7 +73,7 @@
 2. **一个主题只有一个当前权威文件**；旧文档作废时在文首加「已作废/已被取代，见 XXX」横幅，不回写旧日期内容。
 3. **入库边界**：大二进制走 Git LFS；导出包、引擎缓存、批量取证截图/日志不入库；已跟踪文本不得出现真实本机用户目录绝对路径（门控 `python tools/check_local_paths.py`，占位符 `C:\Users\<user>` 放行）。
 4. **提交纪律**：新提交需 `Signed-off-by`（DCO）；每次收口跑 `powershell -File tools/verify.ps1` 四链与几何/路径/发布边界门禁。
-5. **新会话读取顺序**：[docs/agent-contract.md](docs/agent-contract.md) → [docs/index.md](docs/index.md) → [docs/north-campus-only.md](docs/north-campus-only.md) → [docs/art-style.md](docs/art-style.md) → 当前阶段计划/冻结表/提示词/验收报告。
+5. **新会话读取顺序**：[docs/agent-contract.md](docs/agent-contract.md) → [docs/index.md](docs/index.md) → [docs/north-campus-only.md](docs/north-campus-only.md) → [docs/art-style.md](docs/art-style.md) → 剧情相关任务加读 [docs/story-canon.md](docs/story-canon.md) → 当前阶段计划/冻结表/提示词/验收报告。
 
 ## 6. 物理归档记录（2027-01-01）
 

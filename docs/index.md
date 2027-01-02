@@ -1,6 +1,6 @@
 # DormitoryNotes 文档总索引（整理于 2027-01-01）
 
-> 本文件是仓库 Markdown 的**统一入口与权威顺序说明**。新会话开工前按顺序读：`docs/agent-contract.md` → 本文件 → `docs/north-campus-only.md` → `docs/art-style.md` → 当前阶段计划/冻结表/提示词/验收报告。
+> 本文件是仓库 Markdown 的**统一入口与权威顺序说明**。新会话开工前按顺序读：`docs/agent-contract.md` → 本文件 → `docs/north-campus-only.md` → `docs/art-style.md` → 剧情相关任务加读 `docs/story-canon.md` → 当前阶段计划/冻结表/提示词/验收报告。
 > 全仓目录、产物与归档分层另见 [ARCHIVE-MAP.md](../ARCHIVE-MAP.md)（逻辑归档总表，不移动任何文件）；本文仍管 Markdown 权威顺序。
 > 仓库内 Markdown 数量多（约 300 篇）：**只读当前权威文档；历史报告仅作存档与考据，不得覆盖当前口径**。`reports/README.md` 说明报告目录的分层。
 
@@ -64,7 +64,7 @@
 
 | 目录/文件 | 性质 | 说明 |
 |---|---|---|
-| `docs/` | 当前规则与索引 | 治理、北校区、画风、外部素材、审计、资产指南；本索引在此 |
+| `docs/` | 当前规则与索引 | 治理、北校区、画风、剧情口径（story-canon）、外部素材、审计、资产指南；本索引在此 |
 | `README.md` / `ARCHIVE-MAP.md` / `ARCHITECTURE.md` / `SECURITY.md` / `CODE_OF_CONDUCT.md` | 根文档 | 入口、全仓归档地图、架构、安全与行为规范 |
 | `reports/relayout-prompts/` | **当前执行** | 39 份提示词 + `00-index.md` + `ACCEPTANCE.md` |
 | `reports/relayout-stages/` | **当前验收** | P0-1 … P3-1 报告（后续按阶段追加） |

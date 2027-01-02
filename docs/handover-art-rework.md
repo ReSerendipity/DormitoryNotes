@@ -60,17 +60,9 @@
 
 ## 6. Git 与工作区状态（必须遵守）
 
-- **HEAD 已含最新整理提交**：用 `git log -1 --oneline` 确认，提交信息为 `feat(relayout): P0-P3.1 north-campus relayout and docs/art baseline`（本地提交，未 push）。
-- **工作区仍有并行 UI 的未提交改动，禁止修改/回滚/暂存/清理**：
-  - `M assets/boot/menu_bg.png`、`M assets/boot/splash_hero.png`
-  - `M devtools/Dd3dDebugOverlay.cs`
-  - `M project.godot`
-  - `M src/UI/BootSplash.cs`、`M src/UI/HudCanvasBuilder.cs`、`M src/UI/MainMenuPanel.cs`
-  - `?? reports/boot-splash-cover-impl-2026-12-31.md`、`?? reports/boot-splash-cover-review-2026-12-31.md`
-  - `?? src/UI/MenuItem.cs(.uid)`、`?? src/UI/MenuSkin.cs(.uid)`
-  - 另有被忽略的 `reports/boot-splash-gui.*`、`reports/main-menu-gui.*` 等，同样不要动。
-- 禁止 `git add -A` / `git add .` / `git reset` / `git checkout -- .` / `git clean`；不得把并行 UI 改动混入返工提交；本任务默认**不 commit、不 push**，除非验收方明确批准。需要截图/生成报告直接落 `reports/`（纳入版本库的图片用 `git add -f` 由验收方决定，当前任务只落盘）。
-- 本任务开始前先 `git status --short` 记录基线；如果与上面不一致，先停下报告，不要覆盖他人改动。
+- **HEAD 与远端（2027-01-02 更新）**：`origin/main` 与本地一致；最新提交链依次为 `ee8a563`（启动画面/主菜单封面重制）→ `f4d0279`（docs 整改 + 校名统一「上犹中学」）→ `a2c0b50`（CI audit 白名单断言）。开工前用 `git log -3 --oneline` 实测确认，若与本地不一致先停下报告。
+- **工作区（2027-01-02 实测干净）**：原「并行 UI 未提交改动」（`assets/boot/*.png`、`src/UI/*`、`project.godot` 等）已于 `ee8a563` 入库；2027-01-01 交接时的禁改清单随之失效。纪律不变：开工前 `git status --short` 记录基线，若出现他人未提交改动仍不得修改/回滚/暂存/清理，不混入本任务提交。
+- 禁止 `git add -A` / `git add .` / `git reset` / `git checkout -- .` / `git clean`；本任务默认**不 commit、不 push**，除非验收方明确批准。需要截图/生成报告直接落 `reports/`（纳入版本库的图片用 `git add -f` 由验收方决定，当前任务只落盘）。
 
 ## 7. 汇报要求
 
