@@ -23,7 +23,7 @@ namespace DormitoryNotesGodot.Tests
             { "任务目标", "(0/1)", "TODO", "XXX", "占位", "待补", "待定", "拖着，停顿" };
 
         private static readonly string[] OldNameWords =
-            { "实验中学", "周远", "赵磊" };
+            { "实验中学", "临江县", "周远", "赵磊" };
 
         private static readonly string[] ModernWords =
         {
@@ -178,7 +178,7 @@ namespace DormitoryNotesGodot.Tests
         public void SourceTruth_SchoolFullNameLiteral_OnlyInGameConstants()
         {
             string root = FindRepoRoot();
-            const string literal = "\"临江县第一中学\"";
+            const string literal = "\"上犹中学\"";
             var files = Directory.GetFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories);
             var owners = files
                 .Where(f => File.ReadAllText(f).Contains(literal, StringComparison.Ordinal))
@@ -186,7 +186,7 @@ namespace DormitoryNotesGodot.Tests
                 .ToList();
 
             Assert.Equal(new[] { "src/Core/GameConstants.cs" }, owners);
-            Assert.Equal("临江县第一中学", GameConstants.SchoolName);
+            Assert.Equal("上犹中学", GameConstants.SchoolName);
             Assert.Equal(2006, GameConstants.StoryYear);
         }
 
@@ -209,7 +209,7 @@ namespace DormitoryNotesGodot.Tests
             {
                 string rel = Path.GetRelativePath(root, f).Replace('\\', '/');
                 string text = StripCsComments(File.ReadAllText(f));
-                foreach (string bad in new[] { "实验中学", "10月28日", "10 月 28 日", "10月28" })
+                foreach (string bad in new[] { "实验中学", "临江县", "10月28日", "10 月 28 日", "10月28" })
                 {
                     if (text.Contains(bad, StringComparison.Ordinal))
                         offenders.Add($"{rel} 含「{bad}」");

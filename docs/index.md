@@ -16,17 +16,19 @@
 5. **执行口径与进度**：`reports/relayout-prompts/00-index.md`（39 子阶段总表 + 派单/验收日志）、`reports/relayout-prompts/ACCEPTANCE.md`（MainAgent 验收口径）。
 6. **当前阶段验收报告**：`reports/relayout-stages/<ID>.md`（最新为 `P3-1.md`；每个报告含执行证据 + MainAgent 独立验收结论）。
 7. **实现与资产规则**：`README.md`（建模政策）、`ARCHITECTURE.md`、`docs/external-assets.md`、`docs/scene-wiring-audit.md`。
-8. **历史文档**：仅作背景与考据，与上述冲突处以当前文档为准。
+8. **剧情现行口径**：`docs/story-canon.md`（21 天学期/五轨判定/人物/线索/校名与年代速览；剧情、文案、叙事相关冲突以本文为当前口径，历史批 3/3e/P8-5/P8-7 文档的 8 天口径已过时）。
+9. **历史文档**：仅作背景与考据，与上述冲突处以当前文档为准。
 
 ## 2. 当前进度快照（2027-01-01）
 
-- **P0** 3/3 PASS · **P1** 4/4 PASS · **P2** 7/7（含 P2-4R 共 8 行）PASS · **P3-1** 主路网 + 标线 PASS。
+- **P0** 3/3 PASS · **P1** 4/4 PASS · **P2** 8/8（含 P2-4R 修订）PASS · **P3-1** 主路网 + 标线 PASS。
 - 下一步：**P3-2 田径场按图放大**（等待用户确认后再派新对话）。
 - 最新验收读数（`P3-1.md`）：Rebuild **0 error / 31 warning**；xUnit **907/907**；定向 headless **116/116、0 失败**；`SPIKE_PASS built=1800 waypoints=11`；审计 **`SCENE_AUDIT_PASS checks=241 na=1 failures=9`**（仅剩旧宿舍 9 条旧账挂 P5-1；旧主轴/S15 8 条已由 P3-1 清绿）；门控 `CHECK_NO_CODE_GEOM_PASS`、`CHECK_LOCAL_PATHS_PASS`。
 - 当前已知阻塞/挂账：
   - 全量 P1a 仍被并行 UI 改动 `TestP1eHud` NRE 阻塞（非重排阶段引入）；各阶段以临时定向门控 + 恢复原文件方式验收，最终树无门控残留；待并行 UI 修复后由 MainAgent 复跑全量 P1a。
   - 旧布局视觉残留（旧前庭格子铺装、水磨石广场、旧田径场、旧停车场与白车、旧人工湖等）按计划交后续 P3-2/P3-4/P3-5/P3-7/P6 清理。
   - 蓝田路东北角待 P4-5 孔子底座落位覆盖；风通路名称按 U5 暂记。
+  - **校名拍板（2027-01-02 已决）**：校名与北校区蓝本统一为「上犹中学」——`GameConstants.SchoolName` 已改（此前虚构「临江县第一中学」作废）、`ChapterRules` 章首过场与 `NarrativeLintTests` 禁用词同步，xUnit 907/907 全绿；门资产校训刻字未重导。剧情/世界观口径见 [`story-canon.md`](story-canon.md) §1。
 - 画风基准已拍板（2027-01-01）：**应用范围＝后续阶段＋已验收全部返工**（P2-1~P2-7 建筑、P3-1 路面纳入）；**保留昼夜循环**，只提升材质/光照/后期写实度，不固定全夜景。返工按阶段专项批次排期，详见 `docs/art-style.md` §5。
 
 ## 3. 当前权威文档
@@ -38,6 +40,7 @@
 | [`handover-art-rework.md`](handover-art-rework.md) | 画风返工专项交接提示词（新对话首条消息；首批 P3-1 画风返工样板，再按批 P2 建筑） |
 | [`external-assets.md`](external-assets.md) | 外部素材许可/台账/收编；画风须匹配 art-style |
 | [`scene-wiring-audit.md`](scene-wiring-audit.md) | 场景接线审计；顶部含当前基线（checks=241/failures=9） |
+| [`story-canon.md`](story-canon.md) | 剧情现行口径唯一入口：21 天学期/五轨判定/人物/线索/校名年代/口径变更史；改剧情先读它 |
 | [`agent-contract.md`](agent-contract.md) | 上游治理模板，仓内副本逐字节一致，**不得修改** |
 | [`README.md`](../README.md) | 顶部：当前进度/画风/北校区口径条；下方：建模政策与历史阶段记录 |
 | [`ARCHITECTURE.md`](../ARCHITECTURE.md) | 架构、目录与资产管线 |

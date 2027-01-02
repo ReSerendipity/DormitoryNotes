@@ -93,7 +93,7 @@ namespace DormitoryNotes.Core
         {
             switch (Clamp(chapter))
             {
-                case 1: return "2005 年 9 月。你提着一只编织袋，走进临江县一中的校门。";
+                case 1: return "2005 年 9 月。你提着一只编织袋，走进上犹中学的校门。";
                 case 2: return "摸底考的成绩贴在教务处门口，红纸黑字，从第一名排到最后一名。";
                 case 3: return "天转凉了。走廊尽头的窗户关不严，风一夜一夜地灌。";
                 case 4: return "期末考完，宿舍楼一夜之间空了大半。";

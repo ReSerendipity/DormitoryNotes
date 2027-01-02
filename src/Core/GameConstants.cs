@@ -12,11 +12,13 @@ namespace DormitoryNotes.Core
         public const float MaxStamina = 100f;
         public const float MaxSanity = 100f;
 
-        // ── 叙事真源（P0-06 / P0-23，2026-12-14）──
+        // ── 叙事真源（P0-06 / P0-23，2026-12-14；2027-01-02 用户拍板统一为蓝本真实校名）──
         // 校名原来在场景里有两套（南门石柱/围墙 Label）、校门资产上还有第三套（刻「住校手记」，
         // 那是作品名不是校名）。凡是玩家能读到的校名一律走这里，别再写第二份。
-        public const string SchoolName = "临江县第一中学";
-        public const string SchoolShortName = "一中";
+        // 2027-01-02 拍板：校名与北校区蓝本统一为「上犹中学」（此前虚构「临江县第一中学」作废，
+        // 仅存 git 历史）；校训「求实」与门资产刻字不随本次拍板改动。真实校名商用授权边界由用户拍板接受。
+        public const string SchoolName = "上犹中学";
+        public const string SchoolShortName = "上犹中学";
         public const string SchoolMotto = "求实";
 
         /// <summary>故事年份（2005–2006 学年，2006 年 6 月高考）。只做文案/考据锚，不进玩法。</summary>
